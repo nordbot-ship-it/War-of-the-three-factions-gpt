@@ -549,32 +549,48 @@
       if(regrouped){party.mode="explore";party.target=null;b.log.unshift("The human party regrouped into formation.");}
       else b.log.unshift("The human party is regrouping.");
     }else if(!allSeeObjective){
-      party.mode="explore";
-      if(!party.target||party.visited.includes(visitKey(party.target))||party.stuckTurns>=3){party.target=chooseExploreTarget();party.stuckTurns=0;}
-      if(allSeen)party.target={...party.entrance};
-      const leaderStep=partyLeader?routeStep(partyLeader,party.target):null;
+      if(party.mode!=="returning"&&party.mode!=="returned")party.mode="explore";
+      if(!party.target||party.visited.includes(visitKey(party.target)))party.target=chooseExploreTarget();
+      if(allSeen||party.stuckTurns>=3){party.mode="returning";party.target={...party.entrance};}
       let moved=false;
-      if(leaderStep&&partyLeader){
-        const dx=leaderStep.x-partyLeader.position.x,dy=leaderStep.y-partyLeader.position.y;
-        const formationFits=enemyOrder.every(e=>{
-          const x=e.position.x+dx,y=e.position.y+dy;
-          return x>=0&&y>=0&&x<width&&y<height&&!rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"));
-        });
-        if(formationFits){
-          for(const e of enemyOrder){e.position={x:e.position.x+dx,y:e.position.y+dy};e.turnAP=2;}
-          moved=true;
+      const atEntrance=partyLeader&&Math.max(Math.abs(partyLeader.position.x-party.entrance.x),Math.abs(partyLeader.position.y-party.entrance.y))<=1;
+      if(party.mode==="returned"){
+        moved=true;
+      }else if(party.mode==="returning"&&atEntrance){
+        party.mode="returned";party.target=null;moved=true;
+        b.log.unshift("The human party returned to the entrance.");
+      }else{
+        const leaderStep=partyLeader?routeStep(partyLeader,party.target):null;
+        if(leaderStep&&partyLeader){
+          const dx=leaderStep.x-partyLeader.position.x,dy=leaderStep.y-partyLeader.position.y;
+          const formationFits=enemyOrder.every(e=>{
+            const x=e.position.x+dx,y=e.position.y+dy;
+            return x>=0&&y>=0&&x<width&&y<height&&!rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"));
+          });
+          if(formationFits){
+            for(const e of enemyOrder){e.position={x:e.position.x+dx,y:e.position.y+dy};e.turnAP=2;}
+            moved=true;
+          }
         }
       }
       if(!moved){
         party.stuckTurns++;
         if(party.target&&!party.visited.includes(visitKey(party.target)))party.visited.push(visitKey(party.target));
         party.target=null;
-        b.log.unshift("The human party regrouped and searched for another route.");
-      }else{
+        if(party.stuckTurns>=3){party.mode="returning";party.target={...party.entrance};}
+        b.log.unshift("The human party could not find a route and is searching for the entrance.");
+      }else if(party.mode==="explore"){
         party.stuckTurns=0;
         b.log.unshift("The human party explored together · 1 tile.");
       }
-      if(allSeen)party.mode="returning";
+      if(!party.discoveries)party.discoveries=[];
+      for(const e of enemyOrder){
+        const found=rooms.find(r=>r.x===e.position.x&&r.y===e.position.y);
+        if(found&&!party.discoveries.includes(found.id)){
+          party.discoveries.push(found.id);
+          b.log.unshift("The human party discovered "+found.name+".");
+        }
+      }
     }else{
       party.mode="combat";
     }
