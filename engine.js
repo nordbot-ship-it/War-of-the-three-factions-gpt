@@ -507,6 +507,14 @@
       return true;
     };
     const enemyOrder=[...livingEnemies()];
+    // When no enemy can see either objective, the whole enemy force advances
+    // one tile in a shared direction, then stops for this turn.
+    const enemyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/enemyOrder.length,y:p.y+e.position.y/enemyOrder.length}),{x:0,y:0});
+    const groupDX=Math.sign(b.playerPosition.x-enemyCenter.x),groupDY=Math.sign(b.playerPosition.y-enemyCenter.y);
+    const groupDirections=[
+      [groupDX,groupDY],[groupDX,0],[0,groupDY],
+      [groupDX,-groupDY],[-groupDX,groupDY],[-groupDX,0],[0,-groupDY],[-groupDX,-groupDY]
+    ].filter(([x,y],i,a)=> (x!==0||y!==0)&&a.findIndex(v=>v[0]===x&&v[1]===y)===i);
     for(const enemy of enemyOrder){
       if(enemy.status!=="active"||!b.active)continue;
       enemy.turnAP=3;
@@ -514,6 +522,18 @@
       const reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
       while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
         enemy.sightTiles=sightTiles(enemy);
+        const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
+        const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
+        if(!seesCoreNow&&!seesDemonNow){
+          const direction=groupDirections.find(([dx,dy])=>canEnemyStep(enemy,enemy.position.x+dx,enemy.position.y+dy));
+          if(direction){
+            const [dx,dy]=direction;
+            enemy.position={x:enemy.position.x+dx,y:enemy.position.y+dy};
+            enemy.turnAP--;
+            b.log.unshift(enemy.name+" advanced with the enemy group · 1 AP.");
+          }
+          break;
+        }
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
         if(seesCore&&coreDistance<=reach){
