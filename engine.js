@@ -502,7 +502,6 @@
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
     spendAP(s,2);
-    target.facing=cardinalFacing(target.position,b.playerPosition);
     const formation=formationDamage({role:"melee",behaviors:["frontline"]},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const damage=formation.damage===0?0:Math.max(1,Math.round(attack.damage*formation.damage));
     const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
