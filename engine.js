@@ -695,12 +695,12 @@
     const sizeEvasion=Math.max(0,(1-size)*2.5);
     const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.baseMaxMana??unit.maxMana)||100),0,1);
     const manaFatigue=manaRatio<=.5?.65:1;
-    const wounds=woundTotals(unit),localized=localizedInjuryEffects(unit),pain=clamp(Number(unit.pain)||0,0,100),painFactor=1-pain*.003;
+    const wounds=woundTotals(unit),localized=localizedInjuryEffects(unit),pain=clamp(Number(unit.pain)||0,0,100),painFactor=1-pain*.003,perceptionFactor=1-localized.perceptionPenalty/100;
     const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct)*localized.speedMultiplier*painFactor,1,100);
-    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*(1-localized.dodgePenalty/100)*painFactor,1,100);
+    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*(1-localized.dodgePenalty/100)*perceptionFactor*painFactor,1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
-    const trackingPhysical=clamp(PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5,1,100);
-    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1),1,100);
+    const trackingPhysical=clamp((PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5)*perceptionFactor,1,100);
+    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1)*perceptionFactor,1,100);
     return {speed,evasion,woundFleePenalty:wounds.fleePct+localized.fleePenalty,localized,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
   }
   function ambientLightAt(s,position) {
@@ -950,6 +950,7 @@
     if(b.movementLocked)throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
     const sprint=!!options.sprint;
+    const inPartyCombat=b.partyState?.mode==="combat";
     const steps=sprint?2:1,profile=movementProfile(s.player);
     const path=Array.from({length:steps},(_,i)=>({x:b.playerPosition.x+delta[0]*(i+1),y:b.playerPosition.y+delta[1]*(i+1)}));
     b.playerFacing=facingForDirection(direction);
@@ -965,20 +966,20 @@
     const terrainProfiles=path.map((p,i)=>movementTerrainProfile(s,b,i?path[i-1]:b.playerPosition,p));
     const terrainMultiplier=Math.max(...terrainProfiles.map(v=>v.stamina));
     const bpCost=path.reduce((sum,p,i)=>sum+(sprint?(i===0?1:2):1)*movementTerrainProfile(s,b,i?path[i-1]:b.playerPosition,p).bp,0);
-    const staminaCost=(allEmptySpace?profile.emptyTileStamina*steps:(sprint?profile.sprintStamina:profile.walkStamina))*terrainMultiplier;
-    if(Number(s.player.stamina??effectiveMaxStamina(s.player))<staminaCost)throw new Error("Not enough stamina to move.");
-    if(b.bp<bpCost){
+    const staminaCost=inPartyCombat?(allEmptySpace?profile.emptyTileStamina*steps:(sprint?profile.sprintStamina:profile.walkStamina))*terrainMultiplier:0;
+    const actualBPCost=inPartyCombat?bpCost:0;
+    if(inPartyCombat&&Number(s.player.stamina??effectiveMaxStamina(s.player))<staminaCost)throw new Error("Not enough stamina to move.");
+    if(inPartyCombat&&b.bp<actualBPCost){
       if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
       b.movementLockedNextTurn=true;b.movementLocked=true;b.bp=0;
-      s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
+      if(inPartyCombat)s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
       b.playerPosition=path[path.length-1];
       b.log.unshift("Demon Lord committed to an overlong movement, spending all remaining BP. Movement recovery will prevent movement next turn and halve that turn's BP.");
       return clone(b.playerPosition);
     }
-    b.bp=Math.max(0,Math.round((b.bp-bpCost)*100)/100);
-    s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
+    if(inPartyCombat){b.bp=Math.max(0,Math.round((b.bp-actualBPCost)*100)/100);s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);}
     b.playerPosition=path[path.length-1];
-    b.log.unshift("Demon Lord "+(sprint?"dashed two tiles":"walked one tile")+" · "+bpCost+" BP · "+staminaCost+" stamina.");
+    b.log.unshift("Demon Lord "+(sprint?"dashed two tiles":"walked one tile")+(inPartyCombat?" · "+actualBPCost+" BP · "+staminaCost+" stamina.":" · exploration movement (no BP or stamina cost)."));
     return clone(b.playerPosition);
   }
   function updateBattleClearState(b) {
