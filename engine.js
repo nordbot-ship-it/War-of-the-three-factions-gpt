@@ -1610,6 +1610,7 @@
     for(const ally of orderedAllies){
       if(ally.status!=="active"||!livingEnemies().length)continue;
       ally.turnAP=ally.actionPoints||actionPointsForSize(ally.size||UNIT_CATALOG[ally.unitKey]?.size||1);
+      if(hasStatus(ally,"stunned")){ally.turnAP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
       if(ally.retreating){
         const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room")||{x:b.playerPosition.x,y:b.playerPosition.y};
         if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnAP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
@@ -1617,7 +1618,6 @@
         if(retreatStep&&spendUnitMovement(ally,retreatStep)){ally.turnAP=0;b.log.unshift(ally.name+" is retreating toward the throne room.");continue;}
         ally.turnAP=0;b.log.unshift(ally.name+" could not find a safe route to the throne room.");continue;
       }
-      if(hasStatus(ally,"stunned")){ally.turnAP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const order=ally.orders||"guard",reach=ownReach(ally);
