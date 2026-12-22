@@ -415,8 +415,27 @@
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
     const humanTiles=[];
-    for(let x=entrance.x+1;x<f.width&&humanTiles.length<3;x++){if(x===core.x&&entrance.y===core.y)continue;humanTiles.push({x,y:entrance.y});}
-    while(humanTiles.length<3){const p=walkable.find(p=>!(p.x===entrance.x&&p.y===entrance.y)&&!(p.x===core.x&&p.y===core.y)&&!humanTiles.some(q=>q.x===p.x&&q.y===p.y));if(!p)break;humanTiles.push(p);}
+    const blockedStart=p=>s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"));
+    // Spawn four compact stacks instead of putting four backliners together
+    // in the third tile (which exceeds the two-backliner stack limit).
+    const preferredStarts=[
+      {x:entrance.x+1,y:entrance.y},{x:entrance.x+2,y:entrance.y},
+      {x:entrance.x+1,y:entrance.y+1},{x:entrance.x+2,y:entrance.y+1},
+      {x:entrance.x,y:entrance.y+1},{x:entrance.x+1,y:entrance.y+2},
+      {x:entrance.x+2,y:entrance.y+2}
+    ];
+    for(const p of preferredStarts){
+      if(humanTiles.length>=4)break;
+      if(p.x<0||p.y<0||p.x>=f.width||p.y>=f.height||blockedStart(p)||
+        p.x===entrance.x&&p.y===entrance.y||p.x===core.x&&p.y===core.y||
+        humanTiles.some(q=>q.x===p.x&&q.y===p.y))continue;
+      humanTiles.push(p);
+    }
+    while(humanTiles.length<4){
+      const p=walkable.filter(p=>!blockedStart(p)&&!(p.x===entrance.x&&p.y===entrance.y)&&!(p.x===core.x&&p.y===core.y)&&!humanTiles.some(q=>q.x===p.x&&q.y===p.y))
+        .sort((a,z)=>Math.max(Math.abs(a.x-entrance.x),Math.abs(a.y-entrance.y))-Math.max(Math.abs(z.x-entrance.x),Math.abs(z.y-entrance.y)))[0];
+      if(!p)break;humanTiles.push(p);
+    }
     const roles=["tank","melee","ranged","mage","healer","support"],names={tank:"Human Tank",melee:"Human Melee Fighter",ranged:"Human Ranged Fighter",mage:"Human Mage",healer:"Human Healer",support:"Human Support"};
     const colors=["red","blue","green","yellow","white","black","purple","pink"];
     const hpByRole={tank:24,melee:18,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,ranged:4,mage:5,healer:2,support:3};
@@ -426,8 +445,9 @@
     };
     const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"];
     const enemies=[];
-    humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){
-      const rosterIndex=index*4+n,role=roles[rosterIndex%roles.length],hp=hpByRole[role];
+    const spawnGroups=[[0,1,2,3],[6,7,4,5],[8,9],[10,11]];
+    humanTiles.forEach((p,index)=>{for(const rosterIndex of (spawnGroups[index]||[])){
+      const role=roles[rosterIndex%roles.length],hp=hpByRole[role];
       enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
     }});
     bReset: {
