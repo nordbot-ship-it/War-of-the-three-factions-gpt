@@ -55,7 +55,7 @@
     }
     return {
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
-      player:{id:"player",name:"Demon Lord",faction:"Chaos",level:1,xp:0,xpNext:10000,sp:10,
+      player:{id:"player",name:"Demon Lord",faction:"Chaos",level:1,hp:100,maxHp:100,xp:0,xpNext:10000,sp:10,
         stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,lat:start.lat,lng:start.lng},
         kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
@@ -290,7 +290,7 @@
     const enemies=[];
     humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){const role=roles[n],hp=role==="tank"?24:role==="mage"?13:18;enemies.push({id:uid("human"),name:names[role],role,hp,maxHp:hp,damage:role==="mage"?5:3,rank:"F",status:"active",position:{x:p.x,y:p.y},icon:role==="tank"?"🛡️":role==="melee"?"⚔️":role==="ranged"?"🏹":"🪄"});}});
     bReset: {
-      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,enemies,log:[]};
+      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit:{id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}},enemies,log:[]};
     }
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
@@ -424,44 +424,31 @@
       return {turn:b.turn,bp:b.bp,active:false};
     }
 
-    // Enemies select vulnerable allied stacks, spread attacks after a kill is secured,
-    // and reposition one tile when doing so improves their engagement.
-    const occupiedByEnemy=(x,y,self)=>livingEnemies().filter(e=>e.id!==self.id&&e.position.x===x&&e.position.y===y).length>=4;
-    const occupiedByAlly=(x,y)=>livingAllies().some(u=>u.position?.x===x&&u.position?.y===y);
-    for(const enemy of livingEnemies().sort((a,c)=>Math.min(...livingAllies().map(u=>distance(a.position,u.position||b.playerPosition)))-Math.min(...livingAllies().map(u=>distance(c.position,u.position||b.playerPosition))))){
-      const targets=livingAllies();
-      if(!targets.length)break;
+    // Invaders prioritize the dungeon core, then the Demon Lord. They avoid fighting allied stacks.
+    const core=b.coreUnit||{id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...floor(s,b.floorId).core}};
+    b.coreUnit=core;
+    const player=s.player;
+    for(const enemy of livingEnemies()){
+      if(enemy.status!=="active")continue;
+      const coreAlive=core.status==="active"&&core.hp>0;
+      const objective=coreAlive?core.position:b.playerPosition;
+      const d=distance(enemy.position,objective);
       const enemyReach=enemy.role==="mage"?3:enemy.role==="ranged"?2:1;
-      const targetScore=(u)=>{
-        return u.hp+(u.role==="tank"?5:0);
-      };
-      targets.sort((a,c)=>targetScore(a)-targetScore(c)||distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition));
-      let target=targets[0],targetPos=target.position||b.playerPosition;
-      let d=distance(enemy.position,targetPos);
-      const canStep=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&!(b.playerPosition.x===x&&b.playerPosition.y===y)&&!occupiedByEnemy(x,y,enemy)&&!occupiedByAlly(x,y);
-      const steps=[{x:enemy.position.x,y:enemy.position.y-1},{x:enemy.position.x+1,y:enemy.position.y},{x:enemy.position.x,y:enemy.position.y+1},{x:enemy.position.x-1,y:enemy.position.y}].filter(p=>canStep(p.x,p.y));
-      let chosen=null;
-      if(enemy.role==="ranged"||enemy.role==="mage"){
-        if(d>enemyReach)chosen=steps.filter(p=>distance(p,targetPos)<d).sort((a,c)=>distance(a,targetPos)-distance(c,targetPos))[0]||null;
-        else if(d<2)chosen=steps.filter(p=>distance(p,targetPos)>d&&distance(p,targetPos)<=enemyReach).sort((a,c)=>distance(c,targetPos)-distance(a,targetPos))[0]||null;
-      }else if(d>1){
-        chosen=steps.filter(p=>distance(p,targetPos)<d).sort((a,c)=>distance(a,targetPos)-distance(c,targetPos))[0]||null;
-      }
-      if(chosen){enemy.position=chosen;b.log.unshift(`${enemy.name} moved to tile (${chosen.x+1}, ${chosen.y+1}).`);}
-      // Re-evaluate after movement; ranged enemies keep their distance while melee closes.
-      const inRange=targets.filter(u=>distance(enemy.position,u.position||b.playerPosition)<=enemyReach);
-      if(!inRange.length)continue;
-      inRange.sort((a,c)=>targetScore(a)-targetScore(c)||distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition));
-      target=inRange[0];
-      const damage=Math.max(1,enemy.damage||1),beforeCount=target.count,perUnit=target.unitMaxHp||((target.maxHp||target.hp)/Math.max(1,target.count));
-      target.hp=Math.max(0,target.hp-damage);
-      const survivors=target.hp>0?Math.min(target.count,Math.ceil((target.hp-1e-9)/perUnit)):0;
-      if(survivors<target.count){const lost=target.count-survivors;target.count=survivors;target.maxHp=perUnit*survivors;s.player.unitsLost+=lost;b.log.unshift(`${lost} ${target.name} ${lost===1?"unit":"units"} fell.`);}
-      if(survivors===0)target.status="defeated";
-      b.log.unshift(`${enemy.name} dealt ${damage} damage to ${target.name} stack (${beforeCount} → ${target.count} units).`);
-      if(target.hp===0){target.status="defeated";b.log.unshift(`${target.name} stack was wiped out.`);}
+      const canStep=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&
+        !livingEnemies().some(other=>other.id!==enemy.id&&other.position.x===x&&other.position.y===y)&&
+        !livingAllies().some(u=>u.position?.x===x&&u.position?.y===y)&&
+        (x===objective.x&&y===objective.y||!(b.playerPosition.x===x&&b.playerPosition.y===y));
+      const damageCore=()=>{core.hp=0;core.status="destroyed";b.log.unshift(enemy.name+" entered the core room and destroyed the 1-HP Dungeon Core.");addEvent(s,"combat","The Dungeon Core was destroyed by an invader.");};
+      const damagePlayer=()=>{const damage=Math.max(1,enemy.damage||1);player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);b.log.unshift(enemy.name+" dealt "+damage+" damage to the Demon Lord. ("+player.hp+"/"+(player.maxHp||100)+" HP)");if(player.hp===0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");}};
+      if(coreAlive&&enemy.position.x===objective.x&&enemy.position.y===objective.y){damageCore();continue;}
+      if(!coreAlive&&d<=enemyReach){damagePlayer();continue;}
+      const steps=[{x:enemy.position.x,y:enemy.position.y-1},{x:enemy.position.x+1,y:enemy.position.y},{x:enemy.position.x,y:enemy.position.y+1},{x:enemy.position.x-1,y:enemy.position.y}]
+        .filter(p=>canStep(p.x,p.y)&&distance(p,objective)<d).sort((a,c)=>distance(a,objective)-distance(c,objective));
+      if(steps.length){enemy.position=steps[0];b.log.unshift(enemy.name+" advanced toward "+(coreAlive?"the Dungeon Core":"the Demon Lord")+", avoiding your units.");}
+      if(coreAlive&&enemy.position.x===objective.x&&enemy.position.y===objective.y)damageCore();
+      else if(!coreAlive&&distance(enemy.position,b.playerPosition)<=enemyReach)damagePlayer();
     }
-    b.turn++;b.round++;b.bp=b.bpMax;
+        b.turn++;b.round++;b.bp=b.bpMax;
     return {turn:b.turn,bp:b.bp,active:b.active};
   }
   function endTurn(s) {
@@ -472,7 +459,7 @@
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap};
   }
   function save(s) {assertState(s);return JSON.stringify(s);}
-  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);for(const u of s.units||[])if(u.status==="active")normalizeUnitStack(u);assertState(s);return s;}
+  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);s.player.hp=Number.isFinite(s.player.hp)?s.player.hp:100;s.player.maxHp=Number.isFinite(s.player.maxHp)?s.player.maxHp:100;for(const u of s.units||[])if(u.status==="active")normalizeUnitStack(u);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
