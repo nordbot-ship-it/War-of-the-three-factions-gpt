@@ -1179,7 +1179,7 @@
     const o=ensureOrderSystems(s),v=o.vengeance;if(!v?.active)throw new Error("No active Vengeance operation.");
     const p=v.participants.find(x=>x.country===country);if(!p||p.status!=="committed")throw new Error("That country is not an active participant.");
     p.status="withdrawn";p.withdrawalReason=reason;
-    if(country===v.hostCountry){v.active=false;v.endedTurn=s.meta.turn;v.endReason="The host country withdrew: "+reason;o.lastVengeanceFailed=true;o.vengeance=null;addEvent(s,"vengeance","Vengeance ended because its host country withdrew.",{country,reason});return {ended:true,hostWithdrawn:true};}
+    if(country===v.hostCountry){v.active=false;v.endedTurn=s.meta.turn;v.endReason="The host country withdrew: "+reason;o.lastVengeanceFailed=true;s.meta.lastVengeanceFailed=true;o.vengeance=null;addEvent(s,"vengeance","Vengeance ended because its host country withdrew.",{country,reason});return {ended:true,hostWithdrawn:true};}
     addEvent(s,"vengeance",country+" withdrew from the multinational Vengeance operation.",{country,reason});
     return {ended:false,hostWithdrawn:false};
   }
@@ -1194,7 +1194,7 @@
     const tooManyElite=highInitial>0&&highLoss/highInitial>=v.thresholds.highRankLossFraction;
     const delayed=committed.length>0&&committed.every(p=>p.reinforcementDelay>=v.thresholds.localReplacementDelay);
     const host=v.participants.find(p=>p.country===v.hostCountry);
-    if(!host||host.status!=="committed"){v.active=false;v.endReason="Host country withdrew";o.lastVengeanceFailed=true;o.vengeance=null;return {active:false,sustainable:false,reason:v.endReason};}
+    if(!host||host.status!=="committed"){v.active=false;v.endReason="Host country withdrew";o.lastVengeanceFailed=true;s.meta.lastVengeanceFailed=true;o.vengeance=null;return {active:false,sustainable:false,reason:v.endReason};}
     if(tooManyGlobal||tooManyElite||delayed||!committed.length){const reason=tooManyGlobal?"Cumulative national adventurer losses exceeded the operation threshold.":tooManyElite?"Too many A- and S-rank adventurers were lost.":delayed?"Local reinforcement delays made the operation unsustainable.":"No participating countries remain.";
       v.active=false;v.endedTurn=s.meta.turn;v.endReason=reason;o.lastVengeanceFailed=true;o.vengeance=null;addEvent(s,"vengeance","ORDER called off Vengeance: "+reason);return {active:false,sustainable:false,reason};}
     return {active:true,sustainable:true,remainingAdventurers:total,losses:clone(v.losses)};
@@ -1203,6 +1203,12 @@
     const v=ensureOrderSystems(s).vengeance;if(!v?.active)throw new Error("No active Vengeance operation.");
     const p=v.participants.find(x=>x.country===country);if(!p||p.status!=="committed")throw new Error("Country is not an active participant.");
     p.reinforcementDelay=Math.max(0,Math.floor(Number(turns)||0));return p.reinforcementDelay;
+  }
+  function endOrderVengeance(s,failed=false,reason="Operation concluded") {
+    const o=ensureOrderSystems(s),v=o.vengeance;if(!v?.active)throw new Error("No active Vengeance operation.");
+    v.active=false;v.endedTurn=s.meta.turn;v.endReason=reason;o.lastVengeanceFailed=!!failed;s.meta.lastVengeanceFailed=!!failed;o.lastVengeanceSummary=clone(v);o.vengeance=null;
+    addEvent(s,"vengeance","Vengeance operation ended: "+reason,{failed:!!failed,hostCountry:v.hostCountry,participants:v.participants.map(p=>p.country)});
+    return {failed:!!failed,hostCountry:v.hostCountry,reason};
   }
   function orderSnipeRoster(roster,maximumSize) {
     const eligible=(roster||[]).filter(u=>{const rank=String(u.rank||"F").toUpperCase();return rank==="S"||(rank==="A"&&["healer","support"].includes(String(u.role||u.className||"").toLowerCase()));});
@@ -1237,7 +1243,7 @@
   function setInvaderObjective(s,objective,quest=null){
     if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");
     if(!s.combat?.active||!s.combat.partyState)throw new Error("There is no active invading party.");
-    if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");
+    if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");
     
     const party=s.combat.partyState;party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
     if(objective==="dungeon_snipe"){party.snipeAssignments=(s.combat.enemies||[]).map((e,i)=>({id:e.id,role:i<Math.ceil(s.combat.enemies.length*.7)?"core":"distraction"}));}
@@ -1249,7 +1255,7 @@
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
-    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const partyLimit=configuredPartyLimit;
+    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const partyLimit=configuredPartyLimit;
     const stackCount=Math.ceil(partyLimit/4);
     const humanTiles=[];
     const blockedStart=p=>s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"));
@@ -1340,7 +1346,7 @@
       const initialBP=DEMON_LORD_BP;
       s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
     }
     s.player.position={...s.combat.playerPosition};for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
@@ -1424,7 +1430,22 @@
       const home=b.allyStartPositions?.[unit.id];
       if(home&&unit.status==="active"&&unit.hp>0){unit.position={...home.position};unit.facing=home.facing;}
     }
-    if(b.partyState){if(b.partyState.objective==="vengeance"&&(b.retreat||b.defeat||b.partyState.retreatReason||(b.enemies||[]).every(e=>["defeated","downed","dead","escaped","captured"].includes(e.status))))s.meta.lastVengeanceFailed=true;b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};}
+    if(b.partyState){
+      const isVengeance=b.partyState.objective==="vengeance";
+      for(const enemy of b.enemies||[]){
+        const country=enemy.country||b.partyState.country||b.partyState.hostCountry||s.player?.territory?.country;
+        if(isVengeance&&ensureOrderSystems(s).vengeance?.active&&country){
+          if(["defeated","dead"].includes(enemy.status))recordVengeanceLoss(s,country,"dead",enemy.rank||"E");
+          else if(enemy.status==="captured")recordVengeanceLoss(s,country,"captured",enemy.rank||"E");
+          else if(enemy.permanentlyInjured||enemy.permanentInjury)recordVengeanceLoss(s,country,"permanentlyInjured",enemy.rank||"E");
+          else if(enemy.status==="missing")recordVengeanceLoss(s,country,"missing",enemy.rank||"E");
+        }else if(!isVengeance&&["defeated","dead"].includes(enemy.status)){
+          try{recordOrderThreat(s,enemy.renowned||enemy.famous||enemy.legendary?"renowned_team_wipe":"dungeon_killings",{country,multiplier:enemy.renowned||enemy.famous||enemy.legendary?1:0.5,character:enemy.name});}catch(error){}
+        }
+      }
+      if(isVengeance&&ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);
+      b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};
+    }
     b.globalTurnFinalized=true;
     addEvent(s,"combat",`Combat ended after ${completed} combat turns. Global turn ${completed%8===0?"was already advanced on the eighth-turn boundary":"advanced once at combat end"}; AP fully restored to ${s.player.ap}.`);
   }
@@ -2656,7 +2677,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,ensureOrderSystems,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,ensureOrderSystems,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
