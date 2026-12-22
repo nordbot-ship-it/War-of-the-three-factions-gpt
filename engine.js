@@ -897,7 +897,7 @@
     if(Number(s.player.stamina??effectiveMaxStamina(s.player))<staminaCost)throw new Error("Not enough stamina to move.");
     if(b.bp<bpCost){
       if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
-      b.movementLockedNextTurn=true;b.bp=0;
+      b.movementLockedNextTurn=true;b.movementLocked=true;b.bp=0;
       s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
       b.playerPosition=path[path.length-1];
       b.log.unshift("Demon Lord committed to an overlong movement, spending all remaining BP. Movement recovery will prevent movement next turn and halve that turn's BP.");
@@ -1122,7 +1122,7 @@
       if(unit.movementLocked||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
       if(Number(unit.turnBP??p.bp)<cost){
         if(p.name!=="Super slow")return false;
-        unit.turnBP=0;unit.movementLockedNextTurn=true;
+        unit.turnBP=0;unit.movementLockedNextTurn=true;unit.movementLocked=true;
         unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
         unit.position={x:next.x,y:next.y};return true;
       }
