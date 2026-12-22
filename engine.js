@@ -421,7 +421,7 @@
   }
   function regenerateStamina(unit,percent=.05) {
     initializeStamina(unit);
-    const cap=effectiveMaxStamina(unit),gain=Math.max(1,Math.ceil(cap*percent));
+    const cap=effectiveMaxStamina(unit),gain=Math.max(1,Math.round(cap*percent));
     unit.stamina=Math.min(cap,unit.stamina+gain);
     return gain;
   }
