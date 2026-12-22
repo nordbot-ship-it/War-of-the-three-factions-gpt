@@ -399,12 +399,12 @@
     b.bp-=1;b.playerPosition=next;b.log.unshift(`Demon Lord moved to tile (${next.x+1}, ${next.y+1}) · 1 BP spent.`);return clone(next);
   }
   function updateBattleClearState(b) {
-    const cleared=b.enemies.every(e=>e.status==="defeated"||e.status==="captured");
+    const cleared=b.enemies.every(e=>["defeated","captured","escaped","downed","dead"].includes(e.status));
     if(cleared&&b.partyState&&Array.isArray(b.partyState.lootCollected)&&b.partyState.lootCollected.length&&!b.partyState.lootStatus){
       b.partyState.lootStatus=(b.partyState.escapedIds||[]).length?"retained_by_party":"lost_on_party_wipe";
       b.log.unshift(b.partyState.lootStatus==="retained_by_party"?"The surviving party escaped with its collected loot.":"The party was wiped out; its collected loot was lost.");
     }
-    if(cleared&&!b.infiniteBP){b.infiniteBP=true;b.bp=Number.MAX_SAFE_INTEGER;b.bpMax=Number.MAX_SAFE_INTEGER;b.log.unshift("All enemies have been defeated or captured. Battle Points are now unlimited. Choose End Battle when ready.");}
+    if(cleared&&!b.infiniteBP){b.infiniteBP=true;b.bp=Number.MAX_SAFE_INTEGER;b.bpMax=Number.MAX_SAFE_INTEGER;b.log.unshift("All enemies have fled, died, been downed, or been captured. Battle Points are now unlimited. Choose End Battle when ready.");}
     return cleared;
   }
   function expireDownedEnemies(s,b) {
@@ -444,7 +444,7 @@
   }
   function endBattle(s) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
-    if(!updateBattleClearState(b))throw new Error("You can end the battle after every enemy has been defeated or captured.");
+    if(!updateBattleClearState(b))throw new Error("You can end the battle after every enemy has fled, died, been downed, or been captured.");
     b.active=false;b.completed=true;finishCombat(s,b);addEvent(s,"combat","You ended the battle after clearing every enemy.");return {active:false,completed:true,ap:s.player.ap,globalTurn:s.meta.turn};
   }
   function combatAttack(s,enemyId,style="slash") {
