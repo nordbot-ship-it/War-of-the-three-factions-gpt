@@ -1664,13 +1664,22 @@
       const wanted=category(mover);
       return wanted==="midline"||occupants.filter(v=>category(v)===wanted).length<2;
     };
-    const canEnemyStep=(enemy,x,y)=>x>=0&&y>=0&&x<width&&y<height&&
-      !rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))&&
-      canHumanPartyOccupy(enemy,x,y);
+    const canEnemyStep=(enemy,x,y)=>{
+      if(x<0||y<0||x>=width||y>=height||
+        !rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))===false||
+        !canHumanPartyOccupy(enemy,x,y))return false;
+      const from={x:enemy.position.x,y:enemy.position.y};
+      const dx=x-from.x,dy=y-from.y;
+      if(Math.abs(dx)+Math.abs(dy)!==1)return false;
+      try{movementTileRule(s,b,from,{x,y},dx,dy);}catch{return false;}
+      return true;
+    };
     const routeStep=(enemy,goal)=>{
       const key=(x,y)=>x+","+y,dist=new Map(),first=new Map(),open=[{x:enemy.position.x,y:enemy.position.y,cost:0}];
       dist.set(key(enemy.position.x,enemy.position.y),0);
-      const dirs=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+      // Dungeon movement is orthogonal. Diagonal steps would let a party
+      // cut across corridor walls or bypass a corridor's directional entry.
+      const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
       let bestKey=key(enemy.position.x,enemy.position.y),bestHeuristic=distance(enemy.position,goal),bestCost=0;
       while(open.length){
         open.sort((a,c)=>a.cost-c.cost);
@@ -1694,7 +1703,14 @@
       if(objective!=="dungeon_snipe")return;
       const blocker=(s.units||[]).find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===next.x&&u.position?.y===next.y);
       if(!blocker)return;
-      const exits=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]].map(([dx,dy])=>({x:next.x+dx,y:next.y+dy})).filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&!s.units.some(u=>u.id!==blocker.id&&u.status==="active"&&u.floorId===b.floorId&&u.position?.x===p.x&&u.position?.y===p.y)&&!b.enemies.some(u=>u.id!==enemy.id&&u.status==="active"&&u.position?.x===p.x&&u.position?.y===p.y)&&!(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
+      const exits=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>({x:next.x+dx,y:next.y+dy})).filter(p=>{
+        if(p.x<0||p.y<0||p.x>=width||p.y>=height||
+          rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))||
+          s.units.some(u=>u.id!==blocker.id&&u.status==="active"&&u.floorId===b.floorId&&u.position?.x===p.x&&u.position?.y===p.y)||
+          b.enemies.some(u=>u.id!==enemy.id&&u.status==="active"&&u.position?.x===p.x&&u.position?.y===p.y)||
+          (b.playerPosition.x===p.x&&b.playerPosition.y===p.y))return false;
+        try{movementTileRule(s,b,next,p,p.x-next.x,p.y-next.y);return true;}catch{return false;}
+      });
       if(exits.length){blocker.position=exits[0];b.log.unshift(enemy.name+" shoved past "+blocker.name+" to keep the Dungeon Snipe moving.");}
       else{const damage=Math.max(1,Math.ceil((Number(enemy.damage)||1)*1.75));blocker.hp=Math.max(0,(Number(blocker.hp)||0)-damage);normalizeUnitStack(blocker);if(blocker.hp<=0)blocker.status="defeated";b.log.unshift(enemy.name+" struck the blocking "+blocker.name+" with an elite attack for "+damage+" damage.");}
     };
@@ -2067,10 +2083,8 @@
         }
         let step=routeStep(enemy,entrance);
         if(!step||step.x===enemy.position.x&&step.y===enemy.position.y){
-          const alternatives=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(([dx,dy])=>({x:enemy.position.x+dx,y:enemy.position.y+dy}))
-            .filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&
-              !rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&
-              canHumanPartyOccupy(enemy,p.x,p.y))
+          const alternatives=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>({x:enemy.position.x+dx,y:enemy.position.y+dy}))
+            .filter(p=>canEnemyStep(enemy,p.x,p.y))
             .sort((a,c)=>distance(a,entrance)-distance(c,entrance));
           step=alternatives[0]||null;
         }
