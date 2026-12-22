@@ -1133,7 +1133,7 @@
       const home=b.allyStartPositions?.[unit.id];
       if(home&&unit.status==="active"&&unit.hp>0){unit.position={...home.position};unit.facing=home.facing;}
     }
-    if(b.partyState){b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};}
+    if(b.partyState){if(b.partyState.objective==="vengeance"&&(b.retreat||b.defeat||b.partyState.retreatReason))s.meta.lastVengeanceFailed=true;b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};}
     b.globalTurnFinalized=true;
     addEvent(s,"combat",`Combat ended after ${completed} combat turns. Global turn ${completed%8===0?"was already advanced on the eighth-turn boundary":"advanced once at combat end"}; AP fully restored to ${s.player.ap}.`);
   }
@@ -1629,6 +1629,7 @@
     const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):0),0);
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
     const partyResourceRatio=key=>{const members=activeParty.filter(e=>e.status==="active");return members.length?members.reduce((n,e)=>n+resourceRatio(e,key),0)/members.length:0;};
+    const visibleHostileUnits=enemyOrder.reduce((set,e)=>{const sight=e.sightTiles||sightTiles(e);for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&sight.some(p=>p.x===v.position.x&&p.y===v.position.y)))set.add(u.id);return set;},new Set());
     const visibleThreats=enemyOrder.reduce((set,e)=>{
       const sight=e.sightTiles||sightTiles(e);
       for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y))set.add(u.id);
@@ -1653,6 +1654,8 @@
       const trait=member.personality;
       if(objective==="vengeance"&&hpPct>20)chance=0;
       if(objective==="dungeon_snipe")chance=0;
+      if(objective==="grinding"&&visibleHostileUnits.size>=3)chance+=20;
+      if(objective==="looting"&&visibleHostileUnits.size>=2)chance+=25;
       if(objective==="grinding"||objective==="looting")chance=Math.min(95,chance*1.25);
       if(trait==="brave")chance*=.5;
       if(trait==="cowardly")chance*=1.5;
@@ -1778,7 +1781,7 @@
       candidates.sort((a,z)=>score(a)-score(z));
       return candidates[0]||{...party.entrance};
     };
-    if(!allSeen&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
+    const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
     if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
     if(!allSeeObjective&&party.mode==="regroup"){
       let regrouped=true;
@@ -1796,7 +1799,7 @@
     }else if(!allSeeObjective){
       if(party.mode!=="returning"&&party.mode!=="returned")party.mode="explore";
       if(!party.target||party.visited.includes(visitKey(party.target)))party.target=chooseExploreTarget();
-      if(party.mode!=="returned"&&(allSeen||party.stuckTurns>=3)){party.mode="returning";party.target={...party.entrance};}
+      if(party.mode!=="returned"&&(sweepComplete||party.stuckTurns>=3)){party.mode="returning";party.target={...party.entrance};}
       let moved=false;
       const atEntrance=partyLeader&&Math.max(Math.abs(partyLeader.position.x-party.entrance.x),Math.abs(partyLeader.position.y-party.entrance.y))<=1;
       if(party.mode==="returned"){
@@ -1807,9 +1810,13 @@
       }else{
         // Move each party member toward its own formation slot around the shared exploration target.
         // This avoids the old rigid translation failing whenever one follower is beside a wall or map edge.
+        if(objective==="looting"&&!party.lootTeamIds){party.lootTeamIds=enemyOrder.filter((e,i)=>i<Math.ceil(enemyOrder.length/2)).map(e=>e.id);party.distractionTeamIds=enemyOrder.filter(e=>!party.lootTeamIds.includes(e.id)).map(e=>e.id);const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)party.distractionTarget={...mobs.sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0].position};b.log.unshift("The looting party split into a looting team and a distraction team.");}
         for(const e of enemyOrder){
           const slot=party.formation.slots[e.id]||{x:0,y:0};
-          const desired={x:party.target.x+slot.x,y:party.target.y+slot.y};
+          let movementTarget=party.target;
+          if(objective==="looting"&&party.lootTeamIds?.includes(e.id)){const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));if(chests.length){const chest=chests.sort((a,z)=>distance(e.position,a)-distance(e.position,z))[0];movementTarget={x:chest.x,y:chest.y};}}
+          else if(objective==="looting"&&party.distractionTarget)movementTarget=party.distractionTarget;
+          const desired={x:movementTarget.x+slot.x,y:movementTarget.y+slot.y};
           // Keep the formation inside walkable map tiles instead of clamping
           // out-of-bounds backliners onto the map's outer edge.
           const boundedGoal=walkableTiles.filter(p=>distance(p,party.target)<=2)
@@ -1930,7 +1937,7 @@
       }
     }
     if(party.retreatReason&&activeParty.every(e=>e.status==="escaped"||e.status==="defeated"||e.status==="captured")){
-      b.active=false;b.retreat=true;party.lootStatus=party.lootCollected.length?"retained_by_party":"no_loot";b.log.unshift("The human party completed its retreat from the dungeon.");
+      b.active=false;b.retreat=true;if(objective==="vengeance")s.meta.lastVengeanceFailed=true;party.lootStatus=party.lootCollected.length?"retained_by_party":"no_loot";b.log.unshift("The human party completed its retreat from the dungeon.");
     }
     if(party.retreatReason){
       // Party-wide retreat movement was handled above; no combat or exploration actions follow.
@@ -1999,7 +2006,7 @@
         }
         const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
         const demonDistance=distance(enemy.position,b.playerPosition);
-        if(seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")){
+        if(seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;
@@ -2021,6 +2028,7 @@
         let goal=objective==="dungeon_snipe"?core.position:b.playerPosition;
         let visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
         if(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")visibleAllies=[];
+        if(objective==="looting"&&party.lootTeamIds?.includes(enemy.id)){visibleAllies=[];const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));if(chests.length){const chest=chests.sort((a,z)=>distance(enemy.position,a)-distance(enemy.position,z))[0];goal={x:chest.x,y:chest.y};}}
         if(!seesCoreNow&&!seesDemonNow&&!visibleAllies.length&&remembered.length){
           const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
           goal={...last.position};
