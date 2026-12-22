@@ -1343,7 +1343,7 @@
     }else if(type==="ally_move"){
       const order=String(args.order||"chase");
       if(!["chase","guard","wait"].includes(order))throw new Error("Dialogue movement orders may only use chase, guard, or wait.");
-      for(const u of targets){setUnitOrder(s,u.id,order);u.holdFire=false;}
+      for(const u of targets){setUnitOrder(s,u.id,order);u.holdFire=order==="wait";}
       log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to "+order+".");
     }else if(type==="ally_defend"){
       for(const u of targets){u.guardPosition={...(u.position||playerPos)};setUnitOrder(s,u.id,"guard");u.holdFire=false;}
@@ -2296,7 +2296,7 @@
           break;
         }
         if(!enemy.cannotAttackUntilStanceEnds&&visibleAllies.length){
-          visibleAllies.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position));
+          visibleAllies.sort((a,c)=>(enemy.tauntTargetId===a.id?-1:enemy.tauntTargetId===c.id?1:0)||distance(enemy.position,a.position)-distance(enemy.position,c.position));
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
           if(formation==="backline"){
             // Backliners split only after a nearby frontline has established
