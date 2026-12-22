@@ -2001,6 +2001,7 @@
           break;
         }
         if(enemy.retreating)break;
+        if(objective==="questing"&&party.questCompleted&&party.quest?.action!=="destroy"){enemy.turnAP=0;break;}
         if(["healer","buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v))){
           const wounded=b.enemies.filter(e=>e.status==="active"&&e.hp<e.maxHp).sort((a,c)=>a.hp/a.maxHp-c.hp/c.maxHp)[0];
           if(wounded&&enemy.role==="healer"&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
@@ -2103,7 +2104,7 @@
             if(enemy.personality==="bloodthirsty")return a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp);
             return distance(enemy.position,a.position)-distance(enemy.position,c.position);
           });
-          if(objective==="questing"&&party.quest?.targetType==="mob"){const wanted=party.quest.targetId?visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId):visibleAllies[0];if(wanted)visibleAllies=[wanted];else visibleAllies=[];if(wanted&&party.quest.action!=="destroy"&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the target monster was located.");enemy.turnAP=0;continue;}}
+          if(objective==="questing"&&party.quest?.targetType==="mob"){const wanted=party.quest.targetId?visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId):visibleAllies[0];if(!wanted){enemy.turnAP=0;break;}visibleAllies=[wanted];if(party.quest.action!=="destroy"&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the target monster was located.");enemy.turnAP=0;break;}}
           const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
           enemy.facing=cardinalFacing(enemy.position,targetAlly.position);
           if(allyDistance<=reach&&enemy.turnAP>=attackCost){
