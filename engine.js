@@ -890,9 +890,16 @@
     if(!item)throw new Error("That item is no longer in your inventory.");
     if(item.kind!=="consumable")throw new Error("Only consumable items can be used during combat.");
     if((item.count||0)<1)throw new Error("You do not have any of that item left.");
-    spendAP(s,1);
     const effect=item.key==="minor_potion"?{healing:30}:item.key==="stamina_potion"?{stamina:true}:null;
     if(!effect)throw new Error("This consumable does not have a combat effect yet.");
+    if(effect.stamina){
+      if((s.player.staminaPotionsUsed||0)>=3)throw new Error("This character has reached the limit of 3 stamina potions per rest.");
+      spendAP(s,1);
+      const result=useStaminaPotion(s,s.player);
+      b.log.unshift("Used "+item.name+" · restored "+result.restored+" stamina · 1 AP.");
+      return {item:item.name,...result};
+    }
+    spendAP(s,1);
     const restored=Math.min(effect.healing,Math.max(0,s.player.maxHp-s.player.hp));
     s.player.hp=Math.min(s.player.maxHp,s.player.hp+effect.healing);
     item.count--;
