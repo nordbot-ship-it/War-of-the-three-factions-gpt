@@ -74,7 +74,8 @@ test("ally movement requires a valid destination and stores the destination orde
   const destination = { x: Math.min(s.combat.mapWidth - 1, ally.position.x + 1), y: ally.position.y };
   const result = E.resolveDialogueProposal(s, { type: "ally_move", targetIds: [ally.id], args: { order: "guard", destination } }, { allies: [ally.id], enemies: [] });
   assert.equal(result.applied, true);
-  assert.deepEqual({ x: ally.moveGoal.x, y: ally.moveGoal.y }, destination);
+  assert.equal(ally.moveGoal.x, destination.x);
+  assert.equal(ally.moveGoal.y, destination.y);
   assert.throws(() => E.resolveDialogueProposal(s, { type: "ally_move", targetIds: [ally.id], args: { order: "guard", destination: { x: -1, y: 0 } } }, { allies: [ally.id], enemies: [] }), /valid destination tile/);
 });
 
