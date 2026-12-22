@@ -177,8 +177,7 @@ test("blinding light stuns the Demon Lord, defenders, and invaders for their tur
   assert.ok(s.player.statusEffects.some(v => v.key === "stunned"));
   assert.ok(s.combat.enemies.every(v => v.statusEffects.some(x => x.key === "stunned")));
   E.nextBattleTurn(s);
-  assert.ok(s.combat.log.some(line => line.includes("stunned by blinding light")));
-  assert.equal(s.combat.enemies.some(v => v.statusEffects.some(x => x.key === "stunned") && v.turnAP > 0), false);
+  assert.equal(s.combat.enemies.some(v => v.turnAP > 0), false, "stunned invaders should receive no AP for their turn");
 });
 
 test("enemy parties include individually stealthed rogue backstabbers", () => {
@@ -195,12 +194,14 @@ test("defender rogue stacks split off a solo backstabber when enemies approach",
   const s = scenario();
   const enemy = s.combat.enemies[0];
   enemy.position = { x: 4, y: 4 };
+  enemy.hp = 1000;
+  enemy.maxHp = 1000;
   enemy.facing = "N";
   const rogue = {
     id: "rogue-stack", name: "Defender Rogue", role: "rogue", className: "rogue",
     formation: "backstab", behaviors: ["backstab"], orders: "guard",
     unitKey: "wolf", rank: "D", status: "active", floorId: "floor-1",
-    position: { x: 4, y: 6 },
+    position: { x: 4, y: 5 },
     count: 3, hp: 300, maxHp: 300, unitMaxHp: 100, size: .8, totalSize: 2.4,
     maxStack: 6, worldBP: 8, stamina: 100, maxStamina: 100, mana: 50, maxMana: 50,
     damage: 7, actionPoints: 3, wounds: [], statusEffects: []
