@@ -766,11 +766,11 @@
       tank:["frontline","defensive"],melee:["head_on","balanced"],ranged:["backline","offensive"],
       mage:["midline","magic"],healer:["backline","healer"],support:["midline","buffer"]
     };
-    const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"];
+    const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious","explosive","reservist"];
     const enemies=[];
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
-      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,stamina:50,maxStamina:50,baseMaxStamina:50,staminaPotionsUsed:0,mana:100,maxMana:100,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],resourcePersonality:personalities[(rosterIndex*5+index)%personalities.length]==="explosive"?"explosive":personalities[(rosterIndex*5+index)%personalities.length]==="reservist"?"reservist":"balanced",hp,maxHp:hp,stamina:50,maxStamina:50,baseMaxStamina:50,staminaPotionsUsed:0,staminaPotions:1,mana:100,maxMana:100,manaPotions:1,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
     }
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; only a final partial stack may have fewer than 4.
@@ -1024,6 +1024,17 @@
     const livingAllies=()=>s.units.filter(u=>u.status==="active"&&u.count>0&&u.hp>0&&u.floorId===b.floorId);
     const livingEnemies=()=>b.enemies.filter(e=>e.status==="active"&&e.hp>0);
     const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));
+    const resourceRatio=(unit,key)=>{const cap=key==="mana"?effectiveMaxMana(unit):effectiveMaxStamina(unit);return clamp(Number(unit[key]??cap)/Math.max(1,cap),0,1);};
+    const resourcePersonality=unit=>unit.resourcePersonality||(["explosive","reservist"].includes(unit.personality)?unit.personality:"balanced");
+    const resourceLimit=unit=>resourcePersonality(unit)==="explosive"?.08:resourcePersonality(unit)==="reservist"?.55:.25;
+    const useAIResourcePotion=(unit,key)=>{
+      const field=key==="mana"?"manaPotions":"staminaPotions",used=key==="mana"?"manaPotionsUsed":"staminaPotionsUsed",ratio=resourceRatio(unit,key);
+      if(ratio>=.35||Number(unit[field]||0)<=0||Number(unit[used]||0)>=3)return false;
+      const cap=key==="mana"?effectiveMaxMana(unit):effectiveMaxStamina(unit),before=Number(unit[key]||0);
+      unit[key]=Math.min(cap,before+Math.ceil(cap*.5));unit[field]--;unit[used]=(unit[used]||0)+1;
+      if(key==="mana"&&unit.manaDowned&&unit.mana>=Math.ceil((unit.baseMaxMana||maxManaFor(unit))*.1)){unit.manaDowned=false;unit.status="active";unit.hp=Math.max(1,Number(unit.downedHp)||1);}
+      b.log.unshift(unit.name+" used a "+key+" potion and restored "+(unit[key]-before)+" "+key+".");return true;
+    };
     const allies=livingAllies(),enemies=livingEnemies();
     for(const ally of allies){if(!CARDINALS[ally.facing]){const nearest=enemies.slice().sort((a,c)=>distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position))[0];if(nearest)ally.facing=cardinalFacing(ally.position||b.playerPosition,nearest.position);}}
     for(const enemy of enemies){if(!CARDINALS[enemy.facing]){const nearest=allies.slice().sort((a,c)=>distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition))[0];enemy.facing=cardinalFacing(enemy.position,nearest?.position||b.playerPosition);}}
@@ -1072,7 +1083,8 @@
       const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
       const reach=ownReach(ally),ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
       const physical=category==="melee"||category==="ranged";
-      if(physical){initializeStamina(ally);if(ally.stamina<2){b.log.unshift(ally.name+" lacked stamina for a physical attack.");return;}ally.stamina-=2;}
+      if(physical){initializeStamina(ally);if(ally.stamina<2){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=2;}
+      else{initializeMana(ally);const cost=manaCostForSpell(ally,{strength:Math.max(1,base),duration:0});if(ally.mana<=effectiveMaxMana(ally)*.05||ally.mana<cost||resourcePersonality(ally)!=="explosive"&&resourceRatio(ally,"mana")<resourceLimit(ally)){b.log.unshift(ally.name+" held back a spell to conserve mana.");return;}drainMana(ally,cost);}
       const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier*(physical?.75:1));
@@ -1087,6 +1099,15 @@
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const order=ally.orders||"guard",reach=ownReach(ally);
+      useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");
+      const sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
+      if(Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally)))){
+        const safe=s.dungeon.rooms.filter(r=>r.floorId===b.floorId&&r.template==="safe_room").sort((a,z)=>distance(ally.position,a)-distance(ally.position,z))[0];
+        const goal=safe||ally.guardPosition||b.playerPosition;
+        const next=stepToward(ally.position,goal,ally);
+        if(next){ally.position=next;ally.turnAP=0;b.log.unshift(ally.name+" withdrew from combat to conserve resources and seek a safer position.");continue;}
+        if(safe&&ally.position.x===safe.x&&ally.position.y===safe.y){ally.turnAP=0;b.log.unshift(ally.name+" is holding in a Safe Room to recover.");continue;}
+      }
       let actions=0;
       while(ally.turnAP>0&&actions++<Math.ceil(ally.actionPoints||3)&&livingEnemies().length){
         const here=ally.position;
@@ -1283,6 +1304,7 @@
     const partyMaxHp=b.enemies.reduce((n,e)=>n+(e.maxHp||0),0);
     const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):0),0);
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
+    const partyResourceRatio=key=>{const members=activeParty.filter(e=>e.status==="active");return members.length?members.reduce((n,e)=>n+resourceRatio(e,key),0)/members.length:0;};
     const visibleThreats=enemyOrder.reduce((set,e)=>{
       const sight=e.sightTiles||sightTiles(e);
       for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y))set.add(u.id);
@@ -1299,6 +1321,10 @@
       if(hpPct<100)chance+=Math.min(15,visibleThreats*3);
       chance+=party.recentDeaths.length*10;
       chance-=Math.max(0,party.enemyKills||0)*10;
+      const personalReserve=Math.min(resourceRatio(member,"stamina"),resourceRatio(member,"mana"));
+      const groupReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
+      if(partyWide&&groupReserve<.12)chance+=35;else if(partyWide&&groupReserve<.22)chance+=12;
+      if(!partyWide&&personalReserve<.08)chance+=35;else if(!partyWide&&personalReserve<.15)chance+=15;
       const trait=member.personality;
       if(trait==="brave")chance*=.5;
       if(trait==="cowardly")chance*=1.5;
@@ -1314,6 +1340,9 @@
     const retreating=!!party.retreatReason||activeParty.some(e=>e.retreating);
     if(!party.retreatReason&&party.leaderId){
       const leader=b.enemies.find(e=>e.id===party.leaderId&&e.status==="active");
+      const groupReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
+      if(leader&&groupReserve<.3&&!party.resourceWithdrawing){party.resourceWithdrawing=true;party.resourceWithdrawTarget=s.dungeon.rooms.filter(r=>r.floorId===b.floorId&&r.template==="safe_room").sort((a,z)=>distance(leader.position,a)-distance(leader.position,z))[0]||party.entrance;b.log.unshift("The human party is withdrawing toward a safe recovery point to conserve resources, not fleeing the dungeon.");}
+      if(party.resourceWithdrawing&&groupReserve>=.65){party.resourceWithdrawing=false;party.resourceWithdrawTarget=null;b.log.unshift("The human party has recovered enough resources to resume its objective.");}
       if(leader&&Math.random()*100<fleeChance(leader,true)){
         party.retreatReason=leader.personality==="greedy"&&party.lootCollected.length>=2?"The greedy leader ordered a retreat with the party's collected loot.":"The party leader ordered a retreat.";
         for(const e of activeParty)e.retreating=true;
@@ -1321,6 +1350,11 @@
       }
     }
     for(const e of activeParty){
+      if(party.resourceWithdrawing&&!e.retreating&&e.status==="active"){
+        const goal=party.resourceWithdrawTarget||party.entrance;
+        if(e.position.x!==goal.x||e.position.y!==goal.y){const step=routeStep(e,goal);if(step){e.position=step;e.resourceWithdrawing=true;continue;}}
+        e.resourceResting=true;
+      }
       if(e.retreating||e.id!==party.leaderId){
         if(!e.retreating&&e.status==="active"&&Math.random()*100<fleeChance(e,false)){
           e.retreating=true;b.log.unshift(e.name+" broke away and is fleeing toward the entrance.");
@@ -1593,7 +1627,8 @@
           if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
           const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
           const physical=category==="melee"||category==="ranged";
-          if(physical){initializeStamina(enemy);if(enemy.stamina<2){b.log.unshift(enemy.name+" lacked stamina for a physical attack.");break;}enemy.stamina-=2;}
+          if(physical){initializeStamina(enemy);if(enemy.stamina<2){b.log.unshift(enemy.name+" conserved stamina rather than spend its last reserves.");break;}enemy.stamina-=2;}
+          else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
           const damage=rollDamage(base*check.damageMultiplier*(physical?.75:1));
           player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);staminaDamage(player,damage);
@@ -1663,7 +1698,8 @@
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
             const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
             const physical=category==="melee"||category==="ranged";
-            if(physical){initializeStamina(enemy);if(enemy.stamina<10){b.log.unshift(enemy.name+" lacked stamina for a physical attack.");break;}enemy.stamina-=10;}
+            if(physical){initializeStamina(enemy);if(enemy.stamina<2){b.log.unshift(enemy.name+" conserved stamina rather than spend its last reserves.");break;}enemy.stamina-=2;}
+            else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1));
