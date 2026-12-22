@@ -357,7 +357,7 @@
     const width=b.mapWidth,height=b.mapHeight;
     const occupiedByEnemy=(x,y,self)=>livingEnemies().filter(e=>e.id!==self.id&&e.position.x===x&&e.position.y===y).length>=4;
     const occupiedByAlly=(x,y)=>livingAllies().some(u=>u.position?.x===x&&u.position?.y===y);
-    for(const enemy of livingEnemies()){
+    for(const enemy of livingEnemies().sort((a,c)=>Math.min(...livingAllies().map(u=>distance(a.position,u.position||b.playerPosition)))-Math.min(...livingAllies().map(u=>distance(c.position,u.position||b.playerPosition))))){
       const targets=livingAllies();
       if(!targets.length)break;
       const enemyReach=enemy.role==="mage"?3:enemy.role==="ranged"?2:1;
