@@ -446,7 +446,7 @@
   function stealthRankIndex(target){const tier=stealthTierName(target);if(tier!=="invisible")return RANK_INDEX[STEALTH_DETECTION_RANK[tier]]??2;return Math.max(RANK_INDEX.A,RANK_INDEX[String(target?.rank??target?.overallRank??"A").toUpperCase()]??RANK_INDEX.A);}
   function stealthEffectiveTier(unit){const base=stealthTierIndex(unit);if(!unit?.stealthActive)return 0;const bonus=unit.stealthSource==="recon"||unit.orders==="recon"||unit.orders==="spy"?2:unit.stealthSource==="ambush"||unit.orders==="ambush"?1:0;return clamp(base+bonus,0,5);}
   function stealthAware(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");return Array.isArray(observer.stealthAwareIds)&&observer.stealthAwareIds.includes(id);}
-  function revealStealthTo(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");observer.stealthAwareIds=Array.isArray(observer.stealthAwareIds)?observer.stealthAwareIds:[];if(!observer.stealthAwareIds.includes(id))observer.stealthAwareIds.push(id);return true;}
+  function revealStealthTo(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");observer.stealthAwareIds=Array.isArray(observer.stealthAwareIds)?observer.stealthAwareIds:[];if(!observer.stealthAwareIds.includes(id))observer.stealthAwareIds.push(id);return true;}function revealStealthAttack(s,b,attacker,target){revealStealthTo(target,attacker);const observers=[s.player,...(s.units||[]),...(b.enemies||[])].filter(v=>v&&v.id!==attacker.id&&v.id!==target.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,b,observer.position,attacker.position,3))stealthShareAwareness(observer,attacker,observers);}
   function stealthTargetHidden(observer,target){return stealthEffectiveTier(target)>0&&!stealthAware(observer,target);}
   function stealthCanDetect(observer,target){if(stealthEffectiveTier(target)<=0)return true;const required=stealthRankIndex(target),manaRank=Math.max(RANK_INDEX[combatStatRank(observer,"mana")]??0,RANK_INDEX[combatStatRank(observer,"magic")]??0),bodyRank=RANK_INDEX[combatStatRank(observer,"body")]??0;return Math.max(manaRank,bodyRank)>=required;}
   function stealthLineOfSight(s,b,from,to,maxRange=5){if(!from||!to)return false;const dx=to.x-from.x,dy=to.y-from.y,dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist>maxRange)return false;const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===b.floorId);for(let i=1;i<dist;i++){const x=Math.round(from.x+dx*i/dist),y=Math.round(from.y+dy*i/dist);if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))return false;}return true;}
@@ -1231,7 +1231,7 @@
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
     if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
     const stealthStrike=stealthEffectiveTier(s.player)>0&&!stealthAware(target,s.player);
-    if(stealthEffectiveTier(s.player)>0){revealStealthTo(target,s.player);s.player.stealthActive=false;s.player.stealthSource=null;s.player.stealthExitPenalty=true;if(!b.infiniteBP)b.bp=Math.floor((b.bp||0)/2);}
+    if(stealthEffectiveTier(s.player)>0){revealStealthAttack(s,b,s.player,target);s.player.stealthActive=false;s.player.stealthSource=null;s.player.stealthExitPenalty=true;if(!b.infiniteBP)b.bp=Math.floor((b.bp||0)/2);}
     const raw=rollDamage(attack.damage)*(hasStatus(s.player,"taunted")?1:1)*(stealthStrike?1.25:1);
     const localized=localizedInjuryEffects(s.player),damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localized.meleeDamageMultiplier:1)*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(category==="magic"?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*consumeAttackPreparation(s.player,category)));
     const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,style);triggerDefensiveEffects(target,s.player,damage,b,true);}
@@ -1699,7 +1699,8 @@
     const visibleThreats=enemyOrder.reduce((set,e)=>{
       const sight=e.sightTiles||sightTiles(e);
       for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y&&!stealthTargetHidden(e,v)))set.set(u.id,stealthEffectiveTier(u)>0?1.1:1);
-      if(sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player))set.set("demon-lord",stealthEffectiveTier(player)>0?1.1:1);
+      if((sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player))||stealthAware(e,player))set.set("demon-lord",stealthEffectiveTier(player)>0?1.1:1);
+      for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&stealthAware(e,v)))set.set(u.id,stealthEffectiveTier(u)>0?1.1:1);
       if(core.status==="active"&&sight.some(p=>p.x===core.position.x&&p.y===core.position.y))set.set("dungeon-core",1);
       return set;
     },new Map()).values().reduce((sum,value)=>sum+value,0);
@@ -2043,7 +2044,7 @@
         // Recheck vision after every action and at the start of every turn.
         enemy.sightTiles=sightTiles(enemy);
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
-        const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player);
+        const seesDemonNow=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player);
         for(const hiddenTarget of allAllies())detectStealthForObserver(s,b,enemy,hiddenTarget,enemyOrder);
         const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y)&&!stealthTargetHidden(enemy,u));
         const sharedVisibleAllies=allAllies().filter(u=>stealthAware(enemy,u));
@@ -2086,7 +2087,7 @@
           if(core.hp<=0){if(objective==="questing"&&party.quest?.targetType==="core"){party.questCompleted=true;b.log.unshift("Quest objective completed: the Dungeon Core was destroyed.");}if(objective==="dungeon_snipe"){party.retreatReason="The Dungeon Snipe party destroyed its target and is immediately retreating.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);}if(loseAllCores())break;}
           continue;
         }
-        const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player);
+        const seesDemon=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player);
         const demonDistance=distance(enemy.position,b.playerPosition);
         if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnAP=0;continue;}
         if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
@@ -2102,7 +2103,7 @@
           else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
           const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(player,enemy);
-          if(stealthEffectiveTier(enemy)>0){revealStealthTo(player,enemy);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
+          if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,player);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
           const rawDamage=rollDamage(base*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1)*(stealthStrike?1.25:1));
           let damage=Math.max(0,Math.round(rawDamage*statusIncomingDamageMultiplier(player,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?"physical":"physical")));
           const survival=applySpecialSurvival(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0)b.playerLastDamagedTurn=b.turn;staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));
@@ -2187,7 +2188,7 @@
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(targetAlly,enemy);
-            if(stealthEffectiveTier(enemy)>0){revealStealthTo(targetAlly,enemy);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
+            if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,targetAlly);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
             const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1)*(stealthStrike?1.25:1));
             targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));normalizeUnitStack(targetAlly);
             if(objective==="questing"&&party.quest?.targetType==="mob"&&!party.questCompleted&&targetAlly.status==="defeated"&&(!party.quest.targetId||party.quest.targetId===targetAlly.id||party.quest.targetId===targetAlly.unitKey)){party.questCompleted=true;b.log.unshift("Quest objective completed: target monster defeated.");}
