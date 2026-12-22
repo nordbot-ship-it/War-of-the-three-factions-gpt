@@ -469,8 +469,11 @@
       };
       for(let i=0;i<count;i++){const unit=front.shift();if(unit)groups[i].push(unit);}
       takeBalanced(front,"frontline");
+      // Give every stack a backliner where available, then balance extras.
+      for(let i=0;i<count;i++){const unit=back.shift();if(unit&&groups[i].length<4)groups[i].push(unit);}
       takeBalanced(back,"backline");
-      takeBalanced(middle,"midline");
+      // Fill stacks in order so only the final stack can be partial.
+      for(const group of groups)while(group.length<4&&middle.length)group.push(middle.shift());
       for(const group of groups){
         if(group.some(u=>kind(u)==="frontline"))continue;
         const candidate=group.find(u=>kind(u)!=="backline")||group[0];
