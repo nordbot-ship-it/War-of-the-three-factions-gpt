@@ -283,9 +283,9 @@
   }
   function combatMovePlayer(s,direction) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
-    if(!["forward","back","up","down"].includes(direction))throw new Error("Choose a valid adjacent direction.");
+    if(!["forward","back","up","down","left","right"].includes(direction))throw new Error("Choose a valid adjacent direction.");
     if(b.bp<1)throw new Error("Not enough Battle Points to move.");
-    const delta={forward:[0,-1],back:[0,1],up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[direction]||({forward:[0,-1],back:[0,1]}[direction]);
+    const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
     const next={x:b.playerPosition.x+delta[0],y:b.playerPosition.y+delta[1]};
     if(next.x<0||next.y<0||next.x>=b.mapWidth||next.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
     if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))throw new Error("Humans occupy that tile. Defeat every human there before moving onto it.");
