@@ -2324,9 +2324,9 @@
         catch(error){if(updateBattleClearState(b)){b.active=false;b.completed=true;break;}throw error;}
         if(s.player.hp<=0){s.player.status="dead";b.active=false;b.defeat=true;break;}
       }
-      b.worldTurnSimulation=false;
       if(b.active&&updateBattleClearState(b)){b.active=false;b.completed=true;}
       if(!b.active&&!b.globalTurnFinalized)finishCombat(s,b);
+      b.worldTurnSimulation=false;
       advanceGlobalTurn(s);
       if(s.player.hp<=0){s.player.status="dead";s.gameOver={reason:"The Demon Lord was killed during the invasion.",turn:s.meta.turn,day:s.meta.day};addEvent(s,"gameover","The Demon Lord was killed while the world turn was passing. The dungeon has fallen.");}
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
