@@ -332,7 +332,6 @@
     const livingAllies=()=>s.units.filter(u=>u.status==="active"&&u.count>0&&u.hp>0&&u.floorId===b.floorId);
     const livingEnemies=()=>b.enemies.filter(e=>e.status==="active"&&e.hp>0);
     const distance=(a,c)=>Math.abs(a.x-c.x)+Math.abs(a.y-c.y);
-    const predicted=new Map();
     const allies=livingAllies(),enemies=livingEnemies();
 
     // Allied units attack first, after the player's actions and before enemy movement.
@@ -341,11 +340,9 @@
       const candidates=livingEnemies().filter(e=>distance(ally.position||b.playerPosition,e.position)<=reach);
       if(!candidates.length)continue;
       candidates.sort((a,c)=>{
-        const aLeft=a.hp-(predicted.get(a.id)||0),cLeft=c.hp-(predicted.get(c.id)||0);
-        return aLeft-cLeft||distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position);
+        return a.hp-c.hp||distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position);
       });
       const target=candidates[0],damage=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
-      predicted.set(target.id,(predicted.get(target.id)||0)+damage);
       target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
       b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name}.`);
       if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated by your units.`);}
@@ -357,17 +354,15 @@
 
     // Enemies select vulnerable allied stacks, spread attacks after a kill is secured,
     // and reposition one tile when doing so improves their engagement.
-    const incoming=new Map();
     const width=b.mapWidth,height=b.mapHeight;
-    const occupiedByEnemy=(x,y,self)=>livingEnemies().some(e=>e.id!==self.id&&e.position.x===x&&e.position.y===y);
+    const occupiedByEnemy=(x,y,self)=>livingEnemies().filter(e=>e.id!==self.id&&e.position.x===x&&e.position.y===y).length>=4;
     const occupiedByAlly=(x,y)=>livingAllies().some(u=>u.position?.x===x&&u.position?.y===y);
     for(const enemy of livingEnemies()){
       const targets=livingAllies();
       if(!targets.length)break;
       const enemyReach=enemy.role==="mage"?3:enemy.role==="ranged"?2:1;
       const targetScore=(u)=>{
-        const dealt=incoming.get(u.id)||0,remaining=Math.max(0,u.hp-dealt);
-        return remaining+(u.role==="tank"?5:0);
+        return u.hp+(u.role==="tank"?5:0);
       };
       targets.sort((a,c)=>targetScore(a)-targetScore(c)||distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition));
       let target=targets[0],targetPos=target.position||b.playerPosition;
@@ -388,7 +383,7 @@
       inRange.sort((a,c)=>targetScore(a)-targetScore(c)||distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition));
       target=inRange[0];
       const damage=Math.max(1,enemy.damage||1),before=target.hp;
-      target.hp=Math.max(0,target.hp-damage);incoming.set(target.id,(incoming.get(target.id)||0)+damage);
+      target.hp=Math.max(0,target.hp-damage);
       b.log.unshift(`${enemy.name} dealt ${damage} damage to ${target.name}.`);
       if(before>0&&target.hp===0){target.status="defeated";s.player.unitsLost+=target.count;b.log.unshift(`${target.name} stack was wiped out.`);}
     }
