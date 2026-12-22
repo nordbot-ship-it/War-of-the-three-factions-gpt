@@ -1743,6 +1743,7 @@
     }
     const partyLeader=enemyOrder[0];
     const partyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/Math.max(1,enemyOrder.length),y:p.y+e.position.y/Math.max(1,enemyOrder.length)}),{x:0,y:0});
+    if(objective==="looting"&&!party.lootSplitLogged){const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)party.distractionTarget={...mobs.sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0].position};party.lootSplitLogged=true;b.log.unshift("The looting party split into a looting team and a distraction team.");}
     if(!party.coreSaboteurId&&enemyOrder.some(e=>(e.sightTiles||[]).some(p=>p.x===core.position.x&&p.y===core.position.y))&&["vengeance","looting","exploration","questing"].includes(objective)){party.coreSaboteurId=enemyOrder.slice().reverse().find(e=>e.status==="active")?.id||null;b.log.unshift("The party split off "+(b.enemies.find(e=>e.id===party.coreSaboteurId)?.name||"a member")+" to attack the Dungeon Core.");}
     const enemyCanEngage=e=>{
       const sight=sightTiles(e),behaviors=e.behaviors||[];
@@ -1753,8 +1754,17 @@
       if(formation==="midline")reach=Math.max(2,reach);
       if(formation==="backline"||style==="magic")reach=Math.max(3,reach);
       const canReach=p=>sight.some(v=>v.x===p.x&&v.y===p.y)&&distance(e.position,p)<=reach;
-      if(core.status==="active"&&core.hp>0&&canReach(core.position))return true;
-      if(canReach(b.playerPosition))return true;
+      const seesCore=core.status==="active"&&core.hp>0&&canReach(core.position),seesDemon=canReach(b.playerPosition);
+      if(objective==="dungeon_snipe")return party.snipeAssignments?.find(a=>a.id===e.id)?.role==="core"?seesCore:seesDemon;
+      if(objective==="questing"&&party.quest){
+        const q=party.quest,type=q.targetType||"core";
+        if(type==="core")return seesCore;
+        if(type==="demon_lord")return seesDemon;
+        if(type==="mob")return allAllies().some(u=>u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId)&&canReach(u.position));
+        return false;
+      }
+      if(seesCore)return true;
+      if(seesDemon)return true;
       return allAllies().some(u=>u.position&&canReach(u.position));
     };
     // Spotting a hostile starts an approach, not a formation split. Tactical
@@ -1837,7 +1847,6 @@
       }else{
         // Move each party member toward its own formation slot around the shared exploration target.
         // This avoids the old rigid translation failing whenever one follower is beside a wall or map edge.
-        if(objective==="looting"&&!party.lootSplitLogged){const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)party.distractionTarget={...mobs.sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0].position};party.lootSplitLogged=true;b.log.unshift("The looting party split into a looting team and a distraction team.");}
         for(const e of enemyOrder){
           const slot=party.formation.slots[e.id]||{x:0,y:0};
           let movementTarget=party.target;
@@ -2006,6 +2015,7 @@
         }
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
+        if(objective==="questing"&&party.quest?.targetType==="core"&&party.quest.action!=="destroy"&&seesCore&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the core was researched or gathered.");enemy.turnAP=0;continue;}
         if(seesCore&&coreDistance<=reach&&(objective!=="vengeance"&&objective!=="looting"&&objective!=="exploration"&&objective!=="questing"||enemy.id===party.coreSaboteurId||objective==="grinding"||objective==="dungeon_snipe")){
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
@@ -2091,6 +2101,7 @@
             if(enemy.personality==="bloodthirsty")return a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp);
             return distance(enemy.position,a.position)-distance(enemy.position,c.position);
           });
+          if(objective==="questing"&&party.quest?.targetType==="mob"&&party.quest.targetId){const wanted=visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId);if(wanted)visibleAllies=[wanted];else visibleAllies=[];}
           const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
           enemy.facing=cardinalFacing(enemy.position,targetAlly.position);
           if(allyDistance<=reach&&enemy.turnAP>=attackCost){
