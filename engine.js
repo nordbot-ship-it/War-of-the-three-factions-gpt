@@ -1668,7 +1668,7 @@
     for(const scout of enemyOrder)scout.sightTiles=sightTiles(scout);
     const enemyCanSeeObjective=e=>sightTiles(e).some(p=>
       (core.status==="active"&&core.hp>0&&p.x===core.position.x&&p.y===core.position.y)||
-      (p.x===b.playerPosition.x&&p.y===b.playerPosition.y&&!stealthTargetHidden(e,player)));
+      (p.x===b.playerPosition.x&&p.y===b.playerPosition.y&&!stealthTargetHidden(e,player)))||stealthAware(e,player);
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
     const party=b.partyState;party.objective=INVADER_OBJECTIVES[party.objective]?party.objective:"dungeon_clear";const objective=party.objective;
@@ -1693,9 +1693,9 @@
     const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):e.status==="downed"?Math.max(0,Number(e.downedHp)||0):0),0);
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
     const partyResourceRatio=key=>{const members=activeParty.filter(e=>e.status==="active");const current=members.reduce((n,e)=>n+Math.max(0,Number(e[key])||0),0),cap=members.reduce((n,e)=>n+(key==="mana"?effectiveMaxMana(e):effectiveMaxStamina(e)),0);return cap?clamp(current/cap,0,1):0;};
-    const visibleHostileUnits=enemyOrder.reduce((set,e)=>{const sight=e.sightTiles||sightTiles(e);for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&sight.some(p=>p.x===v.position.x&&p.y===v.position.y)))set.add(u.id);return set;},new Set());
-    const visibleHostileMembers=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.position&&enemyOrder.some(e=>(e.sightTiles||[]).some(p=>p.x===u.position.x&&p.y===u.position.y)));
-    const strongHostileMembers=visibleHostileMembers.filter(u=>Math.max(Number(u.size)||0,Number(u.totalSize)||0)>=2.5||["A","S","SS","SSS"].includes(String(u.rank||"").toUpperCase())||Number(u.maxHp||0)>=Math.max(30,...enemyOrder.map(e=>Number(e.maxHp)||1))*1.5);
+    const visibleHostileUnits=enemyOrder.reduce((set,e)=>{const sight=e.sightTiles||sightTiles(e);for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&((sight.some(p=>p.x===v.position.x&&p.y===v.position.y)&&!stealthTargetHidden(e,v))||stealthAware(e,v))))set.add(u.id);return set;},new Set());
+    const visibleHostileMembers=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.position&&enemyOrder.some(e=>(e.sightTiles||[]).some(p=>p.x===u.position.x&&p.y===u.position.y)&&!stealthTargetHidden(e,u)));
+    const strongHostileMembers=visibleHostileMembers.filter(u=>stealthEffectiveTier(u)===0&&(Math.max(Number(u.size)||0,Number(u.totalSize)||0)>=2.5||["A","S","SS","SSS"].includes(String(u.rank||"").toUpperCase())||Number(u.maxHp||0)>=Math.max(30,...enemyOrder.map(e=>Number(e.maxHp)||1))*1.5));
     const visibleThreatsFor=observer=>{
       if(!observer)return 0;
       const sight=observer.sightTiles||sightTiles(observer),weights=new Map();
