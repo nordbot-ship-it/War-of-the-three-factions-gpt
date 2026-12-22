@@ -396,8 +396,14 @@ test("wall torches illuminate farther than candles and respect the one-source-pe
   assert.equal(E.lightLevelAt(s, { x: 4, y: 4 }, floor.id), 6);
   assert.equal(E.lightLevelAt(s, { x: 5, y: 4 }, floor.id), 4);
   assert.equal(E.lightLevelAt(s, { x: 6, y: 4 }, floor.id), 2);
-  assert.equal(E.visibilityRangeAt(s, { x: 4, y: 4 }, floor.id), 4);
-  assert.equal(E.visibilityRangeAt(s, { x: 2, y: 2 }, floor.id), 3);
+  assert.equal(E.visibilityRangeAt(s, { x: 4, y: 4 }, floor.id), 1);
+  assert.equal(E.visibilityRangeAt(s, { x: 2, y: 2 }, floor.id), 2);
+  const expectedSight = [0, 1, 1, 2, 2, 3, 1, 0];
+  for (let level = 0; level <= 7; level++) {
+    E.configureFloorLighting(s, floor.id, level);
+    assert.equal(E.visibilityRangeAt(s, { x: 0, y: 0 }, floor.id), expectedSight[level],
+      "unexpected sight range at light level " + level);
+  }
 });
 
 test("objective trap risk follows the requested relative priorities", () => {
