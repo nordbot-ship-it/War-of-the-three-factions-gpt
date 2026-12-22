@@ -208,6 +208,29 @@
     u.floorId=floorId;u.position={x,y};if(!u.guardPosition)u.guardPosition={x,y};if(!c.unitIds)c.unitIds=[];if(!c.unitIds.includes(unitId))c.unitIds.push(unitId);
     addEvent(s,"dungeon",`${u.name} stack positioned at (${x+1}, ${y+1}).`);return clone(u);
   }
+  function moveUnitOnMap(s,unitId,direction) {
+    if(s.combat?.active)throw new Error("Use combat movement while a battle is active.");
+    const unit=s.units.find(v=>v.id===unitId&&v.status==="active"&&v.hp>0);
+    if(!unit)throw new Error("Active unit stack not found.");
+    if(!["up","down","left","right"].includes(direction))throw new Error("Choose an adjacent direction.");
+    const delta={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
+    const from=unit.position||{x:0,y:0},to={x:from.x+delta[0],y:from.y+delta[1]},f=floor(s,unit.floorId||"floor-1");
+    if(to.x<0||to.y<0||to.x>=f.width||to.y>=f.height)throw new Error("You cannot move beyond the floor.");
+    const rule=movementTileRule(s,{floorId:f.id},from,to,delta[0],delta[1]);
+    const profile=movementProfile(unit),cost=profile.walkBP,staminaCost=rule?profile.emptyTileStamina:profile.walkStamina;
+    const occupants=s.units.filter(v=>v.status==="active"&&v.id!==unit.id&&v.floorId===f.id&&v.position?.x===to.x&&v.position?.y===to.y);
+    const capacity=Math.max(4,Number(unit.maxStack)||maxStackForSize(unitSize(unit)));
+    if(occupants.some(v=>v.unitKey!==unit.unitKey)||occupants.reduce((n,v)=>n+v.count,0)+unit.count>capacity)throw new Error("That tile cannot fit this unit stack.");
+    if(occupants.length)throw new Error("Move to an unoccupied tile; unit stacks cannot overlap.");
+    const available=Number(unit.worldBP??profile.bp);
+    if(available<cost)throw new Error("Not enough Battle Points for another movement this turn.");
+    if(Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)throw new Error("Not enough stamina to move.");
+    unit.worldBP=Math.max(0,Math.round((available-cost)*100)/100);
+    unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
+    unit.position=to;
+    addEvent(s,"dungeon",unit.name+" moved "+direction+" to ("+(to.x+1)+", "+(to.y+1)+") · "+cost+" BP · "+staminaCost+" stamina.");
+    return clone(unit);
+  }
   function splitUnitStack(s,unitId,splitCount) {
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
@@ -1808,6 +1831,7 @@
   function endTurn(s) {
     s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;
     s.player.ap=s.player.apMax;
+    for(const u of s.units||[])if(u.status==="active")u.worldBP=movementProfile(u).bp;
     for(const u of s.units){if(["active","downed"].includes(u.status)){if(u.status==="active")u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.03));regenerateStamina(u,.05);regenerateMana(u,.05);}}
     regenerateStamina(s.player,.05);regenerateMana(s.player,.05);
     for(const v of s.vassals||[]){regenerateStamina(v,.05);regenerateMana(v,.05);}
@@ -1819,7 +1843,7 @@
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonMarker,placeUnitOnTile,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
+    placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
