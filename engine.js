@@ -222,6 +222,8 @@
   }
   function summonUnit(s,key,count=1) {
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
+    const rankOrder=["F","E","D","C","B","A","S"],creationRank=s.player.stats.Creation||"E";
+    if(rankOrder.indexOf(def.rank)>rankOrder.indexOf(creationRank))throw new Error(`${def.name} requires Creation rank ${def.rank} or higher; your Creation rank is ${creationRank}.`);
     if(!Number.isInteger(count)||count<1||count>999)throw new Error("Choose a stack size between 1 and 999.");
     const cost=def.ap*count;spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1");
