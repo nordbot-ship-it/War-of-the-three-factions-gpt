@@ -192,7 +192,9 @@
     const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Tile is outside the floor.");
     const c=cellAt(f,x,y);
     const occupants=s.units.filter(v=>v.status==="active"&&v.floorId===floorId&&v.position?.x===x&&v.position?.y===y&&v.id!==unitId);
-    if(occupants.reduce((n,v)=>n+v.count,0)+u.count>4)throw new Error("A dungeon tile can hold at most four individual units.");
+    const limit=maxStackForSize(unitSize(u));
+    if(occupants.some(v=>v.unitKey!==u.unitKey))throw new Error("Only units of the same type may share a tile.");
+    if(occupants.reduce((n,v)=>n+v.count,0)+u.count>limit)throw new Error(`That tile exceeds this unit type's size-based stack limit of ${limit}.`);
     u.floorId=floorId;u.position={x,y};if(!u.guardPosition)u.guardPosition={x,y};if(!c.unitIds)c.unitIds=[];if(!c.unitIds.includes(unitId))c.unitIds.push(unitId);
     addEvent(s,"dungeon",`${u.name} stack positioned at (${x+1}, ${y+1}).`);return clone(u);
   }
