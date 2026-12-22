@@ -19,11 +19,12 @@
     wolf:{name:"Wolf",icon:"🐺",rank:"E",role:"melee",ap:3,hp:24,damage:7,description:"A fast hunting unit."},
     goblin:{name:"Goblin",icon:"👺",rank:"E",role:"melee",ap:5,hp:34,damage:8,description:"A versatile basic soldier."},
     kobold:{name:"Kobold",icon:"🦎",rank:"D",role:"ranged",ap:10,hp:42,damage:13,description:"A disciplined skirmisher."},
-    orc:{name:"Orc",icon:"👹",rank:"D",role:"tank",ap:20,hp:105,damage:12,description:"A durable frontline fighter."},
+    orc:{name:"Orc",icon:"👹",rank:"D",role:"tank",size:"large",ap:20,hp:105,damage:12,description:"A durable frontline fighter."},
     dark_elf:{name:"Dark Elf",icon:"🧝",rank:"C",role:"ranged",ap:50,hp:78,damage:28,description:"An elite ranged combatant."}
   };
   const ROOM_CATALOG = {
-    corridor:{name:"Corridor",dp:0,ap:3,kind:"path",hostile:false},
+    corridor_horizontal:{name:"Horizontal Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"horizontal"},
+    corridor_vertical:{name:"Vertical Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"vertical"},
     chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false},
     guard_room:{name:"Guard Room",dp:2,ap:12,kind:"room",hostile:true},
     trap_room:{name:"Trap Room",dp:3,ap:18,kind:"trap",hostile:true},
@@ -50,7 +51,7 @@
       throw new Error("A valid starting territory is required.");
     const cells = [];
     for (let y=0;y<10;y++) for (let x=0;x<10;x++) {
-      const type = (x===0&&y===0)?"entrance":(x===9&&y===9)?"core":(x===1&&y===0)?"corridor":"empty";
+      const type = (x===0&&y===0)?"entrance":(x===9&&y===9)?"core":(x===1&&y===0)?"corridor_horizontal":"empty";
       cells.push({x,y,type,room:null,unitIds:[]});
     }
     return {
@@ -320,17 +321,18 @@
   }
   function combatAttack(s,enemyId,style="melee") {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
-    if(b.bp<1)throw new Error("Not enough Battle Points.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
+    const attackCost={melee:1,ranged2:2,ranged3:3}[style]??1;
+    if(b.bp<attackCost)throw new Error("Not enough Battle Points. This attack costs "+attackCost+" BP.");
     if(!target)throw new Error("That human is no longer alive.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     const limits={melee:1,ranged2:2,ranged3:3};
     if(!(style in limits))throw new Error("Choose a valid attack type.");
     if(distance>limits[style])throw new Error(`Target is ${distance} tiles away; this attack reaches only ${limits[style]}.`);
-    b.bp-=1;const damage=style==="ranged3"?18:style==="ranged2"?14:12;
+    b.bp-=attackCost;const damage=style==="ranged3"?18:style==="ranged2"?14:12;
     target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
     b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance}.`);
-    if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated.`);}
+    if(target.hp===0){target.status="defeated";target.icon="💀";s.player.kills.players++;b.log.unshift(`${target.name} was defeated.`);}
     if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
     return {damage,target:clone(target),active:b.active};
   }
@@ -374,7 +376,7 @@
       const damage=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
       target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
       b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name}.`);
-      if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated by your units.`);}
+      if(target.hp===0){target.status="defeated";target.icon="💀";s.player.kills.players++;b.log.unshift(`${target.name} was defeated by your units.`);}
     };
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
     for(const ally of orderedAllies){
@@ -437,20 +439,103 @@
       return {turn:b.turn,bp:b.bp,active:false};
     }
 
-    // Enemy objective: kill the Demon Lord. One intruder may peel off to destroy the Core.
-    const core=b.coreUnit||{id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...floor(s,b.floorId).core}};b.coreUnit=core;
-    const player=s.player, mapFloor=floor(s,b.floorId), blocked=new Set((s.dungeon.rooms||[]).filter(r=>r.floorId===b.floorId&&r.blocking).map(r=>r.x+","+r.y));
+    // Enemies receive 3 AP each. The Demon Lord is the default objective;
+    // the Core takes priority only when visible and within attack range.
+    const core=b.coreUnit||{id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...floor(s,b.floorId).core}};
+    b.coreUnit=core;
+    const player=s.player,rooms=s.dungeon.rooms.filter(r=>r.floorId===b.floorId);
     const allAllies=()=>livingAllies().filter(u=>u.position);
-    const canEnemyStep=(enemy,x,y)=>x>=0&&y>=0&&x<width&&y<height&&!blocked.has(x+","+y)&&livingEnemies().filter(v=>v.id!==enemy.id&&v.position.x===x&&v.position.y===y).length<4;
-    const attackAlly=(enemy,ally)=>{const damage=Math.max(1,enemy.damage||1);ally.hp=Math.max(0,(ally.hp||0)-damage);if(ally.hp<=0){ally.status="defeated";s.player.unitsLost=(s.player.unitsLost||0)+ally.count;b.log.unshift(enemy.name+" defeated "+ally.name+".");}else b.log.unshift(enemy.name+" attacked "+ally.name+" for "+damage+" damage.");};
-    const routeStep=(enemy,goal)=>{const key=(x,y)=>x+","+y,dist=new Map(),first=new Map(),open=[{x:enemy.position.x,y:enemy.position.y,cost:0}];dist.set(key(enemy.position.x,enemy.position.y),0);const dirs=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];let best=null;while(open.length){open.sort((a,c)=>a.cost-c.cost);const node=open.shift(),nk=key(node.x,node.y);if(node.cost!==dist.get(nk))continue;if(node.x===goal.x&&node.y===goal.y){best=first.get(nk)||{x:node.x,y:node.y};break;}for(const [dx,dy] of dirs){const x=node.x+dx,y=node.y+dy,k=key(x,y);if(!canEnemyStep(enemy,x,y))continue;const nc=node.cost+1;if(nc<(dist.get(k)??Infinity)){dist.set(k,nc);first.set(k,first.get(nk)||{x,y});open.push({x,y,cost:nc});}}}return best;};
-    const enemyOrder=[...livingEnemies()],coreRunnerId=core.status==="active"&&core.hp>0?enemyOrder[0]?.id:null;
-    for(const enemy of enemyOrder){if(enemy.status!=="active")continue;const coreRunner=enemy.id===coreRunnerId&&core.status==="active"&&core.hp>0,objective=coreRunner?core.position:b.playerPosition,enemyReach=hostileReach(enemy),demonDistance=distance(enemy.position,b.playerPosition);
-      if(demonDistance<=enemyReach&&!coreRunner){const damage=Math.max(1,enemy.damage||1);player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);b.log.unshift(enemy.name+" attacked the Demon Lord for "+damage+" damage. ("+player.hp+"/"+(player.maxHp||100)+" HP)");if(player.hp===0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}continue;}
-      if(coreRunner&&enemy.position.x===core.position.x&&enemy.position.y===core.position.y){core.hp=0;core.status="destroyed";b.log.unshift(enemy.name+" split from the assault and destroyed the Dungeon Core.");addEvent(s,"combat","An intruder destroyed the Dungeon Core.");continue;}
-      if(!coreRunner&&demonDistance===0){const damage=Math.max(1,enemy.damage||1);player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);b.log.unshift(enemy.name+" reached and attacked the Demon Lord for "+damage+" damage.");if(player.hp===0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}continue;}
-      const step=routeStep(enemy,objective);if(step&&(step.x!==enemy.position.x||step.y!==enemy.position.y)){enemy.position=step;b.log.unshift(enemy.name+(coreRunner?" peeled off toward the Dungeon Core.":" advanced directly toward the Demon Lord."));}
-      if(coreRunner&&enemy.position.x===core.position.x&&enemy.position.y===core.position.y){core.hp=0;core.status="destroyed";b.log.unshift(enemy.name+" destroyed the Dungeon Core.");addEvent(s,"combat","An intruder destroyed the Dungeon Core.");}else if(!coreRunner&&distance(enemy.position,b.playerPosition)<=enemyReach){const damage=Math.max(1,enemy.damage||1);player.hp=Math.max(0,player.hp-damage);b.log.unshift(enemy.name+" attacked the Demon Lord for "+damage+" damage. ("+player.hp+"/"+(player.maxHp||100)+" HP)");if(player.hp===0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}}
+    const isLarge=u=>u.size==="large"||u.size==="huge"||u.large===true||UNIT_CATALOG[u.unitKey]?.size==="large";
+    const lineClear=(from,to)=>{
+      const dx=to.x-from.x,dy=to.y-from.y,steps=Math.max(Math.abs(dx),Math.abs(dy));
+      for(let i=1;i<steps;i++){
+        const x=Math.round(from.x+dx*i/steps),y=Math.round(from.y+dy*i/steps);
+        if(rooms.some(r=>r.x===x&&r.y===y&&r.blocking))return false;
+        if(allAllies().some(u=>u.position.x===x&&u.position.y===y&&isLarge(u)))return false;
+      }
+      return true;
+    };
+    const canSee=(enemy,target)=>{
+      const dx=target.x-enemy.position.x,dy=target.y-enemy.position.y,dist=Math.max(Math.abs(dx),Math.abs(dy));
+      if(dist===0)return true;
+      const room=rooms.find(r=>r.x===enemy.position.x&&r.y===enemy.position.y);
+      let range=room?1:2,orientation=null;
+      if(room?.template==="corridor_horizontal"||room?.template==="corridor_vertical"){
+        range=2;orientation=room.template==="corridor_horizontal"?"horizontal":"vertical";
+      }
+      if(dist>range)return false;
+      if(orientation==="horizontal"&&(dy!==0||dx===0))return false;
+      if(orientation==="vertical"&&(dx!==0||dy===0))return false;
+      return lineClear(enemy.position,target);
+    };
+    const sightTiles=enemy=>{
+      const out=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(canSee(enemy,{x,y}))out.push({x,y});return out;
+    };
+    const canEnemyStep=(enemy,x,y)=>x>=0&&y>=0&&x<width&&y<height&&
+      !rooms.some(r=>r.x===x&&r.y===y&&r.blocking)&&
+      livingEnemies().filter(v=>v.id!==enemy.id&&v.position.x===x&&v.position.y===y).length<4;
+    const routeStep=(enemy,goal)=>{
+      const key=(x,y)=>x+","+y,dist=new Map(),first=new Map(),open=[{x:enemy.position.x,y:enemy.position.y,cost:0}];
+      dist.set(key(enemy.position.x,enemy.position.y),0);
+      const dirs=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+      let best=null;
+      while(open.length){
+        open.sort((a,c)=>a.cost-c.cost);
+        const node=open.shift(),nk=key(node.x,node.y);
+        if(node.cost!==dist.get(nk))continue;
+        if(node.x===goal.x&&node.y===goal.y){best=first.get(nk)||{x:node.x,y:node.y};break;}
+        for(const [dx,dy] of dirs){
+          const x=node.x+dx,y=node.y+dy,k=key(x,y);
+          if(!canEnemyStep(enemy,x,y))continue;
+          const nc=node.cost+1;
+          if(nc<(dist.get(k)??Infinity)){dist.set(k,nc);first.set(k,first.get(nk)||{x,y});open.push({x,y,cost:nc});}
+        }
+      }
+      return best;
+    };
+    const loseAllCores=()=>{
+      const otherCores=(b.cores||[]).filter(c=>c.id!==core.id&&c.status==="active"&&c.hp>0);
+      if(otherCores.length)return false;
+      core.hp=0;core.status="destroyed";player.hp=0;
+      for(const u of s.units){if(u.status==="active"){u.status="defeated";u.hp=0;}}
+      b.active=false;b.defeat=true;
+      b.log.unshift("The final Dungeon Core was destroyed. The Demon Lord and all remaining minions have perished.");
+      addEvent(s,"combat","The last owned Dungeon Core was destroyed. The Demon Lord and all minions died instantly.");
+      return true;
+    };
+    const enemyOrder=[...livingEnemies()];
+    for(const enemy of enemyOrder){
+      if(enemy.status!=="active"||!b.active)continue;
+      enemy.turnAP=3;
+      const attackCost=enemy.attackAP||((enemy.role==="tank"||enemy.role==="mage")?2:1);
+      const reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
+      while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
+        enemy.sightTiles=sightTiles(enemy);
+        const coreDistance=distance(enemy.position,core.position);
+        const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
+        if(seesCore&&coreDistance<=1){
+          if(enemy.turnAP<attackCost)break;
+          enemy.turnAP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
+          b.log.unshift(enemy.name+" struck the visible Dungeon Core.");
+          if(core.hp<=0&&loseAllCores())break;
+          continue;
+        }
+        const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
+        const demonDistance=distance(enemy.position,b.playerPosition);
+        if(seesDemon&&demonDistance<=reach){
+          if(enemy.turnAP<attackCost)break;
+          enemy.turnAP-=attackCost;
+          const damage=Math.max(1,enemy.damage||1);
+          player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);
+          b.log.unshift(enemy.name+" attacked the Demon Lord for "+damage+" damage. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
+          if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
+          continue;
+        }
+        const step=routeStep(enemy,b.playerPosition);
+        if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
+        enemy.position=step;enemy.turnAP--;
+        b.log.unshift(enemy.name+" moved toward the Demon Lord · 1 AP.");
+      }
     }
 
         b.turn++;b.round++;b.bp=b.bpMax;
