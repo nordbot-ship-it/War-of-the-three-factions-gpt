@@ -150,7 +150,7 @@ function inspectStatStar(enemy){
  function rankOf(stat){
   const ranks=enemy.statRanks||{};
   const values=enemy.stats||{};
-  return String(ranks[stat]||ranks[stat.toLowerCase()]||(typeof values[stat]==="string"?values[stat]:values[stat+"Rank"])||"E").toUpperCase().trim();
+  return String(ranks[stat]||ranks[stat.toLowerCase()]||enemy[stat.toLowerCase()+"Rank"]||(typeof values[stat]==="string"?values[stat]:values[stat+"Rank"])||"E").toUpperCase().trim();
  }
  function gridPath(scale){
   const parts=[];
