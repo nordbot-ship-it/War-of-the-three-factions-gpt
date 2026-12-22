@@ -346,6 +346,21 @@
     if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))throw new Error("Humans occupy that tile. Defeat every human there before moving onto it.");
     b.bp-=1;b.playerPosition=next;b.log.unshift(`Demon Lord moved to tile (${next.x+1}, ${next.y+1}) · 1 BP spent.`);return clone(next);
   }
+  function updateBattleClearState(b) {
+    const cleared=b.enemies.every(e=>e.status==="defeated"||e.status==="captured");
+    if(cleared&&!b.infiniteBP){b.infiniteBP=true;b.bp=Number.MAX_SAFE_INTEGER;b.bpMax=Number.MAX_SAFE_INTEGER;b.log.unshift("All enemies have been defeated or captured. Battle Points are now unlimited. Choose End Battle when ready.");}
+    return cleared;
+  }
+  function expireDownedEnemies(s,b) {
+    for(const enemy of b.enemies){if(enemy.status!=="downed")continue;const downedAt=Number.isFinite(enemy.downedAtTurn)?enemy.downedAtTurn:b.turn;
+      if(b.turn-downedAt>=3){enemy.status="defeated";enemy.hp=0;enemy.icon="💀";enemy.expiredAfterDowned=true;s.player.kills.players++;b.log.unshift(enemy.name+" died after remaining downed for three battle turns.");}}
+    updateBattleClearState(b);
+  }
+  function endBattle(s) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(!updateBattleClearState(b))throw new Error("You can end the battle after every enemy has been defeated or captured.");
+    b.active=false;b.completed=true;addEvent(s,"combat","You ended the battle after clearing every enemy.");return {active:false,completed:true};
+  }
   function combatAttack(s,enemyId,style="melee") {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
@@ -360,7 +375,7 @@
     const priorStatus=target.status;resolveHumanDamage(b,target,damage);
     b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance} · ${attackCost} BP.`);
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
-    if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
+    updateBattleClearState(b);
     return {damage,target:clone(target),active:b.active};
   }
   function combatExecute(s,enemyId,style) {
@@ -373,7 +388,7 @@
     target.status="defeated";target.hp=0;target.icon="💀";target.executed=true;
     s.player.kills.players++;
     b.log.unshift("You executed "+target.name+" · 3 AP spent.");
-    if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
+    updateBattleClearState(b);
     return {target:clone(target),active:b.active};
   }
   function combatCapture(s,enemyId) {
@@ -392,7 +407,7 @@
     }else{
       b.log.unshift("Capture failed: "+target.name+" resisted · 8 AP spent.");
     }
-    if(success&&!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated, captured, or incapacitated. The dungeon is secure.");}
+    updateBattleClearState(b);
     return {success,target:clone(target),active:b.active};
   }
   function combatSupport(s,allyId) {
@@ -417,6 +432,9 @@
   }
   function nextBattleTurn(s) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(updateBattleClearState(b))throw new Error("All enemies are defeated. Choose End Battle when you are ready.");
+    expireDownedEnemies(s,b);
+    if(updateBattleClearState(b))return {turn:b.turn,bp:b.bp,active:true,cleared:true};
     const livingAllies=()=>s.units.filter(u=>u.status==="active"&&u.count>0&&u.hp>0&&u.floorId===b.floorId);
     const livingEnemies=()=>b.enemies.filter(e=>e.status==="active"&&e.hp>0);
     const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));
@@ -494,8 +512,8 @@
       }
     }
     if(!livingEnemies().length){
-      b.active=false;addEvent(s,"combat","Your units eliminated every remaining human before the enemy could act.");
-      return {turn:b.turn,bp:b.bp,active:false};
+      updateBattleClearState(b);
+      return {turn:b.turn,bp:b.bp,active:true,cleared:true};
     }
 
     // Enemies receive 3 AP each. The Demon Lord is the default objective;
@@ -708,7 +726,7 @@
       }
     }
 
-        b.turn++;b.round++;b.bp=b.bpMax;
+        b.turn++;b.round++;if(!b.infiniteBP)b.bp=b.bpMax;
     return {turn:b.turn,bp:b.bp,active:b.active};
   }
   function endTurn(s) {
@@ -724,7 +742,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
     placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
-    createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endTurn,save,load,
+    createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG}
   });
 })();
