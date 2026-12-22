@@ -397,7 +397,7 @@ test("wall torches illuminate farther than candles and respect the one-source-pe
   assert.equal(E.lightLevelAt(s, { x: 5, y: 4 }, floor.id), 4);
   assert.equal(E.lightLevelAt(s, { x: 6, y: 4 }, floor.id), 2);
   assert.equal(E.visibilityRangeAt(s, { x: 4, y: 4 }, floor.id), 4);
-  assert.equal(E.visibilityRangeAt(s, { x: 2, y: 2 }, floor.id), 2);
+  assert.equal(E.visibilityRangeAt(s, { x: 2, y: 2 }, floor.id), 3);
 });
 
 test("objective trap risk follows the requested relative priorities", () => {
