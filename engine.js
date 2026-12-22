@@ -682,7 +682,7 @@
     const manaFatigue=manaRatio<=.5?.65:1;
     const wounds=woundTotals(unit);
     const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct),1,100);
-    const evasion=clamp(body.value*manaFatigue+sizeEvasion-wounds.dodgePct,1,100);
+    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100),1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
     const trackingPhysical=clamp(PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5,1,100);
     const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1),1,100);
