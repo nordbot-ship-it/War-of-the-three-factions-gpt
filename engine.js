@@ -953,16 +953,16 @@
     if(!allSeeObjective&&party.mode==="regroup"){
       let regrouped=true;
       for(const e of enemyOrder){
-        const slot=party.formation.slots[e.id];
-        if(!slot)continue;
-        const goal={x:party.formation.origin.x+slot.x,y:party.formation.origin.y+slot.y};
+        const home=party.combatFormation?.[e.id]||party.formation?.slots?.[e.id]&&{position:{x:party.formation.origin.x+party.formation.slots[e.id].x,y:party.formation.origin.y+party.formation.slots[e.id].y}};
+        if(!home?.position)continue;
+        const goal=home.position;
         if(e.position.x===goal.x&&e.position.y===goal.y)continue;
         regrouped=false;
         const step=routeStep(e,goal);
         if(step)e.position=step;
       }
-      if(regrouped){party.mode="explore";party.target=null;b.log.unshift("The human party regrouped into formation.");}
-      else b.log.unshift("The human party is regrouping.");
+      if(regrouped){party.mode="explore";party.target=null;party.stuckTurns=0;party.combatFormation=null;b.log.unshift("The human party regrouped into its pre-combat formation and resumed exploration.");}
+      else b.log.unshift("The human party is returning to its pre-combat formation.");
     }else if(!allSeeObjective){
       if(party.mode!=="returning"&&party.mode!=="returned")party.mode="explore";
       if(!party.target||party.visited.includes(visitKey(party.target)))party.target=chooseExploreTarget();
@@ -1013,6 +1013,12 @@
         }
       }
     }else{
+      // Capture the party's current positions exactly once when engagement
+      // begins. These are the positions members must return to after combat.
+      if(party.mode!=="combat"&&party.mode!=="regroup"){
+        party.combatFormation=Object.fromEntries(enemyOrder.filter(e=>e.status==="active"&&e.position).map(e=>[e.id,{position:{...e.position},facing:e.facing||"S"}]));
+        party.combatStartedTurn=b.turn;
+      }
       party.mode="combat";
     }
     // Fleeing members physically travel to the entrance. Friendly units blocking
@@ -1175,11 +1181,13 @@
           visibleAllies.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position));
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
           if(formation==="backline"||priority==="support"){
-            const frontliners=enemyOrder.filter(v=>v.id!==enemy.id&&v.status==="active"&&formationKind(v)==="frontline");
-            const screen=frontliners.sort((a,c)=>distance(a.position,targetAlly.position)-distance(c.position,targetAlly.position))[0];
+            // Only use a nearby frontline as a screen. Never chase a
+            // distant frontline across the dungeon and abandon the party.
+            const frontliners=enemyOrder.filter(v=>v.id!==enemy.id&&v.status==="active"&&formationKind(v)==="frontline"&&distance(v.position,enemy.position)<=2);
+            const screen=frontliners.sort((a,c)=>distance(a.position,enemy.position)-distance(c.position,enemy.position))[0];
             if(screen){
               const dx=Math.sign(screen.position.x-targetAlly.position.x),dy=Math.sign(screen.position.y-targetAlly.position.y);
-              // Stay behind the friendly frontline from the enemy's approach.
+              // Move at most one tile behind a nearby friendly frontline.
               goal={x:clamp(screen.position.x+dx,0,width-1),y:clamp(screen.position.y+dy,0,height-1)};
             }else goal={...enemy.position};
           }else if(formation==="midline"){
