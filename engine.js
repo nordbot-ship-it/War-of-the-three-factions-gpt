@@ -577,7 +577,8 @@
     const evasion=clamp(body.value+sizeEvasion,1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
     const trackingPhysical=clamp(PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5,1,100);
-    const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.maxMana)||100),0,1);\n    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1),1,100);
+    const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.maxMana)||100),0,1);
+    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1),1,100);
     return {speed,evasion,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
   }
   function ambientLightAt(s,position) {
@@ -608,7 +609,8 @@
     const resourceKey=category==="magic"||category==="debuff"||category==="control"?"mana":"stamina";
     const resourceMax=Number(attacker?.["max"+resourceKey[0].toUpperCase()+resourceKey.slice(1)])||100;
     const resource=attacker?.[resourceKey]===undefined?resourceMax:Number(attacker[resourceKey]);
-    modifiers.resource=-15*(1-clamp(resource/resourceMax,0,1));\n    if(resourceKey==="mana"&&resource/resourceMax<.25)modifiers.lowMana=-25*(.25-resource/resourceMax)/.2;
+    modifiers.resource=-15*(1-clamp(resource/resourceMax,0,1));
+    if(resourceKey==="mana"&&resource/resourceMax<.25)modifiers.lowMana=-25*(.25-resource/resourceMax)/.2;
     const experience=Number(attacker?.experience??attacker?.xp??attacker?.level??1)||1;
     modifiers.experience=Math.min(10,Math.max(0,(experience-1)*.5));
     const statName=category==="magic"||category==="debuff"||category==="control"?"magic":"power";
@@ -916,7 +918,8 @@
   function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="downed");
-    if(!target)throw new Error("Only a downed enemy can be executed.");\n    if(target.manaDowned)throw new Error("This enemy is unconscious from mana exhaustion and cannot be executed while protected by the mana-recovery window.");
+    if(!target)throw new Error("Only a downed enemy can be executed.");
+    if(target.manaDowned)throw new Error("This enemy is unconscious from mana exhaustion and cannot be executed while protected by the mana-recovery window.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(!["ranged2","ranged3"].includes(style)&&!(style==="melee"&&distance<=1))throw new Error("Execution requires a ranged attack or an adjacent melee position.");
     spendAP(s,3);
