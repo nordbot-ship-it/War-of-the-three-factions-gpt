@@ -348,18 +348,75 @@
     const distance=(a,c)=>Math.abs(a.x-c.x)+Math.abs(a.y-c.y);
     const allies=livingAllies(),enemies=livingEnemies();
 
-    // Allied units attack first, after the player's actions and before enemy movement.
-    for(const ally of allies){
-      const reach=ally.role==="ranged"||ally.role==="mage"?3:ally.role==="support"?2:1;
-      const candidates=livingEnemies().filter(e=>distance(ally.position||b.playerPosition,e.position)<=reach);
-      if(!candidates.length)continue;
-      candidates.sort((a,c)=>{
-        return a.hp-c.hp||distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position);
-      });
-      const target=candidates[0],damage=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
+    // Allied order-driven turn. Each stack receives 3 AP: one AP per tile moved or attack.
+    const width=b.mapWidth,height=b.mapHeight;
+    const alliedAt=(x,y,self)=>livingAllies().filter(u=>u.id!==self?.id&&u.position?.x===x&&u.position?.y===y).reduce((n,u)=>n+u.count,0);
+    const humanAt=(x,y)=>livingEnemies().some(e=>e.position.x===x&&e.position.y===y);
+    const ownReach=u=>u.role==="ranged"||u.role==="mage"?3:u.role==="support"?2:1;
+    const hostileReach=e=>e.role==="mage"?3:e.role==="ranged"?2:1;
+    const adjacent=p=>[{x:p.x,y:p.y-1},{x:p.x+1,y:p.y},{x:p.x,y:p.y+1},{x:p.x-1,y:p.y}];
+    const canOccupy=(p,u)=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!humanAt(p.x,p.y)&&alliedAt(p.x,p.y,u)+u.count<=4;
+    const stepToward=(from,to,u,extra=()=>true)=>adjacent(from).filter(p=>canOccupy(p,u)&&extra(p)&&distance(p,to)<distance(from,to)).sort((a,c)=>distance(a,to)-distance(c,to))[0]||null;
+    const hitEnemy=(ally,target)=>{
+      const damage=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
       target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
       b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name}.`);
       if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated by your units.`);}
+    };
+    const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
+    for(const ally of orderedAllies){
+      if(ally.status!=="active"||!livingEnemies().length)continue;
+      ally.turnAP=3;
+      if(!ally.position)ally.position={...b.playerPosition};
+      if(!ally.guardPosition)ally.guardPosition={...ally.position};
+      const order=ally.orders||"guard",reach=ownReach(ally);
+      let actions=0;
+      while(ally.turnAP>0&&actions++<3&&livingEnemies().length){
+        const here=ally.position;
+        const target=livingEnemies().sort((a,c)=>distance(here,a.position)-distance(here,c.position)||a.hp-c.hp)[0];
+        if(!target)break;
+        const d=distance(here,target.position);
+        if(order==="spy"){
+          const safeGap=hostileReach(target)+1;
+          if(d>safeGap){
+            const next=stepToward(here,target.position,ally,p=>distance(p,target.position)>=safeGap);
+            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} shadowed ${target.name} without engaging.`);continue;}
+          }else if(d<safeGap){
+            const retreat=adjacent(here).filter(p=>canOccupy(p,ally)&&distance(p,target.position)>d).sort((a,c)=>distance(c,target.position)-distance(a,target.position))[0];
+            if(retreat){ally.position=retreat;ally.turnAP--;b.log.unshift(`${ally.name} kept its distance from ${target.name}.`);continue;}
+          }
+          break;
+        }
+        if(order==="ambush"){
+          const core=b.playerPosition,dx=Math.sign(target.position.x-core.x),dy=Math.sign(target.position.y-core.y);
+          const behind={x:target.position.x+dx,y:target.position.y+dy};
+          const behindReady=here.x===behind.x&&here.y===behind.y;
+          if(!behindReady){
+            const next=stepToward(here,behind,ally);
+            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
+            break;
+          }
+        }
+        if(order==="guard"){
+          const anchor=ally.guardPosition,leash=p=>distance(p,anchor)<=2,enemyThreat=hostileReach(target);
+          if((ally.role==="ranged"||ally.role==="mage")&&d<=enemyThreat){
+            const safer=adjacent(here).filter(p=>canOccupy(p,ally)&&leash(p)&&distance(p,target.position)<=reach&&distance(p,target.position)>enemyThreat).sort((a,c)=>distance(c,target.position)-distance(a,target.position))[0];
+            if(safer){ally.position=safer;ally.turnAP--;b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
+          }
+          if(d>reach){
+            const next=stepToward(here,target.position,ally,leash);
+            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} advanced within its guard area toward ${target.name}.`);continue;}
+          }
+        }
+        if(order==="chase"&&d>reach){
+          const next=stepToward(here,target.position,ally);
+          if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
+        }
+        if(d<=reach&&order!=="spy"&&(order!=="ambush"||here.x===target.position.x+Math.sign(target.position.x-b.playerPosition.x)&&here.y===target.position.y+Math.sign(target.position.y-b.playerPosition.y))){
+          hitEnemy(ally,target);ally.turnAP--;continue;
+        }
+        break;
+      }
     }
     if(!livingEnemies().length){
       b.active=false;addEvent(s,"combat","Your units eliminated every remaining human before the enemy could act.");
