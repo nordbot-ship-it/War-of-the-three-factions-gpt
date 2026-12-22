@@ -1172,8 +1172,9 @@
     const n=Math.max(1,Math.floor(Number(count)||1)),participant=v.participants.find(p=>p.country===country);
     if(!participant)throw new Error("That country is not participating in this Vengeance operation.");
     participant.losses[kind]+=n;v.losses[kind]+=n;
+    const rankKey=String(rank).toUpperCase();const national=orderCountry(s,country).adventurers;national.total=Math.max(0,(Number(national.total)||0)-n);national.byRank[rankKey]=Math.max(0,(Number(national.byRank?.[rankKey])||0)-n);if(kind==="permanentlyInjured")national.permanentlyInjured=(Number(national.permanentlyInjured)||0)+n;if(kind==="captured")national.captured=(Number(national.captured)||0)+n;if(kind==="missing")national.missing=(Number(national.missing)||0)+n;
     participant.losses.total=(participant.losses.total||0)+n;v.losses.total=(v.losses.total||0)+n;
-    const rankKey=String(rank).toUpperCase();if(ORDER_RANK_SCORE[rankKey]>=ORDER_RANK_SCORE.A){participant.losses.highRank=(participant.losses.highRank||0)+n;v.losses.highRank=(v.losses.highRank||0)+n;}
+    if(ORDER_RANK_SCORE[rankKey]>=ORDER_RANK_SCORE.A){participant.losses.highRank=(participant.losses.highRank||0)+n;v.losses.highRank=(v.losses.highRank||0)+n;}
     v.history.unshift({turn:s.meta.turn,country,kind,rank:rankKey,count:n});return clone(v);
   }
   function withdrawVengeanceCountry(s,country,reason="Excessive national losses") {
