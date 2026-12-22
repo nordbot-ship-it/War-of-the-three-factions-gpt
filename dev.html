@@ -140,16 +140,49 @@ const targets=dirs.map(d=>({x:p.x+d[0],y:p.y+d[1]})).filter(q=>q.x>=0&&q.y>=0&&q
 return '<div class="split-controls"><span class="label">Detach</span><select id="split-count-'+u.id+'" '+(u.count<2||!targets.length?'disabled':'')+'><option value="1">1 unit</option>'+Array.from({length:Math.max(0,u.count-2)},(_,i)=>'<option value="'+(i+2)+'">'+(i+2)+' units</option>').join('')+'</select><span class="label">To adjacent tile</span><select id="split-tile-'+u.id+'" '+(u.count<2||!targets.length?'disabled':'')+'>'+targets.map(q=>'<option value="'+q.x+','+q.y+'">('+(q.x+1)+', '+(q.y+1)+')</option>').join('')+'</select><button data-split-move="'+u.id+'" '+(u.count<2||!targets.length?'disabled':'')+'>Split &amp; move</button></div>';
 }
 
+
 function inspectStatStar(enemy){
- const rankFor=stat=>String(enemy.statRanks?.[stat]??enemy.statRanks?.[stat.toLowerCase()]??(typeof enemy.stats?.[stat]==='string'?enemy.stats[stat]:enemy.stats?.[stat+'Rank'])??'E').toUpperCase().trim();
- const rankScore={F:0,E:0,D:.2,C:.4,B:.6,A:.8,S:1};
- const rankColor={F:'#268cff',E:'#268cff',D:'#24c5d7',C:'#38bf78',B:'#e3cf39',A:'#f18b35',S:'#e44343};
- const stats=E.catalogs.stats,cx=160,cy=132,outer=102,inner=43;
- const xy=(angle,r)=>[cx+Math.cos(angle)*r,cy+Math.sin(angle)*r];
- const starPath=scale=>Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,p=xy(a,(i%2===0?outer:inner)*scale);return (i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+' Z';
- const axes=stats.map((stat,i)=>{const angle=-Math.PI/2+i*2*Math.PI/5,rank=rankFor(stat),score=rankScore[rank[0]]??0,r=outer*score,[x,y]=xy(angle,r),[lx,ly]=xy(angle,outer+20),[tx,ty]=xy(angle,Math.max(17,r+13));return {stat,rank,x,y,lx,ly,tx,ty,color:rankColor[rank[0]]||rankColor.E,anchor:Math.cos(angle)>.25?'start':Math.cos(angle)<-.25?'end':'middle'};});
- const polygon=axes.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
- return '<div class="inspect-star-wrap"><svg class="inspect-star" viewBox="0 0 320 270" role="img" aria-label="Five-stat rank star chart">'+[.25,.5,.75,1].map(v=>'<path d="'+starPath(v)+'" class="inspect-star-grid"/>').join('')+axes.map((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/5,[x,y]=xy(a,outer);return '<line x1="'+cx+'" y1="'+cy+'" x2="'+x.toFixed(1)+'" y2="'+y.toFixed(1)+'" class="inspect-star-axis"/>'}).join('')+'<polygon points="'+polygon+'" class="inspect-star-value"/>'+axes.map(p=>'<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="5" fill="'+p.color+'" stroke="#f4f4f4" stroke-width="1.5"/><text x="'+p.tx.toFixed(1)+'" y="'+(p.ty+4).toFixed(1)+'" class="inspect-star-rank" text-anchor="middle" fill="'+p.color+'">'+esc(p.rank)+'</text><text x="'+p.lx.toFixed(1)+'" y="'+(p.ly+4).toFixed(1)+'" class="inspect-star-label" text-anchor="'+p.anchor+'">'+esc(p.stat)+'</text>').join('')+'</svg><div class="inspect-star-legend"><span><i style="background:#268cff"></i>E</span><span><i style="background:#24c5d7"></i>D</span><span><i style="background:#38bf78"></i>C</span><span><i style="background:#e3cf39"></i>B</span><span><i style="background:#f18b35"></i>A</span><span><i style="background:#e44343"></i>S</span></div></div>';
+ const stats=E.catalogs.stats;
+ const scoreByRank={F:0,E:0,D:0.2,C:0.4,B:0.6,A:0.8,S:1};
+ const colorByRank={F:"#268cff",E:"#268cff",D:"#24c5d7",C:"#38bf78",B:"#e3cf39",A:"#f18b35",S:"#e44343"};
+ const cx=160,cy=132,outer=102,inner=43;
+ function point(angle,radius){return [cx+Math.cos(angle)*radius,cy+Math.sin(angle)*radius];}
+ function rankOf(stat){
+  const ranks=enemy.statRanks||{};
+  const values=enemy.stats||{};
+  return String(ranks[stat]||ranks[stat.toLowerCase()]||(typeof values[stat]==="string"?values[stat]:values[stat+"Rank"])||"E").toUpperCase().trim();
+ }
+ function gridPath(scale){
+  const parts=[];
+  for(let i=0;i<10;i++){
+   const angle=-Math.PI/2+i*Math.PI/5;
+   const p=point(angle,(i%2===0?outer:inner)*scale);
+   parts.push((i===0?"M":"L")+p[0].toFixed(1)+","+p[1].toFixed(1));
+  }
+  return parts.join(" ")+" Z";
+ }
+ const axes=stats.map(function(stat,i){
+  const angle=-Math.PI/2+i*2*Math.PI/5;
+  const rank=rankOf(stat);
+  const radius=outer*(scoreByRank[rank.charAt(0)]||0);
+  const p=point(angle,radius),label=point(angle,outer+20),rankLabel=point(angle,Math.max(17,radius+13));
+  return {stat:stat,rank:rank,x:p[0],y:p[1],lx:label[0],ly:label[1],tx:rankLabel[0],ty:rankLabel[1],color:colorByRank[rank.charAt(0)]||colorByRank.E,anchor:Math.cos(angle)>0.25?"start":(Math.cos(angle)<-0.25?"end":"middle")};
+ });
+ const polygon=axes.map(function(p){return p.x.toFixed(1)+","+p.y.toFixed(1);}).join(" ");
+ let html='<div class="inspect-star-wrap"><svg class="inspect-star" viewBox="0 0 320 270" role="img" aria-label="Five-stat rank star chart">';
+ [0.25,0.5,0.75,1].forEach(function(scale){html+='<path d="'+gridPath(scale)+'" class="inspect-star-grid"/>';});
+ axes.forEach(function(p,i){
+  const a=-Math.PI/2+i*2*Math.PI/5,edge=point(a,outer);
+  html+='<line x1="'+cx+'" y1="'+cy+'" x2="'+edge[0].toFixed(1)+'" y2="'+edge[1].toFixed(1)+'" class="inspect-star-axis"/>';
+ });
+ html+='<polygon points="'+polygon+'" class="inspect-star-value"/>';
+ axes.forEach(function(p){
+  html+='<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="5" fill="'+p.color+'" stroke="#f4f4f4" stroke-width="1.5"/>';
+  html+='<text x="'+p.tx.toFixed(1)+'" y="'+(p.ty+4).toFixed(1)+'" class="inspect-star-rank" text-anchor="middle" fill="'+p.color+'">'+esc(p.rank)+'</text>';
+  html+='<text x="'+p.lx.toFixed(1)+'" y="'+(p.ly+4).toFixed(1)+'" class="inspect-star-label" text-anchor="'+p.anchor+'">'+esc(p.stat)+'</text>';
+ });
+ html+='</svg><div class="inspect-star-legend"><span><i style="background:#268cff"></i>E</span><span><i style="background:#24c5d7"></i>D</span><span><i style="background:#38bf78"></i>C</span><span><i style="background:#e3cf39"></i>B</span><span><i style="background:#f18b35"></i>A</span><span><i style="background:#e44343"></i>S</span></div></div>';
+ return html;
 }
 function combat(){const b=state.combat;if(!b?.active)return `<div class="card"><h3>Combat status</h3><p class="muted">${b?.retreat?'You retreated from the previous encounter.':'No active battle.'}</p><button class="primary wide" id="startCombat">Start Battle</button><p class="small muted">Battle takes place on your current Ground Floor layout, using its entrance, core, and placed rooms.</p></div>`;
 const attacks=[{id:'slash',name:'SLASH',bp:'All BP',range:1,color:'#777777',physical:true},{id:'cleave',name:'CLEAVE',bp:'All BP',range:1,color:'#777777',physical:true},{id:'dark_blast',name:'DARK BLAST',bp:'1–4',range:2,color:'#56358e'},{id:'immolate',name:'IMMOLATE',bp:'1–4',range:2,color:'#a83b24'}];
