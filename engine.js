@@ -1696,21 +1696,25 @@
     const visibleHostileUnits=enemyOrder.reduce((set,e)=>{const sight=e.sightTiles||sightTiles(e);for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&sight.some(p=>p.x===v.position.x&&p.y===v.position.y)))set.add(u.id);return set;},new Set());
     const visibleHostileMembers=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.position&&enemyOrder.some(e=>(e.sightTiles||[]).some(p=>p.x===u.position.x&&p.y===u.position.y)));
     const strongHostileMembers=visibleHostileMembers.filter(u=>Math.max(Number(u.size)||0,Number(u.totalSize)||0)>=2.5||["A","S","SS","SSS"].includes(String(u.rank||"").toUpperCase())||Number(u.maxHp||0)>=Math.max(30,...enemyOrder.map(e=>Number(e.maxHp)||1))*1.5);
-    const visibleThreats=Array.from(enemyOrder.reduce((set,e)=>{
-      const sight=e.sightTiles||sightTiles(e);
-      for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y&&!stealthTargetHidden(e,v)))set.set(u.id,stealthEffectiveTier(u)>0?1.1:1);
-      if((sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player))||stealthAware(e,player))set.set("demon-lord",stealthEffectiveTier(player)>0?1.1:1);
-      for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&stealthAware(e,v)))set.set(u.id,stealthEffectiveTier(u)>0?1.1:1);
-      if(core.status==="active"&&sight.some(p=>p.x===core.position.x&&p.y===core.position.y))set.set("dungeon-core",1);
-      return set;
-    },new Map()).values()).reduce((sum,value)=>sum+value,0);
+    const visibleThreatsFor=observer=>{
+      if(!observer)return 0;
+      const sight=observer.sightTiles||sightTiles(observer),weights=new Map();
+      for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position)){
+        const inSight=sight.some(p=>p.x===u.position.x&&p.y===u.position.y);
+        if((inSight&&!stealthTargetHidden(observer,u))||stealthAware(observer,u))weights.set(u.id,stealthEffectiveTier(u)>0?1.1:1);
+      }
+      const demonInSight=sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
+      if((demonInSight&&!stealthTargetHidden(observer,player))||stealthAware(observer,player))weights.set("demon-lord",stealthEffectiveTier(player)>0?1.1:1);
+      if(core.status==="active"&&sight.some(p=>p.x===core.position.x&&p.y===core.position.y))weights.set("dungeon-core",1);
+      return [...weights.values()].reduce((sum,value)=>sum+value,0);
+    };
     const fleeChance=(member,partyWide=false)=>{
       const hpPct=partyWide?partyHpPct:(member.maxHp?member.hp/member.maxHp*100:0);
       let chance=Math.min(25,Math.max(0,25*(100-hpPct)/75));
       // Threat pressure only influences retreat after the party/member
       // has actually suffered damage. A healthy party never flees merely
       // because enemies are visible.
-      if(hpPct<100)chance+=Math.min(15,visibleThreats*3);
+      if(hpPct<100){const threatObserver=partyWide?(enemyOrder.find(e=>e.id===party.leaderId)||member):member;chance+=Math.min(15,visibleThreatsFor(threatObserver)*3);}
       chance+=party.recentDeaths.length*10;
       chance+=Number(combatAttributes(member).woundFleePenalty||0);chance+=statusScale(member,"fearful",30);if(hasStatus(member,"encouraged"))chance*=.5;if(hasStatus(member,"rallied")&&!party.retreatReason)chance=0;
       chance-=Math.max(0,party.enemyKills||0)*10;
@@ -1739,7 +1743,7 @@
     const entrance=party.entrance||floor(s,b.floorId).entrance||{x:0,y:0};
     if(party.retreatReason)for(const e of activeParty)e.retreating=true;
     const retreating=!!party.retreatReason||activeParty.some(e=>e.retreating);
-    const demonSpotted=(party.visibleTiles||[]).includes(b.playerPosition.x+","+b.playerPosition.y);
+    const demonSpotted=enemyOrder.some(e=>stealthAware(e,player)||((e.sightTiles||[]).some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player)));
     if(!party.retreatReason&&((objective==="grinding"||objective==="looting")&&demonSpotted)){
       party.retreatReason="The party spotted the Demon Lord and fled according to its "+INVADER_OBJECTIVES[objective].name+" objective.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
     }
