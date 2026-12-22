@@ -1180,8 +1180,8 @@
       const bpCost=p.sprintBP*Math.max(...terrains.map(v=>v.bp));
       const staminaCost=p.sprintStamina*Math.max(...terrains.map(v=>v.stamina));
       const plans=group.map(member=>{const profile=movementProfile(member);return {member,bpCost:profile.sprintBP*Math.max(...terrains.map(v=>v.bp)),staminaCost:profile.sprintStamina*Math.max(...terrains.map(v=>v.stamina))};});
-      if(plans.some(plan=>Number(plan.member.turnBP??movementProfile(plan.member).bp)<plan.bpCost||Number(plan.member.stamina??effectiveMaxStamina(plan.member))<plan.staminaCost))return false;
-      for(const plan of plans){plan.member.turnBP=Math.max(0,Math.round((Number(plan.member.turnBP??movementProfile(plan.member).bp)-plan.bpCost)*100)/100);plan.member.stamina=Math.max(0,Number(plan.member.stamina??effectiveMaxStamina(plan.member))-plan.staminaCost);plan.member.position={...path[1]};}
+      if(plans.some(plan=>Number(plan.member.stamina??effectiveMaxStamina(plan.member))<plan.staminaCost||(Number(plan.member.turnBP??movementProfile(plan.member).bp)<plan.bpCost&&movementProfile(plan.member).name!=="Super slow")))return false;
+      for(const plan of plans){const available=Number(plan.member.turnBP??movementProfile(plan.member).bp);if(available<plan.bpCost){plan.member.turnBP=0;plan.member.movementLockedNextTurn=true;plan.member.movementLocked=true;b.log.unshift(plan.member.name+" overcommitted its opening sprint and will lose movement next turn.");}else plan.member.turnBP=Math.max(0,Math.round((available-plan.bpCost)*100)/100);plan.member.stamina=Math.max(0,Number(plan.member.stamina??effectiveMaxStamina(plan.member))-plan.staminaCost);plan.member.position={...path[1]};}
       b.log.unshift((group.length>1?group.length+" "+unit.name+" party members":unit.name)+" opened combat with a two-tile sprint ("+side+") · "+bpCost+" BP each · "+staminaCost+" stamina each.");return true;
     };
     if(b.openingSprintPending){
