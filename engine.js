@@ -1502,6 +1502,7 @@
     for(const ally of orderedAllies){
       if(ally.status!=="active"||!livingEnemies().length)continue;
       ally.turnAP=ally.actionPoints||actionPointsForSize(ally.size||UNIT_CATALOG[ally.unitKey]?.size||1);
+      if(hasStatus(ally,"stunned")){ally.turnAP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const order=ally.orders||"guard",reach=ownReach(ally);
@@ -2063,6 +2064,7 @@
       useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
       if(party.resourceWithdrawing){enemy.turnAP=0;continue;}
       enemy.turnAP=(enemy.actionPoints||actionPointsForSize(enemy.size||1))-(reviveAPSpent.get(enemy.id)||0);
+      if(hasStatus(enemy,"stunned")){enemy.turnAP=0;b.log.unshift(enemy.name+" is stunned by blinding light and loses its turn.");continue;}
       const behaviors=enemy.behaviors||[];
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
       const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
