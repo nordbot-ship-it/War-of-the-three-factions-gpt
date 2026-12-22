@@ -784,7 +784,7 @@
       b.log.unshift(enemy.name+" shoved "+blocker.name+" out of the escape route · 2 AP, then moved past · 1 AP.");
       return 1;
     };
-    for(const enemy of enemyOrder.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
+    for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
       enemy.turnAP=3;
       let guard=0;
       while(enemy.turnAP>0&&guard++<3){
