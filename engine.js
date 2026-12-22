@@ -740,11 +740,13 @@
       const dx=target.x-enemy.position.x,dy=target.y-enemy.position.y,dist=Math.max(Math.abs(dx),Math.abs(dy));
       if(dist===0)return true;
       const room=rooms.find(r=>r.x===enemy.position.x&&r.y===enemy.position.y);
-      let range=room?1:2,orientation=null;
+      // Hard vision ceiling: no unit can see beyond three tiles, even in
+      // open terrain. Walls and large units still block the line of sight.
+      let range=room?1:3,orientation=null;
       if(room?.template==="corridor_horizontal"||room?.template==="corridor_vertical"){
-        range=2;orientation=room.template==="corridor_horizontal"?"horizontal":"vertical";
+        range=3;orientation=room.template==="corridor_horizontal"?"horizontal":"vertical";
       }
-      if(dist>range)return false;
+      if(dist>3||dist>range)return false;
       if(orientation==="horizontal"&&(dy!==0||dx===0))return false;
       if(orientation==="vertical"&&(dx!==0||dy===0))return false;
       return lineClear(enemy.position,target,enemy.id);
@@ -1063,13 +1065,24 @@
       if(formation==="midline")reach=Math.max(2,reach);
       if(formation==="backline")reach=Math.max(3,reach);
       if(style==="magic")reach=Math.max(3,reach);
+      if(!enemy.objectMemory||typeof enemy.objectMemory!=="object")enemy.objectMemory={};
       while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
+        // Recheck vision after every action and at the start of every turn.
         enemy.sightTiles=sightTiles(enemy);
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
         const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
         const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y));
-        if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length){
-          // No hostile target is visible: remain with the party's exploration formation.
+        if(seesCoreNow)enemy.objectMemory["dungeon-core"]={type:"core",position:{...core.position},seenTurn:b.turn};
+        if(seesDemonNow)enemy.objectMemory["demon-lord"]={type:"demon",position:{...b.playerPosition},seenTurn:b.turn};
+        for(const ally of visibleAlliesNow)enemy.objectMemory[ally.id]={type:"ally",position:{...ally.position},seenTurn:b.turn};
+        // One-turn object permanence: a target last seen on the previous
+        // combat turn may be searched for once; older sightings are discarded.
+        for(const [id,memory] of Object.entries(enemy.objectMemory)){
+          if(b.turn-(memory.seenTurn||0)>1)delete enemy.objectMemory[id];
+        }
+        const remembered=Object.entries(enemy.objectMemory).filter(([id,m])=>b.turn-m.seenTurn===1).map(([id,m])=>({...m,id}));
+        if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!remembered.length){
+          // No current sighting or one-turn memory: return to normal party formation.
           break;
         }
         if(enemy.retreating)break;
@@ -1108,6 +1121,13 @@
         }
         let goal=b.playerPosition;
         const visibleAllies=visibleAlliesNow;
+        if(!seesCoreNow&&!seesDemonNow&&!visibleAllies.length&&remembered.length){
+          const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
+          goal={...last.position};
+          const step=routeStep(enemy,goal);
+          if(step){enemy.position=step;enemy.turnAP--;b.log.unshift(enemy.name+" searched the last known position of a target it saw last turn.");continue;}
+          break;
+        }
         if(visibleAllies.length){
           visibleAllies.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position));
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
