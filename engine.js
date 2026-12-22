@@ -167,7 +167,7 @@
     const c=cellAt(f,x,y);
     const occupants=s.units.filter(v=>v.status==="active"&&v.floorId===floorId&&v.position?.x===x&&v.position?.y===y&&v.id!==unitId);
     if(occupants.reduce((n,v)=>n+v.count,0)+u.count>4)throw new Error("A dungeon tile can hold at most four individual units.");
-    u.floorId=floorId;u.position={x,y};if(!c.unitIds)c.unitIds=[];if(!c.unitIds.includes(unitId))c.unitIds.push(unitId);
+    u.floorId=floorId;u.position={x,y};if(!u.guardPosition)u.guardPosition={x,y};if(!c.unitIds)c.unitIds=[];if(!c.unitIds.includes(unitId))c.unitIds.push(unitId);
     addEvent(s,"dungeon",`${u.name} stack positioned at (${x+1}, ${y+1}).`);return clone(u);
   }
   function splitUnitStack(s,unitId,splitCount) {
@@ -245,7 +245,7 @@
     const cost=def.ap*count;spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;stack.unitMaxHp=stack.unitMaxHp||def.hp;}
-    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
+    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},guardPosition:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
     s.player.unitsSpawned+=count;addEvent(s,"unit",`${count} ${def.name}${count>1?"s":""} summoned for ${cost} AP.`,{unitKey:key,count});
     return clone(stack);
   }
@@ -387,10 +387,11 @@
           }
           break;
         }
+        let ambushReady=order!=="ambush";
         if(order==="ambush"){
-          const core=b.playerPosition,dx=Math.sign(target.position.x-core.x),dy=Math.sign(target.position.y-core.y);
-          const behind={x:target.position.x+dx,y:target.position.y+dy};
-          const behindReady=here.x===behind.x&&here.y===behind.y;
+          const core=b.playerPosition,vx=target.position.x-core.x,vy=target.position.y-core.y;
+          const behind=Math.abs(vx)>=Math.abs(vy)?{x:target.position.x+Math.sign(vx),y:target.position.y}:{x:target.position.x,y:target.position.y+Math.sign(vy)};
+          ambushReady=here.x===behind.x&&here.y===behind.y;
           if(!behindReady){
             const next=stepToward(here,behind,ally);
             if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
@@ -412,7 +413,7 @@
           const next=stepToward(here,target.position,ally);
           if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
         }
-        if(d<=reach&&order!=="spy"&&(order!=="ambush"||here.x===target.position.x+Math.sign(target.position.x-b.playerPosition.x)&&here.y===target.position.y+Math.sign(target.position.y-b.playerPosition.y))){
+        if(d<=reach&&order!=="spy"&&ambushReady){
           hitEnemy(ally,target);ally.turnAP--;continue;
         }
         break;
