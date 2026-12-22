@@ -1234,6 +1234,28 @@
     return eligible.slice(0,Math.max(0,Math.floor(maximumSize)));
   }
 
+  const ORDER_RAID_QUOTA=Object.freeze({F:2,E:4,D:8,C:16,B:24,A:32});
+  const ORDER_RAID_RANK_POINTS=Object.freeze({F:.5,E:1,D:2,C:4,B:8,A:16,S:32});
+  function evaluateOrderRaidQuota(dungeonRank,availableAdventurers=[],options={}) {
+    const rank=String(dungeonRank||"E").toUpperCase();
+    if(!["F","E","D","C","B","A","S"].includes(rank))throw new Error("Invalid ORDER dungeon rank.");
+    const threshold=ORDER_RAID_QUOTA[rank];
+    if(rank==="S"&&options.objective!=="dungeon_snipe")return {allowed:false,reason:"ORDER prohibits ordinary entry into S-rank dungeons.",dungeonRank:rank,points:0,threshold:null,availableCount:availableAdventurers.length};
+    const eligible=(availableAdventurers||[]).filter(u=>u&&["F","E","D","C","B","A","S"].includes(String(u.rank||"F").toUpperCase()));
+    const points=eligible.reduce((n,u)=>n+(ORDER_RAID_RANK_POINTS[String(u.rank||"F").toUpperCase()]||0),0);
+    const minimum=rank==="S"?32:threshold;
+    return {allowed:points>=minimum,reason:points>=minimum?"Available local adventurers meet ORDER's authorization quota.":"Insufficient available local adventurer strength.",dungeonRank:rank,points,threshold:minimum,availableCount:eligible.length,rankCounts:Object.fromEntries(["F","E","D","C","B","A","S"].map(r=>[r,eligible.filter(u=>String(u.rank||"F").toUpperCase()===r).length]))};
+  }
+  function evaluateOrderRaidSelection(s,options={}) {
+    const rank=String(options.dungeonRank||"E").toUpperCase(),objective=options.objective||"dungeon_clear",available=Array.isArray(options.availableAdventurers)?options.availableAdventurers:[];
+    const quota=evaluateOrderRaidQuota(rank,available,{objective});
+    const distance=evaluateOrderRaidTravel(Number(options.distance)||0,rank,ensureOrderSystems(s).threat.value);
+    const hasTwelve=(options.specialConditions||s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");
+    const maximum=hasTwelve?12:100,requested=Math.floor(Number(options.partySize)||maximum),partySize=clamp(requested,2,maximum);
+    const snipe=objective==="dungeon_snipe",roster=snipe?orderSnipeRoster(available,partySize):available.slice(0,partySize);
+    return {allowed:quota.allowed&&distance.allowed&&(!snipe||roster.length>0),quota,distance,partySize:Math.min(partySize,roster.length||partySize),maximumPartySize:maximum,roster:snipe?roster:undefined,threat:ensureOrderSystems(s).threat.value};
+  }
+
   const INVADER_OBJECTIVES=Object.freeze({
     dungeon_clear:{name:"Dungeon Clear",trapChance:.35,loot:1,combat:1},
     grinding:{name:"Grinding",trapChance:.35,loot:1.25,combat:1.2},
@@ -1273,7 +1295,7 @@
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
-    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const partyLimit=configuredPartyLimit;
+    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
     const stackCount=Math.ceil(partyLimit/4);
     const humanTiles=[];
     const blockedStart=p=>s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"));
@@ -2695,7 +2717,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,ensureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
