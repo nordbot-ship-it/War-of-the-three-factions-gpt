@@ -176,8 +176,11 @@ test("blinding light stuns the Demon Lord, defenders, and invaders for their tur
   E.startCombat(s);
   assert.ok(s.player.statusEffects.some(v => v.key === "stunned"));
   assert.ok(s.combat.enemies.every(v => v.statusEffects.some(x => x.key === "stunned")));
+  const positions = s.combat.enemies.map(v => ({ id: v.id, x: v.position.x, y: v.position.y }));
   E.nextBattleTurn(s);
   assert.equal(s.combat.enemies.some(v => v.turnAP > 0), false, "stunned invaders should receive no AP for their turn");
+  assert.deepEqual(s.combat.enemies.map(v => ({ id: v.id, x: v.position.x, y: v.position.y })), positions,
+    "stunned invaders should not move or act");
 });
 
 test("enemy parties include individually stealthed rogue backstabbers", () => {
