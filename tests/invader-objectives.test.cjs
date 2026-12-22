@@ -170,6 +170,17 @@ test("pitch darkness and blinding light reduce accuracy and evasion to near zero
   } finally { Math.random = original; }
 });
 
+test("blinding light stuns the Demon Lord, defenders, and invaders for their turn", () => {
+  const s = E.createInitialState({ id: "blinding-turn", country: "Test", lat: 0, lng: 0 });
+  s.dungeon.floors[0].lightLevel = 7;
+  E.startCombat(s);
+  assert.ok(s.player.statusEffects.some(v => v.key === "stunned"));
+  assert.ok(s.combat.enemies.every(v => v.statusEffects.some(x => x.key === "stunned")));
+  E.nextBattleTurn(s);
+  assert.ok(s.combat.log.some(line => line.includes("stunned by blinding light")));
+  assert.equal(s.combat.enemies.some(v => v.statusEffects.some(x => x.key === "stunned") && v.turnAP > 0), false);
+});
+
 test("enemy parties include individually stealthed rogue backstabbers", () => {
   const s = scenario();
   const rogue = s.combat.enemies.find(e => e.role === "rogue");
