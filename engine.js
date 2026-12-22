@@ -1253,7 +1253,9 @@
     const hasTwelve=(options.specialConditions||s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");
     const maximum=hasTwelve?12:100,requested=Math.floor(Number(options.partySize)||maximum),partySize=clamp(requested,2,maximum);
     const snipe=objective==="dungeon_snipe",roster=snipe?orderSnipeRoster(available,partySize):available.slice(0,partySize);
-    return {allowed:quota.allowed&&distance.allowed&&(!snipe||roster.length>0),quota,distance,partySize:Math.min(partySize,roster.length||partySize),maximumPartySize:maximum,roster:snipe?roster:undefined,threat:ensureOrderSystems(s).threat.value};
+    const threat=ensureOrderSystems(s).threat.value;
+    const behavior={raidFrequencyMultiplier:1+threat/100,rankEscalationChance:threat*.0075,upperPartySizeBias:threat/100,specializedCounterTeamChance:clamp((threat-50)/50,0,1),renownedAdventurerChance:clamp((threat-60)/40,0,1)*.25};
+    return {allowed:quota.allowed&&distance.allowed&&(!snipe||roster.length>0),quota,distance,partySize:Math.min(partySize,roster.length||partySize),maximumPartySize:maximum,roster:snipe?roster:undefined,threat,behavior};
   }
 
   const INVADER_OBJECTIVES=Object.freeze({
