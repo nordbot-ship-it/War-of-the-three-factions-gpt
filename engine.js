@@ -947,7 +947,7 @@
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     if(!["forward","back","up","down","left","right"].includes(direction))throw new Error("Choose a valid adjacent direction.");
-    if(b.movementLocked)throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
+    if(b.movementLocked&&b.partyState?.mode==="combat")throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
     const sprint=!!options.sprint;
     const inPartyCombat=b.partyState?.mode==="combat";
