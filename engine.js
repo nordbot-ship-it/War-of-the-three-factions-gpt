@@ -330,7 +330,8 @@
     const hp=Math.max(0,Number(u.hp)||0);
     const survivors=hp>0?Math.min(count,Math.ceil((hp-1e-9)/perUnit)):0;
     u.count=survivors;
-    u.maxHp=perUnit*survivors;
+    u.baseMaxHp=perUnit*survivors;
+    u.maxHp=Math.max(0,Math.floor(u.baseMaxHp*(1-woundTotals(u).healthPct)));
     if(survivors===0){u.hp=0;u.status="defeated";}
     return u;
   }
