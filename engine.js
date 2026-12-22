@@ -507,27 +507,54 @@
       return true;
     };
     const enemyOrder=[...livingEnemies()];
-    // If the entire force is blind at the start of its turn, it gets exactly
-    // one coordinated movement step total, not three AP worth of pursuit.
-    const enemyCanSeeObjective=e=>sightTiles(e).some(p=>
-      (core.status==="active"&&core.hp>0&&p.x===core.position.x&&p.y===core.position.y)||
-      (p.x===b.playerPosition.x&&p.y===b.playerPosition.y));
-    const groupIsBlind=enemyOrder.length>0&&!enemyOrder.some(enemyCanSeeObjective);
-    const enemyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/Math.max(1,enemyOrder.length),y:p.y+e.position.y/Math.max(1,enemyOrder.length)}),{x:0,y:0});
-    const groupDX=Math.sign(b.playerPosition.x-enemyCenter.x),groupDY=Math.sign(b.playerPosition.y-enemyCenter.y);
-    const groupDirections=[
-      [groupDX,groupDY],[groupDX,0],[0,groupDY],
-      [groupDX,-groupDY],[-groupDX,groupDY],[-groupDX,0],[0,-groupDY],[-groupDX,-groupDY]
-    ].filter(([x,y],i,a)=> (x!==0||y!==0)&&a.findIndex(v=>v[0]===x&&v[1]===y)===i);
-    if(groupIsBlind){
-      for(const enemy of enemyOrder){
-        enemy.turnAP=3;enemy.sightTiles=sightTiles(enemy);
-        const direction=groupDirections.find(([dx,dy])=>canEnemyStep(enemy,enemy.position.x+dx,enemy.position.y+dy));
-        if(direction){
-          const [dx,dy]=direction;enemy.position={x:enemy.position.x+dx,y:enemy.position.y+dy};
-          enemy.turnAP--;b.log.unshift(enemy.name+" advanced with the enemy group · 1 tile.");
+    // Shared party memory: unexplored tiles are the only exploration goals.
+    if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
+    const party=b.partyState;
+    party.visited=Array.isArray(party.visited)?party.visited:[];
+    const visitKey=p=>p.x+","+p.y;
+    for(const e of enemyOrder){const k=visitKey(e.position);if(!party.visited.includes(k))party.visited.push(k);}
+    const walkableTiles=[];
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      if(!rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))walkableTiles.push({x,y});
+    }
+    const partyLeader=enemyOrder[0];
+    const partyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/Math.max(1,enemyOrder.length),y:p.y+e.position.y/Math.max(1,enemyOrder.length)}),{x:0,y:0});
+    const allSeeObjective=enemyOrder.some(enemyCanSeeObjective);
+    const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
+    const chooseExploreTarget=()=>{
+      if(allSeen)return {...party.entrance};
+      const candidates=walkableTiles.filter(p=>!party.visited.includes(visitKey(p)));
+      candidates.sort((a,z)=>Math.max(Math.abs(a.x-partyCenter.x),Math.abs(a.y-partyCenter.y))-Math.max(Math.abs(z.x-partyCenter.x),Math.abs(z.y-partyCenter.y)));
+      return candidates[0]||{...party.entrance};
+    };
+    if(!allSeeObjective){
+      party.mode="explore";
+      if(!party.target||party.visited.includes(visitKey(party.target))||party.stuckTurns>=3){party.target=chooseExploreTarget();party.stuckTurns=0;}
+      if(allSeen)party.target={...party.entrance};
+      const leaderStep=partyLeader?routeStep(partyLeader,party.target):null;
+      let moved=false;
+      if(leaderStep&&partyLeader){
+        const dx=leaderStep.x-partyLeader.position.x,dy=leaderStep.y-partyLeader.position.y;
+        if(enemyOrder.every(e=>canEnemyStep(e,e.position.x+dx,e.position.y+dy))){
+          for(const e of enemyOrder){e.position={x:e.position.x+dx,y:e.position.y+dy};e.turnAP=2;}
+          moved=true;
         }
       }
+      if(!moved){
+        party.stuckTurns++;
+        if(party.target&&!party.visited.includes(visitKey(party.target)))party.visited.push(visitKey(party.target));
+        party.target=null;
+        b.log.unshift("The human party regrouped and searched for another route.");
+      }else{
+        party.stuckTurns=0;
+        b.log.unshift("The human party explored together · 1 tile.");
+      }
+      if(allSeen)party.mode="returning";
+    }else{
+      party.mode="combat";
+    }
+    if(!allSeeObjective){
+      // The whole party takes one shared movement step during exploration.
     }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||!b.active)continue;
       enemy.turnAP=3;
@@ -538,13 +565,8 @@
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
         const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
         if(!seesCoreNow&&!seesDemonNow){
-          const direction=groupDirections.find(([dx,dy])=>canEnemyStep(enemy,enemy.position.x+dx,enemy.position.y+dy));
-          if(direction){
-            const [dx,dy]=direction;
-            enemy.position={x:enemy.position.x+dx,y:enemy.position.y+dy};
-            enemy.turnAP--;
-            b.log.unshift(enemy.name+" advanced with the enemy group · 1 AP.");
-          }
+          // A member that loses sight holds position; only party exploration
+          // chooses movement destinations.
           break;
         }
         const coreDistance=distance(enemy.position,core.position);
