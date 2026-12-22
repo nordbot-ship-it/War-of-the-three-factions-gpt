@@ -64,6 +64,18 @@ test("Ambush and Recon stances add one and two stealth tiers, including for low-
   } finally { Math.random = original; }
 });
 
+test("stealth awareness is personal and aware attackers suffer the flat hit penalty", () => {
+  const target = { id: "hidden-target", stealthTier: 2, stealthActive: true, stealthSource: "skill" };
+  const observer = { id: "observer", stats: { Power: 10, Body: 10, Magic: 10 } };
+  assert.equal(E.stealthTargetHidden(observer, target), true);
+  observer.stealthAwareIds = ["hidden-target"];
+  assert.equal(E.stealthTargetHidden(observer, target), false);
+  const hit = E.combatHitChance(observer, target, { category: "melee", distance: 1, range: 1, clearShot: true, light: 1 });
+  assert.equal(hit.modifiers.stealthAware, -20);
+  const attack = E.resolveCombatAttackCheck(observer, target, { category: "melee", distance: 1, range: 1, clearShot: true, light: 1 });
+  assert.ok(attack.dodgeChance >= 35, "stealth should significantly increase evasion");
+});
+
 test("stealth skills require D rank and Invisible requires A rank", () => {
   const s = scenario();
   s.player.rank = "C";
