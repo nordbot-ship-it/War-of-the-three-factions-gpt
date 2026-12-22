@@ -329,15 +329,70 @@
   }
   function nextBattleTurn(s) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
-    b.turn++;b.round++;b.bp=b.bpMax;
-    const living=s.units.filter(u=>u.status==="active"&&u.count>0);
-    const enemies=b.enemies.filter(e=>e.status==="active");
-    if(living.length&&enemies.length){
-      const target=living[0],hit=enemies.reduce((n,e)=>n+e.damage,0);
-      target.hp=Math.max(0,target.hp-hit);
-      b.log.unshift(`Enemy party deals ${hit} damage to ${target.name}.`);
-      if(target.hp===0){target.status="defeated";s.player.unitsLost+=target.count;b.log.unshift(`${target.name} stack was wiped out.`);}
+    const livingAllies=()=>s.units.filter(u=>u.status==="active"&&u.count>0&&u.hp>0&&u.floorId===b.floorId);
+    const livingEnemies=()=>b.enemies.filter(e=>e.status==="active"&&e.hp>0);
+    const distance=(a,c)=>Math.abs(a.x-c.x)+Math.abs(a.y-c.y);
+    const predicted=new Map();
+    const allies=livingAllies(),enemies=livingEnemies();
+
+    // Allied units attack first, after the player's actions and before enemy movement.
+    for(const ally of allies){
+      const reach=ally.role==="ranged"||ally.role==="mage"?3:ally.role==="support"?2:1;
+      const candidates=livingEnemies().filter(e=>distance(ally.position||b.playerPosition,e.position)<=reach);
+      if(!candidates.length)continue;
+      candidates.sort((a,c)=>{
+        const aLeft=a.hp-(predicted.get(a.id)||0),cLeft=c.hp-(predicted.get(c.id)||0);
+        return aLeft-cLeft||distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position);
+      });
+      const target=candidates[0],damage=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
+      predicted.set(target.id,(predicted.get(target.id)||0)+damage);
+      target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
+      b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name}.`);
+      if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated by your units.`);}
     }
+    if(!livingEnemies().length){
+      b.active=false;addEvent(s,"combat","Your units eliminated every remaining human before the enemy could act.");
+      return {turn:b.turn,bp:b.bp,active:false};
+    }
+
+    // Enemies select vulnerable allied stacks, spread attacks after a kill is secured,
+    // and reposition one tile when doing so improves their engagement.
+    const incoming=new Map();
+    const width=b.mapWidth,height=b.mapHeight;
+    const occupiedByEnemy=(x,y,self)=>livingEnemies().some(e=>e.id!==self.id&&e.position.x===x&&e.position.y===y);
+    const occupiedByAlly=(x,y)=>livingAllies().some(u=>u.position?.x===x&&u.position?.y===y);
+    for(const enemy of livingEnemies()){
+      const targets=livingAllies();
+      if(!targets.length)break;
+      const enemyReach=enemy.role==="mage"?3:enemy.role==="ranged"?2:1;
+      const targetScore=(u)=>{
+        const dealt=incoming.get(u.id)||0,remaining=Math.max(0,u.hp-dealt);
+        return remaining+(u.role==="tank"?5:0);
+      };
+      targets.sort((a,c)=>targetScore(a)-targetScore(c)||distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition));
+      let target=targets[0],targetPos=target.position||b.playerPosition;
+      let d=distance(enemy.position,targetPos);
+      const canStep=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&!(b.playerPosition.x===x&&b.playerPosition.y===y)&&!occupiedByEnemy(x,y,enemy)&&!occupiedByAlly(x,y);
+      const steps=[{x:enemy.position.x,y:enemy.position.y-1},{x:enemy.position.x+1,y:enemy.position.y},{x:enemy.position.x,y:enemy.position.y+1},{x:enemy.position.x-1,y:enemy.position.y}].filter(p=>canStep(p.x,p.y));
+      let chosen=null;
+      if(enemy.role==="ranged"||enemy.role==="mage"){
+        if(d>enemyReach)chosen=steps.filter(p=>distance(p,targetPos)<d).sort((a,c)=>distance(a,targetPos)-distance(c,targetPos))[0]||null;
+        else if(d<2)chosen=steps.filter(p=>distance(p,targetPos)>d&&distance(p,targetPos)<=enemyReach).sort((a,c)=>distance(c,targetPos)-distance(a,targetPos))[0]||null;
+      }else if(d>1){
+        chosen=steps.filter(p=>distance(p,targetPos)<d).sort((a,c)=>distance(a,targetPos)-distance(c,targetPos))[0]||null;
+      }
+      if(chosen){enemy.position=chosen;b.log.unshift(`${enemy.name} moved to tile (${chosen.x+1}, ${chosen.y+1}).`);}
+      // Re-evaluate after movement; ranged enemies keep their distance while melee closes.
+      const inRange=targets.filter(u=>distance(enemy.position,u.position||b.playerPosition)<=enemyReach);
+      if(!inRange.length)continue;
+      inRange.sort((a,c)=>targetScore(a)-targetScore(c)||distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition));
+      target=inRange[0];
+      const damage=Math.max(1,enemy.damage||1),before=target.hp;
+      target.hp=Math.max(0,target.hp-damage);incoming.set(target.id,(incoming.get(target.id)||0)+damage);
+      b.log.unshift(`${enemy.name} dealt ${damage} damage to ${target.name}.`);
+      if(before>0&&target.hp===0){target.status="defeated";s.player.unitsLost+=target.count;b.log.unshift(`${target.name} stack was wiped out.`);}
+    }
+    b.turn++;b.round++;b.bp=b.bpMax;
     return {turn:b.turn,bp:b.bp,active:b.active};
   }
   function endTurn(s) {
