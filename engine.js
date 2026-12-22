@@ -263,37 +263,53 @@
 
   function startCombat(s, encounter="Dungeon Intruders") {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
-    s.combat={active:true,name:encounter,turn:1,bp:3,bpMax:3,round:1,
+    s.combat={active:true,name:encounter,turn:1,bp:3,bpMax:3,round:1,playerPosition:{x:2,y:4},partyTiles:[{x:2,y:4,count:4},{x:3,y:4,count:4},{x:4,y:4,count:4}],mapWidth:10,mapHeight:10,
       enemies:[
-        {id:uid("enemy"),name:"Human Scout",role:"melee",hp:42,maxHp:42,damage:7,rank:"F",status:"active"},
-        {id:uid("enemy"),name:"Human Guard",role:"tank",hp:65,maxHp:65,damage:6,rank:"E",status:"active"},
-        {id:uid("enemy"),name:"Apprentice Mage",role:"ranged",hp:34,maxHp:34,damage:11,rank:"E",status:"active"}
+        {id:uid("enemy"),name:"Human Scout",role:"melee",hp:42,maxHp:42,damage:7,rank:"F",status:"active",position:{x:5,y:4}},
+        {id:uid("enemy"),name:"Human Guard",role:"tank",hp:65,maxHp:65,damage:6,rank:"E",status:"active",position:{x:6,y:4}},
+        {id:uid("enemy"),name:"Apprentice Mage",role:"ranged",hp:34,maxHp:34,damage:11,rank:"E",status:"active",position:{x:7,y:4}}
       ],log:[]};
     addEvent(s,"combat",`Combat started: ${encounter}.`);
     return clone(s.combat);
   }
-  function combatAttack(s,enemyId,style="strike") {
+  function combatMovePlayer(s,direction) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(!["forward","back"].includes(direction))throw new Error("Choose forward or back.");
+    const dx=direction==="forward"?1:-1,next={x:b.playerPosition.x+dx,y:b.playerPosition.y};
+    if(next.x<0||next.x>=b.mapWidth)throw new Error("You cannot move beyond the battle map.");
+    b.playerPosition=next;b.log.unshift("Your character moved "+direction+" to tile "+(next.x+1)+".");return clone(next);
+  }
+  function combatAttack(s,enemyId,style="melee") {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(b.bp<1)throw new Error("Not enough Battle Points.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
     if(!target)throw new Error("That enemy is no longer available.");
+    const distance=Math.abs(target.position.x-b.playerPosition.x)+Math.abs(target.position.y-b.playerPosition.y);
+    const limits={melee:1,ranged2:2,ranged3:3};
+    if(style==="support")throw new Error("Support and healing skills target allies, not enemies.");
+    if(!(style in limits))throw new Error("Choose a valid attack type.");
+    if(distance>limits[style])throw new Error(style==="melee"?"Melee can only hit an adjacent tile.":`Target is outside this skill's ${limits[style]}-tile range.`);
     b.bp-=1;
     const living=s.units.filter(u=>u.status==="active"&&u.count>0);
     const alliedDamage=living.reduce((n,u)=>n+Math.max(1,Math.floor(u.damage*u.count*.35)),0);
-    const playerBonus=style==="skill"?12:0;
+    const playerBonus=style==="ranged3"?12:style==="ranged2"?6:0;
     const damage=Math.max(1,alliedDamage+playerBonus);
     target.hp=Math.max(0,target.hp-damage);
-    b.log.unshift(`Your forces deal ${damage} damage to ${target.name}.`);
+    b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance}.`);
     if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated.`);}
     const survivors=b.enemies.filter(e=>e.status==="active");
     if(!survivors.length){b.active=false;addEvent(s,"combat","The invading party was defeated.");}
-    else {
-      const victim=living[0];
-      if(victim){const hit=survivors.reduce((n,e)=>n+e.damage,0);victim.hp=Math.max(0,victim.hp-hit);b.log.unshift(`${victim.name} stack takes ${hit} damage.`);
-        if(victim.hp===0){victim.status="defeated";s.player.unitsLost+=victim.count;b.log.unshift(`${victim.name} stack was wiped out.`);}
-      }
-    }
+    else {const victim=living[0];if(victim){const hit=survivors.reduce((n,e)=>n+e.damage,0);victim.hp=Math.max(0,victim.hp-hit);b.log.unshift(`${victim.name} stack takes ${hit} damage.`);if(victim.hp===0){victim.status="defeated";s.player.unitsLost+=victim.count;b.log.unshift(`${victim.name} stack was wiped out.`);}}}
     return {damage,target:clone(target),active:b.active};
+  }
+  function combatSupport(s,allyId) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(b.bp<1)throw new Error("Not enough Battle Points.");
+    const ally=s.units.find(u=>u.id===allyId&&u.status==="active");if(!ally)throw new Error("Choose a living allied stack.");
+    const distance=Math.abs((ally.position?.x??b.playerPosition.x)-b.playerPosition.x)+Math.abs((ally.position?.y??b.playerPosition.y)-b.playerPosition.y);
+    if(distance>2)throw new Error("Support and healing can only reach allies up to two tiles away.");
+    b.bp-=1;const restored=Math.max(1,Math.floor(ally.maxHp*.2));ally.hp=Math.min(ally.maxHp,ally.hp+restored);
+    b.log.unshift(`Support restored ${restored} HP to ${ally.name}.`);return {restored,ally:clone(ally)};
   }
   function combatSummon(s,key,count=1) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -331,7 +347,7 @@
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
-    placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,combineUnitStacks,suggestConditionToDM,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
+    placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endTurn,save,load,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG}
   });
