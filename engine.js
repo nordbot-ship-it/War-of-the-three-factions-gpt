@@ -329,6 +329,13 @@
     const front=dx*face.x+dy*face.y,side=dx*(-face.y)+dy*face.x;
     return front>0?"front":front<0&&side===0?"backstab":"flank";
   }
+  function isBehindFacing(position,facing,targetPosition) {
+    const face=CARDINALS[facing]||CARDINALS.N,dx=targetPosition.x-position.x,dy=targetPosition.y-position.y;
+    return dx*face.x+dy*face.y<0&&dx*(-face.y)+dy*face.x===0;
+  }
+  function facingForDirection(direction) {
+    return ({up:"N",forward:"N",down:"S",back:"S",left:"W",right:"E"})[direction]||"N";
+  }
   function formationDamage(attacker,target,attackerPosition,{ranged=false,aoe=false,protectors=[]}={}) {
     const face=attackFace(target,attackerPosition),atk=formationKind(attacker),def=formationKind(target);
     const protectedBackline=def==="backline"&&face==="front"&&!ranged&&!aoe&&protectors.some(p=>p.id!==target.id&&p.status==="active"&&p.hp>0&&p.position?.x===target.position?.x&&p.position?.y===target.position?.y&&formationKind(p)==="frontline");
@@ -420,7 +427,7 @@
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,totalSize:10,maxStack:1,poise:100,actionPoints:2,elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
       const leader=enemies[0];
       s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
-        partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
+        playerFacing:"N",partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
     }
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
@@ -431,8 +438,9 @@
     if(b.bp<1)throw new Error("Not enough Battle Points to move.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
     const next={x:b.playerPosition.x+delta[0],y:b.playerPosition.y+delta[1]};
+    b.playerFacing=facingForDirection(direction);
     if(next.x<0||next.y<0||next.x>=b.mapWidth||next.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
-    if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))throw new Error("Humans occupy that tile. Defeat every human there before moving onto it.");
+    if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))throw new Error("Humans occupy that tile. You turned to face them, but must defeat them before moving onto it.");
     b.bp-=1;b.playerPosition=next;b.log.unshift(`Demon Lord moved to tile (${next.x+1}, ${next.y+1}) · 1 BP spent.`);return clone(next);
   }
   function updateBattleClearState(b) {
@@ -492,8 +500,9 @@
     if(!target)throw new Error("That human is no longer alive.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
+    if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
     spendAP(s,2);
-    if(!CARDINALS[target.facing])target.facing=cardinalFacing(target.position,b.playerPosition);
+    target.facing=cardinalFacing(target.position,b.playerPosition);
     const formation=formationDamage({role:"melee",behaviors:["frontline"]},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const damage=formation.damage===0?0:Math.max(1,Math.round(attack.damage*formation.damage));
     const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
@@ -618,6 +627,7 @@
         const here=ally.position;
         const target=livingEnemies().sort((a,c)=>distance(here,a.position)-distance(here,c.position)||a.hp-c.hp)[0];
         if(!target)break;
+        ally.facing=cardinalFacing(here,target.position);
         const d=distance(here,target.position);
         if(order==="spy"){
           const safeGap=hostileReach(target)+1;
@@ -1043,6 +1053,7 @@
         const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
         const demonDistance=distance(enemy.position,b.playerPosition);
         if(seesDemon&&demonDistance<=reach){
+          enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;
           let damage=Math.max(1,enemy.damage||1);
@@ -1075,6 +1086,7 @@
             return distance(enemy.position,a.position)-distance(enemy.position,c.position);
           });
           const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
+          enemy.facing=cardinalFacing(enemy.position,targetAlly.position);
           if(allyDistance<=reach&&enemy.turnAP>=attackCost){
             enemy.turnAP-=attackCost;
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
