@@ -1562,6 +1562,8 @@
       // The whole party takes one shared movement step during exploration.
     }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
+      useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
+      if(party.resourceWithdrawing){enemy.turnAP=0;continue;}
       enemy.turnAP=(enemy.actionPoints||actionPointsForSize(enemy.size||1))-(reviveAPSpent.get(enemy.id)||0);
       const behaviors=enemy.behaviors||[];
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
@@ -1600,8 +1602,11 @@
         if(["healer","buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v))){
           const wounded=b.enemies.filter(e=>e.status==="active"&&e.hp<e.maxHp).sort((a,c)=>a.hp/a.maxHp-c.hp/c.maxHp)[0];
           if(wounded&&enemy.role==="healer"&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
-            const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
-            b.log.unshift(enemy.name+" healed "+wounded.name+" for "+healed+" HP · 2 AP.");continue;
+            const manaCost=manaCostForSpell(enemy,{strength:10,duration:0});
+            if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy))){
+              drainMana(enemy,manaCost);const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
+              b.log.unshift(enemy.name+" spent "+manaCost+" mana to heal "+wounded.name+" for "+healed+" HP · 2 AP.");continue;
+            }
           }
           if(wounded&&behaviors.includes("buffer")&&distance(enemy.position,wounded.position)<=2&&enemy.turnAP>=1){
             wounded.guardBonus=(wounded.guardBonus||0)+1;enemy.turnAP--;b.log.unshift(enemy.name+" reinforced "+wounded.name+" with a defensive buff.");continue;
@@ -1627,7 +1632,7 @@
           if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
           const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
           const physical=category==="melee"||category==="ranged";
-          if(physical){initializeStamina(enemy);if(enemy.stamina<2){b.log.unshift(enemy.name+" conserved stamina rather than spend its last reserves.");break;}enemy.stamina-=2;}
+          if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
           else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
           const damage=rollDamage(base*check.damageMultiplier*(physical?.75:1));
@@ -1698,7 +1703,7 @@
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
             const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
             const physical=category==="melee"||category==="ranged";
-            if(physical){initializeStamina(enemy);if(enemy.stamina<2){b.log.unshift(enemy.name+" conserved stamina rather than spend its last reserves.");break;}enemy.stamina-=2;}
+            if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
             else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
