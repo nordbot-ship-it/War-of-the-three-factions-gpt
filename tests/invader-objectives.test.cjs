@@ -134,7 +134,7 @@ test("Dungeon Snipe is locked behind failed Vengeance and uses a small elite tea
 
 test("Dungeon Snipe shoves a blocking dungeon unit aside while advancing", () => {
   const s = scenario("dungeon_snipe");
-  s.units[0].position = { x: 2, y: 1 };
+  s.units[0].position = { x: 1, y: 1 };
   runTurn(s);
   assert.ok(s.combat.log.some(line => line.includes("shoved past")),
     "the elite raiders should push a dungeon defender out of their route");
