@@ -1197,7 +1197,7 @@
     return clone(b.playerPosition);
   }
   function updateBattleClearState(b) {
-    const cleared=b.enemies.every(e=>["defeated","captured","escaped","downed","dead"].includes(e.status));
+    const cleared=b.enemies.every(e=>["defeated","captured","escaped","dead"].includes(e.status));
     if(cleared&&b.partyState&&Array.isArray(b.partyState.lootCollected)&&b.partyState.lootCollected.length&&!b.partyState.lootStatus){
       b.partyState.lootStatus=(b.partyState.escapedIds||[]).length?"retained_by_party":"lost_on_party_wipe";
       b.log.unshift(b.partyState.lootStatus==="retained_by_party"?"The surviving party escaped with its collected loot.":"The party was wiped out; its collected loot was lost.");
@@ -2314,19 +2314,23 @@
     const b=s.combat?.active?s.combat:null;let simulated=0;
     if(b){
       b.worldTurnSimulation=true;
-      const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room");
-      if(!demonLordIsInCombat(s,b)&&throne){b.playerPosition={x:throne.x,y:throne.y};s.player.position={...b.playerPosition};}
-      for(let i=0;i<8&&b.active;i++){
-        if(updateBattleClearState(b)){b.active=false;b.completed=true;break;}
-        automaticDemonLordAction(s,b);
-        if(s.player.hp<=0){b.active=false;b.defeat=true;break;}
-        try{nextBattleTurn(s);simulated++;}
-        catch(error){if(updateBattleClearState(b)){b.active=false;b.completed=true;break;}throw error;}
-        if(s.player.hp<=0){s.player.status="dead";b.active=false;b.defeat=true;break;}
+      try {
+        const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room");
+        if(!demonLordIsInCombat(s,b)&&throne){b.playerPosition={x:throne.x,y:throne.y};s.player.position={...b.playerPosition};}
+        for(let i=0;i<8&&b.active;i++){
+          if(updateBattleClearState(b)){b.active=false;b.completed=true;break;}
+          automaticDemonLordAction(s,b);
+          if(s.player.hp<=0){b.active=false;b.defeat=true;break;}
+          try{nextBattleTurn(s);simulated++;}
+          catch(error){if(updateBattleClearState(b)){b.active=false;b.completed=true;break;}throw error;}
+          if(s.player.hp<=0){s.player.status="dead";b.active=false;b.defeat=true;break;}
+        }
+        if(b.active&&updateBattleClearState(b)){b.active=false;b.completed=true;}
+        if(!b.active&&!b.globalTurnFinalized)finishCombat(s,b);
+      } finally {
+        // Never let an interrupted world-turn simulation disable normal combat turns.
+        b.worldTurnSimulation=false;
       }
-      if(b.active&&updateBattleClearState(b)){b.active=false;b.completed=true;}
-      if(!b.active&&!b.globalTurnFinalized)finishCombat(s,b);
-      b.worldTurnSimulation=false;
       advanceGlobalTurn(s);
       if(s.player.hp<=0){s.player.status="dead";s.gameOver={reason:"The Demon Lord was killed during the invasion.",turn:s.meta.turn,day:s.meta.day};addEvent(s,"gameover","The Demon Lord was killed while the world turn was passing. The dungeon has fallen.");}
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
