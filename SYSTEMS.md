@@ -21,5 +21,7 @@ The deterministic engine validates and applies game-state changes. The browser p
 - DP/capacity balancing and Dungeon Master condition approval.
 - Race-specific vassal ceremonies, subject units, and prisoner management.
 - Complete leveling requirements, skills, spells, equipment, and class/race systems.
-- Full combat AI, movement, roles, battle-point costs, capture, retreat checks, and integration with world simulation.
+- Invading-party objective AI is implemented in the combat prototype: Dungeon Clear (default), Grinding, Vengeance, Looting, Exploration, Questing, and Dungeon Snipe. Objectives influence navigation, target selection, retreat thresholds, trap risk, loot priorities, and party splitting.
+- Objective AI is currently exercised in the combat prototype and automated Node tests; it is not yet connected to world-map raid generation or long-running faction simulation.
+- Remaining combat AI work includes deeper role coordination, complete floor-to-floor exploration, full quest/staircase transitions, trap variety, and integration with world simulation.
 - World map, factions other than Chaos, AI players, and long-running world simulation.
