@@ -363,13 +363,11 @@
     if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
     return {damage,target:clone(target),active:b.active};
   }
-  function combatExecute(s,enemyId) {
+  function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="downed");
     if(!target)throw new Error("Only a downed enemy can be executed.");
-    if(!["ranged2","ranged3"].includes(s.ui?.selectedAttackStyle||"")) {
-      // The interface enforces ranged selection; this fallback is for direct engine calls.
-    }
+    if(!["ranged2","ranged3"].includes(style))throw new Error("Execution requires a ranged attack selection.");
     spendAP(s,3);
     target.status="defeated";target.hp=0;target.icon="💀";target.executed=true;
     s.player.kills.players++;
