@@ -1664,12 +1664,11 @@
       const wanted=category(mover);
       return wanted==="midline"||occupants.filter(v=>category(v)===wanted).length<2;
     };
-    const canEnemyStep=(enemy,x,y)=>{
+    const canEnemyStep=(enemy,fromX,fromY,x,y)=>{
       if(x<0||y<0||x>=width||y>=height||
-        !rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))===false||
+        rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))||
         !canHumanPartyOccupy(enemy,x,y))return false;
-      const from={x:enemy.position.x,y:enemy.position.y};
-      const dx=x-from.x,dy=y-from.y;
+      const from={x:fromX,y:fromY},dx=x-fromX,dy=y-fromY;
       if(Math.abs(dx)+Math.abs(dy)!==1)return false;
       try{movementTileRule(s,b,from,{x,y},dx,dy);}catch{return false;}
       return true;
@@ -1692,7 +1691,7 @@
         if(node.x===goal.x&&node.y===goal.y){bestKey=nk;break;}
         for(const [dx,dy] of dirs){
           const x=node.x+dx,y=node.y+dy,k=key(x,y);
-          if(!canEnemyStep(enemy,x,y))continue;
+          if(!canEnemyStep(enemy,node.x,node.y,x,y))continue;
           const nc=node.cost+1;
           if(nc<(dist.get(k)??Infinity)){dist.set(k,nc);first.set(k,first.get(nk)||{x,y});open.push({x,y,cost:nc});}
         }
@@ -2084,7 +2083,7 @@
         let step=routeStep(enemy,entrance);
         if(!step||step.x===enemy.position.x&&step.y===enemy.position.y){
           const alternatives=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>({x:enemy.position.x+dx,y:enemy.position.y+dy}))
-            .filter(p=>canEnemyStep(enemy,p.x,p.y))
+            .filter(p=>canEnemyStep(enemy,enemy.position.x,enemy.position.y,p.x,p.y))
             .sort((a,c)=>distance(a,entrance)-distance(c,entrance));
           step=alternatives[0]||null;
         }
