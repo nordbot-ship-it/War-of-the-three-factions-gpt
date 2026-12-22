@@ -129,6 +129,14 @@ test("Dungeon Snipe is locked behind failed Vengeance and uses a small elite tea
   assert.equal(s.combat.partyState.snipeAssignments.filter(a => a.role === "core").length, 3);
 });
 
+test("Dungeon Snipe shoves a blocking dungeon unit aside while advancing", () => {
+  const s = scenario("dungeon_snipe");
+  s.units[0].position = { x: 2, y: 1 };
+  runTurn(s);
+  assert.ok(s.combat.log.some(line => line.includes("shoved past")),
+    "the elite raiders should push a dungeon defender out of their route");
+});
+
 test("Looting parties actually collect a chest when their looting team reaches it", () => {
   const s = scenario("looting");
   for (let turn = 0; turn < 16 && s.combat.active && !s.combat.partyState.lootCollected.length; turn++) {
