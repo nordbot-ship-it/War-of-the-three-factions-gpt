@@ -448,7 +448,7 @@ test("wall torches illuminate farther than candles and respect the one-source-pe
   const expectedSight = [0, 1, 1, 2, 2, 3, 1, 0];
   for (let level = 0; level <= 7; level++) {
     E.configureFloorLighting(s, floor.id, level);
-    assert.equal(E.visibilityRangeAt(s, { x: 0, y: 0 }, floor.id), expectedSight[level],
+    assert.equal(E.visibilityRangeAt(s, { x: 8, y: 8 }, floor.id), expectedSight[level],
       "unexpected sight range at light level " + level);
   }
 });
