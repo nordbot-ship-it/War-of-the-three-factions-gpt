@@ -281,11 +281,11 @@
     if(rankOrder.indexOf(def.rank)>rankOrder.indexOf(creationRank))throw new Error(`${def.name} requires Creation rank ${def.rank} or higher; your Creation rank is ${creationRank}.`);
     if(!Number.isInteger(count)||count<1||count>999)throw new Error("Choose a stack size between 1 and 999.");
     if(!position)throw new Error("Select a dungeon tile before summoning.");const pos=position,f=floor(s,"floor-1");if(!Number.isInteger(pos.x)||!Number.isInteger(pos.y)||pos.x<0||pos.y<0||pos.x>=f.width||pos.y>=f.height)throw new Error("Choose a valid dungeon tile before summoning.");
+    const size=clamp(Number(def.size)||1,SIZE_RULES.min,SIZE_RULES.max),stackLimit=maxStackForSize(size);
     const occupants=s.units.filter(u=>u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     const tileCount=occupants.reduce((n,u)=>n+u.count,0);
     if(occupants.some(u=>u.unitKey!==key))throw new Error("Only units of the same type may share a tile. Choose an empty tile or matching stack.");
     if(tileCount+count>stackLimit)throw new Error(`This tile has room for only ${Math.max(0,stackLimit-tileCount)} more units (maximum ${stackLimit}).`);
-    const size=clamp(Number(def.size)||1,SIZE_RULES.min,SIZE_RULES.max),stackLimit=maxStackForSize(size);
     if(count>stackLimit)throw new Error(`${def.name} has size ${size}; its maximum stack is ${stackLimit}.`);
     const cost=def.ap*count;spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
@@ -429,19 +429,18 @@
     if(!updateBattleClearState(b))throw new Error("You can end the battle after every enemy has been defeated or captured.");
     b.active=false;b.completed=true;addEvent(s,"combat","You ended the battle after clearing every enemy.");return {active:false,completed:true};
   }
-  function combatAttack(s,enemyId,style="melee") {
+  function combatAttack(s,enemyId,style="slash") {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    const attacks={slash:{range:1,damage:12,element:null},cleave:{range:1,damage:17,element:null},dark_blast:{range:2,damage:18,element:"dark"},immolate:{range:2,damage:20,element:"fire"}};
+    const attack=attacks[style];if(!attack)throw new Error("Choose a valid attack.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
-    const attackCost={melee:1,ranged2:2,ranged3:3}[style]??1;
-    if(b.bp<attackCost)throw new Error("Not enough Battle Points. This attack costs "+attackCost+" BP.");
     if(!target)throw new Error("That human is no longer alive.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
-    const limits={melee:1,ranged2:2,ranged3:3};
-    if(!(style in limits))throw new Error("Choose a valid attack type.");
-    if(distance>limits[style])throw new Error(`Target is ${distance} tiles away; this attack reaches only ${limits[style]}.`);
-    b.bp-=attackCost;const damage=style==="ranged3"?18:style==="ranged2"?14:12;
+    if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
+    spendAP(s,2);
+    const damage=attack.damage;
     const priorStatus=target.status;resolveHumanDamage(b,target,damage);
-    b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance} · ${attackCost} BP.`);
+    b.log.unshift(`Your ${style.replaceAll("_"," ")} attack deals ${damage} damage to ${target.name} at distance ${distance} · 2 AP.`);
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
     return {damage,target:clone(target),active:b.active};
