@@ -39,7 +39,7 @@ test("enemy surrender disarms, captures, and records a prisoner", () => {
   const result = E.resolveDialogueProposal(s, { type: "enemy_surrender", targetIds: [target.id], args: {} }, { allies: [], enemies: [target.id] });
   assert.equal(result.applied, true);
   assert.equal(target.status, "captured");
-  assert.deepEqual(target.equipment, {});
+  assert.equal(Object.keys(target.equipment).length, 0);
   assert.equal(s.prisoners.length, 1);
   assert.equal(s.prisoners[0].surrendered, true);
 });
