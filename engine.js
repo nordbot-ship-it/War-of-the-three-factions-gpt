@@ -723,9 +723,23 @@
     const sightTiles=enemy=>{
       const out=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(canSee(enemy,{x,y}))out.push({x,y});return out;
     };
+    // Human party stacks are composition-limited: at most two frontliners
+    // and two backliners may occupy the same tile. Monster units do not use
+    // this rule; their own size-based stack limits are handled separately.
+    const canHumanPartyOccupy=(mover,x,y)=>{
+      if(!b.partyState||mover.race!=="Human")return livingEnemies().filter(v=>v.id!==mover.id&&v.position.x===x&&v.position.y===y).length<4;
+      const occupants=livingEnemies().filter(v=>v.id!==mover.id&&v.position.x===x&&v.position.y===y);
+      if(occupants.length>=4)return false;
+      const category=unit=>{
+        const kind=formationKind(unit);
+        return ["frontline","flanker"].includes(kind)?"front":"back";
+      };
+      const wanted=category(mover);
+      return occupants.filter(v=>category(v)===wanted).length<2;
+    };
     const canEnemyStep=(enemy,x,y)=>x>=0&&y>=0&&x<width&&y<height&&
       !rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))&&
-      livingEnemies().filter(v=>v.id!==enemy.id&&v.position.x===x&&v.position.y===y).length<4;
+      canHumanPartyOccupy(enemy,x,y);
     const routeStep=(enemy,goal)=>{
       const key=(x,y)=>x+","+y,dist=new Map(),first=new Map(),open=[{x:enemy.position.x,y:enemy.position.y,cost:0}];
       dist.set(key(enemy.position.x,enemy.position.y),0);
@@ -984,7 +998,7 @@
           const alternatives=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(([dx,dy])=>({x:enemy.position.x+dx,y:enemy.position.y+dy}))
             .filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&
               !rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&
-              livingEnemies().filter(e=>e.id!==enemy.id&&e.position.x===p.x&&e.position.y===p.y).length<4)
+              canHumanPartyOccupy(enemy,p.x,p.y))
             .sort((a,c)=>distance(a,entrance)-distance(c,entrance));
           step=alternatives[0]||null;
         }
