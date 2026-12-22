@@ -1495,7 +1495,7 @@
       if(stealthEffectiveTier(ally)>0){revealStealthAttack(s,b,ally,target);ally.stealthActive=false;ally.stealthSource=null;ally.stealthEffectiveTier=0;ally.orders="wait";}
       const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*consumeAttackPreparation(ally,category));
       const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category);triggerDefensiveEffects(target,ally,damage,b,false);}
-      b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
+      b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":formation.face==="backstab"?ally.name+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     };
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
@@ -2026,6 +2026,7 @@
     };
     for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
       enemy.turnAP=enemy.actionPoints||actionPointsForSize(enemy.size||1);
+      if(hasStatus(enemy,"stunned")){enemy.turnAP=0;continue;}
       let guard=0;
       while(enemy.turnAP>0&&guard++<Math.ceil(enemy.actionPoints||3)){
         if(enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
