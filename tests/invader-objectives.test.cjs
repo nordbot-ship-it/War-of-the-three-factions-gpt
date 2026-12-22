@@ -98,6 +98,8 @@ test("leaving Demon Lord stealth halves current BP", () => {
   E.setCombatStealth(s, "demon-lord", "camo_1");
   E.setCombatStealth(s, "demon-lord", "none");
   assert.equal(s.combat.bp, Math.floor(before / 2));
+  assert.equal(E.stealthTierName(s.player), "camo_1", "deactivating stealth should preserve the learned skill tier");
+  assert.equal(E.stealthEffectiveTier(s.player), 0);
 });
 
 test("passive stealth detection chance follows darkness, normal light, and bright light", () => {
@@ -119,6 +121,9 @@ test("Recon stance prevents the Demon Lord from attacking until the stance is le
     assert.throws(() => E.combatAttack(s, s.combat.enemies[0].id, "slash"), /Recon stance/);
     E.setUnitOrder(s, "demon-lord", "wait");
     assert.equal(s.player.cannotAttackUntilStanceEnds, false);
+    const bpAfterExit = s.combat.bp;
+    E.setUnitOrder(s, "demon-lord", "wait");
+    assert.equal(s.combat.bp, bpAfterExit, "reselecting Wait must not repeatedly halve BP");
   } finally { Math.random = original; }
 });
 
