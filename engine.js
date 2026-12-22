@@ -336,7 +336,7 @@
     let multiplier=1;
     if(face==="front"&&atk==="frontline")multiplier=.7;
     if(face==="flank"&&atk==="backline")multiplier=1.25;
-    if(face==="backstab"&&atk==="frontline")multiplier=1.25;
+    if(face==="backstab"&&(atk==="frontline"||atk==="backstab"))multiplier=1.25;
     if(face==="backstab"&&atk==="backline")multiplier=1.75;
     return {damage:multiplier,face,reason:null};
   }
