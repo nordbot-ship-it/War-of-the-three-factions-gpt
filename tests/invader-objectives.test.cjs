@@ -381,6 +381,25 @@ test("a party entering a trap room records and resolves the trap", () => {
   assert.ok(s.combat.partyState.trapsTriggered.includes("forced-trap"));
 });
 
+test("wall torches illuminate farther than candles and respect the one-source-per-tile rule", () => {
+  const s = E.createInitialState({ id: "torch-light", country: "Test", lat: 0, lng: 0 });
+  const floor = s.dungeon.floors[0];
+  floor.lightLevel = 0;
+  const candle = E.placeCandle(s, floor.id, 2, 2);
+  assert.equal(candle.lightLevel, 4);
+  assert.equal(E.lightLevelAt(s, { x: 2, y: 2 }, floor.id), 4);
+  assert.equal(E.lightLevelAt(s, { x: 3, y: 2 }, floor.id), 2);
+  assert.equal(E.lightLevelAt(s, { x: 4, y: 2 }, floor.id), 0);
+  assert.throws(() => E.placeTorch(s, floor.id, 2, 2), /Only one light source/);
+  const torch = E.placeTorch(s, floor.id, 4, 4);
+  assert.equal(torch.lightLevel, 6);
+  assert.equal(E.lightLevelAt(s, { x: 4, y: 4 }, floor.id), 6);
+  assert.equal(E.lightLevelAt(s, { x: 5, y: 4 }, floor.id), 4);
+  assert.equal(E.lightLevelAt(s, { x: 6, y: 4 }, floor.id), 2);
+  assert.equal(E.visibilityRangeAt(s, { x: 4, y: 4 }, floor.id), 4);
+  assert.equal(E.visibilityRangeAt(s, { x: 2, y: 2 }, floor.id), 2);
+});
+
 test("objective trap risk follows the requested relative priorities", () => {
   const expected = { exploration: .1, grinding: .35, vengeance: .35, questing: .35, dungeon_clear: .35, looting: .65, dungeon_snipe: .35 };
   for (const [key, chance] of Object.entries(expected)) {
