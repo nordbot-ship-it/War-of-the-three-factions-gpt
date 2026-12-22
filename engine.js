@@ -445,7 +445,7 @@
     };
     const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"];
     const enemies=[];
-    const spawnGroups=[[0,2,3,4],[1,5,8,9],[6,7,10,11]];
+    const spawnGroups=[[0,2,3,5],[1,8,9,11],[6,7,4,10]];
     humanTiles.forEach((p,index)=>{for(const rosterIndex of (spawnGroups[index]||[])){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role];
       enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
@@ -676,9 +676,9 @@
       return null;
     };
     const hitEnemy=(ally,target)=>{
-      const base=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
+      const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
       const formation=formationDamage(ally,target,ally.position,{protectors:livingEnemies()});
-      const damage=formation.damage===0?0:Math.max(1,Math.round(base*formation.damage));
+      const damage=base===0||formation.damage===0?0:Math.max(1,Math.round(base*formation.damage));
       const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
       b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name} from the ${formation.face} · ${Math.round(formation.damage*100)}% formation damage.`);
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
@@ -801,10 +801,12 @@
       if(occupants.length>=4)return false;
       const category=unit=>{
         const kind=formationKind(unit);
-        return ["frontline","flanker"].includes(kind)?"front":"back";
+        if(["frontline","flanker"].includes(kind))return "front";
+        if(kind==="backline")return "back";
+        return "midline";
       };
       const wanted=category(mover);
-      return occupants.filter(v=>category(v)===wanted).length<2;
+      return wanted==="midline"||occupants.filter(v=>category(v)===wanted).length<2;
     };
     const canEnemyStep=(enemy,x,y)=>x>=0&&y>=0&&x<width&&y<height&&
       !rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))&&
