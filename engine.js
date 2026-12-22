@@ -712,7 +712,7 @@
     const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
     const modifiers={};
     const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
-    modifiers.injury=-20*(1-hpRatio)-Number(combatAttributes(attacker).woundFleePenalty||0);
+    modifiers.injury=-20*(1-hpRatio);
     const resourceKey=category==="magic"||category==="debuff"||category==="control"?"mana":"stamina";
     const resourceMax=Number(attacker?.["max"+resourceKey[0].toUpperCase()+resourceKey.slice(1)])||100;
     const resource=attacker?.[resourceKey]===undefined?resourceMax:Number(attacker[resourceKey]);
@@ -1492,6 +1492,7 @@
       // because enemies are visible.
       if(hpPct<100)chance+=Math.min(15,visibleThreats*3);
       chance+=party.recentDeaths.length*10;
+      chance+=Number(combatAttributes(member).woundFleePenalty||0);
       chance-=Math.max(0,party.enemyKills||0)*10;
       const personalReserve=Math.min(resourceRatio(member,"stamina"),resourceRatio(member,"mana"));
       const groupReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
