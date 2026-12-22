@@ -841,7 +841,10 @@
   function ambientLightAt(s,position){return lightLevelAt(s,position)/5;}
   function visibilityRangeAt(s,position,floorId=s.combat?.floorId||"floor-1"){
     const level=lightLevelAt(s,position,floorId);
-    return level===0?1:level<=2?2:level<=4?3:level<=6?4:5;
+    if(level===0||level===7)return 0;
+    if(level===1||level===2||level===6)return 1;
+    if(level===3||level===4)return 2;
+    return 3;
   }
   function configureFloorLighting(s,floorId,level){
     const f=floor(s,floorId),value=typeof level==="string"&&Object.hasOwn(LIGHT_LEVELS,level)?LIGHT_LEVELS[level]:Number(level);
