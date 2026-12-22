@@ -351,17 +351,38 @@
     magic:{speed:60,tracking:85}
   });
   const rankFactor=rank=>1+((RANK_INDEX[String(rank||"E").toUpperCase()]??1)-1)*.12;
+  const statKey=stat=>String(stat).toLowerCase();
+  function combatStatRank(unit,stat) {
+    const key=statKey(stat),cap=key[0].toUpperCase()+key.slice(1),stats=unit?.stats||{},ranks=unit?.statRanks||{};
+    return String(ranks[cap]??ranks[key]??unit?.[key+"StatRank"]??unit?.[key+"Rank"]??stats[cap+"Rank"]??(typeof stats[cap]==="string"?stats[cap]:null)??"E").toUpperCase();
+  }
+  function combatStatPoints(unit,stat) {
+    const key=statKey(stat),cap=key[0].toUpperCase()+key.slice(1);
+    const pools=[unit?.statPoints,unit?.statInvestment,unit?.allocatedStats,unit?.attributes,unit?.stats];
+    for(const pool of pools){
+      const value=pool?.[cap]??pool?.[key];
+      if(Number.isFinite(Number(value))&&value!=="" )return Math.max(0,Number(value));
+    }
+    const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["powerSPLevel","powerSP","powerLevel"],magic:["magicSPLevel","magicSP","magicLevel"]};
+    for(const field of aliases[key]||[])if(Number.isFinite(Number(unit?.[field])))return Math.max(0,Number(unit[field]));
+    return 0;
+  }
+  function combatStatValue(unit,stat,baseValue=10) {
+    const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
+    const multiplier=rankFactor(statRank)*rankFactor(overallRank);
+    const points=combatStatPoints(unit,stat);
+    return {value:clamp((baseValue+points*1.5)*multiplier,1,100),points,statRank,overallRank,multiplier};
+  }
   function combatAttributes(unit={}) {
-    const stats=unit.stats||{},bodyRank=unit.bodyStatRank||unit.bodyRank||stats.Body||stats.body||"E";
-    const overallRank=unit.rank||unit.overallRank||"E";
-    const bodySP= Math.max(0,Number(unit.bodySPLevel??unit.bodyLevel??unit.bodySP??0)||0);
-    const base=Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10);
+    const body=combatStatValue(unit,"body",Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10));
     const size=clamp(Number(unit.size)||1,.1,10);
     const sizeEvasion=Math.max(0,(1-size)*2.5);
-    const growth=rankFactor(bodyRank)*rankFactor(overallRank);
-    const speed=clamp(Number(unit.speed??unit.speedStatValue)||base*growth+bodySP*1.5,1,100);
-    const evasion=clamp(Number(unit.evasion??unit.evasionStat)||base*growth+bodySP*1.5+sizeEvasion,1,100);
-    return {speed,evasion,bodySPLevel:bodySP,bodyStatRank:String(bodyRank).toUpperCase(),overallRank:String(overallRank).toUpperCase(),size};
+    const speed=clamp(body.value,1,100);
+    const evasion=clamp(body.value+sizeEvasion,1,100);
+    const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
+    const trackingPhysical=clamp(PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5,1,100);
+    const trackingMagic=clamp(PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5,1,100);
+    return {speed,evasion,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
   }
   function ambientLightAt(s,position) {
     const f=s.dungeon?.floors?.find(v=>v.id===(s.combat?.floorId||"floor-1"));
@@ -394,15 +415,16 @@
     modifiers.resource=-15*(1-clamp(resource/resourceMax,0,1));
     const experience=Number(attacker?.experience??attacker?.xp??attacker?.level??1)||1;
     modifiers.experience=Math.min(10,Math.max(0,(experience-1)*.5));
-    const attrs=combatAttributes(attacker);
-    const rankBonus=((RANK_INDEX[attrs.bodyStatRank]??1)-1)*1.5+Math.max(0,(RANK_INDEX[attrs.overallRank]??1)-1);
-    const statAccuracy=Number(category==="magic"?(attacker?.magicAccuracy??attacker?.accuracy):(attacker?.accuracy??attacker?.aim))||0;
-    modifiers.stats=clamp(rankBonus+statAccuracy,-10,12);
+    const statName=category==="magic"||category==="debuff"||category==="control"?"magic":"power";
+    const stat=combatStatValue(attacker,statName,10);
+    modifiers.statInvestment=clamp(stat.points*1.5*stat.multiplier,0,30);
+    modifiers.statRank=clamp((rankFactor(stat.statRank)-1)*15,-15,20);
+    modifiers.overallRank=clamp((rankFactor(stat.overallRank)-1)*15,-15,20);
     modifiers.light=(light-1)*20;
     modifiers.obstruction=clearShot?0:-35;
     modifiers.distance=range>1?-Math.max(0,distance-1)*2:0;
     const chance=clamp(base+Object.values(modifiers).reduce((a,v)=>a+v,0),0,100);
-    return {chance,base,modifiers,alwaysHit:false};
+    return {chance,base,modifiers,statUsed:statName,statRank:stat.statRank,overallRank:stat.overallRank,statPoints:stat.points,alwaysHit:false};
   }
   function resolveCombatAttackCheck(attacker,target,options={}) {
     const {category="melee",distance=1,range=1,clearShot=true,light=1}=options;
@@ -414,14 +436,17 @@
     const glancing=roll>adjusted;
     const profile=PROJECTILE_PROFILES[category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee"];
     const targetStats=combatAttributes(target);
-    const dodgeChance=clamp(12+((targetStats.speed+targetStats.evasion-profile.speed-profile.tracking)*.25),0,60);
+    const attackKind=category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee";
+    const attackerStats=combatAttributes(attacker);
+    const tracking=attackKind==="magic"?attackerStats.trackingMagic:attackKind==="ranged"?attackerStats.trackingPhysical:profile.tracking;
+    const dodgeChance=clamp(12+((targetStats.speed+targetStats.evasion-profile.speed-tracking)*.25),0,60);
     if(Math.random()*100<dodgeChance){
       const maxStamina=Number(target?.maxStamina)||100;
       if(target&&typeof target==="object"){
         if(!Number.isFinite(target.stamina))target.stamina=maxStamina;
         target.stamina=Math.max(0,target.stamina-maxStamina*.1);
       }
-      return {outcome:"dodged",hitChance:adjusted,dodgeChance,damageMultiplier:0,glancing,modifiers:hit.modifiers,projectile:profile};
+      return {outcome:"dodged",hitChance:adjusted,dodgeChance,damageMultiplier:0,glancing,modifiers:hit.modifiers,projectile:{...profile,tracking}};
     }
     return {outcome:glancing?"glancing":"hit",hitChance:adjusted,dodgeChance,damageMultiplier:glancing ? .5 : 1,modifiers:hit.modifiers,projectile:profile};
   }
