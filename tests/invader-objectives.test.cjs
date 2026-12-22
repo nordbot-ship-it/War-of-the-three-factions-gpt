@@ -10,7 +10,7 @@ const E = context.window.GameEngine;
 
 function runTurn(s) {
   const original = Math.random;
-  Math.random = () => .99; // Keep simulations deterministic and prevent unrelated random retreats.
+  Math.random = () => .5; // Keep simulations deterministic while allowing ordinary attacks to connect.
   try { return E.nextBattleTurn(s); }
   finally { Math.random = original; }
 }
@@ -63,9 +63,12 @@ test("party resource and party health summaries aggregate the full invading part
 
 test("Grinding prioritizes monster dens and executes its exploration turn", () => {
   const s = scenario("grinding");
+  s.units[0].hp = 1;
+  s.units[0].maxHp = 1;
   runTurn(s);
   assert.ok(s.combat.log.some(line => line.includes("Test Mob")), "Grinding should engage the visible low-level mob");
   assert.ok(s.combat.partyState.visited.length > 0);
+  assert.ok(s.combat.partyState.experienceGained > 0, "Grinding should award shared experience for kills");
 });
 
 test("Vengeance actively seeks hostile monster positions", () => {
