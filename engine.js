@@ -414,6 +414,8 @@
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
+    const partyLimit=12;
+    const stackCount=Math.ceil(partyLimit/4);
     const humanTiles=[];
     const blockedStart=p=>s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"));
     // Spawn four compact stacks instead of putting four backliners together
@@ -425,13 +427,13 @@
       {x:entrance.x+2,y:entrance.y+2}
     ];
     for(const p of preferredStarts){
-      if(humanTiles.length>=3)break;
+      if(humanTiles.length>=stackCount)break;
       if(p.x<0||p.y<0||p.x>=f.width||p.y>=f.height||blockedStart(p)||
         p.x===entrance.x&&p.y===entrance.y||p.x===core.x&&p.y===core.y||
         humanTiles.some(q=>q.x===p.x&&q.y===p.y))continue;
       humanTiles.push(p);
     }
-    while(humanTiles.length<3){
+    while(humanTiles.length<stackCount){
       const p=walkable.filter(p=>!blockedStart(p)&&!(p.x===entrance.x&&p.y===entrance.y)&&!(p.x===core.x&&p.y===core.y)&&!humanTiles.some(q=>q.x===p.x&&q.y===p.y))
         .sort((a,z)=>Math.max(Math.abs(a.x-entrance.x),Math.abs(a.y-entrance.y))-Math.max(Math.abs(z.x-entrance.x),Math.abs(z.y-entrance.y)))[0];
       if(!p)break;humanTiles.push(p);
@@ -445,11 +447,50 @@
     };
     const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"];
     const enemies=[];
-    const spawnGroups=[[0,2,3,5],[1,8,9,11],[6,7,4,10]];
-    humanTiles.forEach((p,index)=>{for(const rosterIndex of (spawnGroups[index]||[])){
-      const role=roles[rosterIndex%roles.length],hp=hpByRole[role];
-      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
-    }});
+    for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
+      const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
+      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:entrance.x,y:entrance.y}});
+    }
+    // Mandatory pre-combat check-and-pass. Reorganize all members before the
+    // combat state is exposed; only a final partial stack may have fewer than 4.
+    const organizeInvadingParty=members=>{
+      const count=Math.ceil(members.length/4),groups=Array.from({length:count},()=>[]);
+      const kind=u=>formationKind(u);
+      const front=members.filter(u=>kind(u)==="frontline");
+      const back=members.filter(u=>kind(u)==="backline");
+      const middle=members.filter(u=>!["frontline","backline"].includes(kind(u)));
+      const takeBalanced=(pool,category)=>{
+        for(const unit of pool){
+          const eligible=groups.map((g,i)=>({g,i})).filter(({g})=>g.length<4&&(category==="frontline"?g.filter(u=>kind(u)==="frontline").length<2:category==="backline"?g.filter(u=>kind(u)==="backline").length<2:true));
+          eligible.sort((a,b)=>a.g.length-b.g.length||a.i-b.i);
+          if(!eligible.length)break;
+          eligible[0].g.push(unit);
+        }
+      };
+      for(let i=0;i<count;i++){const unit=front.shift();if(unit)groups[i].push(unit);}
+      takeBalanced(front,"frontline");
+      takeBalanced(back,"backline");
+      takeBalanced(middle,"midline");
+      for(const group of groups){
+        if(group.some(u=>kind(u)==="frontline"))continue;
+        const candidate=group.find(u=>kind(u)!=="backline")||group[0];
+        if(candidate){candidate.formation="frontline";candidate.organizedFrontline=true;}
+      }
+      groups.forEach((group,index)=>{
+        const frontUnits=group.filter(u=>kind(u)==="frontline");
+        const backUnits=group.filter(u=>kind(u)==="backline");
+        const middleUnits=group.filter(u=>!["frontline","backline"].includes(kind(u)));
+        const frontSlots=[...frontUnits,...middleUnits].slice(0,2);
+        const rearSlots=[...backUnits,...middleUnits.filter(u=>!frontSlots.includes(u)),...frontUnits.filter(u=>!frontSlots.includes(u))].slice(0,2);
+        [...frontSlots.map(u=>[u,"frontline"]),...rearSlots.map(u=>[u,"backline"])].forEach(([unit,slot])=>{unit.stackPosition=slot;unit.stackIndex=index;});
+        const tile=humanTiles[index]||humanTiles[humanTiles.length-1]||entrance;
+        group.forEach(unit=>{unit.position={x:tile.x,y:tile.y};});
+      });
+      return groups;
+    };
+    const organizedStacks=organizeInvadingParty(enemies);
+    if(organizedStacks.some((group,index)=>group.length!==Math.min(4,enemies.length-index*4)))throw new Error("Invading party organization failed the four-member stack check.");
+    if(organizedStacks.some(group=>!group.some(u=>formationKind(u)==="frontline")))throw new Error("Invading party organization failed the frontline check.");
     bReset: {
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,totalSize:10,maxStack:1,poise:100,actionPoints:2,elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
       const leader=enemies[0];
