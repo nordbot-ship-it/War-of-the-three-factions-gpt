@@ -302,13 +302,15 @@
       }else{
         target.status="defeated";target.icon="💀";
         b.log.unshift(target.name+" was defeated.");
-        if(b.partyState&&target.id===b.partyState.leaderId){
-          b.partyState.leaderDeaths=(b.partyState.leaderDeaths||0)+1;
+        if(b.partyState){
           b.partyState.recentDeaths=[...(b.partyState.recentDeaths||[]),{turn:b.turn,id:target.id}];
-          const successor=b.enemies.find(e=>e.id!==target.id&&e.status==="active"&&e.hp>0);
-          b.partyState.leaderId=successor?.id||null;
-          b.log.unshift(successor?successor.name+" became the new party leader.":"The human party has no eligible leader remaining.");
-          if((b.partyState.leaderDeaths||0)>=3)b.partyState.retreatReason="Three party leaders were killed.";
+          if(target.id===b.partyState.leaderId){
+            b.partyState.leaderDeaths=(b.partyState.leaderDeaths||0)+1;
+            const successor=b.enemies.find(e=>e.id!==target.id&&e.status==="active"&&e.hp>0);
+            b.partyState.leaderId=successor?.id||null;
+            b.log.unshift(successor?successor.name+" became the new party leader.":"The human party has no eligible leader remaining.");
+            if((b.partyState.leaderDeaths||0)>=3)b.partyState.retreatReason="Three party leaders were killed.";
+          }
         }
       }
     }else{
@@ -363,6 +365,10 @@
   }
   function updateBattleClearState(b) {
     const cleared=b.enemies.every(e=>e.status==="defeated"||e.status==="captured");
+    if(cleared&&b.partyState&&Array.isArray(b.partyState.lootCollected)&&b.partyState.lootCollected.length&&!b.partyState.lootStatus){
+      b.partyState.lootStatus=(b.partyState.escapedIds||[]).length?"retained_by_party":"lost_on_party_wipe";
+      b.log.unshift(b.partyState.lootStatus==="retained_by_party"?"The surviving party escaped with its collected loot.":"The party was wiped out; its collected loot was lost.");
+    }
     if(cleared&&!b.infiniteBP){b.infiniteBP=true;b.bp=Number.MAX_SAFE_INTEGER;b.bpMax=Number.MAX_SAFE_INTEGER;b.log.unshift("All enemies have been defeated or captured. Battle Points are now unlimited. Choose End Battle when ready.");}
     return cleared;
   }
@@ -650,7 +656,7 @@
     },new Set()).size;
     const fleeChance=(member,partyWide=false)=>{
       const hpPct=partyWide?partyHpPct:(member.maxHp?member.hp/member.maxHp*100:0);
-      let chance=Math.max(0,25*(100-hpPct)/75);
+      let chance=Math.min(25,Math.max(0,25*(100-hpPct)/75));
       chance+=Math.min(15,visibleThreats*3);
       chance+=party.recentDeaths.length*10;
       chance-=Math.max(0,party.enemyKills||0)*10;
@@ -817,7 +823,7 @@
       }
     }
     if(party.retreatReason&&activeParty.every(e=>e.status==="escaped"||e.status==="defeated"||e.status==="captured")){
-      b.active=false;b.retreat=true;b.log.unshift("The human party completed its retreat from the dungeon.");
+      b.active=false;b.retreat=true;party.lootStatus=party.lootCollected.length?"retained_by_party":"no_loot";b.log.unshift("The human party completed its retreat from the dungeon.");
     }
     if(party.retreatReason){
       // Party-wide retreat movement was handled above; no combat or exploration actions follow.
