@@ -173,7 +173,7 @@ test("defender rogue stacks split off a solo backstabber when enemies approach",
     formation: "backstab", behaviors: ["backstab"], orders: "guard",
     unitKey: "wolf", rank: "D", status: "active", floorId: "floor-1",
     position: { x: enemy.position.x + 1, y: enemy.position.y + 1 },
-    count: 3, hp: 72, maxHp: 72, unitMaxHp: 24, size: .8, totalSize: 2.4,
+    count: 3, hp: 300, maxHp: 300, unitMaxHp: 100, size: .8, totalSize: 2.4,
     maxStack: 6, worldBP: 8, stamina: 100, maxStamina: 100, mana: 50, maxMana: 50,
     damage: 7, actionPoints: 3, wounds: [], statusEffects: []
   };
