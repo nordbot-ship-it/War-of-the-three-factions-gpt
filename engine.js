@@ -775,12 +775,16 @@
       const key=(x,y)=>x+","+y,dist=new Map(),first=new Map(),open=[{x:enemy.position.x,y:enemy.position.y,cost:0}];
       dist.set(key(enemy.position.x,enemy.position.y),0);
       const dirs=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
-      let best=null;
+      let bestKey=key(enemy.position.x,enemy.position.y),bestHeuristic=distance(enemy.position,goal),bestCost=0;
       while(open.length){
         open.sort((a,c)=>a.cost-c.cost);
         const node=open.shift(),nk=key(node.x,node.y);
         if(node.cost!==dist.get(nk))continue;
-        if(node.x===goal.x&&node.y===goal.y){best=first.get(nk)||{x:node.x,y:node.y};break;}
+        const heuristic=distance(node,goal);
+        if(heuristic<bestHeuristic||(heuristic===bestHeuristic&&node.cost<bestCost)){
+          bestKey=nk;bestHeuristic=heuristic;bestCost=node.cost;
+        }
+        if(node.x===goal.x&&node.y===goal.y){bestKey=nk;break;}
         for(const [dx,dy] of dirs){
           const x=node.x+dx,y=node.y+dy,k=key(x,y);
           if(!canEnemyStep(enemy,x,y))continue;
@@ -788,7 +792,7 @@
           if(nc<(dist.get(k)??Infinity)){dist.set(k,nc);first.set(k,first.get(nk)||{x,y});open.push({x,y,cost:nc});}
         }
       }
-      return best;
+      return bestKey===key(enemy.position.x,enemy.position.y)?null:first.get(bestKey)||null;
     };
     const loseAllCores=()=>{
       const otherCores=[...(b.cores||[]),...(player.cores||[]),...(s.dungeon.cores||[])].filter((c,i,a)=>c.id!==core.id&&(c.status||"active")!=="destroyed"&&(c.hp===undefined||c.hp>0)&&a.findIndex(v=>v.id===c.id)===i);
@@ -844,7 +848,10 @@
     const fleeChance=(member,partyWide=false)=>{
       const hpPct=partyWide?partyHpPct:(member.maxHp?member.hp/member.maxHp*100:0);
       let chance=Math.min(25,Math.max(0,25*(100-hpPct)/75));
-      chance+=Math.min(15,visibleThreats*3);
+      // Threat pressure only influences retreat after the party/member
+      // has actually suffered damage. A healthy party never flees merely
+      // because enemies are visible.
+      if(hpPct<100)chance+=Math.min(15,visibleThreats*3);
       chance+=party.recentDeaths.length*10;
       chance-=Math.max(0,party.enemyKills||0)*10;
       const trait=member.personality;
@@ -888,7 +895,22 @@
     }
     const partyLeader=enemyOrder[0];
     const partyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/Math.max(1,enemyOrder.length),y:p.y+e.position.y/Math.max(1,enemyOrder.length)}),{x:0,y:0});
-    const allSeeObjective=enemyOrder.some(e=>enemyCanSeeObjective(e)||(sightTiles(e).some(p=>allAllies().some(u=>u.position?.x===p.x&&u.position?.y===p.y))));
+    const enemyCanEngage=e=>{
+      const sight=sightTiles(e),behaviors=e.behaviors||[];
+      const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
+      const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
+      let reach=e.range||((e.role==="mage"||e.role==="ranged")?2:1);
+      if(formation==="frontline"||formation==="head_on")reach=1;
+      if(formation==="midline")reach=Math.max(2,reach);
+      if(formation==="backline"||style==="magic")reach=Math.max(3,reach);
+      const canReach=p=>sight.some(v=>v.x===p.x&&v.y===p.y)&&distance(e.position,p)<=reach;
+      if(core.status==="active"&&core.hp>0&&canReach(core.position))return true;
+      if(canReach(b.playerPosition))return true;
+      return allAllies().some(u=>u.position&&canReach(u.position));
+    };
+    // Spotting a hostile starts an approach, not a formation split. Tactical
+    // combat movement begins only once at least one party member can engage.
+    const allSeeObjective=enemyOrder.some(enemyCanEngage);
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
       if(allSeen)return {...party.entrance};
@@ -939,8 +961,11 @@
         // This avoids the old rigid translation failing whenever one follower is beside a wall or map edge.
         for(const e of enemyOrder){
           const slot=party.formation.slots[e.id]||{x:0,y:0};
-          const goal={x:party.target.x+slot.x,y:party.target.y+slot.y};
-          const boundedGoal={x:clamp(goal.x,0,width-1),y:clamp(goal.y,0,height-1)};
+          const desired={x:party.target.x+slot.x,y:party.target.y+slot.y};
+          // Keep the formation inside walkable map tiles instead of clamping
+          // out-of-bounds backliners onto the map's outer edge.
+          const boundedGoal=walkableTiles.filter(p=>distance(p,party.target)<=2)
+            .sort((a,z)=>distance(a,desired)-distance(z,desired)||distance(a,party.target)-distance(z,party.target))[0]||party.target;
           const step=routeStep(e,boundedGoal);
           if(step&&(step.x!==e.position.x||step.y!==e.position.y)){
             e.position=step;e.turnAP=2;moved=true;
@@ -1136,7 +1161,8 @@
             const screen=frontliners.sort((a,c)=>distance(a.position,targetAlly.position)-distance(c.position,targetAlly.position))[0];
             if(screen){
               const dx=Math.sign(screen.position.x-targetAlly.position.x),dy=Math.sign(screen.position.y-targetAlly.position.y);
-              goal={x:clamp(screen.position.x-dx,0,width-1),y:clamp(screen.position.y-dy,0,height-1)};
+              // Stay behind the friendly frontline from the enemy's approach.
+              goal={x:clamp(screen.position.x+dx,0,width-1),y:clamp(screen.position.y+dy,0,height-1)};
             }else goal={...enemy.position};
           }else if(formation==="midline"){
             const dx=Math.sign(enemy.position.x-targetAlly.position.x),dy=Math.sign(enemy.position.y-targetAlly.position.y);
