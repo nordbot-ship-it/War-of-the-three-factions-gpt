@@ -1279,11 +1279,6 @@
         .sort((a,z)=>Math.max(Math.abs(a.x-entrance.x),Math.abs(a.y-entrance.y))-Math.max(Math.abs(z.x-entrance.x),Math.abs(z.y-entrance.y)))[0];
       if(!p)break;humanTiles.push(p);
     }
-    if(objective==="dungeon_snipe"){
-      const roster=orderSnipeRoster(options?.adventurers||[],partyLimit);
-      if(!roster.length)throw new Error("Dungeon Snipe requires an eligible S-rank roster (A-rank healers/support are also eligible).");
-      enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("snipe"),rank:String(u.rank).toUpperCase(),role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||100,maxHp:Number(u.maxHp)||Number(u.hp)||100,damage:Number(u.damage)||10,elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||1,totalSize:Number(u.size)||1,maxStack:5,poise:10,actionPoints:humanActionPoints(u),behaviors:Array.isArray(u.behaviors)?u.behaviors:[]})));
-    }
     const roles=["tank","melee","rogue","ranged","mage","healer","support"],names={tank:"Human Tank",melee:"Human Melee Fighter",rogue:"Human Rogue",ranged:"Human Ranged Fighter",mage:"Human Mage",healer:"Human Healer",support:"Human Support"};
     const colors=["red","blue","green","yellow","white","black","purple","pink"];
     const hpByRole={tank:24,melee:18,rogue:15,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,rogue:6,ranged:4,mage:5,healer:2,support:3};
@@ -1296,6 +1291,11 @@
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
       enemies.push({id:uid("human"),name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],resourcePersonality:personalities[(rosterIndex*5+index)%personalities.length]==="explosive"?"explosive":personalities[(rosterIndex*5+index)%personalities.length]==="reservist"?"reservist":"balanced",hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
+    }
+    if(objective==="dungeon_snipe"){
+      const roster=orderSnipeRoster(options?.adventurers||[],partyLimit);
+      if(!roster.length)throw new Error("Dungeon Snipe requires an eligible S-rank roster (A-rank healers/support are also eligible).");
+      enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("snipe"),rank:String(u.rank).toUpperCase(),role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||100,maxHp:Number(u.maxHp)||Number(u.hp)||100,damage:Number(u.damage)||10,elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||1,totalSize:Number(u.size)||1,maxStack:5,poise:10,actionPoints:humanActionPoints(u),behaviors:Array.isArray(u.behaviors)?u.behaviors:[]})));
     }
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; only a final partial stack may have fewer than 4.
