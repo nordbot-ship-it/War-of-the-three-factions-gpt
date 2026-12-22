@@ -623,6 +623,7 @@
     };
     const approachSlot=(unit,target,preferred=[])=>{
       if(preferred.some(p=>unit.position?.x===p.x&&unit.position?.y===p.y))return null;
+      if(!preferred.length&&distance(unit.position,target.position)<=1)return null;
       const around=[{x:target.position.x,y:target.position.y-1},{x:target.position.x+1,y:target.position.y},{x:target.position.x,y:target.position.y+1},{x:target.position.x-1,y:target.position.y},
         {x:target.position.x-1,y:target.position.y-1},{x:target.position.x+1,y:target.position.y-1},{x:target.position.x+1,y:target.position.y+1},{x:target.position.x-1,y:target.position.y+1}];
       const candidates=around.filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!humanAt(p.x,p.y)&&alliedAt(p.x,p.y,unit)+unit.count<=4);
@@ -695,12 +696,12 @@
             if(safer){ally.position=safer;ally.turnAP--;b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
           }
           if(d>reach){
-            const next=stepToward(here,target.position,ally,leash)||approachSlot(ally,target);
+            const next=approachSlot(ally,target)||stepToward(here,target.position,ally,leash);
             if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} advanced toward ${target.name} to join the engagement.`);continue;}
           }
         }
         if(order==="chase"&&d>reach){
-          const next=stepToward(here,target.position,ally);
+          const next=approachSlot(ally,target)||stepToward(here,target.position,ally);
           if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
         }
         if(d<=reach&&order!=="spy"&&ambushReady){
