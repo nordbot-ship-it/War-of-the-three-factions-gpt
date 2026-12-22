@@ -529,6 +529,7 @@
   }
   function initializeStamina(unit={}) {
     if(!Number.isFinite(unit.baseMaxStamina))unit.baseMaxStamina=maxStaminaFor(unit);
+    unit.wounds=Array.isArray(unit.wounds)?unit.wounds:[];
     unit.injuries=Array.isArray(unit.injuries)?unit.injuries:[];
     unit.injuryCount=Math.max(Number(unit.injuryCount)||0,unit.injuries.length);
     unit.maxStamina=unit.baseMaxStamina;
