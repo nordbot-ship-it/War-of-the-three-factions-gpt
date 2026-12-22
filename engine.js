@@ -693,17 +693,19 @@
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
-    spendAP(s,2);
+    const bpCost=Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
+    if(!b.infiniteBP&&b.bp<bpCost)throw new Error(`Not enough BP. This attack rolled a cost of ${bpCost} BP; have ${b.bp}.`);
+    if(!b.infiniteBP)b.bp-=bpCost;
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
     const raw=rollDamage(attack.damage);
     const damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier));
     const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
-    b.log.unshift(check.outcome==="dodged"?target.name+" dodged your attack.":check.outcome==="critical_miss"?"Your attack critically missed "+target.name+".":check.outcome==="glancing"?"Your attack glanced off "+target.name+" for "+damage+" damage.":`Your ${style.replaceAll("_"," ")} attack dealt ${damage} damage to ${target.name}.`+ ` Hit ${Math.round(check.hitChance)}%, dodge ${Math.round(check.dodgeChance)}% · ${formation.face} · distance ${distance} · 2 AP.`);
+    b.log.unshift(check.outcome==="dodged"?target.name+" dodged your attack.":check.outcome==="critical_miss"?"Your attack critically missed "+target.name+".":check.outcome==="glancing"?"Your attack glanced off "+target.name+" for "+damage+" damage.":`Your ${style.replaceAll("_"," ")} attack dealt ${damage} damage to ${target.name}.`+ ` Hit ${Math.round(check.hitChance)}%, dodge ${Math.round(check.dodgeChance)}% · ${formation.face} · distance ${distance} · ${bpCost} BP.`);
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
-    return {damage,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
+    return {damage,bpCost,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
   }
   function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
