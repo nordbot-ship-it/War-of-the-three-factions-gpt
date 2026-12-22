@@ -381,6 +381,48 @@ test("a party entering a trap room records and resolves the trap", () => {
   assert.ok(s.combat.partyState.trapsTriggered.includes("forced-trap"));
 });
 
+test("weapon ranks multiply ratings and armor slots protect their assigned body regions", () => {
+  const b = E.createWeapon("Black Steel Spear", "B", 500);
+  const a = E.createWeapon("Mithril Spear", "A", 500);
+  assert.equal(E.weaponEffectiveRating(b), 1000);
+  assert.equal(E.weaponEffectiveRating(a), 1250);
+  assert.equal(E.weaponDamageMultiplier({ equipment: { weapon: b } }, "melee"), 10);
+  assert.equal(E.armorSlotForPart("head"), "helmet");
+  assert.equal(E.armorSlotForPart("neck"), "helmet");
+  assert.equal(E.armorSlotForPart("torso"), "cuirass");
+  assert.equal(E.armorSlotForPart("leftHand"), "cuirass");
+  assert.equal(E.armorSlotForPart("rightFoot"), "greaves");
+});
+
+test("armor uses physical and magic ratings, penetration bands, dice outcomes, and durability", () => {
+  const armor = E.createArmor("Test Cuirass", "B", 100, 40);
+  const target = { equipment: { cuirass: armor } };
+  assert.equal(E.armorRatingForPart(target, "torso", "melee").rating, 200);
+  assert.equal(E.armorRatingForPart(target, "torso", "magic").rating, 80);
+
+  const closeLow = E.resolveArmorDamage(target, 20, 190, "melee", "torso", 1);
+  assert.equal(closeLow.damage, 8);
+  assert.equal(closeLow.multiplier, .4);
+  assert.equal(closeLow.roll, 1);
+  assert.equal(closeLow.durabilityDamage, 30);
+
+  const closeHigh = E.resolveArmorDamage(target, 20, 190, "melee", "torso", 6);
+  assert.equal(closeHigh.damage, 18);
+  assert.equal(closeHigh.multiplier, .9);
+
+  const lowerBand = E.resolveArmorDamage(target, 20, 170, "melee", "torso", 2);
+  assert.equal(lowerBand.damage, 4);
+  assert.equal(lowerBand.multiplier, .2);
+
+  const noDamage = E.resolveArmorDamage(target, 20, 159, "melee", "torso", 6);
+  assert.equal(noDamage.damage, 0);
+
+  const pierced = E.resolveArmorDamage(target, 20, 221, "melee", "torso", 1);
+  assert.equal(pierced.damage, 20);
+  assert.equal(pierced.pierced, true);
+  assert.equal(pierced.durabilityDamage, 50);
+});
+
 test("wall torches illuminate farther than candles and respect the one-source-per-tile rule", () => {
   const s = E.createInitialState({ id: "torch-light", country: "Test", lat: 0, lng: 0 });
   const floor = s.dungeon.floors[0];
