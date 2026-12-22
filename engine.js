@@ -398,7 +398,7 @@
     const rankBonus=((RANK_INDEX[attrs.bodyStatRank]??1)-1)*1.5+Math.max(0,(RANK_INDEX[attrs.overallRank]??1)-1);
     const statAccuracy=Number(category==="magic"?(attacker?.magicAccuracy??attacker?.accuracy):(attacker?.accuracy??attacker?.aim))||0;
     modifiers.stats=clamp(rankBonus+statAccuracy,-10,12);
-    modifiers.light=(light-.5)*20;
+    modifiers.light=(light-1)*20;
     modifiers.obstruction=clearShot?0:-35;
     modifiers.distance=range>1?-Math.max(0,distance-1)*2:0;
     const chance=clamp(base+Object.values(modifiers).reduce((a,v)=>a+v,0),0,100);
