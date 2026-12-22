@@ -220,6 +220,18 @@
     const c=s.dungeon.conditions.splice(i,1)[0];s.player.dpUsed-=c.dp;
     addEvent(s,"condition",`Special condition removed: ${c.name}.`);return clone(c);
   }
+  function normalizeUnitStack(u) {
+    const count=Math.max(0,Number(u.count)||0);
+    const def=UNIT_CATALOG[u.unitKey];
+    const perUnit=Number(u.unitMaxHp)>0?Number(u.unitMaxHp):(Number(u.maxHp)>0&&count?Number(u.maxHp)/count:(def?.hp||1));
+    u.unitMaxHp=perUnit;
+    const hp=Math.max(0,Number(u.hp)||0);
+    const survivors=hp>0?Math.min(count,Math.ceil((hp-1e-9)/perUnit)):0;
+    u.count=survivors;
+    u.maxHp=perUnit*survivors;
+    if(survivors===0){u.hp=0;u.status="defeated";}
+    return u;
+  }
   function summonUnit(s,key,count=1,position=null) {
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
     const rankOrder=["F","E","D","C","B","A","S"],creationRank=s.player.stats.Creation||"E";
@@ -228,6 +240,8 @@
     if(!position)throw new Error("Select a dungeon tile before summoning.");const pos=position,f=floor(s,"floor-1");if(!Number.isInteger(pos.x)||!Number.isInteger(pos.y)||pos.x<0||pos.y<0||pos.x>=f.width||pos.y>=f.height)throw new Error("Choose a valid dungeon tile before summoning.");
     const occupants=s.units.filter(u=>u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     if(occupants.reduce((n,u)=>n+u.count,0)+count>4)throw new Error("That tile already has four units. Choose another tile.");
+    const tileCount=occupants.reduce((n,u)=>n+u.count,0);
+    if(tileCount+count>4)throw new Error(`This tile has room for only ${Math.max(0,4-tileCount)} more units (maximum four).`);
     const cost=def.ap*count;spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;stack.unitMaxHp=stack.unitMaxHp||def.hp;}
@@ -313,7 +327,7 @@
     const ally=s.units.find(u=>u.id===allyId&&u.status==="active");if(!ally)throw new Error("Choose a living allied stack.");
     const distance=Math.abs((ally.position?.x??b.playerPosition.x)-b.playerPosition.x)+Math.abs((ally.position?.y??b.playerPosition.y)-b.playerPosition.y);
     if(distance>2)throw new Error("Support and healing can only reach allies up to two tiles away.");
-    b.bp-=1;const restored=Math.max(1,Math.floor(ally.maxHp*.2));ally.hp=Math.min(ally.maxHp,ally.hp+restored);
+    normalizeUnitStack(ally);b.bp-=1;const restored=Math.max(1,Math.floor(ally.maxHp*.2));ally.hp=Math.min(ally.maxHp,ally.hp+restored);normalizeUnitStack(ally);
     b.log.unshift(`Support restored ${restored} HP to ${ally.name}.`);return {restored,ally:clone(ally)};
   }
   function combatSummon(s,key,count=1) {
@@ -384,8 +398,9 @@
       target=inRange[0];
       const damage=Math.max(1,enemy.damage||1),beforeCount=target.count,perUnit=target.unitMaxHp||((target.maxHp||target.hp)/Math.max(1,target.count));
       target.hp=Math.max(0,target.hp-damage);
-      const survivors=target.hp>0?Math.min(target.count,Math.ceil(target.hp/perUnit)):0;
+      const survivors=target.hp>0?Math.min(target.count,Math.ceil((target.hp-1e-9)/perUnit)):0;
       if(survivors<target.count){const lost=target.count-survivors;target.count=survivors;target.maxHp=perUnit*survivors;s.player.unitsLost+=lost;b.log.unshift(`${lost} ${target.name} ${lost===1?"unit":"units"} fell.`);}
+      if(survivors===0)target.status="defeated";
       b.log.unshift(`${enemy.name} dealt ${damage} damage to ${target.name} stack (${beforeCount} → ${target.count} units).`);
       if(target.hp===0){target.status="defeated";b.log.unshift(`${target.name} stack was wiped out.`);}
     }
