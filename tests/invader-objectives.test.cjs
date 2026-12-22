@@ -91,6 +91,8 @@ test("Exploration records visited tiles and continues its floor sweep", () => {
 test("Exploration eventually visits the complete walkable floor before returning", () => {
   const s = scenario("exploration");
   s.units = [];
+  s.combat.playerPosition = { x: -5, y: -5 }; // Keep the Demon Lord out of this survey-only scenario.
+  s.combat.cores.push({ id: "secondary-core", hp: 1, maxHp: 1, status: "active", position: { x: 9, y: 8 } });
   for (let turn = 0; turn < 150 && s.combat.active && s.combat.partyState.mode !== "returned"; turn++) runTurn(s);
   console.log("EXPLORE SWEEP DEBUG", JSON.stringify({visited:s.combat.partyState.visited.length,mode:s.combat.partyState.mode,target:s.combat.partyState.target,stuck:s.combat.partyState.stuckTurns,resource:s.combat.partyState.resourceWithdrawing,leader:s.combat.enemies.find(e=>e.id===s.combat.partyState.leaderId)?.position,positions:s.combat.enemies.slice(0,4).map(e=>e.position),log:s.combat.log.slice(0,8)}));
   assert.ok(s.combat.partyState.visited.length >= 90,
