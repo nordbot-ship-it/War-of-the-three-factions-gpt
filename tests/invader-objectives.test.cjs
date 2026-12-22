@@ -50,6 +50,7 @@ test("party resource and party health summaries aggregate the full invading part
 test("Grinding prioritizes monster dens and executes its exploration turn", () => {
   const s = scenario("grinding");
   E.nextBattleTurn(s);
+  console.log("GRIND DEBUG", JSON.stringify({ mode:s.combat.partyState.mode,target:s.combat.partyState.target,player:s.combat.playerPosition,positions:s.combat.enemies.slice(0,3).map(e=>e.position),visible:s.combat.partyState.visibleTiles?.length,log:s.combat.log.slice(0,5) }));
   assert.deepEqual({ x: s.combat.partyState.target.x, y: s.combat.partyState.target.y }, { x: 6, y: 6 });
   assert.ok(s.combat.partyState.visited.length > 0);
 });
@@ -57,6 +58,7 @@ test("Grinding prioritizes monster dens and executes its exploration turn", () =
 test("Vengeance actively seeks hostile monster positions", () => {
   const s = scenario("vengeance");
   E.nextBattleTurn(s);
+  console.log("OBJECTIVE DEBUG", JSON.stringify({objective:s.combat.partyState.objective,mode:s.combat.partyState.mode,target:s.combat.partyState.target,player:s.combat.playerPosition,positions:s.combat.enemies.slice(0,3).map(e=>e.position),visible:s.combat.partyState.visibleTiles?.length,log:s.combat.log.slice(0,5) }));
   assert.deepEqual({ x: s.combat.partyState.target.x, y: s.combat.partyState.target.y }, { x: 6, y: 6 });
 });
 
