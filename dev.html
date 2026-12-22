@@ -105,8 +105,8 @@
 .inspect-condition-top{display:flex;align-items:center;gap:10px;padding:9px 11px;margin:3px 0 8px;background:#171717;border:1px solid #444;border-radius:8px}
 .inspect-condition-top strong{font-size:20px;color:#e6c344}
 .inspect-body-layout{display:flex;justify-content:center;align-items:center;min-height:250px;padding:8px 0 2px;background:radial-gradient(ellipse at center,#292929 0%,#191919 68%,transparent 100%)}
-.inspect-body-figure{display:block;width:min(100%,220px);height:290px;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}
-.inspect-body-part{stroke:#171717;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.inspect-body-hair{pointer-events:none}.inspect-body-face{pointer-events:none}
+.inspect-body-figure{display:block;width:min(100%,210px);height:340px;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}
+.inspect-body-part{stroke:#171717;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.inspect-body-hair,.inspect-body-detail{pointer-events:none}.inspect-body-detail{fill:none}
 .inspect-status-list,.inspect-wounds-list{border-top:1px solid #383838;padding-top:10px;margin-top:8px}
 .inspect-status-effect{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;margin:4px 0;background:#222;border-radius:6px;font-size:12px}
 </style>
@@ -213,35 +213,33 @@ return '<div class="split-controls"><span class="label">Detach</span><select id=
 
 function inspectBodyPanel(unit){
  const parts=E.initializeBodyParts(unit),status=Array.isArray(unit.statusEffects)?unit.statusEffects:[];
- const sex=String(unit.sex||"female").toLowerCase();
- const male=sex==="male"||sex==="man";
- const fill=key=>{const p=parts[key]||{hp:1,maxHp:1};if(p.obliterated||p.hp<=0)return '#080808';const ratio=p.hp/Math.max(1,p.maxHp);return ratio<.34?'#c9362b':ratio<.67?'#e47a28':ratio<.999?'#e6c344':'#87918b';};
- const title=key=>{const p=parts[key]||{hp:0,maxHp:0};return key.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase())+': '+(p.obliterated||p.hp<=0?'Missing':Math.max(0,Math.round(p.hp/Math.max(1,p.maxHp)*100))+'%');};
- const shape=(key,d)=>'<path class="inspect-body-part" d="'+d+'" fill="'+fill(key)+'"><title>'+esc(title(key))+'</title></path>';
- const ellipse=(key,cx,cy,rx,ry)=>'<ellipse class="inspect-body-part" cx="'+cx+'" cy="'+cy+'" rx="'+rx+'" ry="'+ry+'" fill="'+fill(key)+'"><title>'+esc(title(key))+'</title></ellipse>';
- const head=male
-  ?'<path d="M82 43Q75 27 81 12Q88 1 101 3Q118 3 123 18Q127 32 118 47L113 55H87Z" fill="#292321" stroke="#111" stroke-width="1.8"/><path d="M84 25Q82 7 100 5Q119 4 122 22Q113 16 106 17Q95 17 84 25Z" fill="#292321"/>'
-  :'<path d="M78 43Q72 23 79 10Q86 0 101 2Q119 3 124 19Q128 35 120 52L116 63L108 53H88L80 61L77 48Z" fill="#34251f" stroke="#111" stroke-width="1.8"/><path d="M79 25Q77 5 98 3Q120 1 124 23Q114 16 104 17Q91 17 79 25Z" fill="#34251f"/>';
+ const sex=String(unit.sex||"female").toLowerCase(),male=sex==="male"||sex==="man";
+ const fill=key=>{const p=parts[key]||{hp:1,maxHp:1};if(p.obliterated||p.hp<=0)return "#080808";const ratio=p.hp/Math.max(1,p.maxHp);return ratio<.34?"#c9362b":ratio<.67?"#e47a28":ratio<.999?"#e6c344":"#f4f4f4";};
+ const title=key=>{const p=parts[key]||{hp:0,maxHp:0};return key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase())+": "+(p.obliterated||p.hp<=0?"Missing":Math.max(0,Math.round(p.hp/Math.max(1,p.maxHp)*100))+"%");};
+ const part=(key,d)=>'<path class="inspect-body-part" d="'+d+'" fill="'+fill(key)+'"><title>'+esc(title(key))+'</title></path>';
+ const hair=male
+  ?'<path d="M83 39Q78 29 79 17Q81 5 94 3Q109 -1 119 9Q125 17 121 34L116 24Q109 17 99 18Q91 18 84 25Z" fill="'+fill("head")+'" stroke="#171717" stroke-width="2"/><path d="M84 12Q98 0 114 9" fill="none" stroke="#aaa" stroke-width="1.2"/>'
+  :'<path d="M82 43Q75 31 77 17Q79 3 94 2Q112 -1 121 12Q128 25 120 45L118 62Q113 51 110 44Q101 49 91 43Q86 51 82 61Z" fill="'+fill("head")+'" stroke="#171717" stroke-width="2"/><path d="M82 14Q97 -1 114 9" fill="none" stroke="#aaa" stroke-width="1.2"/>';
  const torso=male
-  ?'M87 65Q75 66 68 73L57 88L66 111L75 105L78 143Q100 151 122 143L125 105L134 111L143 88L132 73Q125 66 113 65L109 59H91Z'
-  :'M88 65Q79 66 73 73L64 87L70 108L79 103L82 119Q76 132 79 145Q100 152 121 145Q124 132 118 119L121 103L130 108L136 87L127 73Q121 66 112 65L108 59H92Z';
- const figure='<svg class="inspect-body-figure '+(male?'male':'female')+'" viewBox="0 0 200 300" role="img" aria-label="'+(male?'Male':'Female')+' body condition diagram">'
-  +shape('head','M84 18Q87 5 101 5Q115 5 118 18L116 39Q112 53 101 55Q90 53 86 39Z')
-  +'<g class="inspect-body-hair">'+head+'</g>'
-  +shape('neck','M91 49Q100 54 109 49L111 68Q100 74 89 68Z')
-  +shape('torso',torso)
-  +shape('leftArm','M72 72Q64 70 59 80L43 126Q40 136 47 142Q53 145 58 136L77 96Z')
-  +shape('rightArm','M128 72Q136 70 141 80L157 126Q160 136 153 142Q147 145 142 136L123 96Z')
-  +shape('leftHand','M44 137Q36 137 34 147L35 161Q37 168 44 164L51 154L51 144Z')
-  +shape('rightHand','M156 137Q164 137 166 147L165 161Q163 168 156 164L149 154L149 144Z')
-  +shape('leftLeg','M80 141Q90 146 99 145L97 225Q94 237 87 239L75 230L72 174Z')
-  +shape('rightLeg','M101 145Q111 146 120 141L128 174L125 230L113 239Q106 237 103 225Z')
-  +shape('leftFoot','M76 228Q84 235 96 230L96 251Q89 258 65 259Q60 257 66 249Z')
-  +shape('rightFoot','M104 230Q116 235 124 228L134 249Q140 257 135 259Q111 258 104 251Z')
-  +'<g class="inspect-body-face"><path d="M94 29Q97 31 99 29M103 29Q106 31 108 29M97 40Q101 43 105 40" fill="none" stroke="#382a25" stroke-width="1.5" stroke-linecap="round"/></g></svg>';
- const effects=status.length?status.map(effect=>{const def=E.catalogs.statusEffects[effect.key]||{name:effect.key};const tier=E.statusEffectTier(effect.key,Number(effect.amount)||0);return '<div class="inspect-status-effect"><span>'+esc(def.name)+(tier?' · '+esc(tier):'')+'</span><span class="muted">'+(Number.isFinite(effect.remainingTurns)?effect.remainingTurns+' turns':effect.amount?effect.amount+'%':'')+'</span></div>';}).join(''):'<div class="label">No active status effects.</div>';
- const wounds=Array.isArray(unit.wounds)&&unit.wounds.length?unit.wounds.map(w=>'<div class="label">'+esc(w.size)+' '+esc(w.type)+' · '+esc(w.bodyPart||'Unknown location')+' · '+(w.bandaged?'Bandaged':'Untreated')+'</div>').join(''):'<div class="label">No wounds.</div>';
- return '<div class="inspect-condition-top"><b>Pain</b><strong>'+Math.round(Number(unit.pain)||0)+'%</strong>'+(unit.downedShock?'<span class="pill">Down Shock</span>':'')+'</div><div class="inspect-body-layout">'+figure+'</div><div class="inspect-status-list"><h3>Status Effects</h3>'+effects+'</div><div class="inspect-wounds-list"><h3>Wounds</h3>'+wounds+'</div>';
+  ?'M87 67Q77 67 68 73Q61 77 56 88L64 111L73 106L77 139Q78 151 84 158Q100 164 116 158Q122 151 123 139L127 106L136 111L144 88Q139 77 132 73Q123 67 113 67L108 58H92Z'
+  :'M88 67Q79 67 72 73Q65 78 60 89L67 111L76 106L81 127Q75 140 78 154Q100 163 122 154Q125 140 119 127L124 106L133 111L140 89Q135 78 128 73Q121 67 112 67L108 58H92Z';
+ const figure='<svg class="inspect-body-figure '+(male?"male":"female")+'" viewBox="0 0 200 340" role="img" aria-label="'+(male?"Male":"Female")+' anatomical body condition diagram">'
+  +part("head","M84 17Q88 5 100 5Q112 5 116 17L115 35Q113 49 100 54Q87 49 85 35Z")
+  +'<g class="inspect-body-hair">'+hair+'</g>'
+  +part("neck","M91 49Q100 55 109 49L112 69Q100 75 88 69Z")
+  +part("torso",torso)
+  +part("leftArm","M69 75Q62 73 57 82Q52 94 48 108L38 139Q35 149 41 153Q47 156 51 147L64 119L78 91Z")
+  +part("rightArm","M131 75Q138 73 143 82Q148 94 152 108L162 139Q165 149 159 153Q153 156 149 147L136 119L122 91Z")
+  +part("leftHand","M40 148Q34 148 31 156L29 169Q29 176 35 178Q40 179 43 171L48 161L48 153Z")
+  +part("rightHand","M160 148Q166 148 169 156L171 169Q171 176 165 178Q160 179 157 171L152 161L152 153Z")
+  +part("leftLeg","M79 151Q88 158 99 158L98 205Q97 224 94 244L90 274Q86 282 78 279Q70 277 72 267L73 239L70 209Q68 190 75 169Z")
+  +part("rightLeg","M101 158Q112 158 121 151L125 169Q132 190 130 209L127 239L128 267Q130 277 122 279Q114 282 110 274L106 244Q103 224 102 205Z")
+  +part("leftFoot","M77 273Q84 281 91 275L94 287Q95 294 88 297L61 300Q55 299 59 292L68 282Z")
+  +part("rightFoot","M109 275Q116 281 123 273L132 282L141 292Q145 299 139 300L112 297Q105 294 106 287Z")
+  +'<g class="inspect-body-detail"><path d="M91 28Q95 30 98 28M102 28Q105 30 109 28M96 40Q100 43 104 40" fill="none" stroke="#777" stroke-width="1.3" stroke-linecap="round"/><path d="M100 76L100 151M82 82Q91 88 98 85M118 82Q109 88 102 85M81 126Q100 133 119 126M83 155Q100 161 117 155M79 173Q87 179 96 176M121 173Q113 179 104 176" fill="none" stroke="#b8b8b8" stroke-width="1.2" opacity=".85"/><path d="M79 190Q87 194 96 191M121 190Q113 194 104 191M79 232Q86 236 94 232M121 232Q114 236 106 232" fill="none" stroke="#b8b8b8" stroke-width="1.1" opacity=".75"/></g></svg>';
+ const effects=status.length?status.map(effect=>{const def=E.catalogs.statusEffects[effect.key]||{name:effect.key};const tier=E.statusEffectTier(effect.key,Number(effect.amount)||0);return '<div class="inspect-status-effect"><span>'+esc(def.name)+(tier?" · "+esc(tier):"")+'</span><span class="muted">'+(Number.isFinite(effect.remainingTurns)?effect.remainingTurns+" turns":effect.amount?effect.amount+"%":"")+'</span></div>';}).join(""):'<div class="label">No active status effects.</div>';
+ const wounds=Array.isArray(unit.wounds)&&unit.wounds.length?unit.wounds.map(w=>'<div class="label">'+esc(w.size)+" "+esc(w.type)+" · "+esc(w.bodyPart||"Unknown location")+" · "+(w.bandaged?"Bandaged":"Untreated")+"</div>").join(""):'<div class="label">No wounds.</div>';
+ return '<div class="inspect-condition-top"><b>Pain</b><strong>'+Math.round(Number(unit.pain)||0)+'%</strong>'+(unit.downedShock?'<span class="pill">Down Shock</span>':"")+'</div><div class="inspect-body-layout">'+figure+'</div><div class="inspect-status-list"><h3>Status Effects</h3>'+effects+'</div><div class="inspect-wounds-list"><h3>Wounds</h3>'+wounds+'</div>';
 }
 function inspectStatStar(enemy){
  const stats=["Knowledge","Power","Body","Mana","Magic"];
