@@ -579,6 +579,31 @@
     addEvent(s,"combat","The party immediately fled after being ambushed during rest.");
     return {fled:true};
   }
+  function speedCategory(speed) {
+    const value=clamp(Number(speed)||10,1,100);
+    if(value<=4)return {name:"Super slow",min:1,max:4,bp:2,walkBP:3,sprintBP:4,walkStamina:10,sprintStamina:20};
+    if(value<=9)return {name:"Slow",min:5,max:9,bp:3,walkBP:2,sprintBP:2,walkStamina:5,sprintStamina:15};
+    if(value<=25)return {name:"Average",min:10,max:25,bp:4,walkBP:1,sprintBP:2,walkStamina:5,sprintStamina:15};
+    if(value<=65)return {name:"Fast",min:26,max:65,bp:6,walkBP:.5,sprintBP:1,walkStamina:5,sprintStamina:15};
+    return {name:"Fastest",min:66,max:100,bp:8,walkBP:.5,sprintBP:1,walkStamina:2.5,sprintStamina:7.5};
+  }
+  function movementProfile(unit={}) {
+    const attributes=combatAttributes(unit),category=speedCategory(attributes.speed);
+    return {...category,speed:attributes.speed,emptyTileStamina:2+(category.name==="Super slow"?5:category.name==="Fastest"?-1:0)};
+  }
+  function movementTileRule(s,b,from,to,dx,dy) {
+    const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===(b?.floorId||"floor-1"));
+    const at=(x,y)=>rooms.find(r=>r.x===x&&r.y===y);
+    const source=at(from.x,from.y),destination=at(to.x,to.y);
+    if(destination&&(destination.blocking||destination.template==="wall"||destination.template==="wall"))throw new Error("That tile is blocked by a wall.");
+    const horizontal=r=>r?.template==="corridor_horizontal"||r?.orientation==="horizontal";
+    const vertical=r=>r?.template==="corridor_vertical"||r?.orientation==="vertical";
+    if(horizontal(source)&&dy!==0)throw new Error("A horizontal corridor only allows left or right movement.");
+    if(vertical(source)&&dx!==0)throw new Error("A vertical corridor only allows up or down movement.");
+    if(horizontal(destination)&&dy!==0)throw new Error("A horizontal corridor only allows left or right movement.");
+    if(vertical(destination)&&dx!==0)throw new Error("A vertical corridor only allows up or down movement.");
+    return !source&&!destination;
+  }
   function combatAttributes(unit={}) {
     const body=combatStatValue(unit,"body",Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10));
     const size=clamp(Number(unit.size)||1,.1,10);
@@ -730,7 +755,7 @@
     return target.status;
   }
 
-  function startCombat(s, encounter="Dungeon Defense") {
+  function startCombat(s, encounter="Dungeon Defense", options={}) {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9};
     const walkable=[];
@@ -818,25 +843,42 @@
     bReset: {
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,totalSize:10,maxStack:1,poise:100,actionPoints:2,elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
       const leader=enemies[0];
-      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
+      const playerMove=movementProfile(s.player),initialBP=playerMove.bp;
+      s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:!!options?.sprint,movementLocked:false,partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
     }
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
   }
-  function combatMovePlayer(s,direction) {
+  function combatMovePlayer(s,direction,options={}) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(!["forward","back","up","down","left","right"].includes(direction))throw new Error("Choose a valid adjacent direction.");
-    if(b.bp<1)throw new Error("Not enough Battle Points to move.");
+    if(b.movementLocked)throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
     const next={x:b.playerPosition.x+delta[0],y:b.playerPosition.y+delta[1]};
     b.playerFacing=facingForDirection(direction);
     if(next.x<0||next.y<0||next.x>=b.mapWidth||next.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
-    // Enemy-held tiles remain impassable, but a blocked move is silent:
-    // facing still changes above, and no BP is spent.
     if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))return {x:b.playerPosition.x,y:b.playerPosition.y,blocked:true};
-    b.bp=0;b.playerPosition=next;b.log.unshift(`Demon Lord moved to tile (${next.x+1}, ${next.y+1}) · all remaining BP spent.`);return clone(next);
+    const emptyToEmpty=movementTileRule(s,b,b.playerPosition,next,delta[0],delta[1]);
+    const profile=movementProfile(s.player),sprinting=!!options.sprint&&!!b.sprintAvailable;
+    const bpCost=sprinting?profile.sprintBP:profile.walkBP;
+    const standardStamina=sprinting?profile.sprintStamina:profile.walkStamina;
+    const staminaCost=emptyToEmpty?profile.emptyTileStamina:standardStamina;
+    if(Number(s.player.stamina??effectiveMaxStamina(s.player))<staminaCost)throw new Error("Not enough stamina to move.");
+    if(b.bp<bpCost){
+      if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
+      b.movementLockedNextTurn=true;b.bp=0;
+      s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
+      b.playerPosition=next;b.log.unshift("Demon Lord committed to an overlong movement, spending all remaining BP. Movement recovery will prevent movement next turn and halve that turn's BP.");
+      return clone(next);
+    }
+    b.bp=Math.max(0,Math.round((b.bp-bpCost)*100)/100);
+    s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
+    b.playerPosition=next;
+    if(sprinting)b.sprintAvailable=false;
+    b.log.unshift("Demon Lord "+(sprinting?"sprinted":"walked")+" to tile ("+(next.x+1)+", "+(next.y+1)+") · "+bpCost+" BP · "+staminaCost+" stamina.");
+    return clone(next);
   }
   function updateBattleClearState(b) {
     const cleared=b.enemies.every(e=>["defeated","captured","escaped","downed","dead"].includes(e.status));
@@ -886,7 +928,7 @@
     s.player.ap=Math.min(s.player.apMax,Number(s.player.ap||0)+regen);
     const completed=b.turn-1;
     if(completed>0&&completed%8===0){advanceGlobalTurn(s);addEvent(s,"turn",`Global turn advanced after ${completed} completed combat turns. AP regenerated by 12.5% (${regen}).`);}
-    if(!b.infiniteBP)b.bp=Math.min(b.bpMax,b.bp+Math.ceil(b.bpMax*.5));
+    if(!b.infiniteBP){b.bpMax=movementProfile(s.player).bp;b.bp=b.movementLockedNextTurn?Math.floor(b.bpMax/2):b.bpMax;b.movementLocked=!!b.movementLockedNextTurn;b.movementLockedNextTurn=false;if(b.movementLocked)b.log.unshift("Movement recovery: half BP this turn; movement is unavailable.");}
     regenerateStamina(s.player,.05);applyLowHealthStaminaPenalty(s.player,b.turn);regenerateMana(s.player,.05);s.player.currentTurn=b.turn;
     for(const enemy of b.enemies){if(["active","downed"].includes(enemy.status)){const resting=enemy.resourceResting&&s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.template==="safe_room"&&r.x===enemy.position?.x&&r.y===enemy.position?.y);regenerateStamina(enemy,resting?.1:.05);applyLowHealthStaminaPenalty(enemy,b.turn);regenerateMana(enemy,resting?.1:.05);enemy.currentTurn=b.turn;if(enemy.manaDowned&&enemy.mana>=Math.ceil((enemy.baseMaxMana||maxManaFor(enemy))*.1)){enemy.manaDowned=false;enemy.status="active";enemy.hp=Math.max(1,Number(enemy.downedHp)||1);enemy.icon="👤";b.log.unshift(enemy.name+" recovered enough mana to stand back up.");}}}
     for(const ally of s.units||[]){if(["active","downed"].includes(ally.status)){const resting=ally.resourceResting&&s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.template==="safe_room"&&r.x===ally.position?.x&&r.y===ally.position?.y);regenerateStamina(ally,resting?.1:.05);applyLowHealthStaminaPenalty(ally,b.turn);regenerateMana(ally,resting?.1:.05);ally.currentTurn=b.turn;if(ally.manaDowned&&ally.mana>=Math.ceil((ally.baseMaxMana||maxManaFor(ally))*.1)){ally.manaDowned=false;ally.status="active";ally.hp=Math.max(1,Number(ally.downedHp)||1);}}}
@@ -1751,7 +1793,7 @@
   function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:(RACE_ELEMENTAL_AFFINITIES[String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark");s.player.size=clamp(Number(s.player.size)||1,SIZE_RULES.min,SIZE_RULES.max);s.player.actionPoints=actionPointsForSize(s.player.size);s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const [index,e] of (s.combat?.enemies||[]).entries()){e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.size=1;e.totalSize=1;e.maxStack=5;e.poise=10;e.actionPoints=humanActionPoints(e);e.attackElement=e.attackElement||null;e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";initializeStamina(e);initializeMana(e);}s.player.maxHp=1000;s.player.hp=1000;initializeStamina(s.player);initializeMana(s.player);if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[]){const def=UNIT_CATALOG[u.unitKey];if(u.unitKey==="slime"){u.unitMaxHp=1000000;u.maxHp=1000000*Math.max(1,u.count||1);u.hp=u.maxHp;u.damage=0;}u.size=clamp(Number(u.size)||Number(def?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;u.actionPoints=actionPointsForSize(u.totalSize);u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=u.attackElement||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);initializeStamina(u);initializeMana(u);}for(const v of s.vassals||[]){initializeStamina(v);initializeMana(v);}assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
