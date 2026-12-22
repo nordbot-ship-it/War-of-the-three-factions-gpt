@@ -28,11 +28,13 @@ test("trace generated healer/support movement across combat turns", () => {
     .map(e => ({ name: e.name, role: e.role, color: e.color, id: e.id,
       pos: { ...e.position }, behavior: e.behaviors.join("+"), status: e.status }));
   console.log("INITIAL", JSON.stringify({ mode: s.combat.partyState.mode, members: members() }));
-  const home = JSON.parse(JSON.stringify(s.combat.partyState.combatFormation || {}));
+  let home = {};
   for (let i = 0; i < 8 && s.combat.active; i++) {
     if (i === 2) {
       // Simulate the encountered monster leaving the party's sight.
-      s.units[0].position = { x: 9, y: 0 };
+      s.units[0].status = "defeated";
+      s.units[0].hp = 0;
+      home = JSON.parse(JSON.stringify(s.combat.partyState.combatFormation || {}));
     }
     E.nextBattleTurn(s);
     console.log("TURN", s.combat.turn, JSON.stringify({
