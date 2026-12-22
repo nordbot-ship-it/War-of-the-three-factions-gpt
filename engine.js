@@ -1081,6 +1081,7 @@
   }
   function combatCapture(s,enemyId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     const target=b.enemies.find(e=>e.id===enemyId&&["active","downed"].includes(e.status));
     if(!target)throw new Error("That enemy cannot be captured.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
@@ -1123,6 +1124,7 @@
   }
   function combatUseItem(s,itemId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     const index=s.inventory.items.findIndex(i=>i.id===itemId),item=s.inventory.items[index];
     if(!item)throw new Error("That item is no longer in your inventory.");
     if(item.kind!=="consumable")throw new Error("Only consumable items can be used during combat.");
@@ -1154,6 +1156,7 @@
   }
   function combatRetreat(s) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     b.active=false;b.retreat=true;finishCombat(s,b);
     addEvent(s,"combat","You ordered a retreat. Combat ended and AP was fully restored.");
     return true;
