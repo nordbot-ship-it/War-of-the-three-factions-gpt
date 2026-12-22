@@ -275,7 +275,7 @@
     if(survivors===0){u.hp=0;u.status="defeated";}
     return u;
   }
-  function summonUnit(s,key,count=1,position=null) {
+  function summonUnit(s,key,count=1,position=null,skipAP=false) {
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
     const rankOrder=["F","E","D","C","B","A","S"],creationRank=s.player.stats.Creation||"E";
     if(rankOrder.indexOf(def.rank)>rankOrder.indexOf(creationRank))throw new Error(`${def.name} requires Creation rank ${def.rank} or higher; your Creation rank is ${creationRank}.`);
@@ -287,7 +287,7 @@
     if(occupants.some(u=>u.unitKey!==key))throw new Error("Only units of the same type may share a tile. Choose an empty tile or matching stack.");
     if(tileCount+count>stackLimit)throw new Error(`This tile has room for only ${Math.max(0,stackLimit-tileCount)} more units (maximum ${stackLimit}).`);
     if(count>stackLimit)throw new Error(`${def.name} has size ${size}; its maximum stack is ${stackLimit}.`);
-    const cost=def.ap*count;spendAP(s,cost);
+    const cost=def.ap*count;if(!skipAP)spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;stack.unitMaxHp=stack.unitMaxHp||def.hp;stack.size=size;stack.totalSize=stackSizeFor(stack);stack.maxStack=stackLimit;stack.poise=stack.totalSize*10;stack.actionPoints=actionPointsForSize(stack.totalSize);}
     else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,elementalAffinity:def.elementalAffinity,attackElement:null,elementalAttacks:[],size,totalSize:size*count,maxStack:stackLimit,poise:size*10,actionPoints:actionPointsForSize(size*count),count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},guardPosition:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
@@ -486,10 +486,30 @@
     normalizeUnitStack(ally);b.bp-=1;const restored=Math.max(1,Math.floor(ally.maxHp*.2));ally.hp=Math.min(ally.maxHp,ally.hp+restored);normalizeUnitStack(ally);
     b.log.unshift(`Support restored ${restored} HP to ${ally.name}.`);return {restored,ally:clone(ally)};
   }
-  function combatSummon(s,key,count=1) {
+  function combatSummon(s,key,count=1,position=null) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
-    if(b.bp<1)throw new Error("Not enough Battle Points to summon during combat.");
-    b.bp-=1;return summonUnit(s,key,count);
+    const firstSummon=b.summonPaidTurn!==b.turn;
+    if(firstSummon&&s.player.ap<4)throw new Error("Summoning during combat costs 4 AP for the entire turn.");
+    const unit=summonUnit(s,key,count,position,true);
+    if(firstSummon){spendAP(s,4);b.summonPaidTurn=b.turn;b.log.unshift("Combat summoning fee paid · 4 AP for this turn. Further summons this turn are free.");}
+    else b.log.unshift("Additional combat summon · no extra summoning AP this turn.");
+    return unit;
+  }
+  function combatUseItem(s,itemId) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    const index=s.inventory.items.findIndex(i=>i.id===itemId),item=s.inventory.items[index];
+    if(!item)throw new Error("That item is no longer in your inventory.");
+    if(item.kind!=="consumable")throw new Error("Only consumable items can be used during combat.");
+    if((item.count||0)<1)throw new Error("You do not have any of that item left.");
+    spendAP(s,1);
+    const effect=item.key==="minor_potion"?{healing:30}:null;
+    if(!effect)throw new Error("This consumable does not have a combat effect yet.");
+    const restored=Math.min(effect.healing,Math.max(0,s.player.maxHp-s.player.hp));
+    s.player.hp=Math.min(s.player.maxHp,s.player.hp+effect.healing);
+    item.count--;
+    if(item.count<=0)s.inventory.items.splice(index,1);
+    b.log.unshift("Used "+item.name+" · restored "+restored+" HP · 1 AP.");
+    return {item:item.name,restored,hp:s.player.hp};
   }
   function combatRetreat(s) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -1014,7 +1034,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
     placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
-    createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,
+    createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
