@@ -12,15 +12,32 @@
   const clone = value => JSON.parse(JSON.stringify(value));
 
   const STAT_NAMES = ["Body","Magic","Knowledge","Creation","Alchemy"];
+  const ELEMENTS = ["water","fire","earth","air","light","dark"];
+  // Future combat data only: these multipliers are intentionally not applied to damage yet.
+  // Affinity-to-attack alignment is separate from attack-element effectiveness against a target.
+  const ELEMENTAL_AFFINITY_DAMAGE_MULTIPLIERS = {same:1.5,different:0.75};
+  const ELEMENTAL_TYPE_CHART = {
+    water:{water:0.33,fire:2,earth:1,air:1,light:0.9,dark:0.9},
+    fire:{water:1,fire:0.33,earth:2,air:1,light:0.9,dark:0.9},
+    earth:{water:1,fire:1,earth:0.33,air:2,light:0.9,dark:0.9},
+    air:{water:2,fire:1,earth:1,air:0.33,light:0.9,dark:0.9},
+    light:{water:0.9,fire:0.9,earth:0.9,air:0.9,light:0.33,dark:2},
+    dark:{water:0.9,fire:0.9,earth:0.9,air:0.9,light:2,dark:0.33}
+  };
+  const ELEMENTAL_DATA = Object.freeze({
+    elements:ELEMENTS,
+    affinityAttackMultipliers:ELEMENTAL_AFFINITY_DAMAGE_MULTIPLIERS,
+    attackVsAffinity:ELEMENTAL_TYPE_CHART
+  });
   const UNIT_CATALOG = {
-    slime:{name:"Slime",icon:"🟢",rank:"F",role:"support",ap:1,hp:18,damage:2,description:"A weak but adaptable general unit."},
-    rat:{name:"Rat",icon:"🐀",rank:"F",role:"melee",ap:2,hp:12,damage:4,description:"Small, quick, and inexpensive."},
-    bat:{name:"Bat",icon:"🦇",rank:"E",role:"ranged",ap:3,hp:10,damage:5,description:"A fragile flying scout."},
-    wolf:{name:"Wolf",icon:"🐺",rank:"E",role:"melee",ap:3,hp:24,damage:7,description:"A fast hunting unit."},
-    goblin:{name:"Goblin",icon:"👺",rank:"E",role:"melee",ap:5,hp:34,damage:8,description:"A versatile basic soldier."},
-    kobold:{name:"Kobold",icon:"🦎",rank:"D",role:"ranged",ap:10,hp:42,damage:13,description:"A disciplined skirmisher."},
-    orc:{name:"Orc",icon:"👹",rank:"D",role:"tank",size:"large",ap:20,hp:105,damage:12,description:"A durable frontline fighter."},
-    dark_elf:{name:"Dark Elf",icon:"🧝",rank:"C",role:"ranged",ap:50,hp:78,damage:28,description:"An elite ranged combatant."}
+    slime:{name:"Slime",icon:"🟢",rank:"F",role:"support",ap:1,hp:18,damage:2,elementalAffinity:"water",attackElement:null,description:"A weak but adaptable general unit."},
+    rat:{name:"Rat",icon:"🐀",rank:"F",role:"melee",ap:2,hp:12,damage:4,elementalAffinity:"earth",attackElement:null,description:"Small, quick, and inexpensive."},
+    bat:{name:"Bat",icon:"🦇",rank:"E",role:"ranged",ap:3,hp:10,damage:5,elementalAffinity:"air",attackElement:null,description:"A fragile flying scout."},
+    wolf:{name:"Wolf",icon:"🐺",rank:"E",role:"melee",ap:3,hp:24,damage:7,elementalAffinity:"earth",attackElement:null,description:"A fast hunting unit."},
+    goblin:{name:"Goblin",icon:"👺",rank:"E",role:"melee",ap:5,hp:34,damage:8,elementalAffinity:"fire",attackElement:null,description:"A versatile basic soldier."},
+    kobold:{name:"Kobold",icon:"🦎",rank:"D",role:"ranged",ap:10,hp:42,damage:13,elementalAffinity:"earth",attackElement:null,description:"A disciplined skirmisher."},
+    orc:{name:"Orc",icon:"👹",rank:"D",role:"tank",size:"large",ap:20,hp:105,damage:12,elementalAffinity:"fire",attackElement:null,description:"A durable frontline fighter."},
+    dark_elf:{name:"Dark Elf",icon:"🧝",rank:"C",role:"ranged",ap:50,hp:78,damage:28,elementalAffinity:"dark",attackElement:null,description:"An elite ranged combatant."}
   };
   const ROOM_CATALOG = {
     corridor_horizontal:{name:"Horizontal Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"horizontal"},
@@ -58,6 +75,7 @@
     return {
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
       player:{id:"player",name:"Demon Lord",faction:"Chaos",level:1,hp:100,maxHp:100,xp:0,xpNext:10000,sp:10,
+        elementalAffinity:"dark",attackElement:null,elementalAttacks:[],
         stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,lat:start.lat,lng:start.lng},
         kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
@@ -260,7 +278,7 @@
     const cost=def.ap*count;spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;stack.unitMaxHp=stack.unitMaxHp||def.hp;}
-    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},guardPosition:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
+    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,elementalAffinity:def.elementalAffinity,attackElement:null,elementalAttacks:[],count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},guardPosition:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
     s.player.unitsSpawned+=count;addEvent(s,"unit",`${count} ${def.name}${count>1?"s":""} summoned for ${cost} AP.`,{unitKey:key,count});
     return clone(stack);
   }
@@ -342,10 +360,10 @@
     const enemies=[];
     humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){
       const rosterIndex=index*4+n,role=roles[rosterIndex%roles.length],hp=hpByRole[role];
-      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
     }});
     bReset: {
-      const coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
+      const coreUnit={id:"dungeon-core",name:"Dungeon Core",elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
       const leader=enemies[0];
       s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
@@ -955,12 +973,12 @@
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap};
   }
   function save(s) {assertState(s);return JSON.stringify(s);}
-  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const e of s.combat?.enemies||[]){if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";}s.player.hp=Number.isFinite(s.player.hp)?s.player.hp:100;s.player.maxHp=Number.isFinite(s.player.maxHp)?s.player.maxHp:100;if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[])if(u.status==="active")normalizeUnitStack(u);assertState(s);return s;}
+  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:"dark";s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const [index,e] of (s.combat?.enemies||[]).entries()){e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.attackElement=e.attackElement||null;e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";}s.player.hp=Number.isFinite(s.player.hp)?s.player.hp:100;s.player.maxHp=Number.isFinite(s.player.maxHp)?s.player.maxHp:100;if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[]){const def=UNIT_CATALOG[u.unitKey];u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=u.attackElement||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);}assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
     placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,
-    catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"]}
+    catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA}
   });
 })();
