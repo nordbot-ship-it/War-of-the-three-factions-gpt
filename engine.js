@@ -510,7 +510,7 @@
     for(const enemy of enemyOrder){
       if(enemy.status!=="active"||!b.active)continue;
       enemy.turnAP=3;
-      const attackCost=enemy.attackAP||(enemy.damage>=5?2:1);
+      const attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
       const reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
       while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
         enemy.sightTiles=sightTiles(enemy);
