@@ -11,7 +11,7 @@ const E = context.window.GameEngine;
 function runTurn(s) {
   const original = Math.random;
   Math.random = () => .99; // Keep simulations deterministic and prevent unrelated random retreats.
-  try { return runTurn(s); }
+  try { return E.nextBattleTurn(s); }
   finally { Math.random = original; }
 }
 
