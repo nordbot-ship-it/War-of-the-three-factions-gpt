@@ -561,7 +561,7 @@
   function woundSizeFor(damage,maxHp){const pct=Math.max(0,Number(damage)||0)/Math.max(1,Number(maxHp)||1)*100;return pct>=61?"massive":pct>=31?"large":pct>=16?"minor":pct>=1?"small":null;}
   function initializeBodyParts(u={}){const base=Math.max(1,Math.round(Number(u.baseMaxHp)||Number(u.maxHp)||100));u.bodyParts=u.bodyParts&&typeof u.bodyParts==="object"?u.bodyParts:{};for(const [part,mult] of Object.entries(BODY_PARTS)){const max=Math.max(1,Math.round(base*mult)),old=u.bodyParts[part];u.bodyParts[part]={maxHp:max,hp:old&&Number.isFinite(old.hp)?clamp(Math.round(old.hp),0,max):max,obliterated:!!old?.obliterated};if(u.bodyParts[part].obliterated)u.bodyParts[part].hp=0;}return u.bodyParts;}
   function painForWound(w){return (PAIN_BY_SIZE[w.size]||0)*(PAIN_MULTIPLIER[w.type]||1)*(1-clamp(Number(w.healedPct)||0,0,1));}
-  function updatePainState(u){u.wounds=Array.isArray(u.wounds)?u.wounds:[];const obliterated=Object.values(initializeBodyParts(u)).some(p=>p.obliterated);u.pain=Math.min(100,Math.round(u.wounds.reduce((n,w)=>n+painForWound(w),0)+(obliterated?60:0)));if(u.pain>=100){u.status="dead";u.deathCause="pain shock";u.downedShock=false;}else if(u.pain>=80){if(!u.downedShock){u.downedShock=true;u.downedShockTurns=0;u.downedShockAtTurn=Number(u.currentTurn)||0;}if(u.status!=="dead")u.status="downed";}else if(u.downedShock){u.downedShock=false;u.downedShockTurns=0;if(u.status==="downed"&&u.hp>0)u.status="active";}return u.pain;}
+  function updatePainState(u){u.wounds=Array.isArray(u.wounds)?u.wounds:[];const obliterated=Object.values(initializeBodyParts(u)).some(p=>p.obliterated);u.pain=Math.min(100,Math.round(u.wounds.reduce((n,w)=>n+painForWound(w),0)+(obliterated?60:0)));if(u.pain>=100){u.status=u.id==="player"?"dead":"defeated";u.deathCause="pain shock";u.hp=0;u.downedShock=false;u.icon="💀";}else if(u.pain>=80){if(!u.downedShock){u.downedShock=true;u.downedShockTurns=0;u.downedShockAtTurn=Number(u.currentTurn)||0;}if(u.status!=="dead")u.status="downed";}else if(u.downedShock){u.downedShock=false;u.downedShockTurns=0;if(u.status==="downed"&&u.hp>0)u.status="active";}return u.pain;}
   function woundEffects(w){const size=WOUND_SIZES[w.size]??WOUND_SIZES.small,treated=w.bandaged?.5:1,unhealed=1-clamp(Number(w.healedPct)||0,0,1),factor=treated*unhealed;return {healthPct:.1*size*factor,staminaPct:.1*size*factor,speedPct:.12*size*factor,dodgePct:12*size*factor,fleePct:12*size*factor};}
   function woundTotals(u={}){return (u.wounds||[]).reduce((a,w)=>{const e=woundEffects(w);for(const k of Object.keys(a))a[k]+=e[k];return a;},{healthPct:0,staminaPct:0,speedPct:0,dodgePct:0,fleePct:0});}
   function woundKind(source=""){const k=String(source).toLowerCase();if(/light|holy|radiant|smite/.test(k))return "smited";if(/dark|shadow|void|enshroud/.test(k))return "enshrouded";if(/frost|ice|freeze/.test(k))return "frostbite";if(/acid|corros|poison.*corros/.test(k))return "corroded";if(/fire|flame|burn|immolate/.test(k))return "burn";if(/wind|air|water|earth/.test(k)){const choices=/earth/.test(k)?["pierced","torn"]:["slash","torn","pierced"];return choices[Math.floor(Math.random()*choices.length)];}if(/tear|rend|claw|bite/.test(k))return "torn";if(/pierc|arrow|bow|bolt|spear|dagger|knife|stab|small blade|ranged/.test(k))return "pierced";if(/slash|sword|cleave|blade/.test(k))return "slash";return "bruise";}
@@ -812,7 +812,9 @@
   function resolveHumanDamage(b,target,damage,source="blunt") {
     target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source);
     if(target.hp===0){
-      if(Math.random()<.20){
+      if(target.deathCause==="pain shock"){
+        target.status="defeated";target.icon="💀";b.log.unshift(target.name+" died from pain shock.");
+      }else if(Math.random()<.20){
         target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.icon="✚";addInjury(target,"Critical injury");
         b.log.unshift(target.name+" was critically injured and is downed.");
       }else{
@@ -937,6 +939,7 @@
   }
   function combatMovePlayer(s,direction,options={}) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     if(!["forward","back","up","down","left","right"].includes(direction))throw new Error("Choose a valid adjacent direction.");
     if(b.movementLocked)throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
@@ -1034,6 +1037,7 @@
   }
   function combatAttack(s,enemyId,style="slash") {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     const attacks={slash:{range:1,damage:12,element:null},cleave:{range:1,damage:17,element:null},dark_blast:{range:2,damage:18,element:"dark"},immolate:{range:2,damage:20,element:"fire"}};
     const attack=attacks[style];if(!attack)throw new Error("Choose a valid attack.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
@@ -1062,6 +1066,7 @@
   }
   function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="downed");
     if(!target)throw new Error("Only a downed enemy can be executed.");
     if(target.manaDowned)throw new Error("This enemy is unconscious from mana exhaustion and cannot be executed while protected by the mana-recovery window.");
@@ -1095,6 +1100,7 @@
   }
   function combatSupport(s,allyId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     if(b.bp<1)throw new Error("Not enough Battle Points.");
     const ally=s.units.find(u=>u.id===allyId&&u.status==="active");if(!ally)throw new Error("Choose a living allied stack.");
     const distance=Math.abs((ally.position?.x??b.playerPosition.x)-b.playerPosition.x)+Math.abs((ally.position?.y??b.playerPosition.y)-b.playerPosition.y);
@@ -1104,6 +1110,7 @@
   }
   function combatSummon(s,key,count=1,position=null) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
     const apCost=def.ap*count,firstSummon=b.summonPaidTurn!==b.turn;
     if(firstSummon&&!b.infiniteBP&&b.bp<4)throw new Error("The first summon each combat turn requires 4 BP.");
