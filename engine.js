@@ -187,8 +187,8 @@
     if(s.units.some(v=>v.id!==unitId&&v.status==="active"&&v.floorId===u.floorId&&v.position?.x===x&&v.position?.y===y))throw new Error("Choose an empty tile with no allied units.");
     if(s.combat?.active&&s.combat.enemies.some(v=>v.status==="active"&&v.position.x===x&&v.position.y===y))throw new Error("Humans occupy that tile; choose another adjacent tile.");
     if(s.combat?.active&&s.combat.playerPosition.x===x&&s.combat.playerPosition.y===y)throw new Error("The Demon Lord occupies that tile.");
-    const detached=splitUnitStack(s,unitId,splitCount);detached.position={x,y};detached.guardPosition={x,y};detached.turnAP=0;
-    addEvent(s,"unit",splitCount+" "+detached.name+" detached to tile ("+(x+1)+", "+(y+1)+").");return clone(detached);
+    const detached=splitUnitStack(s,unitId,splitCount),created=s.units.find(v=>v.id===detached.id);created.position={x,y};created.guardPosition={x,y};created.turnAP=0;
+    addEvent(s,"unit",splitCount+" "+created.name+" detached to tile ("+(x+1)+", "+(y+1)+").");return clone(created);
   }
   function combineUnitStacks(s,firstId,secondId) {
     if(firstId===secondId)throw new Error("Choose two different stacks.");
