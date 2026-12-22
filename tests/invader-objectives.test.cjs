@@ -387,6 +387,10 @@ test("weapon ranks multiply ratings and armor slots protect their assigned body 
   assert.equal(E.weaponEffectiveRating(b), 1000);
   assert.equal(E.weaponEffectiveRating(a), 1250);
   assert.equal(E.weaponDamageMultiplier({ equipment: { weapon: b } }, "melee"), 10);
+  const staff = E.createStaff("Sagewood Staff", "A", 200);
+  assert.equal(E.weaponEffectiveRating(staff), 500);
+  assert.equal(E.weaponDamageMultiplier({ equipment: { staff } }, "magic"), 5);
+  assert.equal(E.weaponDamageMultiplier({}, "magic"), 1);
   assert.equal(E.armorSlotForPart("head"), "helmet");
   assert.equal(E.armorSlotForPart("neck"), "helmet");
   assert.equal(E.armorSlotForPart("torso"), "cuirass");
