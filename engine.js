@@ -479,7 +479,7 @@
     const unitRank=RANK_INDEX[String(unit.rank??unit.overallRank??"F").toUpperCase()]??0;if(key>0&&unitRank<RANK_INDEX.D)throw new Error("Stealth skills and spells require D rank or higher.");if(key===5&&unitRank<RANK_INDEX.A)throw new Error("Invisible requires A rank or higher.");
     if(key===0){
       if(unit.stealthActive&&!unit.ambushDetected){unit.stealthExitPenalty=true;if(unitId==="demon-lord")b.bp=Math.floor((b.bp||0)/2);}
-      unit.stealthActive=false;unit.stealthSource=null;unit.stealthTier=0;unit.stealthEffectiveTier=0;unit.cannotAttackUntilStanceEnds=false;unit.stealthWasActive=false;return clone(unit);
+      unit.stealthActive=false;unit.stealthSource=null;unit.stealthEffectiveTier=0;unit.cannotAttackUntilStanceEnds=false;unit.stealthWasActive=false;return clone(unit);
     }
     unit.stealthTier=key;unit.stealthActive=true;unit.stealthSource="skill";unit.stealthEffectiveTier=key;unit.stealthWasActive=true;unit.ambushDetected=false;
     if(s.player)s.player.position={...b.playerPosition};const observers=[...(b.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==unit.id&&v.position);
