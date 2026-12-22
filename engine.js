@@ -784,7 +784,7 @@
       b.log.unshift(enemy.name+" shoved "+blocker.name+" out of the escape route · 2 AP, then moved past · 1 AP.");
       return 1;
     };
-    for(const enemy of enemyOrder.filter(e=>e.status==="active"&&e.retreating)){
+    for(const enemy of enemyOrder.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
       enemy.turnAP=3;
       let guard=0;
       while(enemy.turnAP>0&&guard++<3){
@@ -807,10 +807,12 @@
     if(party.retreatReason&&activeParty.every(e=>e.status==="escaped"||e.status==="defeated"||e.status==="captured")){
       b.active=false;b.retreat=true;b.log.unshift("The human party completed its retreat from the dungeon.");
     }
-    if(!allSeeObjective){
+    if(party.retreatReason){
+      // Party-wide retreat movement was handled above; no combat or exploration actions follow.
+    }else if(!allSeeObjective){
       // The whole party takes one shared movement step during exploration.
     }else for(const enemy of enemyOrder){
-      if(enemy.status!=="active"||!b.active)continue;
+      if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
       enemy.turnAP=3-(reviveAPSpent.get(enemy.id)||0);
       const attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
       const reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
