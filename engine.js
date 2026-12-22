@@ -559,7 +559,7 @@
     const enemies=[];
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
-      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:entrance.x,y:entrance.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,stamina:100,maxStamina:100,mana:100,maxMana:100,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:entrance.x,y:entrance.y}});
     }
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; only a final partial stack may have fewer than 4.
