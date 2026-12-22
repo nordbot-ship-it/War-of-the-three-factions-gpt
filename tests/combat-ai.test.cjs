@@ -30,13 +30,13 @@ test("trace generated healer/support movement across combat turns", () => {
   console.log("INITIAL", JSON.stringify({ mode: s.combat.partyState.mode, members: members() }));
   let home = {};
   for (let i = 0; i < 8 && s.combat.active; i++) {
+    E.nextBattleTurn(s);
+    if (i === 0) home = JSON.parse(JSON.stringify(s.combat.partyState.combatFormation || {}));
     if (i === 2) {
       // Simulate the encountered monster leaving the party's sight.
       s.units[0].status = "defeated";
       s.units[0].hp = 0;
-      home = JSON.parse(JSON.stringify(s.combat.partyState.combatFormation || {}));
     }
-    E.nextBattleTurn(s);
     console.log("TURN", s.combat.turn, JSON.stringify({
       mode: s.combat.partyState.mode,
       target: s.combat.partyState.target,
@@ -45,4 +45,11 @@ test("trace generated healer/support movement across combat turns", () => {
     }));
   }
   assert.equal(s.combat.enemies.length, 12);
+  assert.equal(s.combat.partyState.mode, "explore", "party should resume exploration after target disappears");
+  for (const member of s.combat.enemies.filter(e => e.status === "active")) {
+    const original = home[member.id]?.position;
+    assert.ok(original, "every active member should have a combat-entry position");
+    assert.deepEqual({ x: member.position.x, y: member.position.y }, original, member.name + " should rejoin its original stack");
+  }
+  assert.ok(!s.combat.log.some(line => line.includes("Test Slime dealt 1 damage")), "zero-damage slime must not damage the party");
 });
