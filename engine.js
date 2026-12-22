@@ -507,6 +507,9 @@
       return true;
     };
     const enemyOrder=[...livingEnemies()];
+    const enemyCanSeeObjective=e=>sightTiles(e).some(p=>
+      (core.status==="active"&&core.hp>0&&p.x===core.position.x&&p.y===core.position.y)||
+      (p.x===b.playerPosition.x&&p.y===b.playerPosition.y));
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
     const party=b.partyState;
