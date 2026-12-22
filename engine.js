@@ -513,6 +513,10 @@
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
     const party=b.partyState;
+    if(!party.formation){
+      const origin={...(enemyOrder[0]?.position||party.entrance)};
+      party.formation={origin,slots:Object.fromEntries(enemyOrder.map(e=>[e.id,{x:e.position.x-origin.x,y:e.position.y-origin.y}]))};
+    }
     party.visited=Array.isArray(party.visited)?party.visited:[];
     const visitKey=p=>p.x+","+p.y;
     for(const e of enemyOrder){const k=visitKey(e.position);if(!party.visited.includes(k))party.visited.push(k);}
@@ -530,7 +534,21 @@
       candidates.sort((a,z)=>Math.max(Math.abs(a.x-partyCenter.x),Math.abs(a.y-partyCenter.y))-Math.max(Math.abs(z.x-partyCenter.x),Math.abs(z.y-partyCenter.y)));
       return candidates[0]||{...party.entrance};
     };
-    if(!allSeeObjective){
+    if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
+    if(!allSeeObjective&&party.mode==="regroup"){
+      let regrouped=true;
+      for(const e of enemyOrder){
+        const slot=party.formation.slots[e.id];
+        if(!slot)continue;
+        const goal={x:party.formation.origin.x+slot.x,y:party.formation.origin.y+slot.y};
+        if(e.position.x===goal.x&&e.position.y===goal.y)continue;
+        regrouped=false;
+        const step=routeStep(e,goal);
+        if(step)e.position=step;
+      }
+      if(regrouped){party.mode="explore";party.target=null;b.log.unshift("The human party regrouped into formation.");}
+      else b.log.unshift("The human party is regrouping.");
+    }else if(!allSeeObjective){
       party.mode="explore";
       if(!party.target||party.visited.includes(visitKey(party.target))||party.stuckTurns>=3){party.target=chooseExploreTarget();party.stuckTurns=0;}
       if(allSeen)party.target={...party.entrance};
