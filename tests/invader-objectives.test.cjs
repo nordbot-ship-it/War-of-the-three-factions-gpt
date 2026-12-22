@@ -45,6 +45,11 @@ test("stealth tiers use fixed detection ranks while Invisible scales with the us
   assert.equal(E.stealthCanDetect({ statRanks: { Mana: "C", Body: "F" } }, { ...target, stealthTier: 2 }), true);
   assert.equal(E.stealthCanDetect({ statRanks: { Mana: "B", Body: "F" } }, { ...target, stealthTier: 3 }), true);
   assert.equal(E.stealthCanDetect({ statRanks: { Mana: "A", Body: "F" } }, { ...target, stealthTier: 4 }), true);
+  target.stealthActive = true;
+  target.stealthSource = "recon";
+  target.orders = "recon";
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "B", Body: "F" } }, target), true);
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "C", Body: "F" } }, target), false);
 });
 
 test("Ambush and Recon stances add one and two stealth tiers, including for low-rank units", () => {
