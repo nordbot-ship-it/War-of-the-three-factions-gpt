@@ -303,6 +303,12 @@
     const allowed=["wait","guard","chase","ambush","spy"];if(!allowed.includes(order))throw new Error("Invalid unit order.");
     const u=s.units.find(x=>x.id===id);if(!u)throw new Error("Unit stack not found.");u.orders=order;return clone(u);
   }
+  function setUnitFormation(s,id,formation) {
+    const allowed=["frontline","midline","backline","flanker","backstab"];
+    if(!allowed.includes(formation))throw new Error("Invalid stack formation.");
+    const u=s.units.find(x=>x.id===id&&x.status==="active");if(!u)throw new Error("Active unit stack not found.");
+    u.formation=formation;return clone(u);
+  }
   const CARDINALS=Object.freeze({N:{x:0,y:-1,arrow:"↑"},E:{x:1,y:0,arrow:"→"},S:{x:0,y:1,arrow:"↓"},W:{x:-1,y:0,arrow:"←"}});
   function cardinalFacing(from,to) {
     const dx=(to?.x||0)-(from?.x||0),dy=(to?.y||0)-(from?.y||0);
@@ -310,6 +316,7 @@
   }
   function formationKind(unit) {
     const b=unit?.behaviors||[];
+    if(["frontline","midline","backline","flanker","backstab"].includes(unit?.formation))return unit.formation;
     if(b.includes("backstab"))return "backstab";
     if(b.includes("flanker"))return "flanker";
     if(b.includes("frontline")||b.includes("head_on")||unit?.role==="tank"||unit?.role==="melee")return "frontline";
@@ -634,9 +641,19 @@
             break;
           }
         }
+        const allyFormation=formationKind(ally);
+        if(allyFormation==="flanker"||allyFormation==="backstab"){
+          const face=CARDINALS[target.facing]||CARDINALS.S;
+          const desired=allyFormation==="backstab"?{x:target.position.x-face.x,y:target.position.y-face.y}:{x:target.position.x-face.y,y:target.position.y+face.x};
+          if(here.x!==desired.x||here.y!==desired.y){
+            const next=stepToward(here,desired,ally);
+            if(next){ally.position=next;ally.facing=cardinalFacing(next,target.position);ally.turnAP--;b.log.unshift(ally.name+" moved to the "+allyFormation+" position behind "+target.name+".");continue;}
+            break;
+          }
+        }
         if(order==="guard"){
           const anchor=ally.guardPosition,leash=p=>distance(p,anchor)<=2,enemyThreat=hostileReach(target);
-          if((ally.role==="ranged"||ally.role==="mage")&&d<=enemyThreat){
+          if(allyFormation==="backline"&&d<=Math.max(enemyThreat,1)){
             const safer=adjacent(here).filter(p=>canOccupy(p,ally)&&leash(p)&&distance(p,target.position)<=reach&&distance(p,target.position)>enemyThreat).sort((a,c)=>distance(c,target.position)-distance(a,target.position))[0];
             if(safer){ally.position=safer;ally.turnAP--;b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
           }
@@ -1092,7 +1109,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
     placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
-    createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,
+    createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
