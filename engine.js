@@ -367,7 +367,8 @@
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="downed");
     if(!target)throw new Error("Only a downed enemy can be executed.");
-    if(!["ranged2","ranged3"].includes(style))throw new Error("Execution requires a ranged attack selection.");
+    const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
+    if(!["ranged2","ranged3"].includes(style)&&!(style==="melee"&&distance<=1))throw new Error("Execution requires a ranged attack or an adjacent melee position.");
     spendAP(s,3);
     target.status="defeated";target.hp=0;target.icon="💀";target.executed=true;
     s.player.kills.players++;
