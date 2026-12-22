@@ -1774,6 +1774,7 @@
         if(type==="mob")return allAllies().some(u=>u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId)&&canReach(u.position));
         return false;
       }
+      if(objective==="exploration"){if(seesCore&&e.id===party.coreSaboteurId)return true;if(seesDemon)return true;return allAllies().some(u=>u.position&&canReach(u.position));}
       if(seesCore)return true;
       if(seesDemon)return true;
       return allAllies().some(u=>u.position&&canReach(u.position));
@@ -1783,6 +1784,7 @@
     const allSeeObjective=enemyOrder.some(enemyCanEngage);
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
+      if(allSeen&&objective==="exploration")return {...party.entrance};
       const roomAt=p=>rooms.find(r=>r.x===p.x&&r.y===p.y);
       const unvisited=walkableTiles.filter(p=>!party.visited.includes(visitKey(p)));
       const candidates=unvisited.length?unvisited:walkableTiles;
@@ -1825,7 +1827,7 @@
       candidates.sort((a,z)=>score(a)-score(z));
       return candidates[0]||{...party.entrance};
     };
-    const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
+    const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
     if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
     if(!allSeeObjective&&party.mode==="regroup"){
       let regrouped=true;
@@ -2002,7 +2004,7 @@
           if(b.turn-(memory.seenTurn||0)>1)delete enemy.objectMemory[id];
         }
         const remembered=Object.entries(enemy.objectMemory).filter(([id,m])=>b.turn-m.seenTurn===1).map(([id,m])=>({...m,id}));
-        const objectiveMover=objective==="dungeon_snipe"||objective==="grinding"||objective==="vengeance"||(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))||(objective==="questing"&&party.quest);
+        const objectiveMover=objective==="dungeon_snipe"||objective==="grinding"||objective==="vengeance"||(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))||(objective==="questing"&&party.quest)||(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow);
         if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!sharedVisibleAllies.length&&!remembered.length&&!objectiveMover){
           // Ordinary members without a sighting return to formation; objective teams keep navigating toward their strategic target.
           break;
@@ -2059,6 +2061,7 @@
         if(objective==="questing"&&party.quest){const q=party.quest,type=q.targetType||"core";if(type==="core")goal=core.position;else if(type==="demon_lord")goal=b.playerPosition;else if(type==="mob"){const mob=(s.units||[]).find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId));if(mob)goal=mob.position;}else if(type==="room"){const room=rooms.find(r=>r.id===q.targetId||r.template===q.targetId||r.name===q.targetId);if(room)goal={x:room.x,y:room.y};}else if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0]||rooms.find(r=>r.template==="staircase");if(stair)goal=stair.position||{x:stair.x,y:stair.y};}}
         let visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
         if(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")visibleAllies=[];
+        if(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow){visibleAllies=[];goal=party.explorationTarget||chooseExploreTarget();}
         if(objective==="looting"&&party.lootTeamIds?.includes(enemy.id)){visibleAllies=[];const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));if(chests.length){const chest=chests.sort((a,z)=>distance(enemy.position,a)-distance(enemy.position,z))[0];goal={x:chest.x,y:chest.y};}}
         if(!seesCoreNow&&!seesDemonNow&&!visibleAllies.length&&remembered.length){
           const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
@@ -2143,7 +2146,7 @@
           for(const p of fallbacks){if(p.x<0||p.y<0||p.x>=width||p.y>=height)continue;const candidate=routeStep(enemy,p);if(candidate){step=candidate;break;}}
         }
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
-        shovePastDungeonDefender(enemy,step);if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;recordPartyRoomDiscovery(enemy);
+        shovePastDungeonDefender(enemy,step);if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;recordPartyRoomDiscovery(enemy);if(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow){const key=visitKey(enemy.position);if(!party.visited.includes(key))party.visited.push(key);if(party.explorationTarget&&enemy.position.x===party.explorationTarget.x&&enemy.position.y===party.explorationTarget.y)party.explorationTarget=chooseExploreTarget();}
         const movementLabel=formation==="backstab"?"backstab/flank":formation==="flanker"?"flanking":formation==="backline"?"ranged firing":formation==="midline"?"supporting":"engagement";
         b.log.unshift(enemy.name+" moved to a "+movementLabel+" position around the allied stack · 1 AP.");
       }
