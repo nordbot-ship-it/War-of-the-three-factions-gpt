@@ -605,7 +605,34 @@
     const hostileReach=e=>e.role==="mage"?3:e.role==="ranged"?2:1;
     const adjacent=p=>[{x:p.x,y:p.y-1},{x:p.x+1,y:p.y},{x:p.x,y:p.y+1},{x:p.x-1,y:p.y}];
     const canOccupy=(p,u)=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!humanAt(p.x,p.y)&&alliedAt(p.x,p.y,u)+u.count<=4;
-    const stepToward=(from,to,u,extra=()=>true)=>adjacent(from).filter(p=>canOccupy(p,u)&&extra(p)&&distance(p,to)<distance(from,to)).sort((a,c)=>distance(a,to)-distance(c,to))[0]||null;
+    const stepToward=(from,to,u,extra=()=>true)=>{
+      const dirs=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+      const key=(x,y)=>x+","+y,queue=[{x:from.x,y:from.y}],first=new Map(),seen=new Set([key(from.x,from.y)]);
+      while(queue.length){
+        const p=queue.shift();
+        if(p.x===to.x&&p.y===to.y)return first.get(key(p.x,p.y))||null;
+        for(const [dx,dy] of dirs){
+          const x=p.x+dx,y=p.y+dy,k=key(x,y);
+          if(seen.has(k)||x<0||y<0||x>=width||y>=height||humanAt(x,y)||!extra({x,y})||alliedAt(x,y,u)+u.count>4)continue;
+          seen.add(k);first.set(k,first.get(key(p.x,p.y))||{x,y});queue.push({x,y});
+        }
+      }
+      return null;
+    };
+    const approachSlot=(unit,target,preferred=[])=>{
+      const around=[{x:target.position.x,y:target.position.y-1},{x:target.position.x+1,y:target.position.y},{x:target.position.x,y:target.position.y+1},{x:target.position.x-1,y:target.position.y},
+        {x:target.position.x-1,y:target.position.y-1},{x:target.position.x+1,y:target.position.y-1},{x:target.position.x+1,y:target.position.y+1},{x:target.position.x-1,y:target.position.y+1}];
+      const candidates=around.filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!humanAt(p.x,p.y)&&alliedAt(p.x,p.y,unit)+unit.count<=4);
+      candidates.sort((a,c)=>{
+        const pref=p=>preferred.findIndex(q=>q.x===p.x&&q.y===p.y);
+        const pa=pref(a),pc=pref(c);
+        if(pa!==pc)return (pa<0?99:pa)-(pc<0?99:pc);
+        const occupancy=p=>alliedAt(p.x,p.y,unit);
+        return occupancy(a)-occupancy(c)||distance(unit.position,a)-distance(unit.position,c);
+      });
+      for(const goal of candidates){if(distance(unit.position,goal)===0)return null;const step=stepToward(unit.position,goal,unit);if(step)return step;}
+      return null;
+    };
     const hitEnemy=(ally,target)=>{
       const base=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
       const formation=formationDamage(ally,target,ally.position,{protectors:livingEnemies()});
@@ -652,13 +679,11 @@
         }
         const allyFormation=formationKind(ally);
         if(allyFormation==="flanker"||allyFormation==="backstab"){
-          const face=CARDINALS[target.facing]||CARDINALS.S;
-          const desired=allyFormation==="backstab"?{x:target.position.x-face.x,y:target.position.y-face.y}:{x:target.position.x-face.y,y:target.position.y+face.x};
-          if(here.x!==desired.x||here.y!==desired.y){
-            const next=stepToward(here,desired,ally);
-            if(next){ally.position=next;ally.facing=cardinalFacing(next,target.position);ally.turnAP--;b.log.unshift(ally.name+" moved to the "+allyFormation+" position behind "+target.name+".");continue;}
-            break;
-          }
+          const face=CARDINALS[target.facing]||CARDINALS.S,flanks=[{x:target.position.x-face.y,y:target.position.y+face.x},{x:target.position.x+face.y,y:target.position.y-face.x}];
+          const behind={x:target.position.x-face.x,y:target.position.y-face.y};
+          const preferred=allyFormation==="backstab"?[behind,...flanks]:flanks;
+          const next=approachSlot(ally,target,preferred);
+          if(next){ally.position=next;ally.facing=cardinalFacing(next,target.position);ally.turnAP--;b.log.unshift(ally.name+" maneuvered to surround "+target.name+" from the "+allyFormation+" position.");continue;}
         }
         if(order==="guard"){
           const anchor=ally.guardPosition,leash=p=>distance(p,anchor)<=2,enemyThreat=hostileReach(target);
@@ -667,8 +692,8 @@
             if(safer){ally.position=safer;ally.turnAP--;b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
           }
           if(d>reach){
-            const next=stepToward(here,target.position,ally,leash);
-            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} advanced within its guard area toward ${target.name}.`);continue;}
+            const next=stepToward(here,target.position,ally,leash)||approachSlot(ally,target);
+            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} advanced toward ${target.name} to join the engagement.`);continue;}
           }
         }
         if(order==="chase"&&d>reach){
@@ -857,7 +882,7 @@
     }
     const partyLeader=enemyOrder[0];
     const partyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/Math.max(1,enemyOrder.length),y:p.y+e.position.y/Math.max(1,enemyOrder.length)}),{x:0,y:0});
-    const allSeeObjective=enemyOrder.some(enemyCanSeeObjective);
+    const allSeeObjective=enemyOrder.some(e=>enemyCanSeeObjective(e)||(sightTiles(e).some(p=>allAllies().some(u=>u.position?.x===p.x&&u.position?.y===p.y))));
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
       if(allSeen)return {...party.entrance};
@@ -1038,9 +1063,9 @@
         enemy.sightTiles=sightTiles(enemy);
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
         const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
-        if(!seesCoreNow&&!seesDemonNow){
-          // A member that loses sight holds position; only party exploration
-          // chooses movement destinations.
+        const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y));
+        if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length){
+          // No hostile target is visible: remain with the party's exploration formation.
           break;
         }
         if(enemy.retreating)break;
@@ -1078,17 +1103,28 @@
           continue;
         }
         let goal=b.playerPosition;
-        if(formation==="backline"||formation==="midline"||priority==="support"){
-          const dx=enemy.position.x-b.playerPosition.x,dy=enemy.position.y-b.playerPosition.y;
-          const sign=v=>Math.sign(v);
-          const desired={x:clamp(b.playerPosition.x+sign(dx)*(formation==="backline"?3:2),0,width-1),y:clamp(b.playerPosition.y+sign(dy)*(formation==="backline"?3:2),0,height-1)};
-          if(distance(enemy.position,desired)>0)goal=desired;
+        const visibleAllies=visibleAlliesNow;
+        if(visibleAllies.length){
+          visibleAllies.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position));
+          const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
+          if(formation==="backline"||priority==="support"){
+            const frontliners=enemyOrder.filter(v=>v.id!==enemy.id&&v.status==="active"&&formationKind(v)==="frontline");
+            const screen=frontliners.sort((a,c)=>distance(a.position,targetAlly.position)-distance(c.position,targetAlly.position))[0];
+            if(screen){
+              const dx=Math.sign(screen.position.x-targetAlly.position.x),dy=Math.sign(screen.position.y-targetAlly.position.y);
+              goal={x:clamp(screen.position.x+dx,0,width-1),y:clamp(screen.position.y+dy,0,height-1)};
+            }else goal={...enemy.position};
+          }else if(formation==="midline"){
+            const dx=Math.sign(enemy.position.x-targetAlly.position.x),dy=Math.sign(enemy.position.y-targetAlly.position.y);
+            goal={x:clamp(targetAlly.position.x+dx*2,0,width-1),y:clamp(targetAlly.position.y+dy*2,0,height-1)};
+          }else if(formation==="flanker"||formation==="backstab"){
+            const flankA={x:targetAlly.position.x-face.y,y:targetAlly.position.y+face.x};
+            const flankB={x:targetAlly.position.x+face.y,y:targetAlly.position.y-face.x};
+            const behind={x:targetAlly.position.x-face.x,y:targetAlly.position.y-face.y};
+            const choices=formation==="backstab"?[behind,flankA,flankB]:[flankA,flankB];
+            goal=choices.find(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&!livingEnemies().some(v=>v.id!==enemy.id&&v.position.x===p.x&&v.position.y===p.y))||{...targetAlly.position};
+          }else goal={...targetAlly.position};
         }
-        if(formation==="flanker"||formation==="backstab"){
-          const dx=enemy.position.x-b.playerPosition.x,dy=enemy.position.y-b.playerPosition.y;
-          goal={x:clamp(b.playerPosition.x-sign(dx||1)*2,0,width-1),y:clamp(b.playerPosition.y-sign(dy||1)*2,0,height-1)};
-        }
-        const visibleAllies=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y));
         if(visibleAllies.length){
           visibleAllies.sort((a,c)=>{
             if(enemy.personality==="smart"){
@@ -1112,10 +1148,17 @@
             continue;
           }
         }
-        const step=routeStep(enemy,goal);
+        let step=routeStep(enemy,goal);
+        if((!step||step.x===enemy.position.x&&step.y===enemy.position.y)&&visibleAllies.length&&(formation==="backstab"||formation==="flanker")){
+          const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
+          const flankA={x:targetAlly.position.x-face.y,y:targetAlly.position.y+face.x},flankB={x:targetAlly.position.x+face.y,y:targetAlly.position.y-face.x};
+          const behind={x:targetAlly.position.x-face.x,y:targetAlly.position.y-face.y};
+          const fallbacks=formation==="backstab"?[flankA,flankB]:[flankB,flankA];
+          for(const p of fallbacks){if(p.x<0||p.y<0||p.x>=width||p.y>=height)continue;const candidate=routeStep(enemy,p);if(candidate){step=candidate;break;}}
+        }
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
         enemy.position=step;enemy.turnAP--;
-        b.log.unshift(enemy.name+" moved "+(formation==="flanker"||formation==="backstab"?"around the flank toward":"toward")+" the Demon Lord · 1 AP.");
+        b.log.unshift(enemy.name+" moved to a "+(formation==="backstab"?"backstab/flank":"flanking")+" position around the allied stack · 1 AP.");
       }
     }
 
