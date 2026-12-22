@@ -515,10 +515,10 @@
         enemy.sightTiles=sightTiles(enemy);
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
-        if(seesCore&&coreDistance<=1){
+        if(seesCore&&coreDistance<=reach){
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
-          b.log.unshift(enemy.name+" struck the visible Dungeon Core.");
+          b.log.unshift(enemy.name+" struck the visible Dungeon Core · "+attackCost+" AP.");
           if(core.hp<=0&&loseAllCores())break;
           continue;
         }
@@ -529,7 +529,7 @@
           enemy.turnAP-=attackCost;
           const damage=Math.max(1,enemy.damage||1);
           player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);
-          b.log.unshift(enemy.name+" attacked the Demon Lord for "+damage+" damage. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
+          b.log.unshift(enemy.name+" attacked the Demon Lord for "+damage+" damage · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
           if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
         }
