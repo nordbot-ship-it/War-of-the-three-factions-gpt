@@ -34,22 +34,24 @@ function scenario(objective = "dungeon_clear", quest = null) {
 
 test("stealth tiers use fixed detection ranks while Invisible scales with the user's rank", () => {
   const target = { id: "hidden", rank: "A", stealthTier: 5, stealthActive: true, stealthSource: "skill" };
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "A", Body: "F" } }, target), true);
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "B", Body: "B" } }, target), false);
+  assert.equal(E.stealthCanDetect({ rank: "F", statRanks: { Mana: "S", Body: "S" } }, target), false,
+    "overall ranks below D cannot use passive detection even with high stat ranks");
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "A", Body: "F" } }, target), true);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "B", Body: "B" } }, target), false);
   target.rank = "S";
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "A", Body: "A" } }, target), false);
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "S", Body: "F" } }, target), true);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "A", Body: "A" } }, target), false);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "S", Body: "F" } }, target), true);
   target.stealthTier = 1;
   target.rank = "S";
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "D", Body: "F" } }, target), true);
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "C", Body: "F" } }, { ...target, stealthTier: 2 }), true);
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "B", Body: "F" } }, { ...target, stealthTier: 3 }), true);
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "A", Body: "F" } }, { ...target, stealthTier: 4 }), true);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "D", Body: "F" } }, target), true);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "C", Body: "F" } }, { ...target, stealthTier: 2 }), true);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "B", Body: "F" } }, { ...target, stealthTier: 3 }), true);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "A", Body: "F" } }, { ...target, stealthTier: 4 }), true);
   target.stealthActive = true;
   target.stealthSource = "recon";
   target.orders = "recon";
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "B", Body: "F" } }, target), true);
-  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "C", Body: "F" } }, target), false);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "B", Body: "F" } }, target), true);
+  assert.equal(E.stealthCanDetect({ rank: "D", statRanks: { Mana: "C", Body: "F" } }, target), false);
 });
 
 test("Ambush and Recon stances add one and two stealth tiers, including for low-rank units", () => {
