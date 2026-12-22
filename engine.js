@@ -941,13 +941,15 @@
     const members=(s.combat?.enemies||[]),active=members.filter(e=>e.status==="active"),remaining=members.filter(e=>["active","downed"].includes(e.status));
     const sum=(list,key)=>list.reduce((n,u)=>n+Math.max(0,Number(u[key])||0),0);
     const items=s.inventory?.items||[],inventoryCount=key=>items.filter(x=>x.key===key&&x.kind==="consumable").reduce((n,x)=>n+Math.max(0,Number(x.count)||0),0);
-    const mana=sum(active,"mana"),maxMana=sum(active,"maxMana"),stamina=sum(active,"stamina"),maxStamina=sum(active,"maxStamina");
-    const personalHealthPotions=sum(active,"healthPotions")+sum(active,"healingPotions")+sum(active,"hpPotions");
+    const resourceMembers=members.filter(e=>["active","downed"].includes(e.status)),mana=sum(resourceMembers,"mana"),maxMana=sum(resourceMembers,"maxMana"),stamina=sum(resourceMembers,"stamina"),maxStamina=sum(resourceMembers,"maxStamina");
+    const personalHealthPotions=sum(remaining,"healthPotions")+sum(remaining,"healingPotions")+sum(remaining,"hpPotions");
     const healthPotions=personalHealthPotions+inventoryCount("health_potion")+inventoryCount("minor_potion")+inventoryCount("healing_potion");
-    const manaPotions=sum(active,"manaPotions")+inventoryCount("mana_potion"),staminaPotions=sum(active,"staminaPotions")+inventoryCount("stamina_potion");
+    const manaPotions=sum(resourceMembers,"manaPotions")+inventoryCount("mana_potion"),staminaPotions=sum(resourceMembers,"staminaPotions")+inventoryCount("stamina_potion");
+    const injuries=remaining.flatMap(e=>(e.wounds||[]).map(w=>({memberId:e.id,memberName:e.name,...clone(w)})));
+    const statusEffects=remaining.flatMap(e=>(e.statusEffects||[]).map(effect=>({memberId:e.id,memberName:e.name,...clone(effect)})));
     return {
       resources:{mana,maxMana,stamina,maxStamina,manaPotions,staminaPotions,healthPotions,totalPotions:manaPotions+staminaPotions+healthPotions},
-      health:{membersRemaining:remaining.length,activeMembers:active.length,totalMembers:members.length,hpRemaining:sum(active,"hp")+remaining.filter(e=>e.status==="downed").reduce((n,e)=>n+Math.max(0,Number(e.downedHp)||0),0),maxHp:sum(members,"maxHp"),healthPotions,hasHealer:active.some(e=>e.role==="healer"||(e.behaviors||[]).includes("healer")),injuries:remaining.reduce((n,e)=>n+(e.wounds||[]).length,0),statusEffects:remaining.reduce((n,e)=>n+(e.statusEffects||[]).length,0),woundedMembers:remaining.filter(e=>(e.wounds||[]).length>0).length,affectedMembers:remaining.filter(e=>(e.statusEffects||[]).length>0).length}
+      health:{membersRemaining:remaining.length,activeMembers:active.length,totalMembers:members.length,hpRemaining:sum(active,"hp")+remaining.filter(e=>e.status==="downed").reduce((n,e)=>n+Math.max(0,Number(e.downedHp)||0),0),maxHp:sum(remaining,"maxHp"),healthPotions,hasHealer:active.some(e=>e.role==="healer"||(e.behaviors||[]).includes("healer")),injuries,statusEffects,injuryCount:injuries.length,statusEffectCount:statusEffects.length,woundedMembers:remaining.filter(e=>(e.wounds||[]).length>0).length,affectedMembers:remaining.filter(e=>(e.statusEffects||[]).length>0).length}
     };
   }
   function setInvaderObjective(s,objective,quest=null){
