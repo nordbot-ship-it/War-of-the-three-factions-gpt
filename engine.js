@@ -809,7 +809,7 @@
     };
     const hitEnemy=(ally,target)=>{
       const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
-      const ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
+      const reach=ownReach(ally),ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
       const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier);
