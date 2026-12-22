@@ -51,6 +51,14 @@
     corridor_vertical:{name:"Vertical Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"vertical"},
     wall:{name:"Wall",dp:0,ap:1,kind:"wall",hostile:false,blocking:true},
     chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false},
+    mud:{name:"Mud Terrain",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"mud"},
+    swamp:{name:"Swamp Terrain",dp:0,ap:6,kind:"terrain",hostile:false,terrain:"swamp"},
+    water:{name:"Shallow Water",dp:0,ap:5,kind:"terrain",hostile:false,terrain:"water"},
+    deep_water:{name:"Deep Water",dp:0,ap:8,kind:"terrain",hostile:false,terrain:"deep_water"},
+    rubble:{name:"Rubble Terrain",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"rubble"},
+    rough_terrain:{name:"Rough Ground",dp:0,ap:3,kind:"terrain",hostile:false,terrain:"rough_terrain"},
+    forest:{name:"Dense Forest",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"forest"},
+    sand:{name:"Sand Terrain",dp:0,ap:3,kind:"terrain",hostile:false,terrain:"sand"},
     guard_room:{name:"Guard Room",dp:2,ap:12,kind:"room",hostile:true},
     trap_room:{name:"Trap Room",dp:3,ap:18,kind:"trap",hostile:true},
     monster_den:{name:"Monster Den",dp:4,ap:20,kind:"room",hostile:true},
@@ -918,8 +926,10 @@
     }
     // The Demon Lord always pays 1 BP to walk one tile. A dash is a
     // normal first tile plus a 2-BP second tile (3 BP total).
-    const bpCost=sprint?3:1;
-    const staminaCost=allEmptySpace?profile.emptyTileStamina*steps:(sprint?profile.sprintStamina:profile.walkStamina);
+    const terrainProfiles=path.map((p,i)=>movementTerrainProfile(s,b,i?path[i-1]:b.playerPosition,p));
+    const terrainMultiplier=Math.max(...terrainProfiles.map(v=>v.stamina));
+    const bpCost=path.reduce((sum,p,i)=>sum+(sprint?(i===0?1:2):1)*movementTerrainProfile(s,b,i?path[i-1]:b.playerPosition,p).bp,0);
+    const staminaCost=(allEmptySpace?profile.emptyTileStamina*steps:(sprint?profile.sprintStamina:profile.walkStamina))*terrainMultiplier;
     if(Number(s.player.stamina??effectiveMaxStamina(s.player))<staminaCost)throw new Error("Not enough stamina to move.");
     if(b.bp<bpCost){
       if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
@@ -1175,7 +1185,7 @@
       unit.position={...path[1]};b.log.unshift(unit.name+" opened combat with a two-tile sprint ("+side+") · "+bpCost+" BP · "+staminaCost+" stamina.");return true;
     };
     if(b.openingSprintPending){
-      const sprintSide=(group,opponents,enabled,side)=>{if(!enabled)return;for(const unit of group){if(unit.status!=="active"||!unit.position)continue;const target=opponents.filter(v=>v.status==="active"&&v.position).sort((a,c)=>distance(unit.position,a.position)-distance(unit.position,c.position))[0];if(target)performOpeningSprint(unit,target,side);}};
+      const sprintSide=(group,opponents,enabled,side)=>{if(!enabled)return;for(const unit of group){if(unit.status!=="active"||!unit.position)continue;const target=opponents.filter(v=>v.status==="active"&&v.position).sort((a,c)=>distance(unit.position,a.position)-distance(unit.position,c.position))[0]||(side==="invading"?{position:b.playerPosition}:null);if(target)performOpeningSprint(unit,target,side);}};
       sprintSide(allies,enemies,b.sprintAllies,"allied");sprintSide(enemies,allies,b.sprintInvaders,"invading");b.openingSprintPending=false;
     }
 
