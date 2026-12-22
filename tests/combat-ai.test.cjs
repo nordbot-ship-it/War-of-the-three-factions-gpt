@@ -93,3 +93,38 @@ test("only the final invading stack may be partial when party limit is not divis
       "every stack, including the partial final stack, needs a frontline");
   }
 });
+
+test("combat attributes scale with body SP, rank, and creature size", () => {
+  const human = { race: "Human", size: 1, rank: "E", bodyStatRank: "E" };
+  const baseline = E.combatAttributes(human);
+  assert.equal(baseline.speed, 10);
+  assert.equal(baseline.evasion, 10);
+  const trained = E.combatAttributes({ ...human, bodySPLevel: 10 });
+  assert.ok(trained.speed > baseline.speed);
+  assert.ok(trained.evasion > baseline.evasion);
+  const smaller = E.combatAttributes({ race: "Rat", size: 0.2, rank: "E", bodyStatRank: "E" });
+  assert.ok(smaller.evasion > E.combatAttributes({ race: "Rat", size: 1, rank: "E", bodyStatRank: "E" }).evasion);
+  const higherRank = E.combatAttributes({ ...human, bodyStatRank: "D", rank: "D" });
+  assert.ok(higherRank.speed > baseline.speed);
+  assert.ok(higherRank.evasion > baseline.evasion);
+});
+
+test("combat hit chance uses the requested default attack categories", () => {
+  const attacker = { hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, mana: 100, maxMana: 100, level: 1, rank: "E", bodyStatRank: "E" };
+  const target = { hp: 100, maxHp: 100, size: 1, rank: "E", bodyStatRank: "E" };
+  assert.equal(E.combatHitChance(attacker, target, { category: "melee" }).chance, 100);
+  assert.equal(E.combatHitChance(attacker, target, { category: "ranged" }).chance, 90);
+  assert.equal(E.combatHitChance(attacker, target, { category: "magic" }).chance, 80);
+  assert.equal(E.combatHitChance(attacker, target, { category: "debuff" }).chance, 70);
+  assert.equal(E.combatHitChance(attacker, target, { category: "control" }).chance, 70);
+  assert.equal(E.combatHitChance(attacker, target, { category: "heal" }).chance, 100);
+  assert.equal(E.combatHitChance(attacker, target, { category: "buff" }).chance, 100);
+  const injured = E.combatHitChance({ ...attacker, hp: 25 }, target, { category: "ranged" });
+  assert.ok(injured.chance < 90);
+  const exhausted = E.combatHitChance({ ...attacker, stamina: 0 }, target, { category: "ranged" });
+  assert.ok(exhausted.chance < 90);
+  const obstructed = E.combatHitChance(attacker, target, { category: "ranged", clearShot: false });
+  assert.ok(obstructed.chance < 90);
+  const distant = E.combatHitChance(attacker, target, { category: "ranged", distance: 4, range: 4 });
+  assert.ok(distant.chance < 90);
+});
