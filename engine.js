@@ -1996,8 +1996,9 @@
           if(b.turn-(memory.seenTurn||0)>1)delete enemy.objectMemory[id];
         }
         const remembered=Object.entries(enemy.objectMemory).filter(([id,m])=>b.turn-m.seenTurn===1).map(([id,m])=>({...m,id}));
-        if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!sharedVisibleAllies.length&&!remembered.length){
-          // No current sighting or one-turn memory: return to normal party formation.
+        const objectiveMover=objective==="dungeon_snipe"||objective==="grinding"||objective==="vengeance"||(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))||(objective==="questing"&&party.quest);
+        if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!sharedVisibleAllies.length&&!remembered.length&&!objectiveMover){
+          // Ordinary members without a sighting return to formation; objective teams keep navigating toward their strategic target.
           break;
         }
         if(enemy.retreating)break;
@@ -2048,6 +2049,8 @@
           continue;
         }
         let goal=objective==="dungeon_snipe"?core.position:b.playerPosition;
+        if(objective==="grinding"||objective==="vengeance"){const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)goal=mobs.sort((a,z)=>distance(enemy.position,a.position)-distance(enemy.position,z.position))[0].position;}
+        if(objective==="questing"&&party.quest){const q=party.quest,type=q.targetType||"core";if(type==="core")goal=core.position;else if(type==="demon_lord")goal=b.playerPosition;else if(type==="mob"){const mob=(s.units||[]).find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId));if(mob)goal=mob.position;}else if(type==="room"){const room=rooms.find(r=>r.id===q.targetId||r.template===q.targetId||r.name===q.targetId);if(room)goal={x:room.x,y:room.y};}else if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0]||rooms.find(r=>r.template==="staircase");if(stair)goal=stair.position||{x:stair.x,y:stair.y};}}
         let visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
         if(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")visibleAllies=[];
         if(objective==="looting"&&party.lootTeamIds?.includes(enemy.id)){visibleAllies=[];const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));if(chests.length){const chest=chests.sort((a,z)=>distance(enemy.position,a)-distance(enemy.position,z))[0];goal={x:chest.x,y:chest.y};}}
