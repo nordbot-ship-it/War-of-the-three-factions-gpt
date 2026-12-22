@@ -363,6 +363,39 @@
     if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
     return {damage,target:clone(target),active:b.active};
   }
+  function combatExecute(s,enemyId) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    const target=b.enemies.find(e=>e.id===enemyId&&e.status==="downed");
+    if(!target)throw new Error("Only a downed enemy can be executed.");
+    if(!["ranged2","ranged3"].includes(s.ui?.selectedAttackStyle||"")) {
+      // The interface enforces ranged selection; this fallback is for direct engine calls.
+    }
+    spendAP(s,3);
+    target.status="defeated";target.hp=0;target.icon="💀";target.executed=true;
+    s.player.kills.players++;
+    b.log.unshift("You executed "+target.name+" · 3 AP spent.");
+    if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
+    return {target:clone(target),active:b.active};
+  }
+  function combatCapture(s,enemyId) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    const target=b.enemies.find(e=>e.id===enemyId&&["active","downed"].includes(e.status));
+    if(!target)throw new Error("That enemy cannot be captured.");
+    const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
+    if(distance>1)throw new Error("You must be on the same tile or an adjacent tile to capture an enemy.");
+    spendAP(s,8);
+    const success=Math.random()<0.5;
+    if(success){
+      target.status="captured";target.icon="⛓️";target.hp=0;
+      if(!Array.isArray(s.prisoners))s.prisoners=[];
+      s.prisoners.push({id:uid("prisoner"),name:target.name,role:target.role,color:target.color,rank:target.rank,status:"prisoner",capturedAtTurn:s.meta.turn});
+      b.log.unshift("Capture successful: "+target.name+" is now your prisoner · 8 AP spent.");
+    }else{
+      b.log.unshift("Capture failed: "+target.name+" resisted · 8 AP spent.");
+    }
+    if(success&&!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated, captured, or incapacitated. The dungeon is secure.");}
+    return {success,target:clone(target),active:b.active};
+  }
   function combatSupport(s,allyId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(b.bp<1)throw new Error("Not enough Battle Points.");
@@ -691,7 +724,7 @@
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
-    placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
+    placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endTurn,save,load,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG}
   });
