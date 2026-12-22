@@ -486,6 +486,7 @@
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     spendAP(s,2);
+    target.facing=cardinalFacing(target.position,b.playerPosition);
     const formation=formationDamage({role:"melee",behaviors:["frontline"]},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const damage=formation.damage===0?0:Math.max(1,Math.round(attack.damage*formation.damage));
     const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
@@ -578,6 +579,8 @@
     const livingEnemies=()=>b.enemies.filter(e=>e.status==="active"&&e.hp>0);
     const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));
     const allies=livingAllies(),enemies=livingEnemies();
+    for(const ally of allies){const nearest=enemies.slice().sort((a,c)=>distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position))[0];if(nearest)ally.facing=cardinalFacing(ally.position||b.playerPosition,nearest.position);}
+    for(const enemy of enemies){const nearest=allies.slice().sort((a,c)=>distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition))[0];enemy.facing=cardinalFacing(enemy.position,nearest?.position||b.playerPosition);}
 
     // Allied order-driven turn. Each stack receives 3 AP: one AP per tile moved or attack.
     const width=b.mapWidth,height=b.mapHeight;
