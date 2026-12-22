@@ -1167,28 +1167,32 @@
       unit.position={x:next.x,y:next.y};return true;
     };
     for(const unit of [...allies,...enemies])prepareMovementTurn(unit);
-    const performOpeningSprint=(unit,target,side)=>{
-      if(!unit.position||unit.movementLocked)return false;
+    const performOpeningSprint=(unit,target,side,group=[unit])=>{
+      if(!unit.position||group.some(member=>member.movementLocked))return false;
       const p=movementProfile(unit),start={...unit.position},path=[];let cursor={...start};
       for(let step=0;step<2;step++){
         const choices=[{x:cursor.x,y:cursor.y-1},{x:cursor.x+1,y:cursor.y},{x:cursor.x,y:cursor.y+1},{x:cursor.x-1,y:cursor.y}].filter(q=>q.x>=0&&q.y>=0&&q.x<b.mapWidth&&q.y<b.mapHeight);
         choices.sort((a,c)=>distance(a,target.position)-distance(c,target.position));
-        const next=choices.find(q=>{try{movementTileRule(s,b,cursor,q,q.x-cursor.x,q.y-cursor.y);return !path.some(v=>v.x===q.x&&v.y===q.y)&&!b.enemies.some(v=>v!==unit&&v.status==="active"&&v.position?.x===q.x&&v.position?.y===q.y)&&!s.units.some(v=>v!==unit&&v.status==="active"&&v.floorId===b.floorId&&v.position?.x===q.x&&v.position?.y===q.y);}catch{return false;}});
+        const next=choices.find(q=>{try{movementTileRule(s,b,cursor,q,q.x-cursor.x,q.y-cursor.y);return !path.some(v=>v.x===q.x&&v.y===q.y)&&!b.enemies.some(v=>!group.includes(v)&&v.status==="active"&&v.position?.x===q.x&&v.position?.y===q.y)&&!s.units.some(v=>!group.includes(v)&&v.status==="active"&&v.floorId===b.floorId&&v.position?.x===q.x&&v.position?.y===q.y);}catch{return false;}});
         if(!next)return false;path.push(next);cursor=next;
       }
       const terrains=path.map((q,i)=>movementTerrainProfile(s,b,i?path[i-1]:start,q));
       const bpCost=p.sprintBP*Math.max(...terrains.map(v=>v.bp));
       const staminaCost=p.sprintStamina*Math.max(...terrains.map(v=>v.stamina));
-      if(Number(unit.turnBP??p.bp)<bpCost||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
-      unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-bpCost)*100)/100);
-      unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
-      unit.position={...path[1]};b.log.unshift(unit.name+" opened combat with a two-tile sprint ("+side+") · "+bpCost+" BP · "+staminaCost+" stamina.");return true;
+      const plans=group.map(member=>{const profile=movementProfile(member);return {member,bpCost:profile.sprintBP*Math.max(...terrains.map(v=>v.bp)),staminaCost:profile.sprintStamina*Math.max(...terrains.map(v=>v.stamina))};});
+      if(plans.some(plan=>Number(plan.member.turnBP??movementProfile(plan.member).bp)<plan.bpCost||Number(plan.member.stamina??effectiveMaxStamina(plan.member))<plan.staminaCost))return false;
+      for(const plan of plans){plan.member.turnBP=Math.max(0,Math.round((Number(plan.member.turnBP??movementProfile(plan.member).bp)-plan.bpCost)*100)/100);plan.member.stamina=Math.max(0,Number(plan.member.stamina??effectiveMaxStamina(plan.member))-plan.staminaCost);plan.member.position={...path[1]};}
+      b.log.unshift((group.length>1?group.length+" "+unit.name+" party members":unit.name)+" opened combat with a two-tile sprint ("+side+") · "+bpCost+" BP each · "+staminaCost+" stamina each.");return true;
     };
     if(b.openingSprintPending){
-      const sprintSide=(group,opponents,enabled,side)=>{if(!enabled)return;for(const unit of group){if(unit.status!=="active"||!unit.position)continue;const target=opponents.filter(v=>v.status==="active"&&v.position).sort((a,c)=>distance(unit.position,a.position)-distance(unit.position,c.position))[0]||(side==="invading"?{position:b.playerPosition}:null);if(target)performOpeningSprint(unit,target,side);}};
+      const sprintSide=(group,opponents,enabled,side)=>{
+        if(!enabled)return;
+        const grouped=new Map();
+        for(const unit of group){if(unit.status!=="active"||!unit.position)continue;const key=unit.position.x+","+unit.position.y;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(unit);}
+        for(const members of grouped.values()){const unit=members[0],target=opponents.filter(v=>v.status==="active"&&v.position).sort((a,c)=>distance(unit.position,a.position)-distance(unit.position,c.position))[0]||(side==="invading"?{position:b.playerPosition}:null);if(target)performOpeningSprint(unit,target,side,members);}
+      };
       sprintSide(allies,enemies,b.sprintAllies,"allied");sprintSide(enemies,allies,b.sprintInvaders,"invading");b.openingSprintPending=false;
     }
-
     for(const ally of allies){if(!CARDINALS[ally.facing]){const nearest=enemies.slice().sort((a,c)=>distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position))[0];if(nearest)ally.facing=cardinalFacing(ally.position||b.playerPosition,nearest.position);}}
     for(const enemy of enemies){if(!CARDINALS[enemy.facing]){const nearest=allies.slice().sort((a,c)=>distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition))[0];enemy.facing=cardinalFacing(enemy.position,nearest?.position||b.playerPosition);}}
 
