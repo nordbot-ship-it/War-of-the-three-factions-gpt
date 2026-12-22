@@ -360,9 +360,9 @@ async function sendBattleDialogue(event){
      if(!payload.goal||payload.proposal.type!==payload.goal)throw new Error('The proposed action does not match the recognized goal.');
      if(typeof E.resolveDialogueProposal!=='function')throw new Error('The game engine validation service is unavailable.');
      const result=E.resolveDialogueProposal(state,payload.proposal,dialogueContext.utterance.heardBy);
-     b.pendingDmProposals=(b.pendingDmProposals||[]).concat([{id:'proposal-'+Date.now(),...payload.proposal,goal:payload.goal,sourceText:text,turn:b.turn,status:'validated_and_applied'}]);
-     b.dialogue.push({id:'dialogue-'+Date.now()+'-validation',speaker:'Game Engine',kind:'agent',text:'Command validated and applied: '+payload.goal.replace(/_/g,' ')+'.',status:result.log||'Action applied.'});
-     status.textContent='Goal recognized · command validated and applied.';
+     b.pendingDmProposals=(b.pendingDmProposals||[]).concat([{id:'proposal-'+Date.now(),...payload.proposal,goal:payload.goal,sourceText:text,turn:b.turn,status:result.pending?'validated_pending_resolution':'validated_and_applied'}]);
+     b.dialogue.push({id:'dialogue-'+Date.now()+'-validation',speaker:'Game Engine',kind:'agent',text:result.pending?'Command validated and queued: '+payload.goal.replace(/_/g,' ')+'.':'Command validated and applied: '+payload.goal.replace(/_/g,' ')+'.',status:result.log||(result.pending?'Awaiting its dedicated game system.':'Action applied.')});
+     status.textContent=result.pending?'Goal recognized · accepted and queued for resolution.':'Goal recognized · command validated and applied.';
     }catch(validationError){
      b.pendingDmProposals=(b.pendingDmProposals||[]).concat([{id:'proposal-'+Date.now(),...payload.proposal,goal:payload.goal,sourceText:text,turn:b.turn,status:'rejected',rejection:validationError.message}]);
      b.dialogue.push({id:'dialogue-'+Date.now()+'-rejected',speaker:'Game Engine',kind:'goal-error',text:'Command rejected: '+validationError.message});
