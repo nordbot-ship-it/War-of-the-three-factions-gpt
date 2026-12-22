@@ -53,3 +53,43 @@ test("trace generated healer/support movement across combat turns", () => {
   }
   assert.ok(!s.combat.log.some(line => line.includes("Test Slime dealt 1 damage")), "zero-damage slime must not damage the party");
 });
+
+test("invading party is organized into four-member stacks before combat appears", () => {
+  const s = E.createInitialState({ id: "organization-test", country: "Test", lat: 0, lng: 0 });
+  E.startCombat(s, "Pre-combat organization test");
+  const groups = new Map();
+  for (const member of s.combat.enemies) {
+    const key = member.stackIndex;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(member);
+  }
+  const stacks = [...groups.values()];
+  assert.equal(stacks.length, 3);
+  for (const [index, stack] of stacks.entries()) {
+    assert.equal(stack.length, 4, "stack " + index + " should contain four members");
+    assert.equal(stack.filter(u => u.stackPosition === "frontline").length, 2,
+      "stack " + index + " should fill both frontline positions");
+    assert.equal(stack.filter(u => u.stackPosition === "backline").length, 2,
+      "stack " + index + " should fill both backline positions");
+    assert.ok(stack.some(u => ["tank", "melee"].includes(u.role)),
+      "stack " + index + " must contain at least one actual frontline unit");
+  }
+});
+
+test("only the final invading stack may be partial when party limit is not divisible by four", () => {
+  const s = E.createInitialState({ id: "partial-organization-test", country: "Test", lat: 0, lng: 0 });
+  s.meta.humanPartyLimit = 10;
+  E.startCombat(s, "Partial stack organization test");
+  const groups = new Map();
+  for (const member of s.combat.enemies) {
+    const key = member.stackIndex;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(member);
+  }
+  const sizes = [...groups.values()].map(group => group.length);
+  assert.deepEqual(sizes, [4, 3, 3]);
+  for (const group of groups.values()) {
+    assert.ok(group.some(u => ["tank", "melee"].includes(u.role)),
+      "every stack, including the partial final stack, needs a frontline");
+  }
+});
