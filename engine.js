@@ -338,9 +338,9 @@
   function splitUnitStack(s,unitId,splitCount) {
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
-    const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,available=Number(u.worldBP??movementProfile(u).bp);
+    const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,inCombat=!!(s.combat?.active&&u.floorId===s.combat.floorId),available=Number(inCombat?(u.turnBP??u.worldBP??movementProfile(u).bp):(u.worldBP??movementProfile(u).bp));
     if(available<1)throw new Error(u.name+" needs at least 1 BP to split a stack.");
-    u.worldBP=Math.max(0,Math.round((available-1)*100)/100);
+    if(inCombat)u.turnBP=Math.max(0,Math.round((available-1)*100)/100);else u.worldBP=Math.max(0,Math.round((available-1)*100)/100);
     const share=Math.min(u.hp,Math.round(u.hp*splitCount/u.count)),newStack={...clone(u),id:uid("unit"),count:splitCount,hp:share,maxHp:perUnit*splitCount,unitMaxHp:perUnit,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};
     u.count-=splitCount;u.hp-=share;u.maxHp=perUnit*u.count;s.units.push(newStack);
     addEvent(s,"unit",`${u.name} stack split into groups of ${u.count} and ${newStack.count}.`);return clone(newStack);
@@ -1392,8 +1392,7 @@
       b.log.unshift(unit.name+" used a "+key+" potion and restored "+(unit[key]-before)+" "+key+".");return true;
     };
     const allies=livingAllies(),enemies=livingEnemies();
-    // A defender rogue detaches one member from a larger stack to scout and backstab.
-    for(const stack of [...allies]){const rogue=stack.role==="rogue"||stack.className==="rogue"||stack.formation==="backstab"||(stack.behaviors||[]).includes("backstab");if(!rogue||stack.count<=1||stack.backstabScoutAssigned)continue;const target=enemies.slice().sort((a,c)=>distance(stack.position||b.playerPosition,a.position)-distance(stack.position||b.playerPosition,c.position))[0];if(!target||distance(stack.position||b.playerPosition,target.position)>6)continue;try{const detached=splitUnitStack(s,stack.id,1);const scout=s.units.find(u=>u.id===detached.id);scout.role="rogue";scout.className="rogue";scout.formation="backstab";scout.behaviors=[...new Set([...(scout.behaviors||[]),"backstab","offensive"])];scout.backstabScoutAssigned=true;stack.backstabScoutAssigned=true;allies.push(scout);setUnitOrder(s,scout.id,"ambush");b.log.unshift(scout.name+" split off from "+stack.name+" to stalk "+target.name+" from behind.");}catch(error){b.log.unshift(stack.name+" could not split off its backstabber: "+error.message);}}
+
     const prepareMovementTurn=unit=>{const p=movementProfile(unit),recovering=!!unit.movementLockedNextTurn;unit.turnBP=recovering?Math.floor(p.bp/2):p.bp;unit.turnBPMax=p.bp;unit.movementLocked=recovering;unit.movementLockedNextTurn=false;if(recovering)b.log.unshift(unit.name+" is movement-locked this turn and has half BP after overcommitting last turn.");};
     const spendUnitMovement=(unit,next)=>{
       if(!unit?.position||!next||hasStatus(unit,"rooted")||hasStatus(unit,"frozen")||statusAmount(unit,"petrified")>=66)return false;
@@ -1413,6 +1412,8 @@
       unit.position={x:next.x,y:next.y};return true;
     };
     for(const unit of [...allies,...enemies])prepareMovementTurn(unit);
+    // A defender rogue detaches one member from a larger stack to scout and backstab.
+    for(const stack of [...allies]){const rogue=stack.role==="rogue"||stack.className==="rogue"||stack.formation==="backstab"||(stack.behaviors||[]).includes("backstab");if(!rogue||stack.count<=1||stack.backstabScoutAssigned)continue;const target=enemies.slice().sort((a,c)=>distance(stack.position||b.playerPosition,a.position)-distance(stack.position||b.playerPosition,c.position))[0];if(!target||distance(stack.position||b.playerPosition,target.position)>6)continue;try{const detached=splitUnitStack(s,stack.id,1);const scout=s.units.find(u=>u.id===detached.id);scout.role="rogue";scout.className="rogue";scout.formation="backstab";scout.behaviors=[...new Set([...(scout.behaviors||[]),"backstab","offensive"])];scout.backstabScoutAssigned=true;stack.backstabScoutAssigned=true;allies.push(scout);setUnitOrder(s,scout.id,"ambush");b.log.unshift(scout.name+" split off from "+stack.name+" to stalk "+target.name+" from behind.");}catch(error){b.log.unshift(stack.name+" could not split off its backstabber: "+error.message);}}
     const performOpeningSprint=(unit,target,side,group=[unit])=>{
       if(!unit.position||group.some(member=>member.movementLocked))return false;
       const p=movementProfile(unit),start={...unit.position},path=[];let cursor={...start};
