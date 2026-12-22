@@ -293,6 +293,26 @@
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
+  function resolveHumanDamage(b,target,damage) {
+    target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
+    if(target.hp===0){
+      if(Math.random()<.20){
+        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.icon="✚";
+        b.log.unshift(target.name+" was critically injured and is downed.");
+      }else{
+        target.status="defeated";target.icon="💀";
+        b.log.unshift(target.name+" was defeated.");
+      }
+    }else{
+      const chance=target.hp/Math.max(1,target.maxHp)<=.33?.10:.03;
+      if(Math.random()<chance){
+        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.downedHp=target.hp;target.hp=0;target.icon="✚";
+        b.log.unshift(target.name+" was knocked down by the hit.");
+      }
+    }
+    return target.status;
+  }
+
   function startCombat(s, encounter="Dungeon Defense") {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9};
@@ -301,9 +321,14 @@
     const humanTiles=[];
     for(let x=entrance.x+1;x<f.width&&humanTiles.length<3;x++){if(x===core.x&&entrance.y===core.y)continue;humanTiles.push({x,y:entrance.y});}
     while(humanTiles.length<3){const p=walkable.find(p=>!(p.x===entrance.x&&p.y===entrance.y)&&!(p.x===core.x&&p.y===core.y)&&!humanTiles.some(q=>q.x===p.x&&q.y===p.y));if(!p)break;humanTiles.push(p);}
-    const roles=["melee","tank","ranged","mage"],names={melee:"Human Swordsman",tank:"Human Guard",ranged:"Human Archer",mage:"Human Mage"};
+    const roles=["tank","melee","ranged","mage","healer","support"],names={tank:"Human Tank",melee:"Human Melee Fighter",ranged:"Human Ranged Fighter",mage:"Human Mage",healer:"Human Healer",support:"Human Support"};
+    const colors=["red","blue","green","yellow","white","black","purple","pink"];
+    const hpByRole={tank:24,melee:18,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,ranged:4,mage:5,healer:2,support:3};
     const enemies=[];
-    humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){const role=roles[n],hp=role==="tank"?24:role==="mage"?13:18;enemies.push({id:uid("human"),name:names[role],role,hp,maxHp:hp,damage:role==="mage"?5:3,rank:"F",status:"active",position:{x:p.x,y:p.y},icon:role==="tank"?"🛡️":role==="melee"?"⚔️":role==="ranged"?"🏹":"🪄"});}});
+    humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){
+      const rosterIndex=index*4+n,role=roles[rosterIndex%roles.length],hp=hpByRole[role];
+      enemies.push({id:uid("human"),name:names[role],role,hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
+    }});
     bReset: {
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
       s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[]};
@@ -332,9 +357,9 @@
     if(!(style in limits))throw new Error("Choose a valid attack type.");
     if(distance>limits[style])throw new Error(`Target is ${distance} tiles away; this attack reaches only ${limits[style]}.`);
     b.bp-=attackCost;const damage=style==="ranged3"?18:style==="ranged2"?14:12;
-    target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
+    const priorStatus=target.status;resolveHumanDamage(b,target,damage);
     b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance} · ${attackCost} BP.`);
-    if(target.hp===0){target.status="defeated";target.icon="💀";s.player.kills.players++;b.log.unshift(`${target.name} was defeated.`);}
+    if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
     return {damage,target:clone(target),active:b.active};
   }
@@ -376,9 +401,9 @@
     const stepToward=(from,to,u,extra=()=>true)=>adjacent(from).filter(p=>canOccupy(p,u)&&extra(p)&&distance(p,to)<distance(from,to)).sort((a,c)=>distance(a,to)-distance(c,to))[0]||null;
     const hitEnemy=(ally,target)=>{
       const damage=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
-      target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
+      const priorStatus=target.status;resolveHumanDamage(b,target,damage);
       b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name}.`);
-      if(target.hp===0){target.status="defeated";target.icon="💀";s.player.kills.players++;b.log.unshift(`${target.name} was defeated by your units.`);}
+      if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     };
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
     for(const ally of orderedAllies){
@@ -506,6 +531,20 @@
       addEvent(s,"combat","The last owned Dungeon Core was destroyed. The Demon Lord and all minions died instantly.");
       return true;
     };
+    const reviveAPSpent=new Map();
+    const reviveHelpers=[...livingEnemies()];
+    for(const helper of reviveHelpers){
+      let ap=3;
+      const healer=helper.role==="healer",cost=healer?2:3,wait=healer?1:2;
+      const candidates=b.enemies.filter(e=>e.status==="downed"&&b.turn-(e.downedAtTurn??b.turn)>=wait)
+        .filter(e=>healer?(distance(helper.position,e.position)<=(helper.reviveRange||3)&&lineClear(helper.position,e.position)):(helper.position.x===e.position.x&&helper.position.y===e.position.y));
+      const target=candidates.sort((a,c)=>(a.maxHp-a.hp)-(c.maxHp-c.hp))[0];
+      if(target&&ap>=cost){
+        ap-=cost;target.status="active";target.hp=Math.max(1,Math.ceil(target.maxHp*.25));delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;target.icon=null;
+        reviveAPSpent.set(helper.id,cost);
+        b.log.unshift(helper.name+" revived "+target.name+" for "+target.hp+"/"+target.maxHp+" HP · "+cost+" AP.");
+      }
+    }
     const enemyOrder=[...livingEnemies()];
     const enemyCanSeeObjective=e=>sightTiles(e).some(p=>
       (core.status==="active"&&core.hp>0&&p.x===core.position.x&&p.y===core.position.y)||
@@ -598,7 +637,7 @@
       // The whole party takes one shared movement step during exploration.
     }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||!b.active)continue;
-      enemy.turnAP=3;
+      enemy.turnAP=3-(reviveAPSpent.get(enemy.id)||0);
       const attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
       const reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
       while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
@@ -648,7 +687,7 @@
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap};
   }
   function save(s) {assertState(s);return JSON.stringify(s);}
-  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}s.player.hp=Number.isFinite(s.player.hp)?s.player.hp:100;s.player.maxHp=Number.isFinite(s.player.maxHp)?s.player.maxHp:100;if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[])if(u.status==="active")normalizeUnitStack(u);assertState(s);return s;}
+  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const e of s.combat?.enemies||[]){if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";}s.player.hp=Number.isFinite(s.player.hp)?s.player.hp:100;s.player.maxHp=Number.isFinite(s.player.maxHp)?s.player.maxHp:100;if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[])if(u.status==="active")normalizeUnitStack(u);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
