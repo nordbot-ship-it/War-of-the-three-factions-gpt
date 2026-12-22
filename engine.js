@@ -397,14 +397,14 @@
   }
   function manaDown(unit) {
     initializeMana(unit);
-    if(unit.mana<=0&&!unit.manaDowned){unit.manaDowned=true;unit.manaDownedAtTurn=unit.currentTurn??0;unit.manaDownedTurns=0;}
+    if(unit.mana<=0&&!unit.manaDowned){unit.manaDowned=true;unit.manaDownedAtTurn=unit.currentTurn??0;unit.manaDownedTurns=0;if(unit!==undefined)unit.status="downed";}
     return !!unit.manaDowned;
   }
   function restoreMana(unit,amount) {
     initializeMana(unit);
     const restored=Math.max(0,Math.round(Number(amount)||0));
     unit.mana=Math.min(effectiveMaxMana(unit),unit.mana+restored);
-    if(unit.manaDowned&&unit.mana>=Math.ceil(effectiveMaxMana(unit)*.1)){unit.manaDowned=false;unit.manaDownedTurns=0;}
+    if(unit.manaDowned&&unit.mana>=Math.ceil(effectiveMaxMana(unit)*.1)){unit.manaDowned=false;unit.manaDownedTurns=0;if(unit.status==="downed")unit.status="active";}
     return restored;
   }
   function drainMana(unit,amount) {
@@ -520,16 +520,18 @@
     const b=s.combat;if(!b?.active)throw new Error("Stamina healing can only be cast during combat.");
     const healer=s.units.find(u=>u.id===allyId&&u.status==="active"&&u.role==="healer");
     if(!healer)throw new Error("Choose an active healer.");
-    if(!Number.isFinite(healer.stamina))initializeStamina(healer);
-    if(healer.stamina<5)throw new Error("The healer needs at least 5 stamina to cast this spell.");
+    initializeMana(healer);
+    const cost=manaCostForSpell(healer,{strength:10});
+    if(healer.mana<=effectiveMaxMana(healer)*.05)throw new Error("The healer has too little mana to cast this spell.");
+    if(healer.mana<cost)throw new Error("The healer needs "+cost+" mana to cast this spell.");
     const targets=[s.player,...s.units.filter(u=>u.status==="active"&&u.hp>0)];
-    const target=targets.filter(u=>u.id===allyId?false:true).sort((a,c)=>effectiveMaxStamina(c)-c.stamina-(effectiveMaxStamina(a)-a.stamina))[0]||s.player;
-    staminaDamage(healer,5);
+    const target=targets.filter(u=>u.id!==allyId).sort((a,c)=>(effectiveMaxStamina(c)-c.stamina)-(effectiveMaxStamina(a)-a.stamina))[0]||s.player;
+    drainMana(healer,cost);
     initializeStamina(target);
     const cap=effectiveMaxStamina(target),restored=Math.min(Math.ceil(cap*.25),cap-target.stamina);
     target.stamina+=restored;
-    b.log.unshift(healer.name+" restored "+restored+" stamina to "+(target.name||"the Demon Lord")+" · 5 stamina.");
-    return {target:target.id||"player",restored,stamina:target.stamina};
+    b.log.unshift(healer.name+" restored "+restored+" stamina to "+(target.name||"the Demon Lord")+" · "+cost+" mana.");
+    return {target:target.id||"player",restored,manaCost:cost,stamina:target.stamina};
   }
   function rest(s,{insideDungeon=false,safeZone=false,position=null}={}) {
     if(s.combat?.active)throw new Error("You cannot rest during an active battle.");
@@ -606,7 +608,7 @@
     const resourceKey=category==="magic"||category==="debuff"||category==="control"?"mana":"stamina";
     const resourceMax=Number(attacker?.["max"+resourceKey[0].toUpperCase()+resourceKey.slice(1)])||100;
     const resource=attacker?.[resourceKey]===undefined?resourceMax:Number(attacker[resourceKey]);
-    modifiers.resource=-15*(1-clamp(resource/resourceMax,0,1));
+    modifiers.resource=-15*(1-clamp(resource/resourceMax,0,1));\n    if(resourceKey==="mana"&&resource/resourceMax<.25)modifiers.lowMana=-25*(.25-resource/resourceMax)/.2;
     const experience=Number(attacker?.experience??attacker?.xp??attacker?.level??1)||1;
     modifiers.experience=Math.min(10,Math.max(0,(experience-1)*.5));
     const statName=category==="magic"||category==="debuff"||category==="control"?"magic":"power";
