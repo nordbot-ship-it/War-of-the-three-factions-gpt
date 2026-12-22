@@ -1681,6 +1681,7 @@
     if(!party.retreatReason&&((objective==="grinding"||objective==="looting")&&demonSpotted)){
       party.retreatReason="The party spotted the Demon Lord and fled according to its "+INVADER_OBJECTIVES[objective].name+" objective.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
     }
+    if(!party.retreatReason&&objective==="exploration"&&demonSpotted&&(partyHpPct<60||Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.25)){party.retreatReason="The exploration party encountered the Demon Lord while in poor condition and retreated.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="exploration"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The exploration party encountered an overwhelming group or a powerful monster.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="looting"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The looting party retreated from a dangerous group of monsters.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20){party.retreatReason="The Vengeance party suffered critical losses and can no longer continue.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
@@ -1782,7 +1783,7 @@
         if(type==="core")return {...core.position};
         if(type==="demon_lord")return {...b.playerPosition};
         if(type==="mob"){const target=mobs.find(u=>!q.targetId||u.id===q.targetId||u.unitKey===q.targetId);if(target)return {...target.position};}
-        if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0];if(stair)return {...(stair.position||stair)};}
+        if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0]||rooms.find(r=>r.template==="staircase");if(stair)return {...(stair.position||{x:stair.x,y:stair.y})};}
         const room=rooms.find(r=>(!q.targetId||r.id===q.targetId||r.template===q.targetId||r.name===q.targetId)&&(!q.roomTemplate||r.template===q.roomTemplate));
         if(room)return {x:room.x,y:room.y};
       }
@@ -2025,6 +2026,7 @@
         }
         const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
         const demonDistance=distance(enemy.position,b.playerPosition);
+        if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnAP=0;continue;}
         if(seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnAP<attackCost)break;
@@ -2101,7 +2103,7 @@
             if(enemy.personality==="bloodthirsty")return a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp);
             return distance(enemy.position,a.position)-distance(enemy.position,c.position);
           });
-          if(objective==="questing"&&party.quest?.targetType==="mob"&&party.quest.targetId){const wanted=visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId);if(wanted)visibleAllies=[wanted];else visibleAllies=[];}
+          if(objective==="questing"&&party.quest?.targetType==="mob"){const wanted=party.quest.targetId?visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId):visibleAllies[0];if(wanted)visibleAllies=[wanted];else visibleAllies=[];if(wanted&&party.quest.action!=="destroy"&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the target monster was located.");enemy.turnAP=0;continue;}}
           const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
           enemy.facing=cardinalFacing(enemy.position,targetAlly.position);
           if(allyDistance<=reach&&enemy.turnAP>=attackCost){
