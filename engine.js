@@ -860,16 +860,17 @@
     const steps=sprint?2:1,profile=movementProfile(s.player);
     const path=Array.from({length:steps},(_,i)=>({x:b.playerPosition.x+delta[0]*(i+1),y:b.playerPosition.y+delta[1]*(i+1)}));
     b.playerFacing=facingForDirection(direction);
+    let allEmptySpace=true;
     for(let i=0;i<path.length;i++){
       const p=path[i],previous=i?path[i-1]:b.playerPosition;
       if(p.x<0||p.y<0||p.x>=b.mapWidth||p.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
       if(b.enemies.some(e=>e.status==="active"&&e.position.x===p.x&&e.position.y===p.y))return {x:b.playerPosition.x,y:b.playerPosition.y,blocked:true};
-      movementTileRule(s,b,previous,p,delta[0],delta[1]);
+      if(!movementTileRule(s,b,previous,p,delta[0],delta[1]))allEmptySpace=false;
     }
     // The Demon Lord always pays 1 BP to walk one tile. A dash is a
     // normal first tile plus a 2-BP second tile (3 BP total).
     const bpCost=sprint?3:1;
-    const staminaCost=sprint?profile.sprintStamina:profile.walkStamina;
+    const staminaCost=allEmptySpace?profile.emptyTileStamina*steps:(sprint?profile.sprintStamina:profile.walkStamina);
     if(Number(s.player.stamina??effectiveMaxStamina(s.player))<staminaCost)throw new Error("Not enough stamina to move.");
     if(b.bp<bpCost){
       if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
