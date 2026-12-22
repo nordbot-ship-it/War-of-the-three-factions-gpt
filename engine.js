@@ -1029,9 +1029,14 @@
     const resourceLimit=unit=>resourcePersonality(unit)==="explosive"?.08:resourcePersonality(unit)==="reservist"?.55:.25;
     const useAIResourcePotion=(unit,key)=>{
       const field=key==="mana"?"manaPotions":"staminaPotions",used=key==="mana"?"manaPotionsUsed":"staminaPotionsUsed",ratio=resourceRatio(unit,key);
-      if(ratio>=.35||Number(unit[field]||0)<=0||Number(unit[used]||0)>=3)return false;
+      if(ratio>=.35||Number(unit[used]||0)>=3)return false;
+      const inventoryKey=key+"_potion",itemIndex=(s.inventory?.items||[]).findIndex(item=>item.key===inventoryKey&&item.kind==="consumable"&&(item.count||0)>0);
+      const personalCount=Number(unit[field]||0),useInventory=personalCount<=0&&itemIndex>=0;
+      if(personalCount<=0&&!useInventory)return false;
       const cap=key==="mana"?effectiveMaxMana(unit):effectiveMaxStamina(unit),before=Number(unit[key]||0);
-      unit[key]=Math.min(cap,before+Math.ceil(cap*.5));unit[field]--;unit[used]=(unit[used]||0)+1;
+      unit[key]=Math.min(cap,before+Math.ceil(cap*.5));
+      if(useInventory){s.inventory.items[itemIndex].count--;if(s.inventory.items[itemIndex].count<=0)s.inventory.items.splice(itemIndex,1);}else unit[field]--;
+      unit[used]=(unit[used]||0)+1;
       if(key==="mana"&&unit.manaDowned&&unit.mana>=Math.ceil((unit.baseMaxMana||maxManaFor(unit))*.1)){unit.manaDowned=false;unit.status="active";unit.hp=Math.max(1,Number(unit.downedHp)||1);}
       b.log.unshift(unit.name+" used a "+key+" potion and restored "+(unit[key]-before)+" "+key+".");return true;
     };
@@ -1106,7 +1111,7 @@
         const goal=safe||ally.guardPosition||b.playerPosition;
         const next=stepToward(ally.position,goal,ally);
         if(next){ally.position=next;ally.turnAP=0;b.log.unshift(ally.name+" withdrew from combat to conserve resources and seek a safer position.");continue;}
-        if(safe&&ally.position.x===safe.x&&ally.position.y===safe.y){ally.turnAP=0;b.log.unshift(ally.name+" is holding in a Safe Room to recover.");continue;}
+        if(safe&&ally.position.x===safe.x&&ally.position.y===safe.y){ally.resourceResting=true;ally.turnAP=0;b.log.unshift(ally.name+" is holding in a Safe Room to recover.");continue;}
       }
       let actions=0;
       while(ally.turnAP>0&&actions++<Math.ceil(ally.actionPoints||3)&&livingEnemies().length){
