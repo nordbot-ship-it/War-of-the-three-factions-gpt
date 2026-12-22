@@ -1698,11 +1698,11 @@
     const strongHostileMembers=visibleHostileMembers.filter(u=>Math.max(Number(u.size)||0,Number(u.totalSize)||0)>=2.5||["A","S","SS","SSS"].includes(String(u.rank||"").toUpperCase())||Number(u.maxHp||0)>=Math.max(30,...enemyOrder.map(e=>Number(e.maxHp)||1))*1.5);
     const visibleThreats=enemyOrder.reduce((set,e)=>{
       const sight=e.sightTiles||sightTiles(e);
-      for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y&&!stealthTargetHidden(e,v)))set.add(u.id);
-      if(sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player))set.add("demon-lord");
-      if(core.status==="active"&&sight.some(p=>p.x===core.position.x&&p.y===core.position.y))set.add("dungeon-core");
+      for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y&&!stealthTargetHidden(e,v)))set.set(u.id,stealthEffectiveTier(u)>0?1.1:1);
+      if(sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player))set.set("demon-lord",stealthEffectiveTier(player)>0?1.1:1);
+      if(core.status==="active"&&sight.some(p=>p.x===core.position.x&&p.y===core.position.y))set.set("dungeon-core",1);
       return set;
-    },new Set()).size;
+    },new Map()).values().reduce((sum,value)=>sum+value,0);
     const fleeChance=(member,partyWide=false)=>{
       const hpPct=partyWide?partyHpPct:(member.maxHp?member.hp/member.maxHp*100:0);
       let chance=Math.min(25,Math.max(0,25*(100-hpPct)/75));
@@ -2046,7 +2046,7 @@
         const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player);
         for(const hiddenTarget of allAllies())detectStealthForObserver(s,b,enemy,hiddenTarget,enemyOrder);
         const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y)&&!stealthTargetHidden(enemy,u));
-        const sharedVisibleAllies=allAllies().filter(u=>enemyOrder.some(scout=>Array.isArray(scout.stealthAwareIds)&&scout.stealthAwareIds.includes(u.id)));
+        const sharedVisibleAllies=allAllies().filter(u=>stealthAware(enemy,u));
         if(seesCoreNow)enemy.objectMemory["dungeon-core"]={type:"core",position:{...core.position},seenTurn:b.turn};
         if(seesDemonNow)enemy.objectMemory["demon-lord"]={type:"demon",position:{...b.playerPosition},seenTurn:b.turn};
         for(const ally of visibleAlliesNow)enemy.objectMemory[ally.id]={type:"ally",position:{...ally.position},seenTurn:b.turn};
