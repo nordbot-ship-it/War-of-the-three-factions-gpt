@@ -148,7 +148,7 @@ const template=r?.template||'open',artClass=template==='wall'?'art-wall':templat
 const adjacent=(nx,ny)=>state.dungeon.rooms.find(z=>z.floorId===f.id&&z.x===nx&&z.y===ny)?.template||'open',topNeighbor=adjacent(x,y-1),rightNeighbor=adjacent(x+1,y),bottomNeighbor=adjacent(x,y+1),leftNeighbor=adjacent(x-1,y),isCorridor=t=>t==='corridor'||t==='corridor_horizontal'||t==='corridor_vertical';
 const wallHides={top:template==='wall'&&isCorridor(topNeighbor),right:template==='wall'&&isCorridor(rightNeighbor),bottom:template==='wall'&&isCorridor(bottomNeighbor),left:template==='wall'&&isCorridor(leftNeighbor)};
 const wallOpenKey=['top','right','bottom','left'].filter(side=>wallHides[side]).join('-');
-const wallTileIndex={'':2,'left':3,'right':4,'top':5,'bottom':6,'top-bottom':7,'bottom-right':8,'bottom-left':9,'right-left':10,'top-left-right':11,'top-bottom-left':12,'top-bottom-right':13,'bottom-left-right':14}[wallOpenKey];
+const wallTileIndex={'':2,'left':3,'right':4,'top':5,'bottom':6,'top-bottom':7,'right-bottom':8,'bottom-left':9,'right-left':10,'top-right-left':11,'top-bottom-left':12,'top-right-bottom':13,'right-bottom-left':14,'top-right-bottom-left':2}[wallOpenKey];
 const textureIndex=template==='corridor_vertical'?0:template==='corridor_horizontal'||template==='corridor'?1:template==='wall'?wallTileIndex:null;
 const textureClass=textureIndex===null?'':' art-index-'+textureIndex;
 const edges=template==='chamber'?'':['top','right','bottom','left'].map(side=>'<i class="edge '+side+(wallHides[side]?' hidden':'')+'"></i>').join('');
