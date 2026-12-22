@@ -522,7 +522,7 @@
   function effectiveMaxStamina(unit={}) {
     const base=Number(unit.maxStamina)||maxStaminaFor(unit);
     const injured=Math.max(0,Number(unit.injuryCount??unit.injuries?.length)||0);
-    const injuryFactor=Math.max(.1,1-injured*.1);
+    const injuryFactor=Math.max(.1,1-injured*.1)*(1-woundTotals(unit).staminaPct);
     const hpRatio=clamp(Number(unit.hp??unit.maxHp??1)/Math.max(1,Number(unit.maxHp)||1),0,1);
     return Math.max(1,Math.floor(base*injuryFactor*(hpRatio<.5?.5:1)));
   }
@@ -547,6 +547,16 @@
     unit.injuryCount=unit.injuries.length;
     unit.stamina=Math.min(unit.stamina,effectiveMaxStamina(unit));
   }
+  const WOUND_TYPES=Object.freeze({pierced:"Pierced",burn:"Burn",slash:"Slash",blunt:"Blunt",crush:"Crush"});
+  function woundSizeFor(damage,maxHp){const r=Math.max(0,Number(damage)||0)/Math.max(1,Number(maxHp)||1);return r>=.22?"large":r>=.1?"medium":"small";}
+  function woundEffects(w){const size=w.size==="large"?1:w.size==="medium"?.55:.25,treated=w.bandaged?.5:1;return {healthPct:.1*size*treated,staminaPct:.1*size*treated,speedPct:.12*size*treated,dodgePct:12*size*treated,fleePct:12*size*treated};}
+  function woundTotals(u={}){return (u.wounds||[]).reduce((a,w)=>{const e=woundEffects(w);for(const k of Object.keys(a))a[k]+=e[k];return a;},{healthPct:0,staminaPct:0,speedPct:0,dodgePct:0,fleePct:0});}
+  function woundKind(source=""){const k=String(source).toLowerCase();if(/fire|flame|burn|immolate/.test(k))return "burn";if(/slash|sword|cleave|blade/.test(k))return "slash";if(/pierc|arrow|bow|bolt|spear|dagger|knife|stab/.test(k))return "pierced";if(/crush|hammer|maul/.test(k))return "crush";return "blunt";}
+  function applyWound(u,damage,source="blunt"){initializeStamina(u);const dealt=Math.max(0,Number(damage)||0),base=Math.max(1,Number(u.baseMaxHp)||Number(u.maxHp)||100);if(!dealt)return null;if(Math.random()>=clamp(.06+dealt/base*.5,.06,.65))return null;const w={id:uid("wound"),type:woundKind(source),size:woundSizeFor(dealt,base),damage:dealt,source:String(source),turn:u.currentTurn??0,bandaged:false};u.wounds=Array.isArray(u.wounds)?u.wounds:[];u.wounds.push(w);u.baseMaxHp=base;u.injuries=Array.isArray(u.injuries)?u.injuries:[];u.injuries.push({id:w.id,description:w.size+" "+w.type+" wound"});u.injuryCount=u.wounds.length;const totals=woundTotals(u);u.maxHp=Math.max(1,Math.floor(base*(1-totals.healthPct)));u.hp=Math.min(Number(u.hp)||0,u.maxHp);u.stamina=Math.min(Number(u.stamina)||0,effectiveMaxStamina(u));return w;}
+  function healWounds(u,{amount=1,all=false,percent=0}={}){u.wounds=Array.isArray(u.wounds)?u.wounds:[];let healed=0;if(all){healed=u.wounds.length;u.wounds=[];}else if(percent>0){healed=Math.min(u.wounds.length,Math.max(1,Math.floor(u.wounds.length*clamp(percent,0,1))));u.wounds.splice(0,healed);}else{healed=Math.min(u.wounds.length,Math.max(1,Math.floor(amount)));u.wounds.splice(0,healed);}u.injuries=(u.injuries||[]).filter(i=>u.wounds.some(w=>w.id===i.id));u.injuryCount=u.wounds.length;const base=Number(u.baseMaxHp)||Number(u.maxHp)||100;u.maxHp=Math.max(1,Math.floor(base*(1-woundTotals(u).healthPct)));u.hp=Math.min(Number(u.hp)||0,u.maxHp);u.stamina=Math.min(Number(u.stamina)||0,effectiveMaxStamina(u));return {healed,remaining:u.wounds.length,maxHp:u.maxHp};}
+  function bandageWounds(s,u=s.player){if(!u.wounds?.length)throw new Error("This character has no wounds to treat.");const i=s.inventory.items.findIndex(x=>x.key==="bandage"&&x.kind==="consumable"&&x.count>0);if(i<0)throw new Error("You do not have a bandage.");u.wounds.forEach(w=>w.bandaged=true);s.inventory.items[i].count--;if(!s.inventory.items[i].count)s.inventory.items.splice(i,1);u.activeEffects=[];u.statusEffects=[];const base=Number(u.baseMaxHp)||Number(u.maxHp)||100;u.maxHp=Math.max(1,Math.floor(base*(1-woundTotals(u).healthPct)));u.hp=Math.min(u.hp,u.maxHp);u.stamina=Math.min(u.stamina,effectiveMaxStamina(u));return {bandaged:u.wounds.length,remaining:u.wounds.length,maxHp:u.maxHp};}
+  function healWoundWithHealer(s,healerId,targetId="player"){const healer=s.units.find(u=>u.id===healerId&&u.status==="active"&&u.role==="healer"),target=targetId==="player"?s.player:s.units.find(u=>u.id===targetId&&u.status!=="dead");if(!healer||!target)throw new Error("Choose an active healer and a valid target.");if(!target.wounds?.length)throw new Error("That character has no wounds to heal.");let cost=0;if(s.combat?.active){cost=manaCostForSpell(healer,{strength:15});if(healer.mana<cost||healer.mana<=effectiveMaxMana(healer)*.05)throw new Error("The healer does not have enough mana.");drainMana(healer,cost);}const result=healWounds(target,{amount:1});addEvent(s,"healing",healer.name+" healed a wound on "+(target.name||"the Demon Lord")+".");if(s.combat?.active)s.combat.log.unshift(healer.name+" healed one wound on "+(target.name||"the Demon Lord")+".");return {...result,manaCost:cost};}
+  function useHealingPotionOnWound(s,u=s.player){const i=s.inventory.items.findIndex(x=>x.key==="minor_potion"&&x.kind==="consumable"&&x.count>0);if(i<0)throw new Error("You do not have a healing potion.");if(!u.wounds?.length)throw new Error("This character has no wounds to heal.");if(s.combat?.active)spendAP(s,1);const item=s.inventory.items[i];item.count--;if(!item.count)s.inventory.items.splice(i,1);const result=healWounds(u,{amount:1});const restored=Math.min(30,Math.max(0,(u.maxHp||100)-(u.hp||0)));u.hp=Math.min(u.maxHp,u.hp+30);if(s.combat?.active)s.combat.log.unshift("Used "+item.name+" · healed one wound and restored "+restored+" HP.");else addEvent(s,"healing","Used "+item.name+" to heal one wound.");return {...result,restored};}
   function applyLowHealthStaminaPenalty(unit,turn) {
     initializeStamina(unit);
     const ratio=clamp(Number(unit.hp??unit.maxHp??1)/Math.max(1,Number(unit.maxHp)||1),0,1);
@@ -614,6 +624,7 @@
         return {rested:false,ambushed:true,damage,vision:0,canFlee:true};
       }
     }
+    for(const unit of party)healWounds(unit,{percent:.33});
     for(const unit of party){initializeStamina(unit);unit.stamina=effectiveMaxStamina(unit);unit.staminaPotionsUsed=0;initializeMana(unit);unit.mana=unit.baseMaxMana;unit.manaCapReduced=false;unit.manaPotionsUsed=0;unit.manaDowned=false;}
     for(const unit of party){if(unit.vision!==undefined)unit.vision=unit.restVisionBefore??unit.vision;delete unit.restVisionBefore;}
     s.player.vision=previousVision;
@@ -667,12 +678,13 @@
     const sizeEvasion=Math.max(0,(1-size)*2.5);
     const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.baseMaxMana??unit.maxMana)||100),0,1);
     const manaFatigue=manaRatio<=.5?.65:1;
-    const speed=clamp(body.value*manaFatigue,1,100);
-    const evasion=clamp(body.value*manaFatigue+sizeEvasion,1,100);
+    const wounds=woundTotals(unit);
+    const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct),1,100);
+    const evasion=clamp(body.value*manaFatigue+sizeEvasion-wounds.dodgePct,1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
     const trackingPhysical=clamp(PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5,1,100);
     const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1),1,100);
-    return {speed,evasion,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
+    return {speed,evasion,woundFleePenalty:wounds.fleePct,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
   }
   function ambientLightAt(s,position) {
     const f=s.dungeon?.floors?.find(v=>v.id===(s.combat?.floorId||"floor-1"));
@@ -698,7 +710,7 @@
     const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
     const modifiers={};
     const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
-    modifiers.injury=-20*(1-hpRatio);
+    modifiers.injury=-20*(1-hpRatio)-Number(combatAttributes(attacker).woundFleePenalty||0);
     const resourceKey=category==="magic"||category==="debuff"||category==="control"?"mana":"stamina";
     const resourceMax=Number(attacker?.["max"+resourceKey[0].toUpperCase()+resourceKey.slice(1)])||100;
     const resource=attacker?.[resourceKey]===undefined?resourceMax:Number(attacker[resourceKey]);
@@ -782,8 +794,8 @@
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
-  function resolveHumanDamage(b,target,damage) {
-    target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);
+  function resolveHumanDamage(b,target,damage,source="blunt") {
+    target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source);
     if(target.hp===0){
       if(Math.random()<.20){
         target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.icon="✚";addInjury(target,"Critical injury");
@@ -1027,7 +1039,7 @@
     if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
     const raw=rollDamage(attack.damage);
     const damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?.75:1)));
-    const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
+    const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage,style);
     b.log.unshift(check.outcome==="dodged"?target.name+" dodged your attack.":check.outcome==="critical_miss"?"Your attack critically missed "+target.name+".":check.outcome==="glancing"?"Your attack glanced off "+target.name+" for "+damage+" damage.":`Your ${style.replaceAll("_"," ")} attack dealt ${damage} damage to ${target.name}.`+ ` Hit ${Math.round(check.hitChance)}%, dodge ${Math.round(check.dodgeChance)}% · ${formation.face} · distance ${distance} · ${bpCost} BP.`);
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
@@ -1245,7 +1257,7 @@
       const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier*(physical?.75:1));
-      const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
+      const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category);
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     };
@@ -1793,7 +1805,7 @@
           else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
           const damage=rollDamage(base*check.damageMultiplier*(physical?.75:1));
-          player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);staminaDamage(player,damage);
+          player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);staminaDamage(player,damage);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);
           b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
           if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
@@ -1865,7 +1877,7 @@
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1));
-            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);staminaDamage(targetAlly,damage);normalizeUnitStack(targetAlly);
+            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category);normalizeUnitStack(targetAlly);
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
             b.log.unshift(check.outcome==="dodged"?targetAlly.name+" dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed "+targetAlly.name+".":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"attacked ")+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
@@ -1905,7 +1917,7 @@
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
+    placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,healPlayerFull,applyWound,healWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
