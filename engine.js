@@ -534,6 +534,7 @@
       candidates.sort((a,z)=>Math.max(Math.abs(a.x-partyCenter.x),Math.abs(a.y-partyCenter.y))-Math.max(Math.abs(z.x-partyCenter.x),Math.abs(z.y-partyCenter.y)));
       return candidates[0]||{...party.entrance};
     };
+    if(!allSeen&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
     if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
     if(!allSeeObjective&&party.mode==="regroup"){
       let regrouped=true;
