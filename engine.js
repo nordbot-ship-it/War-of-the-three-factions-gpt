@@ -954,6 +954,7 @@
     if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");
     if(!s.combat?.active||!s.combat.partyState)throw new Error("There is no active invading party.");
     if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");
+    if(objective==="dungeon_snipe"&&(s.combat.enemies||[]).length>4)throw new Error("Dungeon Snipe must be formed as a small elite party when the battle starts.");
     const party=s.combat.partyState;party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
     if(objective==="dungeon_snipe"){party.snipeAssignments=(s.combat.enemies||[]).map((e,i)=>({id:e.id,role:i<Math.ceil(s.combat.enemies.length*.7)?"core":"distraction"}));}
     addEvent(s,"combat","Invading party objective changed to "+INVADER_OBJECTIVES[objective].name+".");
@@ -1133,7 +1134,7 @@
       const home=b.allyStartPositions?.[unit.id];
       if(home&&unit.status==="active"&&unit.hp>0){unit.position={...home.position};unit.facing=home.facing;}
     }
-    if(b.partyState){if(b.partyState.objective==="vengeance"&&(b.retreat||b.defeat||b.partyState.retreatReason))s.meta.lastVengeanceFailed=true;b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};}
+    if(b.partyState){if(b.partyState.objective==="vengeance"&&(b.retreat||b.defeat||b.partyState.retreatReason||(b.enemies||[]).every(e=>["defeated","downed","dead","escaped","captured"].includes(e.status))))s.meta.lastVengeanceFailed=true;b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};}
     b.globalTurnFinalized=true;
     addEvent(s,"combat",`Combat ended after ${completed} combat turns. Global turn ${completed%8===0?"was already advanced on the eighth-turn boundary":"advanced once at combat end"}; AP fully restored to ${s.player.ap}.`);
   }
@@ -1626,9 +1627,9 @@
     party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
     const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
     const partyMaxHp=b.enemies.reduce((n,e)=>n+(e.maxHp||0),0);
-    const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):0),0);
+    const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):e.status==="downed"?Math.max(0,Number(e.downedHp)||0):0),0);
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
-    const partyResourceRatio=key=>{const members=activeParty.filter(e=>e.status==="active");return members.length?members.reduce((n,e)=>n+resourceRatio(e,key),0)/members.length:0;};
+    const partyResourceRatio=key=>{const members=activeParty.filter(e=>e.status==="active");const current=members.reduce((n,e)=>n+Math.max(0,Number(e[key])||0),0),cap=members.reduce((n,e)=>n+(key==="mana"?effectiveMaxMana(e):effectiveMaxStamina(e)),0);return cap?clamp(current/cap,0,1):0;};
     const visibleHostileUnits=enemyOrder.reduce((set,e)=>{const sight=e.sightTiles||sightTiles(e);for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&sight.some(p=>p.x===v.position.x&&p.y===v.position.y)))set.add(u.id);return set;},new Set());
     const visibleThreats=enemyOrder.reduce((set,e)=>{
       const sight=e.sightTiles||sightTiles(e);
@@ -1676,7 +1677,7 @@
     if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20){party.retreatReason="The Vengeance party suffered critical losses and can no longer continue.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="questing"){
       const questReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
-      const noRecovery=activeParty.filter(e=>e.status==="active").every(e=>!(Number(e.healthPotions||0)+Number(e.healingPotions||0)+Number(e.hpPotions||0)>0));
+      const noRecovery=activeParty.filter(e=>e.status==="active").every(e=>!(Number(e.healthPotions||0)+Number(e.healingPotions||0)+Number(e.hpPotions||0)+Number(e.manaPotions||0)+Number(e.staminaPotions||0)>0));
       if(partyHpPct<=30||(questReserve<=.12&&noRecovery)){party.retreatReason="The questing party retreated because its health or recovery resources were critically low.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     }
     if(!party.retreatReason&&objective==="exploration"&&Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.12&&Math.random()<.25){party.retreatReason="The exploration party is slowly withdrawing after exhausting its resources.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
@@ -2001,7 +2002,7 @@
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
           b.log.unshift(enemy.name+" struck the visible Dungeon Core · "+attackCost+" AP.");
-          if(core.hp<=0){if(objective==="dungeon_snipe"){party.retreatReason="The Dungeon Snipe party destroyed its target and is immediately retreating.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);}if(loseAllCores())break;}
+          if(core.hp<=0){if(objective==="questing"&&party.quest?.targetType==="core"){party.questCompleted=true;b.log.unshift("Quest objective completed: the Dungeon Core was destroyed.");}if(objective==="dungeon_snipe"){party.retreatReason="The Dungeon Snipe party destroyed its target and is immediately retreating.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);}if(loseAllCores())break;}
           continue;
         }
         const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
