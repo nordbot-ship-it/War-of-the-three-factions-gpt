@@ -1180,8 +1180,8 @@
     const counts={};for(const territory of owned)counts[territory.country]=(counts[territory.country]||0)+1;
     const host=Object.entries(counts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0];
     if(!host)throw new Error("The Demon Lord has no country territory from which to assign a Vengeance host.");
-    const participating=[host,...Object.values(o.countries).filter(c=>c.name!==host&&orderCountriesFriendly(s,c.name,host)&&canAdventurersEnterCountry(s,c.name,host)).map(c=>c.name)];
-    const unique=[...new Set(participating)];
+    const candidates=Object.values(o.countries).filter(c=>c.name!==host&&orderCountriesFriendly(s,c.name,host)&&canAdventurersEnterCountry(s,c.name,host)).map(c=>c.name).sort();
+    const unique=[host];for(const candidate of candidates){if(unique.every(existing=>orderCountriesFriendly(s,candidate,existing)))unique.push(candidate);}
     const localRadius=o.config.localRadiusBase+o.config.localRadiusPerCountry*Math.max(0,unique.length-1);
     const campaign={id:uid("vengeance"),active:true,startedTurn:s.meta.turn,hostCountry:host,participants:unique.map(country=>{const pool=orderCountry(s,country).adventurers;return {country,status:"committed",initialAdventurers:Number(pool.total)||0,initialLocalAdventurers:Number(pool.localTotal??pool.total)||0,initialHighRank:(Number(pool.byRank?.A)||0)+(Number(pool.byRank?.S)||0),losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},reinforcementDelay:0};}),localRadius,maximumDistance:localRadius*o.config.maximumDistanceMultiplier,losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},history:[],withdrawalReason:null,thresholds:{...o.config.thresholds,...clone(options.thresholds||{})}};
     o.vengeance=campaign;o.lastVengeanceFailed=false;
