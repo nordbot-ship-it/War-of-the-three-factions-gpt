@@ -83,6 +83,68 @@
     mana_drain:{name:"Mana Suppression",description:"Intruders slowly lose mana while inside.",dp:45,ap:70,approved:true}
   };
 
+  const STATUS_SCALING_TIERS=Object.freeze([{min:1,max:15,label:"Minor"},{min:16,max:30,label:"Moderate"},{min:31,max:65,label:"Severe"},{min:66,max:100,label:"Critical"}]);
+  const STATUS_EFFECT_CATALOG=Object.freeze({
+    bleeding:{name:"Bleeding",kind:"scaling",description:"Deals HP damage each turn.",tiers:["Minor","Heavy","Severe","Catastrophic"]},
+    pain:{name:"Pain",kind:"scaling",description:"Reduces accuracy and evasion; at 80% causes Down Shock and at 100% causes Pain Shock.",tiers:["Light","High","Intense","Critical","Deadly"],thresholds:[{min:1,max:30},{min:31,max:60},{min:61,max:79},{min:80,max:99},{min:100,max:100}]},
+    fracture:{name:"Fracture",kind:"scaling",description:"Reduces stamina regeneration and movement speed.",tiers:["Minor","Heavy","Severe","Catastrophic"]},
+    poisoned:{name:"Poisoned",kind:"scaling",description:"Gradually reduces HP, stamina, and mana.",tiers:["Minor","Heavy","Severe","Catastrophic"]},
+    regenerating:{name:"Regenerating",kind:"scaling",description:"Restores HP and gradually heals ordinary wounds.",tiers:["Recovering","Regenerating","Blessed","Apotheosis"],thresholds:[{min:1,max:15},{min:16,max:35},{min:36,max:80},{min:81,max:100}],healPct:[5,15,25,55]},
+    wither:{name:"Wither",kind:"progression",description:"Advances through Tired, Drained, Frail, Husk, and Death stages by turn count.",stages:["Tired","Drained","Frail","Husk","Death"]},
+    rended:{name:"Rended",kind:"binary",description:"Reduces armor and increases incoming damage."},
+    weakened:{name:"Weakened",kind:"scaling",description:"Reduces damage dealt."},
+    disoriented:{name:"Disoriented",kind:"scaling",description:"Reduces accuracy, tracking, and evasion."},
+    suppressed:{name:"Suppressed",kind:"scaling",description:"Reduces accuracy and skill effectiveness."},
+    enraged:{name:"Enraged",kind:"scaling",description:"Increases physical damage while reducing evasion and defense."},
+    crippled:{name:"Crippled",kind:"scaling",description:"Reduces speed, dodge, and fleeing effectiveness."},
+    mana_sickness:{name:"Mana Sickness",kind:"scaling",description:"Reduces magical damage and mana regeneration."},
+    cursed:{name:"Cursed",kind:"scaling",description:"Reduces healing received and increases incoming damage."},
+    magic_fatigue:{name:"Magic Fatigue",kind:"scaling",description:"Reduces spell damage and increases spell AP costs."},
+    disrupted:{name:"Disrupted",kind:"turn",description:"Prevents magical attacks and spellcasting for its duration; physical actions remain available."},
+    fortified:{name:"Fortified",kind:"scaling",description:"Reduces incoming physical damage."},
+    resistant:{name:"Resistant",kind:"scaling",description:"Reduces damage from a specified element."},
+    adapted:{name:"Adapted",kind:"scaling",description:"Builds resistance to repeated damage from a specified element."},
+    stabilized:{name:"Stabilized",kind:"scaling",description:"Prevents bleeding and HP loss from worsening."},
+    burning:{name:"Burning",kind:"scaling",description:"Applies Burn damage over time." ,damageType:"burn"},
+    frostbite:{name:"Frostbite",kind:"scaling",description:"Applies the Frostbite injury and its movement penalties.",injuryType:"frostbite"},
+    drenched:{name:"Drenched",kind:"turn",description:"Applied by water attacks; reduces incoming fire damage."},
+    petrified:{name:"Petrified",kind:"scaling",description:"Progressively reduces movement and can eventually prevent movement."},
+    hastened:{name:"Hastened",kind:"turn",description:"Increases action or movement tempo for its duration."},
+    slowed:{name:"Slowed",kind:"turn",description:"Reduces movement tempo for its duration."},
+    overwatch:{name:"Overwatch",kind:"turn",description:"Prepares a counterattack against qualifying enemies."},
+    reflecting:{name:"Reflecting",kind:"turn",description:"Reflects a portion of incoming damage."},
+    thorns:{name:"Thorns",kind:"turn",description:"Damages enemies that strike the affected character with physical attacks."},
+    channeling:{name:"Channeling",kind:"turn",description:"Builds magical power while the character channels."},
+    charging:{name:"Charging",kind:"turn",description:"Builds physical attack power while the character charges."},
+    marked:{name:"Marked",kind:"turn",description:"Makes the target easier to track and hit."},
+    taunted:{name:"Taunted",kind:"turn",description:"Draws enemy targeting toward the taunting source."},
+    invisible:{name:"Invisible",kind:"turn",description:"Cannot be normally targeted unless detected."},
+    camouflaged:{name:"Camouflaged",kind:"turn",description:"Reduces the chance of being detected."},
+    fearful:{name:"Fearful",kind:"scaling",description:"Reduces combat effectiveness and increases fleeing."},
+    resting:{name:"Resting",kind:"turn",description:"Cannot act until awakened or the effect expires."},
+    last_stand:{name:"Last Stand",kind:"turn",description:"Temporarily prevents death until the effect expires."},
+    undead:{name:"Undead",kind:"trait",description:"Cannot be permanently killed unless Light damage deals the killing blow."},
+    splitting:{name:"Splitting",kind:"trait",description:"Eligible attacks may deal half damage and split the unit into two; split offspring cannot split again."},
+    rooted:{name:"Rooted",kind:"turn",description:"Prevents movement; rooted members of a moving stack are left behind."},
+    silenced:{name:"Silenced",kind:"turn",description:"Prevents skills and spells from being cast."},
+    stunned:{name:"Stunned",kind:"turn",description:"Reduces AP to zero for the affected turn."},
+    blinded:{name:"Blinded",kind:"turn",description:"Doubles AP costs and reduces accuracy and evasion."},
+    hexed:{name:"Hexed",kind:"scaling",description:"Consumes current and maximum mana over time."},
+    frozen:{name:"Frozen",kind:"turn",description:"Prevents movement and applies Frostbite each frozen turn."},
+    encouraged:{name:"Encouraged",kind:"turn",description:"Reduces flee chance."},
+    rallied:{name:"Rallied",kind:"turn",description:"Stops fleeing, reduces flee chance, and restores 20% stamina and mana; only applies when the leader has not ordered retreat."},
+    powered_up:{name:"Powered Up",kind:"turn",description:"Adds 5 percentage points to stamina and mana regeneration."},
+    inspired:{name:"Inspired",kind:"turn",description:"Multiplies skill and spell damage by 1.15."},
+    cleansed:{name:"Cleansed",kind:"turn",description:"Removes turn-based negative statuses and prevents new turn-based negative statuses for one turn."}
+  });
+  const ATTACK_EFFECT_CATALOG=Object.freeze({
+    lifesteal:{name:"Lifesteal",description:"Restores HP based on damage dealt."},
+    leech:{name:"Leech",description:"Restores mana based on damage dealt."}
+  });
+  function statusEffectTier(key,value){const def=STATUS_EFFECT_CATALOG[key];if(!def||def.kind!=="scaling")return null;const tiers=def.thresholds||STATUS_SCALING_TIERS.map(t=>({min:t.min,max:t.max}));for(let i=0;i<tiers.length;i++)if(value>=tiers[i].min&&value<=tiers[i].max)return def.tiers[i];return null;}
+  function applyStatusEffect(unit,key,options={}){const def=STATUS_EFFECT_CATALOG[key];if(!def)throw new Error("Unknown status effect: "+key);unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const amount=clamp(Number(options.amount??options.value??(def.kind==="scaling"?1:0))||0,0,100),duration=Math.max(0,Math.floor(Number(options.duration)||0)),existing=unit.statusEffects.find(x=>x.key===key);if(def.kind==="scaling"){if(existing)existing.amount=clamp((Number(existing.amount)||0)+amount,0,100);else unit.statusEffects.push({id:uid("status"),key,amount,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});}else if(existing){existing.remainingTurns=duration||existing.remainingTurns||0;existing.source=options.source||existing.source||null;existing.stacks=Math.max(1,Number(existing.stacks)||1);}else unit.statusEffects.push({id:uid("status"),key,remainingTurns:duration,stage:0,turns:0,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});return unit.statusEffects.find(x=>x.key===key);}
+  function removeStatusEffect(unit,key){unit.statusEffects=(unit.statusEffects||[]).filter(x=>x.key!==key);return unit.statusEffects.length;}
+  function tickStatusEffects(unit){unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const expired=[];for(const effect of unit.statusEffects){if(Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0){effect.remainingTurns--;if(effect.remainingTurns<=0)expired.push(effect.key);}effect.turns=(Number(effect.turns)||0)+1;}unit.statusEffects=unit.statusEffects.filter(x=>!expired.includes(x.key));return expired;}
   function createInitialState(start) {
     if (!start || !Number.isFinite(start.lat) || !Number.isFinite(start.lng))
       throw new Error("A valid starting territory is required.");
@@ -1959,6 +2021,6 @@
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
-    catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
+    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
