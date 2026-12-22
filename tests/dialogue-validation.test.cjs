@@ -68,3 +68,22 @@ test("dialogue validation rejects proposals for a target that cannot hear the me
   const s = makeBattle(), target = s.combat.enemies[0];
   assert.throws(() => E.resolveDialogueProposal(s, { type: "enemy_taunt", targetIds: [target.id], args: {} }, { allies: [], enemies: [] }), /could not hear/);
 });
+
+test("ally movement requires a valid destination and stores the destination order", () => {
+  const s = makeBattle(), ally = addAlly(s);
+  const destination = { x: Math.min(s.combat.mapWidth - 1, ally.position.x + 1), y: ally.position.y };
+  const result = E.resolveDialogueProposal(s, { type: "ally_move", targetIds: [ally.id], args: { order: "guard", destination } }, { allies: [ally.id], enemies: [] });
+  assert.equal(result.applied, true);
+  assert.deepEqual({ x: ally.moveGoal.x, y: ally.moveGoal.y }, destination);
+  assert.throws(() => E.resolveDialogueProposal(s, { type: "ally_move", targetIds: [ally.id], args: { order: "guard", destination: { x: -1, y: 0 } } }, { allies: [ally.id], enemies: [] }), /valid destination tile/);
+});
+
+test("accepted trade, vassalage, and duel proposals are queued, not falsely executed", () => {
+  const s = makeBattle(), target = s.combat.enemies[0];
+  const result = E.resolveDialogueProposal(s, { type: "enemy_duel", targetIds: [target.id], args: { accepted: true, terms: "single combat" } }, { allies: [], enemies: [target.id] });
+  assert.equal(result.pending, true);
+  assert.equal(result.applied, false);
+  assert.equal(s.combat.dialogueNegotiations.length, 1);
+  assert.equal(s.combat.dialogueNegotiations[0].status, "accepted_pending_resolution");
+  assert.throws(() => E.resolveDialogueProposal(s, { type: "enemy_trade", targetIds: [target.id], args: { accepted: false } }, { allies: [], enemies: [target.id] }), /has not accepted/);
+});
