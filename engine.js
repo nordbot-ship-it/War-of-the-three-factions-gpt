@@ -373,6 +373,111 @@
     const points=combatStatPoints(unit,stat);
     return {value:clamp((baseValue+points*1.5)*multiplier,1,100),points,statRank,overallRank,multiplier};
   }
+  const RACE_STAMINA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:1.2,dragon:1.35,giant:1.4,fairy:.8,elf:.95,dark_elf:.95,vampire:1.05,fallen_angel:1.1,angel:1.05,slime:.9,rat:.7,bat:.75,wolf:1.05,goblin:.9,kobold:.85});
+  function maxStaminaFor(unit={}) {
+    const race=String(unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
+    const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
+    const body=combatStatRank(unit,"body");
+    const points=combatStatPoints(unit,"body");
+    return Math.max(1,Math.round(50*rankFactor(overall)*rankFactor(body)*(1+points*.02)*(RACE_STAMINA_MULTIPLIERS[race]??1)));
+  }
+  function effectiveMaxStamina(unit={}) {
+    const base=Number(unit.maxStamina)||maxStaminaFor(unit);
+    const injured=Math.max(0,Number(unit.injuryCount??unit.injuries?.length)||0);
+    const injuryFactor=Math.max(.1,1-injured*.1);
+    const hpRatio=clamp(Number(unit.hp??unit.maxHp??1)/Math.max(1,Number(unit.maxHp)||1),0,1);
+    return Math.max(1,Math.floor(base*injuryFactor*(hpRatio<.5?.5:1)));
+  }
+  function initializeStamina(unit={}) {
+    if(!Number.isFinite(unit.baseMaxStamina))unit.baseMaxStamina=maxStaminaFor(unit);
+    unit.injuries=Array.isArray(unit.injuries)?unit.injuries:[];
+    unit.injuryCount=Math.max(Number(unit.injuryCount)||0,unit.injuries.length);
+    unit.maxStamina=unit.baseMaxStamina;
+    if(!Number.isFinite(unit.stamina))unit.stamina=unit.maxStamina;
+    unit.stamina=clamp(unit.stamina,0,effectiveMaxStamina(unit));
+    return unit;
+  }
+  function staminaDamage(unit,amount) {
+    initializeStamina(unit);
+    const loss=Math.max(0,Math.round(Number(amount)||0));
+    unit.stamina=Math.max(0,unit.stamina-loss);
+    return loss;
+  }
+  function addInjury(unit,description="Combat injury") {
+    initializeStamina(unit);
+    unit.injuries.push({id:uid("injury"),description});
+    unit.injuryCount=unit.injuries.length;
+    unit.stamina=Math.min(unit.stamina,effectiveMaxStamina(unit));
+  }
+  function applyLowHealthStaminaPenalty(unit,turn) {
+    initializeStamina(unit);
+    const ratio=clamp(Number(unit.hp??unit.maxHp??1)/Math.max(1,Number(unit.maxHp)||1),0,1);
+    if(ratio<.5&&unit.staminaPenaltyTurn!==turn){
+      unit.stamina=Math.max(0,Math.floor(unit.stamina*.75));
+      unit.staminaPenaltyTurn=turn;
+    }
+    unit.stamina=Math.min(unit.stamina,effectiveMaxStamina(unit));
+  }
+  function regenerateStamina(unit,percent=.05) {
+    initializeStamina(unit);
+    const cap=effectiveMaxStamina(unit),gain=Math.max(1,Math.floor(cap*percent));
+    unit.stamina=Math.min(cap,unit.stamina+gain);
+    return gain;
+  }
+  function useStaminaPotion(s,unit=s.player) {
+    initializeStamina(unit);
+    if(!Number.isFinite(unit.staminaPotionsUsed))unit.staminaPotionsUsed=0;
+    if(unit.staminaPotionsUsed>=3)throw new Error("This character has reached the limit of 3 stamina potions per rest.");
+    const index=s.inventory.items.findIndex(i=>i.key==="stamina_potion"&&i.kind==="consumable"&&(i.count||0)>0);
+    if(index<0)throw new Error("You do not have a stamina potion.");
+    const item=s.inventory.items[index],cap=effectiveMaxStamina(unit),restored=Math.max(0,cap-unit.stamina);
+    unit.stamina=Math.min(cap,unit.stamina+Math.ceil(cap*.5));
+    unit.staminaPotionsUsed++;
+    item.count--;if(item.count<=0)s.inventory.items.splice(index,1);
+    addEvent(s,"stamina",unit.name+" restored "+(unit.stamina-(unit.stamina-restored))+" stamina with a potion.");
+    return {stamina:unit.stamina,maxStamina:cap,potionsUsed:unit.staminaPotionsUsed,restored:Math.min(restored,Math.ceil(cap*.5))};
+  }
+  function castStaminaHeal(s,allyId) {
+    const b=s.combat;if(!b?.active)throw new Error("Stamina healing can only be cast during combat.");
+    const healer=s.units.find(u=>u.id===allyId&&u.status==="active"&&u.role==="healer");
+    if(!healer)throw new Error("Choose an active healer.");
+    if(!Number.isFinite(healer.stamina))initializeStamina(healer);
+    if(healer.stamina<10)throw new Error("The healer needs at least 10 stamina to cast this spell.");
+    const targets=[s.player,...s.units.filter(u=>u.status==="active"&&u.hp>0)];
+    const target=targets.filter(u=>u.id===allyId?false:true).sort((a,c)=>effectiveMaxStamina(c)-c.stamina-(effectiveMaxStamina(a)-a.stamina))[0]||s.player;
+    staminaDamage(healer,10);
+    initializeStamina(target);
+    const cap=effectiveMaxStamina(target),restored=Math.min(Math.ceil(cap*.25),cap-target.stamina);
+    target.stamina+=restored;
+    b.log.unshift(healer.name+" restored "+restored+" stamina to "+(target.name||"the Demon Lord")+" · 10 stamina.");
+    return {target:target.id||"player",restored,stamina:target.stamina};
+  }
+  function rest(s,{insideDungeon=false,safeZone=false}={}) {
+    if(s.combat?.active)throw new Error("You cannot rest during an active battle.");
+    if(insideDungeon&&!safeZone){
+      s.player.vision=0;
+      const ambushed=Math.random()<.25;
+      if(ambushed){
+        const damage= Math.round(10*1.5);
+        s.player.hp=Math.max(1,(s.player.hp||s.player.maxHp||1000)-damage);
+        staminaDamage(s.player,damage);
+        s.player.restAmbushPending=true;
+        addEvent(s,"combat","The party was ambushed while resting in an unsafe dungeon area. Vision dropped to zero; resting characters took 150% ambush damage.");
+        return {rested:false,ambushed:true,damage,vision:0,canFlee:true};
+      }
+    }
+    for(const unit of [s.player,...(s.units||[]),...(s.vassals||[])]){initializeStamina(unit);unit.stamina=effectiveMaxStamina(unit);unit.staminaPotionsUsed=0;}
+    s.player.vision=insideDungeon?Number(s.player.vision||0):100;
+    s.player.restAmbushPending=false;
+    addEvent(s,"rest","The party rested. Stamina was fully restored and each character's stamina-potion limit was refreshed.");
+    return {rested:true,ambushed:false};
+  }
+  function fleeRestAmbush(s) {
+    if(!s.player?.restAmbushPending)throw new Error("There is no ambush to flee from.");
+    s.player.restAmbushPending=false;s.player.vision=100;
+    addEvent(s,"combat","The party immediately fled after being ambushed during rest.");
+    return {fled:true};
+  }
   function combatAttributes(unit={}) {
     const body=combatStatValue(unit,"body",Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10));
     const size=clamp(Number(unit.size)||1,.1,10);
