@@ -23,7 +23,7 @@ function scenario(objective = "dungeon_clear", quest = null) {
   );
   s.units.push({
     id: "test-mob", unitKey: "slime", name: "Test Mob", status: "active", floorId: "floor-1",
-    position: { x: 6, y: 6 }, count: 1, hp: 1000000, maxHp: 1000000, size: .3, totalSize: .3,
+    position: { x: 6, y: 6 }, count: 1, hp: 20, maxHp: 20, size: .3, totalSize: .3,
     maxStack: 16, poise: 3, damage: 0, role: "support", actionPoints: 8, orders: "guard",
     stamina: 100, maxStamina: 100, mana: 100, maxMana: 100, wounds: [], statusEffects: []
   });
@@ -109,7 +109,6 @@ test("Looting parties actually collect a chest when their looting team reaches i
   for (let turn = 0; turn < 16 && s.combat.active && !s.combat.partyState.lootCollected.length; turn++) {
     runTurn(s);
   }
-  console.log("CHEST DEBUG", JSON.stringify({mode:s.combat.partyState.mode,target:s.combat.partyState.target,loot:s.combat.partyState.lootCollected,lootTeam:s.combat.partyState.lootTeamIds?.map(id=>{const e=s.combat.enemies.find(x=>x.id===id);return {id,pos:e?.position,status:e?.status};}),distraction:s.combat.partyState.distractionTarget,visited:s.combat.partyState.visited.length,logs:s.combat.log.slice(0,15)}));
   assert.ok(s.combat.partyState.lootCollected.some(item => item.roomId === "test-chest"),
     "the looting team should physically reach and collect the placed chest");
 });
