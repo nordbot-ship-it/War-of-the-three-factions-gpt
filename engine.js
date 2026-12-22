@@ -852,7 +852,7 @@
     modifiers.wounds=-Math.min(25,Math.max(0,attackerWounds.speedPct*100*.5));
     modifiers.localizedInjuries=-Math.min(35,localized.accuracyPenalty);
     modifiers.statusAccuracy=-Math.round(statusScale(attacker,"disoriented",35)+statusScale(attacker,"suppressed",25)+statusScale(attacker,"weakened",10));
-    modifiers.blinded=hasStatus(attacker,"blinded")?-20:0;modifiers.marked=hasStatus(target,"marked")?Math.round(statusScale(target,"marked",20)):0;
+    modifiers.blinded=hasStatus(attacker,"blinded")?-20:0;modifiers.marked=hasStatus(target,"marked")?Math.round(statusScale(target,"marked",20)):0;modifiers.stealthAware=stealthEffectiveTier(target)>0&&stealthAware(attacker,target)?-20:0;
     modifiers.pain=-Math.min(30,Math.max(0,Number(attacker?.pain)||0)*.35);
     const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
     modifiers.injury=-20*(1-hpRatio);
@@ -889,7 +889,7 @@
     const attackKind=category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee";
     const attackerStats=combatAttributes(attacker);
     const tracking=attackKind==="magic"?attackerStats.trackingMagic:attackKind==="ranged"?attackerStats.trackingPhysical:profile.tracking;
-    const dodgeChance=clamp(12+((targetStats.speed+targetStats.evasion-profile.speed-tracking)*.25),0,60);
+    const dodgeChance=clamp(12+((targetStats.speed+targetStats.evasion-profile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0),0,85);
     if(Math.random()*100<dodgeChance){
       const maxStamina=Number(target?.maxStamina)||100;
       if(target&&typeof target==="object"){
@@ -1213,6 +1213,7 @@
     if(hasStatus(s.player,"resting"))throw new Error("You are resting and cannot act.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
     if(!target)throw new Error("That human is no longer alive.");
+    if(stealthTargetHidden(s.player,target))throw new Error("You have not detected that hidden target.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
@@ -1227,7 +1228,9 @@
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
     if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
-    const raw=rollDamage(attack.damage)*(hasStatus(s.player,"taunted")?1:1);
+    const stealthStrike=stealthEffectiveTier(s.player)>0&&!stealthAware(target,s.player);
+    if(stealthEffectiveTier(s.player)>0){revealStealthTo(target,s.player);s.player.stealthActive=false;s.player.stealthSource=null;s.player.stealthExitPenalty=true;}
+    const raw=rollDamage(attack.damage)*(hasStatus(s.player,"taunted")?1:1)*(stealthStrike?1.25:1);
     const localized=localizedInjuryEffects(s.player),damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localized.meleeDamageMultiplier:1)*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(category==="magic"?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*consumeAttackPreparation(s.player,category)));
     const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,style);triggerDefensiveEffects(target,s.player,damage,b,true);}
     b.log.unshift(check.outcome==="dodged"?target.name+" dodged your attack.":check.outcome==="critical_miss"?"Your attack critically missed "+target.name+".":check.outcome==="glancing"?"Your attack glanced off "+target.name+" for "+damage+" damage.":`Your ${style.replaceAll("_"," ")} attack dealt ${damage} damage to ${target.name}.`+ ` Hit ${Math.round(check.hitChance)}%, dodge ${Math.round(check.dodgeChance)}% · ${formation.face} · distance ${distance} · ${bpCost} BP.`);
@@ -2093,7 +2096,9 @@
           if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
           else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
-          const rawDamage=rollDamage(base*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1));
+          const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(player,enemy);
+          if(stealthEffectiveTier(enemy)>0){revealStealthTo(player,enemy);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
+          const rawDamage=rollDamage(base*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1)*(stealthStrike?1.25:1));
           let damage=Math.max(0,Math.round(rawDamage*statusIncomingDamageMultiplier(player,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?"physical":"physical")));
           const survival=applySpecialSurvival(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0)b.playerLastDamagedTurn=b.turn;staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));
           b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
@@ -2176,7 +2181,9 @@
             else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
-            const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1));
+            const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(targetAlly,enemy);
+            if(stealthEffectiveTier(enemy)>0){revealStealthTo(targetAlly,enemy);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
+            const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1)*(stealthStrike?1.25:1));
             targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));normalizeUnitStack(targetAlly);
             if(objective==="questing"&&party.quest?.targetType==="mob"&&!party.questCompleted&&targetAlly.status==="defeated"&&(!party.quest.targetId||party.quest.targetId===targetAlly.id||party.quest.targetId===targetAlly.unitKey)){party.questCompleted=true;b.log.unshift("Quest objective completed: target monster defeated.");}
             const killed=Math.max(0,before-(targetAlly.count||0));
