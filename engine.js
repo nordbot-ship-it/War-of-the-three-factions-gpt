@@ -1552,10 +1552,12 @@
             enemy.turnAP-=attackCost;
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
             const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
+            const physical=category==="melee"||category==="ranged";
+            if(physical){initializeStamina(enemy);if(enemy.stamina<10){b.log.unshift(enemy.name+" lacked stamina for a physical attack.");break;}enemy.stamina-=10;}
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1));
-            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);normalizeUnitStack(targetAlly);
+            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);staminaDamage(targetAlly,damage);normalizeUnitStack(targetAlly);
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
             b.log.unshift(check.outcome==="dodged"?targetAlly.name+" dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed "+targetAlly.name+".":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"attacked ")+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
