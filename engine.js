@@ -392,7 +392,7 @@
           const core=b.playerPosition,vx=target.position.x-core.x,vy=target.position.y-core.y;
           const behind=Math.abs(vx)>=Math.abs(vy)?{x:target.position.x+Math.sign(vx),y:target.position.y}:{x:target.position.x,y:target.position.y+Math.sign(vy)};
           ambushReady=here.x===behind.x&&here.y===behind.y;
-          if(!behindReady){
+          if(!ambushReady){
             const next=stepToward(here,behind,ally);
             if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
             break;
@@ -426,7 +426,6 @@
 
     // Enemies select vulnerable allied stacks, spread attacks after a kill is secured,
     // and reposition one tile when doing so improves their engagement.
-    const width=b.mapWidth,height=b.mapHeight;
     const occupiedByEnemy=(x,y,self)=>livingEnemies().filter(e=>e.id!==self.id&&e.position.x===x&&e.position.y===y).length>=4;
     const occupiedByAlly=(x,y)=>livingAllies().some(u=>u.position?.x===x&&u.position?.y===y);
     for(const enemy of livingEnemies().sort((a,c)=>Math.min(...livingAllies().map(u=>distance(a.position,u.position||b.playerPosition)))-Math.min(...livingAllies().map(u=>distance(c.position,u.position||b.playerPosition))))){
