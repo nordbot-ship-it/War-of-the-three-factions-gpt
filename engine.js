@@ -1633,6 +1633,8 @@
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
     const partyResourceRatio=key=>{const members=activeParty.filter(e=>e.status==="active");const current=members.reduce((n,e)=>n+Math.max(0,Number(e[key])||0),0),cap=members.reduce((n,e)=>n+(key==="mana"?effectiveMaxMana(e):effectiveMaxStamina(e)),0);return cap?clamp(current/cap,0,1):0;};
     const visibleHostileUnits=enemyOrder.reduce((set,e)=>{const sight=e.sightTiles||sightTiles(e);for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&sight.some(p=>p.x===v.position.x&&p.y===v.position.y)))set.add(u.id);return set;},new Set());
+    const visibleHostileMembers=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.position&&enemyOrder.some(e=>(e.sightTiles||[]).some(p=>p.x===u.position.x&&p.y===u.position.y)));
+    const strongHostileMembers=visibleHostileMembers.filter(u=>Math.max(Number(u.size)||0,Number(u.totalSize)||0)>=2.5||["A","S","SS","SSS"].includes(String(u.rank||"").toUpperCase())||Number(u.maxHp||0)>=Math.max(30,...enemyOrder.map(e=>Number(e.maxHp)||1))*1.5);
     const visibleThreats=enemyOrder.reduce((set,e)=>{
       const sight=e.sightTiles||sightTiles(e);
       for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y))set.add(u.id);
@@ -1657,6 +1659,9 @@
       const trait=member.personality;
       if(objective==="vengeance"&&hpPct>20)chance=0;
       if(objective==="dungeon_snipe")chance=0;
+      if(objective==="exploration"&&demonSpotted&&partyHpPct>=60&&Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))>=.25)chance=0;
+      if(objective==="grinding"&&strongHostileMembers.length)chance+=20;
+      if(objective==="looting"&&strongHostileMembers.length)chance+=30;
       if(objective==="grinding"&&visibleHostileUnits.size>=3)chance+=20;
       if(objective==="looting"&&visibleHostileUnits.size>=2)chance+=25;
       if(objective==="grinding"||objective==="looting")chance=Math.min(95,chance*1.25);
@@ -1676,6 +1681,8 @@
     if(!party.retreatReason&&((objective==="grinding"||objective==="looting")&&demonSpotted)){
       party.retreatReason="The party spotted the Demon Lord and fled according to its "+INVADER_OBJECTIVES[objective].name+" objective.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
     }
+    if(!party.retreatReason&&objective==="exploration"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The exploration party encountered an overwhelming group or a powerful monster.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    if(!party.retreatReason&&objective==="looting"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The looting party retreated from a dangerous group of monsters.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20){party.retreatReason="The Vengeance party suffered critical losses and can no longer continue.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="questing"){
       const questReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
