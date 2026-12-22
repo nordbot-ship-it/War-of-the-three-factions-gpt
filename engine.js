@@ -800,7 +800,15 @@
         !b.enemies.some(e=>e.id!==enemy.id&&(e.status==="active"||e.status==="downed")&&e.position.x===p.x&&e.position.y===p.y)&&
         !s.units.some(u=>u.id!==blocker.id&&u.status==="active"&&u.floorId===b.floorId&&u.position?.x===p.x&&u.position?.y===p.y)&&
         !(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
-      if(!exits.length)return 0;
+      if(!exits.length){
+        const attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
+        if(enemy.turnAP<attackCost+1)return 0;
+        const before=blocker.count||1;blocker.hp=Math.max(0,(blocker.hp||0)-Math.max(1,enemy.damage||1));normalizeUnitStack(blocker);
+        const killed=Math.max(0,before-(blocker.count||0));
+        b.log.unshift(enemy.name+" attacked "+blocker.name+" blocking the escape route"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
+        if(blocker.status==="defeated"){enemy.turnAP-=attackCost;enemy.position=step;return 1;}
+        enemy.turnAP-=attackCost;return 0;
+      }
       blocker.position=exits[0];enemy.turnAP-=2;enemy.position=step;
       b.log.unshift(enemy.name+" shoved "+blocker.name+" out of the escape route · 2 AP, then moved past · 1 AP.");
       return 1;
