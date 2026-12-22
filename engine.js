@@ -466,7 +466,7 @@
     }else{
       if(u.stealthActive&&s.combat?.active&&!u.ambushDetected)s.combat.log.unshift(u.name+" left stealth.");
       u.stealthActive=false;u.stealthSource=null;u.stealthEffectiveTier=0;u.cannotAttackUntilStanceEnds=false;
-      if(u.stealthWasActive&&!u.ambushDetected)u.stealthExitPenalty=true;
+      if(u.stealthWasActive&&!u.ambushDetected){u.stealthExitPenalty=true;if(u===s.player&&s.combat?.active&&!s.combat.infiniteBP)s.combat.bp=Math.floor((s.combat.bp||0)/2);}
     }
     u.orders=normalized;return clone(u);
   }
