@@ -183,11 +183,13 @@ test("enemy parties include individually stealthed rogue backstabbers", () => {
 test("defender rogue stacks split off a solo backstabber when enemies approach", () => {
   const s = scenario();
   const enemy = s.combat.enemies[0];
+  enemy.position = { x: 4, y: 4 };
+  enemy.facing = "N";
   const rogue = {
     id: "rogue-stack", name: "Defender Rogue", role: "rogue", className: "rogue",
     formation: "backstab", behaviors: ["backstab"], orders: "guard",
     unitKey: "wolf", rank: "D", status: "active", floorId: "floor-1",
-    position: { x: enemy.position.x + 1, y: enemy.position.y + 1 },
+    position: { x: 4, y: 6 },
     count: 3, hp: 300, maxHp: 300, unitMaxHp: 100, size: .8, totalSize: 2.4,
     maxStack: 6, worldBP: 8, stamina: 100, maxStamina: 100, mana: 50, maxMana: 50,
     damage: 7, actionPoints: 3, wounds: [], statusEffects: []
@@ -202,6 +204,8 @@ test("defender rogue stacks split off a solo backstabber when enemies approach",
   assert.equal(scout.formation, "backstab");
   assert.ok(s.combat.log.some(line => line.includes("split off") || line.includes("maneuvered behind")),
     "the rogue AI should announce its split or ambush approach");
+  assert.ok(s.combat.log.some(line => line.includes("backstabbed")),
+    "the detached rogue should reach the rear arc and execute a backstab");
 });
 
 test("passive stealth detection chance follows darkness, normal light, and bright light", () => {
