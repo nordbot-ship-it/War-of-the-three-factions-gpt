@@ -465,8 +465,8 @@
       if(s.combat?.active){if(s.player&&s.combat?.active)s.player.position={...s.combat.playerPosition};const observers=[...(s.combat.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==u.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,s.combat,observer.position,u.position,3))revealStealthTo(observer,u);}
     }else{
       if(u.stealthActive&&s.combat?.active&&!u.ambushDetected)s.combat.log.unshift(u.name+" left stealth.");
-      u.stealthActive=false;u.stealthSource=null;u.stealthEffectiveTier=0;u.cannotAttackUntilStanceEnds=false;
-      if(u.stealthWasActive&&!u.ambushDetected){u.stealthExitPenalty=true;if(u===s.player&&s.combat?.active&&!s.combat.infiniteBP)s.combat.bp=Math.floor((s.combat.bp||0)/2);}
+      if(u.stealthActive&&u.stealthWasActive&&!u.ambushDetected){u.stealthExitPenalty=true;if(u===s.player&&s.combat?.active&&!s.combat.infiniteBP)s.combat.bp=Math.floor((s.combat.bp||0)/2);}
+      u.stealthActive=false;u.stealthSource=null;u.stealthEffectiveTier=0;u.cannotAttackUntilStanceEnds=false;u.stealthWasActive=false;
     }
     u.orders=normalized;return clone(u);
   }
@@ -479,7 +479,7 @@
     const unitRank=RANK_INDEX[String(unit.rank??unit.overallRank??"F").toUpperCase()]??0;if(key>0&&unitRank<RANK_INDEX.D)throw new Error("Stealth skills and spells require D rank or higher.");if(key===5&&unitRank<RANK_INDEX.A)throw new Error("Invisible requires A rank or higher.");
     if(key===0){
       if(unit.stealthActive&&!unit.ambushDetected){unit.stealthExitPenalty=true;if(unitId==="demon-lord")b.bp=Math.floor((b.bp||0)/2);}
-      unit.stealthActive=false;unit.stealthSource=null;unit.stealthTier=0;unit.stealthEffectiveTier=0;unit.cannotAttackUntilStanceEnds=false;return clone(unit);
+      unit.stealthActive=false;unit.stealthSource=null;unit.stealthTier=0;unit.stealthEffectiveTier=0;unit.cannotAttackUntilStanceEnds=false;unit.stealthWasActive=false;return clone(unit);
     }
     unit.stealthTier=key;unit.stealthActive=true;unit.stealthSource="skill";unit.stealthEffectiveTier=key;unit.stealthWasActive=true;unit.ambushDetected=false;
     if(s.player)s.player.position={...b.playerPosition};const observers=[...(b.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==unit.id&&v.position);
