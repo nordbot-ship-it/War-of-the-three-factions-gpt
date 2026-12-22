@@ -368,7 +368,19 @@
   }
   function expireDownedEnemies(s,b) {
     for(const enemy of b.enemies){if(enemy.status!=="downed")continue;const downedAt=Number.isFinite(enemy.downedAtTurn)?enemy.downedAtTurn:b.turn;
-      if(b.turn-downedAt>=3){enemy.status="defeated";enemy.hp=0;enemy.icon="💀";enemy.expiredAfterDowned=true;s.player.kills.players++;b.log.unshift(enemy.name+" died after remaining downed for three battle turns.");}}
+      if(b.turn-downedAt>=3){enemy.status="defeated";enemy.hp=0;enemy.icon="💀";enemy.expiredAfterDowned=true;s.player.kills.players++;
+        if(b.partyState){
+          b.partyState.recentDeaths=[...(b.partyState.recentDeaths||[]),{turn:b.turn,id:enemy.id}];
+          if(enemy.id===b.partyState.leaderId){
+            b.partyState.leaderDeaths=(b.partyState.leaderDeaths||0)+1;
+            const successor=b.enemies.find(e=>e.id!==enemy.id&&e.status==="active"&&e.hp>0);
+            b.partyState.leaderId=successor?.id||null;
+            b.log.unshift(successor?successor.name+" became the new party leader.":"The human party has no eligible leader remaining.");
+            if(b.partyState.leaderDeaths>=3)b.partyState.retreatReason="Three party leaders were killed.";
+          }
+        }
+        b.log.unshift(enemy.name+" died after remaining downed for three battle turns.");
+      }}
     updateBattleClearState(b);
   }
   function endBattle(s) {
@@ -623,7 +635,7 @@
     if(!Array.isArray(party.recentDeaths))party.recentDeaths=[];
     if(!Array.isArray(party.lootCollected))party.lootCollected=[];
     if(!Array.isArray(party.escapedIds))party.escapedIds=[];
-    if(!party.leaderId||!enemyOrder.some(e=>e.id===party.leaderId&&e.status==="active")){
+    if(!party.leaderId||!b.enemies.some(e=>e.id===party.leaderId&&!["defeated","captured","escaped"].includes(e.status))){
       const nextLeader=enemyOrder.find(e=>e.status==="active");
       if(nextLeader)party.leaderId=nextLeader.id;
     }
@@ -653,6 +665,7 @@
       return clamp(chance,0,95);
     };
     const entrance=party.entrance||floor(s,b.floorId).entrance||{x:0,y:0};
+    if(party.retreatReason)for(const e of activeParty)e.retreating=true;
     const retreating=!!party.retreatReason||activeParty.some(e=>e.retreating);
     if(!retreating&&party.leaderId){
       const leader=b.enemies.find(e=>e.id===party.leaderId&&e.status==="active");
@@ -769,7 +782,7 @@
       if(!exits.length)return 0;
       blocker.position=exits[0];enemy.turnAP-=2;enemy.position=step;
       b.log.unshift(enemy.name+" shoved "+blocker.name+" out of the escape route · 2 AP, then moved past · 1 AP.");
-      return 3;
+      return 1;
     };
     for(const enemy of enemyOrder.filter(e=>e.status==="active"&&e.retreating)){
       enemy.turnAP=3;
