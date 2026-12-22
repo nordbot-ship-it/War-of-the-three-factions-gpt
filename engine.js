@@ -1309,7 +1309,7 @@
     updateBattleClearState(b);
     return {target:clone(target),active:b.active};
   }
-  function resolveDialogueProposal(s,proposal){
+  function resolveDialogueProposal(s,proposal,heardBy={}){
     const b=s?.combat;
     if(!b?.active)throw new Error("There is no active battle to receive dialogue orders.");
     if(!proposal||typeof proposal!=="object"||Array.isArray(proposal))throw new Error("The agent did not provide a valid action proposal.");
@@ -1327,6 +1327,8 @@
     const playerPos=b.playerPosition||s.player.position||{x:0,y:0};
     const targetDistance=u=>distance(u.position,playerPos);
     const log=message=>{b.log=Array.isArray(b.log)?b.log:[];b.log.unshift(message);};
+    const audibleIds=isAlly?(heardBy.allies||[]):(heardBy.enemies||[]);
+    if(targets.some(u=>!audibleIds.includes(u.id)))throw new Error("One or more targets could not hear the Demon Lord's message.");
     if(isAlly&&targets.some(u=>u.floorId&&u.floorId!==b.floorId))throw new Error("That ally is not participating on this battle floor.");
     if(isAlly&&targets.some(u=>targetDistance(u)>3))throw new Error("Your ally is too far away to hear and receive that order.");
     if(type==="ally_rally"){
