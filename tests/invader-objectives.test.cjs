@@ -98,6 +98,15 @@ test("Dungeon Snipe is locked behind failed Vengeance and uses a small elite tea
   assert.equal(s.combat.partyState.snipeAssignments.filter(a => a.role === "core").length, 3);
 });
 
+test("Looting parties actually collect a chest when their looting team reaches it", () => {
+  const s = scenario("looting");
+  for (let turn = 0; turn < 16 && s.combat.active && !s.combat.partyState.lootCollected.length; turn++) {
+    E.nextBattleTurn(s);
+  }
+  assert.ok(s.combat.partyState.lootCollected.some(item => item.roomId === "test-chest"),
+    "the looting team should physically reach and collect the placed chest");
+});
+
 test("objective trap risk follows the requested relative priorities", () => {
   const expected = { exploration: .1, grinding: .35, vengeance: .35, questing: .35, dungeon_clear: .35, looting: .65, dungeon_snipe: .35 };
   for (const [key, chance] of Object.entries(expected)) {
