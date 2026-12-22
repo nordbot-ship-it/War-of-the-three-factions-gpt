@@ -551,7 +551,7 @@
     unit.stamina=Math.min(unit.stamina,effectiveMaxStamina(unit));
   }
   const WOUND_TYPES=Object.freeze({pierced:"Pierced",burn:"Burn",slash:"Slash",blunt:"Blunt",crush:"Crush"});
-  function woundSizeFor(damage,maxHp){const r=Math.max(0,Number(damage)||0)/Math.max(1,Number(maxHp)||1);return r>=.22?"large":r>=.1?"medium":"small";}
+  function woundSizeFor(damage,maxHp){const dealt=Math.max(0,Number(damage)||0);return dealt>=9?"large":dealt>=5?"medium":"small";}
   function woundEffects(w){const size=w.size==="large"?1:w.size==="medium"?.55:.25,treated=w.bandaged?.5:1,unhealed=1-clamp(Number(w.healedPct)||0,0,1),factor=treated*unhealed;return {healthPct:.1*size*factor,staminaPct:.1*size*factor,speedPct:.12*size*factor,dodgePct:12*size*factor,fleePct:12*size*factor};}
   function woundTotals(u={}){return (u.wounds||[]).reduce((a,w)=>{const e=woundEffects(w);for(const k of Object.keys(a))a[k]+=e[k];return a;},{healthPct:0,staminaPct:0,speedPct:0,dodgePct:0,fleePct:0});}
   function woundKind(source=""){const k=String(source).toLowerCase();if(/fire|flame|burn|immolate/.test(k))return "burn";if(/pierc|arrow|bow|bolt|spear|dagger|knife|stab|small blade|ranged/.test(k))return "pierced";if(/slash|sword|cleave|blade/.test(k))return "slash";if(/crush|hammer|maul/.test(k))return "crush";return "blunt";}
