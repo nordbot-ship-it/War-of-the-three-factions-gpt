@@ -13,14 +13,14 @@
 
   const STAT_NAMES = ["Body","Magic","Knowledge","Creation","Alchemy"];
   const UNIT_CATALOG = {
-    slime:{name:"Slime",rank:"F",role:"support",ap:1,hp:18,damage:2,description:"A weak but adaptable general unit."},
-    rat:{name:"Rat",rank:"F",role:"melee",ap:2,hp:12,damage:4,description:"Small, quick, and inexpensive."},
-    bat:{name:"Bat",rank:"E",role:"ranged",ap:3,hp:10,damage:5,description:"A fragile flying scout."},
-    wolf:{name:"Wolf",rank:"E",role:"melee",ap:3,hp:24,damage:7,description:"A fast hunting unit."},
-    goblin:{name:"Goblin",rank:"E",role:"melee",ap:5,hp:34,damage:8,description:"A versatile basic soldier."},
-    kobold:{name:"Kobold",rank:"D",role:"ranged",ap:10,hp:42,damage:13,description:"A disciplined skirmisher."},
-    orc:{name:"Orc",rank:"D",role:"tank",ap:20,hp:105,damage:12,description:"A durable frontline fighter."},
-    dark_elf:{name:"Dark Elf",rank:"C",role:"ranged",ap:50,hp:78,damage:28,description:"An elite ranged combatant."}
+    slime:{name:"Slime",icon:"🟢",rank:"F",role:"support",ap:1,hp:18,damage:2,description:"A weak but adaptable general unit."},
+    rat:{name:"Rat",icon:"🐀",rank:"F",role:"melee",ap:2,hp:12,damage:4,description:"Small, quick, and inexpensive."},
+    bat:{name:"Bat",icon:"🦇",rank:"E",role:"ranged",ap:3,hp:10,damage:5,description:"A fragile flying scout."},
+    wolf:{name:"Wolf",icon:"🐺",rank:"E",role:"melee",ap:3,hp:24,damage:7,description:"A fast hunting unit."},
+    goblin:{name:"Goblin",icon:"👺",rank:"E",role:"melee",ap:5,hp:34,damage:8,description:"A versatile basic soldier."},
+    kobold:{name:"Kobold",icon:"🦎",rank:"D",role:"ranged",ap:10,hp:42,damage:13,description:"A disciplined skirmisher."},
+    orc:{name:"Orc",icon:"👹",rank:"D",role:"tank",ap:20,hp:105,damage:12,description:"A durable frontline fighter."},
+    dark_elf:{name:"Dark Elf",icon:"🧝",rank:"C",role:"ranged",ap:50,hp:78,damage:28,description:"An elite ranged combatant."}
   };
   const ROOM_CATALOG = {
     corridor:{name:"Corridor",dp:0,ap:3,kind:"path",hostile:false},
@@ -173,8 +173,8 @@
   function splitUnitStack(s,unitId,splitCount) {
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
-    const def=UNIT_CATALOG[u.unitKey],newStack={...clone(u),id:uid("unit"),count:splitCount,hp:Math.max(1,Math.round(u.hp*splitCount/u.count)),maxHp:def.hp*splitCount,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};
-    u.count-=splitCount;u.hp-=newStack.hp;u.maxHp=def.hp*u.count;s.units.push(newStack);
+    const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,share=Math.min(u.hp,Math.round(u.hp*splitCount/u.count)),newStack={...clone(u),id:uid("unit"),count:splitCount,hp:share,maxHp:perUnit*splitCount,unitMaxHp:perUnit,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};
+    u.count-=splitCount;u.hp-=share;u.maxHp=perUnit*u.count;s.units.push(newStack);
     addEvent(s,"unit",`${u.name} stack split into groups of ${u.count} and ${newStack.count}.`);return clone(newStack);
   }
   function combineUnitStacks(s,firstId,secondId) {
@@ -182,7 +182,7 @@
     const a=s.units.find(v=>v.id===firstId&&v.status==="active"),b=s.units.find(v=>v.id===secondId&&v.status==="active");
     if(!a||!b||a.unitKey!==b.unitKey)throw new Error("Only active stacks of the same unit type can be combined.");
     if(a.floorId!==b.floorId||a.position?.x!==b.position?.x||a.position?.y!==b.position?.y)throw new Error("Move both stacks to the same tile before combining.");
-    const def=UNIT_CATALOG[a.unitKey];a.count+=b.count;a.hp+=b.hp;a.maxHp=def.hp*a.count;b.status="combined";b.count=0;
+    const def=UNIT_CATALOG[a.unitKey],perUnit=a.unitMaxHp||b.unitMaxHp||def.hp;a.unitMaxHp=perUnit;a.count+=b.count;a.hp+=b.hp;a.maxHp=perUnit*a.count;b.status="combined";b.count=0;
     addEvent(s,"unit",`${a.name} stacks combined into one stack of ${a.count}.`);return clone(a);
   }
   function suggestConditionToDM(s,suggestion) {
@@ -230,8 +230,8 @@
     if(occupants.reduce((n,u)=>n+u.count,0)+count>4)throw new Error("That tile already has four units. Choose another tile.");
     const cost=def.ap*count;spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
-    if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;}
-    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
+    if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;stack.unitMaxHp=stack.unitMaxHp||def.hp;}
+    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
     s.player.unitsSpawned+=count;addEvent(s,"unit",`${count} ${def.name}${count>1?"s":""} summoned for ${cost} AP.`,{unitKey:key,count});
     return clone(stack);
   }
@@ -382,10 +382,12 @@
       if(!inRange.length)continue;
       inRange.sort((a,c)=>targetScore(a)-targetScore(c)||distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition));
       target=inRange[0];
-      const damage=Math.max(1,enemy.damage||1),before=target.hp;
+      const damage=Math.max(1,enemy.damage||1),beforeCount=target.count,perUnit=target.unitMaxHp||((target.maxHp||target.hp)/Math.max(1,target.count));
       target.hp=Math.max(0,target.hp-damage);
-      b.log.unshift(`${enemy.name} dealt ${damage} damage to ${target.name}.`);
-      if(before>0&&target.hp===0){target.status="defeated";s.player.unitsLost+=target.count;b.log.unshift(`${target.name} stack was wiped out.`);}
+      const survivors=target.hp>0?Math.min(target.count,Math.ceil(target.hp/perUnit)):0;
+      if(survivors<target.count){const lost=target.count-survivors;target.count=survivors;target.maxHp=perUnit*survivors;s.player.unitsLost+=lost;b.log.unshift(`${lost} ${target.name} ${lost===1?"unit":"units"} fell.`);}
+      b.log.unshift(`${enemy.name} dealt ${damage} damage to ${target.name} stack (${beforeCount} → ${target.count} units).`);
+      if(target.hp===0){target.status="defeated";b.log.unshift(`${target.name} stack was wiped out.`);}
     }
     b.turn++;b.round++;b.bp=b.bpMax;
     return {turn:b.turn,bp:b.bp,active:b.active};
