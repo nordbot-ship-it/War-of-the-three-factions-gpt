@@ -837,7 +837,7 @@
         !b.enemies.some(e=>e.id!==enemy.id&&(e.status==="active"||e.status==="downed")&&e.position.x===p.x&&e.position.y===p.y)&&
         !s.units.some(u=>u.id!==blocker.id&&u.status==="active"&&u.floorId===b.floorId&&u.position?.x===p.x&&u.position?.y===p.y)&&
         !(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
-      if(!exits.length||blockerPoise>=enemyPoise){
+      if(!exits.length){
         const attackCost=enemy.attackAP||2;
         if(enemy.turnAP<attackCost+1)return 0;
         const before=blocker.count||1;blocker.hp=Math.max(0,(blocker.hp||0)-Math.max(1,enemy.damage||1));normalizeUnitStack(blocker);
@@ -846,8 +846,25 @@
         if(blocker.status==="defeated"){enemy.turnAP-=attackCost;enemy.position=step;return 1;}
         enemy.turnAP-=attackCost;return 0;
       }
-      blocker.position=exits[0];enemy.turnAP-=2;enemy.position=step;
-      b.log.unshift(enemy.name+" shoved "+blocker.name+" out of the escape route · 2 AP, then moved past · 1 AP.");
+      const moverSize=Math.max(unitSize(enemy),Number(enemy.totalSize)||0);
+      const blockerSize=Math.max(unitSize(blocker),Number(blocker.totalSize)||0);
+      const shoveChance=blockerSize<moverSize?1:Math.max(.03,.5*moverSize/blockerSize);
+      enemy.turnAP-=2;
+      if(Math.random()>=shoveChance){
+        const overwhelming=blockerSize>=moverSize*2.5;
+        if(overwhelming){
+          enemy.status="downed";enemy.downedAtTurn=b.turn;enemy.downedAtRound=b.round;enemy.downedHp=enemy.hp||1;enemy.hp=0;enemy.icon="✚";
+          b.log.unshift(enemy.name+" tried to shove past the vastly larger "+blocker.name+" and was instantly knocked down.");
+        }else{
+          const collisionDamage=Math.max(1,Math.ceil(blockerSize/Math.max(.1,moverSize)));
+          enemy.hp=Math.max(0,(enemy.hp||1)-collisionDamage);
+          b.log.unshift(enemy.name+" failed to shove past "+blocker.name+" and took "+collisionDamage+" collision damage.");
+          if(enemy.hp<=0){enemy.status="downed";enemy.downedAtTurn=b.turn;enemy.downedAtRound=b.round;enemy.downedHp=1;enemy.icon="✚";}
+        }
+        return 0;
+      }
+      blocker.position=exits[0];enemy.turnAP-=1;enemy.position=step;
+      b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · 3 AP.");
       return 1;
     };
     for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
