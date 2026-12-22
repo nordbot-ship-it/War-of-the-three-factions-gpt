@@ -41,7 +41,7 @@
 <section id="gameScreen" class="hidden"><div class="screen-title" id="pageTitle">Dungeon</div><div class="sub" id="pageSub">Manage the structure of your domain.</div><div id="pageContent"></div></section>
 </main>
 <nav class="tabs hidden" id="tabs"><button type="button" data-tab="dungeon" class="active">Dungeon</button><button type="button" data-tab="units">Units</button><button type="button" data-tab="conditions">Conditions</button><button type="button" data-tab="alchemy">Alchemy</button><button type="button" data-tab="stats">Stats</button><button type="button" data-tab="vassals">Vassals</button><button type="button" data-tab="combat">Combat</button><button type="button" data-tab="events">Events</button></nav>
-<script src="engine.js?v=support-regroup-tested1"></script>
+<script src="engine.js?v=precombat-party-organization1"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;let state=null,tab='dungeon',selected={x:2,y:2},selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='slash',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,message='';const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function humanIcon(e){
@@ -86,7 +86,7 @@ function combatMap(b){
 const f=state.dungeon.floors.find(z=>z.id===b.floorId);let cells='';
 const attackRange={slash:1,cleave:1,dark_blast:2,immolate:2}[selectedAttackStyle]||1,showTargets=combatMenu==='targets',hideStandingEnemies=combatMenu==='party'&&combatPartyTab==='prisoners';
 const faceArrow={N:'↑',E:'→',S:'↓',W:'←'};
-function kind(u){const bs=u.behaviors||[];if(['frontline','midline','backline','flanker','backstab'].includes(u.formation))return u.formation;if(bs.includes('backstab'))return 'backstab';if(bs.includes('flanker'))return 'flanker';if(bs.includes('frontline')||bs.includes('head_on')||u.role==='tank'||u.role==='melee')return 'frontline';if(bs.includes('midline'))return 'midline';if(bs.includes('backline')||['ranged','mage','healer'].includes(u.role))return 'backline';return 'midline'}
+function kind(u){if(['frontline','backline'].includes(u.stackPosition))return u.stackPosition;const bs=u.behaviors||[];if(['frontline','midline','backline','flanker','backstab'].includes(u.formation))return u.formation;if(bs.includes('backstab'))return 'backstab';if(bs.includes('flanker'))return 'flanker';if(bs.includes('frontline')||bs.includes('head_on')||u.role==='tank'||u.role==='melee')return 'frontline';if(bs.includes('midline'))return 'midline';if(bs.includes('backline')||['ranged','mage','healer'].includes(u.role))return 'backline';return 'midline'}
 function autoFace(pos,targets){const t=targets.slice().sort((a,c)=>Math.max(Math.abs(a.position.x-pos.x),Math.abs(a.position.y-pos.y))-Math.max(Math.abs(c.position.x-pos.x),Math.abs(c.position.y-pos.y)))[0];if(!t)return 'N';const dx=t.position.x-pos.x,dy=t.position.y-pos.y;return Math.abs(dx)>Math.abs(dy)?(dx>=0?'E':'W'):(dy>=0?'S':'N')}
 function slot(role,index,face){
 const isFront=role==='frontline'||role==='flanker';
