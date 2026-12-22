@@ -435,7 +435,7 @@
       const d=distance(enemy.position,objective);
       const enemyReach=enemy.role==="mage"?3:enemy.role==="ranged"?2:1;
       const canStep=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&
-        !livingEnemies().some(other=>other.id!==enemy.id&&other.position.x===x&&other.position.y===y)&&
+        livingEnemies().filter(other=>other.id!==enemy.id&&other.position.x===x&&other.position.y===y).length<4&&
         !livingAllies().some(u=>u.position?.x===x&&u.position?.y===y)&&
         (x===objective.x&&y===objective.y||!(b.playerPosition.x===x&&b.playerPosition.y===y));
       const damageCore=()=>{core.hp=0;core.status="destroyed";b.log.unshift(enemy.name+" entered the core room and destroyed the 1-HP Dungeon Core.");addEvent(s,"combat","The Dungeon Core was destroyed by an invader.");};
