@@ -333,7 +333,7 @@
     if(distance>limits[style])throw new Error(`Target is ${distance} tiles away; this attack reaches only ${limits[style]}.`);
     b.bp-=attackCost;const damage=style==="ranged3"?18:style==="ranged2"?14:12;
     target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
-    b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance}.`);
+    b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance} · ${attackCost} BP.`);
     if(target.hp===0){target.status="defeated";target.icon="💀";s.player.kills.players++;b.log.unshift(`${target.name} was defeated.`);}
     if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
     return {damage,target:clone(target),active:b.active};
@@ -496,10 +496,11 @@
       return best;
     };
     const loseAllCores=()=>{
-      const otherCores=(b.cores||[]).filter(c=>c.id!==core.id&&c.status==="active"&&c.hp>0);
-      if(otherCores.length)return false;
+      const otherCores=[...(b.cores||[]),...(player.cores||[]),...(s.dungeon.cores||[])].filter((c,i,a)=>c.id!==core.id&&(c.status||"active")!=="destroyed"&&(c.hp===undefined||c.hp>0)&&a.findIndex(v=>v.id===c.id)===i);
+      if(otherCores.length){core.hp=0;core.status="destroyed";return false;}
       core.hp=0;core.status="destroyed";player.hp=0;
       for(const u of s.units){if(u.status==="active"){u.status="defeated";u.hp=0;}}
+      for(const v of s.vassals||[]){if(v.status==="active")v.status="dead";}
       b.active=false;b.defeat=true;
       b.log.unshift("The final Dungeon Core was destroyed. The Demon Lord and all remaining minions have perished.");
       addEvent(s,"combat","The last owned Dungeon Core was destroyed. The Demon Lord and all minions died instantly.");
