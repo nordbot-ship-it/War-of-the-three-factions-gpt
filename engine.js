@@ -1211,25 +1211,27 @@
         if(visibleAllies.length){
           visibleAllies.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position));
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
-          if(formation==="backline"||priority==="support"){
-            // Backliners split from their exploration stack only after combat
-            // starts, and move to a real firing lane within their own reach.
+          if(formation==="backline"){
+            // Backliners split only after a nearby frontline has established
+            // a screen. Their firing lane stays close to that frontline.
             const frontliners=enemyOrder.filter(v=>v.id!==enemy.id&&v.status==="active"&&formationKind(v)==="frontline"&&distance(v.position,targetAlly.position)<=2);
             const screen=frontliners.sort((a,c)=>distance(a.position,targetAlly.position)-distance(c.position,targetAlly.position))[0];
             const firingTiles=[];
-            for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+            if(screen)for(let y=0;y<height;y++)for(let x=0;x<width;x++){
               const p={x,y},d=distance(p,targetAlly.position);
-              if(d<2||d>Math.max(2,reach)||x===targetAlly.position.x&&y===targetAlly.position.y)continue;
+              if(d<2||d>Math.max(2,reach)||distance(screen.position,p)>2||x===targetAlly.position.x&&y===targetAlly.position.y)continue;
               if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))continue;
               if(enemyOrder.some(v=>v.id!==enemy.id&&v.status==="active"&&v.position.x===x&&v.position.y===y))continue;
-              if(screen&&distance(screen.position,targetAlly.position)>=d)continue;
+              if(distance(screen.position,targetAlly.position)>=d)continue;
               firingTiles.push(p);
             }
             firingTiles.sort((a,c)=>distance(enemy.position,a)-distance(enemy.position,c));
-            goal=firingTiles[0]||{...enemy.position};
+            goal=firingTiles[0]||{...(screen?.position||enemy.position)};
           }else if(formation==="midline"){
-            const dx=Math.sign(enemy.position.x-targetAlly.position.x),dy=Math.sign(enemy.position.y-targetAlly.position.y);
-            goal={x:clamp(targetAlly.position.x+dx*2,0,width-1),y:clamp(targetAlly.position.y+dy*2,0,height-1)};
+            // Midline/support advances with the nearest frontline stack.
+            const frontliners=enemyOrder.filter(v=>v.id!==enemy.id&&v.status==="active"&&formationKind(v)==="frontline");
+            const screen=frontliners.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
+            goal=screen?{...screen.position}:{...enemy.position};
           }else if(formation==="flanker"||formation==="backstab"){
             const flankA={x:targetAlly.position.x-face.y,y:targetAlly.position.y+face.x};
             const flankB={x:targetAlly.position.x+face.y,y:targetAlly.position.y-face.x};
@@ -1276,7 +1278,8 @@
         }
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
         enemy.position=step;enemy.turnAP--;
-        b.log.unshift(enemy.name+" moved to a "+(formation==="backstab"?"backstab/flank":"flanking")+" position around the allied stack · 1 AP.");
+        const movementLabel=formation==="backstab"?"backstab/flank":formation==="flanker"?"flanking":formation==="backline"?"ranged firing":formation==="midline"?"supporting":"engagement";
+        b.log.unshift(enemy.name+" moved to a "+movementLabel+" position around the allied stack · 1 AP.");
       }
     }
 
