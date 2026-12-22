@@ -106,10 +106,7 @@
 .inspect-condition-top strong{font-size:20px;color:#e6c344}
 .inspect-body-layout{display:flex;justify-content:center;align-items:center;min-height:250px;padding:8px 0 2px;background:radial-gradient(ellipse at center,#292929 0%,#191919 68%,transparent 100%)}
 .inspect-body-figure{display:block;width:min(100%,220px);height:290px;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}
-.inspect-body-part{stroke:#111;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
-.inspect-body-legend{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;padding:7px 0 11px;color:#aaa;font-size:10px}
-.inspect-body-legend span{display:flex;align-items:center;gap:4px}
-.inspect-body-legend i{width:9px;height:9px;border:1px solid #777;border-radius:2px;display:inline-block}
+.inspect-body-part{stroke:#171717;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.inspect-body-hair{pointer-events:none}.inspect-body-face{pointer-events:none}
 .inspect-status-list,.inspect-wounds-list{border-top:1px solid #383838;padding-top:10px;margin-top:8px}
 .inspect-status-effect{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;margin:4px 0;background:#222;border-radius:6px;font-size:12px}
 </style>
@@ -216,15 +213,35 @@ return '<div class="split-controls"><span class="label">Detach</span><select id=
 
 function inspectBodyPanel(unit){
  const parts=E.initializeBodyParts(unit),status=Array.isArray(unit.statusEffects)?unit.statusEffects:[];
+ const sex=String(unit.sex||"female").toLowerCase();
+ const male=sex==="male"||sex==="man";
  const fill=key=>{const p=parts[key]||{hp:1,maxHp:1};if(p.obliterated||p.hp<=0)return '#080808';const ratio=p.hp/Math.max(1,p.maxHp);return ratio<.34?'#c9362b':ratio<.67?'#e47a28':ratio<.999?'#e6c344':'#87918b';};
  const title=key=>{const p=parts[key]||{hp:0,maxHp:0};return key.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase())+': '+(p.obliterated||p.hp<=0?'Missing':Math.max(0,Math.round(p.hp/Math.max(1,p.maxHp)*100))+'%');};
  const shape=(key,d)=>'<path class="inspect-body-part" d="'+d+'" fill="'+fill(key)+'"><title>'+esc(title(key))+'</title></path>';
  const ellipse=(key,cx,cy,rx,ry)=>'<ellipse class="inspect-body-part" cx="'+cx+'" cy="'+cy+'" rx="'+rx+'" ry="'+ry+'" fill="'+fill(key)+'"><title>'+esc(title(key))+'</title></ellipse>';
- const figure='<svg class="inspect-body-figure" viewBox="0 0 200 300" role="img" aria-label="Segmented body condition diagram">'+ellipse('head',100,27,17,21)+shape('neck','M91 48 L109 48 L112 68 L88 68 Z')+shape('torso','M78 66 Q100 58 122 66 L132 133 Q115 146 100 145 Q85 146 68 133 Z')+shape('leftArm','M75 69 L58 74 L39 139 L52 146 L78 94 Z')+shape('rightArm','M125 69 L142 74 L161 139 L148 146 L122 94 Z')+ellipse('leftHand',45,155,10,13)+ellipse('rightHand',155,155,10,13)+shape('leftLeg','M75 139 L99 143 L96 228 L80 228 L68 165 Z')+shape('rightLeg','M101 143 L125 139 L132 165 L120 228 L104 228 Z')+shape('leftFoot','M80 225 L96 225 L95 253 L66 258 Q61 251 70 244 Z')+shape('rightFoot','M104 225 L120 225 L130 244 Q139 251 134 258 L105 253 Z')+'</svg>';
+ const head=male
+  ?'<path d="M82 43Q75 27 81 12Q88 1 101 3Q118 3 123 18Q127 32 118 47L113 55H87Z" fill="#292321" stroke="#111" stroke-width="1.8"/><path d="M84 25Q82 7 100 5Q119 4 122 22Q113 16 106 17Q95 17 84 25Z" fill="#292321"/>'
+  :'<path d="M78 43Q72 23 79 10Q86 0 101 2Q119 3 124 19Q128 35 120 52L116 63L108 53H88L80 61L77 48Z" fill="#34251f" stroke="#111" stroke-width="1.8"/><path d="M79 25Q77 5 98 3Q120 1 124 23Q114 16 104 17Q91 17 79 25Z" fill="#34251f"/>';
+ const torso=male
+  ?'M87 65Q75 66 68 73L57 88L66 111L75 105L78 143Q100 151 122 143L125 105L134 111L143 88L132 73Q125 66 113 65L109 59H91Z'
+  :'M88 65Q79 66 73 73L64 87L70 108L79 103L82 119Q76 132 79 145Q100 152 121 145Q124 132 118 119L121 103L130 108L136 87L127 73Q121 66 112 65L108 59H92Z';
+ const figure='<svg class="inspect-body-figure '+(male?'male':'female')+'" viewBox="0 0 200 300" role="img" aria-label="'+(male?'Male':'Female')+' body condition diagram">'
+  +shape('head','M84 18Q87 5 101 5Q115 5 118 18L116 39Q112 53 101 55Q90 53 86 39Z')
+  +'<g class="inspect-body-hair">'+head+'</g>'
+  +shape('neck','M91 49Q100 54 109 49L111 68Q100 74 89 68Z')
+  +shape('torso',torso)
+  +shape('leftArm','M72 72Q64 70 59 80L43 126Q40 136 47 142Q53 145 58 136L77 96Z')
+  +shape('rightArm','M128 72Q136 70 141 80L157 126Q160 136 153 142Q147 145 142 136L123 96Z')
+  +shape('leftHand','M44 137Q36 137 34 147L35 161Q37 168 44 164L51 154L51 144Z')
+  +shape('rightHand','M156 137Q164 137 166 147L165 161Q163 168 156 164L149 154L149 144Z')
+  +shape('leftLeg','M80 141Q90 146 99 145L97 225Q94 237 87 239L75 230L72 174Z')
+  +shape('rightLeg','M101 145Q111 146 120 141L128 174L125 230L113 239Q106 237 103 225Z')
+  +shape('leftFoot','M76 228Q84 235 96 230L96 251Q89 258 65 259Q60 257 66 249Z')
+  +shape('rightFoot','M104 230Q116 235 124 228L134 249Q140 257 135 259Q111 258 104 251Z')
+  +'<g class="inspect-body-face"><path d="M94 29Q97 31 99 29M103 29Q106 31 108 29M97 40Q101 43 105 40" fill="none" stroke="#382a25" stroke-width="1.5" stroke-linecap="round"/></g></svg>';
  const effects=status.length?status.map(effect=>{const def=E.catalogs.statusEffects[effect.key]||{name:effect.key};const tier=E.statusEffectTier(effect.key,Number(effect.amount)||0);return '<div class="inspect-status-effect"><span>'+esc(def.name)+(tier?' · '+esc(tier):'')+'</span><span class="muted">'+(Number.isFinite(effect.remainingTurns)?effect.remainingTurns+' turns':effect.amount?effect.amount+'%':'')+'</span></div>';}).join(''):'<div class="label">No active status effects.</div>';
  const wounds=Array.isArray(unit.wounds)&&unit.wounds.length?unit.wounds.map(w=>'<div class="label">'+esc(w.size)+' '+esc(w.type)+' · '+esc(w.bodyPart||'Unknown location')+' · '+(w.bandaged?'Bandaged':'Untreated')+'</div>').join(''):'<div class="label">No wounds.</div>';
- const legend='<div class="inspect-body-legend"><span><i style="background:#87918b"></i>Healthy</span><span><i style="background:#e6c344"></i>Damaged</span><span><i style="background:#e47a28"></i>Severe</span><span><i style="background:#c9362b"></i>Critical</span><span><i style="background:#080808"></i>Missing</span></div>';
- return '<div class="inspect-condition-top"><b>Pain</b><strong>'+Math.round(Number(unit.pain)||0)+'%</strong>'+(unit.downedShock?'<span class="pill">Down Shock</span>':'')+'</div><div class="inspect-body-layout">'+figure+'</div>'+legend+'<div class="inspect-status-list"><h3>Status Effects</h3>'+effects+'</div><div class="inspect-wounds-list"><h3>Wounds</h3>'+wounds+'</div>';
+ return '<div class="inspect-condition-top"><b>Pain</b><strong>'+Math.round(Number(unit.pain)||0)+'%</strong>'+(unit.downedShock?'<span class="pill">Down Shock</span>':'')+'</div><div class="inspect-body-layout">'+figure+'</div><div class="inspect-status-list"><h3>Status Effects</h3>'+effects+'</div><div class="inspect-wounds-list"><h3>Wounds</h3>'+wounds+'</div>';
 }
 function inspectStatStar(enemy){
  const stats=["Knowledge","Power","Body","Mana","Magic"];
