@@ -64,9 +64,10 @@
 .battlecell.art-index-12 .tile-art{background-position:0% 100%!important}
 .battlecell.art-index-13 .tile-art{background-position:33.333% 100%!important}
 .battlecell.art-index-14 .tile-art{background-position:66.667% 100%!important}
+.battlecell.art-index-15 .tile-art{background-position:100% 100%!important}
 
 /* Definitive override: texture atlas owns the tile surface; suppress legacy overlays. */
-.battlecell[class*="art-index-"] .tile-art{background-color:transparent!important;background-image:url("assets/dungeon_tileset.svg?rev=3")!important;background-size:400% 400%!important;background-repeat:no-repeat!important}
+.battlecell[class*="art-index-"] .tile-art{background-color:transparent!important;background-image:url("assets/dungeon_tileset.svg?rev=8")!important;background-size:400% 400%!important;background-repeat:no-repeat!important}
 .battlecell[class*="art-index-"] .tile-art:before,
 .battlecell[class*="art-index-"] .tile-art:after{content:none!important;display:none!important;background:none!important;box-shadow:none!important}
 .battlecell[class*="art-index-"] .tile-art .edge{display:none!important}
@@ -172,14 +173,16 @@ const enemyGroups=humans.length?stackGroup(humans,humans[0].facing||autoFace({x,
 const ownGroups=own.map(u=>{const face=u.facing||autoFace({x,y},b.enemies.filter(e=>e.status==='active'));const count=Math.max(1,Math.min(50,u.count||1));return stackGroup(Array.from({length:count},()=>u),face,'ally')}).join('');
 const stackCount=humans.length+own.reduce((n,u)=>n+Math.max(1,Math.min(50,u.count||1)),0),cellHeight=Math.max(48,Math.ceil(stackCount/3)*12+10);
 const candle=(state.dungeon.lights||[]).find(l=>l.floorId===f.id&&l.x===x&&l.y===y),lightLevel=E.lightLevelAt(state,{x,y},f.id);const icons=enemyGroups+ownGroups+(candle?'<span title="'+(candle.name||'Candle')+' · light level '+(candle.lightLevel||4)+'">'+(candle.type==='torch'?'🔥':'🕯')+'</span>':'')+(b.coreUnit?.status==="active"&&b.coreUnit.position.x===x&&b.coreUnit.position.y===y?'<span class="coreunit" title="Dungeon Core · 1 HP">💎</span>':'')+(b.playerPosition.x===x&&b.playerPosition.y===y?'<span class="player-facing"><svg viewBox="0 0 100 100" style="transform:rotate('+({N:0,E:90,S:180,W:270}[b.playerFacing||'N'])+'deg)"><path d="M18 43 L50 12 L82 43 M50 15 V88" fill="none" stroke="#f4f1df" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="demonicon">👑</span>':'');
-const template=r?.template||'open',artClass=template==='wall'?'art-wall':template==='corridor_horizontal'||template==='corridor'?'art-h':template==='corridor_vertical'?'art-v':r?'art-room':'art-empty';
-const adjacent=(nx,ny)=>state.dungeon.rooms.find(z=>z.floorId===f.id&&z.x===nx&&z.y===ny)?.template||'open',topNeighbor=adjacent(x,y-1),rightNeighbor=adjacent(x+1,y),bottomNeighbor=adjacent(x,y+1),leftNeighbor=adjacent(x-1,y),isCorridor=t=>t==='corridor'||t==='corridor_horizontal'||t==='corridor_vertical';
-const wallHides={top:template==='wall'&&isCorridor(topNeighbor),right:template==='wall'&&isCorridor(rightNeighbor),bottom:template==='wall'&&isCorridor(bottomNeighbor),left:template==='wall'&&isCorridor(leftNeighbor)};
-const wallOpenKey=['top','right','bottom','left'].filter(side=>wallHides[side]).join('-');
-const wallTileIndex={'':2,'left':3,'right':4,'top':5,'bottom':6,'top-bottom':7,'right-bottom':8,'bottom-left':9,'right-left':10,'top-right-left':11,'top-bottom-left':12,'top-right-bottom':13,'right-bottom-left':14,'top-right-bottom-left':2}[wallOpenKey];
-const textureIndex=template==='corridor_vertical'?0:template==='corridor_horizontal'||template==='corridor'?1:template==='wall'?wallTileIndex:null;
+const roomTemplate=String(r?.template||'').trim().toLowerCase(),cellType=String(c?.type||'').trim().toLowerCase(),template=roomTemplate||cellType||'open';
+const corridorOrientationAt=(nx,ny)=>{if(nx<0||ny<0||nx>=f.width||ny>=f.height)return null;const nr=state.dungeon.rooms.find(z=>z.floorId===f.id&&z.x===nx&&z.y===ny),nc=f.cells.find(z=>z.x===nx&&z.y===ny),rt=String(nr?.template||'').trim().toLowerCase(),ct=String(nc?.type||'').trim().toLowerCase(),type=rt.startsWith('corridor')?rt:ct.startsWith('corridor')?ct:'';if(type==='corridor_vertical')return 'v';if(type==='corridor_horizontal'||type==='corridor')return 'h';return null};
+let textureIndex=null;
+if(template==='corridor_vertical')textureIndex=0;
+else if(template==='corridor_horizontal'||template==='corridor')textureIndex=1;
+else if(template==='wall'){let mask=0;if(corridorOrientationAt(x,y-1)==='h')mask|=1;if(corridorOrientationAt(x+1,y)==='v')mask|=2;if(corridorOrientationAt(x,y+1)==='h')mask|=4;if(corridorOrientationAt(x-1,y)==='v')mask|=8;const variants={0:2,8:3,2:4,1:5,4:6,5:7,6:8,12:9,10:10,11:11,13:12,7:13,14:14,15:2};textureIndex=variants[mask]??2;}
+else if(r)textureIndex=15;
 const textureClass=textureIndex===null?'':' art-index-'+textureIndex;
-const edges=template==='chamber'?'':['top','right','bottom','left'].map(side=>'<i class="edge '+side+(wallHides[side]?' hidden':'')+'"></i>').join('');
+const artClass=textureIndex===null?'art-empty':template==='wall'?'art-wall':template.startsWith('corridor')?'art-h':r?'art-room':'art-empty';
+const edges='';
 const summonSelecting=combatMenu==='party'&&combatPartyTab==='summon';
 cells+='<div style="min-height:'+cellHeight+'px" class="battlecell '+artClass+textureClass+' '+(r?'room room-'+r.template:'')+' '+(c.type==='entrance'?'entrance':'')+' '+(c.type==='core'?'core':'')+' '+(b.playerPosition.x===x&&b.playerPosition.y===y?'player':'')+' '+(b.partyState?.visibleTiles?.includes(x+','+y)?'enemy-sight':'')+' '+(summonSelecting?'summon-selectable':'')+' '+(summonSelecting&&selectedSummonTile?.x===x&&selectedSummonTile?.y===y?'summon-selected':'')+'" '+(summonSelecting?'data-combat-summon-tile="'+x+','+y+'"':'')+'><span class="tile-art">'+edges+'</span><span class="cellcoords" title="Light level '+lightLevel+'/7">'+(x+1)+','+(y+1)+' · L'+lightLevel+'</span><span class="cellicons">'+(icons||'')+'</span></div>';
 }
