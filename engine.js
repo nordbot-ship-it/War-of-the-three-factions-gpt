@@ -61,6 +61,7 @@
   const RECIPES = {
     minor_potion:{name:"Minor Recovery Potion",ap:12,materials:{herb:2,essence:1},kind:"consumable",description:"A basic restorative item."},
     stamina_potion:{name:"Stamina Potion",ap:14,materials:{herb:3,essence:1},kind:"consumable",description:"Restores 50% of maximum stamina. Limited to three per character between rests."},
+    mana_potion:{name:"Mana Potion",ap:14,materials:{herb:2,essence:2},kind:"consumable",description:"Restores 50% of maximum mana. Limited to three per character between rests."},
     iron_blade:{name:"Iron Blade",ap:20,materials:{iron:3},kind:"weapon",rank:"E"},
     leather_armor:{name:"Leather Armor",ap:18,materials:{hide:3},kind:"armor",rank:"E"},
     basic_trap:{name:"Basic Snare",ap:15,materials:{wood:2,essence:1},kind:"trap",rank:"F"},
@@ -82,7 +83,7 @@
     }
     return {
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
-      player:{id:"player",name:"Demon Lord",faction:"Chaos",race:"Demon Lord",rank:"E",size:1,totalSize:1,maxStack:5,poise:10,actionPoints:actionPointsForSize(1),level:1,hp:1000,maxHp:1000,stamina:58,maxStamina:58,baseMaxStamina:58,staminaPotionsUsed:0,xp:0,xpNext:10000,sp:10,
+      player:{id:"player",name:"Demon Lord",faction:"Chaos",race:"Demon Lord",rank:"E",size:1,totalSize:1,maxStack:5,poise:10,actionPoints:actionPointsForSize(1),level:1,hp:1000,maxHp:1000,stamina:58,maxStamina:58,baseMaxStamina:58,staminaPotionsUsed:0,mana:58,maxMana:58,baseMaxMana:58,manaPotionsUsed:0,xp:0,xpNext:10000,sp:10,
         elementalAffinity:"dark",attackElement:null,elementalAttacks:[],
         stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,lat:start.lat,lng:start.lng},
@@ -375,6 +376,83 @@
     return {value:clamp((baseValue+points*1.5)*multiplier,1,100),points,statRank,overallRank,multiplier};
   }
   const RACE_STAMINA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:1.2,dragon:1.35,giant:1.4,fairy:.8,elf:.95,dark_elf:.95,vampire:1.05,fallen_angel:1.1,angel:1.05,slime:.9,rat:.7,bat:.75,wolf:1.05,goblin:.9,kobold:.85});
+  const RACE_MANA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:.85,dragon:1.35,giant:.8,fairy:1.2,elf:1.15,dark_elf:1.15,vampire:1.05,fallen_angel:1.1,angel:1.1,slime:.9,rat:.6,bat:.7,wolf:.75,goblin:.8,kobold:.8});
+  function maxManaFor(unit={}) {
+    const race=String(unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
+    const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
+    const magic=combatStatRank(unit,"magic"),points=combatStatPoints(unit,"magic");
+    return Math.max(1,Math.round(50*rankFactor(overall)*rankFactor(magic)*(1+points*.02)*(RACE_MANA_MULTIPLIERS[race]??1)));
+  }
+  function effectiveMaxMana(unit={}) {
+    const base=Number(unit.baseMaxMana)||maxManaFor(unit);
+    return Math.max(1,Math.floor(base*(unit.manaCapReduced?.5:1)));
+  }
+  function initializeMana(unit={}) {
+    if(!Number.isFinite(unit.baseMaxMana))unit.baseMaxMana=maxManaFor(unit);
+    if(!Number.isFinite(unit.maxMana))unit.maxMana=unit.baseMaxMana;
+    if(!Number.isFinite(unit.mana))unit.mana=unit.maxMana;
+    unit.mana=clamp(unit.mana,0,effectiveMaxMana(unit));
+    unit.manaPotionsUsed=Math.max(0,Number(unit.manaPotionsUsed)||0);
+    return unit;
+  }
+  function manaDown(unit) {
+    initializeMana(unit);
+    if(unit.mana<=0&&!unit.manaDowned){unit.manaDowned=true;unit.manaDownedAtTurn=unit.currentTurn??0;unit.manaDownedTurns=0;}
+    return !!unit.manaDowned;
+  }
+  function restoreMana(unit,amount) {
+    initializeMana(unit);
+    const restored=Math.max(0,Math.round(Number(amount)||0));
+    unit.mana=Math.min(effectiveMaxMana(unit),unit.mana+restored);
+    if(unit.manaDowned&&unit.mana>=Math.ceil(effectiveMaxMana(unit)*.1)){unit.manaDowned=false;unit.manaDownedTurns=0;}
+    return restored;
+  }
+  function drainMana(unit,amount) {
+    initializeMana(unit);
+    const lost=Math.max(0,Math.round(Number(amount)||0));
+    unit.mana=Math.max(0,unit.mana-lost);
+    if(unit.mana<=effectiveMaxMana(unit)*.5)unit.manaCapReduced=true;
+    if(unit.mana<=0)manaDown(unit);
+    return lost;
+  }
+  function regenerateMana(unit,percent=.05) {
+    initializeMana(unit);
+    const cap=effectiveMaxMana(unit),gain=Math.max(1,Math.round(cap*percent));
+    restoreMana(unit,gain);
+    return gain;
+  }
+  function manaCostForSpell(unit,{strength=0,duration=0,basePercent=5}={}) {
+    initializeMana(unit);
+    const pct=clamp(basePercent+Math.max(0,Number(strength)||0)*.25+Math.max(0,Number(duration)||0),1,75);
+    return Math.max(1,Math.ceil(effectiveMaxMana(unit)*pct/100));
+  }
+  function useManaPotion(s,unit=s.player) {
+    initializeMana(unit);
+    if(unit.manaPotionsUsed>=3)throw new Error("This character has reached the limit of 3 mana potions per rest.");
+    const index=s.inventory.items.findIndex(i=>i.key==="mana_potion"&&i.kind==="consumable"&&(i.count||0)>0);
+    if(index<0)throw new Error("You do not have a mana potion.");
+    const item=s.inventory.items[index],cap=effectiveMaxMana(unit),restored=Math.min(Math.ceil(cap*.5),cap-unit.mana);
+    restoreMana(unit,restored);unit.manaPotionsUsed++;
+    item.count--;if(item.count<=0)s.inventory.items.splice(index,1);
+    addEvent(s,"mana",(unit.name||"Character")+" restored "+restored+" mana with a potion.");
+    return {mana:unit.mana,maxMana:cap,potionsUsed:unit.manaPotionsUsed,restored};
+  }
+  function transferMana(s,fromId,toId,amount) {
+    const find=id=>id==="player"?s.player:[...(s.units||[]),...(s.vassals||[])].find(u=>u.id===id&&u.status!=="dead");
+    const from=find(fromId),to=find(toId),n=Math.floor(Number(amount));
+    if(!from||!to||from===to)throw new Error("Choose two different magic users.");
+    const eligible=u=>u.magicUser===true||u.role==="mage"||u.role==="healer"||u===s.player;
+    const qualified=u=>["C","B","A","S"].includes(combatStatRank(u,"mana"))||["B","A","S"].includes(combatStatRank(u,"magic"));
+    if(!eligible(from)||!eligible(to)||!qualified(from)||!qualified(to))throw new Error("Both characters must be magic users and have at least C Mana rank or B Magic rank.");
+    if(!Number.isFinite(n)||n<1)throw new Error("Enter a positive whole-number mana amount.");
+    initializeMana(from);initializeMana(to);
+    if(from.mana<n)throw new Error("The sender does not have enough mana.");
+    const received=Math.min(n,effectiveMaxMana(to)-to.mana);
+    if(received<=0)throw new Error("The recipient's mana is already full.");
+    drainMana(from,n);restoreMana(to,received);
+    addEvent(s,"mana",(from.name||"Demon Lord")+" transferred "+received+" mana to "+(to.name||"an ally")+".");
+    return {transferred:received,from:from.mana,to:to.mana};
+  }
   function maxStaminaFor(unit={}) {
     const race=String(unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
     const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
@@ -475,7 +553,7 @@
         return {rested:false,ambushed:true,damage,vision:0,canFlee:true};
       }
     }
-    for(const unit of party){initializeStamina(unit);unit.stamina=effectiveMaxStamina(unit);unit.staminaPotionsUsed=0;}
+    for(const unit of party){initializeStamina(unit);unit.stamina=effectiveMaxStamina(unit);unit.staminaPotionsUsed=0;initializeMana(unit);unit.mana=unit.baseMaxMana;unit.manaCapReduced=false;unit.manaPotionsUsed=0;unit.manaDowned=false;}
     for(const unit of party){if(unit.vision!==undefined)unit.vision=unit.restVisionBefore??unit.vision;delete unit.restVisionBefore;}
     s.player.vision=previousVision;
     s.player.restAmbushPending=false;
@@ -794,9 +872,9 @@
     const completed=b.turn-1;
     if(completed>0&&completed%8===0){advanceGlobalTurn(s);addEvent(s,"turn",`Global turn advanced after ${completed} completed combat turns. AP regenerated by 12.5% (${regen}).`);}
     if(!b.infiniteBP)b.bp=Math.min(b.bpMax,b.bp+Math.ceil(b.bpMax*.5));
-    regenerateStamina(s.player,.05);applyLowHealthStaminaPenalty(s.player,b.turn);
-    for(const enemy of b.enemies){if(enemy.status==="active"){regenerateStamina(enemy,.05);applyLowHealthStaminaPenalty(enemy,b.turn);}}
-    for(const ally of s.units||[]){if(ally.status==="active"){regenerateStamina(ally,.05);applyLowHealthStaminaPenalty(ally,b.turn);}}
+    regenerateStamina(s.player,.05);applyLowHealthStaminaPenalty(s.player,b.turn);regenerateMana(s.player,.05);s.player.currentTurn=b.turn;
+    for(const enemy of b.enemies){if(["active","downed"].includes(enemy.status)){regenerateStamina(enemy,.05);applyLowHealthStaminaPenalty(enemy,b.turn);regenerateMana(enemy,.05);enemy.currentTurn=b.turn;if(enemy.manaDowned&&enemy.mana>=Math.ceil(effectiveMaxMana(enemy)*.1)){enemy.manaDowned=false;enemy.status="active";enemy.hp=Math.max(1,Number(enemy.downedHp)||1);enemy.icon="👤";b.log.unshift(enemy.name+" recovered enough mana to stand back up.");}}}
+    for(const ally of s.units||[]){if(["active","downed"].includes(ally.status)){regenerateStamina(ally,.05);applyLowHealthStaminaPenalty(ally,b.turn);regenerateMana(ally,.05);ally.currentTurn=b.turn;if(ally.manaDowned&&ally.mana>=Math.ceil(effectiveMaxMana(ally)*.1)){ally.manaDowned=false;ally.status="active";ally.hp=Math.max(1,Number(ally.downedHp)||1);}}}
     if(!b.active)finishCombat(s,b);
     return {turn:b.turn,bp:b.bp,active:b.active,ap:s.player.ap,globalTurn:s.meta.turn};
   }
@@ -817,9 +895,11 @@
     const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
     const physical=category==="melee"||category==="ranged";
     if(physical){initializeStamina(s.player);if(s.player.stamina<2)throw new Error("Not enough stamina. Physical attacks require 2 stamina.");}
+    const manaCost=physical?0:manaCostForSpell(s.player,{strength:attack.damage});if(!physical){initializeMana(s.player);if(s.player.mana<=effectiveMaxMana(s.player)*.05)throw new Error("Mana is too low to cast spells or use mana skills.");if(s.player.mana<manaCost)throw new Error("Not enough mana. This spell requires "+manaCost+" mana.");}
     const bpCost=physical?b.bp:Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
     if(!b.infiniteBP&&b.bp<Math.max(1,bpCost))throw new Error(`Not enough BP. This attack requires ${Math.max(1,bpCost)} BP; have ${b.bp}.`);
     if(!b.infiniteBP)b.bp-=bpCost;
+    if(!physical){const manaRatio=s.player.mana/Math.max(1,effectiveMaxMana(s.player));drainMana(s.player,manaCost);if(manaRatio<.25){const strain= Math.ceil(attack.damage*(.25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Mana strain dealt "+strain+" damage to the caster.");}}
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
     if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
@@ -829,7 +909,7 @@
     b.log.unshift(check.outcome==="dodged"?target.name+" dodged your attack.":check.outcome==="critical_miss"?"Your attack critically missed "+target.name+".":check.outcome==="glancing"?"Your attack glanced off "+target.name+" for "+damage+" damage.":`Your ${style.replaceAll("_"," ")} attack dealt ${damage} damage to ${target.name}.`+ ` Hit ${Math.round(check.hitChance)}%, dodge ${Math.round(check.dodgeChance)}% · ${formation.face} · distance ${distance} · ${bpCost} BP.`);
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
-    return {damage,bpCost,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
+    return {damage,bpCost,manaCost,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
   }
   function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -890,7 +970,7 @@
     if(!item)throw new Error("That item is no longer in your inventory.");
     if(item.kind!=="consumable")throw new Error("Only consumable items can be used during combat.");
     if((item.count||0)<1)throw new Error("You do not have any of that item left.");
-    const effect=item.key==="minor_potion"?{healing:30}:item.key==="stamina_potion"?{stamina:true}:null;
+    const effect=item.key==="minor_potion"?{healing:30}:item.key==="stamina_potion"?{stamina:true}:item.key==="mana_potion"?{mana:true}:null;
     if(!effect)throw new Error("This consumable does not have a combat effect yet.");
     if(effect.stamina){
       if((s.player.staminaPotionsUsed||0)>=3)throw new Error("This character has reached the limit of 3 stamina potions per rest.");
@@ -1599,10 +1679,10 @@
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap};
   }
   function save(s) {assertState(s);return JSON.stringify(s);}
-  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:(RACE_ELEMENTAL_AFFINITIES[String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark");s.player.size=clamp(Number(s.player.size)||1,SIZE_RULES.min,SIZE_RULES.max);s.player.actionPoints=actionPointsForSize(s.player.size);s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const [index,e] of (s.combat?.enemies||[]).entries()){e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.size=1;e.totalSize=1;e.maxStack=5;e.poise=10;e.actionPoints=humanActionPoints(e);e.attackElement=e.attackElement||null;e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";initializeStamina(e);}s.player.maxHp=1000;s.player.hp=1000;initializeStamina(s.player);if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[]){const def=UNIT_CATALOG[u.unitKey];if(u.unitKey==="slime"){u.unitMaxHp=1000000;u.maxHp=1000000*Math.max(1,u.count||1);u.hp=u.maxHp;u.damage=0;}u.size=clamp(Number(u.size)||Number(def?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;u.actionPoints=actionPointsForSize(u.totalSize);u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=u.attackElement||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);initializeStamina(u);}for(const v of s.vassals||[])initializeStamina(v);assertState(s);return s;}
+  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:(RACE_ELEMENTAL_AFFINITIES[String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark");s.player.size=clamp(Number(s.player.size)||1,SIZE_RULES.min,SIZE_RULES.max);s.player.actionPoints=actionPointsForSize(s.player.size);s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const [index,e] of (s.combat?.enemies||[]).entries()){e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.size=1;e.totalSize=1;e.maxStack=5;e.poise=10;e.actionPoints=humanActionPoints(e);e.attackElement=e.attackElement||null;e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";initializeStamina(e);initializeMana(e);}s.player.maxHp=1000;s.player.hp=1000;initializeStamina(s.player);initializeMana(s.player);if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[]){const def=UNIT_CATALOG[u.unitKey];if(u.unitKey==="slime"){u.unitMaxHp=1000000;u.maxHp=1000000*Math.max(1,u.count||1);u.hp=u.maxHp;u.damage=0;}u.size=clamp(Number(u.size)||Number(def?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;u.actionPoints=actionPointsForSize(u.totalSize);u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=u.attackElement||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);initializeStamina(u);initializeMana(u);}for(const v of s.vassals||[]){initializeStamina(v);initializeMana(v);}assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,castStaminaHeal,rest,fleeRestAmbush,
+    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
