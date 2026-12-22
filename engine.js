@@ -832,7 +832,7 @@
     const f=s.dungeon?.floors?.find(v=>v.id===floorId);if(!f||!position)return 5;
     let level=clamp(Math.round(Number(f.lightLevel??5)),0,7);
     const turnInDay=((Number(s.meta?.turn||1)-1)%3)+1;
-    if(position.x===f.entrance?.x&&position.y===f.entrance?.y){if(turnInDay<=2)level=Math.max(level,5);else level=Math.min(level,3);}
+    if(position.x===f.entrance?.x&&position.y===f.entrance?.y){if(turnInDay<=2)level=5;else level=3;}
     for(const light of s.dungeon?.lights||[]){if(light.floorId!==floorId)continue;const distance=Math.max(Math.abs(position.x-light.x),Math.abs(position.y-light.y));level=Math.max(level,Math.max(0,4-distance*2));}
     const room=(s.dungeon?.rooms||[]).find(r=>r.floorId===floorId&&r.x===position.x&&r.y===position.y),cell=f.cells?.[position.y]?.[position.x],override=room?.lightLevel??cell?.lightLevel;
     if(override!==undefined&&override!==null)level=Math.max(level,clamp(Math.round(Number(override)),0,7));
@@ -1124,6 +1124,7 @@
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
         playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
     }
+    s.player.position={...s.combat.playerPosition};for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
   }
@@ -1158,7 +1159,7 @@
       if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
       b.movementLockedNextTurn=true;b.movementLocked=true;b.bp=0;
       if(inPartyCombat)s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
-      b.playerPosition=path[path.length-1];
+      b.playerPosition=path[path.length-1];s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);applyExtremeLightEffects(s,b,s.player);
       b.log.unshift("Demon Lord committed to an overlong movement, spending all remaining BP. Movement recovery will prevent movement next turn and halve that turn's BP.");
       return clone(b.playerPosition);
     }
@@ -1405,7 +1406,7 @@
         if(p.name!=="Super slow")return false;
         unit.turnBP=0;unit.movementLockedNextTurn=true;unit.movementLocked=true;
         unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
-        unit.position={x:next.x,y:next.y};return true;
+        unit.position={x:next.x,y:next.y};unit.currentLightLevel=lightLevelAt(s,next,b.floorId);applyExtremeLightEffects(s,b,unit);return true;
       }
       unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-cost)*100)/100);
       unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
