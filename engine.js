@@ -1234,6 +1234,11 @@
             const behind={x:targetAlly.position.x-face.x,y:targetAlly.position.y-face.y};
             const choices=formation==="backstab"?[behind,flankA,flankB]:[flankA,flankB];
             goal=choices.find(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&!livingEnemies().some(v=>v.id!==enemy.id&&v.position.x===p.x&&v.position.y===p.y))||{...targetAlly.position};
+          }else if(formation==="frontline"||formation==="head_on"){
+            const adjacentSlots=[{x:targetAlly.position.x,y:targetAlly.position.y-1},{x:targetAlly.position.x+1,y:targetAlly.position.y},{x:targetAlly.position.x,y:targetAlly.position.y+1},{x:targetAlly.position.x-1,y:targetAlly.position.y}];
+            const openSlots=adjacentSlots.filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&!enemyOrder.some(v=>v.id!==enemy.id&&v.status==="active"&&v.position.x===p.x&&v.position.y===p.y));
+            openSlots.sort((a,c)=>distance(enemy.position,a)-distance(enemy.position,c));
+            goal=openSlots[0]||{...targetAlly.position};
           }else goal={...targetAlly.position};
         }
         if(visibleAllies.length){
