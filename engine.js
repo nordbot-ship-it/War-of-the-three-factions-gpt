@@ -724,6 +724,8 @@
     if(["heal","buff"].includes(category))return {chance:100,base:100,modifiers:{},alwaysHit:true};
     const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
     const modifiers={};
+    const attackerWounds=woundTotals(attacker||{});
+    modifiers.wounds=-Math.min(25,Math.max(0,attackerWounds.speedPct*100*.5));
     modifiers.pain=-Math.min(30,Math.max(0,Number(attacker?.pain)||0)*.35);
     const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
     modifiers.injury=-20*(1-hpRatio);
@@ -1088,14 +1090,16 @@
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>1)throw new Error("You must be on the same tile or an adjacent tile to capture an enemy.");
     spendAP(s,8);
-    const success=Math.random()<0.5;
+    const targetWounds=woundTotals(target);
+    const captureChance=clamp(50+Math.min(20,targetWounds.healthPct*100*.5)+Math.min(20,(Number(target.pain)||0)*.25)+(target.downedShock?20:0),5,95);
+    const success=Math.random()*100<captureChance;
     if(success){
       target.status="captured";target.icon="⛓️";target.hp=0;
       if(!Array.isArray(s.prisoners))s.prisoners=[];
       s.prisoners.push({id:uid("prisoner"),name:target.name,role:target.role,color:target.color,rank:target.rank,status:"prisoner",capturedAtTurn:s.meta.turn});
-      b.log.unshift("Capture successful: "+target.name+" is now your prisoner · 8 AP spent.");
+      b.log.unshift("Capture successful: "+target.name+" is now your prisoner · "+Math.round(captureChance)+"% chance · 8 AP spent.");
     }else{
-      b.log.unshift("Capture failed: "+target.name+" resisted · 8 AP spent.");
+      b.log.unshift("Capture failed: "+target.name+" resisted · "+Math.round(captureChance)+"% chance · 8 AP spent.");
     }
     updateBattleClearState(b);
     return {success,target:clone(target),active:b.active};
