@@ -412,7 +412,12 @@
     const lost=Math.max(0,Math.round(Number(amount)||0));
     unit.mana=Math.max(0,unit.mana-lost);
     if(unit.mana<=effectiveMaxMana(unit)*.5)unit.manaCapReduced=true;
+    unit.mana=Math.min(unit.mana,effectiveMaxMana(unit));
     if(unit.mana<=0)manaDown(unit);
+    if(unit.mana<=effectiveMaxMana(unit)*.05){
+      unit.activeSkills=(unit.activeSkills||[]).filter(skill=>!(skill?.requiresMana||skill?.manaRequired||skill?.resource==="mana"));
+      unit.activeEffects=(unit.activeEffects||[]).filter(effect=>!(effect?.requiresMana||effect?.manaRequired||effect?.resource==="mana"));
+    }
     return lost;
   }
   function regenerateMana(unit,percent=.05) {
@@ -559,7 +564,7 @@
     for(const unit of party){if(unit.vision!==undefined)unit.vision=unit.restVisionBefore??unit.vision;delete unit.restVisionBefore;}
     s.player.vision=previousVision;
     s.player.restAmbushPending=false;
-    addEvent(s,"rest","The party rested. Stamina was fully restored and each character's stamina-potion limit was refreshed.");
+    addEvent(s,"rest","The party rested. Stamina and mana were fully restored, mana-cap penalties were cleared, and each character's stamina- and mana-potion limits were refreshed.");
     return {rested:true,ambushed:false};
   }
   function fleeRestAmbush(s) {
@@ -573,11 +578,12 @@
     const body=combatStatValue(unit,"body",Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10));
     const size=clamp(Number(unit.size)||1,.1,10);
     const sizeEvasion=Math.max(0,(1-size)*2.5);
-    const speed=clamp(body.value,1,100);
-    const evasion=clamp(body.value+sizeEvasion,1,100);
+    const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.baseMaxMana??unit.maxMana)||100),0,1);
+    const manaFatigue=manaRatio<=.5?.65:1;
+    const speed=clamp(body.value*manaFatigue,1,100);
+    const evasion=clamp(body.value*manaFatigue+sizeEvasion,1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
     const trackingPhysical=clamp(PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5,1,100);
-    const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.maxMana)||100),0,1);
     const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1),1,100);
     return {speed,evasion,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
   }
@@ -899,11 +905,11 @@
     const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
     const physical=category==="melee"||category==="ranged";
     if(physical){initializeStamina(s.player);if(s.player.stamina<2)throw new Error("Not enough stamina. Physical attacks require 2 stamina.");}
-    const manaCost=physical?0:manaCostForSpell(s.player,{strength:attack.damage});if(!physical){initializeMana(s.player);if(s.player.mana<=effectiveMaxMana(s.player)*.05)throw new Error("Mana is too low to cast spells or use mana skills.");if(s.player.mana<manaCost)throw new Error("Not enough mana. This spell requires "+manaCost+" mana.");}
+    const manaCost=physical?0:manaCostForSpell(s.player,{strength:attack.damage,duration:0});if(!physical){initializeMana(s.player);if(s.player.mana<=effectiveMaxMana(s.player)*.05)throw new Error("Mana is too low to cast spells or use mana skills.");if(s.player.mana<manaCost)throw new Error("Not enough mana. This spell requires "+manaCost+" mana.");}
     const bpCost=physical?b.bp:Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
     if(!b.infiniteBP&&b.bp<Math.max(1,bpCost))throw new Error(`Not enough BP. This attack requires ${Math.max(1,bpCost)} BP; have ${b.bp}.`);
     if(!b.infiniteBP)b.bp-=bpCost;
-    if(!physical){const manaRatio=s.player.mana/Math.max(1,effectiveMaxMana(s.player));drainMana(s.player,manaCost);if(manaRatio<.25){const strain= Math.ceil(attack.damage*(.25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Mana strain dealt "+strain+" damage to the caster.");}}
+    if(!physical){const manaRatio=s.player.mana/Math.max(1,s.player.baseMaxMana||maxManaFor(s.player));drainMana(s.player,manaCost);if(manaRatio<.25){const strain=Math.ceil(attack.damage*(.25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}}
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
     if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
@@ -982,6 +988,13 @@
       spendAP(s,1);
       const result=useStaminaPotion(s,s.player);
       b.log.unshift("Used "+item.name+" · restored "+result.restored+" stamina · 1 AP.");
+      return {item:item.name,...result};
+    }
+    if(effect.mana){
+      if((s.player.manaPotionsUsed||0)>=3)throw new Error("This character has reached the limit of 3 mana potions per rest.");
+      spendAP(s,1);
+      const result=useManaPotion(s,s.player);
+      b.log.unshift("Used "+item.name+" · restored "+result.restored+" mana · 1 AP.");
       return {item:item.name,...result};
     }
     spendAP(s,1);
