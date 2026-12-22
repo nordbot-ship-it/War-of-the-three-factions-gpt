@@ -814,7 +814,15 @@
           b.log.unshift(enemy.name+" escaped through the dungeon entrance with the party's loot.");
           break;
         }
-        const step=routeStep(enemy,entrance);
+        let step=routeStep(enemy,entrance);
+        if(!step||step.x===enemy.position.x&&step.y===enemy.position.y){
+          const alternatives=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(([dx,dy])=>({x:enemy.position.x+dx,y:enemy.position.y+dy}))
+            .filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&
+              !rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&
+              livingEnemies().filter(e=>e.id!==enemy.id&&e.position.x===p.x&&e.position.y===p.y).length<4)
+            .sort((a,c)=>distance(a,entrance)-distance(c,entrance));
+          step=alternatives[0]||null;
+        }
         if(!step||step.x===enemy.position.x&&step.y===enemy.position.y)break;
         const cost=shoveAndAdvance(enemy,step);
         if(!cost||enemy.turnAP<cost)break;
