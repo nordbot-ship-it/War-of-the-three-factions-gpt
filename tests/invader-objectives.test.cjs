@@ -107,8 +107,8 @@ test("objective trap risk follows the requested relative priorities", () => {
 
 test("Vengeance failure unlocks Dungeon Snipe", () => {
   const s = scenario("vengeance");
-  s.combat.retreat = true;
-  s.meta.lastVengeanceFailed = true;
+  s.combat.partyState.retreatReason = "The Vengeance party failed its raid.";
+  for (const member of s.combat.enemies) member.status = "escaped";
   E.endBattle(s);
   const next = E.createInitialState({ id: "unlocked-snipe", country: "Test", lat: 0, lng: 0 });
   next.meta.lastVengeanceFailed = s.meta.lastVengeanceFailed;
