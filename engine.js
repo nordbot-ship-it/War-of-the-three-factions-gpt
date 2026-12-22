@@ -417,7 +417,7 @@
   }
   function regenerateMana(unit,percent=.05) {
     initializeMana(unit);
-    const cap=effectiveMaxMana(unit),gain=Math.max(1,Math.round(cap*percent));
+    const cap=effectiveMaxMana(unit),gain=Math.max(1,Math.round((unit.baseMaxMana||maxManaFor(unit))*percent));
     restoreMana(unit,gain);
     return gain;
   }
