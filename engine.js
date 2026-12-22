@@ -647,11 +647,14 @@
     }
     party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
     const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
-    const partyMaxHp=activeParty.reduce((n,e)=>n+(e.maxHp||0),0);
-    const partyCurrentHp=activeParty.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):0),0);
+    const partyMaxHp=b.enemies.reduce((n,e)=>n+(e.maxHp||0),0);
+    const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):0),0);
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
     const visibleThreats=enemyOrder.reduce((set,e)=>{
-      for(const p of (e.sightTiles||sightTiles(e)))for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y))set.add(u.id);
+      const sight=e.sightTiles||sightTiles(e);
+      for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y))set.add(u.id);
+      if(sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y))set.add("demon-lord");
+      if(core.status==="active"&&sight.some(p=>p.x===core.position.x&&p.y===core.position.y))set.add("dungeon-core");
       return set;
     },new Set()).size;
     const fleeChance=(member,partyWide=false)=>{
