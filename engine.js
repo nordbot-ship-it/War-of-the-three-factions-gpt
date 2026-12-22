@@ -1598,7 +1598,7 @@
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
       if(stealthEffectiveTier(ally)>0){revealStealthAttack(s,b,ally,target);ally.stealthActive=false;ally.stealthSource=null;ally.stealthEffectiveTier=0;ally.orders="wait";}
-      const damage=base===0||formation.damage===0?0:rollDamage(base*weaponDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*consumeAttackPreparation(ally,category));
+      const damage=base===0||formation.damage===0?0:rollDamage(base*weaponDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(ally,"inspired")?1.15:1)*consumeAttackPreparation(ally,category));
       const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category,category,attackRatingFor(ally,category,base));triggerDefensiveEffects(target,ally,damage,b,false);}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":formation.face==="backstab"?ally.name+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
@@ -1607,6 +1607,13 @@
     for(const ally of orderedAllies){
       if(ally.status!=="active"||!livingEnemies().length)continue;
       ally.turnAP=ally.actionPoints||actionPointsForSize(ally.size||UNIT_CATALOG[ally.unitKey]?.size||1);
+      if(ally.retreating){
+        const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room")||{x:b.playerPosition.x,y:b.playerPosition.y};
+        if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnAP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
+        const retreatStep=stepToward(ally.position||b.playerPosition,throne,ally);
+        if(retreatStep&&spendUnitMovement(ally,retreatStep)){ally.turnAP=0;b.log.unshift(ally.name+" is retreating toward the throne room.");continue;}
+        ally.turnAP=0;b.log.unshift(ally.name+" could not find a safe route to the throne room.");continue;
+      }
       if(hasStatus(ally,"stunned")){ally.turnAP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
@@ -1672,7 +1679,7 @@
           const next=approachSlot(ally,target)||stepToward(here,target.position,ally);
           if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
         }
-        if(d<=reach&&order!=="spy"&&ambushReady){
+        if(d<=reach&&order!=="spy"&&ambushReady&&!ally.holdFire){
           if(ally.turnAP<2)break;
           hitEnemy(ally,target);ally.turnAP-=2;continue;
         }
