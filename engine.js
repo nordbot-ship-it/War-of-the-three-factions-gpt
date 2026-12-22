@@ -455,23 +455,26 @@
   }
   function rest(s,{insideDungeon=false,safeZone=false}={}) {
     if(s.combat?.active)throw new Error("You cannot rest during an active battle.");
+    if(insideDungeon&&safeZone&&!(s.dungeon.rooms||[]).some(r=>r.template==="safe_room"))throw new Error("You can only rest safely inside a designated Safe Room.");
+    const previousVision=s.player.vision??100;
     if(insideDungeon&&!safeZone){
+      s.player.restVisionBefore=previousVision;
       s.player.vision=0;
       const ambushed=Math.random()<.25;
       if(ambushed){
-        const damage= Math.round(10*1.5);
+        const damage=Math.round(10*1.5);
         s.player.hp=Math.max(1,(s.player.hp||s.player.maxHp||1000)-damage);
         staminaDamage(s.player,damage);
         s.player.restAmbushPending=true;
-        addEvent(s,"combat","The party was ambushed while resting in an unsafe dungeon area. Vision dropped to zero; resting characters took 150% ambush damage.");
+        addEvent(s,"combat","The party was ambushed while resting in an unsafe dungeon area. Vision dropped to zero; the resting Demon Lord took 150% ambush damage.");
         return {rested:false,ambushed:true,damage,vision:0,canFlee:true};
       }
     }
     for(const unit of [s.player,...(s.units||[]),...(s.vassals||[])]){initializeStamina(unit);unit.stamina=effectiveMaxStamina(unit);unit.staminaPotionsUsed=0;}
-    s.player.vision=insideDungeon?Number(s.player.vision||0):100;
+    s.player.vision=insideDungeon&&!safeZone?previousVision:previousVision;
     s.player.restAmbushPending=false;
+    delete s.player.restVisionBefore;
     addEvent(s,"rest","The party rested. Stamina was fully restored and each character's stamina-potion limit was refreshed.");
-    if(!s.player.restAmbushPending)s.player.vision=insideDungeon?previousVision:100;
     return {rested:true,ambushed:false};
   }
   function fleeRestAmbush(s) {
