@@ -63,6 +63,13 @@
 .battlecell.art-index-12 .tile-art{background-position:0% 100%!important}
 .battlecell.art-index-13 .tile-art{background-position:33.333% 100%!important}
 .battlecell.art-index-14 .tile-art{background-position:66.667% 100%!important}
+
+/* Definitive override: texture atlas owns the tile surface; suppress legacy overlays. */
+.battlecell[class*="art-index-"] .tile-art{background-color:transparent!important;background-image:url("assets/dungeon_tileset.svg?rev=3")!important;background-size:400% 400%!important;background-repeat:no-repeat!important}
+.battlecell[class*="art-index-"] .tile-art:before,
+.battlecell[class*="art-index-"] .tile-art:after{content:none!important;display:none!important;background:none!important;box-shadow:none!important}
+.battlecell[class*="art-index-"] .tile-art .edge{display:none!important}
+.battlecell[class*="art-index-"]{background:transparent!important}
 </style>
 </head>
 <body>
