@@ -894,7 +894,7 @@
     modifiers.statInvestment=clamp(stat.points*1.5*stat.multiplier,0,30);
     modifiers.statRank=clamp((rankFactor(stat.statRank)-1)*15,-15,20);
     modifiers.overallRank=clamp((rankFactor(stat.overallRank)-1)*15,-15,20);
-    modifiers.light=(light-1)*20;modifiers.extremeLighting=light<=0||light>=1.4?-100:0;
+    modifiers.light=(light-1)*20;modifiers.extremeLighting=light<=0||light>=1.4?-200:0;
     modifiers.obstruction=clearShot?0:-35;
     modifiers.distance=range>1?-Math.max(0,distance-1)*2:0;
     const chance=clamp(base+Object.values(modifiers).reduce((a,v)=>a+v,0),0,100);
