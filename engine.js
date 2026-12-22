@@ -166,7 +166,7 @@
       const type = (x===0&&y===0)?"entrance":(x===9&&y===9)?"core":(x===8&&y===9)?"throne_room":(x===1&&y===0)?"corridor_horizontal":"empty";
       cells.push({x,y,type,room:null,unitIds:[]});
     }
-    return {
+    const state={
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
       player:{id:"player",name:"Demon Lord",faction:"Chaos",race:"Demon Lord",rank:"E",size:1,totalSize:1,maxStack:5,poise:10,actionPoints:actionPointsForSize(1),level:1,hp:1000,maxHp:1000,stamina:58,maxStamina:58,baseMaxStamina:58,staminaPotionsUsed:0,mana:58,maxMana:58,baseMaxMana:58,manaPotionsUsed:0,xp:0,xpNext:10000,sp:10,
         elementalAffinity:"dark",attackElement:null,elementalAttacks:[],
@@ -178,6 +178,7 @@
       prisoners:[],dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
       world:{population:{order:5598600000,neutral:1398600000,chaos:1400000},territoryLedger:[],relationships:[],order:{}}
     };
+    ensureOrderSystems(state);return state;
   }
 
   function assertState(s) {
