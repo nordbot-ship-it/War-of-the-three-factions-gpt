@@ -473,7 +473,7 @@
       return best;
     };
     const enemyOrder=[...livingEnemies()];
-    let loneDefenderDistractor=null;
+    let loneDefenderCoreRunner=null;
     for(const enemy of enemyOrder){
       if(enemy.status!=="active")continue;
       const coreAlive=core.status==="active"&&core.hp>0;
@@ -486,10 +486,10 @@
       let engageTarget=null;
       if(inRangeBodies>=2||nearbyBodies>=2){
         engageTarget=[...(inRange.length?inRange:nearby)].sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0]||null;
-      }else if(nearbyBodies===1&&!loneDefenderDistractor){
-        engageTarget=nearby[0]||null;
-        if(engageTarget)loneDefenderDistractor=enemy.id;
-      }else if(nearbyBodies===1&&enemy.id===loneDefenderDistractor){
+      }else if(nearbyBodies===1&&!loneDefenderCoreRunner){
+        // One intruder slips past to the core; the rest pin down the lone strong defender.
+        loneDefenderCoreRunner=enemy.id;
+      }else if(nearbyBodies===1&&enemy.id!==loneDefenderCoreRunner){
         engageTarget=nearby[0]||null;
       }
       if(engageTarget){
