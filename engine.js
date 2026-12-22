@@ -535,7 +535,11 @@
       let moved=false;
       if(leaderStep&&partyLeader){
         const dx=leaderStep.x-partyLeader.position.x,dy=leaderStep.y-partyLeader.position.y;
-        if(enemyOrder.every(e=>canEnemyStep(e,e.position.x+dx,e.position.y+dy))){
+        const formationFits=enemyOrder.every(e=>{
+          const x=e.position.x+dx,y=e.position.y+dy;
+          return x>=0&&y>=0&&x<width&&y<height&&!rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"));
+        });
+        if(formationFits){
           for(const e of enemyOrder){e.position={x:e.position.x+dx,y:e.position.y+dy};e.turnAP=2;}
           moved=true;
         }
