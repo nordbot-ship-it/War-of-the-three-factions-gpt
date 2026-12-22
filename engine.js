@@ -303,6 +303,36 @@
     const allowed=["wait","guard","chase","ambush","spy"];if(!allowed.includes(order))throw new Error("Invalid unit order.");
     const u=s.units.find(x=>x.id===id);if(!u)throw new Error("Unit stack not found.");u.orders=order;return clone(u);
   }
+  const CARDINALS=Object.freeze({N:{x:0,y:-1,arrow:"↑"},E:{x:1,y:0,arrow:"→"},S:{x:0,y:1,arrow:"↓"},W:{x:-1,y:0,arrow:"←"}});
+  function cardinalFacing(from,to) {
+    const dx=(to?.x||0)-(from?.x||0),dy=(to?.y||0)-(from?.y||0);
+    return Math.abs(dx)>Math.abs(dy)?(dx>=0?"E":"W"):(dy>=0?"S":"N");
+  }
+  function formationKind(unit) {
+    const b=unit?.behaviors||[];
+    if(b.includes("backstab"))return "backstab";
+    if(b.includes("flanker"))return "flanker";
+    if(b.includes("frontline")||b.includes("head_on")||unit?.role==="tank"||unit?.role==="melee")return "frontline";
+    if(b.includes("midline"))return "midline";
+    if(b.includes("backline")||unit?.role==="ranged"||unit?.role==="mage"||unit?.role==="healer")return "backline";
+    return "midline";
+  }
+  function attackFace(target,attackerPosition) {
+    const face=CARDINALS[target?.facing]||CARDINALS.N,dx=(attackerPosition?.x||0)-(target?.position?.x||0),dy=(attackerPosition?.y||0)-(target?.position?.y||0);
+    const front=dx*face.x+dy*face.y,side=dx*(-face.y)+dy*face.x;
+    return front>0?"front":front<0&&side===0?"backstab":"flank";
+  }
+  function formationDamage(attacker,target,attackerPosition,{ranged=false,aoe=false,protectors=[]}={}) {
+    const face=attackFace(target,attackerPosition),atk=formationKind(attacker),def=formationKind(target);
+    const protectedBackline=def==="backline"&&face==="front"&&!ranged&&!aoe&&protectors.some(p=>p.id!==target.id&&p.status==="active"&&p.hp>0&&p.position?.x===target.position?.x&&p.position?.y===target.position?.y&&formationKind(p)==="frontline");
+    if(protectedBackline)return {damage:0,face,reason:"A suitable frontline is protecting the backline."};
+    let multiplier=1;
+    if(face==="front"&&atk==="frontline")multiplier=.7;
+    if(face==="flank"&&atk==="backline")multiplier=1.25;
+    if(face==="backstab"&&atk==="frontline")multiplier=1.25;
+    if(face==="backstab"&&atk==="backline")multiplier=1.75;
+    return {damage:multiplier,face,reason:null};
+  }
   function craftItem(s,key,count=1) {
     const r=RECIPES[key];if(!r)throw new Error("Unknown recipe.");
     if(!Number.isInteger(count)||count<1||count>99)throw new Error("Invalid crafting quantity.");
@@ -377,7 +407,7 @@
     const enemies=[];
     humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){
       const rosterIndex=index*4+n,role=roles[rosterIndex%roles.length],hp=hpByRole[role];
-      enemies.push({id:uid("human"),name:names[role],role,className:role,race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
     }});
     bReset: {
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,totalSize:10,maxStack:1,poise:100,actionPoints:2,elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
@@ -456,12 +486,13 @@
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     spendAP(s,2);
-    const damage=attack.damage;
-    const priorStatus=target.status;resolveHumanDamage(b,target,damage);
-    b.log.unshift(`Your ${style.replaceAll("_"," ")} attack deals ${damage} damage to ${target.name} at distance ${distance} · 2 AP.`);
+    const formation=formationDamage({role:"melee",behaviors:["frontline"]},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
+    const damage=formation.damage===0?0:Math.max(1,Math.round(attack.damage*formation.damage));
+    const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
+    b.log.unshift(`Your ${style.replaceAll("_"," ")} attack deals ${damage} damage to ${target.name} from the ${formation.face} · ${Math.round(formation.damage*100)}% formation damage · distance ${distance} · 2 AP.`);
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
-    return {damage,target:clone(target),active:b.active};
+    return {damage,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
   }
   function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -558,9 +589,11 @@
     const canOccupy=(p,u)=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!humanAt(p.x,p.y)&&alliedAt(p.x,p.y,u)+u.count<=4;
     const stepToward=(from,to,u,extra=()=>true)=>adjacent(from).filter(p=>canOccupy(p,u)&&extra(p)&&distance(p,to)<distance(from,to)).sort((a,c)=>distance(a,to)-distance(c,to))[0]||null;
     const hitEnemy=(ally,target)=>{
-      const damage=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
-      const priorStatus=target.status;resolveHumanDamage(b,target,damage);
-      b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name}.`);
+      const base=Math.max(1,(ally.damage||1)*Math.max(1,ally.count));
+      const formation=formationDamage(ally,target,ally.position,{protectors:livingEnemies()});
+      const damage=formation.damage===0?0:Math.max(1,Math.round(base*formation.damage));
+      const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
+      b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name} from the ${formation.face} · ${Math.round(formation.damage*100)}% formation damage.`);
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     };
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
@@ -1024,11 +1057,13 @@
           const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
           if(allyDistance<=reach&&enemy.turnAP>=attackCost){
             enemy.turnAP-=attackCost;
-            const before=targetAlly.count||1,damage=Math.max(1,enemy.damage||1);
+            const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
+            const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
+            const damage=formationResult.damage===0?0:Math.max(1,Math.round(base*formationResult.damage));
             targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);normalizeUnitStack(targetAlly);
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
-            b.log.unshift(enemy.name+" attacked "+targetAlly.name+" for "+damage+" damage"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
+            b.log.unshift(enemy.name+" attacked "+targetAlly.name+" from the "+formationResult.face+" for "+damage+" damage ("+Math.round(formationResult.damage*100)+"% formation damage)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
             continue;
           }
         }
