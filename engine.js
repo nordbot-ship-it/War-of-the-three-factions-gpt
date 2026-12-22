@@ -471,11 +471,11 @@
     s.player.vision=insideDungeon?Number(s.player.vision||0):100;
     s.player.restAmbushPending=false;
     addEvent(s,"rest","The party rested. Stamina was fully restored and each character's stamina-potion limit was refreshed.");
-    return {rested:true,ambushed:false};
+    if(!s.player.restAmbushPending)s.player.vision=insideDungeon?previousVision:100;\n    return {rested:true,ambushed:false};
   }
   function fleeRestAmbush(s) {
     if(!s.player?.restAmbushPending)throw new Error("There is no ambush to flee from.");
-    s.player.restAmbushPending=false;s.player.vision=100;
+    s.player.restAmbushPending=false;s.player.vision=s.player.restVisionBefore??100;delete s.player.restVisionBefore;
     addEvent(s,"combat","The party immediately fled after being ambushed during rest.");
     return {fled:true};
   }
