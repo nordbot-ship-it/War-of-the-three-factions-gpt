@@ -856,29 +856,34 @@
     if(!["forward","back","up","down","left","right"].includes(direction))throw new Error("Choose a valid adjacent direction.");
     if(b.movementLocked)throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
-    const next={x:b.playerPosition.x+delta[0],y:b.playerPosition.y+delta[1]};
+    const sprint=!!options.sprint;
+    const steps=sprint?2:1,profile=movementProfile(s.player);
+    const path=Array.from({length:steps},(_,i)=>({x:b.playerPosition.x+delta[0]*(i+1),y:b.playerPosition.y+delta[1]*(i+1)}));
     b.playerFacing=facingForDirection(direction);
-    if(next.x<0||next.y<0||next.x>=b.mapWidth||next.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
-    if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))return {x:b.playerPosition.x,y:b.playerPosition.y,blocked:true};
-    const emptyToEmpty=movementTileRule(s,b,b.playerPosition,next,delta[0],delta[1]);
-    const profile=movementProfile(s.player),sprinting=!!options.sprint&&!!b.sprintAvailable;
-    const bpCost=sprinting?profile.sprintBP:profile.walkBP;
-    const standardStamina=sprinting?profile.sprintStamina:profile.walkStamina;
-    const staminaCost=emptyToEmpty?profile.emptyTileStamina:standardStamina;
+    for(let i=0;i<path.length;i++){
+      const p=path[i],previous=i?path[i-1]:b.playerPosition;
+      if(p.x<0||p.y<0||p.x>=b.mapWidth||p.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
+      if(b.enemies.some(e=>e.status==="active"&&e.position.x===p.x&&e.position.y===p.y))return {x:b.playerPosition.x,y:b.playerPosition.y,blocked:true};
+      movementTileRule(s,b,previous,p,delta[0],delta[1]);
+    }
+    // The Demon Lord always pays 1 BP to walk one tile. A dash is a
+    // normal first tile plus a 2-BP second tile (3 BP total).
+    const bpCost=sprint?3:1;
+    const staminaCost=sprint?profile.sprintStamina:profile.walkStamina;
     if(Number(s.player.stamina??effectiveMaxStamina(s.player))<staminaCost)throw new Error("Not enough stamina to move.");
     if(b.bp<bpCost){
       if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
       b.movementLockedNextTurn=true;b.bp=0;
       s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
-      b.playerPosition=next;b.log.unshift("Demon Lord committed to an overlong movement, spending all remaining BP. Movement recovery will prevent movement next turn and halve that turn's BP.");
-      return clone(next);
+      b.playerPosition=path[path.length-1];
+      b.log.unshift("Demon Lord committed to an overlong movement, spending all remaining BP. Movement recovery will prevent movement next turn and halve that turn's BP.");
+      return clone(b.playerPosition);
     }
     b.bp=Math.max(0,Math.round((b.bp-bpCost)*100)/100);
     s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
-    b.playerPosition=next;
-    if(sprinting)b.sprintAvailable=false;
-    b.log.unshift("Demon Lord "+(sprinting?"sprinted":"walked")+" to tile ("+(next.x+1)+", "+(next.y+1)+") · "+bpCost+" BP · "+staminaCost+" stamina.");
-    return clone(next);
+    b.playerPosition=path[path.length-1];
+    b.log.unshift("Demon Lord "+(sprint?"dashed two tiles":"walked one tile")+" · "+bpCost+" BP · "+staminaCost+" stamina.");
+    return clone(b.playerPosition);
   }
   function updateBattleClearState(b) {
     const cleared=b.enemies.every(e=>["defeated","captured","escaped","downed","dead"].includes(e.status));
