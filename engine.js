@@ -377,7 +377,7 @@
     const enemies=[];
     humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){
       const rosterIndex=index*4+n,role=roles[rosterIndex%roles.length],hp=hpByRole[role];
-      enemies.push({id:uid("human"),name:names[role],role,className:role,size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
     }});
     bReset: {
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,totalSize:10,maxStack:1,poise:100,actionPoints:2,elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
