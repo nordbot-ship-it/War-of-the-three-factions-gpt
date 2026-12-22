@@ -434,7 +434,7 @@
     unit.stamina=Math.min(cap,unit.stamina+Math.ceil(cap*.5));
     unit.staminaPotionsUsed++;
     item.count--;if(item.count<=0)s.inventory.items.splice(index,1);
-    addEvent(s,"stamina",unit.name+" restored "+(unit.stamina-(unit.stamina-restored))+" stamina with a potion.");
+    addEvent(s,"stamina",(unit.name||"Character")+" restored "+restored+" stamina with a potion.");
     return {stamina:unit.stamina,maxStamina:cap,potionsUsed:unit.staminaPotionsUsed,restored:Math.min(restored,Math.ceil(cap*.5))};
   }
   function castStaminaHeal(s,allyId) {
@@ -535,7 +535,7 @@
     const {category="melee",distance=1,range=1,clearShot=true,light=1}=options;
     const hit=combatHitChance(attacker,target,{category,distance,range,clearShot,light});
     if(hit.alwaysHit)return {outcome:"hit",hitChance:100,dodgeChance:0,damageMultiplier:1,modifiers:hit.modifiers};
-    const staminaReady=category==="magic"||category==="debuff"||category==="control"||Number(target?.stamina??target?.maxStamina??100)>0;\n    const adjusted=clamp(hit.chance+(Math.random()*10-5)-(options.physicalMissPenalty?10:0),0,100);
+    const staminaReady=category==="magic"||category==="debuff"||category==="control"||Number(target?.stamina??target?.maxStamina??100)>0;\n    const physicalMissPenalty=options.physicalMissPenalty??(category==="melee"||category==="ranged");\n    const adjusted=clamp(hit.chance+(Math.random()*10-5)-(physicalMissPenalty?10:0),0,100);
     const roll=Math.random()*100;
     if(roll>=95)return {outcome:"critical_miss",hitChance:adjusted,dodgeChance:0,damageMultiplier:0,modifiers:hit.modifiers};
     const glancing=roll>adjusted;
@@ -664,7 +664,7 @@
     const enemies=[];
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
-      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,stamina:100,maxStamina:100,mana:100,maxMana:100,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:entrance.x,y:entrance.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,stamina:50,maxStamina:50,baseMaxStamina:50,staminaPotionsUsed:0,mana:100,maxMana:100,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
     }
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; only a final partial stack may have fewer than 4.
