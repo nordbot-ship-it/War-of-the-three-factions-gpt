@@ -25,6 +25,7 @@
   const ROOM_CATALOG = {
     corridor_horizontal:{name:"Horizontal Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"horizontal"},
     corridor_vertical:{name:"Vertical Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"vertical"},
+    wall:{name:"Wall",dp:0,ap:1,kind:"wall",hostile:false,blocking:true},
     chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false},
     guard_room:{name:"Guard Room",dp:2,ap:12,kind:"room",hostile:true},
     trap_room:{name:"Trap Room",dp:3,ap:18,kind:"trap",hostile:true},
@@ -138,7 +139,7 @@
     const nextDP=s.player.dpUsed+def.dp;
     if(nextDP>s.player.dpCapacity)throw new Error("Dungeon Point capacity exceeded.");
     spendAP(s,def.ap);
-    const room={id:uid("room"),floorId,template:roomKey,name:def.name,x,y,dp:def.dp,apCost:def.ap,blocking:false,hostile:def.hostile};
+    const room={id:uid("room"),floorId,template:roomKey,name:def.name,x,y,dp:def.dp,apCost:def.ap,blocking:!!def.blocking,hostile:def.hostile};
     s.dungeon.rooms.push(room);s.player.dpUsed=nextDP;cellAt(f,x,y).room=room.id;
     if(!pathExists(f,s.dungeon.rooms.filter(r=>r.floorId===floorId))) {
       s.dungeon.rooms.pop();cellAt(f,x,y).room=null;s.player.dpUsed-=def.dp;s.player.ap+=def.ap;
@@ -304,7 +305,8 @@
     const enemies=[];
     humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){const role=roles[n],hp=role==="tank"?24:role==="mage"?13:18;enemies.push({id:uid("human"),name:names[role],role,hp,maxHp:hp,damage:role==="mage"?5:3,rank:"F",status:"active",position:{x:p.x,y:p.y},icon:role==="tank"?"🛡️":role==="melee"?"⚔️":role==="ranged"?"🏹":"🪄"});}});
     bReset: {
-      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit:{id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}},enemies,log:[]};
+      const coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
+      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[]};
     }
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
