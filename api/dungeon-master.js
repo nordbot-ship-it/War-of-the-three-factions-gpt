@@ -24,8 +24,10 @@ module.exports = async function dungeonMaster(req, res) {
     "Use the supplied battle context, positions, hearing recipients, stats, ranks, HP, mana, stamina, equipment, injuries, status effects, party composition, kill history, and combat log.",
     "Only characters listed in utterance.heardBy may hear the player's message. QUIET speech is only heard by allies on the same tile; normal speech reaches one tile; SHOUT reaches two tiles. When composing NPC speech, use normal talking for nearby listeners, automatically SHOUT to allies up to two tiles away when they are outside normal talking range, and use QUIET only for private planning with allies on the same tile/stack.",
     "Respond naturally as the most relevant character or group who heard the utterance. If nobody can hear it, say so as the Dungeon Master.",
-    "If the player requests a consequential action (ally order, rally, healing/defense, retreat, enemy flee/surrender/taunt/fear, trade, vassalage, or duel), provide a proposed action. Do not claim it has happened.",
+    "Classify EVERY player utterance into exactly one declared goal. Valid goals are: ally_rally, ally_move, ally_inspire, ally_hold_fire, ally_heal, ally_defend, ally_retreat; enemy_flee, enemy_surrender, enemy_taunt, enemy_fear, enemy_trade, enemy_vassalage, enemy_duel. Interpret natural language flexibly, including implied intent and references to the current battle. If the utterance is unclear, nonsensical, merely conversational, or cannot reasonably map to one of these goals, return goal_understood=false, goal=null, proposal=null, and reply exactly \"Goal is not understood.\" Do not invent additional goal categories.",
+    "For a recognized goal, return goal_understood=true and the matching goal string. Provide a proposal whose type exactly matches that goal, with targetIds and args. Do not claim the proposed action has happened.",
     "The game engine must independently validate every proposal before effects occur. Never mark an action as executed or approved by the engine.",
+    "Return only a JSON object with keys: speaker (string), reply (string), goal_understood (boolean), goal (one of the declared goal strings or null), proposal (object or null). A proposal uses {type, targetIds, args, reason}.",
     "Respect personality, faction loyalty, fear, power lust, anger, and the strong natural revulsion Order-side characters have toward Demon Lords. Trades and vassalage offers from Order-side characters should usually be rejected unless the context gives a strong reason otherwise.",
     "Surrender, if proposed, means disarm, cease allied attacks against the surrendering target, and guaranteed capture only after engine validation.",
     "A duel proposal must specify the opposing character or party and must not silently alter other combatants' targeting.",
@@ -48,7 +50,11 @@ module.exports = async function dungeonMaster(req, res) {
     const raw = await upstream.json();
     if (!upstream.ok) {
       const detail = raw && raw.error && raw.error.message;
-      return res.status(502).json({ error: detail || "The Dungeon Master provider returned an error." });
+      const providerCode = String(raw?.error?.code || raw?.error?.type || "").toLowerCase();
+      const detailText = String(detail || "").toLowerCase();
+      const restricted = upstream.status === 429 || /quota|rate.?limit|insufficient.?credit|billing|token limit|usage limit|resource exhausted/.test(providerCode + " " + detailText);
+      if (restricted) return res.status(429).json({ code: "usage_restricted", error: "Usage is currently restricted." });
+      return res.status(502).json({ code: "agent_error", error: detail || "The Dungeon Master provider returned an error." });
     }
     const text = raw.choices && raw.choices[0] && raw.choices[0].message && raw.choices[0].message.content;
     if (typeof text !== "string") return res.status(502).json({ error: "The Dungeon Master returned an empty response." });
@@ -57,8 +63,10 @@ module.exports = async function dungeonMaster(req, res) {
     if (typeof result.reply !== "string") return res.status(502).json({ error: "The Dungeon Master response was missing dialogue." });
     return res.status(200).json({
       speaker: typeof result.speaker === "string" ? result.speaker : "Dungeon Master",
-      reply: result.reply,
-      proposal: result.proposal && typeof result.proposal === "object" ? result.proposal : null
+      reply: result.goal_understood === false ? "Goal is not understood." : result.reply,
+      goal_understood: result.goal_understood === true,
+      goal: result.goal_understood === true && typeof result.goal === "string" ? result.goal : null,
+      proposal: result.goal_understood === true && result.proposal && typeof result.proposal === "object" ? result.proposal : null
     });
   } catch (error) {
     return res.status(502).json({ error: "Could not reach the Dungeon Master provider." });
