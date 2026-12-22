@@ -1614,6 +1614,7 @@
     if(!Array.isArray(party.recentDeaths))party.recentDeaths=[];
     if(!Array.isArray(party.lootCollected))party.lootCollected=[];
     if(!Array.isArray(party.escapedIds))party.escapedIds=[];
+    if(objective==="looting"&&!party.lootTeamIds){party.lootTeamIds=enemyOrder.filter((e,i)=>i<Math.ceil(enemyOrder.length/2)).map(e=>e.id);party.distractionTeamIds=enemyOrder.filter(e=>!party.lootTeamIds.includes(e.id)).map(e=>e.id);}
     const refreshPartyVision=()=>{
       for(const scout of enemyOrder)scout.sightTiles=sightTiles(scout);
       party.visibleTiles=[...new Set(enemyOrder.filter(e=>e.status==="active").flatMap(e=>(e.sightTiles||[]).map(p=>p.x+","+p.y)))];
@@ -1710,6 +1711,23 @@
     }
     party.visited=Array.isArray(party.visited)?party.visited:[];
     const visitKey=p=>p.x+","+p.y;
+    const recordPartyRoomDiscovery=e=>{
+      const found=rooms.find(r=>r.x===e.position.x&&r.y===e.position.y);
+      if(!found||party.discoveries.includes(found.id))return;
+      party.discoveries.push(found.id);
+      if(found.template==="chest"||found.template==="secret_loot"){party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn});b.log.unshift("The human party collected loot from "+found.name+".");}
+      if(found.template==="trap_room"&&!party.trapsAttempted.includes(found.id)){
+        party.trapsAttempted.push(found.id);const trapChance=INVADER_OBJECTIVES[objective].trapChance;
+        if(Math.random()<trapChance){party.trapsTriggered.push(found.id);const trapDamage=Math.max(1,Math.ceil((Number(e.maxHp)||1)*.15));e.hp=Math.max(1,(Number(e.hp)||1)-trapDamage);applyWound(e,trapDamage,"trap");b.log.unshift("A dungeon trap triggered against "+e.name+" for "+trapDamage+" damage ("+Math.round(trapChance*100)+"% objective risk).");}
+        else b.log.unshift("The party avoided a trap in "+found.name+" ("+Math.round(trapChance*100)+"% trigger chance).");
+      }
+      if(objective==="questing"&&party.quest&&!party.questCompleted&&party.quest.targetType==="room"&&(found.id===party.quest.targetId||found.template===party.quest.targetId||!party.quest.targetId)){
+        if(party.quest.action==="destroy")found.destroyed=true;
+        party.questCompleted=true;b.log.unshift("Quest objective "+party.quest.action+" completed in "+found.name+".");
+      }
+      if(objective==="questing"&&party.quest&&!party.questCompleted&&party.quest.targetType==="staircase"&&found.template==="staircase"){party.questCompleted=true;b.log.unshift("Quest objective reached: staircase.");}
+      b.log.unshift("The human party discovered "+found.name+".");
+    };
     for(const e of enemyOrder){const k=visitKey(e.position);if(!party.visited.includes(k))party.visited.push(k);}
     const walkableTiles=[];
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -1811,7 +1829,7 @@
       }else{
         // Move each party member toward its own formation slot around the shared exploration target.
         // This avoids the old rigid translation failing whenever one follower is beside a wall or map edge.
-        if(objective==="looting"&&!party.lootTeamIds){party.lootTeamIds=enemyOrder.filter((e,i)=>i<Math.ceil(enemyOrder.length/2)).map(e=>e.id);party.distractionTeamIds=enemyOrder.filter(e=>!party.lootTeamIds.includes(e.id)).map(e=>e.id);const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)party.distractionTarget={...mobs.sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0].position};b.log.unshift("The looting party split into a looting team and a distraction team.");}
+        if(objective==="looting"&&!party.lootSplitLogged){const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)party.distractionTarget={...mobs.sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0].position};party.lootSplitLogged=true;b.log.unshift("The looting party split into a looting team and a distraction team.");}
         for(const e of enemyOrder){
           const slot=party.formation.slots[e.id]||{x:0,y:0};
           let movementTarget=party.target;
@@ -1838,25 +1856,7 @@
         party.stuckTurns=0;
         b.log.unshift("The human party explored together · 1 tile.");
       }
-      if(!party.discoveries)party.discoveries=[];
-      for(const e of enemyOrder){
-        const found=rooms.find(r=>r.x===e.position.x&&r.y===e.position.y);
-        if(found&&!party.discoveries.includes(found.id)){
-          party.discoveries.push(found.id);
-          if(found.template==="chest"||found.template==="secret_loot"){
-            party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn});
-            b.log.unshift("The human party collected loot from "+found.name+".");
-          }
-          if(found.template==="trap_room"&&!party.trapsAttempted.includes(found.id)){
-            party.trapsAttempted.push(found.id);
-            const trapChance=INVADER_OBJECTIVES[objective].trapChance;
-            if(Math.random()<trapChance){party.trapsTriggered.push(found.id);const victim=e,trapDamage=Math.max(1,Math.ceil((Number(victim.maxHp)||1)*.15));victim.hp=Math.max(1,(Number(victim.hp)||1)-trapDamage);applyWound(victim,trapDamage,"trap");b.log.unshift("A dungeon trap triggered against "+victim.name+" for "+trapDamage+" damage ("+Math.round(trapChance*100)+"% objective risk).");}
-            else b.log.unshift("The party avoided a trap in "+found.name+" ("+Math.round(trapChance*100)+"% trigger chance).");
-          }
-          if(objective==="questing"&&party.quest&&!party.questCompleted&&((party.quest.targetType==="room"&&(found.id===party.quest.targetId||found.template===party.quest.targetId))||(party.quest.targetType==="staircase"&&found.template==="staircase"))){party.questCompleted=true;b.log.unshift("Quest objective reached: "+(party.quest.action||"research")+".");}
-          b.log.unshift("The human party discovered "+found.name+".");
-        }
-      }
+      if(!party.discoveries)party.discoveries=[];for(const e of enemyOrder)recordPartyRoomDiscovery(e);
     }else{
       // Capture the party's current positions exactly once when engagement
       // begins. These are the positions members must return to after combat.
@@ -2023,7 +2023,7 @@
           let damage=Math.max(0,Math.round(rawDamage*statusIncomingDamageMultiplier(player,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?"physical":"physical")));
           const survival=applySpecialSurvival(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0)b.playerLastDamagedTurn=b.turn;staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));
           b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
-          if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
+          if(player.hp<=0){if(objective==="questing"&&party.quest?.targetType==="demon_lord")party.questCompleted=true;b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
         }
         let goal=objective==="dungeon_snipe"?core.position:b.playerPosition;
@@ -2096,6 +2096,7 @@
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1));
             targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));normalizeUnitStack(targetAlly);
+            if(objective==="questing"&&party.quest?.targetType==="mob"&&!party.questCompleted&&targetAlly.status==="defeated"&&(!party.quest.targetId||party.quest.targetId===targetAlly.id||party.quest.targetId===targetAlly.unitKey)){party.questCompleted=true;b.log.unshift("Quest objective completed: target monster defeated.");}
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
             b.log.unshift(check.outcome==="dodged"?targetAlly.name+" dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed "+targetAlly.name+".":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"attacked ")+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
@@ -2111,7 +2112,7 @@
           for(const p of fallbacks){if(p.x<0||p.y<0||p.x>=width||p.y>=height)continue;const candidate=routeStep(enemy,p);if(candidate){step=candidate;break;}}
         }
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
-        if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;
+        if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;recordPartyRoomDiscovery(enemy);
         const movementLabel=formation==="backstab"?"backstab/flank":formation==="flanker"?"flanking":formation==="backline"?"ranged firing":formation==="midline"?"supporting":"engagement";
         b.log.unshift(enemy.name+" moved to a "+movementLabel+" position around the allied stack · 1 AP.");
       }
