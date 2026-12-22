@@ -61,7 +61,7 @@
         kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9}}],rooms:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
       units:[],vassals:[],inventory:{items:[],materials:{herb:5,essence:5,iron:5,hide:5,wood:5},gold:0},
-      prisoners:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
+      prisoners:[],dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
       world:{population:{order:5598600000,neutral:1398600000,chaos:1400000},territoryLedger:[],relationships:[]}
     };
   }
@@ -145,6 +145,51 @@
     }
     addEvent(s,"dungeon",`${def.name} placed at (${x+1}, ${y+1}).`,{roomId:room.id});
     return clone(room);
+  }
+  function moveDungeonMarker(s,marker,x,y,floorId="floor-1") {
+    const f=floor(s,floorId);
+    if(!["entrance","core"].includes(marker))throw new Error("Choose entrance or core.");
+    if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Marker position is outside the floor.");
+    if(s.dungeon.rooms.some(r=>r.floorId===floorId&&r.x===x&&r.y===y))throw new Error("Remove the room from that tile before moving the marker there.");
+    const other=marker==="entrance"?"core":"entrance";
+    if(f[other].x===x&&f[other].y===y)throw new Error("Entrance and core must occupy different tiles.");
+    const previous={...f[marker]};f[marker]={x,y};
+    if(floorId==="floor-1")s.dungeon[marker]={x,y};
+    if(!pathExists(f,s.dungeon.rooms.filter(r=>r.floorId===floorId))){f[marker]=previous;if(floorId==="floor-1")s.dungeon[marker]={...previous};throw new Error("That move would disconnect the entrance from the core.");}
+    const cell=cellAt(f,x,y);if(cell)cell.type=marker;
+    const old=cellAt(f,previous.x,previous.y);if(old)old.type="empty";
+    addEvent(s,"dungeon",`${marker==="entrance"?"Entrance":"Core"} moved to (${x+1}, ${y+1}).`);
+    return clone(f[marker]);
+  }
+  function placeUnitOnTile(s,unitId,x,y,floorId="floor-1") {
+    const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
+    const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Tile is outside the floor.");
+    const c=cellAt(f,x,y);if(c.room)throw new Error("Units cannot be placed inside an occupied room tile.");
+    const occupants=s.units.filter(v=>v.status==="active"&&v.floorId===floorId&&v.position?.x===x&&v.position?.y===y&&v.id!==unitId);
+    if(occupants.reduce((n,v)=>n+v.count,0)+u.count>4)throw new Error("A dungeon tile can hold at most four individual units.");
+    u.floorId=floorId;u.position={x,y};if(!c.unitIds)c.unitIds=[];if(!c.unitIds.includes(unitId))c.unitIds.push(unitId);
+    addEvent(s,"dungeon",`${u.name} stack positioned at (${x+1}, ${y+1}).`);return clone(u);
+  }
+  function splitUnitStack(s,unitId,splitCount) {
+    const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
+    if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
+    const def=UNIT_CATALOG[u.unitKey],newStack={...clone(u),id:uid("unit"),count:splitCount,hp:Math.max(1,Math.round(u.hp*splitCount/u.count)),maxHp:def.hp*splitCount,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};
+    u.count-=splitCount;u.hp-=newStack.hp;u.maxHp=def.hp*u.count;s.units.push(newStack);
+    addEvent(s,"unit",`${u.name} stack split into groups of ${u.count} and ${newStack.count}.`);return clone(newStack);
+  }
+  function combineUnitStacks(s,firstId,secondId) {
+    if(firstId===secondId)throw new Error("Choose two different stacks.");
+    const a=s.units.find(v=>v.id===firstId&&v.status==="active"),b=s.units.find(v=>v.id===secondId&&v.status==="active");
+    if(!a||!b||a.unitKey!==b.unitKey)throw new Error("Only active stacks of the same unit type can be combined.");
+    if(a.floorId!==b.floorId||a.position?.x!==b.position?.x||a.position?.y!==b.position?.y)throw new Error("Move both stacks to the same tile before combining.");
+    const def=UNIT_CATALOG[a.unitKey];a.count+=b.count;a.hp+=b.hp;a.maxHp=def.hp*a.count;b.status="combined";b.count=0;
+    addEvent(s,"unit",`${a.name} stacks combined into one stack of ${a.count}.`);return clone(a);
+  }
+  function suggestConditionToDM(s,suggestion) {
+    const text=String(suggestion||"").trim();if(text.length<8)throw new Error("Describe the condition in at least eight characters.");
+    const request={id:uid("dm-request"),type:"condition",text,status:"pending",turn:s.meta.turn,day:s.meta.day};
+    if(!s.dmRequests)s.dmRequests=[];s.dmRequests.unshift(request);
+    addEvent(s,"dm","Condition suggestion sent to the Dungeon Master for review.",{requestId:request.id});return clone(request);
   }
   function removeRoom(s,roomId) {
     const i=s.dungeon.rooms.findIndex(r=>r.id===roomId);if(i<0)throw new Error("Room not found.");
@@ -284,7 +329,7 @@
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
-    placeRoom,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
+    placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,combineUnitStacks,suggestConditionToDM,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endTurn,save,load,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG}
   });
