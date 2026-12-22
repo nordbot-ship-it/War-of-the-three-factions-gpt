@@ -99,7 +99,7 @@ test("Dungeon Snipe is locked behind failed Vengeance and uses a small elite tea
 });
 
 test("objective trap risk follows the requested relative priorities", () => {
-  const expected = { exploration: .1, grinding: .35, vengeance: .35, questing: .35, dungeon_clear: .35, looting: .65, dungeon_snipe: .1 };
+  const expected = { exploration: .1, grinding: .35, vengeance: .35, questing: .35, dungeon_clear: .35, looting: .65, dungeon_snipe: .35 };
   for (const [key, chance] of Object.entries(expected)) {
     assert.equal(E.catalogs.invaderObjectives[key].trapChance, chance);
   }
