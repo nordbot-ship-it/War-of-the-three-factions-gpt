@@ -1307,6 +1307,11 @@
   }
   function startCombat(s, encounter="Dungeon Defense", options={}) {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
+    if(options?.orderRaid){
+      const selection=evaluateOrderRaidSelection(s,{dungeonRank:options.dungeonRank,availableAdventurers:options.availableAdventurers||options.adventurers||[],distance:options.distance,partySize:options.partySize,objective:options.objective,specialConditions:options.specialConditions});
+      if(!selection.allowed)throw new Error(selection.quota.reason+" "+(selection.distance.allowed?"":"The dungeon is outside the permitted travel range."));
+      options={...options,partySize:selection.partySize,adventurers:selection.roster||options.availableAdventurers||options.adventurers};
+    }
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
