@@ -443,14 +443,14 @@
     const healer=s.units.find(u=>u.id===allyId&&u.status==="active"&&u.role==="healer");
     if(!healer)throw new Error("Choose an active healer.");
     if(!Number.isFinite(healer.stamina))initializeStamina(healer);
-    if(healer.stamina<10)throw new Error("The healer needs at least 10 stamina to cast this spell.");
+    if(healer.stamina<5)throw new Error("The healer needs at least 5 stamina to cast this spell.");
     const targets=[s.player,...s.units.filter(u=>u.status==="active"&&u.hp>0)];
     const target=targets.filter(u=>u.id===allyId?false:true).sort((a,c)=>effectiveMaxStamina(c)-c.stamina-(effectiveMaxStamina(a)-a.stamina))[0]||s.player;
-    staminaDamage(healer,10);
+    staminaDamage(healer,5);
     initializeStamina(target);
     const cap=effectiveMaxStamina(target),restored=Math.min(Math.ceil(cap*.25),cap-target.stamina);
     target.stamina+=restored;
-    b.log.unshift(healer.name+" restored "+restored+" stamina to "+(target.name||"the Demon Lord")+" · 10 stamina.");
+    b.log.unshift(healer.name+" restored "+restored+" stamina to "+(target.name||"the Demon Lord")+" · 5 stamina.");
     return {target:target.id||"player",restored,stamina:target.stamina};
   }
   function rest(s,{insideDungeon=false,safeZone=false,position=null}={}) {
@@ -546,7 +546,7 @@
     const {category="melee",distance=1,range=1,clearShot=true,light=1}=options;
     const hit=combatHitChance(attacker,target,{category,distance,range,clearShot,light});
     if(hit.alwaysHit)return {outcome:"hit",hitChance:100,dodgeChance:0,damageMultiplier:1,modifiers:hit.modifiers};
-    const staminaReady=category==="magic"||category==="debuff"||category==="control"||Number(target?.stamina??target?.maxStamina??100)>0;
+    const staminaReady=category==="magic"||category==="debuff"||category==="control"||Number(target?.stamina??target?.maxStamina??100)>=Math.max(10,(Number(target?.maxStamina)||100)*.1);
     const physicalMissPenalty=options.physicalMissPenalty??(category==="melee"||category==="ranged");
     const adjusted=clamp(hit.chance+(Math.random()*10-5)-(physicalMissPenalty?10:0),0,100);
     const roll=Math.random()*100;
@@ -562,7 +562,7 @@
       const maxStamina=Number(target?.maxStamina)||100;
       if(target&&typeof target==="object"){
         if(!Number.isFinite(target.stamina))target.stamina=maxStamina;
-        target.stamina=Math.max(0,target.stamina-maxStamina*.1);
+        target.stamina=Math.max(0,target.stamina-Math.max(10,maxStamina*.1));
       }
       return {outcome:"dodged",hitChance:adjusted,dodgeChance,damageMultiplier:0,glancing,modifiers:hit.modifiers,projectile:{...profile,tracking}};
     }
@@ -816,13 +816,13 @@
     if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
     const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
     const physical=category==="melee"||category==="ranged";
-    if(physical){initializeStamina(s.player);if(s.player.stamina<10)throw new Error("Not enough stamina. Physical attacks require 10 stamina.");}
+    if(physical){initializeStamina(s.player);if(s.player.stamina<2)throw new Error("Not enough stamina. Physical attacks require 2 stamina.");}
     const bpCost=physical?b.bp:Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
     if(!b.infiniteBP&&b.bp<Math.max(1,bpCost))throw new Error(`Not enough BP. This attack requires ${Math.max(1,bpCost)} BP; have ${b.bp}.`);
     if(!b.infiniteBP)b.bp-=bpCost;
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
-    if(physical){s.player.stamina-=10;if(!b.infiniteBP)b.bp=0;}
+    if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
     const raw=rollDamage(attack.damage);
     const damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?.75:1)));
     const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
@@ -969,7 +969,7 @@
       const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
       const reach=ownReach(ally),ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
       const physical=category==="melee"||category==="ranged";
-      if(physical){initializeStamina(ally);if(ally.stamina<10){b.log.unshift(ally.name+" lacked stamina for a physical attack.");return;}ally.stamina-=10;}
+      if(physical){initializeStamina(ally);if(ally.stamina<2){b.log.unshift(ally.name+" lacked stamina for a physical attack.");return;}ally.stamina-=2;}
       const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier*(physical?.75:1));
@@ -1490,7 +1490,7 @@
           if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
           const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
           const physical=category==="melee"||category==="ranged";
-          if(physical){initializeStamina(enemy);if(enemy.stamina<10){b.log.unshift(enemy.name+" lacked stamina for a physical attack.");break;}enemy.stamina-=10;}
+          if(physical){initializeStamina(enemy);if(enemy.stamina<2){b.log.unshift(enemy.name+" lacked stamina for a physical attack.");break;}enemy.stamina-=2;}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
           const damage=rollDamage(base*check.damageMultiplier*(physical?.75:1));
           player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);staminaDamage(player,damage);
