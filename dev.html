@@ -323,7 +323,8 @@ async function sendBattleDialogue(event){
  b.dialogue=Array.isArray(b.dialogue)?b.dialogue:[];const entry={id:'dialogue-'+Date.now(),speaker:'Demon Lord',kind:'player',text,mode,status:'Sent to Dungeon Master agent for interpretation.'};b.dialogue.push(entry);if(b.dialogue.length>100)b.dialogue=b.dialogue.slice(-100);
  field.value='';button.disabled=true;status.textContent='Sending to the Dungeon Master…';render();
  try{
-  const response=await fetch('/api/dungeon-master',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({context:battleDialogueContext(b,text,mode)})});
+  const dialogueContext=battleDialogueContext(b,text,mode);
+  const response=await fetch('/api/dungeon-master',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({context:dialogueContext})});
   const payload=await response.json();
   if(!response.ok){
    const restricted=response.status===429||payload.code==='usage_restricted';
@@ -341,7 +342,7 @@ async function sendBattleDialogue(event){
     try{
      if(!payload.goal||payload.proposal.type!==payload.goal)throw new Error('The proposed action does not match the recognized goal.');
      if(typeof E.resolveDialogueProposal!=='function')throw new Error('The game engine validation service is unavailable.');
-     const result=E.resolveDialogueProposal(state,payload.proposal);
+     const result=E.resolveDialogueProposal(state,payload.proposal,dialogueContext.utterance.heardBy);
      b.pendingDmProposals=(b.pendingDmProposals||[]).concat([{id:'proposal-'+Date.now(),...payload.proposal,goal:payload.goal,sourceText:text,turn:b.turn,status:'validated_and_applied'}]);
      b.dialogue.push({id:'dialogue-'+Date.now()+'-validation',speaker:'Game Engine',kind:'agent',text:'Command validated and applied: '+payload.goal.replace(/_/g,' ')+'.',status:result.log||'Action applied.'});
      status.textContent='Goal recognized · command validated and applied.';
