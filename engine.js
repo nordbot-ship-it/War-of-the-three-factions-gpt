@@ -262,7 +262,10 @@
   function splitUnitStack(s,unitId,splitCount) {
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
-    const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,share=Math.min(u.hp,Math.round(u.hp*splitCount/u.count)),newStack={...clone(u),id:uid("unit"),count:splitCount,hp:share,maxHp:perUnit*splitCount,unitMaxHp:perUnit,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};
+    const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,available=Number(u.worldBP??movementProfile(u).bp);
+    if(available<1)throw new Error(u.name+" needs at least 1 BP to split a stack.");
+    u.worldBP=Math.max(0,Math.round((available-1)*100)/100);
+    const share=Math.min(u.hp,Math.round(u.hp*splitCount/u.count)),newStack={...clone(u),id:uid("unit"),count:splitCount,hp:share,maxHp:perUnit*splitCount,unitMaxHp:perUnit,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};
     u.count-=splitCount;u.hp-=share;u.maxHp=perUnit*u.count;s.units.push(newStack);
     addEvent(s,"unit",`${u.name} stack split into groups of ${u.count} and ${newStack.count}.`);return clone(newStack);
   }
@@ -284,7 +287,8 @@
     const a=s.units.find(v=>v.id===firstId&&v.status==="active"),b=s.units.find(v=>v.id===secondId&&v.status==="active");
     if(!a||!b||a.unitKey!==b.unitKey)throw new Error("Only active stacks of the same unit type can be combined.");
     if(a.floorId!==b.floorId||a.position?.x!==b.position?.x||a.position?.y!==b.position?.y)throw new Error("Move both stacks to the same tile before combining.");
-    const def=UNIT_CATALOG[a.unitKey],perUnit=a.unitMaxHp||b.unitMaxHp||def.hp;a.unitMaxHp=perUnit;const combinedLimit=maxStackForSize(unitSize(a));if(a.count+b.count>combinedLimit)throw new Error(`Combined stack exceeds the size-based limit of ${combinedLimit}.`);
+    const def=UNIT_CATALOG[a.unitKey],perUnit=a.unitMaxHp||b.unitMaxHp||def.hp,available=Number(a.worldBP??movementProfile(a).bp);if(available<1)throw new Error(a.name+" needs at least 1 BP to merge stacks.");a.unitMaxHp=perUnit;const combinedLimit=maxStackForSize(unitSize(a));if(a.count+b.count>combinedLimit)throw new Error(`Combined stack exceeds the size-based limit of ${combinedLimit}.`);
+    a.worldBP=Math.max(0,Math.round((available-1)*100)/100);
     a.count+=b.count;a.hp+=b.hp;a.maxHp=perUnit*a.count;a.totalSize=stackSizeFor(a);a.maxStack=combinedLimit;a.poise=a.totalSize*10;a.actionPoints=actionPointsForSize(a.totalSize);b.status="combined";b.count=0;
     addEvent(s,"unit",`${a.name} stacks combined into one stack of ${a.count}.`);return clone(a);
   }
@@ -950,7 +954,7 @@
     if(b.movementLocked&&b.partyState?.mode==="combat")throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
     const sprint=!!options.sprint;
-    const inPartyCombat=b.partyState?.mode==="combat";
+    const inPartyCombat=!!b.active;
     const steps=sprint?2:1,profile=movementProfile(s.player);
     const path=Array.from({length:steps},(_,i)=>({x:b.playerPosition.x+delta[0]*(i+1),y:b.playerPosition.y+delta[1]*(i+1)}));
     b.playerFacing=facingForDirection(direction);
