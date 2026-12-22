@@ -1091,7 +1091,7 @@
     if(distance>1)throw new Error("You must be on the same tile or an adjacent tile to capture an enemy.");
     spendAP(s,8);
     const targetWounds=woundTotals(target);
-    const captureChance=clamp(50+Math.min(20,targetWounds.healthPct*100*.5)+Math.min(20,(Number(target.pain)||0)*.25)+(target.downedShock?20:0),5,95);
+    const captureChance=clamp(5+Math.min(20,targetWounds.healthPct*100*.5)+Math.min(20,(Number(target.pain)||0)*.25)+(target.downedShock?20:0),1,95);
     const success=Math.random()*100<captureChance;
     if(success){
       target.status="captured";target.icon="⛓️";target.hp=0;
