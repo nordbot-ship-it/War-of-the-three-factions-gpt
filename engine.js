@@ -1089,14 +1089,20 @@
       b.log.unshift(unit.name+" used a "+key+" potion and restored "+(unit[key]-before)+" "+key+".");return true;
     };
     const allies=livingAllies(),enemies=livingEnemies();
-    const prepareMovementTurn=unit=>{const p=movementProfile(unit);unit.turnBP=p.bp;unit.turnBPMax=p.bp;unit.movementLocked=false;};
+    const prepareMovementTurn=unit=>{const p=movementProfile(unit),recovering=!!unit.movementLockedNextTurn;unit.turnBP=recovering?Math.floor(p.bp/2):p.bp;unit.turnBPMax=p.bp;unit.movementLocked=recovering;unit.movementLockedNextTurn=false;if(recovering)b.log.unshift(unit.name+" is movement-locked this turn and has half BP after overcommitting last turn.");};
     const spendUnitMovement=(unit,next)=>{
       if(!unit?.position||!next)return false;
       const dx=next.x-unit.position.x,dy=next.y-unit.position.y;
       if(Math.max(Math.abs(dx),Math.abs(dy))!==1)return false;
       const p=movementProfile(unit),empty=movementTileRule(s,b,unit.position,next,dx,dy);
       const cost=p.walkBP,staminaCost=empty?p.emptyTileStamina:p.walkStamina;
-      if(Number(unit.turnBP??p.bp)<cost||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
+      if(unit.movementLocked||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
+      if(Number(unit.turnBP??p.bp)<cost){
+        if(p.name!=="Super slow")return false;
+        unit.turnBP=0;unit.movementLockedNextTurn=true;
+        unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
+        unit.position={x:next.x,y:next.y};return true;
+      }
       unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-cost)*100)/100);
       unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
       unit.position={x:next.x,y:next.y};return true;
@@ -1171,7 +1177,7 @@
         const safe=s.dungeon.rooms.filter(r=>r.floorId===b.floorId&&r.template==="safe_room").sort((a,z)=>distance(ally.position,a)-distance(ally.position,z))[0];
         const goal=safe||ally.guardPosition||b.playerPosition;
         const next=stepToward(ally.position,goal,ally);
-        if(next){ally.position=next;ally.turnAP=0;b.log.unshift(ally.name+" withdrew from combat to conserve resources and seek a safer position.");continue;}
+        if(next&&spendUnitMovement(ally,next)){ally.turnAP=0;b.log.unshift(ally.name+" withdrew from combat to conserve resources and seek a safer position.");continue;}
         if(safe&&ally.position.x===safe.x&&ally.position.y===safe.y){ally.resourceResting=true;ally.turnAP=0;b.log.unshift(ally.name+" is holding in a Safe Room to recover.");continue;}
       }
       let actions=0;
@@ -1209,7 +1215,7 @@
           const behind={x:target.position.x-face.x,y:target.position.y-face.y};
           const preferred=allyFormation==="backstab"?[behind,...flanks]:flanks;
           const next=approachSlot(ally,target,preferred);
-          if(next){ally.position=next;ally.facing=cardinalFacing(next,target.position);ally.turnAP--;b.log.unshift(ally.name+" maneuvered to surround "+target.name+" from the "+allyFormation+" position.");continue;}
+          if(next&&spendUnitMovement(ally,next)){ally.facing=cardinalFacing(next,target.position);ally.turnAP--;b.log.unshift(ally.name+" maneuvered to surround "+target.name+" from the "+allyFormation+" position.");continue;}
         }
         if(order==="guard"){
           const anchor=ally.guardPosition,leash=p=>distance(p,anchor)<=2,enemyThreat=hostileReach(target);
@@ -1512,8 +1518,8 @@
           const boundedGoal=walkableTiles.filter(p=>distance(p,party.target)<=2)
             .sort((a,z)=>distance(a,desired)-distance(z,desired)||distance(a,party.target)-distance(z,party.target))[0]||party.target;
           const step=routeStep(e,boundedGoal);
-          if(step&&(step.x!==e.position.x||step.y!==e.position.y)){
-            e.position=step;e.turnAP=2;moved=true;
+          if(step&&(step.x!==e.position.x||step.y!==e.position.y)&&spendUnitMovement(e,step)){
+            e.turnAP=2;moved=true;
           }
         }
       }
@@ -1552,7 +1558,7 @@
     // the route must be shoved aside (2 AP), then the tile beyond is entered (1 AP).
     const shoveAndAdvance=(enemy,step)=>{
       const blocker=s.units.find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===step.x&&u.position?.y===step.y);
-      if(!blocker){enemy.position=step;return 1;}
+      if(!blocker){return spendUnitMovement(enemy,step)?1:0;}
       if((enemy.turnAP||0)<3)return 0;
       const enemyPoise=unitSize(enemy)*10,blockerPoise=Math.max(Number(blocker.poise)||unitSize(blocker)*10,unitSize(blocker)*10);
       const exits=[{x:step.x+1,y:step.y},{x:step.x-1,y:step.y},{x:step.x,y:step.y+1},{x:step.x,y:step.y-1}].filter(p=>
@@ -1567,7 +1573,7 @@
         const before=blocker.count||1;blocker.hp=Math.max(0,(blocker.hp||0)-Math.max(1,enemy.damage||1));normalizeUnitStack(blocker);
         const killed=Math.max(0,before-(blocker.count||0));
         b.log.unshift(enemy.name+" attacked "+blocker.name+" blocking the escape route"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
-        if(blocker.status==="defeated"){enemy.turnAP-=attackCost;enemy.position=step;return 1;}
+        if(blocker.status==="defeated"&&spendUnitMovement(enemy,step)){enemy.turnAP-=attackCost;return 1;}
         enemy.turnAP-=attackCost;return 0;
       }
       const moverSize=Math.max(unitSize(enemy),Number(enemy.totalSize)||0);
@@ -1587,7 +1593,7 @@
         }
         return 0;
       }
-      blocker.position=exits[0];enemy.turnAP-=1;enemy.position=step;
+      blocker.position=exits[0];if(!spendUnitMovement(enemy,step))return 0;enemy.turnAP-=1;
       b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · 3 AP.");
       return 1;
     };
