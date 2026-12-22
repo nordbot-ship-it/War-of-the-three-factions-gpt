@@ -530,7 +530,7 @@
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const order=ally.orders||"guard",reach=ownReach(ally);
       let actions=0;
-      while(ally.turnAP>0&&actions++<3&&livingEnemies().length){
+      while(ally.turnAP>0&&actions++<Math.ceil(ally.actionPoints||3)&&livingEnemies().length){
         const here=ally.position;
         const target=livingEnemies().sort((a,c)=>distance(here,a.position)-distance(here,c.position)||a.hp-c.hp)[0];
         if(!target)break;
@@ -852,7 +852,7 @@
     for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
       enemy.turnAP=enemy.actionPoints||actionPointsForSize(enemy.size||1);
       let guard=0;
-      while(enemy.turnAP>0&&guard++<3){
+      while(enemy.turnAP>0&&guard++<Math.ceil(enemy.actionPoints||3)){
         if(enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
           enemy.status="escaped";party.escapedIds.push(enemy.id);
           b.log.unshift(enemy.name+" escaped through the dungeon entrance with the party's loot.");
