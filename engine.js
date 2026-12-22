@@ -424,7 +424,7 @@
       return {turn:b.turn,bp:b.bp,active:false};
     }
 
-    // Enemy tactics: engage nearby groups, assign one distractor to a lone defender,
+    // Enemy tactics: engage nearby groups, send one intruder past a lone defender,
     // and route the remaining force around avoidable concentrations toward the core.
     const core=b.coreUnit||{id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...floor(s,b.floorId).core}};
     b.coreUnit=core;
