@@ -337,8 +337,20 @@ async function sendBattleDialogue(event){
    const goalLabel=payload.goal?'Goal: '+payload.goal.replace(/_/g,' '):'';
    if(payload.reply)b.dialogue.push({id:'dialogue-'+Date.now()+'-agent',speaker:payload.speaker||'Dungeon Master',kind:'agent',text:payload.reply,status:goalLabel+(payload.proposal?' · Proposed action awaiting engine validation.':'')});
    else b.dialogue.push({id:'dialogue-'+Date.now()+'-agent',speaker:'Dungeon Master',kind:'agent',text:'The agent returned no dialogue.'});
-   if(payload.proposal)b.pendingDmProposals=(b.pendingDmProposals||[]).concat([{id:'proposal-'+Date.now(),...payload.proposal,goal:payload.goal,sourceText:text,turn:b.turn,status:'awaiting_engine_validation'}]);
-   status.textContent=payload.proposal?'Goal recognized. Proposed action is not applied until validated.':'Goal recognized.';
+   if(payload.proposal){
+    try{
+     if(!payload.goal||payload.proposal.type!==payload.goal)throw new Error('The proposed action does not match the recognized goal.');
+     if(typeof E.resolveDialogueProposal!=='function')throw new Error('The game engine validation service is unavailable.');
+     const result=E.resolveDialogueProposal(state,payload.proposal);
+     b.pendingDmProposals=(b.pendingDmProposals||[]).concat([{id:'proposal-'+Date.now(),...payload.proposal,goal:payload.goal,sourceText:text,turn:b.turn,status:'validated_and_applied'}]);
+     b.dialogue.push({id:'dialogue-'+Date.now()+'-validation',speaker:'Game Engine',kind:'agent',text:'Command validated and applied: '+payload.goal.replace(/_/g,' ')+'.',status:result.log||'Action applied.'});
+     status.textContent='Goal recognized · command validated and applied.';
+    }catch(validationError){
+     b.pendingDmProposals=(b.pendingDmProposals||[]).concat([{id:'proposal-'+Date.now(),...payload.proposal,goal:payload.goal,sourceText:text,turn:b.turn,status:'rejected',rejection:validationError.message}]);
+     b.dialogue.push({id:'dialogue-'+Date.now()+'-rejected',speaker:'Game Engine',kind:'goal-error',text:'Command rejected: '+validationError.message});
+     status.textContent='The game engine rejected that command.';
+    }
+   }else status.textContent='Goal recognized.';
   }
  }catch(error){b.dialogue.push({id:'dialogue-'+Date.now()+'-error',speaker:'Dungeon Master',kind:'goal-error',text:'Agent connection failed: '+error.message});status.textContent='Agent connection failed.';}
  finally{button.disabled=false;render();const history=$('combatChatHistory');if(history)history.scrollTop=history.scrollHeight;}
