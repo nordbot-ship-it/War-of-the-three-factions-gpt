@@ -451,7 +451,7 @@
   function revealStealthTo(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");observer.stealthAwareIds=Array.isArray(observer.stealthAwareIds)?observer.stealthAwareIds:[];if(!observer.stealthAwareIds.includes(id))observer.stealthAwareIds.push(id);return true;}function revealStealthAttack(s,b,attacker,target){revealStealthTo(target,attacker);const observers=[s.player,...(s.units||[]),...(b.enemies||[])].filter(v=>v&&v.id!==attacker.id&&v.id!==target.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,b,observer.position,attacker.position,3))stealthShareAwareness(observer,attacker,observers);}
   function stealthTargetHidden(observer,target){return stealthEffectiveTier(target)>0&&!stealthAware(observer,target);}
   function stealthCanDetect(observer,target){if(stealthEffectiveTier(target)<=0)return true;const overallRank=RANK_INDEX[String(observer?.rank??observer?.overallRank??"F").toUpperCase()]??0;if(overallRank<RANK_INDEX.D)return false;const required=stealthRankIndex(target),manaRank=Math.max(RANK_INDEX[combatStatRank(observer,"mana")]??0,RANK_INDEX[combatStatRank(observer,"magic")]??0),bodyRank=RANK_INDEX[combatStatRank(observer,"body")]??0;return Math.max(manaRank,bodyRank)>=required;}
-  function stealthLineOfSight(s,b,from,to,maxRange=5){if(!from||!to)return false;const dx=to.x-from.x,dy=to.y-from.y,dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist>maxRange)return false;const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===b.floorId);for(let i=1;i<dist;i++){const x=Math.round(from.x+dx*i/dist),y=Math.round(from.y+dy*i/dist);if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))return false;}return true;}
+  function stealthLineOfSight(s,b,from,to,maxRange=5){if(!from||!to)return false;const dx=to.x-from.x,dy=to.y-from.y,dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist>Math.min(maxRange,visibilityRangeAt(s,from,b.floorId)))return false;const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===b.floorId);for(let i=1;i<dist;i++){const x=Math.round(from.x+dx*i/dist),y=Math.round(from.y+dy*i/dist);if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))return false;}return true;}
   function stealthDetectionChance(s,position){const level=lightLevelAt(s,position);return level<=2?1:level>=5?10:5;}
   function stealthShareAwareness(observer,target,observers){revealStealthTo(observer,target);const role=String(observer.role||"").toLowerCase(),behaviors=observer.behaviors||[];if(["mage","healer","support","buffer","debuffer","control"].includes(role)||behaviors.some(v=>["healer","buffer","debuffer","control","detection","scout"].includes(v))){for(const ally of observers||[])if(ally.id!==observer.id)revealStealthTo(ally,target);}}
   function detectStealthForObserver(s,b,observer,target,observers=[]){if(stealthEffectiveTier(target)<=0||stealthAware(observer,target)||!stealthCanDetect(observer,target))return false;if(!stealthLineOfSight(s,b,observer.position,target.position,5))return false;if(observer.stealthDetectionTurn!==b.turn){observer.stealthDetectionTurn=b.turn;observer.stealthDetectionRolls={};}observer.stealthDetectionRolls=observer.stealthDetectionRolls||{};const rollKey=String(target.id||"demon-lord");if(observer.stealthDetectionRolls[rollKey])return false;observer.stealthDetectionRolls[rollKey]=true;const chance=stealthDetectionChance(s,target.position),count=Math.max(1,Number(observer.count)||1),combined=100*(1-Math.pow(1-chance/100,count));if(Math.random()*100>=combined)return false;stealthShareAwareness(observer,target,observers);if(target.stealthSource==="ambush"||target.orders==="ambush"){target.orders="wait";target.stealthSource=null;target.stealthActive=stealthTierIndex(target)>0;target.ambushDetected=true;}b.log?.unshift(observer.name+" detected "+(target.name||"a hidden enemy")+".");return true;}
@@ -839,6 +839,10 @@
     return level;
   }
   function ambientLightAt(s,position){return lightLevelAt(s,position)/5;}
+  function visibilityRangeAt(s,position,floorId=s.combat?.floorId||"floor-1"){
+    const level=lightLevelAt(s,position,floorId);
+    return level===0?1:level<=2?2:level<=4?3:level<=6?4:5;
+  }
   function configureFloorLighting(s,floorId,level){
     const f=floor(s,floorId),value=typeof level==="string"&&Object.hasOwn(LIGHT_LEVELS,level)?LIGHT_LEVELS[level]:Number(level);
     if(!Number.isInteger(value)||value<0||value>7)throw new Error("Choose a light level from 0 to 7.");
@@ -846,13 +850,17 @@
     addEvent(s,"dungeon",f.name+" lighting set to "+LIGHT_NAMES[value]+" · "+cost+" AP.");
     return {floorId,level:value,name:LIGHT_NAMES[value],cost};
   }
-  function placeCandle(s,floorId,x,y){
-    const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Candle position is outside the floor.");
+  function placeLightSource(s,floorId,x,y,type="candle"){
+    const definitions={candle:{name:"Candle",lightLevel:4,cost:10},torch:{name:"Wall Torch",lightLevel:6,cost:25}};
+    const def=definitions[type];if(!def)throw new Error("Unknown light source.");
+    const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error(def.name+" position is outside the floor.");
     if((s.dungeon.lights||[]).some(v=>v.floorId===floorId&&v.x===x&&v.y===y))throw new Error("Only one light source can be placed on a tile.");
-    spendAP(s,10);if(!Array.isArray(s.dungeon.lights))s.dungeon.lights=[];
-    const light={id:uid("light"),floorId,x,y,type:"candle",name:"Candle",lightLevel:4};s.dungeon.lights.push(light);
-    addEvent(s,"dungeon","Candle placed at ("+(x+1)+", "+(y+1)+") · 10 AP.");return clone(light);
+    spendAP(s,def.cost);if(!Array.isArray(s.dungeon.lights))s.dungeon.lights=[];
+    const light={id:uid("light"),floorId,x,y,type,name:def.name,lightLevel:def.lightLevel};s.dungeon.lights.push(light);
+    addEvent(s,"dungeon",def.name+" placed at ("+(x+1)+", "+(y+1)+") · "+def.cost+" AP.");return clone(light);
   }
+  function placeCandle(s,floorId,x,y){return placeLightSource(s,floorId,x,y,"candle");}
+  function placeTorch(s,floorId,x,y){return placeLightSource(s,floorId,x,y,"torch");}
   function removeCandle(s,id){const i=(s.dungeon.lights||[]).findIndex(v=>v.id===id);if(i<0)throw new Error("Light source not found.");const [light]=s.dungeon.lights.splice(i,1);addEvent(s,"dungeon","Candle removed from ("+(light.x+1)+", "+(light.y+1)+").");return clone(light);}
   function applyExtremeLightEffects(s,b,unit){
     if(!unit?.position)return null;const level=lightLevelAt(s,unit.position,b.floorId);unit.currentLightLevel=level;
@@ -1613,6 +1621,8 @@
       if(dist>3||dist>range)return false;
       if(orientation==="horizontal"&&(dy!==0||dx===0))return false;
       if(orientation==="vertical"&&(dx!==0||dy===0))return false;
+      range=Math.min(range,visibilityRangeAt(s,enemy.position,b.floorId));
+      if(dist>range)return false;
       return lineClear(enemy.position,target,enemy.id);
     };
     const sightTiles=enemy=>{
@@ -2204,6 +2214,12 @@
         }
         if(visibleAllies.length){
           visibleAllies.sort((a,c)=>{
+            if(formation==="backstab"){
+              const priority=u=>({healer:0,support:1,mage:2,ranged:3,rogue:4,melee:5,tank:6}[String(u.role||u.className||"").toLowerCase()]??7);
+              if(priority(a)!==priority(c))return priority(a)-priority(c);
+              const health=(u)=>Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
+              if(Math.abs(health(a)-health(c))>.08)return health(a)-health(c);
+            }
             if(objective==="grinding"){
               const rankOrder=["F","E","D","C","B","A","S","SS","SSS"],value=u=>Math.max(0,rankOrder.indexOf(String(u.rank||"E").toUpperCase()))*100+Math.max(Number(u.size)||0,Number(u.totalSize)||0)*20+(Number(u.maxHp)||10)*.1;
               if(value(a)!==value(c))return value(a)-value(c);
@@ -2273,7 +2289,7 @@
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeCandle,removeCandle,lightLevelAt,ambientLightAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
+    placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
