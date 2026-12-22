@@ -573,7 +573,8 @@
           if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
         }
         if(d<=reach&&order!=="spy"&&ambushReady){
-          hitEnemy(ally,target);ally.turnAP--;continue;
+          if(ally.turnAP<2)break;
+          hitEnemy(ally,target);ally.turnAP-=2;continue;
         }
         break;
       }
@@ -891,7 +892,7 @@
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
       const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
       const priority=behaviors.find(v=>["offensive","defensive","support"].includes(v));
-      let attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
+      let attackCost=enemy.attackAP||2;
       if(style==="power")attackCost=Math.max(2,attackCost);
       if(style==="dexterity")attackCost=Math.max(1,attackCost-1);
       let reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
