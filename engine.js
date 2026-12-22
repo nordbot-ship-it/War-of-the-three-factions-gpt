@@ -1060,18 +1060,18 @@
         .sort((a,z)=>Math.max(Math.abs(a.x-entrance.x),Math.abs(a.y-entrance.y))-Math.max(Math.abs(z.x-entrance.x),Math.abs(z.y-entrance.y)))[0];
       if(!p)break;humanTiles.push(p);
     }
-    const roles=["tank","melee","ranged","mage","healer","support"],names={tank:"Human Tank",melee:"Human Melee Fighter",ranged:"Human Ranged Fighter",mage:"Human Mage",healer:"Human Healer",support:"Human Support"};
+    const roles=["tank","melee","rogue","ranged","mage","healer","support"],names={tank:"Human Tank",melee:"Human Melee Fighter",rogue:"Human Rogue",ranged:"Human Ranged Fighter",mage:"Human Mage",healer:"Human Healer",support:"Human Support"};
     const colors=["red","blue","green","yellow","white","black","purple","pink"];
-    const hpByRole={tank:24,melee:18,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,ranged:4,mage:5,healer:2,support:3};
+    const hpByRole={tank:24,melee:18,rogue:15,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,rogue:6,ranged:4,mage:5,healer:2,support:3};
     const behaviorSets={
-      tank:["frontline","defensive"],melee:["head_on","balanced"],ranged:["backline","offensive"],
+      tank:["frontline","defensive"],melee:["head_on","balanced"],rogue:["backstab","offensive"],ranged:["backline","offensive"],
       mage:["midline","magic"],healer:["backline","healer"],support:["midline","buffer"]
     };
     const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious","explosive","reservist"];
     const enemies=[];
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
-      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],resourcePersonality:personalities[(rosterIndex*5+index)%personalities.length]==="explosive"?"explosive":personalities[(rosterIndex*5+index)%personalities.length]==="reservist"?"reservist":"balanced",hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],resourcePersonality:personalities[(rosterIndex*5+index)%personalities.length]==="explosive"?"explosive":personalities[(rosterIndex*5+index)%personalities.length]==="reservist"?"reservist":"balanced",hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
     }
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; only a final partial stack may have fewer than 4.
@@ -1391,6 +1391,8 @@
       b.log.unshift(unit.name+" used a "+key+" potion and restored "+(unit[key]-before)+" "+key+".");return true;
     };
     const allies=livingAllies(),enemies=livingEnemies();
+    // A defender rogue detaches one member from a larger stack to scout and backstab.
+    for(const stack of [...allies]){const rogue=stack.role==="rogue"||stack.className==="rogue"||stack.formation==="backstab"||(stack.behaviors||[]).includes("backstab");if(!rogue||stack.count<=1||stack.backstabScoutAssigned)continue;const target=enemies.slice().sort((a,c)=>distance(stack.position||b.playerPosition,a.position)-distance(stack.position||b.playerPosition,c.position))[0];if(!target||distance(stack.position||b.playerPosition,target.position)>6)continue;try{const detached=splitUnitStack(s,stack.id,1);const scout=s.units.find(u=>u.id===detached.id);scout.role="rogue";scout.className="rogue";scout.formation="backstab";scout.behaviors=[...new Set([...(scout.behaviors||[]),"backstab","offensive"])];scout.backstabScoutAssigned=true;stack.backstabScoutAssigned=true;allies.push(scout);setUnitOrder(s,scout.id,"ambush");b.log.unshift(scout.name+" split off from "+stack.name+" to stalk "+target.name+" from behind.");}catch(error){b.log.unshift(stack.name+" could not split off its backstabber: "+error.message);}}
     const prepareMovementTurn=unit=>{const p=movementProfile(unit),recovering=!!unit.movementLockedNextTurn;unit.turnBP=recovering?Math.floor(p.bp/2):p.bp;unit.turnBPMax=p.bp;unit.movementLocked=recovering;unit.movementLockedNextTurn=false;if(recovering)b.log.unshift(unit.name+" is movement-locked this turn and has half BP after overcommitting last turn.");};
     const spendUnitMovement=(unit,next)=>{
       if(!unit?.position||!next||hasStatus(unit,"rooted")||hasStatus(unit,"frozen")||statusAmount(unit,"petrified")>=66)return false;
@@ -1487,7 +1489,9 @@
       else{initializeMana(ally);const cost=manaCostForSpell(ally,{strength:Math.max(1,base),duration:0});if(ally.mana<=effectiveMaxMana(ally)*.05||ally.mana<cost||resourcePersonality(ally)!=="explosive"&&resourceRatio(ally,"mana")<resourceLimit(ally)){b.log.unshift(ally.name+" held back a spell to conserve mana.");return;}drainMana(ally,cost);}
       const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
-      const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*consumeAttackPreparation(ally,category));
+      const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
+      if(stealthEffectiveTier(ally)>0){revealStealthAttack(s,b,ally,target);ally.stealthActive=false;ally.stealthSource=null;ally.stealthEffectiveTier=0;ally.orders="wait";}
+      const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*consumeAttackPreparation(ally,category));
       const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category);triggerDefensiveEffects(target,ally,damage,b,false);}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
@@ -1528,8 +1532,8 @@
         }
         let ambushReady=order!=="ambush";
         if(order==="ambush"){
-          const core=b.playerPosition,vx=target.position.x-core.x,vy=target.position.y-core.y;
-          const behind=Math.abs(vx)>=Math.abs(vy)?{x:target.position.x+Math.sign(vx),y:target.position.y}:{x:target.position.x,y:target.position.y+Math.sign(vy)};
+          const face=CARDINALS[target.facing]||CARDINALS.S;
+          const behind={x:target.position.x-face.x,y:target.position.y-face.y};
           ambushReady=here.x===behind.x&&here.y===behind.y;
           if(!ambushReady){
             const next=stepToward(here,behind,ally);
