@@ -1077,7 +1077,7 @@
     for(const name of ORDER_COUNTRIES){
       if(!o.countries[name])o.countries[name]={name,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},relationships:{},territoryIds:[]};
     }
-    if(s.player?.territory?.country&&!o.countries[s.player.territory.country])o.countries[s.player.territory.country]={name:s.player.territory.country,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},territoryIds:[]};
+    if(s.player?.territory?.country&&!o.countries[s.player.territory.country])o.countries[s.player.territory.country]={name:s.player.territory.country,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},relationships:{},territoryIds:[]};
     o.dungeons=o.dungeons||{};
     o.vengeance=o.vengeance||null;
     o.lastVengeanceFailed=!!o.lastVengeanceFailed;
@@ -1115,6 +1115,7 @@
     // Momentum sustains threat; once momentum fades, the global score slowly cools.
     t.momentum=clamp(t.momentum-t.momentumDecay,0,100);
     if(t.momentum<=0)t.value=clamp(t.value-t.passiveDecay,0,100);
+    if(o.vengeance?.active){for(const p of o.vengeance.participants.filter(x=>x.status==="committed")){const local=Number(orderCountry(s,p.country).adventurers.localTotal)||0;p.reinforcementDelay=local<o.vengeance.thresholds.minimumLocalAdventurers?(Number(p.reinforcementDelay)||0)+1:0;}}
     for(const c of Object.values(o.countries)){
       c.intelligenceMomentum=clamp((Number(c.intelligenceMomentum)||0)-.05,0,100);
       if(c.intelligenceMomentum<=0)c.intelligence=clamp((Number(c.intelligence)||0)-.02,0,100);
@@ -1148,7 +1149,8 @@
     const c=orderCountry(s,country),ranks=["F","E","D","C","B","A","S"];
     if(!pool||!Number.isFinite(Number(pool.total))||Number(pool.total)<0)throw new Error("A non-negative national adventurer total is required.");
     const byRank={};for(const rank of ranks){const n=Number(pool.byRank?.[rank]??0);if(!Number.isFinite(n)||n<0)throw new Error("Adventurer rank counts must be non-negative.");byRank[rank]=Math.floor(n);}
-    const localByRank={};for(const rank of ranks){const n=Number(pool.localByRank?.[rank]??byRank[rank]);if(!Number.isFinite(n)||n<0)throw new Error("Local adventurer rank counts must be non-negative.");localByRank[rank]=Math.floor(n);}\n    c.adventurers={...c.adventurers,...clone(pool),total:Math.floor(Number(pool.total)),byRank,localTotal:Math.floor(Number(pool.localTotal??pool.total)),localByRank,permanentlyInjured:Math.max(0,Math.floor(Number(pool.permanentlyInjured)||0)),captured:Math.max(0,Math.floor(Number(pool.captured)||0)),missing:Math.max(0,Math.floor(Number(pool.missing)||0))};
+    const localByRank={};for(const rank of ranks){const n=Number(pool.localByRank?.[rank]??byRank[rank]);if(!Number.isFinite(n)||n<0)throw new Error("Local adventurer rank counts must be non-negative.");localByRank[rank]=Math.floor(n);}
+    c.adventurers={...c.adventurers,...clone(pool),total:Math.floor(Number(pool.total)),byRank,localTotal:Math.floor(Number(pool.localTotal??pool.total)),localByRank,permanentlyInjured:Math.max(0,Math.floor(Number(pool.permanentlyInjured)||0)),captured:Math.max(0,Math.floor(Number(pool.captured)||0)),missing:Math.max(0,Math.floor(Number(pool.missing)||0))};
     return clone(c.adventurers);
   }
   function setDungeonOrderIntelligence(s,dungeonId,values={}) {
@@ -1196,8 +1198,8 @@
     const o=ensureOrderSystems(s),v=o.vengeance;if(!v?.active)return {active:false,sustainable:false};
     const committed=v.participants.filter(p=>p.status==="committed");
     const total=committed.reduce((n,p)=>n+(Number(orderCountry(s,p.country).adventurers.total)||0),0);
-    const initial=v.participants.reduce((n,p)=>n+(Number(orderCountry(s,p.country).adventurers.total)||0),0);
-    const highInitial=v.participants.reduce((n,p)=>n+["A","S"].reduce((m,r)=>m+(Number(orderCountry(s,p.country).adventurers.byRank?.[r])||0),0),0);
+    const initial=v.participants.reduce((n,p)=>n+(Number(p.initialAdventurers)||0),0);
+    const highInitial=v.participants.reduce((n,p)=>n+(Number(p.initialHighRank)||0),0);
     const highLoss=Number(v.losses.highRank)||0,allLoss=Number(v.losses.total)||0;
     for(const participant of committed){
       if(participant.reinforcementDelay>=v.thresholds.localReplacementDelay){withdrawVengeanceCountry(s,participant.country,"Local adventurer reserves could not be replenished in time.");if(!ensureOrderSystems(s).vengeance?.active)return {active:false,sustainable:false,reason:"The host country withdrew or the campaign ended after local reinforcement failure."};continue;}
