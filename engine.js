@@ -1690,8 +1690,8 @@
     const strongHostileMembers=visibleHostileMembers.filter(u=>Math.max(Number(u.size)||0,Number(u.totalSize)||0)>=2.5||["A","S","SS","SSS"].includes(String(u.rank||"").toUpperCase())||Number(u.maxHp||0)>=Math.max(30,...enemyOrder.map(e=>Number(e.maxHp)||1))*1.5);
     const visibleThreats=enemyOrder.reduce((set,e)=>{
       const sight=e.sightTiles||sightTiles(e);
-      for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y))set.add(u.id);
-      if(sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y))set.add("demon-lord");
+      for(const p of sight)for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y&&!stealthTargetHidden(e,v)))set.add(u.id);
+      if(sight.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player))set.add("demon-lord");
       if(core.status==="active"&&sight.some(p=>p.x===core.position.x&&p.y===core.position.y))set.add("dungeon-core");
       return set;
     },new Set()).size;
@@ -2035,9 +2035,10 @@
         // Recheck vision after every action and at the start of every turn.
         enemy.sightTiles=sightTiles(enemy);
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
-        const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
-        const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y));
-        const sharedVisibleAllies=allAllies().filter(u=>enemyOrder.some(scout=>(scout.sightTiles||[]).some(p=>p.x===u.position.x&&p.y===u.position.y)));
+        const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player);
+        for(const hiddenTarget of allAllies())detectStealthForObserver(s,b,enemy,hiddenTarget,enemyOrder);
+        const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y)&&!stealthTargetHidden(enemy,u));
+        const sharedVisibleAllies=allAllies().filter(u=>enemyOrder.some(scout=>Array.isArray(scout.stealthAwareIds)&&scout.stealthAwareIds.includes(u.id)));
         if(seesCoreNow)enemy.objectMemory["dungeon-core"]={type:"core",position:{...core.position},seenTurn:b.turn};
         if(seesDemonNow)enemy.objectMemory["demon-lord"]={type:"demon",position:{...b.playerPosition},seenTurn:b.turn};
         for(const ally of visibleAlliesNow)enemy.objectMemory[ally.id]={type:"ally",position:{...ally.position},seenTurn:b.turn};
@@ -2077,7 +2078,7 @@
           if(core.hp<=0){if(objective==="questing"&&party.quest?.targetType==="core"){party.questCompleted=true;b.log.unshift("Quest objective completed: the Dungeon Core was destroyed.");}if(objective==="dungeon_snipe"){party.retreatReason="The Dungeon Snipe party destroyed its target and is immediately retreating.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);}if(loseAllCores())break;}
           continue;
         }
-        const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
+        const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player);
         const demonDistance=distance(enemy.position,b.playerPosition);
         if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnAP=0;continue;}
         if(seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
