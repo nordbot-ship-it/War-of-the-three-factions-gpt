@@ -156,6 +156,20 @@ test("pitch darkness applies fear and blinding applies stun to combatants", () =
   assert.ok((s.player.statusEffects || []).some(v => v.key === "stunned"));
 });
 
+test("pitch darkness and blinding light reduce accuracy and evasion to near zero", () => {
+  const attacker = { id: "attacker", rank: "A", stats: { Power: "A", Body: "A", Magic: "A" }, stamina: 100, maxStamina: 100 };
+  const target = { id: "target", rank: "A", stats: { Body: "A" }, stamina: 100, maxStamina: 100 };
+  assert.equal(E.combatHitChance(attacker, target, { category: "melee", light: 0 }).chance, 0);
+  target.currentLightLevel = 7;
+  const hit = E.combatHitChance(attacker, target, { category: "melee", light: 1.4 });
+  assert.ok(hit.chance <= 10);
+  const original = Math.random; Math.random = () => .5;
+  try {
+    const attack = E.resolveCombatAttackCheck(attacker, target, { category: "melee", light: 1.4 });
+    assert.equal(attack.dodgeChance, 1);
+  } finally { Math.random = original; }
+});
+
 test("enemy parties include individually stealthed rogue backstabbers", () => {
   const s = scenario();
   const rogue = s.combat.enemies.find(e => e.role === "rogue");
@@ -163,6 +177,7 @@ test("enemy parties include individually stealthed rogue backstabbers", () => {
   assert.equal(rogue.formation, "backstab");
   assert.equal(rogue.stealthActive, true);
   assert.equal(E.stealthEffectiveTier(rogue), 1);
+  assert.equal(E.stealthTargetHidden(s.player, rogue), true, "unaware defenders should not see the invading rogue");
 });
 
 test("defender rogue stacks split off a solo backstabber when enemies approach", () => {
