@@ -343,6 +343,91 @@
   function facingForDirection(direction) {
     return ({up:"N",forward:"N",down:"S",back:"S",left:"W",right:"E"})[direction]||"N";
   }
+  const RANK_INDEX=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6});
+  const RACE_SPEED=Object.freeze({human:10,slime:5,rat:30,bat:45,wolf:25,goblin:12,kobold:18,orc:8,dark_elf:14,dragon:6,fairy:28,vampire:12,fallen_angel:16});
+  const PROJECTILE_PROFILES=Object.freeze({
+    melee:{speed:20,tracking:25},
+    ranged:{speed:100,tracking:10},
+    magic:{speed:60,tracking:85}
+  });
+  const rankFactor=rank=>1+((RANK_INDEX[String(rank||"E").toUpperCase()]??1)-1)*.12;
+  function combatAttributes(unit={}) {
+    const stats=unit.stats||{},bodyRank=unit.bodyStatRank||unit.bodyRank||stats.Body||stats.body||"E";
+    const overallRank=unit.rank||unit.overallRank||"E";
+    const bodySP= Math.max(0,Number(unit.bodySPLevel??unit.bodyLevel??unit.bodySP??0)||0);
+    const base=Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10);
+    const size=clamp(Number(unit.size)||1,.1,10);
+    const sizeEvasion=Math.max(0,(1-size)*2.5);
+    const growth=rankFactor(bodyRank)*rankFactor(overallRank);
+    const speed=clamp(Number(unit.speed??unit.speedStatValue)||base*growth+bodySP*1.5,1,100);
+    const evasion=clamp(Number(unit.evasion??unit.evasionStat)||base*growth+bodySP*1.5+sizeEvasion,1,100);
+    return {speed,evasion,bodySPLevel:bodySP,bodyStatRank:String(bodyRank).toUpperCase(),overallRank:String(overallRank).toUpperCase(),size};
+  }
+  function ambientLightAt(s,position) {
+    const f=s.dungeon?.floors?.find(v=>v.id===(s.combat?.floorId||"floor-1"));
+    const room=(s.dungeon?.rooms||[]).find(r=>r.floorId===(f?.id||"floor-1")&&r.x===position?.x&&r.y===position?.y);
+    const cell=f?.cells?.[position?.y]?.[position?.x];
+    const raw=room?.ambientLight??room?.lightLevel??cell?.ambientLight??cell?.lightLevel??s.combat?.ambientLight;
+    if(raw===undefined||raw===null)return 1;
+    const n=Number(raw);
+    return clamp(n>1?n/100:n,0,1);
+  }
+  function hasClearShot(s,b,from,to) {
+    if(!from||!to)return true;
+    const dx=to.x-from.x,dy=to.y-from.y,steps=Math.max(Math.abs(dx),Math.abs(dy));
+    const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===b.floorId);
+    for(let i=1;i<steps;i++){
+      const x=Math.round(from.x+dx*i/steps),y=Math.round(from.y+dy*i/steps);
+      if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))return false;
+    }
+    return true;
+  }
+  function combatHitChance(attacker,target,{category="melee",distance=1,range=1,clearShot=true,light=1}={}) {
+    if(["heal","buff"].includes(category))return {chance:100,base:100,modifiers:{},alwaysHit:true};
+    const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
+    const modifiers={};
+    const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
+    modifiers.injury=-20*(1-hpRatio);
+    const resourceKey=category==="magic"||category==="debuff"||category==="control"?"mana":"stamina";
+    const resourceMax=Number(attacker?.["max"+resourceKey[0].toUpperCase()+resourceKey.slice(1)])||100;
+    const resource=attacker?.[resourceKey]===undefined?resourceMax:Number(attacker[resourceKey]);
+    modifiers.resource=-15*(1-clamp(resource/resourceMax,0,1));
+    const experience=Number(attacker?.experience??attacker?.xp??attacker?.level??1)||1;
+    modifiers.experience=Math.min(10,Math.max(0,(experience-1)*.5));
+    const attrs=combatAttributes(attacker);
+    const rankBonus=((RANK_INDEX[attrs.bodyStatRank]??1)-1)*1.5+Math.max(0,(RANK_INDEX[attrs.overallRank]??1)-1);
+    const statAccuracy=Number(category==="magic"?(attacker?.magicAccuracy??attacker?.accuracy):(attacker?.accuracy??attacker?.aim))||0;
+    modifiers.stats=clamp(rankBonus+statAccuracy,-10,12);
+    modifiers.light=(light-.5)*20;
+    modifiers.obstruction=clearShot?0:-35;
+    modifiers.distance=range>1?-Math.max(0,distance-1)*2:0;
+    const chance=clamp(base+Object.values(modifiers).reduce((a,v)=>a+v,0),0,100);
+    return {chance,base,modifiers,alwaysHit:false};
+  }
+  function resolveCombatAttackCheck(attacker,target,options={}) {
+    const {category="melee",distance=1,range=1,clearShot=true,light=1}=options;
+    const hit=combatHitChance(attacker,target,{category,distance,range,clearShot,light});
+    if(hit.alwaysHit)return {outcome:"hit",hitChance:100,dodgeChance:0,damageMultiplier:1,modifiers:hit.modifiers};
+    const adjusted=clamp(hit.chance+(Math.random()*10-5),0,100);
+    const roll=Math.random()*100;
+    if(roll>=95)return {outcome:"critical_miss",hitChance:adjusted,dodgeChance:0,damageMultiplier:0,modifiers:hit.modifiers};
+    const glancing=roll>adjusted;
+    const profile=PROJECTILE_PROFILES[category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee"];
+    const targetStats=combatAttributes(target);
+    const dodgeChance=clamp(12+((targetStats.speed+targetStats.evasion-profile.speed-profile.tracking)*.25),0,60);
+    if(Math.random()*100<dodgeChance){
+      const maxStamina=Number(target?.maxStamina)||100;
+      if(target&&typeof target==="object"){
+        if(!Number.isFinite(target.stamina))target.stamina=maxStamina;
+        target.stamina=Math.max(0,target.stamina-maxStamina*.1);
+      }
+      return {outcome:"dodged",hitChance:adjusted,dodgeChance,damageMultiplier:0,glancing,modifiers:hit.modifiers,projectile:profile};
+    }
+    return {outcome:glancing?"glancing":"hit",hitChance:adjusted,dodgeChance,damageMultiplier:glancing?.5:1,modifiers:hit.modifiers,projectile:profile};
+  }
+  function rollDamage(base) {
+    return Math.max(0,Math.round(Number(base||0)*(0.85+Math.random()*.3)));
+  }
   function formationDamage(attacker,target,attackerPosition,{ranged=false,aoe=false,protectors=[]}={}) {
     const face=attackFace(target,attackerPosition),atk=formationKind(attacker),def=formationKind(target);
     const protectedBackline=def==="backline"&&face==="front"&&!ranged&&!aoe&&protectors.some(p=>p.id!==target.id&&p.status==="active"&&p.hp>0&&p.position?.x===target.position?.x&&p.position?.y===target.position?.y&&formationKind(p)==="frontline");
@@ -584,10 +669,13 @@
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
     spendAP(s,2);
-    const formation=formationDamage({role:"melee",behaviors:["frontline"]},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
-    const damage=formation.damage===0?0:Math.max(1,Math.round(attack.damage*formation.damage));
+    const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
+    const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
+    const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
+    const raw=rollDamage(attack.damage);
+    const damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier));
     const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
-    b.log.unshift(`Your ${style.replaceAll("_"," ")} attack deals ${damage} damage to ${target.name} from the ${formation.face} · ${Math.round(formation.damage*100)}% formation damage · distance ${distance} · 2 AP.`);
+    b.log.unshift(check.outcome==="dodged"?target.name+" dodged your attack.":check.outcome==="critical_miss"?"Your attack critically missed "+target.name+".":check.outcome==="glancing"?"Your attack glanced off "+target.name+" for "+damage+" damage.":`Your ${style.replaceAll("_"," ")} attack dealt ${damage} damage to ${target.name}.`+ ` Hit ${Math.round(check.hitChance)}%, dodge ${Math.round(check.dodgeChance)}% · ${formation.face} · distance ${distance} · 2 AP.`);
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
     return {damage,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
@@ -721,10 +809,12 @@
     };
     const hitEnemy=(ally,target)=>{
       const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
-      const formation=formationDamage(ally,target,ally.position,{protectors:livingEnemies()});
-      const damage=base===0||formation.damage===0?0:Math.max(1,Math.round(base*formation.damage));
+      const ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
+      const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position)});
+      const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
+      const damage=base===0||formation.damage===0?0:rollDamage(base*formation.damage*check.damageMultiplier);
       const priorStatus=target.status;if(damage>0)resolveHumanDamage(b,target,damage);
-      b.log.unshift(`${ally.name} dealt ${damage} damage to ${target.name} from the ${formation.face} · ${Math.round(formation.damage*100)}% formation damage.`);
+      b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     };
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
@@ -1235,11 +1325,14 @@
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;
-          let damage=Math.max(1,enemy.damage||1);
-          if(style==="power")damage=Math.ceil(damage*1.5);
-          if(style==="dexterity")damage=Math.max(1,Math.ceil(damage*.75));
+          let base=Math.max(1,enemy.damage||1);
+          if(style==="power")base=Math.ceil(base*1.5);
+          if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
+          const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
+          const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
+          const damage=rollDamage(base*check.damageMultiplier);
           player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);
-          b.log.unshift(enemy.name+" attacked the Demon Lord for "+damage+" damage · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
+          b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
           if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
         }
@@ -1303,12 +1396,14 @@
           if(allyDistance<=reach&&enemy.turnAP>=attackCost){
             enemy.turnAP-=attackCost;
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
+            const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
+            const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
-            const damage=formationResult.damage===0?0:Math.max(1,Math.round(base*formationResult.damage));
+            const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier);
             targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);normalizeUnitStack(targetAlly);
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
-            b.log.unshift(enemy.name+" attacked "+targetAlly.name+" from the "+formationResult.face+" for "+damage+" damage ("+Math.round(formationResult.damage*100)+"% formation damage)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
+            b.log.unshift(check.outcome==="dodged"?targetAlly.name+" dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed "+targetAlly.name+".":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"attacked ")+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
             continue;
           }
         }
@@ -1341,7 +1436,7 @@
   function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:(RACE_ELEMENTAL_AFFINITIES[String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark");s.player.size=clamp(Number(s.player.size)||1,SIZE_RULES.min,SIZE_RULES.max);s.player.actionPoints=actionPointsForSize(s.player.size);s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const [index,e] of (s.combat?.enemies||[]).entries()){e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.size=1;e.totalSize=1;e.maxStack=5;e.poise=10;e.actionPoints=humanActionPoints(e);e.attackElement=e.attackElement||null;e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";}s.player.maxHp=1000;s.player.hp=1000;if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[]){const def=UNIT_CATALOG[u.unitKey];if(u.unitKey==="slime"){u.unitMaxHp=1000000;u.maxHp=1000000*Math.max(1,u.count||1);u.hp=u.maxHp;u.damage=0;}u.size=clamp(Number(u.size)||Number(def?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;u.actionPoints=actionPointsForSize(u.totalSize);u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=u.attackElement||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);}assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
+    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,combatHitChance,resolveCombatAttackCheck,
     placeRoom,moveDungeonMarker,placeUnitOnTile,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
