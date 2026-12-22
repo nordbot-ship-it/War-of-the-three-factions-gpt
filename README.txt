@@ -2,6 +2,17 @@ War of the Three Factions — Local Systems Prototype
 
 Open dev.html in a modern browser. Keep engine.js in the same folder.
 
-This build includes the existing systems screens plus a controlled test combat interface. Start a Chaos test run, summon units on the Units screen, then open Combat and start a test encounter. Combat is a prototype: it is not yet connected to world-map raids, dungeon pathfinding, full AI tactics, or the final battle rules.
+The prototype includes the existing systems screens and a controlled test-combat interface. In Combat, select an invading-party objective before starting a battle:
+- Dungeon Clear (default)
+- Grinding
+- Vengeance
+- Looting
+- Exploration
+- Questing (choose a target and action)
+- Dungeon Snipe (unlocked only after a failed Vengeance raid)
 
-Saves are stored locally in this browser. No network calls are made. Nothing is published or pushed to GitHub.
+Invader objectives control navigation, target priorities, retreat decisions, trap exposure, chest collection, and party splitting. The automated Node test suite runs individual objective simulations, including full-floor exploration, chest collection, trap resolution, and Dungeon Snipe behavior.
+
+This remains a combat prototype. Objective AI is not yet connected to world-map raid generation, long-running faction simulation, or full floor-to-floor dungeon navigation.
+
+Saves are stored locally in this browser. The browser prototype does not sync saves across devices.
