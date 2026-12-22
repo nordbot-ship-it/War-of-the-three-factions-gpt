@@ -423,7 +423,7 @@
       }
       return {outcome:"dodged",hitChance:adjusted,dodgeChance,damageMultiplier:0,glancing,modifiers:hit.modifiers,projectile:profile};
     }
-    return {outcome:glancing?"glancing":"hit",hitChance:adjusted,dodgeChance,damageMultiplier:glancing?.5:1,modifiers:hit.modifiers,projectile:profile};
+    return {outcome:glancing?"glancing":"hit",hitChance:adjusted,dodgeChance,damageMultiplier:glancing ? .5 : 1,modifiers:hit.modifiers,projectile:profile};
   }
   function rollDamage(base) {
     return Math.max(0,Math.round(Number(base||0)*(0.85+Math.random()*.3)));
