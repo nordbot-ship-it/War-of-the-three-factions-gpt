@@ -900,6 +900,27 @@
           const dx=enemy.position.x-b.playerPosition.x,dy=enemy.position.y-b.playerPosition.y;
           goal={x:clamp(b.playerPosition.x-sign(dx||1)*2,0,width-1),y:clamp(b.playerPosition.y-sign(dy||1)*2,0,height-1)};
         }
+        const visibleAllies=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y));
+        if(visibleAllies.length){
+          visibleAllies.sort((a,c)=>{
+            if(enemy.personality==="smart"){
+              const value=u=>u.role==="healer"||u.role==="support"?0:u.role==="mage"?1:u.role==="ranged"?2:3;
+              if(value(a)!==value(c))return value(a)-value(c);
+            }
+            if(enemy.personality==="bloodthirsty")return a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp);
+            return distance(enemy.position,a.position)-distance(enemy.position,c.position);
+          });
+          const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
+          if(allyDistance<=reach&&enemy.turnAP>=attackCost){
+            enemy.turnAP-=attackCost;
+            const before=targetAlly.count||1,damage=Math.max(1,enemy.damage||1);
+            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);normalizeUnitStack(targetAlly);
+            const killed=Math.max(0,before-(targetAlly.count||0));
+            party.enemyKills=(party.enemyKills||0)+killed;
+            b.log.unshift(enemy.name+" attacked "+targetAlly.name+" for "+damage+" damage"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
+            continue;
+          }
+        }
         const step=routeStep(enemy,goal);
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
         enemy.position=step;enemy.turnAP--;
