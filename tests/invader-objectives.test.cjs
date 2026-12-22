@@ -32,6 +32,65 @@ function scenario(objective = "dungeon_clear", quest = null) {
   return s;
 }
 
+test("stealth tiers use fixed detection ranks while Invisible scales with the user's rank", () => {
+  const target = { id: "hidden", rank: "A", stealthTier: 5, stealthActive: true, stealthSource: "skill" };
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "A", Body: "F" } }, target), true);
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "B", Body: "B" } }, target), false);
+  target.rank = "S";
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "A", Body: "A" } }, target), false);
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "S", Body: "F" } }, target), true);
+  target.stealthTier = 1;
+  target.rank = "S";
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "D", Body: "F" } }, target), true);
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "C", Body: "F" } }, { ...target, stealthTier: 2 }), true);
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "B", Body: "F" } }, { ...target, stealthTier: 3 }), true);
+  assert.equal(E.stealthCanDetect({ statRanks: { Mana: "A", Body: "F" } }, { ...target, stealthTier: 4 }), true);
+});
+
+test("Ambush and Recon stances add one and two stealth tiers, including for low-rank units", () => {
+  const s = scenario();
+  const original = Math.random;
+  Math.random = () => .5;
+  try {
+    E.setUnitOrder(s, "test-mob", "ambush");
+    assert.equal(E.stealthTierName(s.units[0]), "none");
+    assert.equal(E.stealthEffectiveTier(s.units[0]), 1);
+    E.setUnitOrder(s, "test-mob", "recon");
+    assert.equal(s.units[0].orders, "recon");
+    assert.equal(E.stealthEffectiveTier(s.units[0]), 2);
+    assert.equal(s.units[0].cannotAttackUntilStanceEnds, true);
+  } finally { Math.random = original; }
+});
+
+test("stealth skills require D rank and Invisible requires A rank", () => {
+  const s = scenario();
+  s.player.rank = "C";
+  assert.throws(() => E.setCombatStealth(s, "demon-lord", "invisible"), /Invisible requires A rank/);
+  assert.equal(E.stealthTierName(E.setCombatStealth(s, "demon-lord", "camo_1")), "camo_1");
+  s.player.rank = "F";
+  assert.throws(() => E.setCombatStealth(s, "demon-lord", "camo_1"), /D rank or higher/);
+  s.player.rank = "A";
+  assert.equal(E.stealthTierName(E.setCombatStealth(s, "demon-lord", "invisible")), "invisible");
+});
+
+test("passive stealth detection chance follows darkness, normal light, and bright light", () => {
+  const s = scenario();
+  s.combat.ambientLight = .1;
+  assert.equal(E.stealthDetectionChance(s, { x: 2, y: 2 }), 1);
+  s.combat.ambientLight = .5;
+  assert.equal(E.stealthDetectionChance(s, { x: 2, y: 2 }), 5);
+  s.combat.ambientLight = 1;
+  assert.equal(E.stealthDetectionChance(s, { x: 2, y: 2 }), 10);
+});
+
+test("Recon stance prevents the Demon Lord from attacking until the stance is left", () => {
+  const s = scenario();
+  E.setUnitOrder(s, "demon-lord", "recon");
+  assert.throws(() => E.combatAttack(s, s.combat.enemies[0].id, "slash"), /Recon stance/);
+  E.setUnitOrder(s, "demon-lord", "wait");
+  assert.equal(s.player.cannotAttackUntilStanceEnds, false);
+});
+
 test("all invading objectives are selectable and Dungeon Clear remains the default", () => {
   const s = E.createInitialState({ id: "default-objective", country: "Test", lat: 0, lng: 0 });
   E.startCombat(s);
