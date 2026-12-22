@@ -85,10 +85,14 @@ test("passive stealth detection chance follows darkness, normal light, and brigh
 
 test("Recon stance prevents the Demon Lord from attacking until the stance is left", () => {
   const s = scenario();
-  E.setUnitOrder(s, "demon-lord", "recon");
-  assert.throws(() => E.combatAttack(s, s.combat.enemies[0].id, "slash"), /Recon stance/);
-  E.setUnitOrder(s, "demon-lord", "wait");
-  assert.equal(s.player.cannotAttackUntilStanceEnds, false);
+  const original = Math.random;
+  Math.random = () => .5;
+  try {
+    E.setUnitOrder(s, "demon-lord", "recon");
+    assert.throws(() => E.combatAttack(s, s.combat.enemies[0].id, "slash"), /Recon stance/);
+    E.setUnitOrder(s, "demon-lord", "wait");
+    assert.equal(s.player.cannotAttackUntilStanceEnds, false);
+  } finally { Math.random = original; }
 });
 
 test("all invading objectives are selectable and Dungeon Clear remains the default", () => {
