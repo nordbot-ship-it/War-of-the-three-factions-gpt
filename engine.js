@@ -613,7 +613,9 @@
         if(p.x===to.x&&p.y===to.y)return first.get(key(p.x,p.y))||null;
         for(const [dx,dy] of dirs){
           const x=p.x+dx,y=p.y+dy,k=key(x,y);
-          if(seen.has(k)||x<0||y<0||x>=width||y>=height||humanAt(x,y)||!extra({x,y})||alliedAt(x,y,u)+u.count>4)continue;
+          const tileBlocked=s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.x===x&&r.y===y&&(r.blocking||r.template==="wall"));
+          const tileCapacity=Math.max(4,Number(u.maxStack)||maxStackForSize(unitSize(u)));
+          if(seen.has(k)||x<0||y<0||x>=width||y>=height||tileBlocked||humanAt(x,y)||!extra({x,y})||alliedAt(x,y,u)+u.count>tileCapacity)continue;
           seen.add(k);first.set(k,first.get(key(p.x,p.y))||{x,y});queue.push({x,y});
         }
       }
@@ -1112,7 +1114,7 @@
             const screen=frontliners.sort((a,c)=>distance(a.position,targetAlly.position)-distance(c.position,targetAlly.position))[0];
             if(screen){
               const dx=Math.sign(screen.position.x-targetAlly.position.x),dy=Math.sign(screen.position.y-targetAlly.position.y);
-              goal={x:clamp(screen.position.x+dx,0,width-1),y:clamp(screen.position.y+dy,0,height-1)};
+              goal={x:clamp(screen.position.x-dx,0,width-1),y:clamp(screen.position.y-dy,0,height-1)};
             }else goal={...enemy.position};
           }else if(formation==="midline"){
             const dx=Math.sign(enemy.position.x-targetAlly.position.x),dy=Math.sign(enemy.position.y-targetAlly.position.y);
