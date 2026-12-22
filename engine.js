@@ -833,7 +833,7 @@
     let level=clamp(Math.round(Number(f.lightLevel??5)),0,7);
     const turnInDay=((Number(s.meta?.turn||1)-1)%3)+1;
     if(position.x===f.entrance?.x&&position.y===f.entrance?.y){if(turnInDay<=2)level=5;else level=3;}
-    for(const light of s.dungeon?.lights||[]){if(light.floorId!==floorId)continue;const distance=Math.max(Math.abs(position.x-light.x),Math.abs(position.y-light.y));level=Math.max(level,Math.max(0,4-distance*2));}
+    for(const light of s.dungeon?.lights||[]){if(light.floorId!==floorId)continue;const distance=Math.max(Math.abs(position.x-light.x),Math.abs(position.y-light.y));level=Math.max(level,Math.max(0,Number(light.lightLevel??4)-distance*2));}
     const room=(s.dungeon?.rooms||[]).find(r=>r.floorId===floorId&&r.x===position.x&&r.y===position.y),cell=f.cells?.[position.y]?.[position.x],override=room?.lightLevel??cell?.lightLevel;
     if(override!==undefined&&override!==null)level=Math.max(level,clamp(Math.round(Number(override)),0,7));
     return level;
