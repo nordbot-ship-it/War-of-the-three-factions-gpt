@@ -935,7 +935,7 @@
     looting:{name:"Looting",trapChance:.65,loot:3,combat:.35},
     exploration:{name:"Exploration",trapChance:.1,loot:1.1,combat:1},
     questing:{name:"Questing",trapChance:.35,loot:1,combat:1},
-    dungeon_snipe:{name:"Dungeon Snipe",trapChance:.1,loot:0,combat:2.5}
+    dungeon_snipe:{name:"Dungeon Snipe",trapChance:.35,loot:0,combat:2.5}
   });
   function getInvaderPartyStatus(s){
     const members=(s.combat?.enemies||[]),active=members.filter(e=>e.status==="active"),remaining=members.filter(e=>["active","downed"].includes(e.status));
