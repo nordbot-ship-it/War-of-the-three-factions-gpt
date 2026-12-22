@@ -1157,10 +1157,10 @@
     const counts={};for(const territory of owned)counts[territory.country]=(counts[territory.country]||0)+1;
     const host=Object.entries(counts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0];
     if(!host)throw new Error("The Demon Lord has no country territory from which to assign a Vengeance host.");
-    const participating=[host,...Object.values(o.countries).filter(c=>c.name!==host&&["friendly","cooperative","allied"].includes(c.relationship)&&c.permitsForeignAdventurers).map(c=>c.name)];
+    const participating=[host,...Object.values(o.countries).filter(c=>c.name!==host&&["friendly","cooperative","allied"].includes(c.relationship)&&canAdventurersEnterCountry(s,c.name,host)).map(c=>c.name)];
     const unique=[...new Set(participating)];
     const localRadius=20+10*Math.max(0,unique.length-1);
-    const campaign={id:uid("vengeance"),active:true,startedTurn:s.meta.turn,hostCountry:host,participants:unique.map(country=>({country,status:"committed",losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},reinforcementDelay:0})),localRadius,maximumDistance:localRadius*2,losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},history:[],withdrawalReason:null,thresholds:{globalLossFraction:.4,highRankLossFraction:.25,localReplacementDelay:6}};
+    const campaign={id:uid("vengeance"),active:true,startedTurn:s.meta.turn,hostCountry:host,participants:unique.map(country=>{const pool=orderCountry(s,country).adventurers;return {country,status:"committed",initialAdventurers:Number(pool.total)||0,initialHighRank:(Number(pool.byRank?.A)||0)+(Number(pool.byRank?.S)||0),losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},reinforcementDelay:0};}),localRadius,maximumDistance:localRadius*2,losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},history:[],withdrawalReason:null,thresholds:{globalLossFraction:.4,highRankLossFraction:.25,nationalLossFraction:.5,nationalHighRankLossFraction:.35,localReplacementDelay:6}};
     o.vengeance=campaign;o.lastVengeanceFailed=false;
     addEvent(s,"vengeance","ORDER began a multinational Vengeance operation. "+host+" is the fixed host country.",{campaignId:campaign.id,hostCountry:host,participants:unique,localRadius});
     return clone(campaign);
@@ -1190,6 +1190,12 @@
     const initial=v.participants.reduce((n,p)=>n+(Number(orderCountry(s,p.country).adventurers.total)||0),0);
     const highInitial=v.participants.reduce((n,p)=>n+["A","S"].reduce((m,r)=>m+(Number(orderCountry(s,p.country).adventurers.byRank?.[r])||0),0),0);
     const highLoss=Number(v.losses.highRank)||0,allLoss=Number(v.losses.total)||0;
+    for(const participant of committed){
+      const nationalLoss=Number(participant.losses.total)||0,nationalHighLoss=Number(participant.losses.highRank)||0;
+      const nationalExceeded=participant.initialAdventurers>0&&nationalLoss/participant.initialAdventurers>=v.thresholds.nationalLossFraction;
+      const eliteExceeded=participant.initialHighRank>0&&nationalHighLoss/participant.initialHighRank>=v.thresholds.nationalHighRankLossFraction;
+      if(nationalExceeded||eliteExceeded){withdrawVengeanceCountry(s,participant.country,nationalExceeded?"National adventurer losses exceeded the withdrawal threshold.":"National A- and S-rank losses exceeded the withdrawal threshold.");if(!ensureOrderSystems(s).vengeance?.active)return {active:false,sustainable:false,reason:"The host country withdrew or the campaign ended after national losses."};}
+    }
     const tooManyGlobal=initial>0&&allLoss/initial>=v.thresholds.globalLossFraction;
     const tooManyElite=highInitial>0&&highLoss/highInitial>=v.thresholds.highRankLossFraction;
     const delayed=committed.length>0&&committed.every(p=>p.reinforcementDelay>=v.thresholds.localReplacementDelay);
@@ -1244,7 +1250,7 @@
     if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");
     if(!s.combat?.active||!s.combat.partyState)throw new Error("There is no active invading party.");
     if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");
-    
+    if(objective==="dungeon_snipe"&&(s.combat.enemies||[]).some(e=>!(String(e.rank||"F").toUpperCase()==="S"||(String(e.rank||"F").toUpperCase()==="A"&&["healer","support"].includes(String(e.role||e.className||"").toLowerCase())))))throw new Error("Dungeon Snipe parties may contain only S-rank adventurers or A-rank healers/support.");
     const party=s.combat.partyState;party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
     if(objective==="dungeon_snipe"){party.snipeAssignments=(s.combat.enemies||[]).map((e,i)=>({id:e.id,role:i<Math.ceil(s.combat.enemies.length*.7)?"core":"distraction"}));}
     addEvent(s,"combat","Invading party objective changed to "+INVADER_OBJECTIVES[objective].name+".");
