@@ -1362,7 +1362,8 @@
       log(healer.name+" obeyed the Demon Lord and healed "+(patient.name||"the Demon Lord")+".");
       return {accepted:true,applied:true,type,targetIds:ids,result,log:"Healing order completed."};
     }else if(type==="ally_retreat"){
-      throw new Error("Ally retreat-to-throne-room movement is not implemented yet; no order was applied.");
+      for(const u of targets){u.retreating=true;u.holdFire=true;}
+      log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to retreat toward the throne room.");
     }else if(type==="enemy_flee"){
       for(const u of targets)u.retreating=true;
       log("The Demon Lord's words caused "+targets.map(u=>u.name).join(", ")+" to begin fleeing.");
