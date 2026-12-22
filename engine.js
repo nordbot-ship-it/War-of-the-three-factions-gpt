@@ -798,7 +798,7 @@
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
-    const bpCost=Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
+    const physical=category==="melee"||category==="ranged";\n    if(physical){initializeStamina(s.player);if(s.player.stamina<10)throw new Error("Not enough stamina. Physical attacks require 10 stamina.");}\n    const bpCost=Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
     if(!b.infiniteBP&&b.bp<bpCost)throw new Error(`Not enough BP. This attack rolled a cost of ${bpCost} BP; have ${b.bp}.`);
     if(!b.infiniteBP)b.bp-=bpCost;
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
@@ -1531,7 +1531,7 @@
             const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
-            const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier);
+            const damage=formationResult.damage===0?0:rollDamage(base*formationResult.damage*check.damageMultiplier*(physical?.75:1));
             targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);normalizeUnitStack(targetAlly);
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
