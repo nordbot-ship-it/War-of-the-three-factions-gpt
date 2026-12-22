@@ -217,7 +217,7 @@
     const from=unit.position||{x:0,y:0},to={x:from.x+delta[0],y:from.y+delta[1]},f=floor(s,unit.floorId||"floor-1");
     if(to.x<0||to.y<0||to.x>=f.width||to.y>=f.height)throw new Error("You cannot move beyond the floor.");
     const rule=movementTileRule(s,{floorId:f.id},from,to,delta[0],delta[1]);
-    const profile=movementProfile(unit),cost=profile.walkBP,staminaCost=rule?profile.emptyTileStamina:profile.walkStamina;
+    const profile=movementProfile(unit),terrain=movementTerrainProfile(s,{floorId:f.id},from,to),cost=profile.walkBP*terrain.bp,staminaCost=(rule?profile.emptyTileStamina:profile.walkStamina)*terrain.stamina;
     const occupants=s.units.filter(v=>v.status==="active"&&v.id!==unit.id&&v.floorId===f.id&&v.position?.x===to.x&&v.position?.y===to.y);
     const capacity=Math.max(4,Number(unit.maxStack)||maxStackForSize(unitSize(unit)));
     if(occupants.some(v=>v.unitKey!==unit.unitKey)||occupants.reduce((n,v)=>n+v.count,0)+unit.count>capacity)throw new Error("That tile cannot fit this unit stack.");
@@ -244,7 +244,7 @@
     const external=s.units.filter(v=>v.status==="active"&&v.hp>0&&v.floorId===floorId&&!party.some(p=>p.id===v.id)&&v.position?.x===to.x&&v.position?.y===to.y);
     if(external.length)throw new Error("The destination is occupied by another unit stack.");
     const rule=movementTileRule(s,{floorId},from,to,delta[0],delta[1]);
-    const plans=party.map(unit=>{const profile=movementProfile(unit),cost=profile.walkBP,staminaCost=rule?profile.emptyTileStamina:profile.walkStamina,available=Number(unit.worldBP??profile.bp),stamina=Number(unit.stamina??effectiveMaxStamina(unit));if(available<cost)throw new Error(unit.name+" does not have enough BP to keep the party together.");if(stamina<staminaCost)throw new Error(unit.name+" does not have enough stamina to keep the party together.");return {unit,cost,staminaCost,available,stamina};});
+    const plans=party.map(unit=>{const profile=movementProfile(unit),terrain=movementTerrainProfile(s,{floorId},from,to),cost=profile.walkBP*terrain.bp,staminaCost=(rule?profile.emptyTileStamina:profile.walkStamina)*terrain.stamina,available=Number(unit.worldBP??profile.bp),stamina=Number(unit.stamina??effectiveMaxStamina(unit));if(available<cost)throw new Error(unit.name+" does not have enough BP to keep the party together.");if(stamina<staminaCost)throw new Error(unit.name+" does not have enough stamina to keep the party together.");return {unit,cost,staminaCost,available,stamina};});
     for(const plan of plans){plan.unit.worldBP=Math.max(0,Math.round((plan.available-plan.cost)*100)/100);plan.unit.stamina=Math.max(0,plan.stamina-plan.staminaCost);plan.unit.position={...to};}
     addEvent(s,"dungeon","Party moved "+direction+" together ("+party.length+" stacks) to ("+(to.x+1)+", "+(to.y+1)+").");
     return party.map(clone);
@@ -645,6 +645,14 @@
     if(vertical(destination)&&dx!==0)throw new Error("A vertical corridor only allows up or down movement.");
     return !source&&!destination;
   }
+  function movementTerrainProfile(s,b,from,to) {
+    const f=s.dungeon?.floors?.find(v=>v.id===(b?.floorId||"floor-1"));
+    const roomAt=p=>(s.dungeon?.rooms||[]).find(r=>r.floorId===(b?.floorId||"floor-1")&&r.x===p.x&&r.y===p.y);
+    const cellAtPos=p=>(f?.cells||[]).find(c=>c.x===p.x&&c.y===p.y);
+    const tags=[roomAt(to)?.template,roomAt(to)?.terrain,cellAtPos(to)?.terrain,cellAtPos(to)?.type,roomAt(from)?.terrain,cellAtPos(from)?.terrain].filter(Boolean).map(v=>String(v).toLowerCase().replace(/[ -]/g,"_"));
+    const terrain={mud:{bp:1.5,stamina:1.5},swamp:{bp:2,stamina:2},water:{bp:1.5,stamina:2},deep_water:{bp:2,stamina:2.5},rubble:{bp:1.5,stamina:1.5},rough:{bp:1.25,stamina:1.25},rough_terrain:{bp:1.25,stamina:1.25},forest:{bp:1.25,stamina:1.25},sand:{bp:1.25,stamina:1.5},stone:{bp:1,stamina:1},floor:{bp:1,stamina:1}};
+    return tags.reduce((best,tag)=>{const value=terrain[tag];return value?{bp:Math.max(best.bp,value.bp),stamina:Math.max(best.stamina,value.stamina)}:best;},{bp:1,stamina:1});
+  }
   function combatAttributes(unit={}) {
     const body=combatStatValue(unit,"body",Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10));
     const size=clamp(Number(unit.size)||1,.1,10);
@@ -887,7 +895,7 @@
       const playerMove=movementProfile(s.player),initialBP=playerMove.bp;
       s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,movementLocked:false,partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
     }
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
@@ -1135,8 +1143,8 @@
       if(!unit?.position||!next)return false;
       const dx=next.x-unit.position.x,dy=next.y-unit.position.y;
       if(Math.max(Math.abs(dx),Math.abs(dy))!==1)return false;
-      const p=movementProfile(unit),empty=movementTileRule(s,b,unit.position,next,dx,dy);
-      const cost=p.walkBP,staminaCost=empty?p.emptyTileStamina:p.walkStamina;
+      const p=movementProfile(unit),empty=movementTileRule(s,b,unit.position,next,dx,dy),terrain=movementTerrainProfile(s,b,unit.position,next);
+      const cost=p.walkBP*terrain.bp,staminaCost=(empty?p.emptyTileStamina:p.walkStamina)*terrain.stamina;
       if(unit.movementLocked||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
       if(Number(unit.turnBP??p.bp)<cost){
         if(p.name!=="Super slow")return false;
@@ -1149,10 +1157,32 @@
       unit.position={x:next.x,y:next.y};return true;
     };
     for(const unit of [...allies,...enemies])prepareMovementTurn(unit);
+    const performOpeningSprint=(unit,target,side)=>{
+      if(!unit.position||unit.movementLocked)return false;
+      const p=movementProfile(unit),start={...unit.position},path=[];let cursor={...start};
+      for(let step=0;step<2;step++){
+        const choices=[{x:cursor.x,y:cursor.y-1},{x:cursor.x+1,y:cursor.y},{x:cursor.x,y:cursor.y+1},{x:cursor.x-1,y:cursor.y}].filter(q=>q.x>=0&&q.y>=0&&q.x<b.mapWidth&&q.y<b.mapHeight);
+        choices.sort((a,c)=>distance(a,target.position)-distance(c,target.position));
+        const next=choices.find(q=>{try{movementTileRule(s,b,cursor,q,q.x-cursor.x,q.y-cursor.y);return !path.some(v=>v.x===q.x&&v.y===q.y)&&!b.enemies.some(v=>v!==unit&&v.status==="active"&&v.position?.x===q.x&&v.position?.y===q.y)&&!s.units.some(v=>v!==unit&&v.status==="active"&&v.floorId===b.floorId&&v.position?.x===q.x&&v.position?.y===q.y);}catch{return false;}});
+        if(!next)return false;path.push(next);cursor=next;
+      }
+      const terrains=path.map((q,i)=>movementTerrainProfile(s,b,i?path[i-1]:start,q));
+      const bpCost=p.sprintBP*Math.max(...terrains.map(v=>v.bp));
+      const staminaCost=p.sprintStamina*Math.max(...terrains.map(v=>v.stamina));
+      if(Number(unit.turnBP??p.bp)<bpCost||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
+      unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-bpCost)*100)/100);
+      unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
+      unit.position={...path[1]};b.log.unshift(unit.name+" opened combat with a two-tile sprint ("+side+") · "+bpCost+" BP · "+staminaCost+" stamina.");return true;
+    };
+    if(b.openingSprintPending){
+      const sprintSide=(group,opponents,enabled,side)=>{if(!enabled)return;for(const unit of group){if(unit.status!=="active"||!unit.position)continue;const target=opponents.filter(v=>v.status==="active"&&v.position).sort((a,c)=>distance(unit.position,a.position)-distance(unit.position,c.position))[0];if(target)performOpeningSprint(unit,target,side);}};
+      sprintSide(allies,enemies,b.sprintAllies,"allied");sprintSide(enemies,allies,b.sprintInvaders,"invading");b.openingSprintPending=false;
+    }
+
     for(const ally of allies){if(!CARDINALS[ally.facing]){const nearest=enemies.slice().sort((a,c)=>distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position))[0];if(nearest)ally.facing=cardinalFacing(ally.position||b.playerPosition,nearest.position);}}
     for(const enemy of enemies){if(!CARDINALS[enemy.facing]){const nearest=allies.slice().sort((a,c)=>distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition))[0];enemy.facing=cardinalFacing(enemy.position,nearest?.position||b.playerPosition);}}
 
-    // Allied order-driven turn. Each stack receives 3 AP: one AP per tile moved or attack.
+    // AP remains the action budget; speed-based BP is a separate movement budget. Both limits apply.
     const width=b.mapWidth,height=b.mapHeight;
     const alliedAt=(x,y,self)=>livingAllies().filter(u=>u.id!==self?.id&&u.position?.x===x&&u.position?.y===y).reduce((n,u)=>n+u.count,0);
     const humanAt=(x,y)=>livingEnemies().some(e=>e.position.x===x&&e.position.y===y);
