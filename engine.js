@@ -302,6 +302,14 @@
       }else{
         target.status="defeated";target.icon="💀";
         b.log.unshift(target.name+" was defeated.");
+        if(b.partyState&&target.id===b.partyState.leaderId){
+          b.partyState.leaderDeaths=(b.partyState.leaderDeaths||0)+1;
+          b.partyState.recentDeaths=[...(b.partyState.recentDeaths||[]),{turn:b.turn,id:target.id}];
+          const successor=b.enemies.find(e=>e.id!==target.id&&e.status==="active"&&e.hp>0);
+          b.partyState.leaderId=successor?.id||null;
+          b.log.unshift(successor?successor.name+" became the new party leader.":"The human party has no eligible leader remaining.");
+          if((b.partyState.leaderDeaths||0)>=3)b.partyState.retreatReason="Three party leaders were killed.";
+        }
       }
     }else{
       const chance=target.hp/Math.max(1,target.maxHp)<=.33?.10:.03;
@@ -324,14 +332,21 @@
     const roles=["tank","melee","ranged","mage","healer","support"],names={tank:"Human Tank",melee:"Human Melee Fighter",ranged:"Human Ranged Fighter",mage:"Human Mage",healer:"Human Healer",support:"Human Support"};
     const colors=["red","blue","green","yellow","white","black","purple","pink"];
     const hpByRole={tank:24,melee:18,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,ranged:4,mage:5,healer:2,support:3};
+    const behaviorSets={
+      tank:["frontline","defensive"],melee:["head_on","balanced"],ranged:["backline","offensive"],
+      mage:["midline","magic"],healer:["backline","healer"],support:["midline","buffer"]
+    };
+    const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"];
     const enemies=[];
     humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){
       const rosterIndex=index*4+n,role=roles[rosterIndex%roles.length],hp=hpByRole[role];
-      enemies.push({id:uid("human"),name:names[role],role,hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
     }});
     bReset: {
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
-      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[]};
+      const leader=enemies[0];
+      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
+        partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
     }
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
@@ -605,6 +620,55 @@
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
     const party=b.partyState;
+    if(!Array.isArray(party.recentDeaths))party.recentDeaths=[];
+    if(!Array.isArray(party.lootCollected))party.lootCollected=[];
+    if(!Array.isArray(party.escapedIds))party.escapedIds=[];
+    if(!party.leaderId||!enemyOrder.some(e=>e.id===party.leaderId&&e.status==="active")){
+      const nextLeader=enemyOrder.find(e=>e.status==="active");
+      if(nextLeader)party.leaderId=nextLeader.id;
+    }
+    party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
+    const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
+    const partyMaxHp=activeParty.reduce((n,e)=>n+(e.maxHp||0),0);
+    const partyCurrentHp=activeParty.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):0),0);
+    const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
+    const visibleThreats=enemyOrder.reduce((set,e)=>{
+      for(const p of (e.sightTiles||sightTiles(e)))for(const u of s.units.filter(v=>v.status==="active"&&v.hp>0&&v.position&&v.position.x===p.x&&v.position.y===p.y))set.add(u.id);
+      return set;
+    },new Set()).size;
+    const fleeChance=(member,partyWide=false)=>{
+      const hpPct=partyWide?partyHpPct:(member.maxHp?member.hp/member.maxHp*100:0);
+      let chance=Math.max(0,25*(100-hpPct)/75);
+      chance+=Math.min(15,visibleThreats*3);
+      chance+=party.recentDeaths.length*10;
+      chance-=Math.max(0,party.enemyKills||0)*10;
+      const trait=member.personality;
+      if(trait==="brave")chance*=.5;
+      if(trait==="cowardly")chance*=1.5;
+      if(trait==="loyal")chance*=.75;
+      if(trait==="cautious")chance*=1.2;
+      if(trait==="proud")chance*=.8;
+      if(trait==="greedy"&&party.lootCollected.length>=2)chance+=10+party.lootCollected.length*2;
+      if(trait==="simple")chance*=.9;
+      return clamp(chance,0,95);
+    };
+    const entrance=party.entrance||floor(s,b.floorId).entrance||{x:0,y:0};
+    const retreating=!!party.retreatReason||activeParty.some(e=>e.retreating);
+    if(!retreating&&party.leaderId){
+      const leader=b.enemies.find(e=>e.id===party.leaderId&&e.status==="active");
+      if(leader&&Math.random()*100<fleeChance(leader,true)){
+        party.retreatReason=leader.personality==="greedy"&&party.lootCollected.length>=2?"The greedy leader ordered a retreat with the party's collected loot.":"The party leader ordered a retreat.";
+        for(const e of activeParty)e.retreating=true;
+        b.log.unshift(party.retreatReason+" Party health: "+Math.round(partyHpPct)+"%; flee chance: "+Math.round(fleeChance(leader,true))+"%.");
+      }
+    }
+    for(const e of activeParty){
+      if(e.retreating||e.id!==party.leaderId){
+        if(!e.retreating&&e.status==="active"&&Math.random()*100<fleeChance(e,false)){
+          e.retreating=true;b.log.unshift(e.name+" broke away and is fleeing toward the entrance.");
+        }
+      }
+    }
     if(!party.formation){
       const origin={...(enemyOrder[0]?.position||party.entrance)};
       party.formation={origin,slots:Object.fromEntries(enemyOrder.map(e=>[e.id,{x:e.position.x-origin.x,y:e.position.y-origin.y}]))};
@@ -680,11 +744,55 @@
         const found=rooms.find(r=>r.x===e.position.x&&r.y===e.position.y);
         if(found&&!party.discoveries.includes(found.id)){
           party.discoveries.push(found.id);
+          if(found.template==="chest"||found.template==="secret_loot"){
+            party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn});
+            b.log.unshift("The human party collected loot from "+found.name+".");
+          }
           b.log.unshift("The human party discovered "+found.name+".");
         }
       }
     }else{
       party.mode="combat";
+    }
+    // Fleeing members physically travel to the entrance. Friendly units blocking
+    // the route must be shoved aside (2 AP), then the tile beyond is entered (1 AP).
+    const shoveAndAdvance=(enemy,step)=>{
+      const blocker=s.units.find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===step.x&&u.position?.y===step.y);
+      if(!blocker){enemy.position=step;return 1;}
+      if((enemy.turnAP||0)<3)return 0;
+      const exits=[{x:step.x+1,y:step.y},{x:step.x-1,y:step.y},{x:step.x,y:step.y+1},{x:step.x,y:step.y-1}].filter(p=>
+        p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&
+        !rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&
+        !b.enemies.some(e=>e.id!==enemy.id&&(e.status==="active"||e.status==="downed")&&e.position.x===p.x&&e.position.y===p.y)&&
+        !s.units.some(u=>u.id!==blocker.id&&u.status==="active"&&u.floorId===b.floorId&&u.position?.x===p.x&&u.position?.y===p.y)&&
+        !(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
+      if(!exits.length)return 0;
+      blocker.position=exits[0];enemy.turnAP-=2;enemy.position=step;
+      b.log.unshift(enemy.name+" shoved "+blocker.name+" out of the escape route · 2 AP, then moved past · 1 AP.");
+      return 3;
+    };
+    for(const enemy of enemyOrder.filter(e=>e.status==="active"&&e.retreating)){
+      enemy.turnAP=3;
+      let guard=0;
+      while(enemy.turnAP>0&&guard++<3){
+        if(enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
+          enemy.status="escaped";party.escapedIds.push(enemy.id);
+          b.log.unshift(enemy.name+" escaped through the dungeon entrance with the party's loot.");
+          break;
+        }
+        const step=routeStep(enemy,entrance);
+        if(!step||step.x===enemy.position.x&&step.y===enemy.position.y)break;
+        const cost=shoveAndAdvance(enemy,step);
+        if(!cost||enemy.turnAP<cost)break;
+        enemy.turnAP-=cost;
+      }
+      if(enemy.status==="active"&&enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
+        enemy.status="escaped";party.escapedIds.push(enemy.id);
+        b.log.unshift(enemy.name+" escaped through the dungeon entrance.");
+      }
+    }
+    if(party.retreatReason&&activeParty.every(e=>e.status==="escaped"||e.status==="defeated"||e.status==="captured")){
+      b.active=false;b.retreat=true;b.log.unshift("The human party completed its retreat from the dungeon.");
     }
     if(!allSeeObjective){
       // The whole party takes one shared movement step during exploration.
@@ -701,6 +809,21 @@
           // A member that loses sight holds position; only party exploration
           // chooses movement destinations.
           break;
+        }
+        if(enemy.retreating)break;
+        const behaviors=enemy.behaviors||[];
+        const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
+        const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
+        const priority=behaviors.find(v=>["offensive","defensive","support"].includes(v));
+        if(["healer","buffer","debuffer","control"].some(v=>behaviors.includes(v))){
+          const wounded=b.enemies.filter(e=>e.status==="active"&&e.hp<e.maxHp).sort((a,c)=>a.hp/a.maxHp-c.hp/c.maxHp)[0];
+          if(wounded&&enemy.role==="healer"&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
+            const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
+            b.log.unshift(enemy.name+" healed "+wounded.name+" for "+healed+" HP · 2 AP.");continue;
+          }
+          if(wounded&&behaviors.includes("buffer")&&distance(enemy.position,wounded.position)<=2&&enemy.turnAP>=1){
+            wounded.guardBonus=(wounded.guardBonus||0)+1;enemy.turnAP--;b.log.unshift(enemy.name+" reinforced "+wounded.name+" with a defensive buff.");continue;
+          }
         }
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
@@ -722,10 +845,24 @@
           if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
         }
-        const step=routeStep(enemy,b.playerPosition);
+        let goal=b.playerPosition;
+        if(formation==="backline"||formation==="midline"||priority==="support"){
+          const dx=enemy.position.x-b.playerPosition.x,dy=enemy.position.y-b.playerPosition.y;
+          const sign=v=>Math.sign(v);
+          const desired={x:clamp(b.playerPosition.x+sign(dx)*(formation==="backline"?3:2),0,width-1),y:clamp(b.playerPosition.y+sign(dy)*(formation==="backline"?3:2),0,height-1)};
+          if(distance(enemy.position,desired)>0)goal=desired;
+        }
+        if(formation==="flanker"||formation==="backstab"){
+          const dx=enemy.position.x-b.playerPosition.x,dy=enemy.position.y-b.playerPosition.y;
+          goal={x:clamp(b.playerPosition.x-sign(dx||1)*2,0,width-1),y:clamp(b.playerPosition.y-sign(dy||1)*2,0,height-1)};
+        }
+        if(style==="power")enemy.attackAP=Math.max(2,attackCost);
+        if(style==="dexterity")enemy.attackAP=Math.max(1,attackCost-1);
+        if(style==="magic")enemy.range=Math.max(reach,3);
+        const step=routeStep(enemy,goal);
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
         enemy.position=step;enemy.turnAP--;
-        b.log.unshift(enemy.name+" moved toward the Demon Lord · 1 AP.");
+        b.log.unshift(enemy.name+" moved "+(formation==="flanker"||formation==="backstab"?"around the flank toward":"toward")+" the Demon Lord · 1 AP.");
       }
     }
 
@@ -740,12 +877,12 @@
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap};
   }
   function save(s) {assertState(s);return JSON.stringify(s);}
-  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const e of s.combat?.enemies||[]){if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";}s.player.hp=Number.isFinite(s.player.hp)?s.player.hp:100;s.player.maxHp=Number.isFinite(s.player.maxHp)?s.player.maxHp:100;if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[])if(u.status==="active")normalizeUnitStack(u);assertState(s);return s;}
+  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);for(const r of s.dungeon.rooms||[])if(r.template==="corridor"){r.template="corridor_horizontal";r.name="Horizontal Corridor";}for(const e of s.combat?.enemies||[]){if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";}s.player.hp=Number.isFinite(s.player.hp)?s.player.hp:100;s.player.maxHp=Number.isFinite(s.player.maxHp)?s.player.maxHp:100;if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}for(const u of s.units||[])if(u.status==="active")normalizeUnitStack(u);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
     placeRoom,moveDungeonMarker,placeUnitOnTile,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,
-    catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG}
+    catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"]}
   });
 })();
