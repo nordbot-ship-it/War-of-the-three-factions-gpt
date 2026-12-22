@@ -1609,7 +1609,7 @@
       (p.x===b.playerPosition.x&&p.y===b.playerPosition.y));
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
-    const party=b.partyState;
+    const party=b.partyState;party.objective=INVADER_OBJECTIVES[party.objective]?party.objective:"dungeon_clear";const objective=party.objective;
     if(!Array.isArray(party.recentDeaths))party.recentDeaths=[];
     if(!Array.isArray(party.lootCollected))party.lootCollected=[];
     if(!Array.isArray(party.escapedIds))party.escapedIds=[];
@@ -1651,6 +1651,9 @@
       if(partyWide&&groupReserve<.12)chance+=35;else if(partyWide&&groupReserve<.22)chance+=12;
       if(!partyWide&&personalReserve<.08)chance+=35;else if(!partyWide&&personalReserve<.15)chance+=15;
       const trait=member.personality;
+      if(objective==="vengeance"&&hpPct>20)chance=0;
+      if(objective==="dungeon_snipe")chance=0;
+      if(objective==="grinding"||objective==="looting")chance=Math.min(95,chance*1.25);
       if(trait==="brave")chance*=.5;
       if(trait==="cowardly")chance*=1.5;
       if(trait==="loyal")chance*=.75;
@@ -1663,6 +1666,17 @@
     const entrance=party.entrance||floor(s,b.floorId).entrance||{x:0,y:0};
     if(party.retreatReason)for(const e of activeParty)e.retreating=true;
     const retreating=!!party.retreatReason||activeParty.some(e=>e.retreating);
+    const demonSpotted=(party.visibleTiles||[]).includes(b.playerPosition.x+","+b.playerPosition.y);
+    if(!party.retreatReason&&((objective==="grinding"||objective==="looting")&&demonSpotted)){
+      party.retreatReason="The party spotted the Demon Lord and fled according to its "+INVADER_OBJECTIVES[objective].name+" objective.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
+    }
+    if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20){party.retreatReason="The Vengeance party suffered critical losses and can no longer continue.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    if(!party.retreatReason&&objective==="questing"){
+      const questReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
+      const noRecovery=activeParty.filter(e=>e.status==="active").every(e=>!(Number(e.healthPotions||0)+Number(e.healingPotions||0)+Number(e.hpPotions||0)>0));
+      if(partyHpPct<=30||(questReserve<=.12&&noRecovery)){party.retreatReason="The questing party retreated because its health or recovery resources were critically low.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    }
+    if(!party.retreatReason&&objective==="exploration"&&Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.12&&Math.random()<.25){party.retreatReason="The exploration party is slowly withdrawing after exhausting its resources.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&party.leaderId){
       const leader=b.enemies.find(e=>e.id===party.leaderId&&e.status==="active");
       const groupReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
@@ -1699,6 +1713,7 @@
     }
     const partyLeader=enemyOrder[0];
     const partyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/Math.max(1,enemyOrder.length),y:p.y+e.position.y/Math.max(1,enemyOrder.length)}),{x:0,y:0});
+    if(!party.coreSaboteurId&&enemyOrder.some(e=>(e.sightTiles||[]).some(p=>p.x===core.position.x&&p.y===core.position.y))&&["vengeance","looting","exploration","questing"].includes(objective)){party.coreSaboteurId=enemyOrder.slice().reverse().find(e=>e.status==="active")?.id||null;b.log.unshift("The party split off "+(b.enemies.find(e=>e.id===party.coreSaboteurId)?.name||"a member")+" to attack the Dungeon Core.");}
     const enemyCanEngage=e=>{
       const sight=sightTiles(e),behaviors=e.behaviors||[];
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
@@ -1717,18 +1732,47 @@
     const allSeeObjective=enemyOrder.some(enemyCanEngage);
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
-      if(allSeen)return {...party.entrance};
-      const candidates=walkableTiles.filter(p=>!party.visited.includes(visitKey(p)));
-      const leader=b.enemies.find(e=>e.id===party.leaderId);
       const roomAt=p=>rooms.find(r=>r.x===p.x&&r.y===p.y);
+      const unvisited=walkableTiles.filter(p=>!party.visited.includes(visitKey(p)));
+      const candidates=unvisited.length?unvisited:walkableTiles;
+      const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);
+      if(objective==="dungeon_snipe")return {...core.position};
+      if(objective==="questing"&&party.quest){
+        const q=party.quest,type=q.targetType||q.target||"room";
+        if(type==="core")return {...core.position};
+        if(type==="demon_lord")return {...b.playerPosition};
+        if(type==="mob"){const target=mobs.find(u=>!q.targetId||u.id===q.targetId||u.unitKey===q.targetId);if(target)return {...target.position};}
+        if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0];if(stair)return {...(stair.position||stair)};}
+        const room=rooms.find(r=>(!q.targetId||r.id===q.targetId||r.template===q.targetId||r.name===q.targetId)&&(!q.roomTemplate||r.template===q.roomTemplate));
+        if(room)return {x:room.x,y:room.y};
+      }
+      if(objective==="vengeance"&&mobs.length){const target=mobs.slice().sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0];return {...target.position};}
+      if(objective==="grinding"){
+        const mobRooms=rooms.filter(r=>["monster_den","guard_room"].includes(r.template)&&!party.discoveries?.includes(r.id));
+        if(mobRooms.length)return {x:mobRooms.sort((a,z)=>distance(partyCenter,a)-distance(partyCenter,z))[0].x,y:mobRooms.sort((a,z)=>distance(partyCenter,a)-distance(partyCenter,z))[0].y};
+        if(mobs.length){const target=mobs.slice().sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0];return {...target.position};}
+      }
+      if(objective==="looting"){
+        const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));
+        if(chests.length){const target=chests.sort((a,z)=>distance(partyCenter,a)-distance(partyCenter,z))[0];return {x:target.x,y:target.y};}
+      }
+      if(objective==="vengeance"&&mobs.length===0)return {...core.position};
+      if(allSeen&&objective!=="exploration"&&objective!=="dungeon_clear")return {...core.position};
+      const leader=b.enemies.find(e=>e.id===party.leaderId);
       const score=p=>{
-        const template=roomAt(p)?.template;
+        const room=roomAt(p),template=room?.template;
         let value=distance(p,partyCenter);
-        if(leader?.personality==="greedy")value+=(template==="chest"||template==="secret_loot")?-100:0;
-        if(leader?.personality==="simple")value+=(template==="chest"||template==="secret_loot")?50:0;
-        if(leader?.personality==="smart"&&template==="trap_room")value+=100;
-        if(leader?.personality==="dumb"&&template==="trap_room")value-=20;
-        if(leader?.personality==="curious")value-=2;
+        const chest=template==="chest"||template==="secret_loot";
+        if(objective==="looting")value+=chest?-120:40;
+        if(objective==="grinding")value+=["monster_den","guard_room"].includes(template)?-100:chest?-10:0;
+        if(objective==="vengeance")value+=["monster_den","guard_room"].includes(template)?-120:0;
+        if(objective==="exploration")value+=chest?-12:0;
+        if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200:0;
+        const trap=template==="trap_room",trapPenalty=INVADER_OBJECTIVES[objective].trapChance*80;
+        if(trap)value+=trapPenalty;
+        if(leader?.personality==="greedy"&&objective==="dungeon_clear")value+=chest?-100:0;
+        if(leader?.personality==="smart"&&trap)value+=100;
+        if(leader?.personality==="dumb"&&trap)value-=20;
         return value;
       };
       candidates.sort((a,z)=>score(a)-score(z));
@@ -1795,6 +1839,13 @@
             party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn});
             b.log.unshift("The human party collected loot from "+found.name+".");
           }
+          if(found.template==="trap_room"&&!party.trapsAttempted.includes(found.id)){
+            party.trapsAttempted.push(found.id);
+            const trapChance=INVADER_OBJECTIVES[objective].trapChance;
+            if(Math.random()<trapChance){party.trapsTriggered.push(found.id);const victim=e,trapDamage=Math.max(1,Math.ceil((Number(victim.maxHp)||1)*.15));victim.hp=Math.max(1,(Number(victim.hp)||1)-trapDamage);applyWound(victim,trapDamage,"trap");b.log.unshift("A dungeon trap triggered against "+victim.name+" for "+trapDamage+" damage ("+Math.round(trapChance*100)+"% objective risk).");}
+            else b.log.unshift("The party avoided a trap in "+found.name+" ("+Math.round(trapChance*100)+"% trigger chance).");
+          }
+          if(objective==="questing"&&party.quest&&!party.questCompleted&&((party.quest.targetType==="room"&&(found.id===party.quest.targetId||found.template===party.quest.targetId))||(party.quest.targetType==="staircase"&&found.template==="staircase"))){party.questCompleted=true;b.log.unshift("Quest objective reached: "+(party.quest.action||"research")+".");}
           b.log.unshift("The human party discovered "+found.name+".");
         }
       }
@@ -1939,16 +1990,16 @@
         }
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
-        if(seesCore&&coreDistance<=reach){
+        if(seesCore&&coreDistance<=reach&&(objective!=="vengeance"&&objective!=="looting"&&objective!=="exploration"&&objective!=="questing"||enemy.id===party.coreSaboteurId||objective==="grinding"||objective==="dungeon_snipe")){
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
           b.log.unshift(enemy.name+" struck the visible Dungeon Core · "+attackCost+" AP.");
-          if(core.hp<=0&&loseAllCores())break;
+          if(core.hp<=0){if(objective==="dungeon_snipe"){party.retreatReason="The Dungeon Snipe party destroyed its target and is immediately retreating.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);}if(loseAllCores())break;}
           continue;
         }
         const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
         const demonDistance=distance(enemy.position,b.playerPosition);
-        if(seesDemon&&demonDistance<=reach){
+        if(seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;
@@ -1967,8 +2018,9 @@
           if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
         }
-        let goal=b.playerPosition;
-        const visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
+        let goal=objective==="dungeon_snipe"?core.position:b.playerPosition;
+        let visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
+        if(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")visibleAllies=[];
         if(!seesCoreNow&&!seesDemonNow&&!visibleAllies.length&&remembered.length){
           const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
           goal={...last.position};
