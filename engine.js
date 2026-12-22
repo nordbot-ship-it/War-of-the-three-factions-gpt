@@ -1577,6 +1577,14 @@
       }
       return bestKey===key(enemy.position.x,enemy.position.y)?null:first.get(bestKey)||null;
     };
+    const shovePastDungeonDefender=(enemy,next)=>{
+      if(objective!=="dungeon_snipe")return;
+      const blocker=(s.units||[]).find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===next.x&&u.position?.y===next.y);
+      if(!blocker)return;
+      const exits=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]].map(([dx,dy])=>({x:next.x+dx,y:next.y+dy})).filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&!s.units.some(u=>u.id!==blocker.id&&u.status==="active"&&u.floorId===b.floorId&&u.position?.x===p.x&&u.position?.y===p.y)&&!b.enemies.some(u=>u.id!==enemy.id&&u.status==="active"&&u.position?.x===p.x&&u.position?.y===p.y)&&!(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
+      if(exits.length){blocker.position=exits[0];b.log.unshift(enemy.name+" shoved past "+blocker.name+" to keep the Dungeon Snipe moving.");}
+      else{const damage=Math.max(1,Math.ceil((Number(enemy.damage)||1)*1.75));blocker.hp=Math.max(0,(Number(blocker.hp)||0)-damage);normalizeUnitStack(blocker);if(blocker.hp<=0)blocker.status="defeated";b.log.unshift(enemy.name+" struck the blocking "+blocker.name+" with an elite attack for "+damage+" damage.");}
+    };
     const loseAllCores=()=>{
       const otherCores=[...(b.cores||[]),...(player.cores||[]),...(s.dungeon.cores||[])].filter((c,i,a)=>c.id!==core.id&&(c.status||"active")!=="destroyed"&&(c.hp===undefined||c.hp>0)&&a.findIndex(v=>v.id===c.id)===i);
       if(otherCores.length){core.hp=0;core.status="destroyed";return false;}
@@ -1788,11 +1796,7 @@
         if(room)return {x:room.x,y:room.y};
       }
       if(objective==="vengeance"&&mobs.length){const target=mobs.slice().sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0];return {...target.position};}
-      if(objective==="grinding"){
-        const mobRooms=rooms.filter(r=>["monster_den","guard_room"].includes(r.template)&&!party.discoveries?.includes(r.id));
-        if(mobRooms.length)return {x:mobRooms.sort((a,z)=>distance(partyCenter,a)-distance(partyCenter,z))[0].x,y:mobRooms.sort((a,z)=>distance(partyCenter,a)-distance(partyCenter,z))[0].y};
-        if(mobs.length){const target=mobs.slice().sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0];return {...target.position};}
-      }
+      
       if(objective==="looting"){
         const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));
         if(chests.length){const target=chests.sort((a,z)=>distance(partyCenter,a)-distance(partyCenter,z))[0];return {x:target.x,y:target.y};}
@@ -1805,7 +1809,7 @@
         let value=distance(p,partyCenter);
         const chest=template==="chest"||template==="secret_loot";
         if(objective==="looting")value+=chest?-120:40;
-        if(objective==="grinding")value+=["monster_den","guard_room"].includes(template)?-100:chest?-10:0;
+        if(objective==="grinding"){const mobHere=mobs.some(u=>u.position.x===p.x&&u.position.y===p.y);value+=chest?-115:mobHere?-100:["monster_den","guard_room"].includes(template)?-80:0;}
         if(objective==="vengeance")value+=["monster_den","guard_room"].includes(template)?-120:0;
         if(objective==="exploration")value+=chest?-12:0;
         if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200:0;
@@ -1859,9 +1863,9 @@
           const boundedGoal=walkableTiles.filter(p=>distance(p,party.target)<=2)
             .sort((a,z)=>distance(a,desired)-distance(z,desired)||distance(a,party.target)-distance(z,party.target))[0]||party.target;
           const step=routeStep(e,boundedGoal);
-          if(step&&(step.x!==e.position.x||step.y!==e.position.y)&&spendUnitMovement(e,step)){
+          if(step&&(step.x!==e.position.x||step.y!==e.position.y)){shovePastDungeonDefender(e,step);if(spendUnitMovement(e,step)){
             e.turnAP=2;moved=true;
-          }
+          }}
         }
       }
       if(!moved){
@@ -2137,7 +2141,7 @@
           for(const p of fallbacks){if(p.x<0||p.y<0||p.x>=width||p.y>=height)continue;const candidate=routeStep(enemy,p);if(candidate){step=candidate;break;}}
         }
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
-        if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;recordPartyRoomDiscovery(enemy);
+        shovePastDungeonDefender(enemy,step);if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;recordPartyRoomDiscovery(enemy);
         const movementLabel=formation==="backstab"?"backstab/flank":formation==="flanker"?"flanking":formation==="backline"?"ranged firing":formation==="midline"?"supporting":"engagement";
         b.log.unshift(enemy.name+" moved to a "+movementLabel+" position around the allied stack · 1 AP.");
       }
