@@ -1384,9 +1384,14 @@
       log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured.");
       updateBattleClearState(b);
     }else if(type==="enemy_trade"||type==="enemy_vassalage"||type==="enemy_duel"){
-      throw new Error("This negotiation requires a dedicated acceptance, faction-loyalty, and duel-resolution system. No agreement or duel was created.");
+      if(args.accepted!==true)throw new Error("The opposing character has not accepted this offer or challenge.");
+      b.dialogueNegotiations=Array.isArray(b.dialogueNegotiations)?b.dialogueNegotiations:[];
+      const negotiation={id:uid("negotiation"),type,targetIds:ids,args:clone(args),turn:b.turn,status:"accepted_pending_resolution"};
+      b.dialogueNegotiations.push(negotiation);
+      log(targets.map(u=>u.name).join(", ")+" accepted the "+type.replace("enemy_","").replace(/_/g," ")+" proposal; it is queued for its dedicated resolution system.");
+      return {accepted:true,applied:false,pending:true,type,targetIds:ids,negotiation:clone(negotiation),log:"Accepted and queued; the dedicated negotiation/duel mechanics must resolve it."};
     }
-    return {accepted:true,applied:true,type,targetIds:ids,log:"The engine validated and applied "+type.replace(/_/g," ")+ "."};
+    return {accepted:true,applied:true,pending:false,type,targetIds:ids,log:"The engine validated and applied "+type.replace(/_/g," ")+ "."};
   }
   function combatCapture(s,enemyId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
