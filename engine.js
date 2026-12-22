@@ -404,7 +404,12 @@
     initializeMana(unit);
     const restored=Math.max(0,Math.round(Number(amount)||0));
     unit.mana=Math.min(effectiveMaxMana(unit),unit.mana+restored);
-    if(unit.manaDowned&&unit.mana>=Math.ceil((unit.baseMaxMana||maxManaFor(unit))*.1)){unit.manaDowned=false;unit.manaDownedTurns=0;if(unit.status==="downed")unit.status="active";}
+    if(unit.manaDowned&&unit.mana>=Math.ceil((unit.baseMaxMana||maxManaFor(unit))*.1)){
+      unit.manaDowned=false;unit.manaDownedTurns=0;
+      if(unit.status==="downed")unit.status="active";
+      if(Number(unit.hp)<=0)unit.hp=Math.max(1,Number(unit.downedHp)||1);
+      if(unit.icon==="✚")unit.icon="👤";
+    }
     return restored;
   }
   function drainMana(unit,amount) {
