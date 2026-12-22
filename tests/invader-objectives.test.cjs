@@ -59,6 +59,8 @@ test("Ambush and Recon stances add one and two stealth tiers, including for low-
     assert.equal(s.units[0].orders, "recon");
     assert.equal(E.stealthEffectiveTier(s.units[0]), 2);
     assert.equal(s.units[0].cannotAttackUntilStanceEnds, true);
+    E.setUnitOrder(s, s.combat.enemies[0].id, "ambush");
+    assert.equal(E.stealthEffectiveTier(s.combat.enemies[0]), 1);
   } finally { Math.random = original; }
 });
 
@@ -71,6 +73,15 @@ test("stealth skills require D rank and Invisible requires A rank", () => {
   assert.throws(() => E.setCombatStealth(s, "demon-lord", "camo_1"), /D rank or higher/);
   s.player.rank = "A";
   assert.equal(E.stealthTierName(E.setCombatStealth(s, "demon-lord", "invisible")), "invisible");
+});
+
+test("leaving Demon Lord stealth halves current BP", () => {
+  const s = scenario();
+  s.player.rank = "A";
+  const before = s.combat.bp;
+  E.setCombatStealth(s, "demon-lord", "camo_1");
+  E.setCombatStealth(s, "demon-lord", "none");
+  assert.equal(s.combat.bp, Math.floor(before / 2));
 });
 
 test("passive stealth detection chance follows darkness, normal light, and bright light", () => {
