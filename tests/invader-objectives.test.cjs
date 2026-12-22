@@ -109,6 +109,7 @@ test("Looting parties actually collect a chest when their looting team reaches i
   for (let turn = 0; turn < 16 && s.combat.active && !s.combat.partyState.lootCollected.length; turn++) {
     runTurn(s);
   }
+  console.log("CHEST DEBUG", JSON.stringify({mode:s.combat.partyState.mode,target:s.combat.partyState.target,loot:s.combat.partyState.lootCollected,lootTeam:s.combat.partyState.lootTeamIds?.map(id=>{const e=s.combat.enemies.find(x=>x.id===id);return {id,pos:e?.position,status:e?.status};}),distraction:s.combat.partyState.distractionTarget,visited:s.combat.partyState.visited.length,logs:s.combat.log.slice(0,15)}));
   assert.ok(s.combat.partyState.lootCollected.some(item => item.roomId === "test-chest"),
     "the looting team should physically reach and collect the placed chest");
 });
