@@ -113,6 +113,22 @@ test("Looting parties actually collect a chest when their looting team reaches i
     "the looting team should physically reach and collect the placed chest");
 });
 
+test("a party entering a trap room records and resolves the trap", () => {
+  const s = scenario("exploration");
+  s.units = [];
+  const trap = { id: "forced-trap", floorId: "floor-1", x: 0, y: 1, template: "trap_room", name: "Test Trap Room", blocking: false };
+  s.dungeon.rooms.push(trap);
+  s.combat.partyState.target = { x: 0, y: 1 };
+  s.combat.partyState.visited = [];
+  const original = Math.random;
+  let calls = 0;
+  Math.random = () => (++calls <= 12 ? .99 : 0);
+  try { E.nextBattleTurn(s); }
+  finally { Math.random = original; }
+  assert.ok(s.combat.partyState.trapsAttempted.includes("forced-trap"));
+  assert.ok(s.combat.partyState.trapsTriggered.includes("forced-trap"));
+});
+
 test("objective trap risk follows the requested relative priorities", () => {
   const expected = { exploration: .1, grinding: .35, vengeance: .35, questing: .35, dungeon_clear: .35, looting: .65, dungeon_snipe: .35 };
   for (const [key, chance] of Object.entries(expected)) {
