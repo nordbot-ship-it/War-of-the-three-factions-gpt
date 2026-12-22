@@ -560,16 +560,15 @@
         party.mode="returned";party.target=null;moved=true;
         b.log.unshift("The human party returned to the entrance.");
       }else{
-        const leaderStep=partyLeader?routeStep(partyLeader,party.target):null;
-        if(leaderStep&&partyLeader){
-          const dx=leaderStep.x-partyLeader.position.x,dy=leaderStep.y-partyLeader.position.y;
-          const formationFits=enemyOrder.every(e=>{
-            const x=e.position.x+dx,y=e.position.y+dy;
-            return x>=0&&y>=0&&x<width&&y<height&&!rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"));
-          });
-          if(formationFits){
-            for(const e of enemyOrder){e.position={x:e.position.x+dx,y:e.position.y+dy};e.turnAP=2;}
-            moved=true;
+        // Move each party member toward its own formation slot around the shared exploration target.
+        // This avoids the old rigid translation failing whenever one follower is beside a wall or map edge.
+        for(const e of enemyOrder){
+          const slot=party.formation.slots[e.id]||{x:0,y:0};
+          const goal={x:party.target.x+slot.x,y:party.target.y+slot.y};
+          const boundedGoal={x:clamp(goal.x,0,width-1),y:clamp(goal.y,0,height-1)};
+          const step=routeStep(e,boundedGoal);
+          if(step&&(step.x!==e.position.x||step.y!==e.position.y)){
+            e.position=step;e.turnAP=2;moved=true;
           }
         }
       }
