@@ -35,7 +35,7 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script>
 const $=id=>document.getElementById(id);let state=null,map=null,territoryLayer=null,countryLayer=null,landFeatures=[],landFeatureRecords=[],tileLandCache=new Map(),mapReady=false,pendingStart=null,startMarker=null;const slots=3;
-const WORLD_TILE_STEP=.0290,WORLD_TILE_LAND_THRESHOLD=.75,WORLD_TILE_SAMPLE_AXIS=10;
+const WORLD_TILE_STEP=.0290,WORLD_TILE_LAND_THRESHOLD=.75,WORLD_TILE_SAMPLE_AXIS=12;
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='game'&&map){setTimeout(()=>map.invalidateSize(),80)}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
