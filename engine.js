@@ -438,9 +438,52 @@
     if(!affinity)throw new Error(`No elemental affinity has been assigned to ${race}.`);
     s.player.race=String(race);s.player.elementalAffinity=affinity;addEvent(s,"race",`Demon Lord race changed to ${race}; affinity is now ${affinity}.`);return {race:s.player.race,elementalAffinity:affinity};
   }
-  function setUnitOrder(s,id,order) {
-    const allowed=["wait","guard","chase","ambush","spy"];if(!allowed.includes(order))throw new Error("Invalid unit order.");
-    const u=s.units.find(x=>x.id===id);if(!u)throw new Error("Unit stack not found.");u.orders=order;return clone(u);
+  const STEALTH_TIERS=Object.freeze(["none","camo_1","camo_2","cloaked_1","cloaked_2","invisible"]);
+  const STEALTH_DETECTION_RANK=Object.freeze({camo_1:"D",camo_2:"C",cloaked_1:"B",cloaked_2:"A",invisible:"A"});
+  const STEALTH_AMBUSH_FAILURE=Object.freeze([0,.5,.4,.3,.2,.1]);
+  function stealthTierIndex(unit){const raw=unit?.stealthTier??unit?.stealthSkillTier??0;if(typeof raw==="number")return clamp(Math.floor(raw),0,5);const key=String(raw).toLowerCase().replace(/[ -]/g,"_");const index=STEALTH_TIERS.indexOf(key);return index>=0?index:0;}
+  function stealthTierName(unit){return STEALTH_TIERS[stealthTierIndex(unit)]||"none";}
+  function stealthRankIndex(target){const tier=stealthTierName(target);if(tier!=="invisible")return RANK_INDEX[STEALTH_DETECTION_RANK[tier]]??2;return Math.max(RANK_INDEX.A,RANK_INDEX[String(target?.rank??target?.overallRank??"A").toUpperCase()]??RANK_INDEX.A);}
+  function stealthEffectiveTier(unit){const base=stealthTierIndex(unit);if(!unit?.stealthActive)return 0;const bonus=unit.stealthSource==="recon"||unit.orders==="recon"||unit.orders==="spy"?2:unit.stealthSource==="ambush"||unit.orders==="ambush"?1:0;return clamp(base+bonus,0,5);}
+  function stealthAware(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");return Array.isArray(observer.stealthAwareIds)&&observer.stealthAwareIds.includes(id);}
+  function revealStealthTo(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");observer.stealthAwareIds=Array.isArray(observer.stealthAwareIds)?observer.stealthAwareIds:[];if(!observer.stealthAwareIds.includes(id))observer.stealthAwareIds.push(id);return true;}
+  function stealthTargetHidden(observer,target){return stealthEffectiveTier(target)>0&&!stealthAware(observer,target);}
+  function stealthCanDetect(observer,target){if(stealthEffectiveTier(target)<=0)return true;const required=stealthRankIndex(target);return Math.max(RANK_INDEX[combatStatRank(observer,"mana")]??0,RANK_INDEX[combatStatRank(observer,"body")]??0)>=required;}
+  function stealthLineOfSight(s,b,from,to,maxRange=5){if(!from||!to)return false;const dx=to.x-from.x,dy=to.y-from.y,dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist>maxRange)return false;const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===b.floorId);for(let i=1;i<dist;i++){const x=Math.round(from.x+dx*i/dist),y=Math.round(from.y+dy*i/dist);if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))return false;}return true;}
+  function stealthDetectionChance(s,position){const light=ambientLightAt(s,position);return light<=.2?1:light>=.75?10:5;}
+  function stealthShareAwareness(observer,target,observers){revealStealthTo(observer,target);const role=String(observer.role||"").toLowerCase(),behaviors=observer.behaviors||[];if(["mage","healer","support","buffer","debuffer","control"].includes(role)||behaviors.some(v=>["healer","buffer","debuffer","control","detection","scout"].includes(v))){for(const ally of observers||[])if(ally.id!==observer.id)revealStealthTo(ally,target);}}
+  function detectStealthForObserver(s,b,observer,target,observers=[]){if(stealthEffectiveTier(target)<=0||stealthAware(observer,target)||!stealthCanDetect(observer,target))return false;if(!stealthLineOfSight(s,b,observer.position,target.position,5))return false;const chance=stealthDetectionChance(s,observer.position),count=Math.max(1,Number(observer.count)||1),combined=100*(1-Math.pow(1-chance/100,count));if(Math.random()*100>=combined)return false;stealthShareAwareness(observer,target,observers);if(target.stealthSource==="ambush"||target.orders==="ambush"){target.orders="wait";target.stealthActive=false;target.stealthSource=null;target.ambushDetected=true;}b.log?.unshift(observer.name+" detected "+(target.name||"a hidden enemy")+".");return true;}
+  function setUnitOrder(s,id,order){
+    const normalized=order==="spy"?"recon":order,allowed=["wait","guard","chase","ambush","recon"];
+    if(!allowed.includes(normalized))throw new Error("Invalid unit order.");
+    const u=s.units.find(x=>x.id===id);if(!u)throw new Error("Unit stack not found.");
+    if(normalized==="ambush"||normalized==="recon"){
+      const base=stealthTierIndex(u),bonus=normalized==="recon"?2:1,effective=clamp(base+bonus,1,5),failure=s.combat?.active?STEALTH_AMBUSH_FAILURE[effective]:0;
+      if(failure&&Math.random()<failure){u.orders="wait";u.stealthActive=false;u.stealthSource=null;s.combat.log.unshift(u.name+" failed to enter "+(normalized==="recon"?"Recon":"Ambush")+" stance.");return clone(u);}
+      u.stealthActive=true;u.stealthSource=normalized;u.stealthWasActive=true;u.stealthEffectiveTier=effective;u.cannotAttackUntilStanceEnds=normalized==="recon";
+      if(s.combat?.active){const observers=[...(s.combat.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==u.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,s.combat,observer.position,u.position,3))revealStealthTo(observer,u);}
+    }else{
+      if(u.stealthActive&&s.combat?.active&&!u.ambushDetected)s.combat.log.unshift(u.name+" left stealth.");
+      u.stealthActive=false;u.stealthSource=null;u.stealthEffectiveTier=0;u.cannotAttackUntilStanceEnds=false;
+      if(u.stealthWasActive&&!u.ambushDetected)u.stealthExitPenalty=true;
+    }
+    u.orders=normalized;return clone(u);
+  }
+  function setCombatStealth(s,unitId,tier="none"){
+    const b=s.combat;if(!b?.active)throw new Error("Stealth can only be changed during combat.");
+    const unit=unitId==="demon-lord"?s.player:(s.units||[]).find(u=>u.id===unitId)||(b.enemies||[]).find(u=>u.id===unitId);
+    if(!unit)throw new Error("Combat unit not found.");
+    const key=typeof tier==="number"?clamp(Math.floor(tier),0,5):STEALTH_TIERS.indexOf(String(tier).toLowerCase().replace(/[ -]/g,"_"));
+    if(key<0)throw new Error("Choose a valid stealth tier.");
+    if(key>0&&(RANK_INDEX[String(unit.rank??unit.overallRank??"F").toUpperCase()]??0)<RANK_INDEX.D)throw new Error("Stealth skills and spells require D rank or higher.");
+    if(key===0){
+      if(unit.stealthActive&&!unit.ambushDetected){unit.stealthExitPenalty=true;if(unitId==="demon-lord")b.bp=Math.floor((b.bp||0)/2);}
+      unit.stealthActive=false;unit.stealthSource=null;unit.stealthTier=0;unit.stealthEffectiveTier=0;unit.cannotAttackUntilStanceEnds=false;return clone(unit);
+    }
+    unit.stealthTier=key;unit.stealthActive=true;unit.stealthSource="skill";unit.stealthEffectiveTier=key;unit.stealthWasActive=true;
+    const observers=[...(b.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==unit.id&&v.position);
+    for(const observer of observers)if(stealthLineOfSight(s,b,observer.position,unit.position,3))revealStealthTo(observer,unit);
+    return clone(unit);
   }
   function setUnitFormation(s,id,formation) {
     const allowed=["frontline","midline","backline","flanker","backstab"];
