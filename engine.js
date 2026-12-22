@@ -459,7 +459,7 @@
     const u=id==="demon-lord"?s.player:(s.units.find(x=>x.id===id)||(s.combat?.enemies||[]).find(x=>x.id===id));if(!u)throw new Error("Unit stack not found.");
     if(u===s.player&&s.combat?.active)u.position={...s.combat.playerPosition};
     if(normalized==="ambush"||normalized==="recon"){
-      const base=stealthTierIndex(u),bonus=normalized==="recon"?2:1,effective=clamp(base+bonus,1,5),failure=s.combat?.active?STEALTH_AMBUSH_FAILURE[effective]:0;
+      const base=stealthTierIndex(u),bonus=normalized==="recon"?2:1,effective=clamp(base+bonus,1,5),failure=s.combat?.active&&normalized==="ambush"?STEALTH_AMBUSH_FAILURE[Math.max(1,base)]:0;
       if(failure&&Math.random()<failure){u.orders="wait";u.stealthActive=false;u.stealthSource=null;s.combat.log.unshift(u.name+" failed to enter "+(normalized==="recon"?"Recon":"Ambush")+" stance.");return clone(u);}
       u.stealthActive=true;u.stealthSource=normalized;u.stealthWasActive=true;u.ambushDetected=false;u.stealthEffectiveTier=effective;u.cannotAttackUntilStanceEnds=normalized==="recon";
       if(s.combat?.active){if(s.player&&s.combat?.active)s.player.position={...s.combat.playerPosition};const observers=[...(s.combat.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==u.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,s.combat,observer.position,u.position,3))revealStealthTo(observer,u);}
