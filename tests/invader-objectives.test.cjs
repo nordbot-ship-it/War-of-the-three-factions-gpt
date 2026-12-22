@@ -109,13 +109,93 @@ test("leaving Demon Lord stealth halves current BP", () => {
   assert.equal(E.stealthEffectiveTier(s.player), 0);
 });
 
+test("floor lighting costs 100 AP initially and 1,000 AP for later changes", () => {
+  const s = E.createInitialState({ id: "floor-light-cost", country: "Test", lat: 0, lng: 0 });
+  const first = E.configureFloorLighting(s, "floor-1", 0);
+  assert.equal(first.cost, 100);
+  assert.equal(s.player.ap, 0);
+  s.player.ap = 1000;
+  const second = E.configureFloorLighting(s, "floor-1", 7);
+  assert.equal(second.cost, 1000);
+  assert.equal(s.player.ap, 0);
+  assert.equal(E.lightLevelAt(s, { x: 4, y: 4 }), 7);
+});
+
+test("candles illuminate their tile at level 4 and fall off by two per tile", () => {
+  const s = E.createInitialState({ id: "candle-falloff", country: "Test", lat: 0, lng: 0 });
+  E.configureFloorLighting(s, "floor-1", 0);
+  s.player.ap = 100;
+  E.placeCandle(s, "floor-1", 4, 4);
+  assert.equal(E.lightLevelAt(s, { x: 4, y: 4 }), 4);
+  assert.equal(E.lightLevelAt(s, { x: 5, y: 4 }), 2);
+  assert.equal(E.lightLevelAt(s, { x: 6, y: 4 }), 0);
+  assert.throws(() => E.placeCandle(s, "floor-1", 4, 4), /Only one light source/);
+  assert.equal(s.dungeon.lights.length, 1);
+});
+
+test("entrance lighting is bright for the first two turns and faint on the last", () => {
+  const s = E.createInitialState({ id: "entrance-light-cycle", country: "Test", lat: 0, lng: 0 });
+  E.configureFloorLighting(s, "floor-1", 0);
+  assert.equal(E.lightLevelAt(s, { x: 0, y: 0 }), 5);
+  s.meta.turn = 2;
+  assert.equal(E.lightLevelAt(s, { x: 0, y: 0 }), 5);
+  s.meta.turn = 3;
+  assert.equal(E.lightLevelAt(s, { x: 0, y: 0 }), 3);
+});
+
+test("pitch darkness applies fear and blinding applies stun to combatants", () => {
+  const s = scenario();
+  s.dungeon.floors[0].lightLevel = 0;
+  s.player.position = { x: 4, y: 4 };
+  s.combat.playerPosition = { x: 4, y: 4 };
+  E.nextBattleTurn(s);
+  assert.ok((s.player.statusEffects || []).some(v => v.key === "fearful"));
+  s.dungeon.floors[0].lightLevel = 7;
+  E.applyStatusEffect(s.player, "stunned", { duration: 0 });
+  E.nextBattleTurn(s);
+  assert.ok((s.player.statusEffects || []).some(v => v.key === "stunned"));
+});
+
+test("enemy parties include individually stealthed rogue backstabbers", () => {
+  const s = scenario();
+  const rogue = s.combat.enemies.find(e => e.role === "rogue");
+  assert.ok(rogue);
+  assert.equal(rogue.formation, "backstab");
+  assert.equal(rogue.stealthActive, true);
+  assert.equal(E.stealthEffectiveTier(rogue), 1);
+});
+
+test("defender rogue stacks split off a solo backstabber when enemies approach", () => {
+  const s = scenario();
+  const enemy = s.combat.enemies[0];
+  const rogue = {
+    id: "rogue-stack", name: "Defender Rogue", role: "rogue", className: "rogue",
+    formation: "backstab", behaviors: ["backstab"], orders: "guard",
+    unitKey: "wolf", rank: "D", status: "active", floorId: "floor-1",
+    position: { x: enemy.position.x + 1, y: enemy.position.y + 1 },
+    count: 3, hp: 72, maxHp: 72, unitMaxHp: 24, size: .8, totalSize: 2.4,
+    maxStack: 6, worldBP: 8, stamina: 100, maxStamina: 100, mana: 50, maxMana: 50,
+    damage: 7, actionPoints: 3, wounds: [], statusEffects: []
+  };
+  s.units.push(rogue);
+  const original = Math.random; Math.random = () => .5;
+  try { E.nextBattleTurn(s); } finally { Math.random = original; }
+  assert.equal(rogue.count, 2, "one rogue should be detached from the original stack");
+  const scout = s.units.find(u => u.id !== rogue.id && u.backstabScoutAssigned);
+  assert.ok(scout, "a dedicated backstab scout should be created");
+  assert.equal(scout.count, 1);
+  assert.equal(scout.formation, "backstab");
+  assert.ok(s.combat.log.some(line => line.includes("split off") || line.includes("maneuvered behind")),
+    "the rogue AI should announce its split or ambush approach");
+});
+
 test("passive stealth detection chance follows darkness, normal light, and bright light", () => {
   const s = scenario();
-  s.combat.ambientLight = .1;
+  s.dungeon.floors[0].lightLevel = 1;
   assert.equal(E.stealthDetectionChance(s, { x: 2, y: 2 }), 1);
-  s.combat.ambientLight = .5;
+  s.dungeon.floors[0].lightLevel = 3;
   assert.equal(E.stealthDetectionChance(s, { x: 2, y: 2 }), 5);
-  s.combat.ambientLight = 1;
+  s.dungeon.floors[0].lightLevel = 5;
   assert.equal(E.stealthDetectionChance(s, { x: 2, y: 2 }), 10);
 });
 
