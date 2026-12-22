@@ -1309,6 +1309,82 @@
     updateBattleClearState(b);
     return {target:clone(target),active:b.active};
   }
+  function resolveDialogueProposal(s,proposal){
+    const b=s?.combat;
+    if(!b?.active)throw new Error("There is no active battle to receive dialogue orders.");
+    if(!proposal||typeof proposal!=="object"||Array.isArray(proposal))throw new Error("The agent did not provide a valid action proposal.");
+    const type=String(proposal.type||"").trim(),args=proposal.args&&typeof proposal.args==="object"&&!Array.isArray(proposal.args)?proposal.args:{};
+    const allowed=["ally_rally","ally_move","ally_inspire","ally_hold_fire","ally_heal","ally_defend","ally_retreat","enemy_flee","enemy_surrender","enemy_taunt","enemy_fear","enemy_trade","enemy_vassalage","enemy_duel"];
+    if(!allowed.includes(type))throw new Error("The requested goal is not an approved dialogue action.");
+    const ids=Array.isArray(proposal.targetIds)?[...new Set(proposal.targetIds.map(String))]:[];
+    if(!ids.length||ids.length>12)throw new Error("The action must identify between one and twelve targets.");
+    const isAlly=type.startsWith("ally_"),pool=isAlly?(s.units||[]):(b.enemies||[]);
+    const targets=ids.map(id=>pool.find(u=>u.id===id));
+    if(targets.some(u=>!u))throw new Error("One or more targets do not belong to the correct side or no longer exist.");
+    if(isAlly&&targets.some(u=>u.status!=="active"||Number(u.hp)<=0))throw new Error("Ally orders can only target living, active allied units.");
+    if(!isAlly&&targets.some(u=>!["active","downed"].includes(u.status)))throw new Error("Enemy dialogue actions can only target active or downed opponents.");
+    const distance=(a,c)=>Math.max(Math.abs((a?.x??0)-(c?.x??0)),Math.abs((a?.y??0)-(c?.y??0)));
+    const playerPos=b.playerPosition||s.player.position||{x:0,y:0};
+    const targetDistance=u=>distance(u.position,playerPos);
+    const log=message=>{b.log=Array.isArray(b.log)?b.log:[];b.log.unshift(message);};
+    if(isAlly&&targets.some(u=>u.floorId&&u.floorId!==b.floorId))throw new Error("That ally is not participating on this battle floor.");
+    if(isAlly&&targets.some(u=>targetDistance(u)>3))throw new Error("Your ally is too far away to hear and receive that order.");
+    if(type==="ally_rally"){
+      for(const u of targets)applyStatusEffect(u,"rallied",{duration:2,source:"demon_lord_dialogue",turn:b.turn});
+      log("The Demon Lord rallied "+targets.map(u=>u.name).join(", ")+".");
+    }else if(type==="ally_inspire"){
+      for(const u of targets)applyStatusEffect(u,"inspired",{duration:2,source:"demon_lord_dialogue",turn:b.turn});
+      log("The Demon Lord inspired "+targets.map(u=>u.name).join(", ")+".");
+    }else if(type==="ally_hold_fire"){
+      for(const u of targets)u.holdFire=true;
+      log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to hold fire.");
+    }else if(type==="ally_move"){
+      const order=String(args.order||"chase");
+      if(!["chase","guard","wait"].includes(order))throw new Error("Dialogue movement orders may only use chase, guard, or wait.");
+      for(const u of targets){setUnitOrder(s,u.id,order);u.holdFire=false;}
+      log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to "+order+".");
+    }else if(type==="ally_defend"){
+      for(const u of targets){u.guardPosition={...(u.position||playerPos)};setUnitOrder(s,u.id,"guard");u.holdFire=false;}
+      log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to defend their positions.");
+    }else if(type==="ally_heal"){
+      const healerId=String(args.healerId||""),targetId=String(args.healTargetId||args.targetId||"");
+      const healer=(s.units||[]).find(u=>u.id===healerId&&u.status==="active"&&String(u.role||"").toLowerCase()==="healer");
+      if(!healer||!ids.includes(healerId))throw new Error("The selected allied healer must be one of the authorized targets.");
+      const patient=targetId==="player"?s.player:(s.units||[]).find(u=>u.id===targetId&&u.status==="active");
+      if(!patient)throw new Error("The healing target is not a living ally.");
+      if(patient!==s.player&&patient.floorId&&patient.floorId!==b.floorId)throw new Error("The patient is not on this battle floor.");
+      const patientPos=patient===s.player?playerPos:patient.position;
+      if(distance(healer.position,patientPos)>2)throw new Error("The healer is too far away; healing dialogue orders reach two tiles.");
+      if(!patient.wounds?.length&&!Object.values(patient.bodyParts||{}).some(p=>p.obliterated))throw new Error("The selected ally has no wounds to heal.");
+      const result=healWoundWithHealer(s,healerId,targetId);
+      log(healer.name+" obeyed the Demon Lord and healed "+(patient.name||"the Demon Lord")+".");
+      return {accepted:true,applied:true,type,targetIds:ids,result,log:"Healing order completed."};
+    }else if(type==="ally_retreat"){
+      throw new Error("Ally retreat-to-throne-room movement is not implemented yet; no order was applied.");
+    }else if(type==="enemy_flee"){
+      for(const u of targets)u.retreating=true;
+      log("The Demon Lord's words caused "+targets.map(u=>u.name).join(", ")+" to begin fleeing.");
+    }else if(type==="enemy_fear"){
+      for(const u of targets){applyStatusEffect(u,"fearful",{duration:3,source:"demon_lord_dialogue",turn:b.turn});u.retreating=true;}
+      log("The Demon Lord inspired fear in "+targets.map(u=>u.name).join(", ")+".");
+    }else if(type==="enemy_taunt"){
+      const provokeTarget=String(args.provokeTargetId||"demon-lord");
+      if(provokeTarget!=="demon-lord"&&!(s.units||[]).some(u=>u.id===provokeTarget&&u.status==="active"))throw new Error("The taunt target must be the Demon Lord or a living allied unit.");
+      for(const u of targets){applyStatusEffect(u,"taunted",{duration:3,source:"demon_lord_dialogue",turn:b.turn});u.tauntTargetId=provokeTarget;}
+      log("The Demon Lord taunted "+targets.map(u=>u.name).join(", ")+".");
+    }else if(type==="enemy_surrender"){
+      for(const u of targets){
+        u.status="captured";u.icon="⛓️";u.hp=0;u.retreating=false;u.equipment={};
+        s.prisoners=Array.isArray(s.prisoners)?s.prisoners:[];
+        if(!s.prisoners.some(p=>p.capturedFromId===u.id))s.prisoners.push({id:uid("prisoner"),capturedFromId:u.id,name:u.name,role:u.role,color:u.color,rank:u.rank,status:"prisoner",capturedAtTurn:s.meta.turn,disarmed:true,surrendered:true});
+      }
+      log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured.");
+      updateBattleClearState(b);
+    }else if(type==="enemy_trade"||type==="enemy_vassalage"||type==="enemy_duel"){
+      throw new Error("This negotiation requires a dedicated acceptance, faction-loyalty, and duel-resolution system. No agreement or duel was created.");
+    }
+    return {accepted:true,applied:true,type,targetIds:ids,log:"The engine validated and applied "+type.replace(/_/g," ")+ "."};
+  }
   function combatCapture(s,enemyId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
@@ -2362,7 +2438,7 @@
     assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    createInitialState,assertState,addEvent,spendAP,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
