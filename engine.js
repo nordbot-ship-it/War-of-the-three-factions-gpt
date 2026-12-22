@@ -2109,6 +2109,10 @@
         }
         if(visibleAllies.length){
           visibleAllies.sort((a,c)=>{
+            if(objective==="grinding"){
+              const rankOrder=["F","E","D","C","B","A","S","SS","SSS"],value=u=>Math.max(0,rankOrder.indexOf(String(u.rank||"E").toUpperCase()))*100+Math.max(Number(u.size)||0,Number(u.totalSize)||0)*20+(Number(u.maxHp)||10)*.1;
+              if(value(a)!==value(c))return value(a)-value(c);
+            }
             if(enemy.personality==="smart"){
               const value=u=>u.role==="healer"||u.role==="support"?0:u.role==="mage"?1:u.role==="ranged"?2:3;
               if(value(a)!==value(c))return value(a)-value(c);
@@ -2133,6 +2137,7 @@
             if(objective==="questing"&&party.quest?.targetType==="mob"&&!party.questCompleted&&targetAlly.status==="defeated"&&(!party.quest.targetId||party.quest.targetId===targetAlly.id||party.quest.targetId===targetAlly.unitKey)){party.questCompleted=true;b.log.unshift("Quest objective completed: target monster defeated.");}
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
+            if(objective==="grinding"&&killed>0){const xpGain=killed*Math.max(5,Math.round((Number(targetAlly.maxHp)||10)*.25));party.experienceGained=(party.experienceGained||0)+xpGain;const activeCount=Math.max(1,enemyOrder.filter(e=>e.status==="active").length);for(const member of enemyOrder.filter(e=>e.status==="active"))member.xpGained=(member.xpGained||0)+Math.ceil(xpGain/activeCount);b.log.unshift("The Grinding party gained "+xpGain+" shared experience from defeating "+killed+" low-level unit(s).");}
             b.log.unshift(check.outcome==="dodged"?targetAlly.name+" dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed "+targetAlly.name+".":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"attacked ")+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
             continue;
           }
