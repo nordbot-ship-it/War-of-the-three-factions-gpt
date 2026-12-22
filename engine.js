@@ -474,7 +474,7 @@
       const out=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(canSee(enemy,{x,y}))out.push({x,y});return out;
     };
     const canEnemyStep=(enemy,x,y)=>x>=0&&y>=0&&x<width&&y<height&&
-      !rooms.some(r=>r.x===x&&r.y===y&&r.blocking)&&
+      !rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))&&
       livingEnemies().filter(v=>v.id!==enemy.id&&v.position.x===x&&v.position.y===y).length<4;
     const routeStep=(enemy,goal)=>{
       const key=(x,y)=>x+","+y,dist=new Map(),first=new Map(),open=[{x:enemy.position.x,y:enemy.position.y,cost:0}];
@@ -507,15 +507,28 @@
       return true;
     };
     const enemyOrder=[...livingEnemies()];
-    // When no enemy can see either objective, the whole enemy force advances
-    // one tile in a shared direction, then stops for this turn.
-    const enemyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/enemyOrder.length,y:p.y+e.position.y/enemyOrder.length}),{x:0,y:0});
+    // If the entire force is blind at the start of its turn, it gets exactly
+    // one coordinated movement step total, not three AP worth of pursuit.
+    const enemyCanSeeObjective=e=>sightTiles(e).some(p=>
+      (core.status==="active"&&core.hp>0&&p.x===core.position.x&&p.y===core.position.y)||
+      (p.x===b.playerPosition.x&&p.y===b.playerPosition.y));
+    const groupIsBlind=enemyOrder.length>0&&!enemyOrder.some(enemyCanSeeObjective);
+    const enemyCenter=enemyOrder.reduce((p,e)=>({x:p.x+e.position.x/Math.max(1,enemyOrder.length),y:p.y+e.position.y/Math.max(1,enemyOrder.length)}),{x:0,y:0});
     const groupDX=Math.sign(b.playerPosition.x-enemyCenter.x),groupDY=Math.sign(b.playerPosition.y-enemyCenter.y);
     const groupDirections=[
       [groupDX,groupDY],[groupDX,0],[0,groupDY],
       [groupDX,-groupDY],[-groupDX,groupDY],[-groupDX,0],[0,-groupDY],[-groupDX,-groupDY]
     ].filter(([x,y],i,a)=> (x!==0||y!==0)&&a.findIndex(v=>v[0]===x&&v[1]===y)===i);
-    for(const enemy of enemyOrder){
+    if(groupIsBlind){
+      for(const enemy of enemyOrder){
+        enemy.turnAP=3;enemy.sightTiles=sightTiles(enemy);
+        const direction=groupDirections.find(([dx,dy])=>canEnemyStep(enemy,enemy.position.x+dx,enemy.position.y+dy));
+        if(direction){
+          const [dx,dy]=direction;enemy.position={x:enemy.position.x+dx,y:enemy.position.y+dy};
+          enemy.turnAP--;b.log.unshift(enemy.name+" advanced with the enemy group · 1 tile.");
+        }
+      }
+    }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||!b.active)continue;
       enemy.turnAP=3;
       const attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
