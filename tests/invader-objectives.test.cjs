@@ -52,6 +52,13 @@ test("party resource and party health summaries aggregate the full invading part
   assert.ok(summary.health.hpRemaining > 0);
   assert.ok(summary.health.hasHealer);
   assert.ok(summary.resources.totalPotions > 0);
+  s.combat.enemies[0].wounds = [{ type: "slash", size: "large" }];
+  s.combat.enemies[0].statusEffects = [{ key: "bleeding", amount: 20 }];
+  const detailed = E.getInvaderPartyStatus(s);
+  assert.equal(detailed.health.injuryCount, 1);
+  assert.equal(detailed.health.statusEffectCount, 1);
+  assert.equal(detailed.health.injuries[0].memberId, s.combat.enemies[0].id);
+  assert.equal(detailed.health.statusEffects[0].key, "bleeding");
 });
 
 test("Grinding prioritizes monster dens and executes its exploration turn", () => {
@@ -79,6 +86,22 @@ test("Exploration records visited tiles and continues its floor sweep", () => {
   runTurn(s);
   assert.ok(s.combat.partyState.visited.length > 0);
   assert.notEqual(s.combat.partyState.mode, "returned");
+});
+
+test("Exploration eventually visits the complete walkable floor before returning", () => {
+  const s = scenario("exploration");
+  s.units = [];
+  for (let turn = 0; turn < 150 && s.combat.active && s.combat.partyState.mode !== "returned"; turn++) runTurn(s);
+  assert.ok(s.combat.partyState.visited.length >= 90,
+    "Exploration should survey nearly every walkable tile on the 10x10 floor");
+  assert.ok(["returning", "returned"].includes(s.combat.partyState.mode));
+});
+
+test("an active party can change its objective through the engine API", () => {
+  const s = scenario("dungeon_clear");
+  E.setInvaderObjective(s, "vengeance");
+  assert.equal(s.combat.partyState.objective, "vengeance");
+  assert.throws(() => E.setInvaderObjective(s, "unknown_objective"), /Unknown invading-party objective/);
 });
 
 test("Questing navigates directly toward the selected quest target", () => {
