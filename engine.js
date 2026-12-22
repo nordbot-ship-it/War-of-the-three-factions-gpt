@@ -225,7 +225,7 @@
     const rankOrder=["F","E","D","C","B","A","S"],creationRank=s.player.stats.Creation||"E";
     if(rankOrder.indexOf(def.rank)>rankOrder.indexOf(creationRank))throw new Error(`${def.name} requires Creation rank ${def.rank} or higher; your Creation rank is ${creationRank}.`);
     if(!Number.isInteger(count)||count<1||count>999)throw new Error("Choose a stack size between 1 and 999.");
-    const pos=position||{x:4,y:4},f=floor(s,"floor-1");if(!Number.isInteger(pos.x)||!Number.isInteger(pos.y)||pos.x<0||pos.y<0||pos.x>=f.width||pos.y>=f.height)throw new Error("Choose a valid dungeon tile before summoning.");
+    if(!position)throw new Error("Select a dungeon tile before summoning.");const pos=position,f=floor(s,"floor-1");if(!Number.isInteger(pos.x)||!Number.isInteger(pos.y)||pos.x<0||pos.y<0||pos.x>=f.width||pos.y>=f.height)throw new Error("Choose a valid dungeon tile before summoning.");
     const occupants=s.units.filter(u=>u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     if(occupants.reduce((n,u)=>n+u.count,0)+count>4)throw new Error("That tile already has four units. Choose another tile.");
     const cost=def.ap*count;spendAP(s,cost);
@@ -270,7 +270,7 @@
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
     const humanTiles=[];
-    for(let x=entrance.x+1;x<f.width&&humanTiles.length<3;x++)humanTiles.push({x,y:entrance.y});
+    for(let x=entrance.x+1;x<f.width&&humanTiles.length<3;x++){if(x===core.x&&entrance.y===core.y)continue;humanTiles.push({x,y:entrance.y});}
     while(humanTiles.length<3){const p=walkable.find(p=>!(p.x===entrance.x&&p.y===entrance.y)&&!(p.x===core.x&&p.y===core.y)&&!humanTiles.some(q=>q.x===p.x&&q.y===p.y));if(!p)break;humanTiles.push(p);}
     const roles=["melee","tank","ranged","mage"],names={melee:"Human Swordsman",tank:"Human Guard",ranged:"Human Archer",mage:"Human Mage"};
     const enemies=[];
