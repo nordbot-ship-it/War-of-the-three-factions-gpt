@@ -15,8 +15,9 @@
 .battlecell .tile-art .edge.left,.battlecell .tile-art .edge.right{width:4px;top:-2px;bottom:-2px}
 .battlecell .tile-art .edge.left{left:-2px}.battlecell .tile-art .edge.right{right:-2px}
 .battlecell .tile-art .edge.hidden{display:none}
-.battlecell.art-open .tile-art{background-color:#343332;background-image:repeating-linear-gradient(28deg,transparent 0 13px,rgba(214,198,164,.055) 14px,transparent 15px),repeating-linear-gradient(118deg,transparent 0 17px,rgba(0,0,0,.09) 18px,transparent 19px)}
-.battlecell.art-open .tile-art .edge{height:1px;width:auto;background:#77756d;opacity:.45;box-shadow:none}.battlecell.art-open .tile-art .edge.left,.battlecell.art-open .tile-art .edge.right{width:1px;top:-2px;bottom:-2px;height:auto}
+.battlecell.art-open .tile-art{background:transparent}
+.battlecell.art-open .tile-art:before,.battlecell.art-open .tile-art .edge{display:none}
+.cellcoords{display:none}
 .battlecell.art-h .tile-art,.battlecell.art-v .tile-art{background-color:#48433b;background-image:repeating-linear-gradient(0deg,transparent 0 7px,rgba(225,211,183,.09) 8px,transparent 9px),repeating-linear-gradient(90deg,transparent 0 13px,rgba(0,0,0,.11) 14px,transparent 15px)}
 .battlecell.art-h .tile-art .edge.left,.battlecell.art-h .tile-art .edge.right{display:none}
 .battlecell.art-v .tile-art .edge.top,.battlecell.art-v .tile-art .edge.bottom{display:none}
@@ -34,7 +35,7 @@
 <section id="gameScreen" class="hidden"><div class="screen-title" id="pageTitle">Dungeon</div><div class="sub" id="pageSub">Manage the structure of your domain.</div><div id="pageContent"></div></section>
 </main>
 <nav class="tabs hidden" id="tabs"><button type="button" data-tab="dungeon" class="active">Dungeon</button><button type="button" data-tab="units">Units</button><button type="button" data-tab="conditions">Conditions</button><button type="button" data-tab="alchemy">Alchemy</button><button type="button" data-tab="stats">Stats</button><button type="button" data-tab="vassals">Vassals</button><button type="button" data-tab="combat">Combat</button><button type="button" data-tab="events">Events</button></nav>
-<script src="engine.js?v=texture2"></script>
+<script src="engine.js?v=texture3"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;let state=null,tab='dungeon',selected={x:2,y:2},selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='melee',selectedSummonTile=null,message='';const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function monsterGlyph(key){
