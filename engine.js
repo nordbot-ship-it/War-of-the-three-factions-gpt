@@ -445,7 +445,7 @@
     };
     const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"];
     const enemies=[];
-    const spawnGroups=[[0,1,2,3],[6,7,4,5],[8,9],[10,11]];
+    const spawnGroups=[[0,2,3],[1,4,5],[6,8,9],[7,10,11]];
     humanTiles.forEach((p,index)=>{for(const rosterIndex of (spawnGroups[index]||[])){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role];
       enemies.push({id:uid("human"),name:names[role],role,className:role,behaviors:[...behaviorSets[role]],facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],behaviors:[...behaviorSets[role]],personality:personalities[(rosterIndex*5+index)%personalities.length],hp,maxHp:hp,damage:damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"F",status:"active",position:{x:p.x,y:p.y}});
@@ -858,6 +858,8 @@
       }
     }
     const enemyOrder=[...livingEnemies()];
+    // Recalculate the complete party vision set every turn; never carry old yellow tiles forward.
+    for(const scout of enemyOrder)scout.sightTiles=sightTiles(scout);
     const enemyCanSeeObjective=e=>sightTiles(e).some(p=>
       (core.status==="active"&&core.hp>0&&p.x===core.position.x&&p.y===core.position.y)||
       (p.x===b.playerPosition.x&&p.y===b.playerPosition.y));
@@ -867,6 +869,12 @@
     if(!Array.isArray(party.recentDeaths))party.recentDeaths=[];
     if(!Array.isArray(party.lootCollected))party.lootCollected=[];
     if(!Array.isArray(party.escapedIds))party.escapedIds=[];
+    const refreshPartyVision=()=>{
+      for(const scout of enemyOrder)scout.sightTiles=sightTiles(scout);
+      party.visibleTiles=[...new Set(enemyOrder.filter(e=>e.status==="active").flatMap(e=>(e.sightTiles||[]).map(p=>p.x+","+p.y)))];
+      return party.visibleTiles;
+    };
+    refreshPartyVision();
     if(!party.leaderId||!b.enemies.some(e=>e.id===party.leaderId&&!["defeated","captured","escaped"].includes(e.status))){
       const nextLeader=enemyOrder.find(e=>e.status==="active");
       if(nextLeader)party.leaderId=nextLeader.id;
@@ -1141,6 +1149,7 @@
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
         const seesDemonNow=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y);
         const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y));
+        const sharedVisibleAllies=allAllies().filter(u=>enemyOrder.some(scout=>(scout.sightTiles||[]).some(p=>p.x===u.position.x&&p.y===u.position.y)));
         if(seesCoreNow)enemy.objectMemory["dungeon-core"]={type:"core",position:{...core.position},seenTurn:b.turn};
         if(seesDemonNow)enemy.objectMemory["demon-lord"]={type:"demon",position:{...b.playerPosition},seenTurn:b.turn};
         for(const ally of visibleAlliesNow)enemy.objectMemory[ally.id]={type:"ally",position:{...ally.position},seenTurn:b.turn};
@@ -1150,7 +1159,7 @@
           if(b.turn-(memory.seenTurn||0)>1)delete enemy.objectMemory[id];
         }
         const remembered=Object.entries(enemy.objectMemory).filter(([id,m])=>b.turn-m.seenTurn===1).map(([id,m])=>({...m,id}));
-        if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!remembered.length){
+        if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!sharedVisibleAllies.length&&!remembered.length){
           // No current sighting or one-turn memory: return to normal party formation.
           break;
         }
@@ -1189,7 +1198,7 @@
           continue;
         }
         let goal=b.playerPosition;
-        const visibleAllies=visibleAlliesNow;
+        const visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
         if(!seesCoreNow&&!seesDemonNow&&!visibleAllies.length&&remembered.length){
           const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
           goal={...last.position};
@@ -1201,15 +1210,21 @@
           visibleAllies.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position));
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
           if(formation==="backline"||priority==="support"){
-            // Only use a nearby frontline as a screen. Never chase a
-            // distant frontline across the dungeon and abandon the party.
-            const frontliners=enemyOrder.filter(v=>v.id!==enemy.id&&v.status==="active"&&formationKind(v)==="frontline"&&distance(v.position,enemy.position)<=2);
-            const screen=frontliners.sort((a,c)=>distance(a.position,enemy.position)-distance(c.position,enemy.position))[0];
-            if(screen){
-              const dx=Math.sign(screen.position.x-targetAlly.position.x),dy=Math.sign(screen.position.y-targetAlly.position.y);
-              // Move at most one tile behind a nearby friendly frontline.
-              goal={x:clamp(screen.position.x+dx,0,width-1),y:clamp(screen.position.y+dy,0,height-1)};
-            }else goal={...enemy.position};
+            // Backliners split from their exploration stack only after combat
+            // starts, and move to a real firing lane within their own reach.
+            const frontliners=enemyOrder.filter(v=>v.id!==enemy.id&&v.status==="active"&&formationKind(v)==="frontline"&&distance(v.position,targetAlly.position)<=2);
+            const screen=frontliners.sort((a,c)=>distance(a.position,targetAlly.position)-distance(c.position,targetAlly.position))[0];
+            const firingTiles=[];
+            for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+              const p={x,y},d=distance(p,targetAlly.position);
+              if(d<2||d>Math.max(2,reach)||x===targetAlly.position.x&&y===targetAlly.position.y)continue;
+              if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))continue;
+              if(enemyOrder.some(v=>v.id!==enemy.id&&v.status==="active"&&v.position.x===x&&v.position.y===y))continue;
+              if(screen&&distance(screen.position,targetAlly.position)>=d)continue;
+              firingTiles.push(p);
+            }
+            firingTiles.sort((a,c)=>distance(enemy.position,a)-distance(enemy.position,c));
+            goal=firingTiles[0]||{...enemy.position};
           }else if(formation==="midline"){
             const dx=Math.sign(enemy.position.x-targetAlly.position.x),dy=Math.sign(enemy.position.y-targetAlly.position.y);
             goal={x:clamp(targetAlly.position.x+dx*2,0,width-1),y:clamp(targetAlly.position.y+dy*2,0,height-1)};
@@ -1258,6 +1273,7 @@
       }
     }
 
+        refreshPartyVision();
         return completeCombatTurn(s,b);
   }
   function endTurn(s) {
