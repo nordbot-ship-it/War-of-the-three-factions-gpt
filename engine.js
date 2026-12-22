@@ -551,7 +551,7 @@
     }else if(!allSeeObjective){
       if(party.mode!=="returning"&&party.mode!=="returned")party.mode="explore";
       if(!party.target||party.visited.includes(visitKey(party.target)))party.target=chooseExploreTarget();
-      if(allSeen||party.stuckTurns>=3){party.mode="returning";party.target={...party.entrance};}
+      if(party.mode!=="returned"&&(allSeen||party.stuckTurns>=3)){party.mode="returning";party.target={...party.entrance};}
       let moved=false;
       const atEntrance=partyLeader&&Math.max(Math.abs(partyLeader.position.x-party.entrance.x),Math.abs(partyLeader.position.y-party.entrance.y))<=1;
       if(party.mode==="returned"){
