@@ -434,6 +434,7 @@
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,totalSize:10,maxStack:1,poise:100,actionPoints:2,elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
       const leader=enemies[0];
       s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
+        allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
         playerFacing:"N",partyState:{mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[]}};
     }
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
@@ -447,7 +448,9 @@
     const next={x:b.playerPosition.x+delta[0],y:b.playerPosition.y+delta[1]};
     b.playerFacing=facingForDirection(direction);
     if(next.x<0||next.y<0||next.x>=b.mapWidth||next.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
-    if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))throw new Error("Humans occupy that tile. You turned to face them, but must defeat them before moving onto it.");
+    // Enemy-held tiles remain impassable, but a blocked move is silent:
+    // facing still changes above, and no BP is spent.
+    if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))return {x:b.playerPosition.x,y:b.playerPosition.y,blocked:true};
     b.bp-=1;b.playerPosition=next;b.log.unshift(`Demon Lord moved to tile (${next.x+1}, ${next.y+1}) · 1 BP spent.`);return clone(next);
   }
   function updateBattleClearState(b) {
@@ -481,7 +484,15 @@
     if(b.globalTurnFinalized)return;
     const completed=Math.max(0,(b.turn||1)-1);
     if(completed%8!==0)advanceGlobalTurn(s);
-    s.player.ap=s.player.apMax;b.globalTurnFinalized=true;
+    s.player.ap=s.player.apMax;
+    // Return every surviving allied stack to the tile it occupied before
+    // combat so ranged/support units rejoin their original formation.
+    for(const unit of s.units||[]){
+      const home=b.allyStartPositions?.[unit.id];
+      if(home&&unit.status==="active"&&unit.hp>0){unit.position={...home.position};unit.facing=home.facing;}
+    }
+    if(b.partyState){b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};}
+    b.globalTurnFinalized=true;
     addEvent(s,"combat",`Combat ended after ${completed} combat turns. Global turn ${completed%8===0?"was already advanced on the eighth-turn boundary":"advanced once at combat end"}; AP fully restored to ${s.player.ap}.`);
   }
   function completeCombatTurn(s,b) {
