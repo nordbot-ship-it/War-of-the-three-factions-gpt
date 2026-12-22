@@ -461,7 +461,7 @@
     if(normalized==="ambush"||normalized==="recon"){
       const base=stealthTierIndex(u),bonus=normalized==="recon"?2:1,effective=clamp(base+bonus,1,5),failure=s.combat?.active?STEALTH_AMBUSH_FAILURE[effective]:0;
       if(failure&&Math.random()<failure){u.orders="wait";u.stealthActive=false;u.stealthSource=null;s.combat.log.unshift(u.name+" failed to enter "+(normalized==="recon"?"Recon":"Ambush")+" stance.");return clone(u);}
-      u.stealthActive=true;u.stealthSource=normalized;u.stealthWasActive=true;u.stealthEffectiveTier=effective;u.cannotAttackUntilStanceEnds=normalized==="recon";
+      u.stealthActive=true;u.stealthSource=normalized;u.stealthWasActive=true;u.ambushDetected=false;u.stealthEffectiveTier=effective;u.cannotAttackUntilStanceEnds=normalized==="recon";
       if(s.combat?.active){if(s.player&&s.combat?.active)s.player.position={...s.combat.playerPosition};const observers=[...(s.combat.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==u.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,s.combat,observer.position,u.position,3))revealStealthTo(observer,u);}
     }else{
       if(u.stealthActive&&s.combat?.active&&!u.ambushDetected)s.combat.log.unshift(u.name+" left stealth.");
@@ -481,7 +481,7 @@
       if(unit.stealthActive&&!unit.ambushDetected){unit.stealthExitPenalty=true;if(unitId==="demon-lord")b.bp=Math.floor((b.bp||0)/2);}
       unit.stealthActive=false;unit.stealthSource=null;unit.stealthTier=0;unit.stealthEffectiveTier=0;unit.cannotAttackUntilStanceEnds=false;return clone(unit);
     }
-    unit.stealthTier=key;unit.stealthActive=true;unit.stealthSource="skill";unit.stealthEffectiveTier=key;unit.stealthWasActive=true;
+    unit.stealthTier=key;unit.stealthActive=true;unit.stealthSource="skill";unit.stealthEffectiveTier=key;unit.stealthWasActive=true;unit.ambushDetected=false;
     if(s.player)s.player.position={...b.playerPosition};const observers=[...(b.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==unit.id&&v.position);
     for(const observer of observers)if(stealthLineOfSight(s,b,observer.position,unit.position,3))revealStealthTo(observer,unit);
     return clone(unit);
@@ -2060,7 +2060,7 @@
         for(const [id,memory] of Object.entries(enemy.objectMemory)){
           if(b.turn-(memory.seenTurn||0)>1)delete enemy.objectMemory[id];
         }
-        const remembered=Object.entries(enemy.objectMemory).filter(([id,m])=>b.turn-m.seenTurn===1).map(([id,m])=>({...m,id}));
+        const remembered=Object.entries(enemy.objectMemory).filter(([id,m])=>{if(b.turn-m.seenTurn!==1)return false;if(m.type==="ally"){const hiddenTarget=allAllies().find(u=>u.id===id);if(hiddenTarget&&stealthTargetHidden(enemy,hiddenTarget))return false;}return true;}).map(([id,m])=>({...m,id}));
         const objectiveMover=objective==="dungeon_snipe"||objective==="grinding"||objective==="vengeance"||(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))||(objective==="questing"&&party.quest)||(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow);
         if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!sharedVisibleAllies.length&&!remembered.length&&!objectiveMover){
           // Ordinary members without a sighting return to formation; objective teams keep navigating toward their strategic target.
