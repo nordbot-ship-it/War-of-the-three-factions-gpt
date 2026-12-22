@@ -489,10 +489,10 @@
   function combatSummon(s,key,count=1,position=null) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     const firstSummon=b.summonPaidTurn!==b.turn;
-    if(firstSummon&&s.player.ap<4)throw new Error("Summoning during combat costs 4 AP for the entire turn.");
+    if(firstSummon&&!b.infiniteBP&&b.bp<4)throw new Error("Summoning during combat costs 4 BP for the entire turn.");
     const unit=summonUnit(s,key,count,position,true);
-    if(firstSummon){spendAP(s,4);b.summonPaidTurn=b.turn;b.log.unshift("Combat summoning fee paid · 4 AP for this turn. Further summons this turn are free.");}
-    else b.log.unshift("Additional combat summon · no extra summoning AP this turn.");
+    if(firstSummon){if(!b.infiniteBP)b.bp-=4;b.summonPaidTurn=b.turn;b.log.unshift(b.infiniteBP?"Combat summoning fee waived · Battle Points are unlimited.":"Combat summoning fee paid · 4 BP for this turn. Further summons this turn are free.");}
+    else b.log.unshift("Additional combat summon · no extra summoning BP this turn.");
     return unit;
   }
   function combatUseItem(s,itemId) {
