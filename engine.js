@@ -1620,19 +1620,19 @@
       if(ally.status!=="active"||!livingEnemies().length)continue;
       ally.turnAP=ally.actionPoints||actionPointsForSize(ally.size||UNIT_CATALOG[ally.unitKey]?.size||1);
       if(hasStatus(ally,"stunned")){ally.turnAP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
-      if(ally.moveGoal){
-        const goal=ally.moveGoal;
-        if(ally.position?.x===goal.x&&ally.position?.y===goal.y){delete ally.moveGoal;b.log.unshift(ally.name+" reached the ordered destination.");continue;}
-        const moveStep=stepToward(ally.position||b.playerPosition,goal,ally);
-        if(moveStep&&spendUnitMovement(ally,moveStep)){ally.turnAP=Math.max(0,ally.turnAP-1);b.log.unshift(ally.name+" moved toward the Demon Lord's ordered destination.");continue;}
-        delete ally.moveGoal;b.log.unshift(ally.name+" could not reach the ordered destination.");continue;
-      }
       if(ally.retreating){
         const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room")||{x:b.playerPosition.x,y:b.playerPosition.y};
         if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnAP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
         const retreatStep=stepToward(ally.position||b.playerPosition,throne,ally);
         if(retreatStep&&spendUnitMovement(ally,retreatStep)){ally.turnAP=0;b.log.unshift(ally.name+" is retreating toward the throne room.");continue;}
         ally.turnAP=0;b.log.unshift(ally.name+" could not find a safe route to the throne room.");continue;
+      }
+      if(ally.moveGoal){
+        const goal=ally.moveGoal;
+        if(ally.position?.x===goal.x&&ally.position?.y===goal.y){delete ally.moveGoal;b.log.unshift(ally.name+" reached the ordered destination.");continue;}
+        const moveStep=stepToward(ally.position||b.playerPosition,goal,ally);
+        if(moveStep&&spendUnitMovement(ally,moveStep)){ally.turnAP=Math.max(0,ally.turnAP-1);b.log.unshift(ally.name+" moved toward the Demon Lord's ordered destination.");continue;}
+        delete ally.moveGoal;b.log.unshift(ally.name+" could not reach the ordered destination.");continue;
       }
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
