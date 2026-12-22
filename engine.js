@@ -667,7 +667,7 @@
     const entrance=party.entrance||floor(s,b.floorId).entrance||{x:0,y:0};
     if(party.retreatReason)for(const e of activeParty)e.retreating=true;
     const retreating=!!party.retreatReason||activeParty.some(e=>e.retreating);
-    if(!retreating&&party.leaderId){
+    if(!party.retreatReason&&party.leaderId){
       const leader=b.enemies.find(e=>e.id===party.leaderId&&e.status==="active");
       if(leader&&Math.random()*100<fleeChance(leader,true)){
         party.retreatReason=leader.personality==="greedy"&&party.lootCollected.length>=2?"The greedy leader ordered a retreat with the party's collected loot.":"The party leader ordered a retreat.";
@@ -700,7 +700,19 @@
     const chooseExploreTarget=()=>{
       if(allSeen)return {...party.entrance};
       const candidates=walkableTiles.filter(p=>!party.visited.includes(visitKey(p)));
-      candidates.sort((a,z)=>Math.max(Math.abs(a.x-partyCenter.x),Math.abs(a.y-partyCenter.y))-Math.max(Math.abs(z.x-partyCenter.x),Math.abs(z.y-partyCenter.y)));
+      const leader=b.enemies.find(e=>e.id===party.leaderId);
+      const roomAt=p=>rooms.find(r=>r.x===p.x&&r.y===p.y);
+      const score=p=>{
+        const template=roomAt(p)?.template;
+        let value=distance(p,partyCenter);
+        if(leader?.personality==="greedy")value+=(template==="chest"||template==="secret_loot")?-100:0;
+        if(leader?.personality==="simple")value+=(template==="chest"||template==="secret_loot")?50:0;
+        if(leader?.personality==="smart"&&template==="trap_room")value+=100;
+        if(leader?.personality==="dumb"&&template==="trap_room")value-=20;
+        if(leader?.personality==="curious")value-=2;
+        return value;
+      };
+      candidates.sort((a,z)=>score(a)-score(z));
       return candidates[0]||{...party.entrance};
     };
     if(!allSeen&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
@@ -814,8 +826,18 @@
     }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
       enemy.turnAP=3-(reviveAPSpent.get(enemy.id)||0);
-      const attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
-      const reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
+      const behaviors=enemy.behaviors||[];
+      const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
+      const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
+      const priority=behaviors.find(v=>["offensive","defensive","support"].includes(v));
+      let attackCost=enemy.attackAP||(enemy.damage>=10?3:enemy.damage>=5?2:1);
+      if(style==="power")attackCost=Math.max(2,attackCost);
+      if(style==="dexterity")attackCost=Math.max(1,attackCost-1);
+      let reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
+      if(formation==="frontline"||formation==="head_on")reach=1;
+      if(formation==="midline")reach=Math.max(2,reach);
+      if(formation==="backline")reach=Math.max(3,reach);
+      if(style==="magic")reach=Math.max(3,reach);
       while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
         enemy.sightTiles=sightTiles(enemy);
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
@@ -826,11 +848,7 @@
           break;
         }
         if(enemy.retreating)break;
-        const behaviors=enemy.behaviors||[];
-        const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
-        const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
-        const priority=behaviors.find(v=>["offensive","defensive","support"].includes(v));
-        if(["healer","buffer","debuffer","control"].some(v=>behaviors.includes(v))){
+        if(["healer","buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v))){
           const wounded=b.enemies.filter(e=>e.status==="active"&&e.hp<e.maxHp).sort((a,c)=>a.hp/a.maxHp-c.hp/c.maxHp)[0];
           if(wounded&&enemy.role==="healer"&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
             const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
@@ -854,7 +872,9 @@
         if(seesDemon&&demonDistance<=reach){
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;
-          const damage=Math.max(1,enemy.damage||1);
+          let damage=Math.max(1,enemy.damage||1);
+          if(style==="power")damage=Math.ceil(damage*1.5);
+          if(style==="dexterity")damage=Math.max(1,Math.ceil(damage*.75));
           player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);
           b.log.unshift(enemy.name+" attacked the Demon Lord for "+damage+" damage · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
           if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
@@ -871,9 +891,6 @@
           const dx=enemy.position.x-b.playerPosition.x,dy=enemy.position.y-b.playerPosition.y;
           goal={x:clamp(b.playerPosition.x-sign(dx||1)*2,0,width-1),y:clamp(b.playerPosition.y-sign(dy||1)*2,0,height-1)};
         }
-        if(style==="power")enemy.attackAP=Math.max(2,attackCost);
-        if(style==="dexterity")enemy.attackAP=Math.max(1,attackCost-1);
-        if(style==="magic")enemy.range=Math.max(reach,3);
         const step=routeStep(enemy,goal);
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
         enemy.position=step;enemy.turnAP--;
