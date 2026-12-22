@@ -1659,11 +1659,14 @@
       }
     }
     const enemyOrder=[...livingEnemies()];
+    player.position={...b.playerPosition};
+    const detectionObservers=[player,...livingAllies()];
+    for(const observer of detectionObservers)for(const hiddenTarget of enemyOrder)detectStealthForObserver(s,b,observer,hiddenTarget,detectionObservers);
     // Recalculate the complete party vision set every turn; never carry old yellow tiles forward.
     for(const scout of enemyOrder)scout.sightTiles=sightTiles(scout);
     const enemyCanSeeObjective=e=>sightTiles(e).some(p=>
       (core.status==="active"&&core.hp>0&&p.x===core.position.x&&p.y===core.position.y)||
-      (p.x===b.playerPosition.x&&p.y===b.playerPosition.y));
+      (p.x===b.playerPosition.x&&p.y===b.playerPosition.y&&!stealthTargetHidden(e,player)));
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
     const party=b.partyState;party.objective=INVADER_OBJECTIVES[party.objective]?party.objective:"dungeon_clear";const objective=party.objective;
@@ -2074,7 +2077,7 @@
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
         if(objective==="questing"&&party.quest?.targetType==="core"&&party.quest.action!=="destroy"&&seesCore&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the core was researched or gathered.");enemy.turnAP=0;continue;}
-        if(seesCore&&coreDistance<=reach&&(objective!=="vengeance"&&objective!=="looting"&&objective!=="exploration"&&objective!=="questing"||enemy.id===party.coreSaboteurId||objective==="grinding"||objective==="dungeon_snipe")){
+        if(!enemy.cannotAttackUntilStanceEnds&&seesCore&&coreDistance<=reach&&(objective!=="vengeance"&&objective!=="looting"&&objective!=="exploration"&&objective!=="questing"||enemy.id===party.coreSaboteurId||objective==="grinding"||objective==="dungeon_snipe")){
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
           b.log.unshift(enemy.name+" struck the visible Dungeon Core · "+attackCost+" AP.");
@@ -2084,7 +2087,7 @@
         const seesDemon=enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player);
         const demonDistance=distance(enemy.position,b.playerPosition);
         if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnAP=0;continue;}
-        if(seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
+        if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnAP<attackCost)break;
           enemy.turnAP-=attackCost;
@@ -2119,7 +2122,7 @@
           if(step&&spendUnitMovement(enemy,step)){enemy.turnAP--;b.log.unshift(enemy.name+" searched the last known position of a target it saw last turn.");continue;}
           break;
         }
-        if(visibleAllies.length){
+        if(!enemy.cannotAttackUntilStanceEnds&&visibleAllies.length){
           visibleAllies.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position));
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
           if(formation==="backline"){
