@@ -231,6 +231,24 @@
     addEvent(s,"dungeon",unit.name+" moved "+direction+" to ("+(to.x+1)+", "+(to.y+1)+") · "+cost+" BP · "+staminaCost+" stamina.");
     return clone(unit);
   }
+  function moveUnitPartyOnMap(s,unitId,direction) {
+    if(s.combat?.active)throw new Error("Use combat movement while a battle is active.");
+    const leader=s.units.find(v=>v.id===unitId&&v.status==="active"&&v.hp>0);
+    if(!leader)throw new Error("Active unit stack not found.");
+    if(!["up","down","left","right"].includes(direction))throw new Error("Choose an adjacent direction.");
+    const delta={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
+    const from=leader.position||{x:0,y:0},to={x:from.x+delta[0],y:from.y+delta[1]},floorId=leader.floorId||"floor-1",f=floor(s,floorId);
+    if(to.x<0||to.y<0||to.x>=f.width||to.y>=f.height)throw new Error("You cannot move beyond the floor.");
+    const party=s.units.filter(v=>v.status==="active"&&v.hp>0&&v.floorId===floorId&&v.position?.x===from.x&&v.position?.y===from.y);
+    if(!party.length)throw new Error("No active party members are grouped with this stack.");
+    const external=s.units.filter(v=>v.status==="active"&&v.hp>0&&v.floorId===floorId&&!party.some(p=>p.id===v.id)&&v.position?.x===to.x&&v.position?.y===to.y);
+    if(external.length)throw new Error("The destination is occupied by another unit stack.");
+    const rule=movementTileRule(s,{floorId},from,to,delta[0],delta[1]);
+    const plans=party.map(unit=>{const profile=movementProfile(unit),cost=profile.walkBP,staminaCost=rule?profile.emptyTileStamina:profile.walkStamina,available=Number(unit.worldBP??profile.bp),stamina=Number(unit.stamina??effectiveMaxStamina(unit));if(available<cost)throw new Error(unit.name+" does not have enough BP to keep the party together.");if(stamina<staminaCost)throw new Error(unit.name+" does not have enough stamina to keep the party together.");return {unit,cost,staminaCost,available,stamina};});
+    for(const plan of plans){plan.unit.worldBP=Math.max(0,Math.round((plan.available-plan.cost)*100)/100);plan.unit.stamina=Math.max(0,plan.stamina-plan.staminaCost);plan.unit.position={...to};}
+    addEvent(s,"dungeon","Party moved "+direction+" together ("+party.length+" stacks) to ("+(to.x+1)+", "+(to.y+1)+").");
+    return party.map(clone);
+  }
   function splitUnitStack(s,unitId,splitCount) {
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
@@ -1843,7 +1861,7 @@
 
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
+    placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,healPlayerFull,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
