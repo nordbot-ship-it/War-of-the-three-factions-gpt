@@ -622,6 +622,7 @@
       return null;
     };
     const approachSlot=(unit,target,preferred=[])=>{
+      if(preferred.some(p=>unit.position?.x===p.x&&unit.position?.y===p.y))return null;
       const around=[{x:target.position.x,y:target.position.y-1},{x:target.position.x+1,y:target.position.y},{x:target.position.x,y:target.position.y+1},{x:target.position.x-1,y:target.position.y},
         {x:target.position.x-1,y:target.position.y-1},{x:target.position.x+1,y:target.position.y-1},{x:target.position.x+1,y:target.position.y+1},{x:target.position.x-1,y:target.position.y+1}];
       const candidates=around.filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!humanAt(p.x,p.y)&&alliedAt(p.x,p.y,unit)+unit.count<=4);
