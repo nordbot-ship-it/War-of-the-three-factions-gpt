@@ -164,7 +164,7 @@
   function placeUnitOnTile(s,unitId,x,y,floorId="floor-1") {
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");
     const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Tile is outside the floor.");
-    const c=cellAt(f,x,y);if(c.room)throw new Error("Units cannot be placed inside an occupied room tile.");
+    const c=cellAt(f,x,y);
     const occupants=s.units.filter(v=>v.status==="active"&&v.floorId===floorId&&v.position?.x===x&&v.position?.y===y&&v.id!==unitId);
     if(occupants.reduce((n,v)=>n+v.count,0)+u.count>4)throw new Error("A dungeon tile can hold at most four individual units.");
     u.floorId=floorId;u.position={x,y};if(!c.unitIds)c.unitIds=[];if(!c.unitIds.includes(unitId))c.unitIds.push(unitId);
@@ -220,15 +220,18 @@
     const c=s.dungeon.conditions.splice(i,1)[0];s.player.dpUsed-=c.dp;
     addEvent(s,"condition",`Special condition removed: ${c.name}.`);return clone(c);
   }
-  function summonUnit(s,key,count=1) {
+  function summonUnit(s,key,count=1,position=null) {
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
     const rankOrder=["F","E","D","C","B","A","S"],creationRank=s.player.stats.Creation||"E";
     if(rankOrder.indexOf(def.rank)>rankOrder.indexOf(creationRank))throw new Error(`${def.name} requires Creation rank ${def.rank} or higher; your Creation rank is ${creationRank}.`);
     if(!Number.isInteger(count)||count<1||count>999)throw new Error("Choose a stack size between 1 and 999.");
+    const pos=position||{x:4,y:4},f=floor(s,"floor-1");if(!Number.isInteger(pos.x)||!Number.isInteger(pos.y)||pos.x<0||pos.y<0||pos.x>=f.width||pos.y>=f.height)throw new Error("Choose a valid dungeon tile before summoning.");
+    const occupants=s.units.filter(u=>u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
+    if(occupants.reduce((n,u)=>n+u.count,0)+count>4)throw new Error("That tile already has four units. Choose another tile.");
     const cost=def.ap*count;spendAP(s,cost);
-    let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1");
-    if(stack){stack.count+=count;stack.hp+=def.hp*count;}
-    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:4,y:4},kills:0,skills:[],equipment:{}};s.units.push(stack);}
+    let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
+    if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;}
+    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
     s.player.unitsSpawned+=count;addEvent(s,"unit",`${count} ${def.name}${count>1?"s":""} summoned for ${cost} AP.`,{unitKey:key,count});
     return clone(stack);
   }
@@ -261,45 +264,47 @@
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
-  function startCombat(s, encounter="Dungeon Intruders") {
+  function startCombat(s, encounter="Dungeon Defense") {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
-    s.combat={active:true,name:encounter,turn:1,bp:3,bpMax:3,round:1,playerPosition:{x:2,y:4},partyTiles:[{x:2,y:4,count:4},{x:3,y:4,count:4},{x:4,y:4,count:4}],mapWidth:10,mapHeight:10,
-      enemies:[
-        {id:uid("enemy"),name:"Human Scout",role:"melee",hp:42,maxHp:42,damage:7,rank:"F",status:"active",position:{x:5,y:4}},
-        {id:uid("enemy"),name:"Human Guard",role:"tank",hp:65,maxHp:65,damage:6,rank:"E",status:"active",position:{x:6,y:4}},
-        {id:uid("enemy"),name:"Apprentice Mage",role:"ranged",hp:34,maxHp:34,damage:11,rank:"E",status:"active",position:{x:7,y:4}}
-      ],log:[]};
-    addEvent(s,"combat",`Combat started: ${encounter}.`);
+    const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9};
+    const walkable=[];
+    for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
+    const humanTiles=[];
+    for(let x=entrance.x+1;x<f.width&&humanTiles.length<3;x++)humanTiles.push({x,y:entrance.y});
+    while(humanTiles.length<3){const p=walkable.find(p=>!(p.x===entrance.x&&p.y===entrance.y)&&!(p.x===core.x&&p.y===core.y)&&!humanTiles.some(q=>q.x===p.x&&q.y===p.y));if(!p)break;humanTiles.push(p);}
+    const roles=["melee","tank","ranged","mage"],names={melee:"Human Swordsman",tank:"Human Guard",ranged:"Human Archer",mage:"Human Mage"};
+    const enemies=[];
+    humanTiles.forEach((p,index)=>{for(let n=0;n<4;n++){const role=roles[n],hp=role==="tank"?24:role==="mage"?13:18;enemies.push({id:uid("human"),name:names[role],role,hp,maxHp:hp,damage:role==="mage"?5:3,rank:"F",status:"active",position:{x:p.x,y:p.y},icon:role==="tank"?"🛡️":role==="melee"?"⚔️":role==="ranged"?"🏹":"🪄"});}});
+    bReset: {
+      s.combat={active:true,name:encounter,turn:1,bp:8,bpMax:8,round:1,floorId:f.id,playerPosition:{x:core.x,y:core.y},mapWidth:f.width,mapHeight:f.height,enemies,log:[]};
+    }
+    addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
   }
   function combatMovePlayer(s,direction) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
-    if(!["forward","back"].includes(direction))throw new Error("Choose forward or back.");
-    const dx=direction==="forward"?1:-1,next={x:b.playerPosition.x+dx,y:b.playerPosition.y};
-    if(next.x<0||next.x>=b.mapWidth)throw new Error("You cannot move beyond the battle map.");
-    b.playerPosition=next;b.log.unshift("Your character moved "+direction+" to tile "+(next.x+1)+".");return clone(next);
+    if(!["forward","back","up","down"].includes(direction))throw new Error("Choose a valid adjacent direction.");
+    if(b.bp<1)throw new Error("Not enough Battle Points to move.");
+    const delta={forward:[0,-1],back:[0,1],up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[direction]||({forward:[0,-1],back:[0,1]}[direction]);
+    const next={x:b.playerPosition.x+delta[0],y:b.playerPosition.y+delta[1]};
+    if(next.x<0||next.y<0||next.x>=b.mapWidth||next.y>=b.mapHeight)throw new Error("You cannot move beyond the dungeon map.");
+    if(b.enemies.some(e=>e.status==="active"&&e.position.x===next.x&&e.position.y===next.y))throw new Error("Humans occupy that tile. Defeat every human there before moving onto it.");
+    b.bp-=1;b.playerPosition=next;b.log.unshift(`Demon Lord moved to tile (${next.x+1}, ${next.y+1}) · 1 BP spent.`);return clone(next);
   }
   function combatAttack(s,enemyId,style="melee") {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(b.bp<1)throw new Error("Not enough Battle Points.");
     const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
-    if(!target)throw new Error("That enemy is no longer available.");
+    if(!target)throw new Error("That human is no longer alive.");
     const distance=Math.abs(target.position.x-b.playerPosition.x)+Math.abs(target.position.y-b.playerPosition.y);
     const limits={melee:1,ranged2:2,ranged3:3};
-    if(style==="support")throw new Error("Support and healing skills target allies, not enemies.");
     if(!(style in limits))throw new Error("Choose a valid attack type.");
-    if(distance>limits[style])throw new Error(style==="melee"?"Melee can only hit an adjacent tile.":`Target is outside this skill's ${limits[style]}-tile range.`);
-    b.bp-=1;
-    const living=s.units.filter(u=>u.status==="active"&&u.count>0);
-    const alliedDamage=living.reduce((n,u)=>n+Math.max(1,Math.floor(u.damage*u.count*.35)),0);
-    const playerBonus=style==="ranged3"?12:style==="ranged2"?6:0;
-    const damage=Math.max(1,alliedDamage+playerBonus);
-    target.hp=Math.max(0,target.hp-damage);
+    if(distance>limits[style])throw new Error(`Target is ${distance} tiles away; this attack reaches only ${limits[style]}.`);
+    b.bp-=1;const damage=style==="ranged3"?18:style==="ranged2"?14:12;
+    target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();
     b.log.unshift(`Your ${style} attack deals ${damage} damage to ${target.name} at distance ${distance}.`);
     if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated.`);}
-    const survivors=b.enemies.filter(e=>e.status==="active");
-    if(!survivors.length){b.active=false;addEvent(s,"combat","The invading party was defeated.");}
-    else {const victim=living[0];if(victim){const hit=survivors.reduce((n,e)=>n+e.damage,0);victim.hp=Math.max(0,victim.hp-hit);b.log.unshift(`${victim.name} stack takes ${hit} damage.`);if(victim.hp===0){victim.status="defeated";s.player.unitsLost+=victim.count;b.log.unshift(`${victim.name} stack was wiped out.`);}}}
+    if(!b.enemies.some(e=>e.status==="active")){b.active=false;addEvent(s,"combat","Every human intruder has been defeated. The dungeon is secure.");}
     return {damage,target:clone(target),active:b.active};
   }
   function combatSupport(s,allyId) {
