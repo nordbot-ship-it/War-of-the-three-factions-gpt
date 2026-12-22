@@ -512,8 +512,11 @@
       }
     }
     if(!livingEnemies().length){
+      b.turn++;b.round++;
+      expireDownedEnemies(s,b);
       updateBattleClearState(b);
-      return {turn:b.turn,bp:b.bp,active:true,cleared:true};
+      if(!b.infiniteBP)b.bp=b.bpMax;
+      return {turn:b.turn,bp:b.bp,active:true,cleared:updateBattleClearState(b)};
     }
 
     // Enemies receive 3 AP each. The Demon Lord is the default objective;
