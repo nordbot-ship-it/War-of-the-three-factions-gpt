@@ -693,9 +693,9 @@
     const sizeEvasion=Math.max(0,(1-size)*2.5);
     const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.baseMaxMana??unit.maxMana)||100),0,1);
     const manaFatigue=manaRatio<=.5?.65:1;
-    const wounds=woundTotals(unit);
-    const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct),1,100);
-    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100),1,100);
+    const wounds=woundTotals(unit),pain=clamp(Number(unit.pain)||0,0,100),painFactor=1-pain*.003;
+    const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct)*painFactor,1,100);
+    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*painFactor,1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
     const trackingPhysical=clamp(PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5,1,100);
     const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1),1,100);
@@ -724,6 +724,7 @@
     if(["heal","buff"].includes(category))return {chance:100,base:100,modifiers:{},alwaysHit:true};
     const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
     const modifiers={};
+    modifiers.pain=-Math.min(30,Math.max(0,Number(attacker?.pain)||0)*.35);
     const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
     modifiers.injury=-20*(1-hpRatio);
     const resourceKey=category==="magic"||category==="debuff"||category==="control"?"mana":"stamina";
