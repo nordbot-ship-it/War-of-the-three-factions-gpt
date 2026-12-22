@@ -87,7 +87,7 @@ test("only the final invading stack may be partial when party limit is not divis
     groups.get(key).push(member);
   }
   const sizes = [...groups.values()].map(group => group.length);
-  assert.deepEqual(sizes, [4, 3, 3]);
+  assert.deepEqual(sizes, [4, 4, 2]);
   for (const group of groups.values()) {
     assert.ok(group.some(u => ["tank", "melee"].includes(u.role)),
       "every stack, including the partial final stack, needs a frontline");
