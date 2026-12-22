@@ -2253,6 +2253,7 @@
       }
     }
 
+        for(const unit of [s.player,...livingAllies(),...b.enemies])if(hasStatus(unit,"stunned")){unit.turnAP=0;if(unit===s.player)unit.ap=0;}
         refreshPartyVision();
         return completeCombatTurn(s,b);
   }
