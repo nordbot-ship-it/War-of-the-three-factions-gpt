@@ -132,20 +132,20 @@ test("combat hit chance uses the requested default attack categories", () => {
 test("Power and Magic investments use their own stat ranks and overall rank", () => {
   const target = { race: "Human", size: 1, rank: "E", stats: { Body: "E", Power: "E", Magic: "E" } };
   const base = { race: "Human", size: 1, rank: "E", hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, mana: 100, maxMana: 100, stats: { Body: "E", Power: "E", Magic: "E" }, statPoints: { Power: 0, Magic: 0 } };
-  const baseMelee = E.combatHitChance(base, target, { category: "melee" }).chance;
+  const baseMelee = E.combatHitChance(base, target, { category: "melee", clearShot: false }).chance;
   const basePhysical = E.combatHitChance(base, target, { category: "ranged" }).chance;
   const baseMagic = E.combatHitChance(base, target, { category: "magic" }).chance;
   const powerInvested = { ...base, statPoints: { Power: 10, Magic: 0 } };
-  assert.ok(E.combatHitChance(powerInvested, target, { category: "melee" }).chance > baseMelee);
+  assert.ok(E.combatHitChance(powerInvested, target, { category: "melee", clearShot: false }).chance > baseMelee);
   assert.ok(E.combatHitChance(powerInvested, target, { category: "ranged" }).chance > basePhysical);
   assert.equal(E.combatHitChance(powerInvested, target, { category: "magic" }).chance, baseMagic);
   const magicInvested = { ...base, statPoints: { Power: 0, Magic: 10 } };
-  assert.equal(E.combatHitChance(magicInvested, target, { category: "melee" }).chance, baseMelee);
+  assert.equal(E.combatHitChance(magicInvested, target, { category: "melee", clearShot: false }).chance, baseMelee);
   assert.ok(E.combatHitChance(magicInvested, target, { category: "magic" }).chance > baseMagic);
   const powerRanked = { ...base, stats: { ...base.stats, Power: "D" } };
   const overallRanked = { ...base, rank: "D" };
-  assert.ok(E.combatHitChance(powerRanked, target, { category: "melee" }).chance > baseMelee);
-  assert.ok(E.combatHitChance(overallRanked, target, { category: "melee" }).chance > baseMelee);
+  assert.ok(E.combatHitChance(powerRanked, target, { category: "melee", clearShot: false }).chance > baseMelee);
+  assert.ok(E.combatHitChance(overallRanked, target, { category: "melee", clearShot: false }).chance > baseMelee);
   const bodyRanked = { ...base, stats: { ...base.stats, Body: "D" } };
   const bodyOverallRanked = { ...base, rank: "D" };
   assert.ok(E.combatAttributes(bodyRanked).evasion > E.combatAttributes(base).evasion);
