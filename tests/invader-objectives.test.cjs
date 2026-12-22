@@ -72,8 +72,12 @@ test("stealth awareness is personal and aware attackers suffer the flat hit pena
   assert.equal(E.stealthTargetHidden(observer, target), false);
   const hit = E.combatHitChance(observer, target, { category: "melee", distance: 1, range: 1, clearShot: true, light: 1 });
   assert.equal(hit.modifiers.stealthAware, -20);
-  const attack = E.resolveCombatAttackCheck(observer, target, { category: "melee", distance: 1, range: 1, clearShot: true, light: 1 });
-  assert.ok(attack.dodgeChance >= 35, "stealth should significantly increase evasion");
+  const original = Math.random;
+  Math.random = () => .5;
+  try {
+    const attack = E.resolveCombatAttackCheck(observer, target, { category: "melee", distance: 1, range: 1, clearShot: true, light: 1 });
+    assert.ok(attack.dodgeChance >= 35, "stealth should significantly increase evasion");
+  } finally { Math.random = original; }
 });
 
 test("stealth skills require D rank and Invisible requires A rank", () => {
