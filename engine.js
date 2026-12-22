@@ -1025,6 +1025,34 @@
     return target.status;
   }
 
+  // ORDER raid selection: travel distance is evaluated independently from party quotas.
+  // Coordinates are world-map squares; Manhattan distance is used for orthogonal world travel.
+  // Threat is deliberately a neutral hook until the threat system is designed.
+  function evaluateOrderRaidTravel(distance,dungeonRank="C") {
+    const d=Number(distance);
+    if(!Number.isFinite(d)||d<0)throw new Error("Raid distance must be a non-negative world-square distance.");
+    const rank=String(dungeonRank||"C").toUpperCase();
+    const isSRaid=rank==="S";
+    const allowed=isSRaid||d<=40;
+    const chanceMultiplier=d>20&&!isSRaid?0.5:1;
+    return {
+      distance:d,
+      allowed,
+      chanceMultiplier,
+      distancePenalty:d>20&&!isSRaid?0.5:0,
+      // Used as a tie-breaker: when other raid factors are equal, nearer raids rank first.
+      distanceTieBreak:-d,
+      // Future threat integration point. Keep neutral until threat rules are implemented.
+      threatLevel:null,
+      threatPriorityMultiplier:1,
+      threatOverridesDistance:false
+    };
+  }
+  function worldSquareDistance(from,to) {
+    if(!from||!to||![from.x,from.y,to.x,to.y].every(Number.isFinite))throw new Error("World-map coordinates are required to calculate raid distance.");
+    return Math.abs(from.x-to.x)+Math.abs(from.y-to.y);
+  }
+
   const INVADER_OBJECTIVES=Object.freeze({
     dungeon_clear:{name:"Dungeon Clear",trapChance:.35,loot:1,combat:1},
     grinding:{name:"Grinding",trapChance:.35,loot:1.25,combat:1.2},
@@ -2466,7 +2494,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
