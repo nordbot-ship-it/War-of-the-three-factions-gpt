@@ -15,7 +15,7 @@
 <section id="gameScreen" class="hidden"><div class="screen-title" id="pageTitle">Dungeon</div><div class="sub" id="pageSub">Manage the structure of your domain.</div><div id="pageContent"></div></section>
 </main>
 <nav class="tabs hidden" id="tabs"><button type="button" data-tab="dungeon" class="active">Dungeon</button><button type="button" data-tab="units">Units</button><button type="button" data-tab="conditions">Conditions</button><button type="button" data-tab="alchemy">Alchemy</button><button type="button" data-tab="stats">Stats</button><button type="button" data-tab="vassals">Vassals</button><button type="button" data-tab="combat">Combat</button><button type="button" data-tab="events">Events</button></nav>
-<script src="engine.js?v=corehp1"></script>
+<script src="engine.js?v=tactical2"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;let state=null,tab='dungeon',selected={x:2,y:2},selectedRoomKey='corridor',selectedMarker='room',selectedUnitId='',selectedAttackStyle='melee',selectedSummonTile=null,message='';const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function monsterGlyph(key){
