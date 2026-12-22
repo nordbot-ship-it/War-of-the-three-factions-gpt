@@ -145,6 +145,12 @@
   function applyStatusEffect(unit,key,options={}){const def=STATUS_EFFECT_CATALOG[key];if(!def)throw new Error("Unknown status effect: "+key);unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const amount=clamp(Number(options.amount??options.value??(def.kind==="scaling"?1:0))||0,0,100),duration=Math.max(0,Math.floor(Number(options.duration)||0)),existing=unit.statusEffects.find(x=>x.key===key);if(def.kind==="scaling"){if(existing)existing.amount=clamp((Number(existing.amount)||0)+amount,0,100);else unit.statusEffects.push({id:uid("status"),key,amount,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});}else if(existing){existing.remainingTurns=duration||existing.remainingTurns||0;existing.source=options.source||existing.source||null;existing.stacks=Math.max(1,Number(existing.stacks)||1);}else unit.statusEffects.push({id:uid("status"),key,remainingTurns:duration,stage:0,turns:0,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});return unit.statusEffects.find(x=>x.key===key);}
   function removeStatusEffect(unit,key){unit.statusEffects=(unit.statusEffects||[]).filter(x=>x.key!==key);return unit.statusEffects.length;}
   function tickStatusEffects(unit){unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const expired=[];for(const effect of unit.statusEffects){if(Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0){effect.remainingTurns--;if(effect.remainingTurns<=0)expired.push(effect.key);}effect.turns=(Number(effect.turns)||0)+1;}unit.statusEffects=unit.statusEffects.filter(x=>!expired.includes(x.key));return expired;}
+  function statusEffect(unit,key){return (unit?.statusEffects||[]).find(effect=>effect.key===key)||null;}
+  function statusAmount(unit,key){return clamp(Number(statusEffect(unit,key)?.amount)||0,0,100);}
+  function hasStatus(unit,key){return !!statusEffect(unit,key);}
+  function statusScale(unit,key,maxPenalty){return maxPenalty*(statusAmount(unit,key)/100);}
+  function statusIncomingDamageMultiplier(unit,element=null){let mult=1;if(hasStatus(unit,"rended"))mult*=1.25;if(hasStatus(unit,"cursed"))mult*=1+statusScale(unit,"cursed",.3);if(hasStatus(unit,"vulnerable"))mult*=1.2;const fortified=statusAmount(unit,"fortified");if(fortified)mult*=1-statusScale(unit,"fortified",.4);const resistant=statusEffect(unit,"resistant");if(resistant&&(!resistant.element||resistant.element===element))mult*=1-statusScale(unit,"resistant",.5);const adapted=statusEffect(unit,"adapted");if(adapted&&(!adapted.element||adapted.element===element))mult*=1-statusScale(unit,"adapted",.35);if(element==="fire"&&hasStatus(unit,"drenched"))mult*=.5;return Math.max(.1,mult);}
+  function processStatusTurn(unit){if(!unit||typeof unit!=="object")return [];unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const log=[],maxHp=Math.max(1,Number(unit.maxHp)||100),maxStamina=effectiveMaxStamina(unit),maxMana=effectiveMaxMana(unit);const damage=(key,pct)=>{const amount=statusAmount(unit,key);if(amount<=0)return;const tier=amount<=15?0:amount<=30?1:amount<=65?2:3;const rates={bleeding:[.01,.025,.05,.1],poisoned:[.005,.01,.025,.05],burning:[.01,.02,.04,.08],hexed:[.01,.02,.04,.08]};const rate=rates[key]?.[tier]||0;if(!rate)return;const loss=Math.max(1,Math.round((key==="hexed"?maxMana:maxHp)*rate));if(key==="hexed"){unit.mana=Math.max(0,(Number(unit.mana)||0)-loss);unit.manaCapReduced=true;}else{unit.hp=Math.max(0,(Number(unit.hp)||0)-loss);if(key==="poisoned"){unit.stamina=Math.max(0,(Number(unit.stamina)||0)-Math.max(1,Math.round(maxStamina*rate)));unit.mana=Math.max(0,(Number(unit.mana)||0)-Math.max(1,Math.round(maxMana*rate)));}}log.push(key+" dealt "+loss+" "+(key==="hexed"?"mana":"HP")+" damage.");};damage("bleeding");damage("poisoned");damage("burning");damage("hexed");const regen=statusEffect(unit,"regenerating");if(regen){const tier=regen.amount<=15?0:regen.amount<=35?1:regen.amount<=80?2:3,pct=[.05,.15,.25,.55][tier],gain=Math.min(maxHp-(Number(unit.hp)||0),Math.max(1,Math.round(maxHp*pct)));unit.hp=Math.min(maxHp,(Number(unit.hp)||0)+gain);log.push("Regenerating restored "+gain+" HP.");}for(const effect of unit.statusEffects){if(Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0)effect.remainingTurns--;effect.turns=(Number(effect.turns)||0)+1;}unit.statusEffects=unit.statusEffects.filter(effect=>!Number.isFinite(effect.remainingTurns)||effect.remainingTurns>0);if(unit.hp<=0){unit.hp=0;unit.status="dead";unit.deathCause=hasStatus(unit,"bleeding")?"bleeding":hasStatus(unit,"poisoned")?"poison":"status effect";}return log;}
   function createInitialState(start) {
     if (!start || !Number.isFinite(start.lat) || !Number.isFinite(start.lng))
       throw new Error("A valid starting territory is required.");
@@ -545,13 +551,13 @@
   }
   function regenerateMana(unit,percent=.05) {
     initializeMana(unit);
-    const cap=effectiveMaxMana(unit),gain=Math.max(1,Math.round((unit.baseMaxMana||maxManaFor(unit))*percent));
+    const cap=effectiveMaxMana(unit),powered=hasStatus(unit,"powered_up")?.05:0,manaSickness=statusScale(unit,"mana_sickness",.75),magicFatigue=statusScale(unit,"magic_fatigue",.5),gain=Math.max(0,Math.round((unit.baseMaxMana||maxManaFor(unit))*Math.max(0,percent+powered)*(1-manaSickness)*(1-magicFatigue)));
     restoreMana(unit,gain);
     return gain;
   }
   function manaCostForSpell(unit,{strength=0,duration=0,basePercent=5}={}) {
     initializeMana(unit);
-    const pct=clamp(basePercent+Math.max(0,Number(strength)||0)*.25+Math.max(0,Number(duration)||0),1,75);
+    const fatigue=statusScale(unit,"magic_fatigue",1),pct=clamp((basePercent+Math.max(0,Number(strength)||0)*.25+Math.max(0,Number(duration)||0))*(1+fatigue),1,90);
     return Math.max(1,Math.ceil(effectiveMaxMana(unit)*pct/100));
   }
   function useManaPotion(s,unit=s.player) {
@@ -651,7 +657,7 @@
   }
   function regenerateStamina(unit,percent=.05) {
     initializeStamina(unit);
-    const cap=effectiveMaxStamina(unit),gain=Math.max(1,Math.round(cap*percent*localizedInjuryEffects(unit).staminaRegenMultiplier));
+    const cap=effectiveMaxStamina(unit),powered=hasStatus(unit,"powered_up")?.05:0,fracture=statusScale(unit,"fracture",.75),drained=hasStatus(unit,"wither")&&Number(statusEffect(unit,"wither")?.stage)>=1?.5:1,gain=Math.max(0,Math.round(cap*Math.max(0,percent+powered)*(localizedInjuryEffects(unit).staminaRegenMultiplier)*(1-fracture)*drained));
     unit.stamina=Math.min(cap,unit.stamina+gain);
     return gain;
   }
@@ -762,11 +768,12 @@
     const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.baseMaxMana??unit.maxMana)||100),0,1);
     const manaFatigue=manaRatio<=.5?.65:1;
     const wounds=woundTotals(unit),localized=localizedInjuryEffects(unit),pain=clamp(Number(unit.pain)||0,0,100),painFactor=1-pain*.003,perceptionFactor=1-localized.perceptionPenalty/100;
-    const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct)*localized.speedMultiplier*painFactor,1,100);
-    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*(1-localized.dodgePenalty/100)*perceptionFactor*painFactor,1,100);
+    const disorientation=statusScale(unit,"disoriented",.5),cripple=statusScale(unit,"crippled",.6),fear=statusScale(unit,"fearful",.35),fracture=statusScale(unit,"fracture",.5),petrify=statusScale(unit,"petrified",.9);
+    const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct)*localized.speedMultiplier*painFactor*(1-disorientation)*(1-cripple)*(1-fracture)*(1-petrify)*(hasStatus(unit,"slowed")?.5:1)*(hasStatus(unit,"hastened")?1.25:1),1,100);
+    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*(1-localized.dodgePenalty/100)*perceptionFactor*painFactor*(1-disorientation)*(1-cripple)*(1-fear)*(1-fracture)*(1-petrify),1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
-    const trackingPhysical=clamp((PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5)*perceptionFactor,1,100);
-    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1)*perceptionFactor,1,100);
+    const trackingPhysical=clamp((PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5)*perceptionFactor*(1-disorientation),1,100);
+    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1)*perceptionFactor*(1-disorientation),1,100);
     return {speed,evasion,woundFleePenalty:wounds.fleePct+localized.fleePenalty,localized,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
   }
   function ambientLightAt(s,position) {
@@ -795,6 +802,8 @@
     const attackerWounds=woundTotals(attacker||{}),localized=localizedInjuryEffects(attacker||{});
     modifiers.wounds=-Math.min(25,Math.max(0,attackerWounds.speedPct*100*.5));
     modifiers.localizedInjuries=-Math.min(35,localized.accuracyPenalty);
+    modifiers.statusAccuracy=-Math.round(statusScale(attacker,"disoriented",35)+statusScale(attacker,"suppressed",25)+statusScale(attacker,"weakened",10));
+    modifiers.blinded=hasStatus(attacker,"blinded")?-20:0;
     modifiers.pain=-Math.min(30,Math.max(0,Number(attacker?.pain)||0)*.35);
     const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
     modifiers.injury=-20*(1-hpRatio);
@@ -882,7 +891,7 @@
   }
 
   function resolveHumanDamage(b,target,damage,source="blunt") {
-    target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source);
+    damage=Math.max(0,Math.round(damage*statusIncomingDamageMultiplier(target,/fire|burn/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null)));target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source);
     if(target.hp===0){
       if(target.deathCause==="pain shock"){
         target.status="defeated";target.icon="💀";b.log.unshift(target.name+" died from pain shock.");
@@ -2024,6 +2033,6 @@
     createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
     createVassal,releaseVassal,changeDemonLordRace,startCombat,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
-    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
+    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
