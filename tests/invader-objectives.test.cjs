@@ -430,6 +430,7 @@ test("armor uses physical and magic ratings, penetration bands, dice outcomes, a
 test("wall torches illuminate farther than candles and respect the one-source-per-tile rule", () => {
   const s = E.createInitialState({ id: "torch-light", country: "Test", lat: 0, lng: 0 });
   const floor = s.dungeon.floors[0];
+  s.player.ap = 2000;
   floor.lightLevel = 0;
   const candle = E.placeCandle(s, floor.id, 2, 2);
   assert.equal(candle.lightLevel, 4);
