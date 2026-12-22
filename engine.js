@@ -471,7 +471,8 @@
     s.player.vision=insideDungeon?Number(s.player.vision||0):100;
     s.player.restAmbushPending=false;
     addEvent(s,"rest","The party rested. Stamina was fully restored and each character's stamina-potion limit was refreshed.");
-    if(!s.player.restAmbushPending)s.player.vision=insideDungeon?previousVision:100;\n    return {rested:true,ambushed:false};
+    if(!s.player.restAmbushPending)s.player.vision=insideDungeon?previousVision:100;
+    return {rested:true,ambushed:false};
   }
   function fleeRestAmbush(s) {
     if(!s.player?.restAmbushPending)throw new Error("There is no ambush to flee from.");
@@ -806,8 +807,8 @@
     const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
     const physical=category==="melee"||category==="ranged";
     if(physical){initializeStamina(s.player);if(s.player.stamina<10)throw new Error("Not enough stamina. Physical attacks require 10 stamina.");}
-    const bpCost=Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
-    if(!b.infiniteBP&&b.bp<bpCost)throw new Error(`Not enough BP. This attack rolled a cost of ${bpCost} BP; have ${b.bp}.`);
+    const bpCost=physical?b.bp:Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
+    if(!b.infiniteBP&&b.bp<Math.max(1,bpCost))throw new Error(`Not enough BP. This attack requires ${Math.max(1,bpCost)} BP; have ${b.bp}.`);
     if(!b.infiniteBP)b.bp-=bpCost;
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition)});
