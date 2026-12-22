@@ -1080,7 +1080,7 @@
     if(s.player?.territory?.country&&!o.countries[s.player.territory.country])o.countries[s.player.territory.country]={name:s.player.territory.country,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},relationships:{},territoryIds:[]};
     o.dungeons=o.dungeons||{};
     o.vengeance=o.vengeance||null;
-    o.config=o.config||{localRadiusBase:20,localRadiusPerCountry:10,maximumDistanceMultiplier:2,thresholds:{...o.config.thresholds,...clone(options.thresholds||{})}};
+    o.config=o.config||{localRadiusBase:20,localRadiusPerCountry:10,maximumDistanceMultiplier:2,thresholds:{globalLossFraction:.4,highRankLossFraction:.25,nationalLossFraction:.5,nationalHighRankLossFraction:.35,localReplacementDelay:6,minimumLocalAdventurers:4}};
     o.lastVengeanceFailed=!!o.lastVengeanceFailed;
     return o;
   }
