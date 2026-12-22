@@ -1080,8 +1080,21 @@
     if(s.player?.territory?.country&&!o.countries[s.player.territory.country])o.countries[s.player.territory.country]={name:s.player.territory.country,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},relationships:{},territoryIds:[]};
     o.dungeons=o.dungeons||{};
     o.vengeance=o.vengeance||null;
+    o.config=o.config||{localRadiusBase:20,localRadiusPerCountry:10,maximumDistanceMultiplier:2,thresholds:{...o.config.thresholds,...clone(options.thresholds||{})}};
     o.lastVengeanceFailed=!!o.lastVengeanceFailed;
     return o;
+  }
+  function configureOrderSystems(s,settings={}) {
+    const o=ensureOrderSystems(s),t=o.threat;
+    if(settings.threatWeights)t.weights={...t.weights,...clone(settings.threatWeights)};
+    if(settings.calmWeights)t.calmWeights={...t.calmWeights,...clone(settings.calmWeights)};
+    if(settings.passiveDecay!==undefined)t.passiveDecay=Math.max(0,Number(settings.passiveDecay)||0);
+    if(settings.momentumDecay!==undefined)t.momentumDecay=Math.max(0,Number(settings.momentumDecay)||0);
+    if(settings.localRadiusBase!==undefined)o.config.localRadiusBase=Math.max(1,Number(settings.localRadiusBase)||1);
+    if(settings.localRadiusPerCountry!==undefined)o.config.localRadiusPerCountry=Math.max(0,Number(settings.localRadiusPerCountry)||0);
+    if(settings.maximumDistanceMultiplier!==undefined)o.config.maximumDistanceMultiplier=Math.max(1,Number(settings.maximumDistanceMultiplier)||1);
+    if(settings.thresholds)o.config.thresholds={...o.config.thresholds,...clone(settings.thresholds)};
+    return clone({threat:t,config:o.config});
   }
   function orderCountry(s,name) {
     const o=ensureOrderSystems(s),key=String(name||"").trim();
@@ -1169,8 +1182,8 @@
     if(!host)throw new Error("The Demon Lord has no country territory from which to assign a Vengeance host.");
     const participating=[host,...Object.values(o.countries).filter(c=>c.name!==host&&orderCountriesFriendly(s,c.name,host)&&canAdventurersEnterCountry(s,c.name,host)).map(c=>c.name)];
     const unique=[...new Set(participating)];
-    const localRadius=20+10*Math.max(0,unique.length-1);
-    const campaign={id:uid("vengeance"),active:true,startedTurn:s.meta.turn,hostCountry:host,participants:unique.map(country=>{const pool=orderCountry(s,country).adventurers;return {country,status:"committed",initialAdventurers:Number(pool.total)||0,initialLocalAdventurers:Number(pool.localTotal??pool.total)||0,initialHighRank:(Number(pool.byRank?.A)||0)+(Number(pool.byRank?.S)||0),losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},reinforcementDelay:0};}),localRadius,maximumDistance:localRadius*2,losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},history:[],withdrawalReason:null,thresholds:{globalLossFraction:.4,highRankLossFraction:.25,nationalLossFraction:.5,nationalHighRankLossFraction:.35,localReplacementDelay:6,minimumLocalAdventurers:4}};
+    const localRadius=o.config.localRadiusBase+o.config.localRadiusPerCountry*Math.max(0,unique.length-1);
+    const campaign={id:uid("vengeance"),active:true,startedTurn:s.meta.turn,hostCountry:host,participants:unique.map(country=>{const pool=orderCountry(s,country).adventurers;return {country,status:"committed",initialAdventurers:Number(pool.total)||0,initialLocalAdventurers:Number(pool.localTotal??pool.total)||0,initialHighRank:(Number(pool.byRank?.A)||0)+(Number(pool.byRank?.S)||0),losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},reinforcementDelay:0};}),localRadius,maximumDistance:localRadius*o.config.maximumDistanceMultiplier,losses:{dead:0,permanentlyInjured:0,captured:0,missing:0},history:[],withdrawalReason:null,thresholds:{globalLossFraction:.4,highRankLossFraction:.25,nationalLossFraction:.5,nationalHighRankLossFraction:.35,localReplacementDelay:6,minimumLocalAdventurers:4}};
     o.vengeance=campaign;o.lastVengeanceFailed=false;
     addEvent(s,"vengeance","ORDER began a multinational Vengeance operation. "+host+" is the fixed host country.",{campaignId:campaign.id,hostCountry:host,participants:unique,localRadius});
     return clone(campaign);
@@ -2719,7 +2732,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
