@@ -1009,14 +1009,15 @@
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
   }
+  function demonLordIsInCombat(s,b=s.combat){if(!b?.active)return false;const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));const enemies=(b.enemies||[]).filter(e=>e.status==="active"&&e.hp>0);const withinAttackRange=enemies.some(e=>distance(e.position,b.playerPosition)<=2);const recentlyDamaged=Number.isFinite(b.playerLastDamagedTurn)&&b.turn-b.playerLastDamagedTurn<=1;return withinAttackRange||recentlyDamaged;}
   function combatMovePlayer(s,direction,options={}) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     if(!["forward","back","up","down","left","right"].includes(direction))throw new Error("Choose a valid adjacent direction.");
-    if(b.movementLocked&&b.partyState?.mode==="combat")throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
+    const inCombat=demonLordIsInCombat(s,b);if(b.movementLocked&&inCombat)throw new Error("You are recovering from an overcommitted movement and cannot move this turn.");
     const delta={forward:[0,-1],up:[0,-1],back:[0,1],down:[0,1],left:[-1,0],right:[1,0]}[direction];
     const sprint=!!options.sprint;
-    const inPartyCombat=!!b.active;
+    const inPartyCombat=inCombat;
     const steps=sprint?2:1,profile=movementProfile(s.player);
     const path=Array.from({length:steps},(_,i)=>({x:b.playerPosition.x+delta[0]*(i+1),y:b.playerPosition.y+delta[1]*(i+1)}));
     b.playerFacing=facingForDirection(direction);
@@ -1232,9 +1233,11 @@
   function combatRetreat(s) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
+    const inCombat=demonLordIsInCombat(s,b),chance=inCombat?20:100;
+    if(Math.random()*100>=chance){b.bp=0;b.log.unshift("Retreat failed. The Demon Lord lost all remaining Battle Points.");return {success:false,chance,bp:b.bp,active:true};}
     b.active=false;b.retreat=true;finishCombat(s,b);
-    addEvent(s,"combat","You ordered a retreat. Combat ended and AP was fully restored.");
-    return true;
+    addEvent(s,"combat",inCombat?"The Demon Lord successfully retreated from active combat.":"The Demon Lord safely withdrew while outside enemy engagement range. No Battle Points were spent.");
+    return {success:true,chance,bpSpent:0,active:false};
   }
   function nextBattleTurn(s) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -1907,7 +1910,7 @@
           else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position)});
           const damage=rollDamage(base*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1));
-          player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);staminaDamage(player,damage);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));
+          player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(damage>0)b.playerLastDamagedTurn=b.turn;staminaDamage(player,damage);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category));
           b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
           if(player.hp<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
