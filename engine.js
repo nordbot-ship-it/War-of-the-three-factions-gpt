@@ -1678,7 +1678,7 @@
         }
         return 0;
       }
-      blocker.position=exits[0];if(!spendUnitMovement(enemy,step))return 0;enemy.turnAP-=1;
+      if(!spendUnitMovement(enemy,step))return 0;blocker.position=exits[0];enemy.turnAP-=1;
       b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · 3 AP.");
       return 1;
     };
