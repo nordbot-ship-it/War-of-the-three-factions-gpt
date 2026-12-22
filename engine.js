@@ -1089,6 +1089,19 @@
       b.log.unshift(unit.name+" used a "+key+" potion and restored "+(unit[key]-before)+" "+key+".");return true;
     };
     const allies=livingAllies(),enemies=livingEnemies();
+    const prepareMovementTurn=unit=>{const p=movementProfile(unit);unit.turnBP=p.bp;unit.turnBPMax=p.bp;unit.movementLocked=false;};
+    const spendUnitMovement=(unit,next)=>{
+      if(!unit?.position||!next)return false;
+      const dx=next.x-unit.position.x,dy=next.y-unit.position.y;
+      if(Math.max(Math.abs(dx),Math.abs(dy))!==1)return false;
+      const p=movementProfile(unit),empty=movementTileRule(s,b,unit.position,next,dx,dy);
+      const cost=p.walkBP,staminaCost=empty?p.emptyTileStamina:p.walkStamina;
+      if(Number(unit.turnBP??p.bp)<cost||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
+      unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-cost)*100)/100);
+      unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
+      unit.position={x:next.x,y:next.y};return true;
+    };
+    for(const unit of [...allies,...enemies])prepareMovementTurn(unit);
     for(const ally of allies){if(!CARDINALS[ally.facing]){const nearest=enemies.slice().sort((a,c)=>distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position))[0];if(nearest)ally.facing=cardinalFacing(ally.position||b.playerPosition,nearest.position);}}
     for(const enemy of enemies){if(!CARDINALS[enemy.facing]){const nearest=allies.slice().sort((a,c)=>distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition))[0];enemy.facing=cardinalFacing(enemy.position,nearest?.position||b.playerPosition);}}
 
@@ -1172,10 +1185,10 @@
           const safeGap=hostileReach(target)+1;
           if(d>safeGap){
             const next=stepToward(here,target.position,ally,p=>distance(p,target.position)>=safeGap);
-            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} shadowed ${target.name} without engaging.`);continue;}
+            if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} shadowed ${target.name} without engaging.`);continue;}
           }else if(d<safeGap){
             const retreat=adjacent(here).filter(p=>canOccupy(p,ally)&&distance(p,target.position)>d).sort((a,c)=>distance(c,target.position)-distance(a,target.position))[0];
-            if(retreat){ally.position=retreat;ally.turnAP--;b.log.unshift(`${ally.name} kept its distance from ${target.name}.`);continue;}
+            if(retreat&&spendUnitMovement(ally,retreat)){ally.turnAP--;b.log.unshift(`${ally.name} kept its distance from ${target.name}.`);continue;}
           }
           break;
         }
@@ -1186,7 +1199,7 @@
           ambushReady=here.x===behind.x&&here.y===behind.y;
           if(!ambushReady){
             const next=stepToward(here,behind,ally);
-            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
+            if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
             break;
           }
         }
@@ -1202,16 +1215,16 @@
           const anchor=ally.guardPosition,leash=p=>distance(p,anchor)<=2,enemyThreat=hostileReach(target);
           if(allyFormation==="backline"&&(d<=Math.max(enemyThreat,1)||alliedAt(here.x,here.y,ally)>0)){
             const safer=adjacent(here).filter(p=>canOccupy(p,ally)&&leash(p)&&distance(p,target.position)<=reach&&distance(p,target.position)>enemyThreat).sort((a,c)=>distance(c,target.position)-distance(a,target.position))[0];
-            if(safer){ally.position=safer;ally.turnAP--;b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
+            if(safer&&spendUnitMovement(ally,safer)){ally.turnAP--;b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
           }
           if(d>reach){
             const next=approachSlot(ally,target)||stepToward(here,target.position,ally,leash);
-            if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} advanced toward ${target.name} to join the engagement.`);continue;}
+            if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} advanced toward ${target.name} to join the engagement.`);continue;}
           }
         }
         if(order==="chase"&&d>reach){
           const next=approachSlot(ally,target)||stepToward(here,target.position,ally);
-          if(next){ally.position=next;ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
+          if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
         }
         if(d<=reach&&order!=="spy"&&ambushReady){
           if(ally.turnAP<2)break;
@@ -1405,7 +1418,7 @@
     for(const e of activeParty){
       if(party.resourceWithdrawing&&!e.retreating&&e.status==="active"){
         const goal=party.resourceWithdrawTarget||party.entrance;
-        if(e.position.x!==goal.x||e.position.y!==goal.y){const step=routeStep(e,goal);if(step){e.position=step;e.resourceWithdrawing=true;continue;}}
+        if(e.position.x!==goal.x||e.position.y!==goal.y){const step=routeStep(e,goal);if(step&&spendUnitMovement(e,step)){e.resourceWithdrawing=true;continue;}}
         e.resourceResting=true;
       }
       if(e.retreating||e.id!==party.leaderId){
@@ -1473,7 +1486,7 @@
         if(e.position.x===goal.x&&e.position.y===goal.y)continue;
         regrouped=false;
         const step=routeStep(e,goal);
-        if(step)e.position=step;
+        if(step)spendUnitMovement(e,step);
       }
       if(regrouped){party.mode="explore";party.target=null;party.stuckTurns=0;party.combatFormation=null;b.log.unshift("The human party regrouped into its pre-combat formation and resumed exploration.");}
       else b.log.unshift("The human party is returning to its pre-combat formation.");
@@ -1700,7 +1713,7 @@
           const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
           goal={...last.position};
           const step=routeStep(enemy,goal);
-          if(step){enemy.position=step;enemy.turnAP--;b.log.unshift(enemy.name+" searched the last known position of a target it saw last turn.");continue;}
+          if(step&&spendUnitMovement(enemy,step)){enemy.turnAP--;b.log.unshift(enemy.name+" searched the last known position of a target it saw last turn.");continue;}
           break;
         }
         if(visibleAllies.length){
@@ -1777,7 +1790,7 @@
           for(const p of fallbacks){if(p.x<0||p.y<0||p.x>=width||p.y>=height)continue;const candidate=routeStep(enemy,p);if(candidate){step=candidate;break;}}
         }
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
-        enemy.position=step;enemy.turnAP--;
+        if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;
         const movementLabel=formation==="backstab"?"backstab/flank":formation==="flanker"?"flanking":formation==="backline"?"ranged firing":formation==="midline"?"supporting":"engagement";
         b.log.unshift(enemy.name+" moved to a "+movementLabel+" position around the allied stack · 1 AP.");
       }
