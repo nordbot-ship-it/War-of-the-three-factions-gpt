@@ -1587,7 +1587,7 @@
     s.player.ap=s.player.apMax;
     for(const u of s.units){if(u.status==="active"){u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.03));regenerateStamina(u,.05);}}
     regenerateStamina(s.player,.05);
-    regenerateStamina(s.player,.05);
+    for(const v of s.vassals||[])regenerateStamina(v,.05);
     addEvent(s,"turn",`Day ${s.meta.day}, turn ${((s.meta.turn-1)%3)+1} begins. AP restored to ${s.player.ap}.`);
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap};
   }
