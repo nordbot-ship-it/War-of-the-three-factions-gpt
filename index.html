@@ -480,8 +480,8 @@ function drawMap(which){
  // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
  if(which==='game'&&state?.turn===3){ctx.fillStyle='rgba(5,9,24,.52)';ctx.fillRect(0,0,MAP_W,MAP_H)}
   if(which==='game'&&state?.world?.tileSets){
-   ctx.save();ctx.fillStyle='#ffd52a';ctx.strokeStyle='rgba(45,35,0,.9)';
-   for(const tile of tiles){if(state.world.tileSets[tile.id]){ctx.beginPath();ctx.arc(tile.cx,tile.cy,2.2/view.scale,0,Math.PI*2);ctx.fill();ctx.lineWidth=.65/view.scale;ctx.stroke()}}
+   ctx.save();
+   for(const tile of tiles){const feature=state.world.tileSets[tile.id];if(feature){const isRoad=feature==='road';ctx.fillStyle=isRoad?'#299cff':'#ffd52a';ctx.strokeStyle=isRoad?'rgba(0,35,90,.95)':'rgba(45,35,0,.9)';ctx.beginPath();ctx.arc(tile.cx,tile.cy,2.2/view.scale,0,Math.PI*2);ctx.fill();ctx.lineWidth=.65/view.scale;ctx.stroke()}}
    ctx.restore();
   }
  const selected=selectedTileId?tileById.get(selectedTileId):null;
