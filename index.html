@@ -55,7 +55,7 @@ const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET
 let mapReady=false,borderPath=null,hitGrid=null;
 const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
-let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,pendingDungeonTurn=false,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
+let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,pendingDungeonTurn=false,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 const TERRAIN_TYPES={
  plains:{id:'plains',name:'Plains',class:'land',description:'Open, mostly level grassland with few natural obstacles.'},
  forest:{id:'forest',name:'Forest',class:'land',description:'Wooded terrain with dense tree cover.'},
@@ -92,12 +92,22 @@ function sendDungeonInit(){
   start:{id:state.startTerritoryId||'world-start',country:start?.region||'Unknown Region',lat:0,lng:0}
  },'*');
 }
-$('dungeonFrame').addEventListener('load',()=> $('dungeonFrame').contentWindow.postMessage({type:'dungeon-parent-ready'},'*'));
+function requestDungeonReady(){
+ const frame=$('dungeonFrame');
+ if(!frame?.contentWindow)return;
+ frame.contentWindow.postMessage({type:'dungeon-parent-ready'},'*');
+}
+$('dungeonFrame').addEventListener('load',()=>{
+ dungeonFrameReady=false;dungeonInitializedForFrame=false;
+ requestDungeonReady();
+});
+if($('dungeonFrame').contentDocument?.readyState==='complete')requestDungeonReady();
 window.addEventListener('message',event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
  const data=event.data;
  if(data.type==='dungeon-ready'){
-  dungeonFrameReady=true;sendDungeonInit();
+  dungeonFrameReady=true;
+  if(!dungeonInitializedForFrame){dungeonInitializedForFrame=true;sendDungeonInit();}
   if(pendingDungeonTurn){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
  }else if(data.type==='dungeon-state'&&state?.started){
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
