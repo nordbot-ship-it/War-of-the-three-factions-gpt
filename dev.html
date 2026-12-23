@@ -108,6 +108,20 @@
 .inspect-status-effect{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;margin:4px 0;background:#222;border-radius:6px;font-size:12px}
 
 .alchemy-view-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}.alchemy-view-buttons button{min-height:48px;font-weight:800;font-size:16px}.alchemy-view-buttons button.active{border-color:#d8bd76;background:#403824;color:#fff}.alchemy-main-buttons{display:flex;flex-wrap:nowrap;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid #383838}.alchemy-main-buttons button{flex:1 1 0;min-width:0}.alchemy-main-buttons button{min-height:58px;font-weight:800;font-size:16px}.alchemy-main-buttons button.active{border-color:#d8bd76;background:#403824;color:#fff}.alchemy-choice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.alchemy-choice-grid label{min-width:0}.alchemy-choice-grid label{display:grid;gap:6px}.alchemy-choice-grid select,.alchemy-choice-grid input{width:100%;min-width:0}.alchemy-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#171d20;border:1px solid #48565a;border-radius:9px;margin:14px 0}.alchemy-total strong{font-size:22px;color:#e6cc85}.alchemy-buy{width:100%;font-weight:800}.alchemy-buy:disabled{opacity:.35;cursor:not-allowed}@media(max-width:700px){.alchemy-main-buttons{gap:6px}.alchemy-main-buttons button{padding:8px 4px;font-size:14px}.alchemy-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Embedded game mode: the parent owns the viewport and global navigation.
+   Only the content area scrolls; the resource strip and section tabs stay fixed. */
+body.embedded-mode{height:100dvh;min-height:0;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#101419}
+body.embedded-mode .top{position:relative;z-index:2;padding:6px clamp(12px,2vw,24px);background:#141a1e;border-bottom:1px solid #35434a}
+body.embedded-mode .topline{display:none}
+body.embedded-mode .resources{gap:8px 16px;margin:0;min-height:26px;align-items:center;color:#d1dadd}
+body.embedded-mode .wrap{width:100%;max-width:none;min-height:0;height:auto;margin:0;overflow-y:auto;overscroll-behavior:contain;padding:10px clamp(12px,2vw,28px) 18px}
+body.embedded-mode .tabs{position:relative;inset:auto;min-height:56px;max-height:66px;overflow-x:auto;overscroll-behavior:contain;padding:7px max(10px,env(safe-area-inset-left)) calc(7px + env(safe-area-inset-bottom));background:#141a1e;border-top:1px solid #35434a}
+body.embedded-mode .tabs button{border-radius:7px;background:#202b31;border-color:#52636b;color:#d8e0df;padding:8px 12px;min-height:38px}
+body.embedded-mode .tabs button.active{background:#52656b;border-color:#e0c77b;color:#fff}
+body.embedded-mode .card{background:#1b2228;border-color:#3d4b52;border-radius:9px}
+body.embedded-mode .stat{background:#222b30}
+body.embedded-mode [data-tab="test"]{display:none}
+@media(max-width:700px){body.embedded-mode .resources{gap:5px 10px;font-size:11px}body.embedded-mode .wrap{padding:8px 9px 14px}body.embedded-mode .tabs{min-height:54px;padding-left:6px;padding-right:6px}body.embedded-mode .tabs button{font-size:11px;padding:8px 9px}}
 </style>
 <link rel="stylesheet" href="condition-panel.css?v=2">
 </head>
@@ -156,7 +170,7 @@ window.addEventListener('message',event=>{
  const data=event.data;
  if(data.type==='dungeon-parent-ready'){window.parent.postMessage({type:'dungeon-ready'},'*');return;}
  if(data.type==='dungeon-init'){
-  embeddedMode=true;embeddedInitialized=true;
+  embeddedMode=true;embeddedInitialized=true;document.body.classList.add('embedded-mode');
   if(data.engineState)state=E.load(data.engineState);
   else{
    const start=data.start||{id:'world-start',country:'Unknown Region',lat:0,lng:0};
