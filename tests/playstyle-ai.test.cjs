@@ -104,3 +104,48 @@ test("raid party engagement is group-wide once any active non-retreating member 
   assert.deepEqual(Array.from(check.engagedMemberIds), ["scout"]);
   assert.deepEqual(Array.from(check.engagedIds), ["scout", "fighter"]);
 });
+
+
+test("raid engagement rescue cannot happen until every tracked enemy is defeated", () => {
+  const s = E.createInitialState({ id: "raid-rescue-gate", country: "Test", lat: 0, lng: 0 });
+  s.units.push({ id: "defender-a", status: "active", hp: 10 }, { id: "defender-b", status: "active", hp: 10 });
+  const b = {
+    combatInstanceId: "combat-current",
+    turn: 4,
+    enemies: [
+      { id: "leader", status: "active", hp: 20, maxHp: 20, playstyle: { party_leadership: { prisoner_rescue: 100 } } },
+      { id: "captive", status: "captured", hp: 0, maxHp: 20, capturedInCombatId: "combat-current", capturedInRaidId: "raid-current", capturedInEngagementId: "engagement-current", captureObservedByParty: true }
+    ]
+  };
+  const party = { raidId: "raid-current", leaderId: "leader", engagementId: "engagement-current", engagementActive: true, engagementEnemyIds: ["defender-a", "defender-b"], capturedMemberIds: ["captive"] };
+  s.prisoners = [{ id: "prisoner-captive", capturedFromId: "captive", capturedInCombatId: "combat-current", capturedInRaidId: "raid-current", capturedInEngagementId: "engagement-current" }];
+  assert.equal(E.raidEngagementEnemiesDefeated(s, b, party), false);
+  assert.equal(E.resolveRaidPartyPrisonerRescue(s, b, party, [b.enemies[0]]).reason, "engagement_not_cleared");
+  assert.equal(b.enemies[1].status, "captured");
+  s.units.find(u => u.id === "defender-a").status = "defeated";
+  s.units.find(u => u.id === "defender-a").hp = 0;
+  s.units.find(u => u.id === "defender-b").status = "defeated";
+  s.units.find(u => u.id === "defender-b").hp = 0;
+  assert.equal(E.raidEngagementEnemiesDefeated(s, b, party), true);
+  const result = E.resolveRaidPartyPrisonerRescue(s, b, party, [b.enemies[0]]);
+  assert.equal(result.resolved, true);
+  assert.deepEqual(Array.from(result.rescuedIds), ["captive"]);
+  assert.equal(b.enemies[1].status, "active");
+  assert.equal(b.enemies[1].hp, 5);
+  assert.equal(s.prisoners.length, 0);
+});
+
+test("a prisoner captured in a previous raid or a different engagement is never eligible", () => {
+  const s = E.createInitialState({ id: "raid-rescue-scope", country: "Test", lat: 0, lng: 0 });
+  s.units.push({ id: "defender", status: "defeated", hp: 0 });
+  const leader = { id: "leader", status: "active", hp: 20, maxHp: 20, playstyle: { party_leadership: { prisoner_rescue: 100 } } };
+  const captive = { id: "old-captive", status: "captured", hp: 0, maxHp: 20, capturedInCombatId: "previous-combat", capturedInRaidId: "previous-raid", capturedInEngagementId: "previous-engagement", captureObservedByParty: true };
+  const b = { combatInstanceId: "current-combat", turn: 5, enemies: [leader, captive] };
+  const party = { raidId: "current-raid", leaderId: "leader", engagementId: "current-engagement", engagementActive: true, engagementEnemyIds: ["defender"], capturedMemberIds: ["old-captive"] };
+  s.prisoners = [{ id: "old-prisoner", capturedFromId: "old-captive", capturedInCombatId: "previous-combat", capturedInRaidId: "previous-raid", capturedInEngagementId: "previous-engagement" }];
+  const result = E.resolveRaidPartyPrisonerRescue(s, b, party, [leader]);
+  assert.equal(result.resolved, true);
+  assert.deepEqual(Array.from(result.rescuedIds), []);
+  assert.equal(captive.status, "captured");
+  assert.equal(s.prisoners.length, 1);
+});
