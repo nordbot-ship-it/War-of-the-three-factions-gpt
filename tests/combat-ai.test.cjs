@@ -71,6 +71,13 @@ test("allied units use one shared BP pool for movement and combat", () => {
   assert.ok(ally.turnBP >= 0 && ally.turnBP <= ally.turnBPMax, "allied BP should remain within its turn budget");
   assert.equal(ally.turnAP, undefined, "allied units should not receive a separate AP combat pool");
   assert.equal(ally.actionPoints, undefined, "legacy allied AP budgets should be removed when loading a save");
+  const target=s.combat.enemies[0];
+  target.position={x:5,y:5};
+  ally.position={x:5,y:6};
+  ally.guardPosition={...ally.position};
+  E.nextBattleTurn(s);
+  assert.ok(ally.turnBP < ally.turnBPMax, "an allied basic attack should spend from the same BP pool used for movement");
+  assert.equal(ally.turnAP, undefined, "allied combat must not recreate a separate AP pool");
 });
 
 test("default invading test party starts at level 20 with two active skills and one passive", () => {
@@ -113,9 +120,9 @@ test("invading party uses unlocked class skills during combat", () => {
   assert.ok(s.units[0].hp < before, "an offensive skill should resolve damage against a visible hostile");
   assert.equal(invader.actionPoints, undefined, "invading humans should not retain an AP combat budget");
   assert.equal(invader.turnAP, undefined, "invading humans should not receive a separate AP turn pool");
-  assert.equal(invader.battlePoints, 3, "ordinary invading humans should receive a three-BP turn budget");
-  assert.ok(Number.isFinite(invader.turnBP) && invader.turnBP >= 0 && invader.turnBP <= invader.battlePoints,
-    "invading skills and attacks should spend from the shared BP pool");
+  assert.equal(invader.battlePoints, undefined, "invading humans should not have a separate fixed combat-action budget");
+  assert.ok(invader.turnBPMax > 0 && Number.isFinite(invader.turnBP) && invader.turnBP >= 0 && invader.turnBP <= invader.turnBPMax,
+    "invading skills, attacks, and movement should spend from the same speed-based BP pool");
   assert.ok(s.combat.log.some(line => line.includes("BP.")), "invading skill and combat logs should report BP costs");
   assert.ok(!s.combat.log.some(line => line.includes(" AP.")), "invading human actions should not report AP costs");
 });
