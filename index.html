@@ -452,6 +452,95 @@ function generateCountries(seed,tileSets){
    }
   }
  }
+ // Add a small, strictly capped second pass for the four major land regions.
+ // The original 10–15 country pass remains unchanged; up to five extra countries
+ // are reserved for splitting the Heartlands, Verdant Isles, Astral Marches,
+ // and Frostcrown rather than expanding elsewhere.
+ const splitTargets=[
+  {kind:'central',minimum:3},
+  {kind:'tropical',minimum:2},
+  {kind:'astral',minimum:2},
+  {kind:'snow',minimum:2}
+ ];
+ let extraCountryCount=0;
+ for(const target of splitTargets){
+  const regionTiles=tiles.filter(t=>t.regionKind===target.kind);
+  if(regionTiles.length<2)continue;
+  const regionIds=new Set(regionTiles.map(t=>t.id));
+  const presentIds=[...new Set(regionTiles.map(t=>owner.get(t.id)).filter(Boolean))];
+  const seeds=[];
+  for(const countryId of presentIds){
+   const country=countries.find(c=>c.id===countryId);
+   const capital=country&&tileById.get(country.capitalId);
+   const candidates=regionTiles.filter(t=>owner.get(t.id)===countryId);
+   if(!candidates.length)continue;
+   let representative=candidates[0],best=Infinity;
+   for(const tile of candidates){
+    const dx=tile.cx-(capital?.cx??tile.cx),dy=tile.cy-(capital?.cy??tile.cy),d=dx*dx+dy*dy;
+    if(d<best){best=d;representative=tile}
+   }
+   seeds.push({id:representative.id,countryId});
+  }
+  while(presentIds.length+extraCountryCountForRegion(seeds,presentIds)<target.minimum&&extraCountryCount<5){
+   let seedTile=null,best=-Infinity;
+   for(const tile of regionTiles){
+    if(seeds.some(seed=>seed.id===tile.id))continue;
+    const nearest=seeds.length?Math.min(...seeds.map(seed=>{const p=tileById.get(seed.id);const dx=tile.cx-p.cx,dy=tile.cy-p.cy;return dx*dx+dy*dy})):Infinity;
+    if(nearest>best){best=nearest;seedTile=tile}
+   }
+   if(!seedTile)break;
+   // Keep the same city-anchored country model. Reuse a non-capital city when
+   // possible; otherwise establish a city at the new split's capital tile.
+   const oldCountryId=owner.get(seedTile.id);
+   const oldCountry=countries.find(c=>c.id===oldCountryId);
+   if(oldCountry&&seedTile.id!==oldCountry.capitalId)oldCountry.cityIds=oldCountry.cityIds.filter(id=>id!==seedTile.id);
+   if(tileSets[seedTile.id]!=='city')tileSets[seedTile.id]='city';
+   const id='country-'+(countries.length+1);
+   countries.push({id,name:'Country '+(countries.length+1),territoryIds:[],cityIds:[seedTile.id],capitalId:seedTile.id});
+   seeds.push({id:seedTile.id,countryId:id});
+   extraCountryCount++;
+  }
+  if(seeds.length<2)continue;
+  // Seed any disconnected piece of this named region with the nearest existing
+  // regional country. This keeps every island/component assigned without allowing
+  // the regional partition to leak across its geographic boundary.
+  const seededIds=new Set(seeds.map(seed=>seed.id)),seen=new Set();
+  for(const start of regionTiles){
+   if(seen.has(start.id))continue;
+   const component=[],queue=[start.id];seen.add(start.id);let hasSeed=false;
+   for(let qi=0;qi<queue.length;qi++){
+    const id=queue[qi],tile=tileById.get(id);component.push(tile);
+    if(seededIds.has(id))hasSeed=true;
+    for(const nextId of tile.neighbors)if(regionIds.has(nextId)&&!seen.has(nextId)){seen.add(nextId);queue.push(nextId)}
+   }
+   if(!hasSeed){
+    let chosen=seeds[0],best=Infinity;
+    for(const seed of seeds){const p=tileById.get(seed.id);for(const tile of component){const dx=tile.cx-p.cx,dy=tile.cy-p.cy,d=dx*dx+dy*dy;if(d<best){best=d;chosen=seed}}}
+    let nearestTile=component[0];best=Infinity;const p=tileById.get(chosen.id);
+    for(const tile of component){const dx=tile.cx-p.cx,dy=tile.cy-p.cy,d=dx*dx+dy*dy;if(d<best){best=d;nearestTile=tile}}
+    seeds.push({id:nearestTile.id,countryId:chosen.countryId});seededIds.add(nearestTile.id);
+   }
+  }
+  const regionalDistance=new Map(),regionalOwner=new Map();heap.length=0;
+  for(const seed of seeds){regionalDistance.set(seed.id,0);regionalOwner.set(seed.id,seed.countryId);push({id:seed.id,cost:0,countryId:seed.countryId})}
+  while(heap.length){
+   const current=pop();
+   if(current.cost!==regionalDistance.get(current.id)||regionalOwner.get(current.id)!==current.countryId)continue;
+   const tile=tileById.get(current.id);
+   for(const nextId of tile.neighbors){
+    if(!regionIds.has(nextId))continue;
+    const next=tileById.get(nextId),terrainCost=preferredBorderTerrain.has(next.terrain)?1:3.4;
+    const variation=.88+hash((seed||1)+93017,Number(next.id.slice(3)))*.24;
+    const cost=current.cost+terrainCost*variation;
+    if(cost<(regionalDistance.get(nextId)??Infinity)){
+     regionalDistance.set(nextId,cost);regionalOwner.set(nextId,current.countryId);
+     push({id:nextId,cost,countryId:current.countryId});
+    }
+   }
+  }
+  for(const tile of regionTiles){const assigned=regionalOwner.get(tile.id);if(assigned)owner.set(tile.id,assigned)}
+ }
+ function extraCountryCountForRegion(seeds,baseIds){return seeds.length-baseIds.length}
  if(owner.size!==tiles.length)throw new Error('Country generation left territories unassigned ('+owner.size+'/'+tiles.length+').');
  const territoryCountry={};
  for(const tile of tiles){const id=owner.get(tile.id);territoryCountry[tile.id]=id;countries.find(c=>c.id===id)?.territoryIds.push(tile.id)}
