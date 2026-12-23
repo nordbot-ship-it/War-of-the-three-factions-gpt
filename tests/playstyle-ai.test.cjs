@@ -105,6 +105,36 @@ test("leader goal and doctrine persist into raid combat and adapt the objective 
   assert.ok(farm.retreatMultiplier < clear.retreatMultiplier, "EXP farming should be less eager to abandon a viable raid");
 });
 
+test("leader goals never override the selected raid objective's tactical profile", () => {
+  const loot = E.raidObjectiveProfile("looting", { goal: "exp_farm", aggressiveness: 50, caution: 50, recklessness: 50, objectivePriority: 50 });
+  const baseline = E.raidObjectiveProfile("looting", { goal: "looting", aggressiveness: 50, caution: 50, recklessness: 50, objectivePriority: 50 });
+  assert.equal(loot.objective, "looting");
+  assert.equal(loot.loot, baseline.loot, "leader goal must not replace looting rewards or priorities");
+  assert.equal(loot.combat, baseline.combat, "leader goal must not replace looting combat rules");
+  assert.equal(loot.trapChance, baseline.trapChance, "leader goal must not replace objective trap rules");
+});
+
+test("raid goal persists after leader death while successor leadership profile takes over", () => {
+  const s = E.createInitialState({ id: "raid-leader-succession", country: "Test", lat: 0, lng: 0 });
+  E.startCombat(s, "Leader succession test", { objective: "looting", leaderGoal: "loot", partySize: 4 });
+  const party = s.combat.partyState;
+  const first = s.combat.enemies.find(e => e.id === party.leaderId);
+  const successor = s.combat.enemies.find(e => e.id !== first.id && e.status === "active");
+  first.playstyle = { party_leadership: { caution: 10, aggressiveness: 80, tactical_intelligence: 50, recklessness: 70 } };
+  successor.playstyle = { party_leadership: { caution: 95, aggressiveness: 20, tactical_intelligence: 80, recklessness: 10 } };
+  party.leaderGoal = "loot";
+  first.status = "downed";
+  first.hp = 0;
+  first.downedAtTurn = s.combat.turn - 3;
+  E.nextBattleTurn(s);
+  assert.equal(party.leaderId, successor.id, "the next active member should inherit leadership");
+  assert.equal(party.leaderGoal, "loot", "the original raid goal must remain unchanged");
+  E.nextBattleTurn(s);
+  assert.equal(party.leaderGoal, "loot", "the raid goal must survive doctrine recalculation");
+  assert.equal(party.leaderDoctrine.caution, 95, "the successor's own leadership profile should replace the previous leader's");
+  assert.equal(party.objective, "looting", "the original raid objective must remain unchanged");
+});
+
 test("raid party engagement is group-wide once any active non-retreating member can engage", () => {
   const members = [
     { id: "scout", status: "active" },
