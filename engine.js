@@ -581,9 +581,12 @@
       const raw=profile?.[group]||{};
       out[group]=Object.fromEntries(keys.map(key=>[key,clamp(Number.isFinite(Number(raw[key]))?Number(raw[key]):50,0,100)]));
     }
-    for(const key of PLAYSTYLE_TACTICAL_KEYS)out[key]=clamp(Number.isFinite(Number(profile?.[key]))?Number(profile[key]):50,0,100);
+    for(const key of PLAYSTYLE_TACTICAL_KEYS){
+      const value=profile?.[key]??profile?.tactical?.[key]??profile?.leadership?.[key]??50;
+      out[key]=clamp(Number.isFinite(Number(value))?Number(value):50,0,100);
+    }
     out.skill_preferences=profile?.skill_preferences&&typeof profile.skill_preferences==="object"?clone(profile.skill_preferences):{};
-    out.party_leadership=normalizeLeadershipProfile(profile?.party_leadership||profile?.leadership||{});
+    out.party_leadership=normalizeLeadershipProfile({...out.leadership,...(profile?.party_leadership||profile?.leadership||{})});
     return out;
   }
   function normalizeLeadershipProfile(profile={}) {
@@ -644,17 +647,21 @@
     for(const member of members||[]){
       if(!member||member.status!=="active")continue;
       const profile=unitPlaystyle(member),preferred=Object.entries(profile.formation).sort((a,b)=>b[1]-a[1])[0]?.[0]||formationKind(member);
-      if(member.id===leader.id){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;followed.push(member.id);continue;}
-      const followChance=raidOrderFollowChance(s,member,leader,{behavior:doctrine.formation,preferenceValue:doctrine.formationScore??50});
-      if(Math.random()<followChance){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;member.raidOrderFollowChance=followChance;followed.push(member.id);}
-      else{member.formation=preferred;member.commandedFormation=null;member.raidOrderFollowChance=followChance;ignored.push(member.id);}
-      member.stealthPreference=profile.stealth_preference;
-      member.ambushPreference=profile.ambush_preference;
-      member.enemyFormationDisruption=profile.enemy_formation_disruption;
-      member.prisonerProtectionNoCapture=profile.prisoner_protection_no_capture;
-      member.prisonerRescue=profile.prisoner_rescue;
-      member.objectivePriority=profile.objective_priority;
-      member.reinforcementPreference=profile.reinforcement_preference;
+      if(member.id===leader.id){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;followed.push(member.id);}
+      else{
+        const followChance=raidOrderFollowChance(s,member,leader,{behavior:doctrine.formation});
+        if(Math.random()<followChance){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;member.raidOrderFollowChance=followChance;followed.push(member.id);}
+        else{member.formation=preferred;member.commandedFormation=null;member.raidOrderFollowChance=followChance;ignored.push(member.id);}
+      }
+      member.raidTactics={
+        stealthPreference:profile.stealth_preference,ambushPreference:profile.ambush_preference,
+        enemyFormationDisruption:profile.enemy_formation_disruption,
+        prisonerProtectionNoCapture:profile.prisoner_protection_no_capture,
+        prisonerRescue:profile.prisoner_rescue,objectivePriority:profile.objective_priority,
+        reinforcementPreference:profile.reinforcement_preference,
+        followLeader:profile.teamwork.follow_leader,stayWithStack:profile.teamwork.stay_with_stack,
+        splitFromStack:profile.movement.split_from_stack,flank:profile.movement.flank,backstab:profile.movement.backstab
+      };
     }
     party.formationOrderSignature=signature;
     party.formationOrderResult={issued:true,formation:doctrine.formation,followed,ignored};
@@ -701,8 +708,8 @@
       const personal=style[key],commanded=Number(order.preferenceValue??order.value??50);
       conflict=Math.max(0,personal-commanded)/100;
     }else if(key&&Object.prototype.hasOwnProperty.call(style.formation,key)){
-      const personal=style.formation[key],commanded=Number(order.preferenceValue??order.value??50);
-      conflict=Math.max(0,personal-commanded)/100;
+      const personal=style.formation[key],bestPersonal=Math.max(...Object.values(style.formation));
+      conflict=Math.max(0,bestPersonal-personal)/100;
     }
     return clamp(base-conflict*(.35+(100-trust)/180),.02,.99);
   }
@@ -715,6 +722,7 @@
 
   function formationKind(unit) {
     const b=unit?.behaviors||[];
+    if(["frontline","midline","backline","flanker","backstab"].includes(unit?.commandedFormation))return unit.commandedFormation;
     if(unit?.playstyle&&typeof unit.playstyle==="object"){
       const fp=normalizePlaystyle(unit.playstyle).formation;
       const preferred=Object.entries(fp).sort((a,z)=>z[1]-a[1])[0];
@@ -2864,6 +2872,7 @@
       const candidates=unvisited.length?unvisited:walkableTiles;
       const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);
       if(objective==="dungeon_snipe")return {...core.position};
+      if(objective==="rescue_captive"&&party.rescueTargetPosition)return {...party.rescueTargetPosition};
       if(objective==="questing"&&party.quest){
         const q=party.quest,type=q.targetType||q.target||"room";
         if(type==="core")return {...core.position};
@@ -2890,7 +2899,9 @@
         if(objective==="grinding"){const mobHere=mobs.some(u=>u.position.x===p.x&&u.position.y===p.y);value+=chest?-115:mobHere?-100:["monster_den","guard_room"].includes(template)?-80:0;}
         if(objective==="vengeance")value+=["monster_den","guard_room"].includes(template)?-120:0;
         if(objective==="exploration")value+=chest?-12:0;
-        if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200:0;
+        if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200*(objectiveProfile.goalCommitment||1):0;
+        if(objective==="dungeon_clear"&&template==="throne_room")value-=120*(objectiveProfile.goalCommitment||1);
+        if(objective==="rescue_captive"&&party.rescueTargetPosition)value+=distance(p,party.rescueTargetPosition)*Math.max(0,50-(doctrine.prisonerRescue??50))*.4;
         const trap=template==="trap_room",trapPenalty=(party.objectiveProfile||raidObjectiveProfile(objective,party.leaderDoctrine)).trapChance*80;
         if(trap)value+=trapPenalty;
         if(leader?.personality==="greedy"&&objective==="dungeon_clear")value+=chest?-100:0;
@@ -2901,7 +2912,6 @@
         if(chest)value-=(objectiveProfile.loot||0)*Math.max(0,Number(doctrine.objectivePriority??50)-35)*.35;
         if(trap)value+=(Number(doctrine.tacticalIntelligence??50)-50)*.35+(Number(doctrine.caution??50)-50)*.2;
         if(["monster_den","guard_room"].includes(template))value-=(objectiveProfile.combat||1)*Math.max(0,Number(doctrine.aggressiveness??50)-40)*.25;
-        if(objective==="rescue_captive"&&party.rescueTargetPosition)value+=distance(p,party.rescueTargetPosition)*Math.max(0,50-(doctrine.prisonerRescue??50))*.4;
         return value;
       };
       candidates.sort((a,z)=>score(a)-score(z));
