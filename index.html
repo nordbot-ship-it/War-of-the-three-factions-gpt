@@ -623,10 +623,19 @@ function drawMap(which){
   
    // Default View marks every territory owned by the player in red.
    if(mode==='default'&&owner==='you'){ctx.fillStyle='rgba(229,57,53,.58)';ctx.fill(t.path,'evenodd')}
-   if(mode==='factions'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':owner==='order'?'rgba(255,255,255,.88)':'rgba(205,210,215,.48)';ctx.fill(t.path,'evenodd')}
+
  }
  const showArt=which==='game'&&!!state?.world?.tileSets;
  if(showArt)drawTileArt(ctx,view);
+ // Apply faction colors AFTER settlement artwork so city and port tiles are tinted too.
+ // Strong, deliberately separated values keep ORDER white distinct from neutral gray.
+ if(mode==='factions'){
+  for(const t of tiles){
+   const owner=ownerFor(t);
+   ctx.fillStyle=owner==='you'?'rgba(205,35,45,.88)':owner==='chaos'?'rgba(58,25,78,.88)':owner==='order'?'rgba(250,252,255,.96)':'rgba(83,99,111,.86)';
+   ctx.fill(t.path,'evenodd');
+  }
+ }
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
  if(mark&&which==='setup'&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
