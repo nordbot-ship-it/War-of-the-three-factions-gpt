@@ -346,33 +346,41 @@ function invaderPartyPanel(b){
 function combatDialoguePanel(b){
  const lines=Array.isArray(b.dialogue)?b.dialogue:[];
  const chat=lines.map(line=>'<div class="combat-chat-line '+esc(line.kind||'npc')+'"><div class="chat-speaker">'+esc(line.speaker||'Unknown')+(line.mode?' · '+esc(line.mode):'')+'</div><div class="chat-body">'+esc(line.text||'')+'</div>'+(line.status?'<div class="combat-chat-pending">'+esc(line.status)+'</div>':'')+'</div>').join('');
- return '<section class="card combat-dialogue"><div class="row between"><h3>Battle Dialogue</h3><span class="pill">'+lines.length+' messages</span></div><div class="combat-chat-history" id="combatChatHistory" aria-live="polite">'+(chat||'<div class="empty">No dialogue yet. Allies and invading parties may speak here.</div>')+'</div><form class="combat-chat-form" id="combatChatForm"><label class="label" for="combatChatInput">Speak as the Demon Lord</label><textarea id="combatChatInput" maxlength="1200" placeholder="Say something to the people around you…"></textarea><div class="combat-chat-help">Normal speech: 1 tile · SHOUT: 2 tiles · QUIET: allies on your tile only</div><button class="primary" id="combatChatSend" type="submit">Speak</button><div class="combat-chat-status" id="combatChatStatus" role="status"></div></form></section>';
+ return '<section class="card combat-dialogue"><div class="row between"><h3>Battle Dialogue</h3><span class="pill">'+lines.length+' messages</span></div><div class="combat-chat-history" id="combatChatHistory" aria-live="polite">'+(chat||'<div class="empty">No dialogue yet. Allies and invading parties may speak here.</div>')+'</div><form class="combat-chat-form" id="combatChatForm"><label class="label" for="combatChatInput">Speak as the Demon Lord</label><textarea id="combatChatInput" maxlength="1200" placeholder="Say something to the people around you…"></textarea><div class="combat-chat-help">WHISPER: same tile · Normal speech: 1 tile · SHOUT: 2 tiles</div><button class="primary" id="combatChatSend" type="submit">Speak</button><div class="combat-chat-status" id="combatChatStatus" role="status"></div></form></section>';
 }
 let combatDialogueLibrary=null;
 fetch('combat_dialogue.json?v=ambient-dialogue-1').then(r=>{if(!r.ok)throw new Error('Dialogue library unavailable');return r.json()}).then(data=>{combatDialogueLibrary=data}).catch(error=>console.warn('Ambient dialogue library could not be loaded:',error));
+function combatTileDistance(a,c){return Math.max(Math.abs((a?.x??0)-(c?.x??0)),Math.abs((a?.y??0)-(c?.y??0)));}
+function speechHearRange(mode){return mode==='shout'?2:mode==='whisper'?0:1;}
+function adventurerPartySpeechMode(b,member){
+ const party=(b.enemies||[]).filter(e=>['active','downed','captured'].includes(e.status)&&e.position);
+ if(party.length<2||!member?.position)return 'talk';
+ const nearest=party.filter(e=>e.id!==member.id).reduce((best,e)=>Math.min(best,combatTileDistance(member.position,e.position)),Infinity);
+ return nearest>1?'shout':'talk';
+}
 function ambientDialogueLine(b){
  if(!b?.active||!b.playerPosition||!combatDialogueLibrary)return;
  const recent=new Set((b.dialogue||[]).slice(-10).map(x=>x.text));
- const distance=(a,c)=>Math.max(Math.abs((a?.x??0)-(c?.x??0)),Math.abs((a?.y??0)-(c?.y??0)));
- const near=(u,checkFloor=true)=>u?.position&&(!checkFloor||u.floorId===b.floorId)&&distance(u.position,b.playerPosition)<=1;
- const vassalIds=new Set((state.vassals||[]).map(v=>v.id));
+ const audible=(u,mode='talk',checkFloor=true)=>u?.position&&(!checkFloor||u.floorId===b.floorId)&&combatTileDistance(u.position,b.playerPosition)<=speechHearRange(mode);
  const actors=[];
  for(const u of state.units||[]){
-  if(u.status!=='active'||!near(u))continue;
+  if(u.status!=='active'||!audible(u,'talk'))continue;
   const key=String(u.unitKey||'').toLowerCase();
   const animal=combatDialogueLibrary.animals?.[key];
   const pool=animal||combatDialogueLibrary.gibberish||[];
-  actors.push({unit:u,speaker:u.name||u.unitKey||'Creature',pool,kind:animal?'animal':'ally',animal:!!animal});
+  actors.push({unit:u,speaker:u.name||u.unitKey||'Creature',pool,kind:animal?'animal':'ally',mode:'talk'});
  }
  for(const v of state.vassals||[]){
-  if(!['active','downed'].includes(v.status)||!near(v))continue;
-  actors.push({unit:v,speaker:v.name||'Vassal',pool:combatDialogueLibrary.vassal||combatDialogueLibrary.human||[],kind:'ally'});
+  if(!['active','downed'].includes(v.status)||!audible(v,'talk'))continue;
+  actors.push({unit:v,speaker:v.name||'Vassal',pool:combatDialogueLibrary.vassal||combatDialogueLibrary.human||[],kind:'ally',mode:'talk'});
  }
  for(const e of b.enemies||[]){
-  if(!['active','downed','captured'].includes(e.status)||!near(e,false))continue;
+  if(!['active','downed','captured'].includes(e.status))continue;
+  const mode=adventurerPartySpeechMode(b,e);
+  if(!audible(e,mode,false))continue;
   const key=String(e.unitKey||e.species||e.race||'').toLowerCase().replace(/[ -]/g,'_');
   const animal=combatDialogueLibrary.animals?.[key];
-  actors.push({unit:e,speaker:e.name||'Invader',pool:animal||combatDialogueLibrary.human||[],kind:animal?'animal':'enemy'});
+  actors.push({unit:e,speaker:e.name||'Invader',pool:animal||combatDialogueLibrary.human||[],kind:animal?'animal':'enemy',mode});
  }
  if(actors.length<1||Math.random()>.72)return;
  const count=actors.length>3&&Math.random()<.35?2:1;
@@ -383,14 +391,15 @@ function ambientDialogueLine(b){
   if(!pool?.length)continue;
   const line=pool[Math.floor(Math.random()*pool.length)];
   b.dialogue=b.dialogue||[];
-  b.dialogue.push({id:'ambient-'+Date.now()+'-'+n+'-'+Math.random().toString(36).slice(2,7),speaker:actor.speaker,kind:actor.kind,text:line,status:'Nearby conversation'});
+  const modeLabel=actor.mode==='shout'?'Shouting':actor.mode==='whisper'?'Whispering':'Talking';
+  b.dialogue.push({id:'ambient-'+Date.now()+'-'+n+'-'+Math.random().toString(36).slice(2,7),speaker:actor.speaker,kind:actor.kind,text:line,mode:actor.mode,status:modeLabel});
   recent.add(line);
  }
  if(b.dialogue.length>100)b.dialogue=b.dialogue.slice(-100);
 }
 function battleDialogueContext(b,text,mode){
- const distance=(a,c)=>Math.max(Math.abs((a?.x||0)-(c?.x||0)),Math.abs((a?.y||0)-(c?.y||0)));
- const hearRange=mode==='shout'?2:mode==='quiet'?0:1;
+ const distance=(a,c)=>combatTileDistance(a,c);
+ const hearRange=speechHearRange(mode);
  const allies=state.units.filter(u=>u.status==='active'&&u.floorId===b.floorId&&u.position).map(u=>({id:u.id,name:u.name||u.unitKey,role:u.role||'monster',count:u.count||1,position:u.position,distance:distance(u.position,b.playerPosition),canHear:mode==='quiet'?distance(u.position,b.playerPosition)===0:distance(u.position,b.playerPosition)<=hearRange,rank:u.rank,stats:u.stats,statRanks:u.statRanks,hp:u.hp,maxHp:u.maxHp,stamina:u.stamina,maxStamina:u.maxStamina,mana:u.mana,maxMana:u.maxMana,statusEffects:u.statusEffects,wounds:u.wounds,equipment:u.equipment,orders:u.orders}));
  const enemies=b.enemies.filter(e=>['active','downed','captured'].includes(e.status)).map(e=>({id:e.id,name:e.name,role:e.role,rank:e.rank,personality:e.personality,behaviors:e.behaviors,position:e.position,distance:distance(e.position,b.playerPosition),canHear:mode!=='quiet'&&distance(e.position,b.playerPosition)<=hearRange,status:e.status,hp:e.hp,maxHp:e.maxHp,stamina:e.stamina,maxStamina:e.maxStamina,mana:e.mana,maxMana:e.maxMana,stats:e.stats,statRanks:e.statRanks,statusEffects:e.statusEffects,wounds:e.wounds,equipment:e.equipment}));
  const p=state.player;
@@ -412,7 +421,7 @@ async function initializeBattleAgent(){
 async function sendBattleDialogue(event){
  event.preventDefault();const b=state?.combat;if(!b?.active)return;
  const field=$('combatChatInput'),button=$('combatChatSend'),status=$('combatChatStatus');let text=String(field?.value||'').trim();if(!text)return;
- let mode='talk';const match=text.match(/^\s*(SHOUT|QUIET)\s*[:,]?\s*/i);if(match){mode=match[1].toLowerCase();text=text.slice(match[0].length).trim();}if(!text)return;
+ let mode='talk';const match=text.match(/^\s*(SHOUT|WHISPER|QUIET)\s*[:,]?\s*/i);if(match){mode=match[1].toLowerCase()==='quiet'?'whisper':match[1].toLowerCase();text=text.slice(match[0].length).trim();}if(!text)return;
  b.dialogue=Array.isArray(b.dialogue)?b.dialogue:[];const entry={id:'dialogue-'+Date.now(),speaker:'Demon Lord',kind:'player',text,mode,status:'Sent to Dungeon Master agent for interpretation.'};b.dialogue.push(entry);if(b.dialogue.length>100)b.dialogue=b.dialogue.slice(-100);
  field.value='';button.disabled=true;status.textContent='Sending to the Dungeon Master…';render();
  try{
