@@ -163,6 +163,14 @@
     for(const item of weights){cursor+=item.weight;if(roll<cursor)return item.skill;}
     return weights[weights.length-1].skill;
   }
+  function chooseCharacterTacticalSkill(unit,catalogue,situation={},seed=1){
+    const progression=unit?.classProgression;if(!progression||!catalogue)return null;
+    const roster=catalogue.classes?.[progression.currentClassId];if(!roster)return null;
+    const ids=[...(progression.unlockedSkills||[]),...(progression.unlockedUltimates||[])];
+    const pool=[...new Set(ids)].map(id=>findSkill(catalogue,id)).filter(skill=>skill&&skill.kind!=="passive");
+    const preferences={...(roster.skillPreferences||{}),...(unit.playstyle?.skill_preferences||{})};
+    return chooseTacticalSkill(pool,preferences,situation,seed);
+  }
   function ensureCharacter(unit,initialClass) {
     unit.classProgression=unit.classProgression&&typeof unit.classProgression==="object"?unit.classProgression:{};
     const p=unit.classProgression;
@@ -212,5 +220,5 @@
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function scaledValue(base,staffRating=100){return Math.max(0,Number(base)||0)*Math.max(0,Number(staffRating)||0)/100;}
   function resolveValues(skill,weaponRating=100){const staff=skill.actionType==="spell"||skill.actionType==="support";return {damage:skill.damageMultiplier?null:scaledValue(skill.baseDamage,staff?weaponRating:100),weaponDamageMultiplier:skill.damageMultiplier||null,healing:scaledValue(skill.baseHealing,staff?weaponRating:100),shield:scaledValue(skill.baseShield,staff?weaponRating:100),staffMultiplier:staff?Math.max(0,Number(weaponRating)||0)/100:1};}
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseCharacterTacticalSkill,hashSeed});
 })();
