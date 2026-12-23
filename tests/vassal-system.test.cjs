@@ -313,7 +313,9 @@ test("Dwarf Drinking Bout can start without all Beer and checks only scheduled p
  const started=E.startVassalRecruitment(s,"dwarf-target");assert.equal(started.completed,false);assert.equal(s.vassalCeremony.beerPerPayment,30);
  E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony.turnsElapsed,2);
  s.inventory.items.push({id:"beer1",key:"beer",count:30});E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony.paymentsMade,1);
- s.inventory.items.push({id:"beer2",key:"beer",count:30});E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony,null);
+ E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony.paymentsMade,1);
+ s.inventory.items.push({id:"beer2",key:"beer",count:30});E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony.paymentsMade,2);
+ s.inventory.items.push({id:"beer3",key:"beer",count:30});E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);const completed=E.processVassalCeremonyTurn(s);assert.equal(completed.completed,true);assert.equal(s.vassalCeremony,undefined);
  assert.equal(s.vassals.length,1);
 });
 
