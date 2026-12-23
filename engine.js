@@ -1159,7 +1159,7 @@
     const key=String(v?.race||"human").toLowerCase().trim().replace(/[ -]/g,"_"),base=VASSAL_RACE_BASELINES[key]||VASSAL_RACE_BASELINES.human;
     const level=Math.max(1,Math.floor(Number(v?.level)||1)),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
     const levelScale=1+(level-1)*.06,rankScale=VASSAL_RANK_MULTIPLIER[rank]||1;
-    return {hp:Math.max(1,Math.round(base.hp*levelScale*rankScale)),damage:Math.max(1,Math.round(base.damage*levelScale*rankScale)),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
+    return {hp:Math.max(1,Math.round(base.hp*levelScale*rankScale*(1+(Number(v?.defenseBonus)||0)))),damage:Math.max(1,Math.round(base.damage*levelScale*rankScale*(1+(Number(v?.damageBonus)||0)))),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
   }
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
@@ -1256,7 +1256,7 @@
     const race=String(s.player.race||"").toLowerCase().replace(/[ _-]/g,""),target=vassalCeremonyCandidate(s,targetId);
     if(!target.name)throw new Error("The target character details are incomplete.");
     target.race=target.race||"Human";
-    const complete=(method,overrides={})=>{const v=createVassal(s,{...target,...overrides,method});addEvent(s,"vassal",v.name+" completed the "+method.replace(/_/g," ")+" ceremony and became your vassal.");return {completed:true,vassal:v};};
+    const complete=(method,overrides={})=>{const wasFriendlyUnit=(s.units||[]).some(u=>u.id===target.id);const v=createVassal(s,{...target,...overrides,method});if(wasFriendlyUnit)s.units=s.units.filter(u=>u.id!==target.id);addEvent(s,"vassal",v.name+" completed the "+method.replace(/_/g," ")+" ceremony and became your vassal.");return {completed:true,vassal:v};};
     const maxAp=Math.max(0,Number(s.player.apMax)||0);
     const spendMaxAp=()=>{if(maxAp<=0)throw new Error("Your current maximum AP pool is unavailable.");spendAP(s,maxAp);};
     if(race==="oni"){
