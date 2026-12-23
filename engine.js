@@ -1056,7 +1056,7 @@
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
     const throne=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9},p=position||v.deployment?.position||throne;
-    return {id:"vassal-unit-"+v.id,vassalId:v.id,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,actionPoints:actionPointsForSize(stats.size),hp:Number(v.hp)||stats.hp,maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,range:stats.range,elementalAffinity:RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",orders:v.orders||"guard",status:v.status==="dead"?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],vassal:true};
+    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,actionPoints:actionPointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],vassal:true};
   }
   function syncVassalUnit(s,v){
     const unit=s.units.find(u=>u.vassalId===v.id);if(!unit)return null;
@@ -1073,7 +1073,7 @@
     else throw new Error("Choose a monster stack or a specific dungeon tile.");
     const f=floor(s,floorId);if(position.x<0||position.y<0||position.x>=f.width||position.y>=f.height)throw new Error("Deployment tile is outside the floor.");
     const room=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.x===position.x&&r.y===position.y);if(room&&(room.blocking||room.template==="wall"))throw new Error("Vassals cannot deploy inside a wall.");
-    let unit=s.units.find(u=>u.vassalId===v.id);if(unit){unit.floorId=floorId;unit.position={...position};unit.guardPosition={...position};}
+    let unit=s.units.find(u=>u.vassalId===v.id);if(unit){unit.floorId=floorId;unit.position={...position};unit.guardPosition={...position};unit.stackUnitId=options.unitId||null;unit.status=v.status==="loyal"?"active":"defeated";if(unit.hp<=0&&v.status==="loyal")unit.hp=unit.maxHp;}
     else s.units.push(vassalUnitFor(s,v,position));
     v.deployment={mode,floorId,position:{...position},unitId:options.unitId||null};
     addEvent(s,"vassal",v.name+" deployed "+(mode==="stack"?"with a monster stack":"to dungeon tile ("+(position.x+1)+", "+(position.y+1)+")")+".");return clone(v);
@@ -1974,7 +1974,9 @@
       }
       unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-cost)*100)/100);
       unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
-      unit.position={x:next.x,y:next.y};return true;
+      unit.position={x:next.x,y:next.y};
+      for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={x:next.x,y:next.y};follower.floorId=unit.floorId;}
+      return true;
     };
     for(const unit of [...allies,...enemies])prepareMovementTurn(unit);
     // A defender rogue detaches one member from a larger stack to scout and backstab.
