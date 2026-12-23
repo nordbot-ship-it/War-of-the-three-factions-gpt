@@ -165,21 +165,11 @@ function generateWorldTileSets(seed){
     if(seen.has(next))continue;
     if(next!==targetId&&['city','castle'].includes(assigned[next]))continue;
     if(next===targetId&&!['city','castle'].includes(assigned[next]))continue;
-    if(next===targetId){
-     let blocked=false;
-     for(const adj of tileById.get(next)?.neighbors||[]){
-      if(assigned[adj]==='road'&&routeNeighborCount(adj)>=2){blocked=true;break}
-      if(pathRoads.has(adj)){
-       const priorDegree=(tileById.get(adj)?.neighbors||[]).reduce((n,x)=>n+(routeTypes.has(assigned[x])||pathRoads.has(x)?1:0),0);
-       if(priorDegree>=2){blocked=true;break}
-      }
-     }
-     if(blocked)continue;
-    }
     const adjacent=tileById.get(next)?.neighbors||[];
     if(next!==targetId){
      const degree=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||pathRoads.has(adj)?1:0),0);
-     if(degree>1)continue;
+     if(degree>2)continue;
+     if(degree>=2&&!adjacent.includes(targetId))continue;
      let blocked=false;
      for(const adj of adjacent){
       if(assigned[adj]==='road'&&routeNeighborCount(adj)>=2){blocked=true;break}
