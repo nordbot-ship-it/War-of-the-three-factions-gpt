@@ -18,13 +18,14 @@ function makeState() {
   return { s, subject, vassal };
 }
 
-test("vassal capacity unlocks at level 3 and increases by five every five levels", () => {
+test("vassal capacity unlocks at level 3 and increases by five every two levels", () => {
   assert.equal(E.vassalCapacityForLevel(2), 0);
   assert.equal(E.vassalCapacityForLevel(3), 5);
-  assert.equal(E.vassalCapacityForLevel(7), 5);
-  assert.equal(E.vassalCapacityForLevel(8), 10);
-  assert.equal(E.vassalCapacityForLevel(12), 10);
-  assert.equal(E.vassalCapacityForLevel(13), 15);
+  assert.equal(E.vassalCapacityForLevel(4), 10);
+  assert.equal(E.vassalCapacityForLevel(5), 10);
+  assert.equal(E.vassalCapacityForLevel(6), 15);
+  assert.equal(E.vassalCapacityForLevel(8), 20);
+  assert.equal(E.vassalCapacityForLevel(10), 25);
 });
 
 test("territory travel is restricted until level 10, with vassals and accompanied subjects exempt", () => {
