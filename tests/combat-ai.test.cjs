@@ -15,7 +15,7 @@ function makeScenario() {
     id: "test-slime", unitKey: "slime", name: "Test Slime", status: "active",
     floorId: "floor-1", position: { x: 4, y: 0 }, count: 1,
     hp: 1000000, maxHp: 1000000, size: 0.3, totalSize: 0.3,
-    maxStack: 16, poise: 3, damage: 0, role: "support", actionPoints: 8,
+    maxStack: 16, poise: 3, damage: 0, role: "support",
     orders: "guard", facing: "N"
   });
   E.startCombat(s, "Support regroup regression test");
@@ -56,12 +56,17 @@ test("trace generated healer/support movement across combat turns", () => {
 });
 
 test("allied units use one shared BP pool for movement and combat", () => {
-  const s = makeScenario();
+  const legacy = makeScenario();
+  const legacyAlly = legacy.units.find(unit => unit.id === "test-slime");
+  legacyAlly.actionPoints = 8;
+  legacyAlly.turnAP = 3;
+  const s = E.load(E.save(legacy));
   E.nextBattleTurn(s);
   const ally = s.units.find(unit => unit.id === "test-slime");
   assert.ok(ally.turnBPMax > 0, "allied units should receive a BP budget at the start of their turn");
   assert.ok(ally.turnBP >= 0 && ally.turnBP <= ally.turnBPMax, "allied BP should remain within its turn budget");
   assert.equal(ally.turnAP, undefined, "allied units should not receive a separate AP combat pool");
+  assert.equal(ally.actionPoints, undefined, "legacy allied AP budgets should be removed when loading a save");
 });
 
 test("invading party is organized into four-member stacks before combat appears", () => {
