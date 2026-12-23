@@ -29,8 +29,11 @@ assert.ok(!mage.active.some(skill=>skill.name.startsWith("Worldbreaker ")),
   "active skill names should not repeat their class name");
 assert.ok(!mage.passive.some(skill=>skill.name.startsWith("Worldbreaker ")),
   "passive names should not repeat their class name");
-assert.ok(mage.active.some(skill=>skill.name==="Fortress Stance"||skill.name==="Vigor"),
-  "skill names should be displayed without class prefixes");
+assert.ok(cat.classes.warrior.active.some(skill=>skill.name==="Slash"),
+  "active skill names should be displayed without class prefixes");
+assert.ok(cat.classes.warrior.passive.some(skill=>skill.name==="Vigor"),
+  "passive skill names should be displayed without class prefixes");
+assert.ok(cat.classes.worldbreaker.active.every(skill=>!skill.name.startsWith("Worldbreaker ")));
 assert.ok(cat.classes.ranger.skillPreferences.ranged>90);
 const healerSkill=cat.classes.healer.active.find(skill=>skill.tags.includes("healing"));
 const rangedSkill=cat.classes.ranger.active.find(skill=>skill.actionType==="ranged");
