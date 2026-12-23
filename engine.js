@@ -619,6 +619,9 @@
         const skillCatalogue=getSkillCatalogue(),label=String(entry.class_name||entry.className||unit.className||"");
         const roster=Object.values(skillCatalogue.classes).find(r=>r.className.toLowerCase()===label.toLowerCase());
         if(roster){
+          const currentProfile=unit.playstyle&&typeof unit.playstyle==="object"?unit.playstyle:normalizePlaystyle(entry.playstyle||{});
+          currentProfile.skill_preferences={...roster.skillPreferences,...(currentProfile.skill_preferences||{})};
+          unit.playstyle=currentProfile;
           if(!unit.classProgression)window.GameSkillSystem.ensureCharacter(unit,{id:roster.classId,name:roster.className,rank:roster.rank});
           window.GameSkillSystem.advance(unit,unit.level||entry.level||1,skillCatalogue);
           rebuildSkillPassiveBonuses(unit);
@@ -3453,7 +3456,7 @@
           if(wounded&&enemy.role==="healer"&&healActionPreference>=50&&distance(enemy.position,wounded.position)<=3&&enemy.turnBP>=2){
             const healerCatalogue=enemy.classProgression?getSkillCatalogue():null;
             const healingSkills=healerCatalogue?[...(enemy.classProgression.unlockedSkills||[])].map(id=>window.GameSkillSystem.findSkill(healerCatalogue,id)).filter(skill=>skill?.actionType==="support"&&Number(skill.baseHealing)>0):[];
-            const healingSkill=healingSkills.length?healingSkills[Math.floor(Math.random()*healingSkills.length)]:null;
+            const healingSkill=healingSkills.length?window.GameSkillSystem.choosePreferredSkill(healingSkills,enemy.playstyle?.skill_preferences||{},window.GameSkillSystem.hashSeed(enemy.id+":"+b.turn+":healing")):null;
             const healBPCost=Math.max(1,Number(healingSkill?.bpCost)||2);
             const manaCost=healingSkill?Math.max(0,Number(healingSkill.manaCost)||0):manaCostForSpell(enemy,{strength:10,duration:0});
             if(enemy.turnBP>=healBPCost&&enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
@@ -3483,7 +3486,7 @@
         if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnBP=0;continue;}
         const enemySkillCatalogue=enemy.classProgression?getSkillCatalogue():null;
         const learnedEnemySkills=enemySkillCatalogue?[...(enemy.classProgression.unlockedSkills||[])].map(id=>window.GameSkillSystem.findSkill(enemySkillCatalogue,id)).filter(skill=>skill&&skill.actionType!=="support"&&skill.range>=demonDistance):[];
-        const selectedEnemySkill=learnedEnemySkills.length?learnedEnemySkills[Math.floor(Math.random()*learnedEnemySkills.length)]:null;
+        const selectedEnemySkill=learnedEnemySkills.length?window.GameSkillSystem.choosePreferredSkill(learnedEnemySkills,enemy.playstyle?.skill_preferences||{},window.GameSkillSystem.hashSeed(enemy.id+":"+b.turn+":offense")):null;
         if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=(selectedEnemySkill?.range||reach)&&objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           const actionBPCost=selectedEnemySkill?Math.max(1,Number(selectedEnemySkill.bpCost)||attackCost):attackCost;
