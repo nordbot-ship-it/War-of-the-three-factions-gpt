@@ -92,12 +92,17 @@
   function build(catalogue) {
     const classes=Array.isArray(catalogue)?catalogue:Array.isArray(catalogue?.classes)?catalogue.classes:[];
     const rosters=Object.fromEntries(classes.map(c=>[classId(c),makeClassRoster(c)]));
-    const ultimates=Object.fromEntries(CATEGORIES.map(category=>[category,ULTIMATE_FORMS[category].map((name,i)=>({
-      id:"ultimate."+norm(category)+"."+String(i+1).padStart(2,"0"),name,category,kind:"ultimate",actionType:i%4===0?"support":i%3===0?"physical":"spell",
-      damageMultiplier:i%4===0?null:2.5+i*.18,baseDamage:i%4===0?0:100+i*15,baseHealing:i%4===0?150+i*20:0,
-      accuracy:i%4===0?100:(i%3===0?95:80),affinity:elementFor(i,hashSeed(category)%6),
-      resource:i%4===0?"mana":i%3===0?"stamina":"mana",staminaCost:i%3===0?50:0,manaCost:i%3===0?0:70+i*3,bpCost:8+i%5,range:i%3===0?1:5,statusEffects:[],tags:[norm(category),"ultimate"]
-    }))]));
+    const ultimates=Object.fromEntries(CATEGORIES.map(category=>[category,ULTIMATE_FORMS[category].map((name,i)=>{
+      const actionType=category==="Mage"?"spell":category==="Healer"||category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
+      const physical=actionType==="physical"||actionType==="ranged",spell=actionType==="spell",support=actionType==="support";
+      return {
+        id:"ultimate."+norm(category)+"."+String(i+1).padStart(2,"0"),name,category,kind:"ultimate",actionType,
+        damageMultiplier:physical?2.5+i*.18:null,baseDamage:spell?100+i*15:0,baseHealing:support&&i%2===0?150+i*20:0,baseShield:support&&i%2===1?150+i*20:0,
+        accuracy:(actionType==="physical"?100:actionType==="ranged"?90:spell?80:70)+[0,-10,5,-5,0][i%5],affinity:elementFor(i,hashSeed(category)%6),
+        resource:physical?"stamina":"mana",staminaCost:physical?50+i*3:0,manaCost:physical?0:70+i*3,bpCost:8+i%5,range:actionType==="physical"?1:actionType==="ranged"?6:spell?5:4,
+        statusEffects:support?(i%3===0?[{key:"inspired",chance:1,duration:3}]:i%3===1?[{key:"rallied",chance:1,duration:3}]:[{key:"cleansed",chance:1,duration:1}]):[],tags:[norm(category),"ultimate"]
+      };
+    })]));
     return {version:1,elements:[...ELEMENTS,null],categories:[...CATEGORIES],classes:rosters,ultimates};
   }
   function ensureCharacter(unit,initialClass) {
