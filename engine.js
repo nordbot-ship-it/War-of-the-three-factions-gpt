@@ -708,6 +708,8 @@
         prisonerProtectionNoCapture:tacticalValues.prisoner_protection_no_capture,
         prisonerRescue:tacticalValues.prisoner_rescue,objectivePriority:tacticalValues.objective_priority,
         reinforcementPreference:tacticalValues.reinforcement_preference,
+        tacticalIntelligence:doctrine.tacticalIntelligence,aggressiveness:doctrine.aggressiveness,
+        caution:doctrine.caution,recklessness:doctrine.recklessness,
         followLeader:profile.teamwork.follow_leader,stayWithStack:profile.teamwork.stay_with_stack,
         splitFromStack:profile.movement.split_from_stack,flank:profile.movement.flank,backstab:profile.movement.backstab,
         tacticalFollowed,tacticalIgnored
@@ -3216,15 +3218,18 @@
         if(enemy.retreating)break;
         if(objective==="questing"&&party.questCompleted&&party.quest?.action!=="destroy"){enemy.turnAP=0;break;}
         if(["healer","buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v))){
+          const actionStyle=unitPlaystyle(enemy);
+          const healActionPreference=(actionStyle.action_preferences.use_skill+actionStyle.action_preferences.use_spell+actionStyle.teamwork.heal_ally)/3;
+          const guardActionPreference=(actionStyle.action_preferences.guard+actionStyle.teamwork.protect_allies)/2;
           const wounded=b.enemies.filter(e=>e.status==="active"&&e.hp<e.maxHp).sort((a,c)=>(a.hp/a.maxHp-getRelationship(s,enemy.id,a.id).bond*.002)-(c.hp/c.maxHp-getRelationship(s,enemy.id,c.id).bond*.002))[0];
-          if(wounded&&enemy.role==="healer"&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
+          if(wounded&&enemy.role==="healer"&&healActionPreference>=50&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
             const manaCost=manaCostForSpell(enemy,{strength:10,duration:0});
             if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
               drainMana(enemy,manaCost);const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
               b.log.unshift(enemy.name+" spent "+manaCost+" mana to heal "+wounded.name+" for "+healed+" HP · 2 AP.");continue;
             }
           }
-          if(wounded&&behaviors.includes("buffer")&&distance(enemy.position,wounded.position)<=2&&enemy.turnAP>=1){
+          if(wounded&&behaviors.includes("buffer")&&guardActionPreference>=50&&distance(enemy.position,wounded.position)<=2&&enemy.turnAP>=1){
             wounded.guardBonus=(wounded.guardBonus||0)+1;enemy.turnAP--;b.log.unshift(enemy.name+" reinforced "+wounded.name+" with a defensive buff.");continue;
           }
         }
@@ -3292,6 +3297,8 @@
             score-=(prefs.enemy_ranged||50)*(targetRole.includes("ranged")||targetRole.includes("archer")?1:0);
             score-=(prefs.enemy_support||50)*(["support","buffer","debuffer","control"].some(role=>targetRole.includes(role))?1:0);
             score-=(prefs.enemy_leader||50)*(target.isLeader||target.partyLeader?1:0);
+            const intelligence=Number(enemy.raidTactics?.tacticalIntelligence??50);
+            if(["healer","mage","ranged","support"].some(role=>targetRole.includes(role)))score-=(intelligence-50)*.025;
             const targetFormation=formationKind(target);
             score-=(Number(enemy.raidTactics?.enemyFormationDisruption??50)-50)*(["backline","midline","flanker","backstab"].includes(targetFormation)?0.18:0);
             const nearby=allAllies().filter(ally=>ally.id!==target.id&&distance(ally.position,target.position)<=2).length;
