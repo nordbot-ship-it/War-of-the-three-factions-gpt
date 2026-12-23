@@ -63,7 +63,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <script src="terrain_data.js"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
-let mapReady=false,borderPath=null,hitGrid=null;
+let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
 const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,pendingDungeonTurn=false,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
@@ -344,6 +344,107 @@ function generateWorldTileSets(seed){
  for(const id of Object.keys(assigned))if(assigned[id]==='road'&&!cityReachable.has(id))delete assigned[id];
  return assigned;
 }
+
+function generateCountries(seed,tileSets){
+ const cityTerrain=new Set(['forest','desert','plains','riverland']);
+ let cityIds=tiles.filter(t=>tileSets[t.id]==='city').map(t=>t.id);
+ // Guarantee enough city anchors for the requested country range without
+ // replacing existing settlements or features.
+ if(cityIds.length<15){
+  const extra=tiles.filter(t=>!tileSets[t.id]&&cityTerrain.has(t.terrain)&&!cityIds.includes(t.id))
+   .sort((a,b)=>hash((seed||1)+404009,Number(a.id.slice(3)))-hash((seed||1)+404009,Number(b.id.slice(3))));
+  for(const t of extra){if(cityIds.length>=15)break;tileSets[t.id]='city';cityIds.push(t.id)}
+ }
+ if(cityIds.length<10)throw new Error('Country generation needs at least 10 city territories.');
+ const rand=hash((seed||1)+91009,773);
+ const countryCount=10+Math.floor(rand*6);
+ const countries=Array.from({length:countryCount},(_,i)=>({id:'country-'+(i+1),name:'Country '+(i+1),territoryIds:[],cityIds:[],capitalId:null}));
+ const cityTiles=cityIds.map(id=>tileById.get(id)).filter(Boolean);
+ // Select geographically varied city anchors, with seeded variation so
+ // countries do not form a regular grid or evenly sized bands.
+ const chosen=[];
+ const first= Math.floor(hash((seed||1)+91013,19)*cityTiles.length);
+ chosen.push(cityTiles[first]);
+ while(chosen.length<countryCount){
+  let best=null,bestScore=-Infinity;
+  for(const tile of cityTiles){
+   if(chosen.some(x=>x.id===tile.id))continue;
+   const nearest=Math.min(...chosen.map(x=>Math.hypot(tile.cx-x.cx,tile.cy-x.cy)));
+   const jitter=.72+hash((seed||1)+91019,Number(tile.id.slice(3)))*.56;
+   const score=nearest*jitter;
+   if(score>bestScore){bestScore=score;best=tile}
+  }
+  if(!best)break;
+  chosen.push(best);
+ }
+ for(let i=0;i<countries.length;i++){
+  const city=chosen[i];
+  countries[i].capitalId=city.id;
+  countries[i].cityIds.push(city.id);
+ }
+ // Place up to two additional cities in each country, preferring nearby cities.
+ const remaining=cityTiles.filter(t=>!chosen.some(c=>c.id===t.id));
+ for(const tile of remaining){
+  let best=null,bestDistance=Infinity;
+  for(const country of countries){
+   if(country.cityIds.length>=3)continue;
+   const anchor=tileById.get(country.capitalId);
+   const d=Math.hypot(tile.cx-anchor.cx,tile.cy-anchor.cy);
+   if(d<bestDistance){bestDistance=d;best=country}
+  }
+  if(best)best.cityIds.push(tile.id);
+ }
+ const owner=new Map(),distance=new Map(),heap=[];
+ const barrier=new Set(['mountains','riverland','lakeland','mesa']);
+ const push=(node)=>{heap.push(node);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p].cost<=node.cost)break;heap[i]=heap[p];i=p}heap[i]=node};
+ const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(true){let l=i*2+1,r=l+1,b=i;if(l<heap.length&&heap[l].cost<heap[b].cost)b=l;if(r<heap.length&&heap[r].cost<heap[b].cost)b=r;if(b===i)break;heap[i]=heap[b];i=b}heap[i]=last}return top};
+ for(let i=0;i<countries.length;i++){
+  const id=countries[i].capitalId,idx=countries[i].id;
+  distance.set(id,0);owner.set(id,idx);push({id,cost:0,countryId:idx});
+ }
+ while(heap.length){
+  const current=pop();
+  if(current.cost!==distance.get(current.id)||owner.get(current.id)!==current.countryId)continue;
+  const tile=tileById.get(current.id);
+  for(const nextId of tile?.neighbors||[]){
+   const next=tileById.get(nextId);if(!next)continue;
+   const terrainCost=barrier.has(next.terrain)?6.5:1;
+   const variation=.88+hash((seed||1)+92003,Number(next.id.slice(3)))*.24;
+   const nextCost=current.cost+terrainCost*variation;
+   if(nextCost<(distance.get(nextId)??Infinity)){
+    distance.set(nextId,nextCost);owner.set(nextId,current.countryId);push({id:nextId,cost:nextCost,countryId:current.countryId});
+   }
+  }
+ }
+ // A disconnected land fragment still belongs to the nearest country seed.
+ for(const tile of tiles){
+  if(owner.has(tile.id))continue;
+  let best=countries[0],bestD=Infinity;
+  for(const country of countries){const c=tileById.get(country.capitalId),d=(tile.cx-c.cx)**2+(tile.cy-c.cy)**2;if(d<bestD){bestD=d;best=country}}
+  owner.set(tile.id,best.id);
+ }
+ const territoryCountry={};
+ for(const tile of tiles){const id=owner.get(tile.id);territoryCountry[tile.id]=id;countries.find(c=>c.id===id)?.territoryIds.push(tile.id)}
+ return {version:1,generatedFrom:'city-anchors-terrain-barriers',count:countries.length,countries,territoryCountry};
+}
+function buildCountryBorderPath(){
+ const edgeMap=new Map();
+ const pointKey=(p)=>Math.round(p[0]*100)+','+Math.round(p[1]*100);
+ for(const tile of tiles){
+  const country=state?.world?.countries?.territoryCountry?.[tile.id];
+  if(!country)continue;
+  for(const poly of tile.polys)for(let i=0;i<poly.length;i++){
+   const a=poly[i],b=poly[(i+1)%poly.length],ka=pointKey(a),kb=pointKey(b),key=ka<kb?ka+'|'+kb:kb+'|'+ka;
+   let edge=edgeMap.get(key);
+   if(!edge){edge={a,b,countries:new Set(),uses:0};edgeMap.set(key,edge)}
+   edge.uses++;edge.countries.add(country);
+  }
+ }
+ const path=new Path2D();
+ for(const edge of edgeMap.values())if(edge.uses===1||edge.countries.size>1){path.moveTo(edge.a[0],edge.a[1]);path.lineTo(edge.b[0],edge.b[1])}
+ countryBorderPath=path;
+}
+
 function getWorldTileSet(tileOrId){
  const id=typeof tileOrId==='string'?tileOrId:tileOrId?.id;
  const type=state?.world?.tileSets?.[id];
@@ -502,7 +603,7 @@ function tileAt(x,y){
  }
  return null;
 }
-function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}return state.world}
+function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}if(!countryBorderPath)buildCountryBorderPath();return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
@@ -548,6 +649,7 @@ function buildTestOwnership(startId,seed){
   clusterSeeds.push({territoryId:tiles[seedIndex].id,size:sizes[c]});
  }
  const tileSets=generateWorldTileSets(seed);
+ const countries=generateCountries(seed,tileSets);
  const orderIds=new Set();
  // Every city and port outside Demon Lord territory belongs to ORDER.
  // This is intentionally uncapped: city/port ownership takes priority over a fixed faction quota.
@@ -564,7 +666,7 @@ function buildTestOwnership(startId,seed){
  const orderCount=orderIds.size;
  const neutralCount=TILE_TARGET-chaosCount-orderCount;
  if(chaosCount!==5000)throw new Error('Ownership allocation mismatch: '+chaosCount+' Demon Lord territories.');
- return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'city-port-order-v2',counts:{demonLord:chaosCount,neutral:neutralCount,order:orderCount},clusterSeeds,owners,tileSets,tileSetVersion:2};
+ return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'city-port-order-v2',counts:{demonLord:chaosCount,neutral:neutralCount,order:orderCount},clusterSeeds,owners,tileSets,tileSetVersion:2,countries};
 }
 function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:7,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:buildTestOwnership(pendingStart.id,seed)};$('gameMapWrap').insertBefore($('worldMap'),$('gameMapWrap').firstChild);mapViews.game={scale:1,ox:0,oy:0};renderGame();sendDungeonInit();show('game');drawMap('game')}
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent=state.gameOver?'GAME OVER · Day '+state.day+' · Turn '+state.turn:'Day '+state.day+' · Turn '+state.turn;$('endTurn').disabled=!!state.gameOver;if(state.gameOver)$('turnMessage').textContent='The Demon Lord has fallen. This world can no longer advance.';const counts=state.world?.counts;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Ownership test · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString();}
@@ -647,6 +749,7 @@ function drawMap(which){
   }
  }
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
+ if(which==='game'&&mode==='default'&&state?.world?.countries){if(!countryBorderPath)buildCountryBorderPath();ctx.save();ctx.strokeStyle='#050505';ctx.lineWidth=3.2/view.scale;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(countryBorderPath);ctx.restore()}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
  if(mark&&which==='setup'&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
  // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
@@ -678,7 +781,7 @@ function attachMapControls(){
 }
 function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('startHere').disabled=true;$('startSelection').textContent='That location is ocean.';drawMap(which)}return}
  if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+tile.neighbors.length+' bordering territories.'}
- else{selectedTileId=tile.id;$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(getWorldTileSet(tile)?.name||'No Building Feature')+' · '+tile.neighbors.length+' bordering territories.'}
+ else{selectedTileId=tile.id;const country=state?.world?.countries?.countries?.find(c=>c.id===state.world.countries.territoryCountry?.[tile.id]);$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(getWorldTileSet(tile)?.name||'No Building Feature')+' · '+tile.neighbors.length+' bordering territories'+(country?' · '+country.name:'')}
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
