@@ -1254,16 +1254,86 @@
     if(s.vassalCeremony)throw new Error("A vassal ceremony is already in progress.");
     if((s.vassals||[]).length>=vassalCapacityForLevel(s.player.level))throw new Error("Vassal capacity reached.");
     const race=String(s.player.race||"").toLowerCase().replace(/[ _-]/g,""),target=vassalCeremonyCandidate(s,targetId);
-    if(race==="oni"){if(!target.downedByDemonLord||(target.downedByDemonLordId&&target.downedByDemonLordId!=="player"))throw new Error("Oni Submission requires the Demon Lord to personally down the target. Capturing them afterward still qualifies.");const v=createVassal(s,{...target,race:target.race||"Human",method:"submission"});addEvent(s,"vassal",v.name+" was forced into Oni Submission after being personally downed by the Demon Lord.");return {completed:true,vassal:v};}
-    if(race!=="dwarf")throw new Error("Recruitment ceremonies for your selected race are not implemented yet.");
-    if(!target.name)throw new Error("The target character details are incomplete.");target.race=target.race||"Human";
-    const rank=String(target.rank||"F").toUpperCase(),multiplier=VASSAL_BEER_RANK_MULTIPLIERS[rank];if(!multiplier)throw new Error("The target has an unsupported rank for the Drinking Bout.");
-    const beerPerPayment=Math.ceil(10*s.player.level*multiplier),owned=(s.inventory.items||[]).filter(i=>i.key==="beer"||i.catalogId==="beer").reduce((n,i)=>n+Math.max(0,Number(i.count)||0),0);
-    if(owned<beerPerPayment*3)throw new Error("You need at least "+(beerPerPayment*3)+" Beer to begin this 9-turn Drinking Bout.");
-    s.vassalCeremony={type:"dwarf_drinking_bout",targetId:target.id||target.capturedFromId,target:{name:target.name,race:target.race,level:target.level||1,rank,method:"drinking_bout"},startedTurn:s.meta.turn,turnsElapsed:0,totalTurns:9,beerPerPayment,paymentsMade:0};
-    addEvent(s,"vassal","Dwarven Drinking Bout started with "+target.name+". It lasts 9 turns and consumes "+beerPerPayment+" Beer at the end of turns 3, 6, and 9.");return {completed:false,ceremony:clone(s.vassalCeremony)};
+    if(!target.name)throw new Error("The target character details are incomplete.");
+    target.race=target.race||"Human";
+    const complete=(method,overrides={})=>{const v=createVassal(s,{...target,...overrides,method});addEvent(s,"vassal",v.name+" completed the "+method.replace(/_/g," ")+" ceremony and became your vassal.");return {completed:true,vassal:v};};
+    const maxAp=Math.max(0,Number(s.player.apMax)||0);
+    const spendMaxAp=()=>{if(maxAp<=0)throw new Error("Your current maximum AP pool is unavailable.");spendAP(s,maxAp);};
+    if(race==="oni"){
+      if(!target.downedByDemonLord||(target.downedByDemonLordId&&target.downedByDemonLordId!=="player"))throw new Error("Oni Submission requires the Demon Lord to personally down the target. Capturing them afterward still qualifies.");
+      return complete("submission");
+    }
+    if(race==="human"){
+      const relation=getRelationship(s,target.id,"player");
+      if(relation.bond<80)throw new Error("Human Bonds requires a Soul Bound relationship (80 bond or higher) with the target.");
+      return complete("bonds");
+    }
+    if(race==="demonic"){
+      const gear=target.equipment&&typeof target.equipment==="object"?target.equipment:{};
+      const slots=Object.keys(gear).filter(k=>gear[k]);
+      if(!slots.length)throw new Error("Hell's Pact requires the target to surrender an equipped item as their valuable sacrifice.");
+      if((Number(s.player.mana)||0)<1)throw new Error("Hell's Pact requires mana to sacrifice.");
+      spendMaxAp();
+      const sacrificedSlot=slots[0],sacrifice=gear[sacrificedSlot];delete gear[sacrificedSlot];
+      const manaLost=Number(s.player.mana)||0;drainMana(s.player,manaLost);
+      const result=complete("hells_pact",{equipment:gear,sacrificedItem:clone(sacrifice),sacrificedSlot});
+      result.vassal.sacrificedItem=clone(sacrifice);result.vassal.sacrificedSlot=sacrificedSlot;
+      return result;
+    }
+    if(race==="elf"){
+      const stat="Body",rankOrder=DL_RANKS;
+      if(!s.player.stats?.[stat]||!target.stats?.[stat])throw new Error("Elf Covenant requires both characters to have a Body stat rank to restrict.");
+      const playerRank=rankOrder.indexOf(s.player.stats[stat]),targetRank=rankOrder.indexOf(target.stats[stat]);
+      if(playerRank<=0||targetRank<=0)throw new Error("Neither party can restrict Body further.");
+      s.player.stats[stat]=rankOrder[playerRank-1];
+      target.stats[stat]=rankOrder[targetRank-1];
+      target.covenantRestriction=stat;s.player.covenantRestriction=stat;
+      return complete("covenant",{stats:target.stats,covenantRestriction:stat});
+    }
+    if(race==="dwarf"){
+      const rank=String(target.rank||"F").toUpperCase(),multiplier=VASSAL_BEER_RANK_MULTIPLIERS[rank];if(!multiplier)throw new Error("The target has an unsupported rank for the Drinking Bout.");
+      const beerPerPayment=Math.ceil(10*s.player.level*multiplier),owned=(s.inventory.items||[]).filter(i=>i.key==="beer"||i.catalogId==="beer").reduce((n,i)=>n+Math.max(0,Number(i.count)||0),0);
+      if(owned<beerPerPayment*3)throw new Error("You need at least "+(beerPerPayment*3)+" Beer to begin this 9-turn Drinking Bout.");
+      s.vassalCeremony={type:"dwarf_drinking_bout",targetId:target.id||target.capturedFromId,target:{name:target.name,race:target.race,level:target.level||1,rank,method:"drinking_bout"},startedTurn:s.meta.turn,turnsElapsed:0,totalTurns:9,beerPerPayment,paymentsMade:0};
+      addEvent(s,"vassal","Dwarven Drinking Bout started with "+target.name+". It lasts 9 turns and consumes "+beerPerPayment+" Beer at the end of turns 3, 6, and 9.");return {completed:false,ceremony:clone(s.vassalCeremony)};
+    }
+    if(race==="slime"){
+      if(!["captured","prisoner","surrendered","friendly"].includes(String(target.status||"").toLowerCase())&&!s.units.some(u=>u.id===target.id))throw new Error("Slime Absorption requires a surrendered, captured, or friendly target.");
+      const result=complete("absorption",{absorbedRace:target.race,cloneCreated:true});
+      const v=s.vassals.find(x=>x.id===result.vassal.id);v.slimeClone={race:v.race,level:v.level,rank:v.rank,createdTurn:s.meta.turn,sourceVassalId:v.id};
+      return result;
+    }
+    if(race==="beast"){
+      const stamina=Math.max(0,Number(s.player.stamina)||0),maxHp=Math.max(1,Number(target.maxHp)||Number(target.hp)||1),hpSacrifice=Math.max(1,Math.ceil(maxHp*.25));
+      if(stamina<=0)throw new Error("Beast Sympathy requires stamina to drain.");
+      if((Number(target.hp)||maxHp)<=hpSacrifice)throw new Error("The target does not have enough HP to survive the Beast Sympathy sacrifice.");
+      spendMaxAp();s.player.stamina=0;target.hp=Math.max(1,(Number(target.hp)||maxHp)-hpSacrifice);target.maxHp=Math.max(1,maxHp-hpSacrifice);target.beastSympathyHpSacrifice=hpSacrifice;
+      const result=complete("sympathy",{hp:target.hp,maxHp:target.maxHp,beastSympathyHpSacrifice:hpSacrifice});
+      const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.hp=Math.min(stored.hp,Math.max(1,Math.round(stored.maxHp*.75)));stored.maxHp=Math.max(1,Math.round(stored.maxHp*.75));syncVassalUnit(s,stored);
+      result.vassal=clone(stored);return result;
+    }
+    if(race==="fairy"){
+      const towardLord=getRelationship(s,target.id,"player"),towardTarget=getRelationship(s,"player",target.id);
+      if(towardLord.trust<85||towardTarget.trust<85)throw new Error("Fairy Trust requires both characters to have Devoted trust (85 or higher) toward one another.");
+      spendMaxAp();return complete("trust");
+    }
+    if(race==="vampiric"||race==="vampire"){
+      spendMaxAp();
+      const originalRace=target.race;return complete("bloodoath",{race:"Vampire",originalRace,bloodedVampire:true,bloodedByDemonLord:true});
+    }
+    if(race==="dragon"){
+      if(String(target.race).toLowerCase()!=="dragon")throw new Error("Dragon Domination requires a Dragon target.");
+      if(s.player.level<10||String(target.rank||"F")<"C")throw new Error("Dragon Domination requires Demon Lord level 10 and a C-rank-or-higher Dragon.");
+      const result=complete("domination",{dragonDominion:true,damageBonus:0.25,defenseBonus:0.25});
+      const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.dragonDominion=true;stored.damageBonus=.25;stored.defenseBonus=.25;result.vassal=clone(stored);return result;
+    }
+    if(race==="fallenangel"){
+      if(!["angel","fallen angel","fallenangel"].includes(String(target.race).toLowerCase()))throw new Error("Fallen Angel Convert requires an Angel or Fallen Angel target.");
+      spendMaxAp();return complete("convert",{race:"Fallen Angel",convertedFromRace:target.race,elementalAffinity:"dark"});
+    }
+    throw new Error("No recruitment ceremony is defined for your selected race.");
   }
-  function cancelVassalCeremony(s,reason="The ceremony was cancelled."){if(!s.vassalCeremony)return false;const name=s.vassalCeremony.target?.name||"the candidate";delete s.vassalCeremony;addEvent(s,"vassal","Drinking Bout with "+name+" cancelled. "+reason);return true;}
+    function cancelVassalCeremony(s,reason="The ceremony was cancelled."){if(!s.vassalCeremony)return false;const name=s.vassalCeremony.target?.name||"the candidate";delete s.vassalCeremony;addEvent(s,"vassal","Drinking Bout with "+name+" cancelled. "+reason);return true;}
   function processVassalCeremonyTurn(s){
     const c=s.vassalCeremony;if(!c)return null;c.turnsElapsed++;
     if(c.turnsElapsed%3===0){const remaining=(s.inventory.items||[]).filter(i=>i.key==="beer"||i.catalogId==="beer").reduce((n,i)=>n+Math.max(0,Number(i.count)||0),0);if(remaining<c.beerPerPayment){cancelVassalCeremony(s,"Not enough Beer remained for the scheduled payment.");return {cancelled:true};}
