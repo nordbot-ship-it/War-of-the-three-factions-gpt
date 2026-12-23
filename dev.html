@@ -392,7 +392,7 @@ function ambientDialogueLine(b){
  // First contact dialogue is specific to the adventurers' assigned raid objective.
  if(!memory.objectiveAnnounced&&b.partyState?.objective){
   const objective=String(b.partyState.objective).toLowerCase();
-  const event=objective.includes('subjugat')?'raid_subjugation':objective.includes('conquest')?'raid_dungeon_conquest':objective.includes('assassin')?'raid_assassination':objective.includes('resource')||objective.includes('extract')?'raid_resource_extraction':objective.includes('investigat')?'raid_investigation':objective.includes('snipe')?'encounter_dungeon_snipe':objective.includes('rescue')?'encounter_rescue':objective.includes('recon')?'encounter_recon':objective.includes('loot')?'encounter_loot':'encounter_dungeon_clear';
+  const event=objective.includes('escort')?'raid_escort':objective.includes('sabotage')?'raid_sabotage':objective.includes('contain')?'raid_containment':objective.includes('retriev')?'raid_retrieval':objective.includes('parley')||objective.includes('negotiat')?'raid_parley':objective.includes('subjugat')?'raid_subjugation':objective.includes('conquest')?'raid_dungeon_conquest':objective.includes('assassin')?'raid_assassination':objective.includes('resource')||objective.includes('extract')?'raid_resource_extraction':objective.includes('investigat')?'raid_investigation':objective.includes('snipe')?'encounter_dungeon_snipe':objective.includes('rescue')?'encounter_rescue':objective.includes('recon')?'encounter_recon':objective.includes('loot')?'encounter_loot':'encounter_dungeon_clear';
   const speaker=commenters.find(a=>a.kind==='enemy')||commenters[0];
   if(speaker)speak(speaker,event);
   memory.objectiveAnnounced=true;
