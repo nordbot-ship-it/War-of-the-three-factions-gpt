@@ -2681,21 +2681,21 @@
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
     for(const ally of orderedAllies){
       if(ally.status!=="active"||!livingEnemies().length)continue;
-      ally.turnAP=ally.actionPoints||actionPointsForSize(ally.size||UNIT_CATALOG[ally.unitKey]?.size||1);
-      if(hasStatus(ally,"stunned")){ally.turnAP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
-      if(disloyaltyAction(ally,livingAllies(),"allied")==="abandonment"){ally.turnAP=0;continue;}
+      // turnBP was initialized with the shared movement budget above; combat spends from that same pool.
+      if(hasStatus(ally,"stunned")){ally.turnBP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
+      if(disloyaltyAction(ally,livingAllies(),"allied")==="abandonment"){ally.turnBP=0;continue;}
       if(ally.retreating){
         const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room")||{x:b.playerPosition.x,y:b.playerPosition.y};
-        if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnAP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
+        if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnBP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
         const retreatStep=stepToward(ally.position||b.playerPosition,throne,ally);
-        if(retreatStep&&spendUnitMovement(ally,retreatStep)){ally.turnAP=0;b.log.unshift(ally.name+" is retreating toward the throne room.");continue;}
-        ally.turnAP=0;b.log.unshift(ally.name+" could not find a safe route to the throne room.");continue;
+        if(retreatStep&&spendUnitMovement(ally,retreatStep)){ally.turnBP=0;b.log.unshift(ally.name+" is retreating toward the throne room.");continue;}
+        ally.turnBP=0;b.log.unshift(ally.name+" could not find a safe route to the throne room.");continue;
       }
       if(ally.moveGoal){
         const goal=ally.moveGoal;
         if(ally.position?.x===goal.x&&ally.position?.y===goal.y){delete ally.moveGoal;b.log.unshift(ally.name+" reached the ordered destination.");continue;}
         const moveStep=stepToward(ally.position||b.playerPosition,goal,ally);
-        if(moveStep&&spendUnitMovement(ally,moveStep)){ally.turnAP=Math.max(0,ally.turnAP-1);b.log.unshift(ally.name+" moved toward the Demon Lord's ordered destination.");continue;}
+        if(moveStep&&spendUnitMovement(ally,moveStep)){b.log.unshift(ally.name+" moved toward the Demon Lord's ordered destination.");continue;}
         delete ally.moveGoal;b.log.unshift(ally.name+" could not reach the ordered destination.");continue;
       }
       if(!ally.position)ally.position={...b.playerPosition};
@@ -2705,18 +2705,18 @@
       const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1)||(commandStack&&((Number.isFinite(commandStack.lastDamagedTurn)&&b.turn-commandStack.lastDamagedTurn<=1)||(Number.isFinite(commandStack.lastDamageDealtTurn)&&b.turn-commandStack.lastDamageDealtTurn<=1)));
       const inOwnEngagementRange=livingEnemies().some(enemy=>distance(engagementPosition,enemy.position)<=reach&&hasClearShot(s,b,engagementPosition,enemy.position));
       ally.engaged=recentDamage||inOwnEngagementRange;
-      if(!ally.engaged&&order!=="chase"){ally.turnAP=0;continue;}
+      if(!ally.engaged&&order!=="chase"){ally.turnBP=0;continue;}
       useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");
       const sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
       if(Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally)))){
         const safe=s.dungeon.rooms.filter(r=>r.floorId===b.floorId&&r.template==="safe_room").sort((a,z)=>distance(ally.position,a)-distance(ally.position,z))[0];
         const goal=safe||ally.guardPosition||b.playerPosition;
         const next=stepToward(ally.position,goal,ally);
-        if(next&&spendUnitMovement(ally,next)){ally.turnAP=0;b.log.unshift(ally.name+" withdrew from combat to conserve resources and seek a safer position.");continue;}
-        if(safe&&ally.position.x===safe.x&&ally.position.y===safe.y){ally.resourceResting=true;ally.turnAP=0;b.log.unshift(ally.name+" is holding in a Safe Room to recover.");continue;}
+        if(next&&spendUnitMovement(ally,next)){ally.turnBP=0;b.log.unshift(ally.name+" withdrew from combat to conserve resources and seek a safer position.");continue;}
+        if(safe&&ally.position.x===safe.x&&ally.position.y===safe.y){ally.resourceResting=true;ally.turnBP=0;b.log.unshift(ally.name+" is holding in a Safe Room to recover.");continue;}
       }
       let actions=0;
-      while(ally.turnAP>0&&actions++<Math.ceil(ally.actionPoints||3)&&livingEnemies().length){
+      while(ally.turnBP>0&&actions++<Math.ceil(ally.turnBPMax||movementProfile(ally).bp)&&livingEnemies().length){
         const here=ally.position;
         const target=livingEnemies().sort((a,c)=>distance(here,a.position)-distance(here,c.position)||a.hp-c.hp)[0];
         if(!target)break;
@@ -2726,10 +2726,10 @@
           const safeGap=hostileReach(target)+1;
           if(d>safeGap){
             const next=stepToward(here,target.position,ally,p=>distance(p,target.position)>=safeGap);
-            if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} shadowed ${target.name} without engaging.`);continue;}
+            if(next&&spendUnitMovement(ally,next)){b.log.unshift(`${ally.name} shadowed ${target.name} without engaging.`);continue;}
           }else if(d<safeGap){
             const retreat=adjacent(here).filter(p=>canOccupy(p,ally)&&distance(p,target.position)>d).sort((a,c)=>distance(c,target.position)-distance(a,target.position))[0];
-            if(retreat&&spendUnitMovement(ally,retreat)){ally.turnAP--;b.log.unshift(`${ally.name} kept its distance from ${target.name}.`);continue;}
+            if(retreat&&spendUnitMovement(ally,retreat)){b.log.unshift(`${ally.name} kept its distance from ${target.name}.`);continue;}
           }
           break;
         }
@@ -2740,7 +2740,7 @@
           ambushReady=here.x===behind.x&&here.y===behind.y;
           if(!ambushReady){
             const next=stepToward(here,behind,ally);
-            if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
+            if(next&&spendUnitMovement(ally,next)){b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
             break;
           }
         }
@@ -2750,26 +2750,27 @@
           const behind={x:target.position.x-face.x,y:target.position.y-face.y};
           const preferred=allyFormation==="backstab"?[behind,...flanks]:flanks;
           const next=approachSlot(ally,target,preferred);
-          if(next&&spendUnitMovement(ally,next)){ally.facing=cardinalFacing(next,target.position);ally.turnAP--;b.log.unshift(ally.name+" maneuvered to surround "+target.name+" from the "+allyFormation+" position.");continue;}
+          if(next&&spendUnitMovement(ally,next)){ally.facing=cardinalFacing(next,target.position);b.log.unshift(ally.name+" maneuvered to surround "+target.name+" from the "+allyFormation+" position.");continue;}
         }
         if(order==="guard"){
           const anchor=ally.guardPosition,leash=p=>distance(p,anchor)<=2,enemyThreat=hostileReach(target);
           if(allyFormation==="backline"&&(d<=Math.max(enemyThreat,1)||alliedAt(here.x,here.y,ally)>0)){
             const safer=adjacent(here).filter(p=>canOccupy(p,ally)&&leash(p)&&distance(p,target.position)<=reach&&distance(p,target.position)>enemyThreat).sort((a,c)=>distance(c,target.position)-distance(a,target.position))[0];
-            if(safer&&spendUnitMovement(ally,safer)){ally.turnAP--;b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
+            if(safer&&spendUnitMovement(ally,safer)){b.log.unshift(`${ally.name} retreated to a safer firing position.`);continue;}
           }
           if(d>reach){
             const next=approachSlot(ally,target)||stepToward(here,target.position,ally,leash);
-            if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} advanced toward ${target.name} to join the engagement.`);continue;}
+            if(next&&spendUnitMovement(ally,next)){b.log.unshift(`${ally.name} advanced toward ${target.name} to join the engagement.`);continue;}
           }
         }
         if(order==="chase"&&d>reach){
           const next=approachSlot(ally,target)||stepToward(here,target.position,ally);
-          if(next&&spendUnitMovement(ally,next)){ally.turnAP--;b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
+          if(next&&spendUnitMovement(ally,next)){b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
         }
         if(d<=reach&&order!=="spy"&&ambushReady&&!ally.holdFire){
-          if(ally.turnAP<2)break;
-          hitEnemy(ally,target);ally.turnAP-=2;continue;
+          const attackBPCost=2;
+          if(ally.turnBP<attackBPCost)break;
+          hitEnemy(ally,target);ally.turnBP-=attackBPCost;continue;
         }
         break;
       }
@@ -2782,7 +2783,7 @@
       return {...turnResult,active:b.active,cleared:updateBattleClearState(b)};
     }
 
-    // Enemies receive 3 AP each. The Demon Lord is the default objective;
+    // Invading humans use BP as their shared movement and combat budget. The Demon Lord is the default objective;
     // the Core takes priority only when visible and within attack range.
     const core=b.coreUnit||{id:"dungeon-core",name:"Dungeon Core",hp:1,maxHp:1,status:"active",position:{...floor(s,b.floorId).core}};
     b.coreUnit=core;
@@ -3649,7 +3650,7 @@
       }
     }
 
-        for(const unit of [s.player,...livingAllies(),...b.enemies])if(hasStatus(unit,"stunned")){if(b.enemies.includes(unit))unit.turnBP=0;else unit.turnAP=0;if(unit===s.player)unit.ap=0;}
+        for(const unit of [s.player,...livingAllies(),...b.enemies])if(hasStatus(unit,"stunned")){if(b.enemies.includes(unit)||s.units.includes(unit))unit.turnBP=0;if(unit===s.player)unit.ap=0;}
         refreshPartyVision();
         const rescueResolution=resolveRaidPartyPrisonerRescue(s,b,party,enemyOrder);
         if(rescueResolution.rescuedIds?.length)party.prisonerRescueEagerness=raidPartyRescueEagerness(s,b,party,enemyOrder);
