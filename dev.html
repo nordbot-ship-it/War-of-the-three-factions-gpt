@@ -350,7 +350,7 @@ function combatDialoguePanel(b){
  return '<section class="card combat-dialogue"><div class="row between"><h3>Battle Dialogue</h3><span class="pill">'+lines.length+' messages</span></div><div class="combat-chat-history" id="combatChatHistory" aria-live="polite">'+(chat||'<div class="empty">No dialogue yet. Allies and invading parties may speak here.</div>')+'</div><form class="combat-chat-form" id="combatChatForm"><label class="label" for="combatChatInput">Speak as the Demon Lord</label><textarea id="combatChatInput" maxlength="1200" placeholder="Say something to the people around you…"></textarea><div class="combat-chat-help">WHISPER: same tile · Normal speech: 1 tile · SHOUT: 2 tiles</div><button class="primary" id="combatChatSend" type="submit">Speak</button><div class="combat-chat-status" id="combatChatStatus" role="status"></div></form></section>';
 }
 let combatDialogueLibrary=null;
-fetch('combat_dialogue.json?v=conditional-dialogue-4').then(r=>{if(!r.ok)throw new Error('Dialogue library unavailable');return r.json()}).then(data=>{combatDialogueLibrary=data}).catch(error=>console.warn('Ambient dialogue library could not be loaded:',error));
+fetch('combat_dialogue.json?v=ambient-trigger-fix-1').then(r=>{if(!r.ok)throw new Error('Dialogue library unavailable');return r.json()}).then(data=>{combatDialogueLibrary=data}).catch(error=>console.warn('Ambient dialogue library could not be loaded:',error));
 function combatTileDistance(a,c){return Math.max(Math.abs((a?.x??0)-(c?.x??0)),Math.abs((a?.y??0)-(c?.y??0)));}
 function speechHearRange(mode){return mode==='shout'?2:mode==='whisper'?0:1;}
 function adventurerPartySpeechMode(b,member){
@@ -367,6 +367,22 @@ function ambientDialogueLine(b){
  const actors=[];
  const party=[...(state.units||[]),...(b.enemies||[])];
  const relationship=(a,c)=>{try{return E.getRelationship(state,a?.id,c?.id)||{trust:50,bond:10}}catch(_){return {trust:50,bond:10}}};
+ // Snapshot pre-existing state on first observation. Only changes after combat dialogue
+ // starts may generate betrayal, abandonment, injury, capture, or death reactions.
+ if(!memory.initialized){
+  for(const target of party){
+   if(!target?.id)continue;
+   const d=target.disloyalty||{},secrets=Array.isArray(d.secrets)?d.secrets:[];
+   memory.actors[target.id]={status:target.status||'active',hp:Number(target.hp)||0,secretCount:secrets.length,evilAgent:!!(target.evilAgent||target.isEvilAgent||target.secretRole==='evil_agent'),order:target.orders||'wait',trustBand:Math.floor(relationship(target,state.player).trust/20),bondBand:Math.floor(relationship(target,state.player).bond/20)};
+  }
+  for(const v of state.vassals||[]){
+   if(!v?.id)continue;
+   const rel=relationship(v,state.player),trustBand=rel.trust>=70?'high':rel.trust<40?'low':'mid',bondBand=rel.bond>=60?'high':rel.bond<40?'low':'mid';
+   memory.actors[v.id]={...(memory.actors[v.id]||{}),status:v.status||'active',hp:Number(v.hp)||0,secretCount:(v.disloyalty?.secrets||[]).length,order:v.orders||'wait',vassalRelation:trustBand+'_'+bondBand};
+  }
+  memory.lastLogKey=(b.log||[]).slice(0,4).join('|');
+  memory.initialized=true;
+ }
  const pick=(event,rel={trust:50,bond:10})=>{
   const choices=(combatDialogueLibrary.conditional||[]).filter(x=>x.event===event&&
    (x.minTrust===undefined||rel.trust>=x.minTrust)&&(x.maxTrust===undefined||rel.trust<=x.maxTrust)&&
