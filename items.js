@@ -12,6 +12,7 @@
     "Great Axe","Mace","War Hammer","Wand","Staff","Pistol","Rifle"
   ]);
   const ARMOR_SLOTS = Object.freeze(["Helmet","Cuirass","Greaves"]);
+  const ITEM_CATEGORIES = Object.freeze(["Potion","Resource","Building","Food"]);
 
   // Existing crafting definitions moved here so the engine has one item source.
   const recipes = {
@@ -28,6 +29,9 @@
   // Gear definitions are keyed by stable IDs. Add permanent equipment records here.
   const items = {
 
+    "small_mana_potion":{id:"small_mana_potion",name:"Small Mana Potion",kind:"consumable",category:"Potion",rank:"F",apCost:15,effect:{resource:"mana",amount:10},description:"Restores 10 mana."},
+    "small_health_potion":{id:"small_health_potion",name:"Small Health Potion",kind:"consumable",category:"Potion",rank:"F",apCost:15,effect:{resource:"hp",amount:10},description:"Restores 10 HP."},
+    "small_stamina_potion":{id:"small_stamina_potion",name:"Small Stamina Potion",kind:"consumable",category:"Potion",rank:"F",apCost:15,effect:{resource:"stamina",amount:10},description:"Restores 10 stamina."},
     "minor_potion":{id:"minor_potion",name:"Minor Recovery Potion",kind:"consumable",recipeId:"minor_potion",description:"A basic restorative item."},
     "bandage":{id:"bandage",name:"Bandage",kind:"consumable",recipeId:"bandage",description:"Treats wounds and clears status effects according to the existing bandage rules."},
     "stamina_potion":{id:"stamina_potion",name:"Stamina Potion",kind:"consumable",recipeId:"stamina_potion",description:"Restores 50% of maximum stamina."},
@@ -888,6 +892,9 @@
     if (!String(item.name || "").trim()) throw new Error("Item needs a name.");
     if (!["weapon","staff","armor","armor-set","consumable","material","quest","misc","trap","currency"].includes(item.kind)) throw new Error("Item kind is not supported.");
     if (item.rank != null && !RANKS.includes(String(item.rank).toUpperCase())) throw new Error("Item rank must be F–S.");
+    if (item.category != null && !ITEM_CATEGORIES.includes(item.category)) throw new Error("Item category is not supported.");
+    if (item.category != null && (!(Number(item.apCost) >= 0) || !Number.isFinite(Number(item.apCost)))) throw new Error("Categorized items need a valid AP cost.");
+    if (item.effect != null && (!["hp","mana","stamina"].includes(item.effect.resource) || !(Number(item.effect.amount) > 0))) throw new Error("Consumable effects need a supported resource and positive amount.");
     if (item.kind === "weapon" && (!(Number(item.rating) > 0) || !Number.isFinite(Number(item.rating)))) throw new Error("Weapons need a positive rating.");
     if (item.kind === "staff" && (!(Number(item.staffEffectRating) > 0) || !Number.isFinite(Number(item.staffEffectRating)))) throw new Error("Staffs need a positive spell-effect rating.");
     if (item.kind === "armor" || item.kind === "armor-set") {
@@ -906,7 +913,8 @@
       (!filters.kind || item.kind === filters.kind) &&
       (!filters.rank || item.rank === String(filters.rank).toUpperCase()) &&
       (!filters.material || item.material === filters.material) &&
-      (!filters.slot || item.slot === filters.slot)
+      (!filters.slot || item.slot === filters.slot) &&
+      (!filters.category || item.category === filters.category)
     ).map(clone);
   }
   function register(item, options = {}) {
@@ -946,6 +954,7 @@
     rankMultipliers:RANK_MULTIPLIERS,
     weaponTypes:WEAPON_TYPES,
     armorSlots:ARMOR_SLOTS,
+    itemCategories:ITEM_CATEGORIES,
     recipes:Object.freeze(recipes),
     get, list, register, createInstance
   });
