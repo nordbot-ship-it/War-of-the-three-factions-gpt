@@ -371,6 +371,7 @@
     unit.worldBP=Math.max(0,Math.round((available-cost)*100)/100);
     unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
     unit.position=to;
+    for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={...to};follower.floorId=unit.floorId;}
     addEvent(s,"dungeon",unit.name+" moved "+direction+" to ("+(to.x+1)+", "+(to.y+1)+") · "+cost+" BP · "+staminaCost+" stamina.");
     return clone(unit);
   }
