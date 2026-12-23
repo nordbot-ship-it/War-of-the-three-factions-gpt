@@ -1453,13 +1453,13 @@
       const originalRace=target.race;const result=complete("bloodoath",{race:"Vampire",originalRace,bloodedVampire:true,bloodedByDemonLord:true});const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.originalRace=originalRace;stored.bloodedVampire=true;stored.bloodedByDemonLord=true;stored.bloodChaliceCreatedTurn=s.meta.turn;stored.bloodChaliceConsumed=true;result.vassal=clone(stored);return result;
     }
     if(race==="dragon"){
-      if(String(target.race).toLowerCase()!=="dragon")throw new Error("Dragon Domination requires a Dragon target.");
+      
       if(s.player.level<10||RANKS.indexOf(String(target.rank||"F").toUpperCase())<RANKS.indexOf("C"))throw new Error("Dragon Domination requires Demon Lord level 10 and a C-rank-or-higher Dragon.");
       const result=complete("domination",{dragonDominion:true,damageBonus:0.25,defenseBonus:0.25});
       const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.dragonDominion=true;stored.damageBonus=.25;stored.defenseBonus=.25;result.vassal=clone(stored);return result;
     }
     if(race==="fallenangel"){
-      if(!["angel","fallen angel","fallenangel"].includes(String(target.race).toLowerCase()))throw new Error("Fallen Angel Convert requires an Angel or Fallen Angel target.");
+      
       spendMaxAp();return complete("convert",{race:"Fallen Angel",convertedFromRace:target.race,elementalAffinity:"dark"});
     }
     throw new Error("No recruitment ceremony is defined for your selected race.");
