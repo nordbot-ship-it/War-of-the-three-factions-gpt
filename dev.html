@@ -234,14 +234,8 @@ function setupFemaleConditionCanvas(canvas){
     const p=queue[head++],x=p%W,y=(p/W)|0;
     if(x>0)add(p-1);if(x<W-1)add(p+1);if(y>0)add(p-W);if(y<H-1)add(p+W);
    }
-   for(let p=0;p<total;p++){
-    const i=p*4;
-    if(!exterior[p]){d[i]=255;d[i+1]=255;d[i+2]=255;d[i+3]=255;}
-    else if(Math.max(d[i],d[i+1],d[i+2])>=18){d[i+3]=0;}
-   }
-   oc.putImageData(frame,0,0);
-   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,W,H);ctx.drawImage(off,0,0);
-   // Keep per-part hit regions independent from the white rendering.
+   // Build selectable regions from the ORIGINAL image while its dark part
+   // separators are still present. Doing this after whitening merges regions.
    const seeds={head:[[160,70],[160,120]],neck:[[160,190]],torso:[[160,345]],leftArm:[[88,245],[52,355]],rightArm:[[232,245],[268,355]],leftHand:[[30,475]],rightHand:[[290,475]],leftLeg:[[120,650]],rightLeg:[[200,650]],leftFoot:[[120,880]],rightFoot:[[200,880]]};
    const masks={},lum=p=>.2126*d[p*4]+.7152*d[p*4+1]+.0722*d[p*4+2];
    for(const [key,points] of Object.entries(seeds)){
@@ -251,6 +245,14 @@ function setupFemaleConditionCanvas(canvas){
     masks[key]=mask;
    }
    canvas.__femaleMasks=masks;
+   // Preserve the exact cropped silhouette, but make every enclosed pixel white.
+   for(let p=0;p<total;p++){
+    const i=p*4;
+    if(!exterior[p]){d[i]=255;d[i+1]=255;d[i+2]=255;d[i+3]=255;}
+    else if(Math.max(d[i],d[i+1],d[i+2])>=18){d[i+3]=0;}
+   }
+   oc.putImageData(frame,0,0);
+   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,W,H);ctx.drawImage(off,0,0);
   }catch(err){canvas.dataset.renderError=String(err&&err.message||err);}
  };
  img.src=new URL("./Dark%20Fantasy%20Female%20Condition%20Panel.png",document.baseURI).href;
