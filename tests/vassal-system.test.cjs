@@ -306,3 +306,32 @@ test("explicitly chosen race remains unlocked after save/load",()=>{
  const s=E.createInitialState({id:"race-migration-chosen",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Human");
  const loaded=E.load(E.save(s));assert.equal(loaded.player.raceChosen,true);assert.equal(loaded.player.race,"Human");
 });
+
+test("Dwarf Drinking Bout can start without all Beer and checks only scheduled payments",()=>{
+ const s=E.createInitialState({id:"dwarf-beer-timing",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Dwarf");
+ s.units.push({id:"dwarf-target",name:"Dwarf ally",race:"Dwarf",rank:"F",status:"active"});
+ const started=E.startVassalRecruitment(s,"dwarf-target");assert.equal(started.completed,false);assert.equal(s.vassalCeremony.beerPerPayment,30);
+ E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony.turnsElapsed,2);
+ s.inventory.items.push({id:"beer1",key:"beer",count:30});E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony.paymentsMade,1);
+ s.inventory.items.push({id:"beer2",key:"beer",count:30});E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);assert.equal(s.vassalCeremony,null);
+ assert.equal(s.vassals.length,1);
+});
+
+test("Dwarf Drinking Bout cancels only when a scheduled Beer payment is short",()=>{
+ const s=E.createInitialState({id:"dwarf-beer-short",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Dwarf");
+ s.units.push({id:"dwarf-target-short",name:"Dwarf ally",race:"Dwarf",rank:"F",status:"active"});
+ E.startVassalRecruitment(s,"dwarf-target-short");E.processVassalCeremonyTurn(s);E.processVassalCeremonyTurn(s);
+ const result=E.processVassalCeremonyTurn(s);assert.equal(result.cancelled,true);assert.equal(s.vassalCeremony,null);
+});
+
+test("Vassal keeps the target's original race and captured targets start at minimum trust",()=>{
+ const s=E.createInitialState({id:"vassal-race-loyalty",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Human");
+ s.prisoners.push({id:"captured-orc",capturedFromId:"enemy-orc",name:"Captured Orc",race:"Orc",rank:"F",status:"captured"});
+ const r=E.startVassalRecruitment(s,"captured-orc");assert.equal(r.vassal.race,"Orc");assert.equal(E.getRelationship(s,r.vassal.id,"player").trust,0);assert.equal(E.getRelationship(s,r.vassal.id,"player").bond,0);
+});
+
+test("Vassal creation rejects missing race instead of silently converting target to Human",()=>{
+ const s=E.createInitialState({id:"vassal-no-race",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Human");
+ s.units.push({id:"race-less",name:"Race-less",rank:"F",status:"active"});
+ assert.throws(()=>E.startVassalRecruitment(s,"race-less"),/no recorded race/);
+});
