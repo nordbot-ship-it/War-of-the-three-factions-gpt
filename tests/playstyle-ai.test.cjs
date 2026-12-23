@@ -112,6 +112,7 @@ test("raid engagement rescue cannot happen until every tracked enemy is defeated
   const b = {
     combatInstanceId: "combat-current",
     turn: 4,
+    log: [],
     enemies: [
       { id: "leader", status: "active", hp: 20, maxHp: 20, playstyle: { party_leadership: { prisoner_rescue: 100 }, prisoner_rescue: 100 } },
       { id: "captive", status: "captured", hp: 0, maxHp: 20, capturedInCombatId: "combat-current", capturedInRaidId: "raid-current", capturedInEngagementId: "engagement-current", captureObservedByParty: true }
@@ -141,7 +142,7 @@ test("a prisoner captured in a previous raid or a different engagement is never 
   s.units.push({ id: "defender", status: "defeated", hp: 0 });
   const leader = { id: "leader", status: "active", hp: 20, maxHp: 20, playstyle: { party_leadership: { prisoner_rescue: 100 } } };
   const captive = { id: "old-captive", status: "captured", hp: 0, maxHp: 20, capturedInCombatId: "previous-combat", capturedInRaidId: "previous-raid", capturedInEngagementId: "previous-engagement", captureObservedByParty: true };
-  const b = { combatInstanceId: "current-combat", turn: 5, enemies: [leader, captive] };
+  const b = { combatInstanceId: "current-combat", turn: 5, log: [], enemies: [leader, captive] };
   const party = { raidId: "current-raid", leaderId: "leader", engagementId: "current-engagement", engagementActive: true, engagementEnemyIds: ["defender"], capturedMemberIds: ["old-captive"] };
   s.prisoners = [{ id: "old-prisoner", capturedFromId: "old-captive", capturedInCombatId: "previous-combat", capturedInRaidId: "previous-raid", capturedInEngagementId: "previous-engagement" }];
   const result = E.resolveRaidPartyPrisonerRescue(s, b, party, [leader]);
