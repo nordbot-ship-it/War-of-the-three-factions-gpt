@@ -64,10 +64,11 @@ function setTerritoryOwner(territoryId,owner){const world=ensureWorldRegistry(),
 function setTerritoryPopulation(territoryId,total,source='simulation',confidence='estimated'){const world=ensureWorldRegistry(),territory=world?.territories?.[territoryId];if(!territory)return false;if(total!==null&&(!Number.isFinite(total)||total<0))throw new Error('Territory population must be a non-negative number or null.');territory.population=territory.population||{};territory.population.total=total===null?null:Math.round(total);territory.population.densityPerSquareMile=total===null?null:Math.round(total/Math.max(.01,territory.areaSquareMiles)*100)/100;territory.population.lastUpdatedDay=state.day||1;territory.population.source=total===null?null:source;territory.population.confidence=total===null?'unknown':confidence;const country=world.countries[territory.countryId];if(country){country.population={knownTotal:0,knownTerritories:0,unknownTerritories:0};for(const id of country.territoryIds){const member=world.territories[id];if(Number.isFinite(member?.population?.total)){country.population.knownTotal+=member.population.total;country.population.knownTerritories++}else country.population.unknownTerritories++}}return true}
 function setCountryPopulation(countryId,population,source='external',asOf=null){const world=ensureWorldRegistry(),country=world?.countries?.[String(countryId)];if(!country)return false;if(population!==null&&(!Number.isFinite(population)||population<0))throw new Error('Country population must be a non-negative number or null.');country.nationalPopulation=population===null?null:Math.round(population);country.populationSource=population===null?null:source;country.populationAsOf=population===null?null:asOf;country.demonLordTerritoryTarget=population===null?null:Math.round(population*.0002);country.populationAssignment=population===null?null:countryPopulationShares(country);country.adventurerEligiblePopulation=population===null?null:country.populationAssignment.order;country.orderTerritoryTarget=population===null?null:orderTerritoryCount(country.areaSquareMiles||0);return true}
 function getCountryDemonLordTarget(countryId){const country=ensureWorldRegistry()?.countries?.[String(countryId)];return country?{countryId:country.id,country:country.name,population:country.nationalPopulation,ratio:.0002,territoryTarget:country.demonLordTerritoryTarget}:null}
-function countryPopulationShares(country){const population=Number(country?.nationalPopulation);if(!Number.isFinite(population)||population<0)return null;const demonLords=Math.round(population*.0002),order=Math.round(population*.8),neutral=Math.max(0,population-order-demonLords);return {total:population,order,neutral,demonLords,orderShare:.8,neutralShare:.1998,demonLordShare:.0002,adventurerEligiblePopulation:order}}
+function countryPopulationShares(country){if(country?.nationalPopulation===null||country?.nationalPopulation===undefined||country?.nationalPopulation==='')return null;const population=Number(country.nationalPopulation);if(!Number.isFinite(population)||population<0)return null;const demonLords=Math.round(population*.0002),order=Math.round(population*.8),neutral=Math.max(0,population-order-demonLords);return {total:population,order,neutral,demonLords,orderShare:.8,neutralShare:.1998,demonLordShare:.0002,adventurerEligiblePopulation:order}}
 function orderTerritoryCount(areaSquareMiles){if(areaSquareMiles>=2000000)return 7;if(areaSquareMiles>=1000000)return 5;if(areaSquareMiles>=500000)return 4;if(areaSquareMiles>=200000)return 3;return 1}
 function placeCountryCode(place){const p=place.properties||{};return String(p.adm0_a3||p.sov_a3||p.iso_a3||'').toUpperCase()}
-function cityPriority(place){const p=place.properties||{},capital=Number(p.adm0cap)===1||String(p.featurecla||'').toLowerCase().includes('admin-0 capital')?1000000000:0;return capital+Math.max(0,Number(p.pop_max)||Number(p.pop_min)||0)+(10-Math.max(0,Number(p.scalerank)||10))*1000}
+function cityPopulation(place){const p=place?.properties||{};for(const key of ['pop_max','pop_min','population','pop_est','POP_MAX','POP_MIN']){const value=Number(p[key]);if(Number.isFinite(value)&&value>0)return value}return 0}
+function cityPriority(place){const p=place.properties||{},capital=Number(p.adm0cap)===1||String(p.featurecla||'').toLowerCase().includes('admin-0 capital')?1000000000:0;return capital+cityPopulation(place)+(10-Math.max(0,Number(p.scalerank)||10))*1000}
 function tileNeighbors(tile){return [[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>territoryAt(tile.lat+dy*tile.latStep,tile.lng+dx*tile.lonStep))}
 function tileKey(tile){return tile?.id||''}
 function findNearbyCountryTile(lat,lng,countryId,blocked,orderSet,maxRadius=9){const origin=territoryGridPosition(lat,lng),first=territoryAt(lat,lng);if(first.valid&&String(first.countryId)===String(countryId)&&!blocked.has(first.id)&&!orderSet.has(first.id))return first;for(let radius=1;radius<=maxRadius;radius++){for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==radius)continue;const candidate=territoryAt(origin.lat+dy*origin.latStep,origin.lng+dx*origin.lonStep);if(candidate.valid&&String(candidate.countryId)===String(countryId)&&!blocked.has(candidate.id)&&!orderSet.has(candidate.id))return candidate}}return null}
@@ -83,19 +84,19 @@ function buildCountryOwnershipLayout(countryId){
  country.populationAssignment=shares;country.adventurerEligiblePopulation=shares.order;
  country.orderTerritoryTarget=id==="392"?1:orderTerritoryCount(country.areaSquareMiles||0);
  const target=Math.max(0,Math.round(shares.demonLords)),desiredClusterCount=target>=20?Math.ceil(target/1100):0;
- const cityRecords=populatedPlaces.filter(place=>placeCountryCode(place)===String(country.iso3||'').toUpperCase()||String(place.properties?.adm0name||'').toLowerCase()===String(country.name||'').toLowerCase()).sort((a,b)=>cityPriority(b)-cityPriority(a));
+ const countryIso3=String(country.iso3||'').toUpperCase(),countryName=String(country.name||'').toLowerCase();const cityRecords=populatedPlaces.filter(place=>{const code=placeCountryCode(place),name=String(place.properties?.adm0name||'').toLowerCase();return (countryIso3&&code===countryIso3)|| (countryName&&name===countryName)}).sort((a,b)=>cityPriority(b)-cityPriority(a));
  const cityCandidates=[],cityLimit=Math.min(500,Math.max(200,desiredClusterCount*2));
  for(const place of cityRecords){
   if(cityCandidates.length>=cityLimit)break;
   const [lng,lat]=place.geometry?.coordinates||[place.properties?.longitude,place.properties?.latitude];
   if(!Number.isFinite(lat)||!Number.isFinite(lng))continue;
   const tile={...territoryGridPosition(lat,lng),valid:true,countryId:id,country:country.name};
-  if(!cityCandidates.some(candidate=>candidate.tile.id===tile.id))cityCandidates.push({tile,lat,lng,priority:cityPriority(place),name:place.properties?.name||'City',capital:Number(place.properties?.adm0cap)===1||String(place.properties?.featurecla||'').toLowerCase().includes('admin-0 capital')});
+  if(!cityCandidates.some(candidate=>candidate.tile.id===tile.id))cityCandidates.push({tile,lat,lng,population:cityPopulation(place),priority:cityPriority(place),name:place.properties?.name||'City',capital:Number(place.properties?.adm0cap)===1||String(place.properties?.featurecla||'').toLowerCase().includes('admin-0 capital')});
  }
  /* Osaka is missing from the current Natural Earth populated-place layer; add major Japanese population centers explicitly. */
  if(id==="392"){
   const supplemental=[["Osaka",34.6937,135.5023,19000000],["Nagoya",35.1815,136.9066,9500000],["Fukuoka",33.5902,130.4017,5500000],["Sapporo",43.0618,141.3545,2600000],["Hiroshima",34.3853,132.4553,2000000],["Sendai",38.2682,140.8694,2300000]];
-  for(const [name,lat,lng,pop] of supplemental){const tile={...territoryGridPosition(lat,lng),valid:true,countryId:id,country:country.name};if(!cityCandidates.some(c=>c.tile.id===tile.id))cityCandidates.push({tile,lat,lng,priority:pop,name,capital:false})}
+  for(const [name,lat,lng,pop] of supplemental){const tile={...territoryGridPosition(lat,lng),valid:true,countryId:id,country:country.name};if(!cityCandidates.some(c=>c.tile.id===tile.id))cityCandidates.push({tile,lat,lng,population:pop,priority:pop,name,capital:false})}
  }
  cityCandidates.sort((a,b)=>b.priority-a.priority);
  const spawnRaw=state?.started&&String(state.startTerritoryId||'')?territoryAt(state.startLat,state.startLng):null;
@@ -114,18 +115,21 @@ function buildCountryOwnershipLayout(countryId){
  }
  const orderSet=new Set(selectedOrder.map(x=>x.tile.id));
  const clusters=[],seedBlocked=new Set(orderSet);
- const sizeForCluster=index=>target>=20?Math.min(1500,Math.max(20,Math.floor(target/Math.max(1,desiredClusterCount))+(index<target%Math.max(1,desiredClusterCount)?1:0))):20;
- if(validSpawnTile){const spawnSize=sizeForCluster(0);clusters.push({id:'C-'+id+'-spawn',center:validSpawnTile.id,seedTile:validSpawnTile,size:spawnSize,radiusTiles:Math.sqrt(spawnSize/Math.PI),source:'spawn'});seedBlocked.add(validSpawnTile.id)}
+ const spawnCity=validSpawnTile?cityCandidates.filter(c=>c.population>0).map(c=>({...c,distanceKm:(()=>{const p1=validSpawnTile.lat*Math.PI/180,p2=c.lat*Math.PI/180,dp=(c.lat-validSpawnTile.lat)*Math.PI/180,dl=(c.lng-validSpawnTile.lng)*Math.PI/180,a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))})()})).filter(c=>c.distanceKm<=100).sort((a,b)=>a.distanceKm-b.distanceKm)[0]||null:null;
+ const spawnSize=validSpawnTile?Math.max(20,Math.min(Math.max(20,target),spawnCity?Math.round(spawnCity.population*.0002):Math.floor(target/Math.max(1,desiredClusterCount)))):0;
+ const remainingTarget=Math.max(0,target-spawnSize),remainingClusterCount=Math.max(0,desiredClusterCount-(validSpawnTile?1:0));
+ const remainingSizes=Array.from({length:remainingClusterCount},(_,i)=>remainingClusterCount?Math.floor(remainingTarget/remainingClusterCount)+(i<remainingTarget%remainingClusterCount?1:0):0);
+ if(validSpawnTile){clusters.push({id:'C-'+id+'-spawn',center:validSpawnTile.id,seedTile:validSpawnTile,size:spawnSize,radiusTiles:Math.sqrt(spawnSize/Math.PI),source:'spawn',city:spawnCity?.name||null,cityPopulation:spawnCity?.population||null});seedBlocked.add(validSpawnTile.id)}
  const addClusterSeed=(candidate,source)=>{
   if(!candidate?.valid||String(candidate.countryId)!==id||seedBlocked.has(candidate.id))return false;
   if(clusters.some(c=>Math.hypot((candidate.lat-c.seedTile.lat)/candidate.latStep,(candidate.lng-c.seedTile.lng)/candidate.lonStep)<4))return false;
-  const size=sizeForCluster(clusters.length);clusters.push({id:'C-'+id+'-'+clusters.length,center:candidate.id,seedTile:candidate,size,radiusTiles:Math.sqrt(size/Math.PI),source});
+  const size=remainingSizes[Math.max(0,clusters.length-(validSpawnTile?1:0))]??0;if(size<=0)return false;
+  clusters.push({id:'C-'+id+'-'+clusters.length,center:candidate.id,seedTile:candidate,size,radiusTiles:Math.sqrt(size/Math.PI),source});
   seedBlocked.add(candidate.id);return true;
  };
  for(const candidate of cityCandidates){
   if(clusters.length>=Math.max(desiredClusterCount,validSpawnTile?1:0))break;
-  let seed=candidate.tile;
-  if(seedBlocked.has(seed.id))seed=findNearbyCountryTile(candidate.lat,candidate.lng,id,seedBlocked,orderSet,5);
+  const seed=findNearbyCountryTile(candidate.lat,candidate.lng,id,seedBlocked,orderSet,5);
   if(seed)addClusterSeed(seed,candidate.name);
  }
  const record=landFeatureRecords.find(r=>String(r.id)===id),bounds=record?.bounds;
@@ -137,8 +141,8 @@ function buildCountryOwnershipLayout(countryId){
     const randomBase=(Number(state?.seed)||1)+ci*104729;
     const lat=south+hash(randomBase,attempt*2+1)*(north-south),lng=west+hash(randomBase,attempt*2+2)*(east-west),countryHit=countryAt(lat,lng);
     if(countryHit&&String(countryHit.id)===id){
-     const pos={...territoryGridPosition(lat,lng),valid:true,countryId:id,country:countryHit.name};
-     if(!seedBlocked.has(pos.id)&&!clusters.some(c=>Math.hypot((pos.lat-c.seedTile.lat)/pos.latStep,(pos.lng-c.seedTile.lng)/pos.lonStep)<4))seed=pos;
+     const pos=findNearbyCountryTile(lat,lng,id,seedBlocked,orderSet,5);
+     if(pos&&!clusters.some(c=>Math.hypot((pos.lat-c.seedTile.lat)/pos.latStep,(pos.lng-c.seedTile.lng)/pos.lonStep)<4))seed=pos;
     }
    }
    if(!seed)break;
@@ -146,7 +150,7 @@ function buildCountryOwnershipLayout(countryId){
   }
  }
  const planned=clusters.reduce((sum,c)=>sum+c.size,0),chaosSet=new Set();
- country.ownershipLayout={version:3,generatedSeed:state?.seed||0,orderTerritoryIds:selectedOrder.map(x=>x.tile.id),chaosClusterCount:clusters.length,clusterSeparationTiles:0,chaosTerritoriesAllocated:planned,chaosTerritoriesTarget:target,unallocatedChaosTerritories:Math.max(0,target-planned),orderTerritoryTarget:country.orderTerritoryTarget,orderTerritoryCount:selectedOrder.length,orderCityNames:selectedOrder.map(x=>x.name),generationMode:'lazy-radius-clusters'};
+ country.ownershipLayout={version:3,generatedSeed:state?.seed||0,orderTerritoryIds:selectedOrder.map(x=>x.tile.id),chaosClusterCount:clusters.length,clusterSeparationTiles:0,chaosTerritoriesAllocated:planned,chaosTerritoriesTarget:target,unallocatedChaosTerritories:Math.max(0,target-planned),orderTerritoryTarget:country.orderTerritoryTarget,orderTerritoryCount:selectedOrder.length,orderCityNames:selectedOrder.map(x=>x.name),generationMode:'lazy-radius-clusters',spawnCity:spawnCity?.name||null,spawnCityPopulation:spawnCity?.population||null,spawnClusterSize:validSpawnTile?spawnSize:0};
  const layout={countryId:id,chaosTerritories:chaosSet,orderTerritories:orderSet,clusters,shares,generated:true};
  ownershipLayouts.set(id,layout);return layout;
 }
@@ -159,7 +163,7 @@ function initMap(){if(map){map.setView([state.startLat,state.startLng],4);refres
 map=L.map('worldMap',{worldCopyJump:true,preferCanvas:true,minZoom:2,maxZoom:16,zoomControl:true}).setView([state.started?state.startLat:20,state.started?state.startLng:0],state.started?4:2);
 L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'Map data: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style: © <a href="https://opentopomap.org">OpenTopoMap</a>'}).addTo(map);
 territoryLayer=L.layerGroup().addTo(map);map.on('moveend zoomend',refreshTerritories);map.on('click',chooseStartPoint);loadLandData()}
-async function loadLandData(){try{const res=await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');if(!res.ok)throw Error('HTTP '+res.status);const topo=await res.json();const geo=topojson.feature(topo,topo.objects.countries);landFeatures=geo.features;prepareLandFeatures(landFeatures);tileLandCache.clear();loadCountryPopulationData();loadPopulatedPlaceData();countryLayer=L.geoJSON(geo,{style:{color:'#d2d2d2',weight:1,opacity:.5,fillOpacity:0,interactive:false}}).addTo(map);mapReady=true;$('mapStatus').textContent=landFeatureRecords.length+' country boundary areas loaded. Only territories with at least 75% land are registered. '+(state.started?'':'Select a qualifying land territory to begin.');refreshTerritories()}catch(e){$('mapStatus').textContent='Terrain basemap is available, but country data could not load. Territory registration is unavailable until connection is restored.'}}
+async function loadLandData(){try{const res=await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');if(!res.ok)throw Error('HTTP '+res.status);const topo=await res.json();const geo=topojson.feature(topo,topo.objects.countries);landFeatures=geo.features;prepareLandFeatures(landFeatures);tileLandCache.clear();await Promise.all([loadCountryPopulationData(),loadPopulatedPlaceData()]);if(state?.started)ensureWorldRegistry();ownershipLayouts.clear();countryLayer=L.geoJSON(geo,{style:{color:'#d2d2d2',weight:1,opacity:.5,fillOpacity:0,interactive:false}}).addTo(map);mapReady=true;$('mapStatus').textContent=landFeatureRecords.length+' country boundary areas loaded. Population and city data ready; only territories with at least 75% land are registered. '+(state.started?'':'Select a qualifying land territory to begin.');refreshTerritories()}catch(e){$('mapStatus').textContent='Terrain basemap is available, but country or population data could not load. Territory registration is unavailable until connection is restored.'}}
 function chooseStartPoint(e){if(state?.started)return;const t=territoryAt(e.latlng.lat,e.latlng.lng);if(!t.valid){pendingStart=null;$('startHere').disabled=true;$('startSelection').textContent='That tile is only '+(t.landFraction*100).toFixed(0)+'% land. Territories must be at least 75% land.';if(startMarker){map.removeLayer(startMarker);startMarker=null}return}pendingStart={lat:t.lat,lng:t.lng,id:t.id,country:t.country,countryId:t.countryId,landFraction:t.landFraction};if(startMarker)map.removeLayer(startMarker);startMarker=L.circleMarker([t.lat,t.lng],{radius:8,color:'#fff',weight:3,fillColor:'#111',fillOpacity:1}).addTo(map);$('startSelection').textContent=t.country+' · '+t.id+' · '+(t.landFraction*100).toFixed(0)+'% land · approximately 4 square miles.';$('startHere').disabled=false}
 function refreshTerritories(){
  if(!map||!mapReady||!state||!state.started)return;
