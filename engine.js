@@ -169,7 +169,7 @@
       prisoners:[],dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
       world:{population:{order:5598600000,neutral:1398600000,chaos:1400000},territoryLedger:[],relationships:[],order:{}}
     };
-    ensureOrderSystems(state);return state;
+    ensureOrderSystems(state);ensureRelationships(state);return state;
   }
 
   function assertState(s) {
