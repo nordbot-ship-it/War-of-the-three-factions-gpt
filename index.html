@@ -71,6 +71,18 @@ const TERRAIN_TYPES={
  mesa:{id:'mesa',name:'Mesa',class:'land',description:'Desert mountains: elevated plateaus, steep escarpments, and arid rock formations.'},
  ocean:{id:'ocean',name:'Ocean',class:'water',description:'Open saltwater; distinct from coastal land and inland lakes.'}
 };
+const WORLD_TILE_SET_TYPES=Object.freeze({
+ road:Object.freeze({id:'road',name:'Road'}),
+ village:Object.freeze({id:'village',name:'Village'}),
+ town:Object.freeze({id:'town',name:'Town'}),
+ city:Object.freeze({id:'city',name:'City'}),
+ port:Object.freeze({id:'port',name:'Port'}),
+ fort:Object.freeze({id:'fort',name:'Fort'}),
+ castle:Object.freeze({id:'castle',name:'Castle'}),
+ watch_tower:Object.freeze({id:'watch_tower',name:'Watch Tower'})
+});
+const WORLD_TILE_SET_IDS=Object.keys(WORLD_TILE_SET_TYPES);
+function normalizeWorldTileSetId(value){const id=String(value||'').toLowerCase().replace(/[ -]+/g,'_');return WORLD_TILE_SET_TYPES[id]?id:null}
 const TERRAIN_IDS=Object.keys(TERRAIN_TYPES);
 function normalizeTerrainId(value){const id=String(value||'').toLowerCase().replace(/[ -]+/g,'_');return TERRAIN_TYPES[id]?id:null}
 function setTileTerrain(id,terrain){const tile=tileById.get(id),terrainId=normalizeTerrainId(terrain);if(!tile||!terrainId)return false;tile.terrain=terrainId;return true}
@@ -240,7 +252,7 @@ function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.wor
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
-window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,setTileTerrain,getTileTerrain,getTerrainCounts:()=>({...window.FantasyWorldTerrainCounts})};
+window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,worldTileSetTypes:WORLD_TILE_SET_TYPES,worldTileSetIds:WORLD_TILE_SET_IDS,normalizeWorldTileSetId,setTileTerrain,getTileTerrain,getTerrainCounts:()=>({...window.FantasyWorldTerrainCounts})};
 function beginSetup(){if(!mapReady){$('mapStatus').textContent='The atlas is still loading. Please wait a moment.';return}state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;mapViews.setup={scale:1,ox:0,oy:0};$('startHere').disabled=true;$('startSelection').textContent='Select a valid land territory on the map.';show('setup');drawMap('setup');$('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated; all meet the 75% land requirement.'}
 function buildTestOwnership(startId,seed){
  const sizes=[300,350,400,450,500,550,600,450,400,350,300,350];
