@@ -495,6 +495,8 @@
     return clone(stack);
   }
   function changeDemonLordRace(s,race) {
+    if(s.player.level<3)throw new Error("Demon Lord race selection unlocks at level 3.");
+    if(s.player.raceChosen)throw new Error("Your Demon Lord race has already been chosen.");
     const key=String(race||"").toLowerCase().trim().replace(/[ -]/g,"_"),affinity=RACE_ELEMENTAL_AFFINITIES[key];
     if(!affinity)throw new Error(`No elemental affinity has been assigned to ${race}.`);
     s.player.race=String(race);s.player.raceChosen=true;s.player.elementalAffinity=affinity;addEvent(s,"race",`Demon Lord race changed to ${race}; affinity is now ${affinity}.`);return {race:s.player.race,elementalAffinity:affinity};
