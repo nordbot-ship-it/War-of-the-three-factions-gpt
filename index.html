@@ -391,7 +391,7 @@ function tileAt(x,y){
  }
  return null;
 }
-function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets)state.world.tileSets=generateWorldTileSets(state.seed||1);return state.world}
+function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
@@ -449,7 +449,7 @@ function buildTestOwnership(startId,seed){
  const chaosCount=Object.values(owners).filter(v=>v==='chaos'||v==='you').length;
  const orderCount=orderIds.size;
  if(chaosCount!==5000||orderCount!==1000)throw new Error('Ownership allocation mismatch: '+chaosCount+' Demon Lord, '+orderCount+' Order.');
- return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'test-v1',counts:{demonLord:5000,neutral:14000,order:1000},clusterSeeds,owners,tileSets:generateWorldTileSets(seed)};
+ return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'test-v1',counts:{demonLord:5000,neutral:14000,order:1000},clusterSeeds,owners,tileSets:generateWorldTileSets(seed),tileSetVersion:2};
 }
 function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:7,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:buildTestOwnership(pendingStart.id,seed)};$('gameMapWrap').insertBefore($('worldMap'),$('gameMapWrap').firstChild);mapViews.game={scale:1,ox:0,oy:0};renderGame();sendDungeonInit();show('game');drawMap('game')}
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent=state.gameOver?'GAME OVER · Day '+state.day+' · Turn '+state.turn:'Day '+state.day+' · Turn '+state.turn;$('endTurn').disabled=!!state.gameOver;if(state.gameOver)$('turnMessage').textContent='The Demon Lord has fallen. This world can no longer advance.';const counts=state.world?.counts;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Ownership test · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString();}
