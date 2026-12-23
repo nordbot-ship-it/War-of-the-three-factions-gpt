@@ -623,7 +623,7 @@ function drawMap(which){
   
    // Default View marks every territory owned by the player in red.
    if(mode==='default'&&owner==='you'){ctx.fillStyle='rgba(229,57,53,.58)';ctx.fill(t.path,'evenodd')}
-   if(mode==='factions'&&owner!=='neutral'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';ctx.fill(t.path,'evenodd')}
+   if(mode==='factions'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':owner==='order'?'rgba(255,255,255,.88)':'rgba(205,210,215,.48)';ctx.fill(t.path,'evenodd')}
  }
  const showArt=which==='game'&&!!state?.world?.tileSets;
  if(showArt)drawTileArt(ctx,view);
