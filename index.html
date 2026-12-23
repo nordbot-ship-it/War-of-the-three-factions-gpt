@@ -117,6 +117,20 @@ function worldTileDistances(targetIds,maxDistance=Infinity){
  }
  return dist;
 }
+function extendWorldTileDistances(dist,sourceId,maxDistance=Infinity){
+ const queue=[sourceId],seen=new Set([sourceId]);
+ if((dist.get(sourceId)??Infinity)>0)dist.set(sourceId,0);
+ for(let head=0;head<queue.length;head++){
+  const id=queue[head],d=dist.get(id);
+  if(d>=maxDistance)continue;
+  for(const next of tileById.get(id)?.neighbors||[]){
+   if(seen.has(next))continue;
+   const nextDistance=d+1;
+   if(nextDistance>maxDistance||(dist.get(next)??Infinity)<=nextDistance)continue;
+   dist.set(next,nextDistance);seen.add(next);queue.push(next);
+  }
+ }
+}
 function generateWorldTileSets(seed){
  const assigned={},cityIds=[],portIds=[],castleIds=[],fortIds=[];
  const cityTerrain=new Set(['forest','desert','plains','riverland']);
@@ -197,7 +211,7 @@ function generateWorldTileSets(seed){
   if(assigned[id]||!villageTerrain.has(item.tile.terrain))continue;
   if(hash((seed||1)+49999,item.index+97)>.22)continue;
   if((cityDistances.get(id)??Infinity)>15||(castleDistances.get(id)??Infinity)<=15)continue;
-  assigned[id]='castle';castleIds.push(id);castleDistances=worldTileDistances(castleIds,15);
+  assigned[id]='castle';castleIds.push(id);extendWorldTileDistances(castleDistances,id,15);
  }
  // Forts must be near a settlement (including ports), and at least 10 tiles from castles and other forts.
  const settlementIds=tiles.filter(t=>['city','town','village','port'].includes(assigned[t.id])).map(t=>t.id);
@@ -210,7 +224,7 @@ function generateWorldTileSets(seed){
   if(hash((seed||1)+70001,item.index+193)>.24)continue;
   if((settlementDistances.get(id)??Infinity)>10)continue;
   if((castleExclusionDistances.get(id)??Infinity)<=10||(fortDistances.get(id)??Infinity)<=10)continue;
-  assigned[id]='fort';fortIds.push(id);fortDistances=worldTileDistances(fortIds,10);
+  assigned[id]='fort';fortIds.push(id);extendWorldTileDistances(fortDistances,id,10);
  }
  // Build a separate connected road network on each contiguous landmass.
  // Every city is connected to the local city network; every castle joins it too.
@@ -228,7 +242,7 @@ function generateWorldTileSets(seed){
  }
  function findRoadPath(targetId,connected){
   const blocked=new Set();
-  for(let attempt=0;attempt<40;attempt++){
+  for(let attempt=0;attempt<8;attempt++){
    const queue=[],previous=new Map(),seen=new Set();
    for(const id of connected){queue.push(id);seen.add(id);previous.set(id,null)}
    let found=null;
@@ -312,10 +326,17 @@ function generateWorldTileSets(seed){
   for(const oldId of [...localCastles]){
    const tooFarFromCity=(localCityDistances.get(oldId)??Infinity)>15;
    if(reachable.has(oldId)&&!tooFarFromCity)continue;
-   const currentCastleSpacing=worldTileDistances(castleIds.filter(id=>id!==oldId),15);
-   const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&villageTerrain.has(tileById.get(id).terrain)&&(localCityDistances.get(id)??Infinity)<=15&&(currentCastleSpacing.get(id)??Infinity)>15&&canAttach(id));
-   options.sort((a,b)=>Number(!!assigned[a])-Number(!!assigned[b])||hash((seed||1)+199999,tileById.get(a).cy|0)-hash((seed||1)+199999,tileById.get(b).cy|0));
-   const next=options[0];if(!next)continue;
+   const currentCastleSpacing=new Map();
+   for(const castleId of castleIds)if(castleId!==oldId)extendWorldTileDistances(currentCastleSpacing,castleId,15);
+   let next=null,bestScore=Infinity;
+   for(const candidateId of component){
+    if(candidateId===oldId||routeTypes.has(assigned[candidateId]))continue;
+    const candidate=tileById.get(candidateId);
+    if(!villageTerrain.has(candidate.terrain)||(localCityDistances.get(candidateId)??Infinity)>15||(currentCastleSpacing.get(candidateId)??Infinity)<=15||!canAttach(candidateId))continue;
+    const score=hash((seed||1)+199999,candidate.cy|0);
+    if(score<bestScore){bestScore=score;next=candidateId}
+   }
+   if(!next)continue;
    if(assigned[next]==='fort')fortIds.splice(fortIds.indexOf(next),1);
    delete assigned[oldId];assigned[next]='castle';castleIds[castleIds.indexOf(oldId)]=next;reachable.add(next);
   }
@@ -324,18 +345,23 @@ function generateWorldTileSets(seed){
  const finalCastleDistances=worldTileDistances(castleIds,10);
  const finalSettlements=tiles.filter(tile=>['city','town','village','port'].includes(assigned[tile.id])).map(tile=>tile.id);
  const finalSettlementDistances=worldTileDistances(finalSettlements,10);
- let finalFortDistances=worldTileDistances([],10);
+ let finalFortDistances=new Map(),retainedFortIds=[];
  for(const fortId of [...fortIds]){
+  if(assigned[fortId]!=='fort')continue;
   const hasSettlement=(finalSettlementDistances.get(fortId)??Infinity)<=10;
   const conflicts=(finalCastleDistances.get(fortId)??Infinity)<=10||(finalFortDistances.get(fortId)??Infinity)<=10;
-  if(hasSettlement&&!conflicts){finalFortDistances=worldTileDistances(fortIds.filter(id=>id!==fortId&&assigned[id]==='fort'),10);continue}
-  const options=tiles.filter(tile=>tile.id!==fortId&&!assigned[tile.id]&&villageTerrain.has(tile.terrain)&&(finalSettlementDistances.get(tile.id)??Infinity)<=10&&(finalCastleDistances.get(tile.id)??Infinity)>10&&(finalFortDistances.get(tile.id)??Infinity)>10);
-  options.sort((a,b)=>hash((seed||1)+299993,a.cx|0)-hash((seed||1)+299993,b.cx|0));
-  const next=options[0];
-  if(next){delete assigned[fortId];assigned[next.id]='fort';fortIds[fortIds.indexOf(fortId)]=next.id}
-  else{delete assigned[fortId];fortIds.splice(fortIds.indexOf(fortId),1)}
-  finalFortDistances=worldTileDistances(fortIds.filter(id=>assigned[id]==='fort'),10);
+  if(hasSettlement&&!conflicts){retainedFortIds.push(fortId);extendWorldTileDistances(finalFortDistances,fortId,10);continue}
+  let next=null,bestScore=Infinity;
+  for(const tile of tiles){
+   if(tile.id===fortId||assigned[tile.id]||!villageTerrain.has(tile.terrain))continue;
+   if((finalSettlementDistances.get(tile.id)??Infinity)>10||(finalCastleDistances.get(tile.id)??Infinity)<=10||(finalFortDistances.get(tile.id)??Infinity)<=10)continue;
+   const score=hash((seed||1)+299993,tile.cx|0);
+   if(score<bestScore){bestScore=score;next=tile}
+  }
+  delete assigned[fortId];
+  if(next){assigned[next.id]='fort';retainedFortIds.push(next.id);extendWorldTileDistances(finalFortDistances,next.id,10)}
  }
+ fortIds.length=0;fortIds.push(...retainedFortIds);
  // Remove any leftover road fragments from a settlement relocation; every
  // retained road must belong to a network reachable from a city.
  const cityReachable=new Set([...cityIds,...portIds]),cityQueue=[...cityIds,...portIds];
