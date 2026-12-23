@@ -92,6 +92,7 @@ function sendDungeonInit(){
   start:{id:state.startTerritoryId||'world-start',country:start?.region||'Unknown Region',lat:0,lng:0}
  },'*');
 }
+$('dungeonFrame').addEventListener('load',()=> $('dungeonFrame').contentWindow.postMessage({type:'dungeon-parent-ready'},'*'));
 window.addEventListener('message',event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
  const data=event.data;
