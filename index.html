@@ -457,14 +457,17 @@ function generateCountries(seed,tileSets){
  // are reserved for splitting the Heartlands, Verdant Isles, Astral Marches,
  // and Frostcrown rather than expanding elsewhere.
  const splitTargets=[
-  {kind:'central',minimum:3},
-  {kind:'tropical',minimum:2},
-  {kind:'astral',minimum:2},
-  {kind:'snow',minimum:2}
+  // Reserve Astral's split first so the other regions cannot consume its slot.
+  {name:'The Astral Marches',kind:'astral',minimum:2},
+  {name:'The Heartlands',kind:'central',minimum:3},
+  {name:'The Verdant Isles',kind:'tropical',minimum:2},
+  {name:'The Frostcrown',kind:'snow',minimum:2}
  ];
  let extraCountryCount=0;
  for(const target of splitTargets){
-  const regionTiles=tiles.filter(t=>t.regionKind===target.kind);
+  // Match the explicit region label as well as its internal kind. This avoids
+  // silently skipping a region if its display name and kind metadata diverge.
+  const regionTiles=tiles.filter(t=>t.region===target.name||t.regionKind===target.kind);
   if(regionTiles.length<2)continue;
   const regionIds=new Set(regionTiles.map(t=>t.id));
   const presentIds=[...new Set(regionTiles.map(t=>owner.get(t.id)).filter(Boolean))];
@@ -481,29 +484,28 @@ function generateCountries(seed,tileSets){
    }
    seeds.push({id:representative.id,countryId});
   }
-  while(presentIds.length+extraCountryCountForRegion(seeds,presentIds)<target.minimum&&extraCountryCount<5){
+  // Add enough new capital seeds to meet this region's minimum, subject to
+  // the five-country global ceiling. Astral is processed first to protect its slot.
+  while(seeds.length<target.minimum&&extraCountryCount<5){
    let seedTile=null,best=-Infinity;
    for(const tile of regionTiles){
     if(seeds.some(seed=>seed.id===tile.id))continue;
-    const nearest=seeds.length?Math.min(...seeds.map(seed=>{const p=tileById.get(seed.id);const dx=tile.cx-p.cx,dy=tile.cy-p.cy;return dx*dx+dy*dy})):Infinity;
+    const nearest=seeds.length?Math.min(...seeds.map(seed=>{
+     const p=tileById.get(seed.id),dx=tile.cx-p.cx,dy=tile.cy-p.cy;return dx*dx+dy*dy;
+    })):Infinity;
     if(nearest>best){best=nearest;seedTile=tile}
    }
    if(!seedTile)break;
-   // Keep the same city-anchored country model. Reuse a non-capital city when
-   // possible; otherwise establish a city at the new split's capital tile.
-   const oldCountryId=owner.get(seedTile.id);
-   const oldCountry=countries.find(c=>c.id===oldCountryId);
+   const oldCountry=countries.find(c=>c.id===owner.get(seedTile.id));
    if(oldCountry&&seedTile.id!==oldCountry.capitalId)oldCountry.cityIds=oldCountry.cityIds.filter(id=>id!==seedTile.id);
    if(tileSets[seedTile.id]!=='city')tileSets[seedTile.id]='city';
-   const id='country-'+(countries.length+1);
-   countries.push({id,name:'Country '+(countries.length+1),territoryIds:[],cityIds:[seedTile.id],capitalId:seedTile.id});
+   const number=countries.length+1,id='country-'+number;
+   countries.push({id,name:'Country '+number,territoryIds:[],cityIds:[seedTile.id],capitalId:seedTile.id});
    seeds.push({id:seedTile.id,countryId:id});
    extraCountryCount++;
   }
   if(seeds.length<2)continue;
-  // Seed any disconnected piece of this named region with the nearest existing
-  // regional country. This keeps every island/component assigned without allowing
-  // the regional partition to leak across its geographic boundary.
+  // Ensure every disconnected island/component inside this region has a seed.
   const seededIds=new Set(seeds.map(seed=>seed.id)),seen=new Set();
   for(const start of regionTiles){
    if(seen.has(start.id))continue;
@@ -515,7 +517,10 @@ function generateCountries(seed,tileSets){
    }
    if(!hasSeed){
     let chosen=seeds[0],best=Infinity;
-    for(const seed of seeds){const p=tileById.get(seed.id);for(const tile of component){const dx=tile.cx-p.cx,dy=tile.cy-p.cy,d=dx*dx+dy*dy;if(d<best){best=d;chosen=seed}}}
+    for(const seed of seeds){
+     const p=tileById.get(seed.id);
+     for(const tile of component){const dx=tile.cx-p.cx,dy=tile.cy-p.cy,d=dx*dx+dy*dy;if(d<best){best=d;chosen=seed}}
+    }
     let nearestTile=component[0];best=Infinity;const p=tileById.get(chosen.id);
     for(const tile of component){const dx=tile.cx-p.cx,dy=tile.cy-p.cy,d=dx*dx+dy*dy;if(d<best){best=d;nearestTile=tile}}
     seeds.push({id:nearestTile.id,countryId:chosen.countryId});seededIds.add(nearestTile.id);
@@ -540,7 +545,6 @@ function generateCountries(seed,tileSets){
   }
   for(const tile of regionTiles){const assigned=regionalOwner.get(tile.id);if(assigned)owner.set(tile.id,assigned)}
  }
- function extraCountryCountForRegion(seeds,baseIds){return seeds.length-baseIds.length}
  if(owner.size!==tiles.length)throw new Error('Country generation left territories unassigned ('+owner.size+'/'+tiles.length+').');
  const territoryCountry={};
  for(const tile of tiles){const id=owner.get(tile.id);territoryCountry[tile.id]=id;countries.find(c=>c.id===id)?.territoryIds.push(tile.id)}
