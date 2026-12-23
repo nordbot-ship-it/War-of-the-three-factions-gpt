@@ -84,13 +84,92 @@ const WORLD_TILE_SET_TYPES=Object.freeze({
 });
 const WORLD_TILE_SET_IDS=Object.keys(WORLD_TILE_SET_TYPES);
 const WORLD_TILE_SET_SPAWN_CHANCE=.06;
+function worldTileDistance(startId,targetIds,maxDistance=Infinity){
+ const targets=targetIds instanceof Set?targetIds:new Set(targetIds);
+ const queue=[startId],dist=new Map([[startId,0]]);
+ for(let head=0;head<queue.length;head++){
+  const id=queue[head],d=dist.get(id);
+  if(targets.has(id))return d;
+  if(d>=maxDistance)continue;
+  const tile=tileById.get(id);
+  for(const next of tile?.neighbors||[])if(!dist.has(next)){dist.set(next,d+1);queue.push(next)}
+ }
+ return Infinity;
+}
 function generateWorldTileSets(seed){
- const assigned={};
- tiles.forEach((tile,index)=>{
-  if(hash((seed||1)+7919,index+104729)>=WORLD_TILE_SET_SPAWN_CHANCE)return;
-  const typeIndex=Math.floor(hash((seed||1)+15485863,index+32452843)*WORLD_TILE_SET_IDS.length);
-  assigned[tile.id]=WORLD_TILE_SET_IDS[Math.min(typeIndex,WORLD_TILE_SET_IDS.length-1)];
- });
+ const assigned={},cityIds=[],castleIds=[],fortIds=[];
+ const cityTerrain=new Set(['forest','desert','plains','riverland']);
+ const townTerrain=new Set([...cityTerrain,'lakeland']);
+ const villageTerrain=new Set([...townTerrain,'mesa','mountains']);
+ const candidates=tiles.map((tile,index)=>({tile,index,roll:hash((seed||1)+7919,index+104729),pick:hash((seed||1)+15485863,index+32452843)}))
+  .filter(x=>x.roll<WORLD_TILE_SET_SPAWN_CHANCE)
+  .sort((a,b)=>a.pick-b.pick);
+ const eligible=(tile,type)=>type==='port'?tile.terrain==='coastland':type==='city'?cityTerrain.has(tile.terrain):type==='town'?townTerrain.has(tile.terrain):type==='village'?villageTerrain.has(tile.terrain):type==='watch_tower';
+ for(const item of candidates){
+  const {tile}=item;
+  const type=WORLD_TILE_SET_IDS[Math.min(7,Math.floor(item.pick*8))];
+  if(type==='road')continue;
+  if(type==='castle'||type==='fort')continue;
+  if(!eligible(tile,type)||assigned[tile.id])continue;
+  assigned[tile.id]=type;
+  if(type==='city')cityIds.push(tile.id);
+ }
+ // Castles use village terrain rules and must be within 15 territory steps of a city.
+ const citySet=new Set(cityIds);
+ for(const item of candidates){
+  const id=item.tile.id;
+  if(assigned[id]||!villageTerrain.has(item.tile.terrain))continue;
+  if(hash((seed||1)+49999,item.index+97)>.22)continue;
+  if(worldTileDistance(id,citySet,15)<=15){assigned[id]='castle';castleIds.push(id)}
+ }
+ // Forts use castle terrain rules, sit within 10 steps of a settlement, and are
+ // excluded near any city that already has a castle within its 15-tile radius.
+ const settlementIds=tiles.filter(t=>['city','town','village'].includes(assigned[t.id])).map(t=>t.id);
+ const citiesWithCastle=new Set();
+ for(const cityId of cityIds)if(castleIds.some(castleId=>worldTileDistance(cityId,[castleId],15)<=15))citiesWithCastle.add(cityId);
+ for(const item of candidates){
+  const id=item.tile.id;
+  if(assigned[id]||!villageTerrain.has(item.tile.terrain))continue;
+  if(hash((seed||1)+70001,item.index+193)>.24)continue;
+  if(worldTileDistance(id,settlementIds,10)>10)continue;
+  if(cityIds.some(cityId=>citiesWithCastle.has(cityId)&&worldTileDistance(id,[cityId],10)<=10))continue;
+  assigned[id]='fort';fortIds.push(id);
+ }
+ // Build a connected road network between all cities and castles. Roads occupy
+ // otherwise empty tiles; each road may touch at most two road/city/castle tiles.
+ const terminals=[...cityIds,...castleIds].sort((a,b)=>hash((seed||1)+88001,tileById.get(a).cx|0)-hash((seed||1)+88001,tileById.get(b).cx|0));
+ const connected=new Set();
+ if(terminals.length)connected.add(terminals[0]);
+ const routeTypes=new Set(['road','city','castle']);
+ const routeNeighborCount=id=>(tileById.get(id)?.neighbors||[]).reduce((n,next)=>n+(routeTypes.has(assigned[next])?1:0),0);
+ function findRoadPath(targetId){
+  const queue=[],previous=new Map(),seen=new Set();
+  for(const id of connected){queue.push(id);seen.add(id);previous.set(id,null)}
+  let found=null;
+  for(let head=0;head<queue.length&&!found;head++){
+   const id=queue[head];
+   if(id===targetId){found=id;break}
+   for(const next of tileById.get(id)?.neighbors||[]){
+    if(seen.has(next))continue;
+    if(next!==targetId&&assigned[next])continue;
+    if(next===targetId&& !['city','castle'].includes(assigned[next]))continue;
+    if(next!==targetId){
+     const count=(tileById.get(next)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||seen.has(adj)&&assigned[adj]==='road'?1:0),0);
+     if(count>2)continue;
+    }
+    seen.add(next);previous.set(next,id);queue.push(next);
+   }
+  }
+  if(!found)return null;
+  const path=[];for(let id=found;id!==null;id=previous.get(id))path.push(id);
+  return path.reverse();
+ }
+ for(const target of terminals.slice(1)){
+  if(connected.has(target))continue;
+  const path=findRoadPath(target);
+  if(!path)continue;
+  for(const id of path){if(!assigned[id])assigned[id]='road';connected.add(id)}
+ }
  return assigned;
 }
 function getWorldTileSet(tileOrId){
