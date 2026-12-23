@@ -612,7 +612,7 @@ function drawMap(which){
    if(mode==='default'&&owner==='you'){ctx.fillStyle='rgba(229,57,53,.58)';ctx.fill(t.path,'evenodd')}
    if(mode==='factions'&&owner!=='neutral'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';ctx.fill(t.path,'evenodd')}
  }
- const showArt=which==='game'&&mode!=='factions'&&!!state?.world?.tileSets;
+ const showArt=which==='game'&&!!state?.world?.tileSets;
  if(showArt)drawTileArt(ctx,view);
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
