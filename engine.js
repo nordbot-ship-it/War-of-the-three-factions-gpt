@@ -2913,7 +2913,7 @@
               }else if(hostileTarget){
                 const category=chosenSkill.actionType==="spell"?"magic":chosenSkill.actionType==="ranged"?"ranged":["control","debuff"].includes(chosenSkill.actionType)?"control":"melee";
                 const baseline=category==="magic"?80:category==="ranged"?90:category==="control"?70:100;
-                const check=resolveCombatAttackCheck(enemy,hostileTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,hostileTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline});
+                const check=resolveCombatAttackCheck(enemy,hostileTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,hostileTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false});
                 skillHit=check.outcome!=="dodged"&&check.outcome!=="critical_miss";
                 if(skillHit){
                   const raw=["spell","control","debuff"].includes(chosenSkill.actionType)?Number(values.damage)||0:Math.max(1,Number(enemy.damage)||1)*(Number(chosenSkill.damageMultiplier)||1)*weaponDamageMultiplier(enemy,category);
@@ -3111,7 +3111,7 @@
       }
     }
 
-        for(const unit of [s.player,...livingAllies(),...b.enemies])if(hasStatus(unit,"stunned")){unit.turnBP=0;if(unit===s.player)unit.ap=0;}
+        for(const unit of [s.player,...livingAllies(),...b.enemies])if(hasStatus(unit,"stunned")){if(unit===s.player)unit.ap=0;else unit.turnBP=0;}
         refreshPartyVision();
         return completeCombatTurn(s,b);
   }
