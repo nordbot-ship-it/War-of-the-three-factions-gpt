@@ -403,7 +403,7 @@ function ambientDialogueLine(b){
   const old=memory.actors[target.id]||{};
   const status=target.status||'active';
   if(old.hp!==undefined&&Number(target.hp)<Number(old.hp)&&old.status===status&&status==='active'){
-   const speaker=chooseCommenter(target);if(speaker){const rel=relationship(speaker.unit,target);speak(speaker,'ally_injured_'+(rel.trust>=70&&rel.bond>=60?'high':'low'),target,rel);}
+   const speaker=chooseCommenter(target);if(speaker){const rel=relationship(speaker.unit,target);const suffix=rel.trust>=70&&rel.bond>=60?'high':rel.trust<40&&rel.bond<40?'low':rel.trust>=70&&rel.bond<40?'high_trust_low_bond':rel.trust<40&&rel.bond>=60?'low_trust_high_bond':'low';speak(speaker,'ally_injured_'+suffix,target,rel);}
   }
   if(old.status&&old.status!==status){
    const speaker=chooseCommenter(target);
@@ -454,7 +454,7 @@ function ambientDialogueLine(b){
  const logKey=(b.log||[]).slice(0,4).join('|');
  if(logKey&&logKey!==memory.lastLogKey){
   const fresh=(b.log||[]).slice(0,4).join(' ').toLowerCase();
-  const event=/victory|success|secured|rescued|escaped safely|objective complete/.test(fresh)?'good_outcome':/retreat|defeat|failed|party wiped|casualt|lost the battle/.test(fresh)?'bad_outcome':null;
+  const event=/trap|snare|triggered a mechanism/.test(fresh)?'trap_triggered':/healed|restored .* hp|treated the wound/.test(fresh)?'healing':/saved .* from capture|rescued .* from capture/.test(fresh)?'ally_saved':/became the new party leader|party leader/.test(fresh)?'party_leader_lost':/retreat|withdrawing/.test(fresh)?'party_retreat':/stamina.*low|not enough stamina/.test(fresh)?'low_stamina':/mana.*low|not enough mana/.test(fresh)?'low_mana':/victory|success|secured|rescued|escaped safely|objective complete/.test(fresh)?'good_outcome':/defeat|failed|party wiped|casualt|lost the battle/.test(fresh)?'bad_outcome':null;
   if(event){const speaker=commenters[0];if(speaker)speak(speaker,event);memory.lastOutcome=event;}
   memory.lastLogKey=logKey;
  }
