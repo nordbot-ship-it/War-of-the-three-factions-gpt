@@ -237,7 +237,17 @@ function generateWorldTileSets(seed){
  }
  // A city that gains a castle cannot also retain a nearby fort.
  const finalCitiesWithCastle=new Set(cityIds.filter(city=>castleIds.some(castle=>worldTileDistance(city,[castle],15)<=15)));
- for(const fortId of [...fortIds])if([...finalCitiesWithCastle].some(city=>worldTileDistance(fortId,[city],10)<=10))delete assigned[fortId];
+ const finalSettlements=tiles.filter(tile=>['city','town','village'].includes(assigned[tile.id])).map(tile=>tile.id);
+ for(const fortId of [...fortIds]){
+  const hasSettlement=worldTileDistance(fortId,finalSettlements,10)<=10;
+  const conflicts=[...finalCitiesWithCastle].some(city=>worldTileDistance(fortId,[city],10)<=10);
+  if(hasSettlement&&!conflicts)continue;
+  const options=tiles.filter(tile=>tile.id!==fortId&&!assigned[tile.id]&&villageTerrain.has(tile.terrain)&&worldTileDistance(tile.id,finalSettlements,10)<=10&&!([...finalCitiesWithCastle].some(city=>worldTileDistance(tile.id,[city],10)<=10)));
+  options.sort((a,b)=>hash((seed||1)+299993,a.cx|0)-hash((seed||1)+299993,b.cx|0));
+  const next=options[0];
+  if(next){delete assigned[fortId];assigned[next.id]='fort';fortIds[fortIds.indexOf(fortId)]=next.id}
+  else delete assigned[fortId];
+ }
  return assigned;
 }
 function getWorldTileSet(tileOrId){
