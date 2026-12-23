@@ -648,7 +648,7 @@
   }
   function applyRaidLeaderOrders(s,party,members,leader,doctrine) {
     if(!leader||!doctrine?.activeLeader)return {issued:false,formation:null,followed:[],ignored:[]};
-    const signature=[leader.id,doctrine.formation,doctrine.objective,doctrine.stealthPreference,doctrine.ambushPreference,doctrine.enemyFormationDisruption,doctrine.aggressiveness,doctrine.caution,doctrine.formationAdaptation].join("|");
+    const signature=[leader.id,doctrine.formation,doctrine.objective,doctrine.stealthPreference,doctrine.ambushPreference,doctrine.enemyFormationDisruption,doctrine.prisonerProtectionNoCapture,doctrine.prisonerRescue,doctrine.objectivePriority,doctrine.reinforcementPreference,doctrine.aggressiveness,doctrine.caution,doctrine.formationAdaptation,JSON.stringify(doctrine.composition||{})].join("|");
     if(party.formationOrderSignature===signature)return party.formationOrderResult||{issued:false,formation:doctrine.formation,followed:[],ignored:[]};
     const followed=[],ignored=[],assignments={};
     for(const member of members||[]){
@@ -680,14 +680,29 @@
         if(Math.random()<followChance){member.formation=commanded;member.commandedFormation=commanded;member.raidOrderFollowChance=followChance;followed.push(member.id);}
         else{member.formation=preferred;member.commandedFormation=null;member.raidOrderFollowChance=followChance;ignored.push(member.id);}
       }
+      const tacticalDirectives={
+        stealth_preference:doctrine.stealthPreference,ambush_preference:doctrine.ambushPreference,
+        enemy_formation_disruption:doctrine.enemyFormationDisruption,
+        prisoner_protection_no_capture:doctrine.prisonerProtectionNoCapture,
+        prisoner_rescue:doctrine.prisonerRescue,objective_priority:doctrine.objectivePriority,
+        reinforcement_preference:doctrine.reinforcementPreference
+      };
+      const tacticalFollowed=[],tacticalIgnored=[],tacticalValues={};
+      for(const [key,commandedValue] of Object.entries(tacticalDirectives)){
+        if(member.id===leader.id){tacticalValues[key]=commandedValue;continue;}
+        const chance=raidOrderFollowChance(s,member,leader,{preferenceKey:key,preferenceValue:commandedValue});
+        if(Math.random()<chance){tacticalValues[key]=commandedValue;tacticalFollowed.push(key);}
+        else{tacticalValues[key]=profile[key];tacticalIgnored.push(key);}
+      }
       member.raidTactics={
-        stealthPreference:profile.stealth_preference,ambushPreference:profile.ambush_preference,
-        enemyFormationDisruption:profile.enemy_formation_disruption,
-        prisonerProtectionNoCapture:profile.prisoner_protection_no_capture,
-        prisonerRescue:profile.prisoner_rescue,objectivePriority:profile.objective_priority,
-        reinforcementPreference:profile.reinforcement_preference,
+        stealthPreference:tacticalValues.stealth_preference,ambushPreference:tacticalValues.ambush_preference,
+        enemyFormationDisruption:tacticalValues.enemy_formation_disruption,
+        prisonerProtectionNoCapture:tacticalValues.prisoner_protection_no_capture,
+        prisonerRescue:tacticalValues.prisoner_rescue,objectivePriority:tacticalValues.objective_priority,
+        reinforcementPreference:tacticalValues.reinforcement_preference,
         followLeader:profile.teamwork.follow_leader,stayWithStack:profile.teamwork.stay_with_stack,
-        splitFromStack:profile.movement.split_from_stack,flank:profile.movement.flank,backstab:profile.movement.backstab
+        splitFromStack:profile.movement.split_from_stack,flank:profile.movement.flank,backstab:profile.movement.backstab,
+        tacticalFollowed,tacticalIgnored
       };
     }
     party.formationOrderSignature=signature;
@@ -741,7 +756,7 @@
     let conflict=0;
     if(key&&PLAYSTYLE_TACTICAL_KEYS.includes(key)){
       const personal=style[key],commanded=Number(order.preferenceValue??order.value??50);
-      conflict=Math.max(0,personal-commanded)/100;
+      conflict=Math.abs(personal-commanded)/100;
     }else if(key&&Object.prototype.hasOwnProperty.call(style.formation,key)){
       const personal=style.formation[key],bestPersonal=Math.max(...Object.values(style.formation));
       conflict=Math.max(0,bestPersonal-personal)/100;
