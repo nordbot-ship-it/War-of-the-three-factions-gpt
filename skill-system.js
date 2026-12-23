@@ -60,7 +60,7 @@
     const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||"F").toUpperCase();
     const active=ACTIVE_FORMS.map((form,i)=>({
       id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
-      kind:"active",actionType:form[2],damageMultiplier:form[3]||null,baseDamage:form[4]||null,baseHealing:form[5]||null,
+      kind:"active",actionType:category==="Ranged Fighter"&&form[2]==="physical"?"ranged":form[2],damageMultiplier:form[3]||null,baseDamage:form[4]||null,baseHealing:form[5]||null,
       baseShield:form[6]===2?form[5]||0:0,accuracy:Math.max(45,Math.min(100,(form[2]==="physical"?100:form[2]==="spell"?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
       affinity:elementFor(i,hashSeed(id)%6),resource:form[2]==="physical"?"stamina":form[2]==="spell"||form[2]==="support"?"mana":"stamina",
       staminaCost:form[2]==="physical"?12+i*3:0,manaCost:form[2]==="spell"||form[2]==="support"?10+i*4:0,bpCost:Math.min(8,1+Math.floor(i/2)),
@@ -100,14 +100,16 @@
   }
   function advance(unit,totalLevel,catalogue,initialClass) {
     const p=ensureCharacter(unit,initialClass),roster=catalogue.classes[p.currentClassId];if(!roster)throw new Error("Character's current class is not in the skill catalogue.");
+    const beforeSkills=new Set(p.unlockedSkills),beforePassives=new Set(p.unlockedPassives),beforeUltimates=new Set(p.unlockedUltimates);
     const level=Math.max(1,Math.min(100,Math.floor(Number(totalLevel)||1)));
     const isS=roster.rank==="S";
     const specialized=p.previousClasses.length>0, classLevel=isS?level:(specialized?Math.max(1,level-50):Math.min(50,level));
     const milestones=isS?[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
+    if(!isS&&level>=50&&p.previousClasses.length===0){rollSpecialization(unit,catalogue);return advance(unit,level,catalogue);}
     if(level>=100&&!p.unlockedUltimates.length){const pool=catalogue.ultimates[roster.category]||[];const u=pick(pool,hashSeed(unit.id+":ultimate:"+roster.category),p.unlockedUltimates);if(u)p.unlockedUltimates.push(u.id);}
-    return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.map(id=>findSkill(catalogue,id)).filter(Boolean)};
+    return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.filter(id=>!beforeSkills.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.filter(id=>!beforePassives.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.filter(id=>!beforeUltimates.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean)};
   }
   function findSkill(catalogue,id){for(const r of Object.values(catalogue.classes||{})){const found=[...r.active,...r.passive].find(s=>s.id===id);if(found)return found;}for(const pool of Object.values(catalogue.ultimates||{})){const found=pool.find(s=>s.id===id);if(found)return found;}return null;}
   function specialize(unit,newClass,catalogue,totalLevel=50) {
