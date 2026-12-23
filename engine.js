@@ -2825,7 +2825,7 @@
             return role+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty;
           };
           const hostileTarget=hostileTargets.slice().sort((a,c)=>targetPriority(c)-targetPriority(a)||distance(enemy.position,a.position)-distance(enemy.position,c.position))[0]||null;
-          const supportFriends=b.enemies.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=4);
+          const supportFriends=b.enemies.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=3);
           const negativeKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","stunned","silenced","frozen"];
           const dangerousNegativeKeys=["stunned","silenced","frozen","poisoned","bleeding","burning"];
           const positiveKeys=["inspired","rallied","regenerating","encouraged","powered_up","hastened","fortified"];
@@ -2844,7 +2844,8 @@
           const hostileStatusKeys=hostileTarget?statusKeys(hostileTarget):[];
           const targetDangerous=!!hostileTarget&&((Number(hostileTarget.damage)||0)>=Math.max(4,Number(enemy.damage)||1)||["healer","support","mage","ranged"].includes(String(hostileTarget.role||"").toLowerCase()));
           const targetPriorityValue=hostileTarget?targetPriority(hostileTarget):0;
-          const resourceReservePressure=resourcePersonality(enemy)!=="explosive"&&((resourceRatio(enemy,"mana")<resourceLimit(enemy))||(resourceRatio(enemy,"stamina")<resourceLimit(enemy)));
+          const staminaReservePressure=resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy);
+          const manaReservePressure=resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy);
           const situation={
             distance:hostileTarget?distance(enemy.position,hostileTarget.position):0,
             targetPresent:!!hostileTarget,targetMaxHp:hostileTarget?.maxHp||100,targetDangerous,
@@ -2859,7 +2860,7 @@
             mana:Number(enemy.mana??effectiveMaxMana(enemy)),stamina:Number(enemy.stamina??effectiveMaxStamina(enemy)),
             bp:Number(enemy.turnBP||0),bpReserve:hostileTarget?2:0,weaponDamage:Math.max(1,Number(enemy.damage)||1),
             staffRating:weaponDamageMultiplier(enemy,"magic")*100,
-            resourceConservation:resourcePersonality(enemy)!=="explosive",resourceReservePressure,
+            resourceConservation:resourcePersonality(enemy)!=="explosive",staminaReservePressure,manaReservePressure,
             saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding",
             canUse:!!(hostileTarget||woundedFriend||threatenedFriend||cleansableFriend||buffFriend)
           };
@@ -2890,7 +2891,7 @@
               if(resourceKey==="stamina")enemy.stamina=Math.max(0,resourceAvailable-resourceCost);
               else if(resourceCost>0)drainMana(enemy,resourceCost);
               let skillHit=true,skillDamage=0;
-              const rating=weaponDamageMultiplier(enemy,chosenSkill.actionType==="spell"?"magic":chosenSkill.actionType==="ranged"?"ranged":"melee")*100;
+              const rating=weaponDamageMultiplier(enemy,chosenSkill.actionType==="spell"||chosenSkill.actionType==="support"?"magic":chosenSkill.actionType==="ranged"?"ranged":"melee")*100;
               const values=skillSystem.resolveValues(chosenSkill,rating);
               if(isSupport){
                 if(healing>0){
