@@ -1393,7 +1393,7 @@
     const out={};for(const [group,keys] of Object.entries(PLAYSTYLE_GROUPS)){const values=source[group]&&typeof source[group]==="object"?source[group]:{};out[group]=Object.fromEntries(keys.filter(key=>Object.prototype.hasOwnProperty.call(values,key)).map(key=>[key,preferenceValue(values[key])]));for(const key of keys)if(!(key in out[group]))out[group][key]=50;}
     out.skill_preferences=Object.fromEntries(Object.entries(source.skill_preferences||{}).map(([key,value])=>[key,preferenceValue(value)]));
     for(const key of LEADERSHIP_KEYS){const value=leadership[key]??source[key];if(value!==undefined)out[key]=preferenceValue(value);}
-    out.party_leadership=Object.fromEntries(LEADERSHIP_KEYS.map(key=>[key,preferenceValue(partyLeadership[key]??leadership[key]??source[key])]));
+    out.party_leadership=Object.fromEntries(LEADERSHIP_KEYS.filter(key=>partyLeadership[key]!==undefined||leadership[key]!==undefined||source[key]!==undefined).map(key=>[key,preferenceValue(partyLeadership[key]??leadership[key]??source[key])]));
     return out;
   }
   function attachClassPlaystyles(units,catalogue){
@@ -1422,8 +1422,9 @@
     const caution=preferenceValue(doctrine.caution),intelligence=preferenceValue(doctrine.tacticalIntelligence??doctrine.tactical_intelligence),aggression=preferenceValue(doctrine.aggressiveness),recklessness=preferenceValue(doctrine.recklessness),priority=preferenceValue(doctrine.objectivePriority??doctrine.objective_priority);
     const trapChance=clamp(base.trapChance+(recklessness-50)*.003-(caution-50)*.002-(intelligence-50)*.0015,.02,.95);
     const combat=clamp(base.combat*(.75+aggression/200+recklessness/250),.1,4);
-    const retreatMultiplier=clamp(1+(caution-50)*.009-(aggression-50)*.004-(recklessness-50)*.006-(priority-50)*.002,.45,1.8);
-    return {objective,trapChance,loot:base.loot,combat,retreatMultiplier,objectivePriority:priority};
+    const goal=String(doctrine.goal||objective),goalCombat=goal==="exp_farm"?1.18:goal==="dungeon_clear"?1.08:1,goalLoot=goal==="loot"?1.2:1,goalRetreat=goal==="exp_farm"?.9:goal==="dungeon_clear"?.96:1;
+    const retreatMultiplier=clamp((1+(caution-50)*.009-(aggression-50)*.004-(recklessness-50)*.006-(priority-50)*.002)*goalRetreat,.4,1.8);
+    return {objective,goal,trapChance,loot:base.loot*goalLoot,combat:combat*goalCombat,retreatMultiplier,objectivePriority:priority};
   }
   function raidOrderFollowChance(s,member,leader,order={}){
     if(!member||!leader)return 0;
@@ -2606,6 +2607,8 @@
         const chest=template==="chest"||template==="secret_loot";
         if(objective==="looting")value+=chest?-120:40;
         if(objective==="grinding"){const mobHere=mobs.some(u=>u.position.x===p.x&&u.position.y===p.y);value+=chest?-115:mobHere?-100:["monster_den","guard_room"].includes(template)?-80:0;}
+        if(party.leaderGoal==="exp_farm"&&objective!=="grinding"&&mobs.some(u=>u.position.x===p.x&&u.position.y===p.y))value-=90;
+        if(party.leaderGoal==="dungeon_clear"&&chest&&objective!=="looting")value+=20;
         if(objective==="vengeance")value+=["monster_den","guard_room"].includes(template)?-120:0;
         if(objective==="exploration")value+=chest?-12:0;
         if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200:0;
