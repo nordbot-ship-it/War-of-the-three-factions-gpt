@@ -10,7 +10,7 @@ button{font:inherit;border:1px solid #66757b;background:#29343a;color:#f4f4f4;bo
 header{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid #333;background:#141a1e;position:sticky;top:0;z-index:10}
 .brand{font-weight:750;letter-spacing:.04em}.small{font-size:12px;color:var(--muted)}main{max-width:1200px;margin:auto;padding:22px 16px 50px}.screen{display:none}.screen.active{display:block}
 h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-size:21px;margin:0 0 12px}p{color:#c9d0d2}.stack{display:grid;gap:12px}.menu{max-width:430px;margin:9vh auto 0}.menu button{width:100%;font-size:17px}.panel{background:var(--panel);border:1px solid #333;border-radius:14px;padding:16px;margin:14px 0}.muted{color:var(--muted)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.back{background:transparent}.factions{display:grid;grid-template-columns:1fr;gap:10px}.faction{min-height:76px;text-align:left}.faction strong{display:block;font-size:18px}.faction span{font-size:13px;color:#aaa}.faction.chaos{border-color:#88734c;background:#29251d}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#222b30;border-radius:8px;padding:10px}.stat b{display:block;font-size:19px}.notice{border-left:3px solid #b99a60;padding:9px 12px;background:#242a2c;color:#d0d3d1;font-size:14px}
-.mapwrap{position:relative;width:100%;height:min(72vh,760px);min-height:400px;background:#071b2b;border:1px solid #647078;border-radius:10px;overflow:hidden;touch-action:none}
+.mapwrap{position:relative;width:100%;height:auto;aspect-ratio:1672 / 941;min-height:0;max-height:72vh;background:#071b2b;border:1px solid #647078;border-radius:10px;overflow:hidden;touch-action:none}
 #worldMap{display:block;width:100%;height:100%;cursor:grab}#worldMap.dragging{cursor:grabbing}.maphud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}.maphud span{background:#101820d9;border:1px solid #71818a;border-radius:6px;padding:5px 8px;font-size:11px;color:#e7e6dc}.maplegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#ccc;margin:10px 0}.swatch{display:inline-block;width:10px;height:10px;border:1px solid #ddd;margin-right:4px}.swatch.you{background:#bd3939}.swatch.chaos{background:#241b27}.swatch.order{background:#e7e5d8}.swatch.neutral{background:#78878a}.mapnote{font-size:12px;color:#aeb9bb}.start-actions{display:grid;gap:10px;margin-top:12px}.start-actions button{width:100%}
 @media(min-width:600px){.factions{grid-template-columns:repeat(3,1fr)}.faction{min-height:125px}}
 </style>
@@ -20,7 +20,7 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 <main>
 <section id="home" class="screen active"><div class="menu stack"><div class="small">A text-based, turn-based world simulation</div><h1>World of<br>Three Factions</h1><p>A shattered fantasy world. Three factions. Ten years to decide its fate.</p><button id="newGame">Play</button><button id="loadMenu">Load Save</button><div class="notice">The Shattered Realms · 20,000 land-qualified territories.</div></div></section>
 <section id="faction" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Choose your faction</h1><p>Your choice determines your starting position and the rules that govern you.</p><div class="factions"><button class="faction chaos" id="chooseChaos"><strong>Chaos</strong><span>Demon Lords · Playable</span></button><button class="faction" disabled><strong>Law / Order</strong><span>Not yet playable</span></button><button class="faction" disabled><strong>Neutral</strong><span>Not yet playable</span></button></div></section>
-<section id="setup" class="screen"><button class="back" data-go="faction">← Back to Factions</button><h1>Choose your starting territory</h1><p>Select any highlighted land territory. Drag to pan and use the wheel or pinch pad to zoom. Only land tiles with at least 75% land coverage are selectable.</p><div class="mapwrap" id="setupWrap"><canvas id="worldMap" width="1440" height="900" aria-label="The Shattered Realms fantasy world map"></canvas><div class="maphud"><span>THE SHATTERED REALMS</span><span id="setupZoom">Zoom 1.0×</span></div></div><p class="small" id="mapStatus">Generating fantasy geography and qualifying territories…</p><div class="panel"><h2>Selected starting territory</h2><p id="startSelection">Select a valid land territory on the map.</p><div class="start-actions"><button id="startHere" disabled>Start Here</button></div></div></section>
+<section id="setup" class="screen"><button class="back" data-go="faction">← Back to Factions</button><h1>Choose your starting territory</h1><p>Select any highlighted land territory. Drag to pan and use the wheel or pinch pad to zoom. Only land tiles with at least 75% land coverage are selectable.</p><div class="mapwrap" id="setupWrap"><canvas id="worldMap" width="1672" height="941" aria-label="The Shattered Realms fantasy world map"></canvas><div class="maphud"><span>THE SHATTERED REALMS</span><span id="setupZoom">Zoom 1.0×</span></div></div><p class="small" id="mapStatus">Generating fantasy geography and qualifying territories…</p><div class="panel"><h2>Selected starting territory</h2><p id="startSelection">Select a valid land territory on the map.</p><div class="start-actions"><button id="startHere" disabled>Start Here</button></div></div></section>
 <section id="game" class="screen"><div class="row" style="justify-content:space-between"><div><div class="small">FACTION</div><h1 style="margin-top:0">Chaos</h1></div><button id="gameMenu" class="back">☰ Menu</button></div>
 <div class="stats"><div class="stat"><span class="small">Level</span><b id="level">1</b></div><div class="stat"><span class="small">Action Points</span><b id="ap">100 / 100</b></div><div class="stat"><span class="small">Day</span><b id="day">1</b></div></div>
 <div class="panel"><h2>World Map</h2><p class="small">The Shattered Realms · 20,000 fixed fantasy territories. Territory boundaries appear as you zoom in; every registered tile has at least 75% land coverage.</p><div class="mapwrap" id="gameMapWrap"></div><div class="maplegend"><span><i class="swatch you"></i>Your territory</span><span><i class="swatch chaos"></i>Chaos</span><span><i class="swatch order"></i>Law / Order</span><span><i class="swatch neutral"></i>Neutral</span></div><p class="mapnote" id="gameMapStatus">20,000 fantasy territories registered.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
@@ -30,96 +30,120 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
 <script>
-const $=id=>document.getElementById(id),slots=3,MAP_W=1440,MAP_H=900,GRID_X=360,GRID_Y=225,TILE_W=MAP_W/GRID_X,TILE_H=MAP_H/GRID_Y,TILE_TARGET=20000,LAND_THRESHOLD=.75;
+const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v1';
+let GRID_X=0,GRID_Y=0,TILE_W=0,TILE_H=0,mapReady=false,landMask=null;
+const worldImage=new Image();worldImage.src='Mythic%20Continents%20and%20Elemental%20Isles.png';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let state=null,pendingStart=null,tiles=[],tileById=new Map(),tileByCell=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={};
 const regions=[
-{name:'The Heartlands',kind:'central',points:[[.28,.20],[.37,.13],[.50,.15],[.59,.12],[.73,.20],[.82,.30],[.80,.42],[.86,.53],[.79,.67],[.72,.77],[.59,.78],[.48,.75],[.40,.82],[.31,.73],[.27,.61],[.22,.51],[.25,.39],[.22,.29]]},
-{name:'The Astral Marches',kind:'astral',points:[[.03,.28],[.08,.18],[.17,.17],[.25,.23],[.29,.34],[.27,.45],[.30,.56],[.23,.67],[.12,.65],[.05,.56],[.02,.42]]},
-{name:'The Frostcrown',kind:'snow',points:[[.22,.03],[.30,.01],[.40,.04],[.50,.02],[.60,.04],[.70,.02],[.76,.09],[.71,.17],[.60,.19],[.50,.16],[.39,.19],[.28,.15]]},
-{name:'The Suncleft',kind:'desert',points:[[.80,.29],[.88,.26],[.97,.31],[.99,.43],[.96,.56],[.91,.65],[.83,.62],[.78,.53],[.81,.42]]},
-{name:'The Emberchain',kind:'volcanic',points:[[.86,.06],[.91,.035],[.96,.07],[.99,.14],[.94,.19],[.88,.16]]},
-{name:'The Verdant Isles',kind:'tropical',points:[[.20,.79],[.28,.76],[.37,.80],[.42,.87],[.35,.93],[.24,.91]]},
-{name:'The Verdant Isles',kind:'tropical',points:[[.43,.82],[.54,.79],[.64,.82],[.70,.88],[.62,.94],[.49,.92]]},
-{name:'The Verdant Isles',kind:'tropical',points:[[.72,.81],[.81,.78],[.88,.83],[.92,.90],[.84,.94],[.75,.90]]},
-{name:'The Broken Spine',kind:'mountain_isles',points:[[.18,.67],[.24,.66],[.29,.71],[.25,.76],[.18,.74]]}
+{name:'The Heartlands',kind:'central'},
+{name:'The Astral Marches',kind:'astral'},
+{name:'The Frostcrown',kind:'snow'},
+{name:'The Suncleft',kind:'desert'},
+{name:'The Emberchain',kind:'volcanic'},
+{name:'The Verdant Isles',kind:'tropical'}
 ];
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='game')requestAnimationFrame(()=>drawMap('game'))}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 $('newGame').onclick=()=>show('faction');$('loadMenu').onclick=()=>{renderSaves();show('saves')};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('startHere').onclick=()=>startGame();$('saveGame').onclick=saveGame;$('saveFromMenu').onclick=saveGame;
 function advanceTurn(){if(!state)return;state.turn++;let newDay=false;if(state.turn>3){state.turn=1;state.day++;newDay=true}state.ap=Math.min(state.apMax||100,state.apMax||100);$('turnMessage').textContent=newDay?'Day '+state.day+' begins. Your action points have been restored.':'Turn '+state.turn+' begins. Your action points have been restored.';renderGame()}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
-function pointInPolygon(x,y,p){let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [xi,yi]=p[i],[xj,yj]=p[j];if(((yi>y)!==(yj>y))&&x<(xj-xi)*(y-yi)/(yj-yi+1e-15)+xi)inside=!inside}return inside}
-function regionAt(x,y){for(const r of regions)if(pointInPolygon(x,y,r.points))return r;return null}
-function landAt(x,y){return !!regionAt(x,y)}
-function sampleLand(ix,iy){let n=0;const samples=4;for(let sy=0;sy<samples;sy++)for(let sx=0;sx<samples;sx++){const x=(ix+(sx+.5)/samples)/GRID_X,y=(iy+(sy+.5)/samples)/GRID_Y;if(landAt(x,y))n++}return n/(samples*samples)}
-function generateTerritories(){
+function regionAt(x,y){
+ if(x>.79&&y<.25)return regions[4];
+ if(y<.22)return regions[2];
+ if(x<.27&&y>.18&&y<.78)return regions[1];
+ if(x>.76&&y>.22&&y<.78)return regions[3];
+ if(y>.76)return regions[5];
+ return regions[0];
+}
+function isOceanPixel(r,g,b,a){
+ if(a<32)return true;
+ const hi=Math.max(r,g,b),lo=Math.min(r,g,b),delta=hi-lo,sat=hi?delta/hi:0;
+ let hue=0;
+ if(delta){if(hi===r)hue=60*(((g-b)/delta)%6);else if(hi===g)hue=60*((b-r)/delta+2);else hue=60*((r-g)/delta+4);if(hue<0)hue+=360;}
+ return hue>=175&&hue<=255&&sat>.18&&hi>35;
+}
+function buildLandMask(){
+ const source=document.createElement('canvas');source.width=MAP_W;source.height=MAP_H;
+ const c=source.getContext('2d',{willReadFrequently:true});c.drawImage(worldImage,0,0,MAP_W,MAP_H);
+ const pixels=c.getImageData(0,0,MAP_W,MAP_H).data;landMask=new Uint8Array(MAP_W*MAP_H);
+ let land=0;
+ for(let i=0,p=0;i<landMask.length;i++,p+=4){const isLand=!isOceanPixel(pixels[p],pixels[p+1],pixels[p+2],pixels[p+3]);landMask[i]=isLand?1:0;if(isLand)land++;}
+ return land/landMask.length;
+}
+function sampleLand(ix,iy){
+ let n=0,total=0;
+ for(let sy=0;sy<4;sy++)for(let sx=0;sx<4;sx++){
+  const px=Math.min(MAP_W-1,Math.floor((ix+(sx+.5)/4)*TILE_W));
+  const py=Math.min(MAP_H-1,Math.floor((iy+(sy+.5)/4)*TILE_H));
+  n+=landMask[py*MAP_W+px];total++;
+ }
+ return n/total;
+}
+function collectCandidates(gx,gy){
+ GRID_X=gx;GRID_Y=gy;TILE_W=MAP_W/GRID_X;TILE_H=MAP_H/GRID_Y;
+ const out=[];
+ for(let y=0;y<GRID_Y;y++)for(let x=0;x<GRID_X;x++){
+  const fraction=sampleLand(x,y);
+  if(fraction>=LAND_THRESHOLD){
+   const nx=(x+.5)/GRID_X,ny=(y+.5)/GRID_Y,region=regionAt(nx,ny);
+   out.push({x,y,nx,ny,landFraction:fraction,region:region.name,regionKind:region.kind});
+  }
+ }
+ return out;
+}
+function generateTerritories(landRatio){
  if(tiles.length)return tiles;
- const candidates=[];
- for(let y=0;y<GRID_Y;y++)for(let x=0;x<GRID_X;x++){const fraction=sampleLand(x,y);if(fraction>=LAND_THRESHOLD){const nx=(x+.5)/GRID_X,ny=(y+.5)/GRID_Y,region=regionAt(nx,ny);candidates.push({x,y,nx,ny,landFraction:fraction,region:region?.name||'Uncharted Reach',regionKind:region?.kind||'land',sort:hash(x+1,y+1)})}}
- if(candidates.length<TILE_TARGET)throw new Error('Fantasy map only produced '+candidates.length+' valid territories; '+TILE_TARGET+' required.');
- candidates.sort((a,b)=>a.sort-b.sort||a.y-b.y||a.x-b.x);
- const chosen=candidates.slice(0,TILE_TARGET).sort((a,b)=>a.y-b.y||a.x-b.x);
+ let targetCells=TILE_TARGET/Math.max(.18,landRatio*.88);
+ let gx=Math.max(80,Math.round(Math.sqrt(targetCells*MAP_W/MAP_H)));
+ let gy=Math.max(45,Math.round(gx*MAP_H/MAP_W));
+ let best=null,bestExcess=Infinity;
+ for(let attempt=0;attempt<32;attempt++){
+  const candidates=collectCandidates(gx,gy),delta=candidates.length-TILE_TARGET;
+  if(delta>=0&&delta<bestExcess){best={candidates,gx,gy};bestExcess=delta;}
+  if(delta>=0){const factor=Math.sqrt(TILE_TARGET/candidates.length);gx=Math.max(80,Math.floor(gx*factor));gy=Math.max(45,Math.floor(gy*factor));}
+  else{const factor=Math.sqrt(TILE_TARGET/Math.max(1,candidates.length));gx=Math.ceil(gx*factor*1.006);gy=Math.ceil(gy*factor*1.006);}
+  if(best&&bestExcess<=8)break;
+ }
+ if(!best){
+  for(let attempt=0;attempt<16&&!best;attempt++){
+   gx=Math.ceil(gx*1.025);gy=Math.ceil(gy*1.025);
+   const candidates=collectCandidates(gx,gy);
+   if(candidates.length>=TILE_TARGET)best={candidates,gx,gy};
+  }
+ }
+ if(!best)throw new Error('The uploaded atlas did not contain 20,000 cells with at least 75% land coverage.');
+ GRID_X=best.gx;GRID_Y=best.gy;TILE_W=MAP_W/GRID_X;TILE_H=MAP_H/GRID_Y;
+ best.candidates.sort((a,b)=>b.landFraction-a.landFraction||a.y-b.y||a.x-b.x);
+ const chosen=best.candidates.slice(0,TILE_TARGET).sort((a,b)=>a.y-b.y||a.x-b.x);
  tiles=chosen.map((t,i)=>({...t,id:'FR-'+String(i+1).padStart(5,'0'),owner:'neutral'}));
  tileById=new Map(tiles.map(t=>[t.id,t]));tileByCell=new Map(tiles.map(t=>[t.y*GRID_X+t.x,t]));
  return tiles;
 }
-function ensureWorld(){if(!state.world||state.world.schemaVersion!==1)state.world={schemaVersion:1,mapId:'shattered-realms-v1',territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};return state.world}
+function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
 window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions};
-function beginSetup(){state={version:6,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;mapViews.setup={scale:1,ox:0,oy:0};$('startHere').disabled=true;$('startSelection').textContent='Select a valid land territory on the map.';show('setup');drawMap('setup');$('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated; all meet the 75% land requirement.'}
-function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:6,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:{schemaVersion:1,mapId:'shattered-realms-v1',territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{[pendingStart.id]:'you'}}};$('gameMapWrap').appendChild($('worldMap'));mapViews.game={scale:1,ox:0,oy:0};renderGame();show('game');drawMap('game')}
+function beginSetup(){if(!mapReady){$('mapStatus').textContent='The atlas is still loading. Please wait a moment.';return}state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;mapViews.setup={scale:1,ox:0,oy:0};$('startHere').disabled=true;$('startSelection').textContent='Select a valid land territory on the map.';show('setup');drawMap('setup');$('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated; all meet the 75% land requirement.'}
+function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:7,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{[pendingStart.id]:'you'}}};$('gameMapWrap').appendChild($('worldMap'));mapViews.game={scale:1,ox:0,oy:0};renderGame();show('game');drawMap('game')}
 function renderGame(){if(!state)return;$('level').textContent=state.level;$('ap').textContent=state.ap+' / '+(state.apMax||100);$('day').textContent=state.day;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Day '+state.day+' · Turn '+state.turn;$('gameMapStatus').textContent=TILE_TARGET.toLocaleString()+' fantasy territories · 75% minimum land coverage.'}
-function drawPolygon(ctx,points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>{const x=p[0]*MAP_W,y=p[1]*MAP_H;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
-function pathLine(ctx,pts,color,width){ctx.beginPath();pts.forEach((p,i)=>{const x=p[0]*MAP_W,y=p[1]*MAP_H;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
 function drawTerrain(ctx){
- const sea=ctx.createLinearGradient(0,0,MAP_W,MAP_H);sea.addColorStop(0,'#09283a');sea.addColorStop(.55,'#0c3447');sea.addColorStop(1,'#071d31');ctx.fillStyle=sea;ctx.fillRect(0,0,MAP_W,MAP_H);
- for(let i=0;i<160;i++){const x=hash(i,4)*MAP_W,y=hash(i,9)*MAP_H;ctx.strokeStyle='rgba(110,165,175,.08)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,8+hash(i,7)*45,.2,2.7);ctx.stroke()}
- const fills={central:'#547d48',astral:'#526c65',snow:'#c4d1cf',desert:'#b99a62',volcanic:'#4d4540',tropical:'#3f8061',mountain_isles:'#637d68'};
- regions.forEach(r=>drawPolygon(ctx,r.points,fills[r.kind]||'#59764c','#b4a77c'));
- // Central mountain spine and western continuation
- pathLine(ctx,[[.34,.23],[.40,.28],[.47,.34],[.53,.42],[.59,.49],[.66,.57],[.72,.65],[.76,.69]],'#37423a',30);
- pathLine(ctx,[[.34,.23],[.40,.28],[.47,.34],[.53,.42],[.59,.49],[.66,.57],[.72,.65],[.76,.69]],'#d1d1c0',18);
- pathLine(ctx,[[.08,.28],[.14,.32],[.19,.38],[.22,.46],[.24,.54]],'#59615c',28);
- pathLine(ctx,[[.08,.28],[.14,.32],[.19,.38],[.22,.46],[.24,.54]],'#d0d0c3',15);
- // Northern ice ridges
- pathLine(ctx,[[.27,.10],[.36,.08],[.45,.11],[.55,.08],[.65,.10],[.72,.08]],'#eef1e7',22);
- // Eastern desert escarpment
- pathLine(ctx,[[.84,.34],[.89,.39],[.93,.45],[.91,.53],[.87,.58]],'#806b4b',13);
- // Rivers, radiating from the central highlands
- const rivers=[
- [[.48,.34],[.45,.40],[.42,.46],[.39,.52],[.35,.58],[.31,.62]],
- [[.51,.39],[.54,.44],[.57,.49],[.61,.53],[.65,.57],[.69,.61]],
- [[.55,.44],[.52,.50],[.50,.55],[.48,.60],[.46,.66],[.44,.71]],
- [[.62,.51],[.65,.47],[.69,.44],[.73,.42],[.77,.40]],
- [[.43,.34],[.39,.32],[.35,.30],[.31,.29]]
- ];
- rivers.forEach((r,i)=>{pathLine(ctx,r,'#245b69',8);pathLine(ctx,r,'#6ba7a5',3)});
- // Dense forests, deliberately concentrated in the central continent
- for(let i=0;i<1900;i++){const x=.29+hash(i,71)*.48,y=.22+hash(i,72)*.49;if(!landAt(x,y))continue;const region=regionAt(x,y);if(region?.kind!=='central')continue;ctx.fillStyle=i%3?'rgba(27,65,43,.48)':'rgba(105,135,70,.42)';ctx.beginPath();ctx.arc(x*MAP_W,y*MAP_H,1.4+hash(i,73)*2.7,0,Math.PI*2);ctx.fill()}
- // Plains and grassland texture
- for(let i=0;i<1200;i++){const x=.27+hash(i,81)*.53,y=.20+hash(i,82)*.58;if(!landAt(x,y))continue;ctx.fillStyle='rgba(218,196,124,.18)';ctx.fillRect(x*MAP_W,y*MAP_H,2,1)}
- // Astral scars and luminous pools in the west
- for(let i=0;i<9;i++){const x=.08+hash(i,91)*.13,y=.28+hash(i,92)*.30;const g=ctx.createRadialGradient(x*MAP_W,y*MAP_H,1,x*MAP_W,y*MAP_H,48);g.addColorStop(0,'rgba(164,91,229,.60)');g.addColorStop(1,'rgba(116,57,170,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x*MAP_W,y*MAP_H,48,0,Math.PI*2);ctx.fill()}
- // Volcanic cones and lava on the top-right island chain
- for(let i=0;i<7;i++){const x=.88+(i%3)*.025,y=.075+Math.floor(i/3)*.035;ctx.fillStyle='#292c2b';ctx.beginPath();ctx.moveTo(x*MAP_W,(y-.025)*MAP_H);ctx.lineTo((x-.018)*MAP_W,(y+.018)*MAP_H);ctx.lineTo((x+.018)*MAP_W,(y+.018)*MAP_H);ctx.closePath();ctx.fill();ctx.strokeStyle='#ff7b35';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x*MAP_W,(y-.012)*MAP_H);ctx.lineTo((x+.004)*MAP_W,y*MAP_H);ctx.stroke()}
- // Island stepping stones at the lower end of the mountain chain, toward the west
- [[.30,.66],[.275,.69],[.25,.72],[.225,.745],[.20,.77]].forEach((p,i)=>{ctx.fillStyle='#6d8561';ctx.beginPath();ctx.ellipse(p[0]*MAP_W,p[1]*MAP_H,18-i*1.5,10-i*.6,-.4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#b5a77a';ctx.stroke()});
- // Tropical canopy texture
- for(let i=0;i<650;i++){const x=.21+hash(i,101)*.69,y=.79+hash(i,102)*.15;if(!landAt(x,y))continue;ctx.fillStyle='rgba(22,76,53,.45)';ctx.beginPath();ctx.arc(x*MAP_W,y*MAP_H,2+hash(i,103)*3,0,Math.PI*2);ctx.fill()}
- // Snow fields and desert dune lines
- for(let i=0;i<170;i++){const x=.25+hash(i,111)*.47,y=.025+hash(i,112)*.15;if(landAt(x,y)){ctx.strokeStyle='rgba(255,255,255,.23)';ctx.beginPath();ctx.arc(x*MAP_W,y*MAP_H,5+hash(i,113)*18,.2,2.4);ctx.stroke()}}
- for(let i=0;i<120;i++){const x=.81+hash(i,121)*.17,y=.30+hash(i,122)*.30;if(landAt(x,y)){ctx.strokeStyle='rgba(112,76,39,.23)';ctx.beginPath();ctx.arc(x*MAP_W,y*MAP_H,5+hash(i,123)*20,.1,2.8);ctx.stroke()}}
- // Geographic names are subtle, leaving room for the tile layer
- ctx.textAlign='center';ctx.font='bold 22px Georgia';ctx.fillStyle='rgba(22,35,35,.65)';
- [['FROSTCROWN',.49,.105],['ASTRAL MARCHES',.14,.59],['THE HEARTLANDS',.55,.72],['SUNCLEFT',.89,.60],['EMBERCHAIN',.93,.20],['VERDANT ISLES',.55,.91]].forEach(v=>ctx.fillText(v[0],v[1]*MAP_W,v[2]*MAP_H));
+ if(!worldImage.complete||!worldImage.naturalWidth)throw new Error('The uploaded world atlas could not be loaded.');
+ ctx.drawImage(worldImage,0,0,MAP_W,MAP_H);
 }
 function drawMap(which){
  const canvas=$('worldMap');if(!canvas)return;const ctx=canvas.getContext('2d'),view=mapViews[which];ctx.clearRect(0,0,MAP_W,MAP_H);ctx.save();ctx.translate(view.ox,view.oy);ctx.scale(view.scale,view.scale);drawTerrain(ctx);
- if(view.scale>=1){
-  ctx.lineWidth=.45;for(const t of tiles){const owner=ownerFor(t);ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':owner==='order'?'rgba(245,240,220,.68)':'rgba(125,140,143,.12)';ctx.fillRect(t.x*TILE_W,t.y*TILE_H,TILE_W,TILE_H);ctx.strokeStyle='rgba(12,24,30,.38)';ctx.strokeRect(t.x*TILE_W,t.y*TILE_H,TILE_W,TILE_H)}
+ for(const t of tiles){
+  const owner=ownerFor(t),x=t.x*TILE_W,y=t.y*TILE_H;
+  if(owner!=='neutral'){
+   ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';
+   ctx.fillRect(x,y,TILE_W,TILE_H);
+  }
+  if(view.scale>=1.12){
+   if(owner==='neutral'){ctx.fillStyle='rgba(125,140,143,.045)';ctx.fillRect(x,y,TILE_W,TILE_H);}
+   ctx.strokeStyle='rgba(12,24,30,.28)';ctx.lineWidth=.55;ctx.strokeRect(x,y,TILE_W,TILE_H);
+  }
  }
  if(state?.started&&state.startTerritoryId){const t=tileById.get(state.startTerritoryId);if(t){ctx.strokeStyle='#fff4b0';ctx.lineWidth=2.5;ctx.strokeRect(t.x*TILE_W-2,t.y*TILE_H-2,TILE_W+4,TILE_H+4)}}
  ctx.restore();
@@ -138,9 +162,19 @@ function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const gx
  else{$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+(tile.landFraction*100).toFixed(0)+'% land · '+ownerFor(tile).toUpperCase();if(state?.world&&tile.id!==state.startTerritoryId){$('territoryInfo').textContent+=' · Registered fantasy territory.'}}
  drawMap(which);
 }
-function migrateSave(s){if(!s||s.version>=6&&s.world?.mapId==='shattered-realms-v1')return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:6,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:1,mapId:'shattered-realms-v1',territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your previous real-world map save was moved to the fantasy map. Your day, turn, level, and action points were preserved.'}}
+function migrateSave(s){if(!s)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
 function saveGame(){if(!state){alert('Start a game before saving.');return}const choice=prompt('Save to slot 1, 2, or 3?','1');if(!['1','2','3'].includes(choice))return;localStorage.setItem('threefactions_save_'+choice,JSON.stringify(state));alert('Saved to slot '+choice+' on this device.')}
 function renderSaves(){const list=$('saveList');list.innerHTML='';for(let i=1;i<=slots;i++){const raw=localStorage.getItem('threefactions_save_'+i),box=document.createElement('div');box.className='panel';if(raw){try{const s=migrateSave(JSON.parse(raw)),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+s.faction+' · Day '+s.day+' · Turn '+(s.turn||1)+' · Level '+s.level+(s.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>{state=migrateSave(s);ensureWorld();renderGame();show('game');drawMap('game')};box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}else{box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>'}list.appendChild(box)}}
-function boot(){generateTerritories();attachMapControls('setup');attachMapControls('game');$('mapStatus').textContent=TILE_TARGET.toLocaleString()+' territories generated; all meet the 75% land requirement.'}
+async function boot(){
+ $('newGame').disabled=true;
+ try{
+  if(!worldImage.complete)await new Promise((resolve,reject)=>{worldImage.onload=resolve;worldImage.onerror=()=>reject(new Error('Could not load Mythic Continents and Elemental Isles.png from the repository root.'))});
+  if(!worldImage.naturalWidth)throw new Error('The uploaded atlas image is unavailable.');
+  const landRatio=buildLandMask();generateTerritories(landRatio);mapReady=true;
+  attachMapControls('setup');attachMapControls('game');$('newGame').disabled=false;
+  $('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated from the uploaded atlas · '+(landRatio*100).toFixed(1)+'% land pixels · every territory has at least 75% land coverage.';
+  $('gameMapStatus').textContent=tiles.length.toLocaleString()+' territories · image-derived land mask · 75% minimum land coverage.';
+ }catch(error){$('mapStatus').textContent='Map initialization failed: '+error.message;console.error(error)}
+}
 boot();
 </script></body></html>
