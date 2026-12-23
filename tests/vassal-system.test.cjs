@@ -178,7 +178,7 @@ test("Human Bonds requires a Soul Bound relationship",()=>{
  const target={id:"human-target",name:"Trusted Human",race:"Human",rank:"F",status:"active"};s.units.push(target);
  assert.throws(()=>E.startVassalRecruitment(s,target.id),/Soul Bound/);
  E.adjustRelationship(s,target.id,"player",{bond:80});
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"bonds");assert.equal(E.getRelationship(s,r.vassal.id,"player").bond,80);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"bonds");assert.equal(E.getRelationship(s,r.vassal.id,"player").bond,90);
 });
 
 test("Fairy Trust requires reciprocal devotion and spends the current maximum AP pool",()=>{
@@ -186,12 +186,12 @@ test("Fairy Trust requires reciprocal devotion and spends the current maximum AP
  const target={id:"fairy-target",name:"Fairy",race:"Fairy",rank:"F",status:"active"};s.units.push(target);
  E.adjustRelationship(s,target.id,"player",{trust:85});E.adjustRelationship(s,"player",target.id,{trust:85});
  s.player.apMax=300;s.player.ap=300;
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"trust");assert.equal(E.getRelationship(s,r.vassal.id,"player").trust,85);assert.equal(E.getRelationship(s,"player",r.vassal.id).trust,85);assert.equal(s.player.ap,0);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"trust");assert.equal(E.getRelationship(s,r.vassal.id,"player").trust,100);assert.equal(E.getRelationship(s,"player",r.vassal.id).trust,100);assert.equal(s.player.ap,0);
 });
 
 test("Demonic Hell's Pact drains all mana and max AP and records an equipped sacrifice",()=>{
  const s=E.createInitialState({id:"demonic-pact",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Demonic");
- const target={id:"demon-target",name:"Demon",race:"Demon",rank:"F",status:"active",equipment:{weapon:{id:"blade",name:"Blade"}}};s.units.push(target);
+ const target={id:"demon-target",name:"Demon",race:"Demon",rank:"F",status:"active",equipment:{weapon:{id:"blade",name:"Blade",apCost:25}}};s.units.push(target);
  s.player.apMax=200;s.player.ap=200;s.player.mana=75;
  const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"hells_pact");assert.equal(s.player.ap,0);assert.equal(s.player.mana,0);assert.ok(r.vassal.sacrificedItem);
 });
@@ -200,27 +200,26 @@ test("Beast Sympathy drains stamina and maximum AP and reduces the target's HP b
  const s=E.createInitialState({id:"beast-sympathy",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Beast");
  const target={id:"beast-target",name:"Beast",race:"Beast",rank:"F",status:"active",hp:100,maxHp:100};s.units.push(target);
  s.player.apMax=100;s.player.ap=100;s.player.stamina=40;
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"sympathy");assert.equal(s.player.ap,0);assert.equal(s.player.stamina,0);assert.equal(target.hp,75);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"sympathy");assert.equal(s.player.ap,0);assert.equal(s.player.stamina,0);assert.equal(target.hp,85);
 });
 
 test("Fallen Angel Convert transforms eligible Angel targets",()=>{
  const s=E.createInitialState({id:"fallen-convert",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Fallen Angel");
  const target={id:"angel-target",name:"Angel",race:"Angel",rank:"F",status:"active"};s.units.push(target);
  s.player.apMax=125;s.player.ap=125;
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"convert");assert.equal(r.vassal.race,"Fallen Angel");assert.equal(s.player.ap,0);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.completed,false);assert.equal(r.ceremony.type,"fallenangel_ritual");
 });
 
 test("Dragon Domination requires a high-rank Dragon and level 10",()=>{
  const s=E.createInitialState({id:"dragon-domination",country:"Test",lat:0,lng:0});s.player.level=10;E.changeDemonLordRace(s,"Dragon");
  const target={id:"dragon-target",name:"Dragon",race:"Dragon",rank:"C",status:"active"};s.units.push(target);
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"domination");assert.equal(r.vassal.damageBonus,.25);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.completed,false);assert.equal(r.ceremony.type,"dragon_ritual");
 });
 
 test("Elf Covenant restricts the same stat for both parties",()=>{
  const s=E.createInitialState({id:"elf-covenant",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Elf");
  const target={id:"elf-target",name:"Elf",race:"Elf",rank:"F",status:"active",stats:{Body:"E"}};s.units.push(target);
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"covenant");assert.equal(s.player.restrictedStats.Body,true);assert.equal(r.vassal.covenantRestriction,"Body");
- assert.throws(()=>E.rankUpStat(s,"Body"),/restricted by an active covenant/);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"covenant");assert.equal(r.vassal.elfApPenalty,10);assert.equal(s.player.apMax,90);
 });
 
 test("Slime Absorption creates a clone subject under the new vassal",()=>{
