@@ -45,7 +45,7 @@ test("subject assignment rejects inactive units, vassals, and duplicate commande
   const second = E.createVassal(s, { name: "Second Vassal", race: "Elf", method: "covenant" });
   E.assignVassalSubject(s, vassal.id, subject.id);
   assert.throws(() => E.assignVassalSubject(s, second.id, subject.id), /already assigned/);
-  assert.throws(() => E.assignVassalSubject(s, vassal.id, "vassal-unit-" + second.id), /active subject unit/);
+  assert.throws(() => E.assignVassalSubject(s, vassal.id, "vassal-unit-" + second.id), /cannot become another vassal/);
   E.removeVassalSubject(s, vassal.id, subject.id);
   assert.equal(subject.subjectOfVassalId, undefined);
   assert.deepEqual(vassal.subjectUnitIds, []);
@@ -60,8 +60,10 @@ test("released vassals no longer have vassal status or territory travel privileg
 
 test("a surrendered Demon Lord becomes a vassal and their former vassals become ordinary units", () => {
   const { s } = makeState();
-  const formerLord = E.createVassal(s, { name: "Former Lord", race: "Demon", method: "pact" });
-  const formerSubject = E.summonUnit(s, "wolf", 1, { x: 3, y: 3 });
+  E.createVassal(s, { name: "Former Lord", race: "Demon", method: "pact" });
+  const formerLord = s.vassals[s.vassals.length - 1];
+  E.summonUnit(s, "wolf", 1, { x: 3, y: 3 });
+  const formerSubject = s.units.find(u => u.unitKey === "wolf");
   E.assignVassalSubject(s, formerLord.id, formerSubject.id);
   const converted = E.convertSurrenderedDemonLord(s, {
     id: "enemy-demon-lord",
