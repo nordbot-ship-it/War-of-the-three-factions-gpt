@@ -654,7 +654,10 @@
     for(const member of members||[]){
       if(!member||member.status!=="active")continue;
       const profile=unitPlaystyle(member);
-      const personalScores={...profile.formation};
+      const rankedPreference=Object.entries(profile.formation).sort((a,b)=>b[1]-a[1])[0];
+      const hasExplicitFormationPreference=!!rankedPreference&&rankedPreference[1]>50;
+      const preferred=hasExplicitFormationPreference?rankedPreference[0]:formationKind(member);
+      const personalScores=hasExplicitFormationPreference?{...profile.formation}:Object.fromEntries(["frontline","midline","backline","flanker","backstab"].map(key=>[key,key===preferred?65:45]));
       const adaptation=doctrine.formationAdaptation/100;
       const bias={
         frontline:(doctrine.aggressiveness-50)*.34+(doctrine.enemyFormationDisruption-50)*.08,
@@ -672,13 +675,13 @@
       if(doctrine.objective==="looting"||doctrine.objective==="exploration"){bias.backline+=8;bias.flanker-=5;}
       if(doctrine.objective==="grinding"||doctrine.objective==="vengeance"){bias.frontline+=8;bias.flanker+=4;}
       const commanded=Object.entries(personalScores).map(([key,value])=>[key,value+bias[key]*adaptation+(bias[key]*(1-adaptation)*.35)]).sort((a,b)=>b[1]-a[1])[0]?.[0]||"midline";
-      const preferred=Object.entries(personalScores).sort((a,b)=>b[1]-a[1])[0]?.[0]||"midline";
+      const fallbackPreferred=Object.entries(personalScores).sort((a,b)=>b[1]-a[1])[0]?.[0]||"midline";
       assignments[member.id]=commanded;
       if(member.id===leader.id){member.formation=commanded;member.commandedFormation=commanded;followed.push(member.id);}
       else{
         const followChance=raidOrderFollowChance(s,member,leader,{behavior:commanded});
         if(Math.random()<followChance){member.formation=commanded;member.commandedFormation=commanded;member.raidOrderFollowChance=followChance;followed.push(member.id);}
-        else{member.formation=preferred;member.commandedFormation=null;member.raidOrderFollowChance=followChance;ignored.push(member.id);}
+        else{member.formation=fallbackPreferred;member.commandedFormation=null;member.raidOrderFollowChance=followChance;ignored.push(member.id);}
       }
       const tacticalDirectives={
         stealth_preference:doctrine.stealthPreference,ambush_preference:doctrine.ambushPreference,
@@ -3067,6 +3070,20 @@
         party.combatStartedTurn=b.turn;
       }
       party.mode="combat";
+    }
+    if(objective==="rescue_captive"&&!party.rescueCompleted){
+      const captive=(s.prisoners||[]).find(prisoner=>prisoner.id===party.rescueTargetId);
+      const rescuePosition=captive?.position||party.rescueTargetPosition;
+      const rescuer=enemyOrder.find(member=>member.status==="active"&&rescuePosition&&distance(member.position,rescuePosition)<=1);
+      if(rescuer){
+        party.rescueCompleted=true;
+        if(captive)s.prisoners=s.prisoners.filter(prisoner=>prisoner.id!==captive.id);
+        if(captive?.capturedFromId)recordCharacterSavedFromCapture(s,rescuer.id,captive.capturedFromId);
+        recordSuccessfulRaid(s,activeParty.map(member=>member.id));
+        party.retreatReason="The party released "+(captive?.name||"the captive")+" and is retreating to extract them. The party will avoid further combat.";
+        for(const member of activeParty)member.retreating=true;
+        b.log.unshift(party.retreatReason);
+      }
     }
     // Fleeing members physically travel to the entrance. Friendly units blocking
     // the route must be shoved aside (2 AP), then the tile beyond is entered (1 AP).
