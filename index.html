@@ -118,8 +118,8 @@ function drawTerrain(ctx){
 }
 function drawMap(which){
  const canvas=$('worldMap');if(!canvas)return;const ctx=canvas.getContext('2d'),view=mapViews[which];ctx.clearRect(0,0,MAP_W,MAP_H);ctx.save();ctx.translate(view.ox,view.oy);ctx.scale(view.scale,view.scale);drawTerrain(ctx);
- if(view.scale>=1.35){
-  ctx.lineWidth=.55;for(const t of tiles){const owner=ownerFor(t);if(owner==='neutral'&&view.scale<2.2)continue;ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':owner==='order'?'rgba(245,240,220,.68)':'rgba(125,140,143,.24)';ctx.fillRect(t.x*TILE_W,t.y*TILE_H,TILE_W,TILE_H);ctx.strokeStyle='rgba(15,24,28,.5)';ctx.strokeRect(t.x*TILE_W,t.y*TILE_H,TILE_W,TILE_H)}
+ if(view.scale>=1){
+  ctx.lineWidth=.45;for(const t of tiles){const owner=ownerFor(t);ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':owner==='order'?'rgba(245,240,220,.68)':'rgba(125,140,143,.12)';ctx.fillRect(t.x*TILE_W,t.y*TILE_H,TILE_W,TILE_H);ctx.strokeStyle='rgba(12,24,30,.38)';ctx.strokeRect(t.x*TILE_W,t.y*TILE_H,TILE_W,TILE_H)}
  }
  if(state?.started&&state.startTerritoryId){const t=tileById.get(state.startTerritoryId);if(t){ctx.strokeStyle='#fff4b0';ctx.lineWidth=2.5;ctx.strokeRect(t.x*TILE_W-2,t.y*TILE_H-2,TILE_W+4,TILE_H+4)}}
  ctx.restore();
