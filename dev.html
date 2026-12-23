@@ -214,8 +214,7 @@ return '<div class="split-controls"><span class="label">Detach</span><select id=
 
 function setupFemaleConditionCanvas(canvas){
  const img=new Image();
- const fallback=()=>{const wrap=canvas.nextElementSibling;if(!wrap)return;canvas.style.display="none";wrap.hidden=false;wrap.querySelectorAll("[data-body-part]").forEach(p=>p.onclick=()=>{inspectBodyPartKey=p.dataset.bodyPart;render();});};
- img.onerror=fallback;
+ img.onerror=()=>{canvas.dataset.assetError="true";};
  img.onload=()=>{
   try{
    const W=320,H=924,total=W*H,off=document.createElement("canvas");off.width=W;off.height=H;
@@ -252,7 +251,7 @@ function setupFemaleConditionCanvas(canvas){
     masks[key]=mask;
    }
    canvas.__femaleMasks=masks;
-  }catch(err){fallback();}
+  }catch(err){canvas.dataset.renderError=String(err&&err.message||err);}
  };
  img.src=new URL("./Dark%20Fantasy%20Female%20Condition%20Panel.png",document.baseURI).href;
 }
