@@ -113,11 +113,12 @@ test("raid engagement rescue cannot happen until every tracked enemy is defeated
     combatInstanceId: "combat-current",
     turn: 4,
     enemies: [
-      { id: "leader", status: "active", hp: 20, maxHp: 20, playstyle: { party_leadership: { prisoner_rescue: 100 } } },
+      { id: "leader", status: "active", hp: 20, maxHp: 20, playstyle: { party_leadership: { prisoner_rescue: 100 }, prisoner_rescue: 100 } },
       { id: "captive", status: "captured", hp: 0, maxHp: 20, capturedInCombatId: "combat-current", capturedInRaidId: "raid-current", capturedInEngagementId: "engagement-current", captureObservedByParty: true }
     ]
   };
   const party = { raidId: "raid-current", leaderId: "leader", engagementId: "engagement-current", engagementActive: true, engagementEnemyIds: ["defender-a", "defender-b"], capturedMemberIds: ["captive"] };
+  E.adjustRelationship(s, "leader", "captive", { trust: 100, bond: 100 });
   s.prisoners = [{ id: "prisoner-captive", capturedFromId: "captive", capturedInCombatId: "combat-current", capturedInRaidId: "raid-current", capturedInEngagementId: "engagement-current" }];
   assert.equal(E.raidEngagementEnemiesDefeated(s, b, party), false);
   assert.equal(E.resolveRaidPartyPrisonerRescue(s, b, party, [b.enemies[0]]).reason, "engagement_not_cleared");
