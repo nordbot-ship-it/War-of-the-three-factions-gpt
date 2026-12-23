@@ -1169,7 +1169,9 @@
   }
   function releaseVassal(s,id) {
     const i=s.vassals.findIndex(v=>v.id===id);if(i<0)throw new Error("Vassal not found.");
-    const v=s.vassals.splice(i,1)[0];s.units=s.units.filter(u=>u.vassalId!==id);s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);
+    const v=s.vassals.splice(i,1)[0];
+    for(const subjectId of v.subjectUnitIds||[]){const subject=s.units.find(u=>u.id===subjectId);if(subject?.subjectOfVassalId===id)delete subject.subjectOfVassalId;}
+    s.units=s.units.filter(u=>u.vassalId!==id);s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
