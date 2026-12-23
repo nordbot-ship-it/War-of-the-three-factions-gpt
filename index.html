@@ -160,7 +160,10 @@ function generateWorldTileSets(seed){
  }
  for(const item of candidates){
   const {tile}=item;
-  const type=WORLD_TILE_SET_IDS[Math.min(7,Math.floor(item.pick*8))];
+  // Keep major settlements rare: city and town centers are deliberately much less common than villages.
+  // These thresholds are applied only to settlement/feature centers; castle and fort placement
+  // still use their own later spacing and proximity rules.
+  const type=item.pick<.015?'city':item.pick<.06?'town':item.pick<.40?'village':item.pick<.55?'port':item.pick<.70?'watch_tower':'road';
   if(type==='road'||type==='castle'||type==='fort')continue;
   if(!eligible(tile,type)||assigned[tile.id])continue;
   if(type==='city'||type==='town'||type==='village'){
