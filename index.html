@@ -105,7 +105,7 @@ function buildCountryOwnershipLayout(countryId){
   if(selectedOrder.length>=orderCount)break;
   let orderTile=findNearbyCountryTile(candidate.lat,candidate.lng,id,new Set(),new Set(),5);
   if(validSpawnTile&&orderTile?.id===validSpawnTile.id)orderTile=findNearbyCountryTile(candidate.lat,candidate.lng,id,new Set([validSpawnTile.id]),new Set(),5);
-  if(!orderTile||selectedOrder.some(x=>x.tile.id===orderTile.id))continue;
+  if(!orderTile||selectedOrder.some(x=>Math.hypot((orderTile.lat-x.tile.lat)/orderTile.latStep,(orderTile.lng-x.tile.lng)/orderTile.lonStep)<6))continue;
   selectedOrder.push({tile:orderTile,name:candidate.name,capital:candidate.capital});
  }
  if(!selectedOrder.length){
