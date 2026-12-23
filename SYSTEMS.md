@@ -25,3 +25,14 @@ The deterministic engine validates and applies game-state changes. The browser p
 - Objective AI is currently exercised in the combat prototype and automated Node tests; it is not yet connected to world-map raid generation or long-running faction simulation.
 - Remaining combat AI work includes deeper role coordination, complete floor-to-floor exploration, full quest/staircase transitions, trap variety, and integration with world simulation.
 - World map, factions other than Chaos, AI players, and long-running world simulation.
+
+## Trust and Bond
+
+Every character has directional Trust and Bond relationships with other characters. Values range from 0–100 and are stored in the save state as directed character-pair records.
+
+- Trust measures willingness to accept a character's words, orders, and offers. Low Trust can cause allied monster stacks to disobey direct orders. Trust also reduces party abandonment/flee pressure as party cohesion improves.
+- Bond measures personal attachment. Bond slowly generates Trust over time, prioritizes bonded allies for healing and revival, and supports future rescue, party composition, and experience bonuses.
+- Trust tiers, from lowest to highest: Hostile (0–9), Disobedient (10–24), Unreliable (25–39), Neutral (40–54), Reliable (55–69), Loyal (70–84), Devoted (85–100).
+- Bond tiers: Acquaintance (0–19), Familiar (20–39), Friendly (40–59), Close (60–79), Soul Bound (80–100).
+- Rallying an ally increases their Trust toward the Demon Lord. Reviving a character increases their Trust and Bond toward the reviver. Engine events are exposed for saving a character from capture and completing a successful raid together so those events can award gains when the raid/rescue flow is connected.
+- Maximum Bond is intended to grant up to 20% bonus experience; veterancy gains, berserk/frenzy reactions, and the dedicated Rescue Captive raid objective remain follow-on integrations.
