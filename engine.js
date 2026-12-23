@@ -648,7 +648,12 @@
   }
   function applyRaidLeaderOrders(s,party,members,leader,doctrine) {
     if(!leader||!doctrine?.activeLeader)return {issued:false,formation:null,followed:[],ignored:[]};
-    const signature=[leader.id,doctrine.formation,doctrine.objective,doctrine.stealthPreference,doctrine.ambushPreference,doctrine.enemyFormationDisruption,doctrine.prisonerProtectionNoCapture,doctrine.prisonerRescue,doctrine.objectivePriority,doctrine.reinforcementPreference,doctrine.aggressiveness,doctrine.caution,doctrine.formationAdaptation,JSON.stringify(doctrine.composition||{})].join("|");
+    const memberRelationshipSignature=(members||[]).filter(member=>member&&member.status==="active").map(member=>{
+      if(member.id===leader.id)return member.id+":leader";
+      const relationship=getRelationship(s,member.id,leader.id);
+      return [member.id,relationship.trust,relationship.bond].join(":");
+    }).join(";");
+    const signature=[leader.id,doctrine.formation,doctrine.objective,doctrine.stealthPreference,doctrine.ambushPreference,doctrine.enemyFormationDisruption,doctrine.prisonerProtectionNoCapture,doctrine.prisonerRescue,doctrine.objectivePriority,doctrine.reinforcementPreference,doctrine.aggressiveness,doctrine.caution,doctrine.formationAdaptation,JSON.stringify(doctrine.composition||{}),memberRelationshipSignature].join("|");
     if(party.formationOrderSignature===signature)return party.formationOrderResult||{issued:false,formation:doctrine.formation,followed:[],ignored:[]};
     const followed=[],ignored=[],assignments={};
     for(const member of members||[]){
