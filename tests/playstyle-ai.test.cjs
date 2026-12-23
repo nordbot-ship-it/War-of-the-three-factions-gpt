@@ -115,7 +115,7 @@ test("raid engagement rescue cannot happen until every tracked enemy is defeated
     log: [],
     enemies: [
       { id: "leader", status: "active", hp: 20, maxHp: 20, playstyle: { party_leadership: { prisoner_rescue: 100 }, prisoner_rescue: 100 } },
-      { id: "captive", status: "captured", hp: 0, maxHp: 20, capturedInCombatId: "combat-current", capturedInRaidId: "raid-current", capturedInEngagementId: "engagement-current", captureObservedByParty: true }
+      { id: "captive", status: "captured", hp: 0, maxHp: 20, wounds: [{ type: "deep_cut", severity: 3 }], statusEffects: [{ id: "poison", duration: 4 }], pain: 35, capturedInCombatId: "combat-current", capturedInRaidId: "raid-current", capturedInEngagementId: "engagement-current", captureObservedByParty: true }
     ]
   };
   const party = { raidId: "raid-current", leaderId: "leader", engagementId: "engagement-current", engagementActive: true, engagementEnemyIds: ["defender-a", "defender-b"], capturedMemberIds: ["captive"] };
@@ -133,7 +133,10 @@ test("raid engagement rescue cannot happen until every tracked enemy is defeated
   assert.equal(result.resolved, true);
   assert.deepEqual(Array.from(result.rescuedIds), ["captive"]);
   assert.equal(b.enemies[1].status, "active");
-  assert.equal(b.enemies[1].hp, 5);
+  assert.equal(b.enemies[1].hp, 2);
+  assert.deepEqual(b.enemies[1].wounds, [{ type: "deep_cut", severity: 3 }]);
+  assert.deepEqual(b.enemies[1].statusEffects, [{ id: "poison", duration: 4 }]);
+  assert.equal(b.enemies[1].pain, 35);
   assert.equal(s.prisoners.length, 0);
 });
 
