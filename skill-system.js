@@ -102,9 +102,9 @@
     const p=ensureCharacter(unit,initialClass),roster=catalogue.classes[p.currentClassId];if(!roster)throw new Error("Character's current class is not in the skill catalogue.");
     const beforeSkills=new Set(p.unlockedSkills),beforePassives=new Set(p.unlockedPassives),beforeUltimates=new Set(p.unlockedUltimates);
     const level=Math.max(1,Math.min(100,Math.floor(Number(totalLevel)||1)));
-    const isS=roster.rank==="S";
-    const specialized=p.previousClasses.length>0, classLevel=isS?level:(specialized?Math.max(1,level-50):Math.min(50,level));
-    const milestones=isS?[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"]];
+    const isS=roster.rank==="S",specialized=p.previousClasses.length>0;
+    const classLevel=isS&&!specialized?level:(specialized?Math.max(1,level-50):Math.min(50,level));
+    const milestones=isS&&!specialized?[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
     if(!isS&&level>=50&&p.previousClasses.length===0){rollSpecialization(unit,catalogue);return advance(unit,level,catalogue);}
