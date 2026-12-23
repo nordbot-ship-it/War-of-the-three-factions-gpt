@@ -1433,7 +1433,7 @@
       const rank=String(target.rank||"F").toUpperCase(),multiplier=VASSAL_BEER_RANK_MULTIPLIERS[rank];if(!multiplier)throw new Error("The target has an unsupported rank for the Drinking Bout.");
       const beerPerPayment=Math.ceil(10*s.player.level*multiplier),owned=(s.inventory.items||[]).filter(i=>i.key==="beer"||i.catalogId==="beer").reduce((n,i)=>n+Math.max(0,Number(i.count)||0),0);
       if(owned<beerPerPayment*3)throw new Error("You need at least "+(beerPerPayment*3)+" Beer to begin this 9-turn Drinking Bout.");
-      s.vassalCeremony={type:"dwarf_drinking_bout",targetId:target.id||target.capturedFromId,target:{name:target.name,race:target.race,level:target.level||1,rank,method:"drinking_bout"},startedTurn:s.meta.turn,turnsElapsed:0,totalTurns:9,beerPerPayment,paymentsMade:0};
+      s.vassalCeremony={type:"dwarf_drinking_bout",targetId:target.id||target.capturedFromId,target:{...clone(target),race:target.race,level:target.level||1,rank,method:"drinking_bout"},startedTurn:s.meta.turn,turnsElapsed:0,totalTurns:9,beerPerPayment,paymentsMade:0};
       addEvent(s,"vassal","Dwarven Drinking Bout started with "+target.name+". It lasts 9 turns and consumes "+beerPerPayment+" Beer at the end of turns 3, 6, and 9.");return {completed:false,ceremony:clone(s.vassalCeremony)};
     }
     if(race==="slime"){
