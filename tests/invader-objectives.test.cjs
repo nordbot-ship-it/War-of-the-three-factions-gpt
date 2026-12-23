@@ -471,3 +471,18 @@ test("Vengeance failure unlocks Dungeon Snipe", () => {
   E.startCombat(next, "Unlocked snipe", { objective: "dungeon_snipe" });
   assert.equal(next.combat.enemies.length, 4);
 });
+
+
+test("Rescue Captive raid frees its target and immediately orders an extraction", () => {
+  const s = E.createInitialState({ id: "rescue-test", country: "Test", lat: 0, lng: 0 });
+  s.prisoners.push({
+    id: "test-prisoner", capturedFromId: "captured-companion", name: "Captured Companion",
+    status: "prisoner", floorId: "floor-1", position: { x: 1, y: 0 }
+  });
+  E.startCombat(s, "Rescue Captive test", { objective: "rescue_captive", partySize: 2 });
+  runTurn(s);
+  assert.equal(s.prisoners.some(p => p.id === "test-prisoner"), false, "the captive should be released");
+  assert.match(s.combat.partyState.retreatReason || "", /released/i, "the raid should immediately switch to extraction");
+  assert.ok(s.combat.enemies.every(e => e.retreating), "the entire rescue party should retreat after the release");
+  assert.ok(s.relationships["captured-companion::" + s.combat.enemies[0].id], "the rescued character should gain a relationship with the rescuer");
+});
