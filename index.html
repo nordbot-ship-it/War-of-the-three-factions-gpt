@@ -398,9 +398,10 @@ function generateCountries(seed,tileSets){
  const barrier=new Set(['mountains','riverland','lakeland','mesa']);
  const push=(node)=>{heap.push(node);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p].cost<=node.cost)break;heap[i]=heap[p];i=p}heap[i]=node};
  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(true){let l=i*2+1,r=l+1,b=i;if(l<heap.length&&heap[l].cost<heap[b].cost)b=l;if(r<heap.length&&heap[r].cost<heap[b].cost)b=r;if(b===i)break;heap[i]=heap[b];i=b}heap[i]=last}return top};
- for(let i=0;i<countries.length;i++){
-  const id=countries[i].capitalId,idx=countries[i].id;
-  distance.set(id,0);owner.set(id,idx);push({id,cost:0,countryId:idx});
+ for(const country of countries){
+  for(const id of country.cityIds){
+   distance.set(id,0);owner.set(id,country.id);push({id,cost:0,countryId:country.id});
+  }
  }
  while(heap.length){
   const current=pop();
