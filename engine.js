@@ -24,7 +24,6 @@
   const unitSize = u => clamp(Number(u?.size)||1,SIZE_RULES.min,SIZE_RULES.max);
   const maxStackForSize = size => clamp(Math.floor(5/clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max)),SIZE_RULES.maxStack,SIZE_RULES.minStack);
   const actionPointsForSize = size => Math.round(8-(clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max)-0.1)*6/9.9);
-  const humanActionPoints = unit => (unit?.role==="rogue"||unit?.className==="rogue"||unit?.fastPaced===true||unit?.speedType==="fast")?4:3;
   const stackSizeFor = u => unitSize(u)*Math.max(1,Number(u?.count)||1);
   // Future combat data only: these multipliers are intentionally not applied to damage yet.
   // Affinity-to-attack alignment is separate from attack-element effectiveness against a target.
@@ -1984,12 +1983,12 @@
     const enemies=[];
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
-      enemies.push({id:uid("human"),name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,actionPoints:humanActionPoints({role}),elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],resourcePersonality:personalities[(rosterIndex*5+index)%personalities.length]==="explosive"?"explosive":personalities[(rosterIndex*5+index)%personalities.length]==="reservist"?"reservist":"balanced",hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
+      enemies.push({id:uid("human"),name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:1,totalSize:1,maxStack:5,poise:10,elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],resourcePersonality:personalities[(rosterIndex*5+index)%personalities.length]==="explosive"?"explosive":personalities[(rosterIndex*5+index)%personalities.length]==="reservist"?"reservist":"balanced",hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
     }
     if(options?.orderRaid||objective==="dungeon_snipe"){
       const roster=objective==="dungeon_snipe"?orderSnipeRoster(options?.adventurers||[],partyLimit):(options?.adventurers||[]).slice(0,partyLimit);
       if(!roster.length)throw new Error("ORDER could not assemble an eligible adventurer party from the available local roster.");
-      enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("order-adventurer"),rank:String(u.rank||"F").toUpperCase(),role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||hpByRole[u.role||u.className]||18,maxHp:Number(u.maxHp)||Number(u.hp)||hpByRole[u.role||u.className]||18,damage:Number(u.damage)||damageByRole[u.role||u.className]||5,elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||1,totalSize:Number(u.size)||1,maxStack:5,poise:10,actionPoints:humanActionPoints(u),behaviors:Array.isArray(u.behaviors)?u.behaviors:(behaviorSets[u.role||u.className]||[])})));
+      enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("order-adventurer"),rank:String(u.rank||"F").toUpperCase(),role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||hpByRole[u.role||u.className]||18,maxHp:Number(u.maxHp)||Number(u.hp)||hpByRole[u.role||u.className]||18,damage:Number(u.damage)||damageByRole[u.role||u.className]||5,elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||1,totalSize:Number(u.size)||1,maxStack:5,poise:10,behaviors:Array.isArray(u.behaviors)?u.behaviors:(behaviorSets[u.role||u.className]||[])})));
     }
     const assignedInvaderNames=[];for(const enemy of enemies){const identity=generateCharacterName(null,{exclude:assignedInvaderNames});if(identity){enemy.name=identity.name;enemy.firstName=identity.firstName;enemy.lastName=identity.lastName;enemy.origin=identity.origin;enemy.countryOfOrigin=null;assignedInvaderNames.push(identity.name);}}
     // Apply class formation preferences before splitting the raid into independent stacks.
@@ -2473,7 +2472,7 @@
     if(!item)throw new Error("That item is no longer in your inventory.");
     if(item.kind!=="consumable")throw new Error("Only consumable items can be used during combat.");
     if((item.count||0)<1)throw new Error("You do not have any of that item left.");
-    if(item.key==="minor_potion"&&s.player.wounds?.length){const result=useHealingPotionOnWound(s,s.player);b.log.unshift("Used "+item.name+" · healed one wound and restored "+result.restored+" HP · 1 AP.");return {item:item.name,...result};}
+    if(item.key==="minor_potion"&&s.player.wounds?.length){const result=useHealingPotionOnWound(s,s.player);b.log.unshift("Used "+item.name+" · healed one wound and restored "+result.restored+" HP; movement BP spent.");return {item:item.name,...result};}
     const catalogEffect=item.effect;
     if(catalogEffect&&["hp","mana","stamina"].includes(catalogEffect.resource)){
       spendAP(s,1);
@@ -2482,7 +2481,7 @@
       const current=Number(s.player[resource])||0,restored=Math.min(amount,Math.max(0,cap-current));
       s.player[resource]=Math.min(cap,current+amount);
       item.count--;if(item.count<=0)s.inventory.items.splice(index,1);
-      b.log.unshift("Used "+item.name+" · restored "+restored+" "+(resource==="hp"?"HP":resource)+" · 1 AP.");
+      b.log.unshift("Used "+item.name+" · restored "+restored+" "+(resource==="hp"?"HP":resource)+"; movement BP spent.");
       return {item:item.name,resource,restored,[resource]:s.player[resource]};
     }
     const effect=item.key==="minor_potion"?{healing:30}:item.key==="stamina_potion"?{stamina:true}:item.key==="mana_potion"?{mana:true}:null;
@@ -2491,14 +2490,14 @@
       if((s.player.staminaPotionsUsed||0)>=3)throw new Error("This character has reached the limit of 3 stamina potions per rest.");
       spendAP(s,1);
       const result=useStaminaPotion(s,s.player);
-      b.log.unshift("Used "+item.name+" · restored "+result.restored+" stamina · 1 AP.");
+      b.log.unshift("Used "+item.name+" · restored "+result.restored+" stamina; movement BP spent.");
       return {item:item.name,...result};
     }
     if(effect.mana){
       if((s.player.manaPotionsUsed||0)>=3)throw new Error("This character has reached the limit of 3 mana potions per rest.");
       spendAP(s,1);
       const result=useManaPotion(s,s.player);
-      b.log.unshift("Used "+item.name+" · restored "+result.restored+" mana · 1 AP.");
+      b.log.unshift("Used "+item.name+" · restored "+result.restored+" mana; movement BP spent.");
       return {item:item.name,...result};
     }
     spendAP(s,1);
@@ -2506,7 +2505,7 @@
     s.player.hp=Math.min(s.player.maxHp,s.player.hp+effect.healing);
     item.count--;
     if(item.count<=0)s.inventory.items.splice(index,1);
-    b.log.unshift("Used "+item.name+" · restored "+restored+" HP · 1 AP.");
+    b.log.unshift("Used "+item.name+" · restored "+restored+" HP; movement BP spent.");
     return {item:item.name,restored,hp:s.player.hp};
   }
   function combatRetreat(s) {
@@ -2624,7 +2623,7 @@
     for(const ally of allies){if(!CARDINALS[ally.facing]){const nearest=enemies.slice().sort((a,c)=>distance(ally.position||b.playerPosition,a.position)-distance(ally.position||b.playerPosition,c.position))[0];if(nearest)ally.facing=cardinalFacing(ally.position||b.playerPosition,nearest.position);}}
     for(const enemy of enemies){if(!CARDINALS[enemy.facing]){const nearest=allies.slice().sort((a,c)=>distance(enemy.position,a.position||b.playerPosition)-distance(enemy.position,c.position||b.playerPosition))[0];enemy.facing=cardinalFacing(enemy.position,nearest?.position||b.playerPosition);}}
 
-    // AP remains the action budget; speed-based BP is a separate movement budget. Both limits apply.
+    // Invading humans use one shared BP budget for movement and combat actions.
     const width=b.mapWidth,height=b.mapHeight;
     const alliedAt=(x,y,self)=>livingAllies().filter(u=>u.id!==self?.id&&u.position?.x===x&&u.position?.y===y).reduce((n,u)=>n+u.count,0);
     const humanAt=(x,y)=>livingEnemies().some(e=>e.position.x===x&&e.position.y===y);
@@ -2896,18 +2895,17 @@
       addEvent(s,"combat","The last owned Dungeon Core was destroyed. The Demon Lord and all minions died instantly.");
       return true;
     };
-    const reviveAPSpent=new Map();
+
     const reviveHelpers=[...livingEnemies()];
     for(const helper of reviveHelpers){
-      let ap=3;
+      let bp=Number(helper.turnBP??movementProfile(helper).bp);
       const healer=helper.role==="healer",cost=healer?2:3,wait=healer?1:2;
       const candidates=b.enemies.filter(e=>e.status==="downed"&&b.turn-(e.downedAtTurn??b.turn)>=wait)
         .filter(e=>healer?(distance(helper.position,e.position)<=(helper.reviveRange||3)&&lineClear(helper.position,e.position)):(helper.position.x===e.position.x&&helper.position.y===e.position.y));
       const target=candidates.sort((a,c)=>((a.hp/a.maxHp)-getRelationship(s,helper.id,a.id).bond*.002)-((c.hp/c.maxHp)-getRelationship(s,helper.id,c.id).bond*.002))[0];
-      if(target&&ap>=cost){
-        ap-=cost;target.status="active";target.hp=Math.max(1,Math.ceil(target.maxHp*.25));delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;target.icon=null;
-        reviveAPSpent.set(helper.id,cost);
-        recordCharacterRevived(s,helper.id,target.id);b.log.unshift(helper.name+" revived "+target.name+" for "+target.hp+"/"+target.maxHp+" HP · "+cost+" AP.");
+      if(target&&bp>=cost){
+        bp-=cost;helper.turnBP=bp;target.status="active";target.hp=Math.max(1,Math.ceil(target.maxHp*.25));delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;target.icon=null;
+        recordCharacterRevived(s,helper.id,target.id);b.log.unshift(helper.name+" revived "+target.name+" for "+target.hp+"/"+target.maxHp+" HP · "+cost+" BP.");
       }
     }
     const enemyOrder=[...livingEnemies()];
@@ -3270,7 +3268,7 @@
             .sort((a,z)=>distance(a,desired)-distance(z,desired)||distance(a,party.target)-distance(z,party.target))[0]||party.target;
           const step=routeStep(e,boundedGoal);
           if(step&&(step.x!==e.position.x||step.y!==e.position.y)){shovePastDungeonDefender(e,step);if(spendUnitMovement(e,step)){
-            e.turnAP=2;moved=true;
+            moved=true;
           }}
         }
       }
@@ -3322,12 +3320,12 @@
         b.log.unshift(party.retreatReason);
       }
     }
-    // Fleeing members physically travel to the entrance. Friendly units blocking
-    // the route must be shoved aside (2 AP), then the tile beyond is entered (1 AP).
+    // Fleeing members travel to the entrance. Shoving costs 2 BP; tile movement
+    // separately consumes movement BP calculated from speed and terrain.
     const shoveAndAdvance=(enemy,step)=>{
       const blocker=s.units.find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===step.x&&u.position?.y===step.y);
       if(!blocker){return spendUnitMovement(enemy,step)?1:0;}
-      if((enemy.turnAP||0)<3)return 0;
+      if((enemy.turnBP||0)<3)return 0;
       const enemyPoise=unitSize(enemy)*10,blockerPoise=Math.max(Number(blocker.poise)||unitSize(blocker)*10,unitSize(blocker)*10);
       const exits=[{x:step.x+1,y:step.y},{x:step.x-1,y:step.y},{x:step.x,y:step.y+1},{x:step.x,y:step.y-1}].filter(p=>
         p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&
@@ -3336,18 +3334,18 @@
         !s.units.some(u=>u.id!==blocker.id&&u.status==="active"&&u.floorId===b.floorId&&u.position?.x===p.x&&u.position?.y===p.y)&&
         !(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
       if(!exits.length){
-        const attackCost=enemy.attackAP||2;
-        if(enemy.turnAP<attackCost+1)return 0;
+        const attackCost=enemy.attackBP||2;
+        if(enemy.turnBP<attackCost+1)return 0;
         const before=blocker.count||1;blocker.hp=Math.max(0,(blocker.hp||0)-Math.max(1,enemy.damage||1));normalizeUnitStack(blocker);
         const killed=Math.max(0,before-(blocker.count||0));
-        b.log.unshift(enemy.name+" attacked "+blocker.name+" blocking the escape route"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
-        if(blocker.status==="defeated"&&spendUnitMovement(enemy,step)){enemy.turnAP-=attackCost;return 1;}
-        enemy.turnAP-=attackCost;return 0;
+        b.log.unshift(enemy.name+" attacked "+blocker.name+" blocking the escape route"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" BP.");
+        if(blocker.status==="defeated"&&spendUnitMovement(enemy,step)){enemy.turnBP-=attackCost;return 1;}
+        enemy.turnBP-=attackCost;return 0;
       }
       const moverSize=Math.max(unitSize(enemy),Number(enemy.totalSize)||0);
       const blockerSize=Math.max(unitSize(blocker),Number(blocker.totalSize)||0);
       const shoveChance=blockerSize<moverSize?1:Math.max(.03,.5*moverSize/blockerSize);
-      enemy.turnAP-=2;
+      enemy.turnBP-=2;
       if(Math.random()>=shoveChance){
         const overwhelming=blockerSize>=moverSize*2.5;
         if(overwhelming){
@@ -3361,15 +3359,15 @@
         }
         return 0;
       }
-      if(!spendUnitMovement(enemy,step))return 0;blocker.position=exits[0];enemy.turnAP-=1;
+      if(!spendUnitMovement(enemy,step))return 0;blocker.position=exits[0];enemy.turnBP-=1;
       b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · 3 AP.");
       return 1;
     };
     for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
-      enemy.turnAP=enemy.actionPoints||actionPointsForSize(enemy.size||1);
-      if(hasStatus(enemy,"stunned")){enemy.turnAP=0;continue;}
+      enemy.turnBP=Number(enemy.turnBP??movementProfile(enemy).bp);
+      if(hasStatus(enemy,"stunned")){enemy.turnBP=0;continue;}
       let guard=0;
-      while(enemy.turnAP>0&&guard++<Math.ceil(enemy.actionPoints||3)){
+      while(enemy.turnBP>0&&guard++<Math.ceil(enemy.turnBPMax||movementProfile(enemy).bp)){
         if(enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
           enemy.status="escaped";party.escapedIds.push(enemy.id);
           b.log.unshift(enemy.name+" escaped through the dungeon entrance with the party's loot.");
@@ -3384,8 +3382,8 @@
         }
         if(!step||step.x===enemy.position.x&&step.y===enemy.position.y)break;
         const cost=shoveAndAdvance(enemy,step);
-        if(!cost||enemy.turnAP<cost)break;
-        enemy.turnAP-=cost;
+        if(!cost||enemy.turnBP<cost)break;
+        enemy.turnBP-=cost;
       }
       if(enemy.status==="active"&&enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
         enemy.status="escaped";party.escapedIds.push(enemy.id);
@@ -3402,14 +3400,14 @@
     }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
       useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
-      if(party.resourceWithdrawing){enemy.turnAP=0;continue;}
-      enemy.turnAP=(enemy.actionPoints||actionPointsForSize(enemy.size||1))-(reviveAPSpent.get(enemy.id)||0);
-      if(hasStatus(enemy,"stunned")){enemy.turnAP=0;b.log.unshift(enemy.name+" is stunned by blinding light and loses its turn.");continue;}
+      if(party.resourceWithdrawing){enemy.turnBP=0;continue;}
+      enemy.turnBP=Number(enemy.turnBP??movementProfile(enemy).bp);
+      if(hasStatus(enemy,"stunned")){enemy.turnBP=0;b.log.unshift(enemy.name+" is stunned by blinding light and loses its turn.");continue;}
       const behaviors=enemy.behaviors||[];
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
       const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
       const priority=behaviors.find(v=>["offensive","defensive","support"].includes(v));
-      let attackCost=enemy.attackAP||2;
+      let attackCost=enemy.attackBP||2;
       if(style==="power")attackCost=Math.max(2,attackCost);
       if(style==="dexterity")attackCost=Math.max(1,attackCost-1);
       let reach=enemy.range||((enemy.role==="mage"||enemy.role==="ranged")?2:1);
@@ -3418,7 +3416,7 @@
       if(formation==="backline")reach=Math.max(3,reach);
       if(style==="magic")reach=Math.max(3,reach);
       if(!enemy.objectMemory||typeof enemy.objectMemory!=="object")enemy.objectMemory={};
-      while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
+      while(enemy.turnBP>0&&enemy.status==="active"&&b.active){
         // Recheck vision after every action and at the start of every turn.
         enemy.sightTiles=sightTiles(enemy);
         if(Number(enemy.raidTactics?.stealthPreference??unitPlaystyle(enemy).stealth_preference)>=70&&stealthEffectiveTier(enemy)>0&&!enemy.stealthRevealed){
@@ -3446,13 +3444,13 @@
         }
         if(disloyaltyAction(enemy,b.enemies.filter(e=>e.status==="active"&&e.hp>0),"invading")==="abandonment")break;
         if(enemy.retreating)break;
-        if(objective==="questing"&&party.questCompleted&&party.quest?.action!=="destroy"){enemy.turnAP=0;break;}
+        if(objective==="questing"&&party.questCompleted&&party.quest?.action!=="destroy"){enemy.turnBP=0;break;}
         if(["healer","buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v))){
           const actionStyle=unitPlaystyle(enemy);
           const healActionPreference=(actionStyle.action_preferences.use_skill+actionStyle.action_preferences.use_spell+actionStyle.teamwork.heal_ally)/3;
           const guardActionPreference=(actionStyle.action_preferences.guard+actionStyle.teamwork.protect_allies)/2;
           const wounded=b.enemies.filter(e=>e.status==="active"&&e.hp<e.maxHp).sort((a,c)=>(a.hp/a.maxHp-getRelationship(s,enemy.id,a.id).bond*.002)-(c.hp/c.maxHp-getRelationship(s,enemy.id,c.id).bond*.002))[0];
-          if(wounded&&enemy.role==="healer"&&healActionPreference>=50&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
+          if(wounded&&enemy.role==="healer"&&healActionPreference>=50&&distance(enemy.position,wounded.position)<=3&&enemy.turnBP>=2){
             const healerCatalogue=enemy.classProgression?getSkillCatalogue():null;
             const healingSkills=healerCatalogue?[...(enemy.classProgression.unlockedSkills||[])].map(id=>window.GameSkillSystem.findSkill(healerCatalogue,id)).filter(skill=>skill?.actionType==="support"&&Number(skill.baseHealing)>0):[];
             const healingSkill=healingSkills.length?healingSkills[Math.floor(Math.random()*healingSkills.length)]:null;
@@ -3460,35 +3458,35 @@
             if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
               drainMana(enemy,manaCost);
               const baseHealing=healingSkill?Number(healingSkill.baseHealing)*weaponDamageMultiplier(enemy,"magic")*(Number(enemy.skillPassiveBonuses?.healingMultiplier)||1):Math.ceil(wounded.maxHp*.2);
-              const healed=Math.min(Math.ceil(baseHealing),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
+              const healed=Math.min(Math.ceil(baseHealing),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnBP-=healBPCost;
               if(healingSkill)for(const effect of healingSkill.statusEffects||[])if(Math.random()<(Number(effect.chance)||0)&&STATUS_EFFECT_CATALOG[effect.key])applyStatusEffect(wounded,effect.key,{amount:effect.amount,duration:effect.duration,source:healingSkill.id,element:healingSkill.affinity,turn:b.turn});
-              b.log.unshift(enemy.name+" used "+(healingSkill?.name||"a healing spell")+" and spent "+manaCost+" mana to heal "+wounded.name+" for "+healed+" HP · 2 AP.");continue;
+              b.log.unshift(enemy.name+" used "+(healingSkill?.name||"a healing spell")+" and spent "+manaCost+" mana to heal "+wounded.name+" for "+healed+" HP · "+healBPCost+" BP.");continue;
             }
           }
-          if(wounded&&behaviors.includes("buffer")&&guardActionPreference>=50&&distance(enemy.position,wounded.position)<=2&&enemy.turnAP>=1){
-            wounded.guardBonus=(wounded.guardBonus||0)+1;enemy.turnAP--;b.log.unshift(enemy.name+" reinforced "+wounded.name+" with a defensive buff.");continue;
+          if(wounded&&behaviors.includes("buffer")&&guardActionPreference>=50&&distance(enemy.position,wounded.position)<=2&&enemy.turnBP>=1){
+            wounded.guardBonus=(wounded.guardBonus||0)+1;enemy.turnBP--;b.log.unshift(enemy.name+" reinforced "+wounded.name+" with a defensive buff · 1 BP.");continue;
           }
         }
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
-        if(objective==="questing"&&party.quest?.targetType==="core"&&party.quest.action!=="destroy"&&seesCore&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the core was researched or gathered.");enemy.turnAP=0;continue;}
+        if(objective==="questing"&&party.quest?.targetType==="core"&&party.quest.action!=="destroy"&&seesCore&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the core was researched or gathered.");enemy.turnBP=0;continue;}
         if(!enemy.cannotAttackUntilStanceEnds&&seesCore&&coreDistance<=reach&&objective!=="rescue_captive"&&(objective!=="vengeance"&&objective!=="looting"&&objective!=="exploration"&&objective!=="questing"||enemy.id===party.coreSaboteurId||objective==="grinding"||objective==="dungeon_snipe")){
-          if(enemy.turnAP<attackCost)break;
-          enemy.turnAP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
-          b.log.unshift(enemy.name+" struck the visible Dungeon Core · "+attackCost+" AP.");
+          if(enemy.turnBP<attackCost)break;
+          enemy.turnBP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
+          b.log.unshift(enemy.name+" struck the visible Dungeon Core · "+attackCost+" BP.");
           if(core.hp<=0){if(objective==="questing"&&party.quest?.targetType==="core"){party.questCompleted=true;b.log.unshift("Quest objective completed: the Dungeon Core was destroyed.");}if(objective==="dungeon_snipe"){party.retreatReason="The Dungeon Snipe party destroyed its target and is immediately retreating.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);}if(loseAllCores())break;}
           continue;
         }
         const seesDemon=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player);
         const demonDistance=distance(enemy.position,b.playerPosition);
-        if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnAP=0;continue;}
+        if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnBP=0;continue;}
         const enemySkillCatalogue=enemy.classProgression?getSkillCatalogue():null;
         const learnedEnemySkills=enemySkillCatalogue?[...(enemy.classProgression.unlockedSkills||[])].map(id=>window.GameSkillSystem.findSkill(enemySkillCatalogue,id)).filter(skill=>skill&&skill.actionType!=="support"&&skill.range>=demonDistance):[];
         const selectedEnemySkill=learnedEnemySkills.length?learnedEnemySkills[Math.floor(Math.random()*learnedEnemySkills.length)]:null;
         if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=(selectedEnemySkill?.range||reach)&&objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
-          if(enemy.turnAP<attackCost)break;
-          enemy.turnAP-=attackCost;
+          if(enemy.turnBP<attackCost)break;
+          enemy.turnBP-=attackCost;
           let base=Math.max(1,enemy.damage||1);
           if(style==="power")base=Math.ceil(base*1.5);
           if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
@@ -3508,7 +3506,7 @@
           let damage=Math.max(0,Math.round(armorHit.damage*statusIncomingDamageMultiplier(player,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?"physical":"physical")));
           if(selectedEnemySkill&&(check.outcome==="hit"||check.outcome==="glancing"))for(const effect of selectedEnemySkill.statusEffects||[])if(Math.random()<(Number(effect.chance)||0)&&STATUS_EFFECT_CATALOG[effect.key])applyStatusEffect(player,effect.key,{amount:effect.amount,duration:effect.duration,source:selectedEnemySkill.id,element:selectedEnemySkill.affinity,turn:b.turn});
           const survival=applySpecialSurvival(player,damage,category==="magic"?(selectedEnemySkill?.affinity||enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0){b.playerLastDamagedTurn=b.turn;enemy.lastDamageDealtTurn=b.turn;}staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift("Your "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");
-          b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" AP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
+          b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+actionBPCost+" BP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
           if(player.hp<=0){if(objective==="questing"&&party.quest?.targetType==="demon_lord")party.questCompleted=true;b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
         }
@@ -3525,7 +3523,7 @@
           const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
           goal={...last.position};
           const step=routeStep(enemy,goal);
-          if(step&&spendUnitMovement(enemy,step)){enemy.turnAP--;b.log.unshift(enemy.name+" searched the last known position of a target it saw last turn.");continue;}
+          if(step&&spendUnitMovement(enemy,step)){b.log.unshift(enemy.name+" searched the last known position of a target it saw last turn.");continue;}
           break;
         }
         if(!enemy.cannotAttackUntilStanceEnds&&visibleAllies.length){
@@ -3610,11 +3608,11 @@
             if(enemy.personality==="bloodthirsty")return a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp);
             return distance(enemy.position,a.position)-distance(enemy.position,c.position);
           });
-          if(objective==="questing"&&party.quest?.targetType==="mob"){const wanted=party.quest.targetId?visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId):visibleAllies[0];if(!wanted){enemy.turnAP=0;break;}visibleAllies=[wanted];if(party.quest.action!=="destroy"&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the target monster was located.");enemy.turnAP=0;break;}}
+          if(objective==="questing"&&party.quest?.targetType==="mob"){const wanted=party.quest.targetId?visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId):visibleAllies[0];if(!wanted){enemy.turnBP=0;break;}visibleAllies=[wanted];if(party.quest.action!=="destroy"&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the target monster was located.");enemy.turnBP=0;break;}}
           const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
           enemy.facing=cardinalFacing(enemy.position,targetAlly.position);
-          if(allyDistance<=reach&&enemy.turnAP>=attackCost){
-            enemy.turnAP-=attackCost;
+          if(allyDistance<=reach&&enemy.turnBP>=attackCost){
+            enemy.turnBP-=attackCost;
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
             const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
             const physical=category==="melee"||category==="ranged";
@@ -3631,7 +3629,7 @@
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
             if(objective==="grinding"&&killed>0){const xpGain=killed*Math.max(5,Math.round((Number(targetAlly.maxHp)||10)*.25));party.experienceGained=(party.experienceGained||0)+xpGain;const activeCount=Math.max(1,enemyOrder.filter(e=>e.status==="active").length);for(const member of enemyOrder.filter(e=>e.status==="active"))member.xpGained=(member.xpGained||0)+Math.ceil(xpGain/activeCount);b.log.unshift("The Grinding party gained "+xpGain+" shared experience from defeating "+killed+" low-level unit(s).");}
-            b.log.unshift(check.outcome==="dodged"?targetAlly.name+" dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed "+targetAlly.name+".":formationResult.face==="backstab"?enemy.name+" backstabbed "+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"attacked ")+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" AP.");
+            b.log.unshift(check.outcome==="dodged"?targetAlly.name+" dodged "+enemy.name+"'s attack.":check.outcome==="critical_miss"?enemy.name+" critically missed "+targetAlly.name+".":formationResult.face==="backstab"?enemy.name+" backstabbed "+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" BP.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"attacked ")+targetAlly.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge)"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" BP.");
             continue;
           }
         }
@@ -3644,13 +3642,13 @@
           for(const p of fallbacks){if(p.x<0||p.y<0||p.x>=width||p.y>=height)continue;const candidate=routeStep(enemy,p);if(candidate){step=candidate;break;}}
         }
         if(!step||(step.x===enemy.position.x&&step.y===enemy.position.y))break;
-        shovePastDungeonDefender(enemy,step);if(!spendUnitMovement(enemy,step))break;enemy.turnAP--;recordPartyRoomDiscovery(enemy);if(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow){const key=visitKey(enemy.position);if(!party.visited.includes(key))party.visited.push(key);if(party.explorationTarget&&enemy.position.x===party.explorationTarget.x&&enemy.position.y===party.explorationTarget.y)party.explorationTarget=chooseExploreTarget();}
+        shovePastDungeonDefender(enemy,step);if(!spendUnitMovement(enemy,step))break;recordPartyRoomDiscovery(enemy);if(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow){const key=visitKey(enemy.position);if(!party.visited.includes(key))party.visited.push(key);if(party.explorationTarget&&enemy.position.x===party.explorationTarget.x&&enemy.position.y===party.explorationTarget.y)party.explorationTarget=chooseExploreTarget();}
         const movementLabel=formation==="backstab"?"backstab/flank":formation==="flanker"?"flanking":formation==="backline"?"ranged firing":formation==="midline"?"supporting":"engagement";
-        b.log.unshift(enemy.name+" moved to a "+movementLabel+" position around the allied stack · 1 AP.");
+        b.log.unshift(enemy.name+" moved to a "+movementLabel+" position around the allied stack; movement BP spent.");
       }
     }
 
-        for(const unit of [s.player,...livingAllies(),...b.enemies])if(hasStatus(unit,"stunned")){unit.turnAP=0;if(unit===s.player)unit.ap=0;}
+        for(const unit of [s.player,...livingAllies(),...b.enemies])if(hasStatus(unit,"stunned")){if(b.enemies.includes(unit))unit.turnBP=0;else unit.turnAP=0;if(unit===s.player)unit.ap=0;}
         refreshPartyVision();
         const rescueResolution=resolveRaidPartyPrisonerRescue(s,b,party,enemyOrder);
         if(rescueResolution.rescuedIds?.length)party.prisonerRescueEagerness=raidPartyRescueEagerness(s,b,party,enemyOrder);
