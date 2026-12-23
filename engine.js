@@ -8,6 +8,9 @@
   const LIGHT_LEVELS=Object.freeze({pitch_darkness:0,darkness:1,blackness:2,faint:3,illuminated:4,bright:5,radiating:6,blinding:7});
   const LIGHT_NAMES=Object.freeze(["Pitch Darkness","Darkness","Blackness","Faint","Illuminated","Bright","Radiating","Blinding"]);
   const DL_RANKS = ["E","D","C","B","A","S"];
+  const VASSAL_ELF_AP_PENALTY=Object.freeze({F:10,E:15,D:25,C:40,B:60,A:85,S:115});
+  const DEMONIC_ITEM_AP_THRESHOLD=Object.freeze({F:20,E:40,D:80,C:200,B:500,A:1200,S:3000});
+  const VASSAL_STAT_NAMES=Object.freeze(["Body","Power","Magic","Mana","Knowledge"]);
   const STAT_COST = {F:1,E:2,D:5,C:10,B:50,A:100};
   const DL_STAT_COST = {E:2,D:5,C:10,B:50,A:100};
   const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
@@ -1385,12 +1388,14 @@
     return converted;
   }
   const VASSAL_BEER_RANK_MULTIPLIERS=Object.freeze({F:1,E:1.5,D:2,C:2.5,B:3,A:3.5,S:4});
-  function vassalCeremonyCandidate(s,targetId){const enemy=s.combat?.enemies?.find(e=>e.id===targetId);if(enemy&&["downed","captured"].includes(enemy.status))return enemy;const prisoner=(s.prisoners||[]).find(p=>p.capturedFromId===targetId||p.id===targetId);if(prisoner)return prisoner;const friendly=(s.units||[]).find(u=>u.id===targetId&&["active","surrendered"].includes(u.status)&&!u.vassalId&&!u.subjectOfVassalId);if(friendly)return friendly;throw new Error("Choose an eligible downed, captured, surrendered, or friendly character.");}
+  function vassalCeremonyCandidate(s,targetId,race=""){const key=String(race||"").toLowerCase().replace(/[ _-]/g,"");const enemy=s.combat?.enemies?.find(e=>e.id===targetId);if(enemy&&(!["escaped","dead"].includes(enemy.status)||key!=="dwarf")&&(key!=="dwarf"||enemy.status==="captured"))return enemy;const prisoner=(s.prisoners||[]).find(p=>p.capturedFromId===targetId||p.id===targetId);if(prisoner&&(key!=="dwarf"||["captured","prisoner"].includes(String(prisoner.status||"prisoner").toLowerCase())))return prisoner;const friendly=(s.units||[]).find(u=>u.id===targetId&&["active","surrendered"].includes(u.status)&&!u.vassalId&&!u.subjectOfVassalId);if(friendly)return friendly;throw new Error(key==="dwarf"?"Dwarf Drinking Bout requires an allied unit or captured unit. Downed enemies are not eligible.":"Choose an eligible character who is not already a vassal or subject.");}
+  function recalculateVassalAPCap(s){if(!s?.player)return 0;const p=s.player;if(!Number.isFinite(p.apBaseMax))p.apBaseMax=(Number(p.apMax)||0)+(s.vassals||[]).reduce((n,v)=>n+(v.status==="dead"?0:Number(v.elfApPenalty)||0),0);const penalty=(s.vassals||[]).reduce((n,v)=>n+(v.status==="dead"?0:Number(v.elfApPenalty)||0),0);p.apMax=Math.max(1,Math.floor(p.apBaseMax-penalty));p.ap=Math.min(Math.max(0,Number(p.ap)||0),p.apMax);return {base:p.apBaseMax,penalty,max:p.apMax};}
+  function equippedItemAPCost(item){if(!item)return 0;let record=item;if(typeof item==="string"){record=window.GameItemCatalog?.items?.[item]||window.GameItemCatalog?.items?.[item.toLowerCase()]||{};}else if(typeof item==="object"){const id=item.catalogId||item.key||item.id;record={...(window.GameItemCatalog?.items?.[id]||{}),...item};}return Math.max(0,Number(record.apCost??record.ap??record.actionPointCost??record.costAP)||0);}
   function startVassalRecruitment(s,targetId){
     if(s.player.level<3||!s.player.raceChosen)throw new Error("Choose your Demon Lord race after reaching level 3 before recruiting vassals.");
     if(s.vassalCeremony)throw new Error("A vassal ceremony is already in progress.");
     if((s.vassals||[]).length>=vassalCapacityForLevel(s.player.level))throw new Error("Vassal capacity reached.");
-    const race=String(s.player.race||"").toLowerCase().replace(/[ _-]/g,""),target=vassalCeremonyCandidate(s,targetId);
+    const race=String(s.player.race||"").toLowerCase().replace(/[ _-]/g,""),target=vassalCeremonyCandidate(s,targetId,race);
     if(!target.name)throw new Error("The target character details are incomplete.");
     target.race=target.race||"Human";
     const complete=(method,overrides={})=>{const wasFriendlyUnit=(s.units||[]).some(u=>u.id===target.id),towardLord=target.id?getRelationship(s,target.id,"player"):null,towardTarget=target.id?getRelationship(s,"player",target.id):null;const v=createVassal(s,{...target,...overrides,method});if(target.id&&s.relationships){s.relationships[relationshipKey(v.id,"player")]=clone(towardLord);s.relationships[relationshipKey("player",v.id)]=clone(towardTarget);}if(wasFriendlyUnit)s.units=s.units.filter(u=>u.id!==target.id);addEvent(s,"vassal",v.name+" completed the "+method.replace(/_/g," ")+" ceremony and became your vassal.");return {completed:true,vassal:clone(s.vassals.find(x=>x.id===v.id)||v)};};
@@ -1407,19 +1412,21 @@
     }
     if(race==="demonic"){
       const gear=target.equipment&&typeof target.equipment==="object"?target.equipment:{};
-      const slots=Object.keys(gear).filter(k=>gear[k]);
-      if(!slots.length)throw new Error("Hell's Pact requires the target to surrender an equipped item as their valuable sacrifice.");
+      const slots=Object.keys(gear).filter(k=>gear[k]).map(slot=>({slot,item:gear[slot],apCost:equippedItemAPCost(gear[slot])})).sort((a,b)=>b.apCost-a.apCost);
+      if(!slots.length)throw new Error("Hell's Pact failed: the target has no equipped item to sacrifice.");
+      const chosen=slots[0],required=DEMONIC_ITEM_AP_THRESHOLD[String(target.rank||"F").toUpperCase()]||DEMONIC_ITEM_AP_THRESHOLD.F;
+      if(chosen.apCost<required)throw new Error("Hell's Pact failed: the highest-AP equipped item costs "+chosen.apCost+" AP; "+target.rank+" rank requires at least "+required+" AP.");
       if((Number(s.player.mana)||0)<1)throw new Error("Hell's Pact requires mana to sacrifice.");
       spendMaxAp();
-      const sacrificedSlot=slots[0],sacrifice=gear[sacrificedSlot];delete gear[sacrificedSlot];
+      const sacrificedSlot=chosen.slot,sacrifice=chosen.item;delete gear[sacrificedSlot];
       const manaLost=Number(s.player.mana)||0;drainMana(s.player,manaLost);
       const result=complete("hells_pact",{equipment:gear,sacrificedItem:clone(sacrifice),sacrificedSlot});
       const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.sacrificedItem=clone(sacrifice);stored.sacrificedSlot=sacrificedSlot;result.vassal=clone(stored);
       return result;
     }
     if(race==="elf"){
-      const stat="Body";s.player.restrictedStats=s.player.restrictedStats||{};target.restrictedStats=target.restrictedStats||{};if(s.player.restrictedStats[stat]||target.restrictedStats[stat])throw new Error("Both parties must be free to accept the Body restriction.");s.player.restrictedStats[stat]=true;target.restrictedStats[stat]=true;target.covenantRestriction=stat;s.player.covenantRestriction=stat;
-      const result=complete("covenant",{stats:target.stats||{},restrictedStats:target.restrictedStats,covenantRestriction:stat});const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.covenantRestriction=stat;stored.restrictedStats=clone(target.restrictedStats);result.vassal=clone(stored);return result;
+      const penalty=VASSAL_ELF_AP_PENALTY[String(target.rank||"F").toUpperCase()]||VASSAL_ELF_AP_PENALTY.F,skillPool=Array.isArray(target.skills)?target.skills.slice():[],shuffled=skillPool.slice();for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}const sealedSkills=shuffled.slice(0,Math.min(3,shuffled.length));
+      const result=complete("covenant",{elfApPenalty:penalty,sealedSkills,skills:skillPool.filter(skill=>!sealedSkills.includes(skill))});const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.elfApPenalty=penalty;stored.sealedSkills=clone(sealedSkills);stored.skills=skillPool.filter(skill=>!sealedSkills.includes(skill));const unit=s.units.find(u=>u.vassalId===stored.id);if(unit)unit.skills=clone(stored.skills);recalculateVassalAPCap(s);result.vassal=clone(stored);return result;
     }
     if(race==="dwarf"){
       if(!((["active","surrendered"].includes(String(target.status||"").toLowerCase())&&(s.units||[]).some(u=>u.id===target.id))||["captured","prisoner"].includes(String(target.status||"").toLowerCase())||(s.prisoners||[]).some(p=>p.id===target.id||p.capturedFromId===target.id)||(s.combat?.enemies||[]).some(e=>e.id===target.id&&e.status==="captured")))throw new Error("Dwarf Drinking Bout requires an allied unit or captured unit. Downed enemies cannot participate.");
