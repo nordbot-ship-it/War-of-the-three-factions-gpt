@@ -23,7 +23,7 @@
     iron_blade:{name:"Iron Blade",ap:20,materials:{iron:3},kind:"weapon",rank:"E"},
     leather_armor:{name:"Leather Armor",ap:18,materials:{hide:3},kind:"armor",rank:"E"},
     basic_trap:{name:"Basic Snare",ap:15,materials:{wood:2,essence:1},kind:"trap",rank:"F"},
-    gold_bundle:{name:"Gold Bundle",ap:25,materials:{essence:2},kind:"currency",amount:100}
+    gold_bundle:{name:"Zenny",ap:25,materials:{essence:2},kind:"currency",amount:100,description:"Create 100 Zenny from 2 Essence."}
   };
 
   // Gear definitions are keyed by stable IDs. Add permanent equipment records here.
