@@ -34,5 +34,7 @@ Every character has directional Trust and Bond relationships with other characte
 - Bond measures personal attachment. Bond slowly generates Trust over time, prioritizes bonded allies for healing and revival, and supports future rescue, party composition, and experience bonuses.
 - Trust tiers, from lowest to highest: Hostile (0–9), Disobedient (10–24), Unreliable (25–39), Neutral (40–54), Reliable (55–69), Loyal (70–84), Devoted (85–100).
 - Bond tiers: Acquaintance (0–19), Familiar (20–39), Friendly (40–59), Close (60–79), Soul Bound (80–100).
-- Rallying an ally increases their Trust toward the Demon Lord. Reviving a character increases their Trust and Bond toward the reviver. Engine events are exposed for saving a character from capture and completing a successful raid together so those events can award gains when the raid/rescue flow is connected.
-- Maximum Bond is intended to grant up to 20% bonus experience; veterancy gains, berserk/frenzy reactions, and the dedicated Rescue Captive raid objective remain follow-on integrations.
+- Rallying an ally increases their Trust toward the Demon Lord. Reviving a character increases their Trust and Bond toward the reviver. Rescuing a captive increases Trust and Bond between the rescued character and rescuer. Successful raids increase mutual Trust and Bond among the participating party.
+- Party Trust improves attack accuracy and lowers flee pressure; party Bond improves evasion, reduces flee pressure, prioritizes bonded allies for healing/revival, and can trigger a short Enraged effect when a Soul Bound party member dies.
+- The Rescue Captive raid objective targets a recorded captive location, avoids attacking the Demon Lord, core, and defending allies, frees the captive, then immediately orders the party to retreat and extract.
+- The up-to-20% Bond experience bonus and veterancy gains remain follow-on integrations because allied character XP/veterancy rewards are not yet implemented.
