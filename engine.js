@@ -1494,6 +1494,23 @@
     addEvent(s,"combat","Invading party objective changed to "+INVADER_OBJECTIVES[objective].name+".");
     return {objective,quest:party.quest};
   }
+  function initializeInvaderTestProgression(enemies){
+    const skills=window.GameSkillSystem,catalogue=window.GameSkillCatalogue;
+    if(!skills||!catalogue?.classes)return {initialized:0,available:false};
+    const categoryByRole={tank:"Tank",melee:"Physical Fighter",rogue:"Physical Fighter",ranged:"Ranged Fighter",mage:"Mage",healer:"Healer",support:"Support"};
+    const rosters=Object.values(catalogue.classes);
+    let initialized=0;
+    for(const unit of enemies||[]){
+      const category=categoryByRole[unit.role]||"Physical Fighter";
+      const roster=rosters.find(item=>item.category===category);
+      if(!roster)continue;
+      unit.level=20;unit.characterLevel=20;unit.combatClassName=roster.className;
+      unit.classProgression={currentClassId:roster.classId,currentClassLevel:20,characterLevel:20,previousClasses:[],classUnlocks:[{classId:roster.classId,level:1}],unlockedSkills:[],unlockedPassives:[],unlockedUltimates:[],unlockedMilestones:[]};
+      skills.advance(unit,20,catalogue,roster);
+      initialized++;
+    }
+    return {initialized,available:true};
+  }
   function startCombat(s, encounter="Dungeon Defense", options={}) {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
     if(options?.orderRaid){
@@ -1594,6 +1611,7 @@
       const leader=enemies[0];
       const initialBP=DEMON_LORD_BP;
       if(window.GameClassCatalog?.classes)attachClassPlaystyles(enemies,window.GameClassCatalog);
+      if(!options?.orderRaid&&!options?.adventurers)initializeInvaderTestProgression(enemies);
     s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
         playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
@@ -3025,7 +3043,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    normalizePlaystyle,attachClassPlaystyles,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,
+    normalizePlaystyle,attachClassPlaystyles,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     createInitialState,assertState,addEvent,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
