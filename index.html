@@ -578,8 +578,8 @@ function generateCountries(seed,tileSets){
     tileSets[capitalId]='city';
    }
    const newId='country-'+(countries.length+1);
-   country.cityIds=country.cityIds.filter(id=>!componentSet.has(id));
    const cities=country.cityIds.filter(id=>componentSet.has(id));
+   country.cityIds=country.cityIds.filter(id=>!componentSet.has(id));
    countries.push({id:newId,name:'Country '+(countries.length+1),territoryIds:[],cityIds:[...new Set([capitalId,...cities])],capitalId});
    for(const id of component)owner.set(id,newId);
   }
