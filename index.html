@@ -183,7 +183,7 @@ async function boot(){
   $('atlasStatus').textContent='Atlas loaded. Building the land mask and registering territories…';
   await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
   const landRatio=buildLandMask();generateTerritories(landRatio);mapReady=true;
-  attachMapControls('setup');attachMapControls('game');document.querySelectorAll('[data-map-zoom]').forEach(btn=>btn.onclick=()=>changeMapZoom(btn.dataset.map,btn.dataset.mapZoom));$('chooseChaos').disabled=false;
+  attachMapControls();document.querySelectorAll('[data-map-zoom]').forEach(btn=>btn.onclick=()=>changeMapZoom(btn.dataset.map,btn.dataset.mapZoom));$('chooseChaos').disabled=false;
   $('atlasStatus').textContent=tiles.length.toLocaleString()+' territories ready. You can choose Chaos.';
   $('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated from the uploaded atlas · '+(landRatio*100).toFixed(1)+'% land pixels · every territory has at least 75% land coverage.';
   $('gameMapStatus').textContent=tiles.length.toLocaleString()+' territories · image-derived land mask · 75% minimum land coverage.';
