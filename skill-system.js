@@ -1,0 +1,130 @@
+/* Class skill catalogues, progression, and skill-resolution rules.
+ * Loaded before engine.js. The engine consumes this API; no combat state is owned here.
+ */
+(() => {
+  "use strict";
+  const ELEMENTS = ["water","fire","earth","air","light","dark"];
+  const CATEGORIES = ["Tank","Physical Fighter","Ranged Fighter","Mage","Healer","Support"];
+  const RANKS = ["F","E","D","C","B","A","S"];
+  const STATUS = ["bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened","disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed","marked","inspired","rallied","cleansed"];
+  const ACTIVE_FORMS = [
+    ["Strike","A focused attack that exploits an opening.", "physical",1.15,0,0,1],
+    ["Cleave","A forceful sweeping weapon technique.", "physical",1.35,0,0,2],
+    ["Piercing Thrust","A precise attack designed to penetrate defenses.", "physical",1.25,0,0,2],
+    ["Guard Break","A heavy technique that disrupts an opponent.", "physical",1.1,0,0,2],
+    ["Elemental Burst","A focused elemental spell.", "spell",0,24,0,3],
+    ["Arcane Lance","A precise magical projectile.", "spell",0,30,0,3],
+    ["Greater Invocation","A powerful elemental spell.", "spell",0,42,0,4],
+    ["Restorative Pulse","A restorative spell with a fixed base healing value.", "support",0,28,30,3],
+    ["Protective Ward","A defensive spell with a fixed base shield value.", "support",0,24,24,2],
+    ["Battle Hymn","A support spell that strengthens an ally.", "support",0,32,0,3]
+  ];
+  const PASSIVE_FORMS = [
+    ["Vigor","Improves endurance and stamina recovery."],["Iron Resolve","Improves resistance to disruption."],
+    ["Keen Instinct","Improves awareness and combat precision."],["Focused Mind","Improves magical control."],
+    ["Elemental Attunement","Strengthens affinity-aligned techniques."],["Combat Rhythm","Improves sustained combat effectiveness."],
+    ["Guardian's Poise","Improves defensive stability."],["Efficient Casting","Reduces magical resource strain."],
+    ["Battle Readiness","Improves effectiveness when entering combat."],["Unyielding Spirit","Improves recovery under pressure."]
+  ];
+  const ULTIMATE_FORMS = {
+    "Tank":["Aegis of Eternity","World's Bastion","Unbreakable Citadel","Titan's Oath","Last Fortress","Sovereign Guard","Immovable Mountain","Absolute Bulwark","Sanctuary of Steel","Guardian Ascendant","Iron Dominion","Eternal Vigil","Fortress Heart","Indomitable Wall","Bastion of Kings","Sentinel's Judgment","Unshaken Realm","Colossus Stance","Divine Rampart","Final Shelter"],
+    "Physical Fighter":["Worldsplitter","Heaven-Cutting Blade","Hundredfold Ruin","Apex Execution","War God's Descent","Endless Assault","Crimson Judgment","Titan Breaker","Phantom Onslaught","Absolute Severance","Dragon's Verdict","Sovereign Edge","Final Convergence","Ruinous Tempest","Limitless Duel","Kingmaker's Strike","Void Rend","Eclipse Reaver","Unbound Arsenal","Last Word"],
+    "Ranged Fighter":["Horizon Piercer","Rain of Ruin","Starfall Volley","Deadeye's End","Thousandfold Barrage","Worldline Shot","Silent Extinction","Heaven's Crosshair","Final Trajectory","Phantom Salvo","Sovereign Marksman","Eclipse Barrage","Dragonpiercer","Absolute Ricochet","Storm of Arrows","Last Horizon","Voidline Sniper","Unerring Cataclysm","Celestial Volley","Endless Pursuit"],
+    "Mage":["Worldbreak","Genesis Nova","Eternal Cataclysm","Astral Collapse","Elemental Apocalypse","Singularity","Heaven's Rupture","Arcane Dominion","Primal Erasure","Starless Abyss","Sovereign Equation","Infinite Convergence","Void Genesis","Celestial Ruin","Reality Unbound","Dragonheart Nova","Absolute Invocation","Eclipse of Creation","Last Spell","Origin's End"],
+    "Healer":["Apotheosis of Life","World's Renewal","Dawn Eternal","Divine Rebirth","Sanctuary Absolute","Life Beyond Death","Mercy of the First Light","Heaven's Embrace","Everlasting Spring","Phoenix Covenant","Grace Unending","Soul Reclamation","Blessing of Origins","Eternal Benediction","Radiant Resurrection","Garden of Eternity","Heart of Creation","Final Miracle","Life's Sovereignty","All Things Restored"],
+    "Support":["Fate's Grand Design","Absolute Command","Crown of Providence","Worldweaver's Edict","Sovereign Symphony","Threads of Eternity","Grand Concord","Unwritten Future","Perfect Coordination","Domain of the Strategist","Destiny's Turning","Eternal Standard","Unbreakable Covenant","A Thousand Possibilities","Final Arrangement","Convergence of Will","Heaven's Mandate","Fate Unbound","Allies Ascendant","The Last Directive"]
+  };
+  const norm = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
+  const className = c => String(c?.name||c?.className||c?.id||"Unknown Class");
+  const classId = c => String(c?.id||c?.key||norm(className(c)));
+  function categoryOf(c) {
+    const raw=String(c?.category||c?.broadCategory||c?.type||c?.role||"").toLowerCase();
+    if(raw.includes("tank")||raw.includes("defend"))return "Tank";
+    if(raw.includes("range")||raw.includes("archer")||raw.includes("gun"))return "Ranged Fighter";
+    if(raw.includes("heal"))return "Healer";
+    if(raw.includes("support")||raw.includes("buffer"))return "Support";
+    if(raw.includes("mage")||raw.includes("magic")||raw.includes("spell"))return "Mage";
+    if(raw.includes("physical")||raw.includes("fighter")||raw.includes("sword")||raw.includes("spear"))return "Physical Fighter";
+    const name=className(c).toLowerCase();
+    if(/healer|priest|cleric|saint|life|blessed/.test(name))return "Healer";
+    if(/mage|wizard|sorcer|warlock|witch|sage|spell|element/.test(name))return "Mage";
+    if(/archer|ranger|sniper|gun|marksman|ranged/.test(name))return "Ranged Fighter";
+    if(/tank|guardian|knight|paladin|shield|warden|defender/.test(name))return "Tank";
+    if(/support|bard|tactician|leader|weaver|oracle|commander/.test(name))return "Support";
+    return "Physical Fighter";
+  }
+  function hashSeed(text) { let h=2166136261; for(const ch of String(text)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);} return h>>>0; }
+  function rng(seed) { let x=seed>>>0; return () => {x+=0x6D2B79F5;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}; }
+  function elementFor(index,offset=0){return (index+offset)%7===6?null:ELEMENTS[(index+offset)%6];}
+  function makeClassRoster(c) {
+    const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||"F").toUpperCase();
+    const active=ACTIVE_FORMS.map((form,i)=>({
+      id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
+      kind:"active",actionType:form[2],damageMultiplier:form[3]||null,baseDamage:form[4]||null,baseHealing:form[5]||null,
+      baseShield:form[6]===2?form[5]||0:0,accuracy:Math.max(45,Math.min(100,(form[2]==="physical"?100:form[2]==="spell"?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
+      affinity:elementFor(i,hashSeed(id)%6),resource:form[2]==="physical"?"stamina":form[2]==="spell"||form[2]==="support"?"mana":"stamina",
+      staminaCost:form[2]==="physical"?12+i*3:0,manaCost:form[2]==="spell"||form[2]==="support"?10+i*4:0,bpCost:Math.min(8,1+Math.floor(i/2)),
+      range:form[2]==="physical"?1:form[2]==="spell"?4:3,statusEffects:i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[],
+      tags:[category.toLowerCase().replace(/ /g,"_"),form[2],form[0].toLowerCase().replace(/ /g,"_")]
+    }));
+    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
+    return {classId:id,className:name,category,rank,active,passive};
+  }
+  function build(catalogue) {
+    const classes=Array.isArray(catalogue)?catalogue:Array.isArray(catalogue?.classes)?catalogue.classes:[];
+    const rosters=Object.fromEntries(classes.map(c=>[classId(c),makeClassRoster(c)]));
+    const ultimates=Object.fromEntries(CATEGORIES.map(category=>[category,ULTIMATE_FORMS[category].map((name,i)=>({
+      id:"ultimate."+norm(category)+"."+String(i+1).padStart(2,"0"),name,category,kind:"ultimate",actionType:i%4===0?"support":i%3===0?"physical":"spell",
+      damageMultiplier:i%4===0?null:2.5+i*.18,baseDamage:i%4===0?0:100+i*15,baseHealing:i%4===0?150+i*20:0,
+      accuracy:i%4===0?100:(i%3===0?95:80),affinity:elementFor(i,hashSeed(category)%6),
+      resource:i%4===0?"mana":i%3===0?"stamina":"mana",staminaCost:i%3===0?50:0,manaCost:i%3===0?0:70+i*3,bpCost:8+i%5,range:i%3===0?1:5,statusEffects:[],tags:[norm(category),"ultimate"]
+    }))]));
+    return {version:1,elements:[...ELEMENTS,null],categories:[...CATEGORIES],classes:rosters,ultimates};
+  }
+  function ensureCharacter(unit,initialClass) {
+    unit.classProgression=unit.classProgression&&typeof unit.classProgression==="object"?unit.classProgression:{};
+    const p=unit.classProgression;
+    if(!p.currentClassId&&initialClass){p.currentClassId=classId(initialClass);p.currentClassLevel=1;p.previousClasses=[];p.unlockedSkills=[];p.unlockedPassives=[];p.unlockedUltimates=[];p.unlockedMilestones=[];}
+    p.previousClasses=Array.isArray(p.previousClasses)?p.previousClasses:[];
+    p.unlockedSkills=Array.isArray(p.unlockedSkills)?p.unlockedSkills:[];
+    p.unlockedPassives=Array.isArray(p.unlockedPassives)?p.unlockedPassives:[];
+    p.unlockedUltimates=Array.isArray(p.unlockedUltimates)?p.unlockedUltimates:[];
+    p.unlockedMilestones=Array.isArray(p.unlockedMilestones)?p.unlockedMilestones:[];
+    return p;
+  }
+  function pick(pool,seed,used) {const available=pool.filter(s=>!used.includes(s.id));if(!available.length)return null;const roll=rng(seed)();return available[Math.floor(roll*available.length)];}
+  function grant(unit,kind,roster,level,seed) {
+    const p=unit.classProgression,field=kind==="active"?"unlockedSkills":"unlockedPassives",pool=roster[kind],used=p[field];
+    const selected=pick(pool,seed,used);if(!selected)return null;
+    used.push(selected.id);p.unlockedMilestones.push({level,kind,skillId:selected.id,classId:roster.classId});return selected;
+  }
+  function advance(unit,totalLevel,catalogue,initialClass) {
+    const p=ensureCharacter(unit,initialClass),roster=catalogue.classes[p.currentClassId];if(!roster)throw new Error("Character's current class is not in the skill catalogue.");
+    const level=Math.max(1,Math.min(100,Math.floor(Number(totalLevel)||1)));
+    const isS=roster.rank==="S";
+    const milestones=isS?[
+      [5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]
+    ]:[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"]];
+    for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(level>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const s=grant(unit,kind,{...roster},at,hashSeed(unit.id+":"+key));if(s)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
+    p.characterLevel=level;p.currentClassLevel=isS?level:Math.min(50,level);
+    if(level>=100&&!p.unlockedUltimates.length){const pool=catalogue.ultimates[roster.category]||[];const u=pick(pool,hashSeed(unit.id+":ultimate:"+roster.category),p.unlockedUltimates);if(u)p.unlockedUltimates.push(u.id);}
+    return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.map(id=>findSkill(catalogue,id)).filter(Boolean)};
+  }
+  function findSkill(catalogue,id){for(const r of Object.values(catalogue.classes||{})){const found=[...r.active,...r.passive].find(s=>s.id===id);if(found)return found;}for(const pool of Object.values(catalogue.ultimates||{})){const found=pool.find(s=>s.id===id);if(found)return found;}return null;}
+  function specialize(unit,newClass,catalogue,totalLevel=50) {
+    const p=ensureCharacter(unit),old=catalogue.classes[p.currentClassId];if(!old)throw new Error("Current class is unavailable.");
+    if(old.rank==="S")throw new Error("S-rank classes cannot specialize.");
+    const next=catalogue.classes[classId(newClass)];if(!next)throw new Error("Specialization class is unavailable.");
+    const oldIndex=RANKS.indexOf(old.rank),newIndex=RANKS.indexOf(next.rank);
+    if(newIndex<=oldIndex||newIndex>oldIndex+3)throw new Error("Specialization must advance one to three class ranks.");
+    p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50});
+    p.currentClassId=next.classId;p.currentClassLevel=1;p.characterLevel=Math.max(50,Number(totalLevel)||50);
+    const skill=grant(unit,"passive",next,50,hashSeed(unit.id+":specialize:"+next.classId));
+    if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":specialization:passive";
+    return {progression:JSON.parse(JSON.stringify(p)),passive:skill};
+  }
+  function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
+  function scaledValue(base,staffRating=100){return Math.max(0,Number(base)||0)*Math.max(0,Number(staffRating)||0)/100;}
+  function resolveValues(skill,weaponRating=100){const staff=skill.actionType==="spell"||skill.actionType==="support";return {damage:skill.damageMultiplier?null:scaledValue(skill.baseDamage,staff?weaponRating:100),weaponDamageMultiplier:skill.damageMultiplier||null,healing:scaledValue(skill.baseHealing,staff?weaponRating:100),shield:scaledValue(skill.baseShield,staff?weaponRating:100),staffMultiplier:staff?Math.max(0,Number(weaponRating)||0)/100:1};}
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,eligibleSpecializations,findSkill,resolveValues,hashSeed});
+})();
