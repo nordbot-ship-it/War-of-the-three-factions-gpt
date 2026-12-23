@@ -467,6 +467,7 @@
     const normalized=order==="spy"?"recon":order,allowed=["wait","guard","chase","ambush","recon"];
     if(!allowed.includes(normalized))throw new Error("Invalid unit order.");
     const u=id==="demon-lord"?s.player:(s.units.find(x=>x.id===id)||(s.combat?.enemies||[]).find(x=>x.id===id));if(!u)throw new Error("Unit stack not found.");
+    if((s.units||[]).some(x=>x.id===u.id)){const trust=getRelationship(s,u.id,"player").trust;const refusalChance=trust<10?0.75:trust<25?0.45:trust<40?0.2:0;if(Math.random()<refusalChance){if(s.combat?.active)s.combat.log.unshift(u.name+" disobeyed the Demon Lord order (Trust "+Math.round(trust)+").");else addEvent(s,"unit",u.name+" disobeyed the Demon Lord order because of low Trust.");return clone(u);}}
     if(u===s.player&&s.combat?.active)u.position={...s.combat.playerPosition};
     if(normalized==="ambush"||normalized==="recon"){
       const base=stealthTierIndex(u),bonus=normalized==="recon"?2:1,effective=clamp(base+bonus,1,5),failure=s.combat?.active&&normalized==="ambush"?STEALTH_AMBUSH_FAILURE[Math.max(1,base)]:0;
@@ -2128,7 +2129,7 @@
       const healer=helper.role==="healer",cost=healer?2:3,wait=healer?1:2;
       const candidates=b.enemies.filter(e=>e.status==="downed"&&b.turn-(e.downedAtTurn??b.turn)>=wait)
         .filter(e=>healer?(distance(helper.position,e.position)<=(helper.reviveRange||3)&&lineClear(helper.position,e.position)):(helper.position.x===e.position.x&&helper.position.y===e.position.y));
-      const target=candidates.sort((a,c)=>(a.maxHp-a.hp)-(c.maxHp-c.hp))[0];
+      const target=candidates.sort((a,c)=>((a.hp/a.maxHp)-getRelationship(s,helper.id,a.id).bond*.002)-((c.hp/c.maxHp)-getRelationship(s,helper.id,c.id).bond*.002))[0];
       if(target&&ap>=cost){
         ap-=cost;target.status="active";target.hp=Math.max(1,Math.ceil(target.maxHp*.25));delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;target.icon=null;
         reviveAPSpent.set(helper.id,cost);
