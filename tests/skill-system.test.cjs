@@ -15,6 +15,9 @@ const cat=S.build({classes});
 assert.equal(Object.keys(cat.classes).length,5);
 for(const roster of Object.values(cat.classes)){assert.equal(roster.active.length,10);assert.equal(roster.passive.length,10);}
 for(const category of S.CATEGORIES)assert.equal(cat.ultimates[category].length,20);
+assert.ok(cat.ultimates.Mage.every(skill=>skill.actionType==="spell"));
+assert.ok(cat.ultimates.Healer.every(skill=>skill.actionType==="support"));
+assert.ok(cat.ultimates["Ranged Fighter"].every(skill=>skill.actionType==="ranged"));
 const mage=cat.classes.worldbreaker;
 assert.equal(mage.active.find(skill=>skill.name.endsWith("Fireball")).accuracy,70);
 assert.equal(mage.active.find(skill=>skill.name.endsWith("Ice Spike")).accuracy,85);
@@ -22,6 +25,7 @@ assert.ok(cat.classes.ranger.active.every(skill=>skill.actionType==="ranged"));
 assert.ok(cat.classes.ranger.active.every(skill=>skill.accuracy>=45&&skill.accuracy<=100));
 assert.ok(cat.classes.healer.active.some(skill=>skill.actionType==="support"&&skill.baseHealing>0));
 assert.equal(S.resolveValues({actionType:"support",baseHealing:100,baseShield:50},200).healing,200);
+assert.equal(S.resolveValues({actionType:"support",baseHealing:100,baseShield:50},200).shield,100);
 assert.equal(S.resolveValues({actionType:"spell",baseDamage:80},150).damage,120);
 assert.equal(S.resolveValues({actionType:"physical",damageMultiplier:1.5},100).weaponDamageMultiplier,1.5);
 const unit={id:"unit-1",name:"Test",level:1};
