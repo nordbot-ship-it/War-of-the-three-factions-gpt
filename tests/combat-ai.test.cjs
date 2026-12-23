@@ -111,6 +111,13 @@ test("invading party uses unlocked class skills during combat", () => {
   assert.ok(s.combat.log.some(line => line.includes(" used ") && roster.active.slice(0, 2).some(skill => line.includes(skill.name))),
     "an invading member should execute an unlocked class skill instead of only using basic attacks");
   assert.ok(s.units[0].hp < before, "an offensive skill should resolve damage against a visible hostile");
+  assert.equal(invader.actionPoints, undefined, "invading humans should not retain an AP combat budget");
+  assert.equal(invader.turnAP, undefined, "invading humans should not receive a separate AP turn pool");
+  assert.equal(invader.battlePoints, 3, "ordinary invading humans should receive a three-BP turn budget");
+  assert.ok(Number.isFinite(invader.turnBP) && invader.turnBP >= 0 && invader.turnBP <= invader.battlePoints,
+    "invading skills and attacks should spend from the shared BP pool");
+  assert.ok(s.combat.log.some(line => line.includes("BP.")), "invading skill and combat logs should report BP costs");
+  assert.ok(!s.combat.log.some(line => /\\bAP\\./.test(line)), "invading human actions should not report AP costs");
 });
 
 test("invading party is organized into four-member stacks before combat appears", () => {
