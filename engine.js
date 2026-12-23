@@ -1485,9 +1485,9 @@
       const unit=s.units.find(x=>x.vassalId===id);
       if(unit){delete unit.vassalId;delete unit.vassal;delete unit.subjectOfVassalId;}
       for(const subjectId of former.subjectUnitIds||[]){const subject=s.units.find(x=>x.id===subjectId);if(subject?.subjectOfVassalId===id)delete subject.subjectOfVassalId;}
-      s.vassals=s.vassals.filter(x=>x.id!==id);
+      former.subjectUnitIds=[];s.vassals=s.vassals.filter(x=>x.id!==id);
     }
-    s.player.vassalIds=(s.player.vassalIds||[]).filter(id=>!formerIds.includes(id));
+    s.player.vassalIds=(s.player.vassalIds||[]).filter(id=>!formerIds.includes(id));recalculateVassalAPCap(s);
     const converted=createVassal(s,{...character,method:"surrender"});
     addEvent(s,"vassal",character.name+" surrendered and became your vassal. Their former vassals returned to ordinary units.",{vassalId:converted.id});
     return converted;
