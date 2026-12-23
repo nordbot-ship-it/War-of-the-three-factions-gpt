@@ -1290,7 +1290,7 @@
   function combatHitChance(attacker,target,{category="melee",distance=1,range=1,clearShot=true,light=1,baseAccuracy=null}={}) {
     if(["heal","buff"].includes(category))return {chance:100,base:100,modifiers:{},alwaysHit:true};
     const categoryBase=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
-    const base=Number.isFinite(Number(baseAccuracy))?clamp(Number(baseAccuracy),1,100):categoryBase;
+    const base=baseAccuracy!==null&&baseAccuracy!==undefined&&Number.isFinite(Number(baseAccuracy))?clamp(Number(baseAccuracy),1,100):categoryBase;
     const modifiers={};
     const attackerWounds=woundTotals(attacker||{}),localized=localizedInjuryEffects(attacker||{});
     modifiers.wounds=-Math.min(25,Math.max(0,attackerWounds.speedPct*100*.5));
