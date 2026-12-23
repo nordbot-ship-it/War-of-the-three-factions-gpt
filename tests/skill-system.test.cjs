@@ -25,6 +25,12 @@ assert.ok(cat.classes.ranger.active.every(skill=>skill.actionType==="ranged"));
 assert.ok(cat.classes.ranger.active.every(skill=>skill.accuracy>=45&&skill.accuracy<=100));
 assert.ok(cat.classes.healer.active.some(skill=>skill.actionType==="support"&&skill.baseHealing>0));
 assert.ok(cat.classes.healer.skillPreferences.healing>90);
+assert.ok(!mage.active.some(skill=>skill.name.startsWith("Worldbreaker ")),
+  "active skill names should not repeat their class name");
+assert.ok(!mage.passive.some(skill=>skill.name.startsWith("Worldbreaker ")),
+  "passive names should not repeat their class name");
+assert.ok(mage.active.some(skill=>skill.name==="Fortress Stance"||skill.name==="Vigor"),
+  "skill names should be displayed without class prefixes");
 assert.ok(cat.classes.ranger.skillPreferences.ranged>90);
 const healerSkill=cat.classes.healer.active.find(skill=>skill.tags.includes("healing"));
 const rangedSkill=cat.classes.ranger.active.find(skill=>skill.actionType==="ranged");
