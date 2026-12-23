@@ -379,7 +379,7 @@ function assignCountryNames(countries,seed){
  const used=new Map();
  for(let index=0;index<countries.length;index++){
   const country=countries[index];
-  if(country.origin&&country.name&&!/^Country \\d+$/.test(country.name))continue;
+  if(country.origin&&country.name&&!/^Country \d+$/.test(country.name))continue;
   const origin=origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
   const names=[...new Set(data[origin]?.countryNames||[])];
   if(!names.length)throw new Error('No country names are available for '+origin+'.');
@@ -897,7 +897,7 @@ function tileAt(x,y){
  }
  return null;
 }
-function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \\d+$/.test(c.name))){assignCountryNames(state.world.countries.countries,state.seed||1)}if(!countryBorderPath)buildCountryBorderPath();return state.world}
+function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \d+$/.test(c.name))){assignCountryNames(state.world.countries.countries,state.seed||1)}if(!countryBorderPath)buildCountryBorderPath();return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
