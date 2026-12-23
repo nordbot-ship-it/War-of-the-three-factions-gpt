@@ -19,6 +19,14 @@
     ["Protective Ward","A defensive spell with a fixed base shield value.", "support",0,24,24,2],
     ["Battle Hymn","A support spell that strengthens an ally.", "support",0,32,0,3]
   ];
+  const CATEGORY_SKILL_NAMES = {
+    "Tank":["Shield Bash","Guard Break","Taunting Challenge","Iron Wall","Counterstrike","Ground Slam","Fortress Stance","Intercept","Aegis Pulse","Unbreakable Guard"],
+    "Physical Fighter":["Slash","Cleave","Jab","Lunge","Whirlwind","Rending Strike","Heavy Blow","Executioner's Cut","Blade Dance","Final Assault"],
+    "Ranged Fighter":["Quick Shot","Aimed Shot","Piercing Arrow","Volley","Suppressive Fire","Ricochet","Deadeye","Barrage","Pinning Shot","Rain of Arrows"],
+    "Mage":["Arcane Bolt","Fireball","Ice Spike","Elemental Lance","Chain Lightning","Meteor","Void Pulse","Arcane Nova","Mana Burst","Cataclysm"],
+    "Healer":["Holy Bolt","Radiant Smite","Purifying Flame","Mend Wounds","Healing Wave","Regeneration","Sanctuary","Greater Restoration","Cleanse","Divine Grace"],
+    "Support":["Rallying Cry","Protective Ward","Battle Hymn","Tactical Command","Fortify","Inspiring Aura","Purge","Guardian Link","Haste","Grand Strategy"]
+  };
   const PASSIVE_FORMS = [
     ["Vigor","Reduces stamina costs by 5%."],["Iron Resolve","Reduces incoming damage by 4%."],
     ["Keen Instinct","Adds 2 percentage points to skill accuracy."],["Focused Mind","Increases spell damage by 5%."],
@@ -63,7 +71,7 @@
       const physical=actionType==="physical"||actionType==="ranged",spell=actionType==="spell",support=actionType==="support";
       const statusEffects=support?(i===2?[{key:"rallied",chance:0.45,duration:2}]:i===5?[{key:"regenerating",chance:0.8,amount:20}]:i===8?[{key:"cleansed",chance:1,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[];
       return {
-        id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
+        id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+(CATEGORY_SKILL_NAMES[category]?.[i]||form[0]),description:form[1],classId:id,className:name,category,
         kind:"active",actionType,damageMultiplier:physical?1.15+i*.08:null,baseDamage:spell?18+i*5:0,
         baseHealing:support&&i%3===0?25+i*8:0,baseShield:support&&i%3===1?30+i*7:0,
         accuracy:Math.max(45,Math.min(100,(actionType==="physical"?100:actionType==="ranged"?90:spell?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
