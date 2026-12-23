@@ -2922,7 +2922,12 @@
       if(eligibleCaptured.length&&party.engagementActive){
         const rescueEagerness=raidPartyRescueEagerness(s,b,party,enemyOrder);
         if(partyWide)chance-=(rescueEagerness-50)*.16;
-        else chance-=(personalStyle.prisoner_rescue-50)*.10;
+        else{
+          const relationships=eligibleCaptured.map(id=>getRelationship(s,member.id,id));
+          const personalAttachment=relationships.length?relationships.reduce((n,r)=>n+(r.trust+r.bond)/2,0)/relationships.length:50;
+          chance-=(personalStyle.prisoner_rescue-50)*.10;
+          chance-=(personalAttachment-50)*.10;
+        }
       }
       if(partyWide&&party.leaderDoctrine?.activeLeader){
         const doctrine=party.leaderDoctrine;
