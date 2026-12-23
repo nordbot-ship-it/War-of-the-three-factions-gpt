@@ -272,11 +272,14 @@ test("Beast Sympathy sacrifices 15 percent of target maximum HP",()=>{
  const result=E.startVassalRecruitment(s,"beast-target");assert.equal(result.vassal.maxHp,85);assert.equal(result.vassal.hp,85);
 });
 
-test("Dragon and Fallen Angel ceremonies do not restrict targets by target race",()=>{
- const s=E.createInitialState({id:"dragon-any-target",country:"Test",lat:0,lng:0});s.player.level=10;E.changeDemonLordRace(s,"Dragon");
- s.units.push({id:"dragon-target",name:"Ordinary Unit",race:"Goblin",rank:"C",status:"active"});
- assert.doesNotThrow(()=>E.startVassalRecruitment(s,"dragon-target"));
- const s2=E.createInitialState({id:"fallen-any-target",country:"Test",lat:0,lng:0});s2.player.level=3;E.changeDemonLordRace(s2,"Fallen Angel");s2.player.apBaseMax=300;s2.player.apMax=300;s2.player.ap=300;
+test("Dragon and Fallen Angel rituals accept any target race and raise a real stat by one rank",()=>{
+ const finishRitual=(s)=>{for(let i=0;i<4;i++){if(i>0){s.meta.turn++;s.player.ap=s.player.apMax;}E.advanceVassalRitual(s);}};
+ const s=E.createInitialState({id:"dragon-any-target",country:"Test",lat:0,lng:0});s.player.level=10;s.player.apBaseMax=1000;s.player.apMax=1000;s.player.ap=1000;E.changeDemonLordRace(s,"Dragon");
+ s.units.push({id:"dragon-target",name:"Ordinary Unit",race:"Goblin",rank:"F",status:"active"});
+ const dragonStart=E.startVassalRecruitment(s,"dragon-target");assert.equal(dragonStart.completed,false);finishRitual(s);
+ const dragon=s.vassals[0];assert.equal(dragon.race,"Goblin");assert.equal(dragon.stats.Power,"E");assert.equal(dragon.ritualStatBoost.stat,"Power");
+ const s2=E.createInitialState({id:"fallen-any-target",country:"Test",lat:0,lng:0});s2.player.level=3;s2.player.apBaseMax=300;s2.player.apMax=300;s2.player.ap=300;E.changeDemonLordRace(s2,"Fallen Angel");
  s2.units.push({id:"fallen-target",name:"Ordinary Unit",race:"Goblin",rank:"F",status:"active"});
- assert.doesNotThrow(()=>E.startVassalRecruitment(s2,"fallen-target"));
+ const fallenStart=E.startVassalRecruitment(s2,"fallen-target");assert.equal(fallenStart.completed,false);finishRitual(s2);
+ const fallen=s2.vassals[0];assert.equal(fallen.race,"Fallen Angel");assert.equal(fallen.stats.Knowledge,"E");assert.equal(fallen.ritualStatBoost.stat,"Knowledge");
 });
