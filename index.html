@@ -396,6 +396,7 @@ function assignCountryNames(countries,seed){
   const preferredSize=preferredRoll<.85?1:2;
   const salt=61013+index*37;
   const combinationScore=parts=>hash((seed||1)+salt,parts.join('|').length+Array.from(parts.join('|')).reduce((v,ch)=>v+ch.charCodeAt(0),0));
+  let chosen=null;
   for(const size of [preferredSize,preferredSize===1?2:1]){
    combinationsBySize[size].sort((a,b)=>combinationScore(a)-combinationScore(b));
    for(const parts of combinationsBySize[size]){
