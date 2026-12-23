@@ -43,7 +43,7 @@
     "iron_blade":{id:"iron_blade",name:"Iron Blade",kind:"weapon",rank:"E",recipeId:"iron_blade"},
     "leather_armor":{id:"leather_armor",name:"Leather Armor",kind:"armor",rank:"E",recipeId:"leather_armor",slot:"Cuirass",physicalRating:100,magicRating:50},
     "basic_trap":{id:"basic_trap",name:"Basic Snare",kind:"trap",rank:"F",recipeId:"basic_trap"},
-    "gold_bundle":{id:"gold_bundle",name:"Zenny",kind:"currency",category:"Resource",rank:"E",apCost:25,recipeId:"gold_bundle",amount:100,description:"Create 100 Zenny using 25 AP."},
+    "gold_bundle":{id:"gold_bundle",name:"Zenny",kind:"currency",category:"Resource",rank:"F",apCost:25,recipeId:"gold_bundle",amount:100,description:"Create 100 Zenny using 25 AP."},
     "gold_bundle_200":{id:"gold_bundle_200",name:"Zenny (200)",kind:"currency",category:"Resource",rank:"E",apCost:35,recipeId:"gold_bundle_200",amount:200,description:"Create 200 Zenny using 35 AP."},
     "herb":{id:"herb",name:"Herb",kind:"material"},
     "iron":{id:"iron",name:"Iron",kind:"material"},
