@@ -235,12 +235,16 @@ function generateWorldTileSets(seed){
   };
   for(const oldId of [...localCities]){
    if(reachable.has(oldId))continue;
-   const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&cityTerrain.has(tileById.get(id).terrain)&&canAttach(id));
+   const oldType=assigned[oldId],isPort=oldType==='port';
+   const allowedTerrain=isPort?new Set(['coastland','riverland','lakeland']):cityTerrain;
+   const otherPortDistances=isPort?worldTileDistances(portIds.filter(id=>id!==oldId),20):null;
+   const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&allowedTerrain.has(tileById.get(id).terrain)&&(!isPort||(otherPortDistances.get(id)??Infinity)>20)&&canAttach(id));
    options.sort((a,b)=>Number(!!assigned[a])-Number(!!assigned[b])||hash((seed||1)+99173,tileById.get(a).cx|0)-hash((seed||1)+99173,tileById.get(b).cx|0));
    const next=options[0];if(!next)continue;
-   delete assigned[oldId];assigned[next]='city';cityIds[cityIds.indexOf(oldId)]=next;reachable.add(next);
+   delete assigned[oldId];assigned[next]=oldType;
+   const ids=isPort?portIds:cityIds;ids[ids.indexOf(oldId)]=next;reachable.add(next);
   }
-  const localCityDistances=worldTileDistances(cityIds.filter(city=>componentSet.has(city)),15);
+  const localCityDistances=worldTileDistances([...cityIds,...portIds].filter(city=>componentSet.has(city)),15);
   const localCastles=castleIds.filter(id=>componentSet.has(id));
   for(const oldId of [...localCastles]){
    const tooFarFromCity=(localCityDistances.get(oldId)??Infinity)>15;
@@ -249,6 +253,7 @@ function generateWorldTileSets(seed){
    const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&villageTerrain.has(tileById.get(id).terrain)&&(localCityDistances.get(id)??Infinity)<=15&&(currentCastleSpacing.get(id)??Infinity)>15&&canAttach(id));
    options.sort((a,b)=>Number(!!assigned[a])-Number(!!assigned[b])||hash((seed||1)+199999,tileById.get(a).cy|0)-hash((seed||1)+199999,tileById.get(b).cy|0));
    const next=options[0];if(!next)continue;
+   if(assigned[next]==='fort')fortIds.splice(fortIds.indexOf(next),1);
    delete assigned[oldId];assigned[next]='castle';castleIds[castleIds.indexOf(oldId)]=next;reachable.add(next);
   }
  }
