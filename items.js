@@ -16,14 +16,14 @@
 
   // Existing crafting definitions moved here so the engine has one item source.
   const recipes = {
-    minor_potion:{name:"Minor Recovery Potion",ap:12,materials:{herb:2,essence:1},kind:"consumable",description:"A basic restorative item."},
-    bandage:{name:"Bandage",ap:8,materials:{herb:2},kind:"consumable",description:"Treats all wounds, halving their penalties without removing them and clearing status effects."},
-    stamina_potion:{name:"Stamina Potion",ap:14,materials:{herb:3,essence:1},kind:"consumable",description:"Restores 50% of maximum stamina. Limited to three per character between rests."},
-    mana_potion:{name:"Mana Potion",ap:14,materials:{herb:2,essence:2},kind:"consumable",description:"Restores 50% of maximum mana. Limited to three per character between rests."},
-    iron_blade:{name:"Iron Blade",ap:20,materials:{iron:3},kind:"weapon",rank:"E"},
-    leather_armor:{name:"Leather Armor",ap:18,materials:{hide:3},kind:"armor",rank:"E"},
-    basic_trap:{name:"Basic Snare",ap:15,materials:{wood:2,essence:1},kind:"trap",rank:"F"},
-    gold_bundle:{name:"Zenny",ap:25,materials:{essence:2},kind:"currency",amount:100,description:"Create 100 Zenny from 2 Essence."}
+    minor_potion:{name:"Minor Recovery Potion",ap:12,materials:{},kind:"consumable",description:"A basic restorative item."},
+    bandage:{name:"Bandage",ap:8,materials:{},kind:"consumable",description:"Treats all wounds, halving their penalties without removing them and clearing status effects."},
+    stamina_potion:{name:"Stamina Potion",ap:14,materials:{},kind:"consumable",description:"Restores 50% of maximum stamina. Limited to three per character between rests."},
+    mana_potion:{name:"Mana Potion",ap:14,materials:{},kind:"consumable",description:"Restores 50% of maximum mana."},
+    iron_blade:{name:"Iron Blade",ap:20,materials:{},kind:"weapon",rank:"E"},
+    leather_armor:{name:"Leather Armor",ap:18,materials:{},kind:"armor",rank:"E"},
+    basic_trap:{name:"Basic Snare",ap:15,materials:{},kind:"trap",rank:"F"},
+    gold_bundle:{name:"Zenny",ap:25,materials:{},kind:"currency",amount:100,description:"Create 100 Zenny using 25 AP."}
   };
 
   // Gear definitions are keyed by stable IDs. Add permanent equipment records here.
@@ -41,7 +41,6 @@
     "basic_trap":{id:"basic_trap",name:"Basic Snare",kind:"trap",rank:"F",recipeId:"basic_trap"},
     "gold_bundle":{id:"gold_bundle",name:"Gold Bundle",kind:"currency",recipeId:"gold_bundle",amount:100},
     "herb":{id:"herb",name:"Herb",kind:"material"},
-    "essence":{id:"essence",name:"Essence",kind:"material"},
     "iron":{id:"iron",name:"Iron",kind:"material"},
     "hide":{id:"hide",name:"Hide",kind:"material"},
     "wood":{id:"wood",name:"Wood",kind:"material"},
