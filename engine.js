@@ -663,6 +663,11 @@
         flanker:(doctrine.ambushPreference-50)*.30+(doctrine.enemyFormationDisruption-50)*.12+(profile.movement.split_from_stack-50)*.18+(profile.movement.flank-50)*.12,
         backstab:(doctrine.stealthPreference-50)*.25+(doctrine.ambushPreference-50)*.28+(profile.movement.split_from_stack-50)*.12+(profile.movement.backstab-50)*.12
       };
+      const composition=doctrine.composition||{};
+      bias.frontline+=(Number(composition.frontline??50)-50)*.12;
+      bias.backline+=(Number(composition.backline??50)-50)*.12;
+      bias.flanker+=(Number(composition.flanker??50)-50)*.10;
+      bias.backstab+=(Number(composition.backstab??50)-50)*.10;
       if(doctrine.objective==="rescue_captive"){bias.frontline+=12;bias.midline+=8;bias.backstab-=10;}
       if(doctrine.objective==="looting"||doctrine.objective==="exploration"){bias.backline+=8;bias.flanker-=5;}
       if(doctrine.objective==="grinding"||doctrine.objective==="vengeance"){bias.frontline+=8;bias.flanker+=4;}
@@ -708,10 +713,13 @@
     else if(p.caution>=72)formation="defensive";
     else if(objective==="looting"||objective==="exploration")formation="spread_out";
     else if(p.enemy_formation_disruption>=75)formation="disruptive";
+    else if(formationScores.flanker>=65||formationScores.backstab>=65)formation="flanking";
+    else if(formationScores.frontline>=70&&formationScores.backline>=60)formation="screened_advance";
+    else if(formationScores.backline>=70)formation="defensive";
     const objectivePriority=objective==="rescue_captive"?Math.max(p.objective_priority,p.prisoner_rescue):p.objective_priority;
     const formationScore=Object.values(formationScores).reduce((n,v)=>n+v,0)/5;
     return {
-      leaderId:leader?.id||null,objective,formation,formationScore,
+      leaderId:leader?.id||null,objective,formation,formationScore,composition:formationScores,
       aggressiveness:p.aggressiveness,caution:p.caution,tacticalIntelligence:p.tactical_intelligence,
       recklessness:p.recklessness,formationAdaptation:p.formation_adaptation,
       stealthPreference:p.stealth_preference,ambushPreference:p.ambush_preference,
