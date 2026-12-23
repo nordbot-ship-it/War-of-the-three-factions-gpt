@@ -171,6 +171,7 @@ function start(){if(embeddedMode)return;state=E.createInitialState({id:'test-ter
 window.addEventListener('message',event=>{
  if(event.source!==window.parent||!event.data)return;
  const data=event.data;
+ if(data.type==='dungeon-parent-ready'){window.parent.postMessage({type:'dungeon-ready'},'*');return;}
  if(data.type==='dungeon-init'){
   embeddedMode=true;embeddedInitialized=true;
   if(data.engineState)state=E.load(data.engineState);
