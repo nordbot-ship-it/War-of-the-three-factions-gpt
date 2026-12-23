@@ -328,7 +328,7 @@ test("Dwarf Drinking Bout cancels only when a scheduled Beer payment is short",(
 
 test("Vassal keeps the target's original race and captured targets start at minimum trust",()=>{
  const s=E.createInitialState({id:"vassal-race-loyalty",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Human");
- s.prisoners.push({id:"captured-orc",capturedFromId:"enemy-orc",name:"Captured Orc",race:"Orc",rank:"F",status:"captured"});
+ s.combat={enemies:[{id:"enemy-orc",name:"Orc",race:"Orc",rank:"F",status:"captured"}]};s.prisoners.push({id:"captured-orc",capturedFromId:"enemy-orc",name:"Captured Orc",rank:"F",status:"captured"});
  const r=E.startVassalRecruitment(s,"captured-orc");assert.equal(r.vassal.race,"Orc");assert.equal(E.getRelationship(s,r.vassal.id,"player").trust,0);assert.equal(E.getRelationship(s,r.vassal.id,"player").bond,0);
 });
 
