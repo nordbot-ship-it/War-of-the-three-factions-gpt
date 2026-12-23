@@ -364,7 +364,7 @@ function ambientDialogueLine(b){
  const audible=(u,mode='talk',checkFloor=true)=>u?.position&&(!checkFloor||u.floorId===b.floorId)&&combatTileDistance(u.position,b.playerPosition)<=speechHearRange(mode);
  const memory=b.dialogueMemory||(b.dialogueMemory={actors:{},seenEvents:[],initialized:false,objectiveAnnounced:false});
  const actors=[];
- const party=[...(state.units||[]),...(state.vassals||[]),...(b.enemies||[])];
+ const party=[...(state.units||[]),...(b.enemies||[])];
  const relationship=(a,c)=>{try{return E.getRelationship(state,a?.id,c?.id)||{trust:50,bond:10}}catch(_){return {trust:50,bond:10}}};
  const pick=(event,rel={trust:50,bond:10})=>{
   const choices=(combatDialogueLibrary.conditional||[]).filter(x=>x.event===event&&
@@ -402,7 +402,7 @@ function ambientDialogueLine(b){
   if(!target?.id)continue;
   const old=memory.actors[target.id]||{};
   const status=target.status||'active';
-  if(old.status&&old.status!==status){
+  if(old.hp!==undefined&&Number(target.hp)<Number(old.hp)&&old.status===status&&status==='active'){\n   const speaker=chooseCommenter(target);if(speaker){const rel=relationship(speaker.unit,target);speak(speaker,'ally_injured_'+(rel.trust>=70&&rel.bond>=60?'high':'low'),target,rel);}\n  }\n  if(old.status&&old.status!==status){
    const speaker=chooseCommenter(target);
    if(speaker){
     const rel=relationship(speaker.unit,target);
@@ -425,7 +425,7 @@ function ambientDialogueLine(b){
   if(!old.evilAgent&&(target.evilAgent===true||target.isEvilAgent===true||target.secretRole==='evil_agent')){
    const speaker=chooseCommenter(target);if(speaker)speak(speaker,'evil_agent',target,relationship(speaker.unit,target));
   }
-  memory.actors[target.id]={status,hp:Number(target.hp)||0,secretCount:secrets.length,evilAgent:!!(target.evilAgent||target.isEvilAgent||target.secretRole==='evil_agent'),order:target.orders||'wait',trustBand:Math.floor(relationship(target,state.player).trust/20),bondBand:Math.floor(relationship(target,state.player).bond/20)};
+  memory.actors[target.id]={...old,status,hp:Number(target.hp)||0,secretCount:secrets.length,evilAgent:!!(target.evilAgent||target.isEvilAgent||target.secretRole==='evil_agent'),order:target.orders||'wait',trustBand:Math.floor(relationship(target,state.player).trust/20),bondBand:Math.floor(relationship(target,state.player).bond/20)};
  }
  // Vassal reactions are keyed to relationship bands and actual order changes.
  for(const v of state.vassals||[]){
@@ -443,7 +443,7 @@ function ambientDialogueLine(b){
    const event=trustBand==='high'&&bondBand==='high'?'vassal_obey_high':trustBand==='low'&&bondBand==='low'?'vassal_obey_low':'vassal_obey_mid';
    speak({unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'},event,null,rel);
   }
-  memory.actors[v.id]={...memory.actors[v.id],order:v.orders||'wait',vassalRelation:current.vassalRelation,status:v.status||'active',hp:Number(v.hp)||0,secretCount:(v.disloyalty?.secrets||[]).length};
+  if(current.status&&current.status!==(v.status||'active')){const speaker=commenters.find(a=>a.unit.id!==v.id)||{unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'};const rel=relationship(speaker.unit,v);const suffix=rel.trust>=70&&rel.bond>=60?'high':'low';if(v.status==='downed')speak(speaker,'ally_downed_'+suffix,v,rel);else if(v.status==='dead'||v.status==='defeated')speak(speaker,'ally_dead_'+suffix,v,rel);else if(v.status==='captured')speak(speaker,'ally_captured_'+suffix,v,rel);}\n  memory.actors[v.id]={...current,order:v.orders||'wait',vassalRelation:relationKey,status:v.status||'active',hp:Number(v.hp)||0,secretCount:(v.disloyalty?.secrets||[]).length};
  }
  // Surface outcomes from new combat-log entries, with a cooldown through the seen-event cache.
  const logKey=(b.log||[]).slice(0,4).join('|');
