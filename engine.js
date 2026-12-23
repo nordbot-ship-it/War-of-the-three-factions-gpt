@@ -825,14 +825,14 @@
     const party=b?.partyState;
     if(!party||!target||!b.enemies?.some(u=>u.id===target.id))return null;
     const witnesses=b.enemies.filter(u=>u.id!==target.id&&u.status==="active"&&u.hp>0&&u.position&&target.position&&
-      (u.sightTiles||sightTiles(u)).some(p=>p.x===target.position.x&&p.y===target.position.y));
+      stealthLineOfSight(s,b,u.position,target.position,5));
     if(!witnesses.length)return {observed:false,engagementId:party.engagementId||null};
     const hostileIds=[];
     for(const defender of s.units||[]){
       if(defender.status!=="active"||defender.hp<=0||!defender.position||defender.floorId!==b.floorId)continue;
-      if(witnesses.some(w=>(w.sightTiles||sightTiles(w)).some(p=>p.x===defender.position.x&&p.y===defender.position.y)))hostileIds.push(defender.id);
+      if(witnesses.some(w=>stealthLineOfSight(s,b,w.position,defender.position,5)))hostileIds.push(defender.id);
     }
-    if(witnesses.some(w=>(w.sightTiles||sightTiles(w)).some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)))hostileIds.push("demon-lord");
+    if(witnesses.some(w=>stealthLineOfSight(s,b,w.position,b.playerPosition,5)))hostileIds.push("demon-lord");
     const engagementId=beginRaidCombatEngagement(s,b,party,hostileIds);
     target.capturedInCombatId=b.combatInstanceId;
     target.capturedInRaidId=party.raidId||null;
