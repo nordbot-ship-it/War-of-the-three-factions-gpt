@@ -1324,7 +1324,7 @@
     const race=String(s.player.race||"").toLowerCase().replace(/[ _-]/g,""),target=vassalCeremonyCandidate(s,targetId);
     if(!target.name)throw new Error("The target character details are incomplete.");
     target.race=target.race||"Human";
-    const complete=(method,overrides={})=>{const wasFriendlyUnit=(s.units||[]).some(u=>u.id===target.id);const v=createVassal(s,{...target,...overrides,method});if(wasFriendlyUnit)s.units=s.units.filter(u=>u.id!==target.id);addEvent(s,"vassal",v.name+" completed the "+method.replace(/_/g," ")+" ceremony and became your vassal.");return {completed:true,vassal:v};};
+    const complete=(method,overrides={})=>{const wasFriendlyUnit=(s.units||[]).some(u=>u.id===target.id),towardLord=target.id?getRelationship(s,target.id,"player"):null,towardTarget=target.id?getRelationship(s,"player",target.id):null;const v=createVassal(s,{...target,...overrides,method});if(target.id&&s.relationships){s.relationships[relationshipKey(v.id,"player")]=clone(towardLord);s.relationships[relationshipKey("player",v.id)]=clone(towardTarget);}if(wasFriendlyUnit)s.units=s.units.filter(u=>u.id!==target.id);addEvent(s,"vassal",v.name+" completed the "+method.replace(/_/g," ")+" ceremony and became your vassal.");return {completed:true,vassal:clone(s.vassals.find(x=>x.id===v.id)||v)};};
     const maxAp=Math.max(0,Number(s.player.apMax)||0);
     const spendMaxAp=()=>{if(maxAp<=0)throw new Error("Your current maximum AP pool is unavailable.");spendAP(s,maxAp);};
     if(race==="oni"){
