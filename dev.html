@@ -163,7 +163,7 @@ window.addEventListener('message',event=>{
    state=E.createInitialState(start);
    state.meta.day=Number(data.day)||1;state.meta.turn=Number(data.globalTurn)||1;
   }
-  $('gameScreen').classList.remove('hidden');$('tabs').classList.remove('hidden');tab='dungeon';render();
+  $('gameScreen').classList.remove('hidden');$('tabs').classList.remove('hidden');tab='dungeon';render();window.parent.postMessage({type:'dungeon-initialized'},'*');
  }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
   act(()=>E.endTurn(state));
  }

@@ -361,7 +361,6 @@ function sendDungeonInit(){
   day:state.day||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),
   start:{id:state.startTerritoryId||'world-start',country:start?.region||'Unknown Region',lat:0,lng:0}
  },'*');
- dungeonInitializedForFrame=true;
 }
 function requestDungeonReady(){
  const frame=$('dungeonFrame');
@@ -372,13 +371,21 @@ $('dungeonFrame').addEventListener('load',()=>{
  dungeonFrameReady=false;dungeonInitializedForFrame=false;
  requestDungeonReady();
 });
+setInterval(()=>{
+ if(state?.started&&!dungeonInitializedForFrame){
+  requestDungeonReady();
+  if(dungeonFrameReady)sendDungeonInit();
+ }
+},1000);
 if($('dungeonFrame').contentDocument?.readyState==='complete')requestDungeonReady();
 window.addEventListener('message',event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
  const data=event.data;
  if(data.type==='dungeon-ready'){
   dungeonFrameReady=true;
-  if(state?.started&&!dungeonInitializedForFrame){dungeonInitializedForFrame=true;sendDungeonInit();}
+  if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();
+ }else if(data.type==='dungeon-initialized'){
+  dungeonInitializedForFrame=true;
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
  }else if(data.type==='dungeon-state'&&state?.started){
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
@@ -397,7 +404,7 @@ function setGameMapMode(mode){
  drawMap('game');
 }
 $('newGame').onclick=()=>show('faction');$('loadMenu').onclick=()=>{renderSaves();show('saves')};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('startHere').onclick=()=>startGame();$('saveGame').onclick=saveGame;$('saveFromMenu').onclick=saveGame;
-function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonFrameReady)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();}}
+function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
  if(x>.79&&y<.25)return regions[4];
