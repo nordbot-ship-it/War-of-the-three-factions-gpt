@@ -25,6 +25,14 @@ test("catalogue leadership values populate the party leader profile and tactical
   assert.equal(style.party_leadership.objective_priority, 80);
 });
 
+test("class catalogue profiles attach to units by class name", () => {
+  const catalogue = { classes: [{ class_name: "Sample Archer", playstyle: { formation: { backline: 95 }, leadership: { stealth_preference: 80 } } }] };
+  const unit = { id: "catalogue-unit", className: "Sample Archer" };
+  E.attachClassPlaystyles([unit], catalogue);
+  assert.equal(unit.playstyle.formation.backline, 95);
+  assert.equal(unit.playstyle.stealth_preference, 80);
+});
+
 test("raid leader doctrine combines leader temperament with party composition", () => {
   const leader = {
     id: "leader", status: "active", hp: 100, className: "Tactician",
