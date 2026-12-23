@@ -1324,8 +1324,8 @@
   function resolveArmorDamage(unit,damage,weaponRating,category="melee",part=null,forcedRoll=null){const parts=Object.keys(BODY_PARTS),hitPart=part&&BODY_PARTS[part]?part:parts[Math.floor(Math.random()*parts.length)]||"torso",found=armorRatingForPart(unit,hitPart,category),armor=found.armor;if(!armor)return {damage:Math.max(0,Math.round(damage)),part:hitPart,armor:null,slot:found.slot,multiplier:1,roll:null,pierced:false,durabilityDamage:0};const attack=Math.max(0,Number(weaponRating)||0),defense=found.rating,ratio=defense>0?attack/defense:Infinity;let multiplier=0,roll=null,pierced=false;if(ratio>1.1){multiplier=1;pierced=true;}else if(ratio>=.9){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=2?.4:roll<=4?.7:.9;}else if(ratio>.8){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=3?.2:.4;}const durabilityScale=ratio>1.1?2.5:ratio>=.9?1.5:ratio>.8?1:.7,durabilityDamage=Math.max(1,Math.round(Math.max(0,Number(damage)||0)*durabilityScale));armor.durability=Math.max(0,Math.round((Number(armor.durability)||0)-durabilityDamage));return {damage:Math.max(0,Math.round((Number(damage)||0)*multiplier)),part:hitPart,armor:armor.name,slot:found.slot,armorRating:defense,weaponRating:attack,multiplier,roll,pierced,durabilityDamage,durability:armor.durability,maxDurability:armor.maxDurability};}
   function attackRatingFor(attacker,category,base=1){if(category==="magic"||category==="debuff"||category==="control"){const rating=Number(attacker?.spellWeaponRating??attacker?.attackRating);return Number.isFinite(rating)&&rating>0?Math.round(rating):Math.max(1,Math.round(Number(base)||1)*100);}const weapon=attacker?.equipment?.weapon;if(weapon)return weaponEffectiveRating(weapon);return attacker?.id==="player"?1:Math.max(1,Math.round(Number(base)||1)*100);}
   function resolveCombatAttackCheck(attacker,target,options={}) {
-    const {category="melee",distance=1,range=1,clearShot=true,light=1}=options;
-    const hit=combatHitChance(attacker,target,{category,distance,range,clearShot,light});
+    const {category="melee",distance=1,range=1,clearShot=true,light=1,baseAccuracy=null}=options;
+    const hit=combatHitChance(attacker,target,{category,distance,range,clearShot,light,baseAccuracy});
     if(hit.alwaysHit)return {outcome:"hit",hitChance:100,dodgeChance:0,damageMultiplier:1,modifiers:hit.modifiers};
     const staminaReady=category==="magic"||category==="debuff"||category==="control"||Number(target?.stamina??target?.maxStamina??100)>=Math.max(10,(Number(target?.maxStamina)||100)*.1);
     const physicalMissPenalty=options.physicalMissPenalty??(category==="melee"||category==="ranged");
@@ -2279,7 +2279,8 @@
         if(healing>0){if(target===s.player)target.hp=Math.min(target.maxHp,target.hp+healing);else {normalizeUnitStack(target);target.hp=Math.min(target.maxHp,target.hp+healing);normalizeUnitStack(target);}}
         if(values.shield>0)target.skillShield=Math.max(Number(target.skillShield)||0,Math.round(values.shield));
       }else{
-        const raw=skill.actionType==="physical"||skill.actionType==="ranged"?rollDamage(Math.max(1,weaponDamageMultiplier(s.player,category)*(Number(skill.damageMultiplier)||1)*10)):rollDamage(Math.max(1,values.damage));
+        const equippedWeapon=s.player.equipment?.weapon,weaponBase=Math.max(1,Number(equippedWeapon?.damage??equippedWeapon?.baseDamage??10));
+        const raw=skill.actionType==="physical"||skill.actionType==="ranged"?rollDamage(weaponBase*(Number(skill.damageMultiplier)||1)*weaponDamageMultiplier(s.player,category)):rollDamage(Math.max(1,values.damage));
         damage=Math.max(0,Math.round(raw*check.damageMultiplier*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(magical?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)));
         if(damage>0)resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(s.player,category,Number(skill.baseDamage)||10),true);
       }
