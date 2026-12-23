@@ -1495,6 +1495,7 @@
     return {objective,quest:party.quest};
   }
   function initializeInvaderTestProgression(enemies){
+    for(const unit of enemies||[]){unit.level=20;unit.characterLevel=20;}
     const skills=window.GameSkillSystem,catalogue=window.GameSkillCatalogue;
     if(!skills||!catalogue?.classes)return {initialized:0,available:false};
     const categoryByRole={tank:"Tank",melee:"Physical Fighter",rogue:"Physical Fighter",ranged:"Ranged Fighter",mage:"Mage",healer:"Healer",support:"Support"};
