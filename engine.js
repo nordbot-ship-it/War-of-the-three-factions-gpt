@@ -872,7 +872,9 @@
       const record=(s.prisoners||[]).find(p=>p.capturedFromId===captive.id&&p.capturedInCombatId===b.combatInstanceId&&p.capturedInEngagementId===party.engagementId);
       if(!record)continue;
       s.prisoners=s.prisoners.filter(p=>p!==record);
-      captive.status="active";captive.hp=Math.max(1,Math.ceil((Number(captive.maxHp)||1)*.25));
+      captive.status="active";captive.hp=Math.max(1,Math.ceil((Number(captive.maxHp)||1)*.10));
+      // Rescue restores consciousness and a small amount of HP only. Existing wounds,
+      // injuries, pain, and status effects are deliberately preserved on the pawn.
       captive.retreating=false;captive.icon=captive.icon==="⛓️"?"⚔️":captive.icon;
       delete captive.capturedInCombatId;delete captive.capturedInRaidId;delete captive.capturedInEngagementId;
       delete captive.captureObservedByParty;delete captive.captureWitnessIds;
