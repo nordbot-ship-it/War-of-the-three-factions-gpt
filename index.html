@@ -283,10 +283,6 @@ function drawMap(which){
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
  if(mark&&which==='setup'&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
- if(mark&&which==='game'&&mode==='default'){
-  ctx.beginPath();ctx.arc(mark.cx,mark.cy,7/view.scale,0,Math.PI*2);
-  ctx.fillStyle='#e53935';ctx.fill();ctx.lineWidth=2/view.scale;ctx.strokeStyle='#fff';ctx.stroke();
- }
  // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
  if(which==='game'&&state?.turn===3){ctx.fillStyle='rgba(5,9,24,.52)';ctx.fillRect(0,0,MAP_W,MAP_H)}
  const selected=selectedTileId?tileById.get(selectedTileId):null;
