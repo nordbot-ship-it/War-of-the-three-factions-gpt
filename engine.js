@@ -1095,9 +1095,70 @@
     v.deployment={mode,floorId,position:{...position},unitId:options.unitId||null};
     addEvent(s,"vassal",v.name+" deployed "+(mode==="stack"?"with a monster stack":"to dungeon tile ("+(position.x+1)+", "+(position.y+1)+")")+".");return clone(v);
   }
+  function vassalCapacityForLevel(level){
+    const value=Math.max(1,Math.floor(Number(level)||1));
+    return value<3?0:5+Math.floor((value-3)/5)*5;
+  }
+  function territoryTravelPermission(s,characterId,partyIds=[]){
+    const id=String(characterId||""),party=new Set((partyIds||[]).map(String));
+    if(id==="player")return s.player.level>=10?{allowed:true,reason:"The Demon Lord has reached level 10."}:{allowed:false,reason:"The Demon Lord is territorially bound until level 10."};
+    if(s.player.level>=10)return {allowed:true,reason:"The level 10 territorial restriction has been lifted."};
+    const v=s.vassals.find(x=>x.id===id||x.unitId===id||("vassal-unit-"+x.id)===id);
+    if(v&&v.status==="loyal")return {allowed:true,reason:"Vassals may travel beyond their lord's territory."};
+    const unit=s.units.find(x=>x.id===id);
+    const subjectOwnerId=unit?.subjectOfVassalId||(s.vassals.find(x=>(x.subjectUnitIds||[]).includes(id))||{}).id;
+    if(subjectOwnerId){
+      const owner=s.vassals.find(x=>x.id===subjectOwnerId&&x.status==="loyal");
+      const ownerUnitId="vassal-unit-"+subjectOwnerId;
+      if(owner&&(party.has(owner.id)||party.has(ownerUnitId)))return {allowed:true,reason:"This subject may travel with their vassal."};
+      return {allowed:false,reason:"A subject unit may only leave territory while travelling with its vassal."};
+    }
+    return {allowed:false,reason:"Only vassals and their assigned subject units may leave before the Demon Lord reaches level 10."};
+  }
+  function canLeaveTerritory(s,characterId,partyIds=[]){
+    return territoryTravelPermission(s,characterId,partyIds).allowed;
+  }
+  function assignVassalSubject(s,vassalId,unitId){
+    const v=s.vassals.find(x=>x.id===vassalId&&x.status==="loyal");
+    if(!v)throw new Error("A loyal vassal must be selected.");
+    const unit=s.units.find(x=>x.id===unitId&&x.status==="active");
+    if(!unit)throw new Error("Choose an active subject unit.");
+    if(unit.vassalId||unit.vassal)throw new Error("A vassal cannot become another vassal's subject unit.");
+    if(unit.subjectOfVassalId&&unit.subjectOfVassalId!==vassalId)throw new Error("This unit is already assigned to another vassal.");
+    v.subjectUnitIds=Array.isArray(v.subjectUnitIds)?v.subjectUnitIds:[];
+    if(!v.subjectUnitIds.includes(unitId))v.subjectUnitIds.push(unitId);
+    unit.subjectOfVassalId=vassalId;
+    addEvent(s,"vassal",unit.name+" became a subject unit under "+v.name+".");
+    return clone(v);
+  }
+  function removeVassalSubject(s,vassalId,unitId){
+    const v=s.vassals.find(x=>x.id===vassalId);
+    if(!v)throw new Error("Vassal not found.");
+    v.subjectUnitIds=(v.subjectUnitIds||[]).filter(id=>id!==unitId);
+    const unit=s.units.find(x=>x.id===unitId);
+    if(unit?.subjectOfVassalId===vassalId)delete unit.subjectOfVassalId;
+    addEvent(s,"vassal",(unit?.name||"A unit")+" was released from "+v.name+"'s command.");
+    return clone(v);
+  }
+  function convertSurrenderedDemonLord(s,character){
+    if(!character||!character.name||!character.race)throw new Error("The surrendered Demon Lord's identity is incomplete.");
+    const formerIds=[...new Set([...(character.vassalIds||[]),...(character.formerVassalIds||[])])];
+    for(const id of formerIds){
+      const former=s.vassals.find(x=>x.id===id);
+      if(!former)continue;
+      const unit=s.units.find(x=>x.vassalId===id);
+      if(unit){delete unit.vassalId;delete unit.vassal;delete unit.subjectOfVassalId;}
+      for(const subjectId of former.subjectUnitIds||[]){const subject=s.units.find(x=>x.id===subjectId);if(subject?.subjectOfVassalId===id)delete subject.subjectOfVassalId;}
+      s.vassals=s.vassals.filter(x=>x.id!==id);
+    }
+    s.player.vassalIds=(s.player.vassalIds||[]).filter(id=>!formerIds.includes(id));
+    const converted=createVassal(s,{...character,method:"surrender"});
+    addEvent(s,"vassal",character.name+" surrendered and became your vassal. Their former vassals returned to ordinary units.",{vassalId:converted.id});
+    return converted;
+  }
   function createVassal(s,character) {
     if(s.player.level<3)throw new Error("Vassals unlock at Demon Lord level 3.");
-    const cap=5+Math.floor((s.player.level-3)/5)*5;if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
+    const cap=vassalCapacityForLevel(s.player.level);if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
     if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
     const identity=generateCharacterName("Japanese",{exclude:(s.vassals||[]).map(v=>v.name)});const v={id:uid("vassal"),name:identity?.name||character.name,firstName:identity?.firstName||null,lastName:identity?.lastName||null,origin:"Japanese",countryOfOrigin:null,race:character.race,level:character.level||1,rank:character.rank||"F",method:character.method,status:"loyal",covert:character.race==="Human",subjectUnitIds:[],equipment:clone(character.equipment||{}),skills:clone(character.skills||[]),xp:0,createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
     const stats=vassalCombatStats(v),f=floor(s,"floor-1"),throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9};
@@ -2950,7 +3011,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,generateCharacterName,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,vassalCapacityForLevel,territoryTravelPermission,canLeaveTerritory,assignVassalSubject,removeVassalSubject,convertSurrenderedDemonLord,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();

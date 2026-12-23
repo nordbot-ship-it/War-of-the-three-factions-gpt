@@ -1,0 +1,85 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+
+const context = { window: {}, console, Date, Math, JSON, Object, Array, Number, String, Set, Map };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../items.js"), "utf8"), context);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../engine.js"), "utf8"), context);
+const E = context.window.GameEngine;
+
+function makeState() {
+  const s = E.createInitialState({ id: "vassal-system-test", country: "Test", lat: 0, lng: 0 });
+  s.player.level = 3;
+  E.summonUnit(s, "rat", 1, { x: 2, y: 2 });
+  const subject = s.units[0];
+  const vassal = E.createVassal(s, { name: "Test Vassal", race: "Human", method: "bond" });
+  return { s, subject, vassal };
+}
+
+test("vassal capacity unlocks at level 3 and increases by five every five levels", () => {
+  assert.equal(E.vassalCapacityForLevel(2), 0);
+  assert.equal(E.vassalCapacityForLevel(3), 5);
+  assert.equal(E.vassalCapacityForLevel(7), 5);
+  assert.equal(E.vassalCapacityForLevel(8), 10);
+  assert.equal(E.vassalCapacityForLevel(12), 10);
+  assert.equal(E.vassalCapacityForLevel(13), 15);
+});
+
+test("territory travel is restricted until level 10, with vassals and accompanied subjects exempt", () => {
+  const { s, subject, vassal } = makeState();
+  assert.equal(E.canLeaveTerritory(s, "player"), false);
+  assert.equal(E.canLeaveTerritory(s, subject.id), false);
+  assert.equal(E.canLeaveTerritory(s, vassal.id), true);
+  E.assignVassalSubject(s, vassal.id, subject.id);
+  assert.equal(E.canLeaveTerritory(s, subject.id), false);
+  assert.equal(E.canLeaveTerritory(s, subject.id, [vassal.id]), true);
+  s.player.level = 10;
+  assert.equal(E.canLeaveTerritory(s, "player"), true);
+  assert.equal(E.canLeaveTerritory(s, subject.id), true);
+});
+
+test("subject assignment rejects inactive units, vassals, and duplicate commanders", () => {
+  const { s, subject, vassal } = makeState();
+  const second = E.createVassal(s, { name: "Second Vassal", race: "Elf", method: "covenant" });
+  E.assignVassalSubject(s, vassal.id, subject.id);
+  assert.throws(() => E.assignVassalSubject(s, second.id, subject.id), /already assigned/);
+  assert.throws(() => E.assignVassalSubject(s, vassal.id, "vassal-unit-" + second.id), /cannot become another vassal/);
+  E.removeVassalSubject(s, vassal.id, subject.id);
+  assert.equal(subject.subjectOfVassalId, undefined);
+  assert.deepEqual(s.vassals.find(v => v.id === vassal.id).subjectUnitIds, []);
+});
+
+test("released vassals no longer have vassal status or territory travel privileges", () => {
+  const { s, vassal } = makeState();
+  const released = E.releaseVassal(s, vassal.id);
+  assert.equal(released.id, vassal.id);
+  assert.equal(E.canLeaveTerritory(s, vassal.id), false);
+});
+
+test("a surrendered Demon Lord becomes a vassal and their former vassals become ordinary units", () => {
+  const { s } = makeState();
+  E.createVassal(s, { name: "Former Lord", race: "Demon", method: "pact" });
+  const formerLord = s.vassals[s.vassals.length - 1];
+  E.summonUnit(s, "wolf", 1, { x: 3, y: 3 });
+  const formerSubject = s.units.find(u => u.unitKey === "wolf");
+  E.assignVassalSubject(s, formerLord.id, formerSubject.id);
+  const converted = E.convertSurrenderedDemonLord(s, {
+    id: "enemy-demon-lord",
+    name: "Defeated Sovereign",
+    race: "Demon",
+    level: 8,
+    rank: "B",
+    vassalIds: [formerLord.id]
+  });
+  assert.equal(converted.method, "surrender");
+  assert.ok(s.vassals.some(v => v.id === converted.id));
+  assert.equal(s.vassals.some(v => v.id === formerLord.id), false);
+  const formerUnit = s.units.find(u => u.id === "vassal-unit-" + formerLord.id);
+  assert.ok(formerUnit);
+  assert.equal(formerUnit.vassalId, undefined);
+  assert.equal(formerUnit.vassal, undefined);
+  assert.equal(formerSubject.subjectOfVassalId, undefined);
+  assert.equal(formerLord.subjectUnitIds.length, 0);
+});
