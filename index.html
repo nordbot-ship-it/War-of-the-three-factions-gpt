@@ -372,6 +372,57 @@ function generateWorldTileSets(seed){
  return assigned;
 }
 
+function assignCountryNames(countries,seed){
+ const data=window.GameCountryNameData;
+ if(!data)throw new Error('Country name data has not finished loading.');
+ const origins=Object.keys(data).sort();
+ const used=new Map();
+ for(let index=0;index<countries.length;index++){
+  const country=countries[index];
+  if(country.origin&&country.name&&!/^Country \d+$/.test(country.name))continue;
+  const origin=origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
+  const names=[...new Set(data[origin]?.countryNames||[])];
+  if(!names.length)throw new Error('No country names are available for '+origin+'.');
+  const combinations=[];
+  const addCombinations=(size,start=0,parts=[])=>{
+   if(parts.length===size){combinations.push(parts.map(i=>names[i]));return}
+   for(let i=start;i<names.length;i++)addCombinations(size,i+1,[...parts,i]);
+  };
+  const preferredRoll=hash((seed||1)+61007,index+1);
+  const preferredSize=preferredRoll<.58?1:preferredRoll<.91?2:3;
+  for(const size of [preferredSize,...[1,2,3].filter(n=>n!==preferredSize)])addCombinations(size);
+  const salt=61013+index*37;
+  combinations.sort((a,b)=>hash((seed||1)+salt,a.join('|').length+Array.from(a.join('|')).reduce((v,ch)=>v+ch.charCodeAt(0),0))-hash((seed||1)+salt,b.join('|').length+Array.from(b.join('|')).reduce((v,ch)=>v+ch.charCodeAt(0),0)));
+  let chosen=null;
+  for(const parts of combinations){
+   const name=parts.join('–'),key=origin+'|'+name.toLowerCase();
+   if(!used.has(key)){chosen={name,key};break}
+  }
+  if(!chosen){
+   const fallback=names[Math.floor(hash((seed||1)+salt,1)*names.length)];
+   chosen={name:fallback+' '+(index+1),key:origin+'|fallback-'+index};
+  }
+  used.set(chosen.key,true);
+  country.origin=origin;
+  country.name=chosen.name;
+  country.nameParts=chosen.name.split('–');
+ }
+}
+async function loadCountryNameData(){
+ const response=await fetch('data/character_names.json',{cache:'no-cache'});
+ if(!response.ok)throw new Error('Country name manifest request failed ('+response.status+').');
+ const manifest=await response.json();
+ const entries=await Promise.all(Object.entries(manifest.shards||{}).map(async([origin,path])=>{
+  const shardResponse=await fetch(path,{cache:'no-cache'});
+  if(!shardResponse.ok)throw new Error('Country name data failed to load for '+origin+'.');
+  const shard=await shardResponse.json();
+  return [origin,[...new Set((shard.entries||[]).filter(entry=>entry.type==='country_name'&&entry.origin===origin&&typeof entry.name==='string'&&entry.name.trim()).map(entry=>entry.name.trim()))]];
+ }));
+ const data=Object.fromEntries(entries);
+ if(!Object.values(data).some(names=>names.length))throw new Error('The country name list contains no usable names.');
+ window.GameCountryNameData=Object.freeze(data);
+ return data;
+}
 function generateCountries(seed,tileSets){
  const cityTerrain=new Set(['forest','desert','plains','riverland']);
  let cityIds=tiles.filter(t=>tileSets[t.id]==='city').map(t=>t.id);
@@ -659,6 +710,7 @@ function generateCountries(seed,tileSets){
  if(owner.size!==tiles.length)throw new Error('Country generation left territories unassigned ('+owner.size+'/'+tiles.length+').');
  const territoryCountry={};
  for(const tile of tiles){const id=owner.get(tile.id);territoryCountry[tile.id]=id;countries.find(c=>c.id===id)?.territoryIds.push(tile.id)}
+ assignCountryNames(countries,seed);
  return {version:1,generatedFrom:'connected-city-anchored-terrain-weighted',count:countries.length,countries,territoryCountry};
 }
 function buildCountryBorderPath(){
@@ -845,7 +897,7 @@ function tileAt(x,y){
  }
  return null;
 }
-function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}if(!countryBorderPath)buildCountryBorderPath();return state.world}
+function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \d+$/.test(c.name))){assignCountryNames(state.world.countries.countries,state.seed||1)}if(!countryBorderPath)buildCountryBorderPath();return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
@@ -1075,7 +1127,7 @@ function attachMapControls(){
 }
 function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('claimTerritoryBtn').hidden=true;drawMap(which)}return}
  if(which==='setup'){pendingStart=tile;}
- else{selectedTileId=tile.id;const country=state?.world?.countries?.countries?.find(c=>c.id===state.world.countries.territoryCountry?.[tile.id]);$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(getWorldTileSet(tile)?.name||'No Building Feature')+' · '+tile.neighbors.length+' bordering territories'+(country?' · * '+country.name:'')}
+ else{selectedTileId=tile.id;const country=state?.world?.countries?.countries?.find(c=>c.id===state.world.countries.territoryCountry?.[tile.id]);$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(getWorldTileSet(tile)?.name||'No Building Feature')+' · '+tile.neighbors.length+' bordering territories'+(country?' · * '+country.name+(country.origin?' · Origin: '+country.origin:''):'')}
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
@@ -1086,6 +1138,7 @@ async function boot(){
  try{
   if(!worldImage.complete)await new Promise((resolve,reject)=>{worldImage.onload=resolve;worldImage.onerror=()=>reject(new Error('Could not load world_map_game.jpg.'))});
   if(!worldImage.naturalWidth)throw new Error('world_map_game.jpg could not be read.');
+  await loadCountryNameData();
   generateTerritories();mapReady=true;
   attachMapControls();document.querySelectorAll('[data-map-zoom]').forEach(btn=>btn.onclick=()=>changeMapZoom(btn.dataset.map,btn.dataset.mapZoom));$('chooseChaos').disabled=false;
   $('atlasStatus').textContent=tiles.length.toLocaleString()+' territories ready. You can choose Chaos.';
