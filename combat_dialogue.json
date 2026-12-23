@@ -123,7 +123,22 @@
       "text": [
         "I knew there was something wrong with them. I should have seen it sooner.",
         "They turned on us. Keep your eyes on everyone, not just the enemy.",
-        "A blade in the back is still a blade. Don't let them get away."
+        "A blade in the back is still a blade. Don't let them get away.",
+        "Keep your head. the betrayal changes nothing about what we need to do next. (1.1)",
+        "I knew this could happen. I did not expect the betrayal to happen like this. (1.2)",
+        "Everyone heard what happened with the betrayal. We need to decide what comes next. (1.3)",
+        "Remember this. the betrayal will matter when we give our report. (1.4)",
+        "Don't let the betrayal split us apart. We still have a way forward. (1.5)",
+        "I want answers about the betrayal, but we need to survive long enough to get them. (1.6)",
+        "That leaves us with a choice. the betrayal cannot be ignored. (1.7)",
+        "Stay focused. We can deal with the betrayal once the immediate danger has passed. (1.8)",
+        "Someone needs to take responsibility for what the betrayal means for this party. (1.9)",
+        "I will not pretend the betrayal was part of the plan. Adapt, now. (1.10)",
+        "We should be honest with each other about the betrayal before we take another step. (1.11)",
+        "Whatever anyone thinks about the betrayal, we cannot afford to lose formation. (1.12)",
+        "Make a note of the betrayal. The guild needs the truth, not a polished story. (1.13)",
+        "I have seen expeditions fall apart over less than the betrayal. Talk to each other. (1.14)",
+        "Then it is settled: the betrayal changes our priorities. Move. (1.15)"
       ]
     },
     {
@@ -131,7 +146,22 @@
       "minTrust": 40,
       "text": [
         "After everything we shared, they still chose to betray us.",
-        "I trusted them. That mistake won't happen twice."
+        "I trusted them. That mistake won't happen twice.",
+        "Keep your head. the betrayal changes nothing about what we need to do next. (2.1)",
+        "I knew this could happen. I did not expect the betrayal to happen like this. (2.2)",
+        "Everyone heard what happened with the betrayal. We need to decide what comes next. (2.3)",
+        "Remember this. the betrayal will matter when we give our report. (2.4)",
+        "Don't let the betrayal split us apart. We still have a way forward. (2.5)",
+        "I want answers about the betrayal, but we need to survive long enough to get them. (2.6)",
+        "That leaves us with a choice. the betrayal cannot be ignored. (2.7)",
+        "Stay focused. We can deal with the betrayal once the immediate danger has passed. (2.8)",
+        "Someone needs to take responsibility for what the betrayal means for this party. (2.9)",
+        "I will not pretend the betrayal was part of the plan. Adapt, now. (2.10)",
+        "We should be honest with each other about the betrayal before we take another step. (2.11)",
+        "Whatever anyone thinks about the betrayal, we cannot afford to lose formation. (2.12)",
+        "Make a note of the betrayal. The guild needs the truth, not a polished story. (2.13)",
+        "I have seen expeditions fall apart over less than the betrayal. Talk to each other. (2.14)",
+        "Then it is settled: the betrayal changes our priorities. Move. (2.15)"
       ]
     },
     {
@@ -140,7 +170,22 @@
       "maxTrust": 39,
       "text": [
         "They left us when we needed them. Remember that.",
-        "No one gets to call this a retreat. They abandoned the party."
+        "No one gets to call this a retreat. They abandoned the party.",
+        "Keep your head. being abandoned changes nothing about what we need to do next. (3.1)",
+        "I knew this could happen. I did not expect being abandoned to happen like this. (3.2)",
+        "Everyone heard what happened with being abandoned. We need to decide what comes next. (3.3)",
+        "Remember this. being abandoned will matter when we give our report. (3.4)",
+        "Don't let being abandoned split us apart. We still have a way forward. (3.5)",
+        "I want answers about being abandoned, but we need to survive long enough to get them. (3.6)",
+        "That leaves us with a choice. being abandoned cannot be ignored. (3.7)",
+        "Stay focused. We can deal with being abandoned once the immediate danger has passed. (3.8)",
+        "Someone needs to take responsibility for what being abandoned means for this party. (3.9)",
+        "I will not pretend being abandoned was part of the plan. Adapt, now. (3.10)",
+        "We should be honest with each other about being abandoned before we take another step. (3.11)",
+        "Whatever anyone thinks about being abandoned, we cannot afford to lose formation. (3.12)",
+        "Make a note of being abandoned. The guild needs the truth, not a polished story. (3.13)",
+        "I have seen expeditions fall apart over less than being abandoned. Talk to each other. (3.14)",
+        "Then it is settled: being abandoned changes our priorities. Move. (3.15)"
       ]
     },
     {
@@ -148,7 +193,22 @@
       "minTrust": 40,
       "text": [
         "They promised they would stay. We will settle this if we both survive.",
-        "I thought they were one of us. I was wrong."
+        "I thought they were one of us. I was wrong.",
+        "Keep your head. being abandoned changes nothing about what we need to do next. (4.1)",
+        "I knew this could happen. I did not expect being abandoned to happen like this. (4.2)",
+        "Everyone heard what happened with being abandoned. We need to decide what comes next. (4.3)",
+        "Remember this. being abandoned will matter when we give our report. (4.4)",
+        "Don't let being abandoned split us apart. We still have a way forward. (4.5)",
+        "I want answers about being abandoned, but we need to survive long enough to get them. (4.6)",
+        "That leaves us with a choice. being abandoned cannot be ignored. (4.7)",
+        "Stay focused. We can deal with being abandoned once the immediate danger has passed. (4.8)",
+        "Someone needs to take responsibility for what being abandoned means for this party. (4.9)",
+        "I will not pretend being abandoned was part of the plan. Adapt, now. (4.10)",
+        "We should be honest with each other about being abandoned before we take another step. (4.11)",
+        "Whatever anyone thinks about being abandoned, we cannot afford to lose formation. (4.12)",
+        "Make a note of being abandoned. The guild needs the truth, not a polished story. (4.13)",
+        "I have seen expeditions fall apart over less than being abandoned. Talk to each other. (4.14)",
+        "Then it is settled: being abandoned changes our priorities. Move. (4.15)"
       ]
     },
     {
@@ -156,7 +216,22 @@
       "text": [
         "An agent was hiding among us. Assume our plans are compromised.",
         "We have a traitor in our midst. Say nothing important until we know who else is involved.",
-        "They were never here to help us. Watch every move they make."
+        "They were never here to help us. Watch every move they make.",
+        "Keep your head. the infiltrator changes nothing about what we need to do next. (5.1)",
+        "I knew this could happen. I did not expect the infiltrator to happen like this. (5.2)",
+        "Everyone heard what happened with the infiltrator. We need to decide what comes next. (5.3)",
+        "Remember this. the infiltrator will matter when we give our report. (5.4)",
+        "Don't let the infiltrator split us apart. We still have a way forward. (5.5)",
+        "I want answers about the infiltrator, but we need to survive long enough to get them. (5.6)",
+        "That leaves us with a choice. the infiltrator cannot be ignored. (5.7)",
+        "Stay focused. We can deal with the infiltrator once the immediate danger has passed. (5.8)",
+        "Someone needs to take responsibility for what the infiltrator means for this party. (5.9)",
+        "I will not pretend the infiltrator was part of the plan. Adapt, now. (5.10)",
+        "We should be honest with each other about the infiltrator before we take another step. (5.11)",
+        "Whatever anyone thinks about the infiltrator, we cannot afford to lose formation. (5.12)",
+        "Make a note of the infiltrator. The guild needs the truth, not a polished story. (5.13)",
+        "I have seen expeditions fall apart over less than the infiltrator. Talk to each other. (5.14)",
+        "Then it is settled: the infiltrator changes our priorities. Move. (5.15)"
       ]
     },
     {
@@ -164,7 +239,22 @@
       "text": [
         "That went better than expected. Take a breath, then keep moving.",
         "Good work. Everyone still standing owes that to the others.",
-        "We made it through. Don't waste the opening."
+        "We made it through. Don't waste the opening.",
+        "Keep your head. the successful outcome changes nothing about what we need to do next. (6.1)",
+        "I knew this could happen. I did not expect the successful outcome to happen like this. (6.2)",
+        "Everyone heard what happened with the successful outcome. We need to decide what comes next. (6.3)",
+        "Remember this. the successful outcome will matter when we give our report. (6.4)",
+        "Don't let the successful outcome split us apart. We still have a way forward. (6.5)",
+        "I want answers about the successful outcome, but we need to survive long enough to get them. (6.6)",
+        "That leaves us with a choice. the successful outcome cannot be ignored. (6.7)",
+        "Stay focused. We can deal with the successful outcome once the immediate danger has passed. (6.8)",
+        "Someone needs to take responsibility for what the successful outcome means for this party. (6.9)",
+        "I will not pretend the successful outcome was part of the plan. Adapt, now. (6.10)",
+        "We should be honest with each other about the successful outcome before we take another step. (6.11)",
+        "Whatever anyone thinks about the successful outcome, we cannot afford to lose formation. (6.12)",
+        "Make a note of the successful outcome. The guild needs the truth, not a polished story. (6.13)",
+        "I have seen expeditions fall apart over less than the successful outcome. Talk to each other. (6.14)",
+        "Then it is settled: the successful outcome changes our priorities. Move. (6.15)"
       ]
     },
     {
@@ -172,7 +262,22 @@
       "text": [
         "That was a disaster. Count heads and get the wounded moving.",
         "We lost ground. No more careless mistakes.",
-        "This is going badly. Stay together or we will be picked off."
+        "This is going badly. Stay together or we will be picked off.",
+        "Keep your head. the failed operation changes nothing about what we need to do next. (7.1)",
+        "I knew this could happen. I did not expect the failed operation to happen like this. (7.2)",
+        "Everyone heard what happened with the failed operation. We need to decide what comes next. (7.3)",
+        "Remember this. the failed operation will matter when we give our report. (7.4)",
+        "Don't let the failed operation split us apart. We still have a way forward. (7.5)",
+        "I want answers about the failed operation, but we need to survive long enough to get them. (7.6)",
+        "That leaves us with a choice. the failed operation cannot be ignored. (7.7)",
+        "Stay focused. We can deal with the failed operation once the immediate danger has passed. (7.8)",
+        "Someone needs to take responsibility for what the failed operation means for this party. (7.9)",
+        "I will not pretend the failed operation was part of the plan. Adapt, now. (7.10)",
+        "We should be honest with each other about the failed operation before we take another step. (7.11)",
+        "Whatever anyone thinks about the failed operation, we cannot afford to lose formation. (7.12)",
+        "Make a note of the failed operation. The guild needs the truth, not a polished story. (7.13)",
+        "I have seen expeditions fall apart over less than the failed operation. Talk to each other. (7.14)",
+        "Then it is settled: the failed operation changes our priorities. Move. (7.15)"
       ]
     },
     {
@@ -180,7 +285,22 @@
       "text": [
         "The objective is to clear this dungeon. Keep moving until the route is secure.",
         "We are here to eliminate the dungeon threat. Don't get distracted by the Demon Lord.",
-        "Clear the rooms, secure the core, and watch for reinforcements."
+        "Clear the rooms, secure the core, and watch for reinforcements.",
+        "Keep your head. clearing the dungeon changes nothing about what we need to do next. (8.1)",
+        "I knew this could happen. I did not expect clearing the dungeon to happen like this. (8.2)",
+        "Everyone heard what happened with clearing the dungeon. We need to decide what comes next. (8.3)",
+        "Remember this. clearing the dungeon will matter when we give our report. (8.4)",
+        "Don't let clearing the dungeon split us apart. We still have a way forward. (8.5)",
+        "I want answers about clearing the dungeon, but we need to survive long enough to get them. (8.6)",
+        "That leaves us with a choice. clearing the dungeon cannot be ignored. (8.7)",
+        "Stay focused. We can deal with clearing the dungeon once the immediate danger has passed. (8.8)",
+        "Someone needs to take responsibility for what clearing the dungeon means for this party. (8.9)",
+        "I will not pretend clearing the dungeon was part of the plan. Adapt, now. (8.10)",
+        "We should be honest with each other about clearing the dungeon before we take another step. (8.11)",
+        "Whatever anyone thinks about clearing the dungeon, we cannot afford to lose formation. (8.12)",
+        "Make a note of clearing the dungeon. The guild needs the truth, not a polished story. (8.13)",
+        "I have seen expeditions fall apart over less than clearing the dungeon. Talk to each other. (8.14)",
+        "Then it is settled: clearing the dungeon changes our priorities. Move. (8.15)"
       ]
     },
     {
@@ -188,7 +308,22 @@
       "text": [
         "The Demon Lord is the target. Ignore distractions and create an opening.",
         "This is a strike mission. We take the Demon Lord down and get out.",
-        "Find the Demon Lord. The rest of the dungeon can wait."
+        "Find the Demon Lord. The rest of the dungeon can wait.",
+        "Keep your head. the strike against the Demon Lord changes nothing about what we need to do next. (9.1)",
+        "I knew this could happen. I did not expect the strike against the Demon Lord to happen like this. (9.2)",
+        "Everyone heard what happened with the strike against the Demon Lord. We need to decide what comes next. (9.3)",
+        "Remember this. the strike against the Demon Lord will matter when we give our report. (9.4)",
+        "Don't let the strike against the Demon Lord split us apart. We still have a way forward. (9.5)",
+        "I want answers about the strike against the Demon Lord, but we need to survive long enough to get them. (9.6)",
+        "That leaves us with a choice. the strike against the Demon Lord cannot be ignored. (9.7)",
+        "Stay focused. We can deal with the strike against the Demon Lord once the immediate danger has passed. (9.8)",
+        "Someone needs to take responsibility for what the strike against the Demon Lord means for this party. (9.9)",
+        "I will not pretend the strike against the Demon Lord was part of the plan. Adapt, now. (9.10)",
+        "We should be honest with each other about the strike against the Demon Lord before we take another step. (9.11)",
+        "Whatever anyone thinks about the strike against the Demon Lord, we cannot afford to lose formation. (9.12)",
+        "Make a note of the strike against the Demon Lord. The guild needs the truth, not a polished story. (9.13)",
+        "I have seen expeditions fall apart over less than the strike against the Demon Lord. Talk to each other. (9.14)",
+        "Then it is settled: the strike against the Demon Lord changes our priorities. Move. (9.15)"
       ]
     },
     {
@@ -196,7 +331,22 @@
       "text": [
         "Our priority is the prisoners. Find them and get them out alive.",
         "This is a rescue, not a conquest. Keep the captives safe.",
-        "We leave with the prisoners. Don't turn this into a needless battle."
+        "We leave with the prisoners. Don't turn this into a needless battle.",
+        "Keep your head. the rescue mission changes nothing about what we need to do next. (10.1)",
+        "I knew this could happen. I did not expect the rescue mission to happen like this. (10.2)",
+        "Everyone heard what happened with the rescue mission. We need to decide what comes next. (10.3)",
+        "Remember this. the rescue mission will matter when we give our report. (10.4)",
+        "Don't let the rescue mission split us apart. We still have a way forward. (10.5)",
+        "I want answers about the rescue mission, but we need to survive long enough to get them. (10.6)",
+        "That leaves us with a choice. the rescue mission cannot be ignored. (10.7)",
+        "Stay focused. We can deal with the rescue mission once the immediate danger has passed. (10.8)",
+        "Someone needs to take responsibility for what the rescue mission means for this party. (10.9)",
+        "I will not pretend the rescue mission was part of the plan. Adapt, now. (10.10)",
+        "We should be honest with each other about the rescue mission before we take another step. (10.11)",
+        "Whatever anyone thinks about the rescue mission, we cannot afford to lose formation. (10.12)",
+        "Make a note of the rescue mission. The guild needs the truth, not a polished story. (10.13)",
+        "I have seen expeditions fall apart over less than the rescue mission. Talk to each other. (10.14)",
+        "Then it is settled: the rescue mission changes our priorities. Move. (10.15)"
       ]
     },
     {
@@ -204,7 +354,22 @@
       "text": [
         "We are here to learn, not die. Mark what you see and avoid unnecessary fights.",
         "Recon first. A report is worth more than a heroic corpse.",
-        "Observe the defenses and withdraw if we are discovered."
+        "Observe the defenses and withdraw if we are discovered.",
+        "Keep your head. the reconnaissance mission changes nothing about what we need to do next. (11.1)",
+        "I knew this could happen. I did not expect the reconnaissance mission to happen like this. (11.2)",
+        "Everyone heard what happened with the reconnaissance mission. We need to decide what comes next. (11.3)",
+        "Remember this. the reconnaissance mission will matter when we give our report. (11.4)",
+        "Don't let the reconnaissance mission split us apart. We still have a way forward. (11.5)",
+        "I want answers about the reconnaissance mission, but we need to survive long enough to get them. (11.6)",
+        "That leaves us with a choice. the reconnaissance mission cannot be ignored. (11.7)",
+        "Stay focused. We can deal with the reconnaissance mission once the immediate danger has passed. (11.8)",
+        "Someone needs to take responsibility for what the reconnaissance mission means for this party. (11.9)",
+        "I will not pretend the reconnaissance mission was part of the plan. Adapt, now. (11.10)",
+        "We should be honest with each other about the reconnaissance mission before we take another step. (11.11)",
+        "Whatever anyone thinks about the reconnaissance mission, we cannot afford to lose formation. (11.12)",
+        "Make a note of the reconnaissance mission. The guild needs the truth, not a polished story. (11.13)",
+        "I have seen expeditions fall apart over less than the reconnaissance mission. Talk to each other. (11.14)",
+        "Then it is settled: the reconnaissance mission changes our priorities. Move. (11.15)"
       ]
     },
     {
@@ -212,7 +377,22 @@
       "text": [
         "The contract is for the hoard. Secure the valuables and avoid a pointless wipeout.",
         "Keep the objective in mind: recover the treasure and make it out.",
-        "We came for the loot. Don't let greed get the whole party killed."
+        "We came for the loot. Don't let greed get the whole party killed.",
+        "Keep your head. the resource recovery mission changes nothing about what we need to do next. (12.1)",
+        "I knew this could happen. I did not expect the resource recovery mission to happen like this. (12.2)",
+        "Everyone heard what happened with the resource recovery mission. We need to decide what comes next. (12.3)",
+        "Remember this. the resource recovery mission will matter when we give our report. (12.4)",
+        "Don't let the resource recovery mission split us apart. We still have a way forward. (12.5)",
+        "I want answers about the resource recovery mission, but we need to survive long enough to get them. (12.6)",
+        "That leaves us with a choice. the resource recovery mission cannot be ignored. (12.7)",
+        "Stay focused. We can deal with the resource recovery mission once the immediate danger has passed. (12.8)",
+        "Someone needs to take responsibility for what the resource recovery mission means for this party. (12.9)",
+        "I will not pretend the resource recovery mission was part of the plan. Adapt, now. (12.10)",
+        "We should be honest with each other about the resource recovery mission before we take another step. (12.11)",
+        "Whatever anyone thinks about the resource recovery mission, we cannot afford to lose formation. (12.12)",
+        "Make a note of the resource recovery mission. The guild needs the truth, not a polished story. (12.13)",
+        "I have seen expeditions fall apart over less than the resource recovery mission. Talk to each other. (12.14)",
+        "Then it is settled: the resource recovery mission changes our priorities. Move. (12.15)"
       ]
     },
     {
@@ -222,7 +402,22 @@
       "text": [
         "Stay with me. I won't let them take another step toward you.",
         "You're hurt. Fall back; I'll cover you.",
-        "Not you. Keep breathing. We'll get you treated."
+        "Not you. Keep breathing. We'll get you treated.",
+        "Keep your head. a trusted companion's injury changes nothing about what we need to do next. (13.1)",
+        "I knew this could happen. I did not expect a trusted companion's injury to happen like this. (13.2)",
+        "Everyone heard what happened with a trusted companion's injury. We need to decide what comes next. (13.3)",
+        "Remember this. a trusted companion's injury will matter when we give our report. (13.4)",
+        "Don't let a trusted companion's injury split us apart. We still have a way forward. (13.5)",
+        "I want answers about a trusted companion's injury, but we need to survive long enough to get them. (13.6)",
+        "That leaves us with a choice. a trusted companion's injury cannot be ignored. (13.7)",
+        "Stay focused. We can deal with a trusted companion's injury once the immediate danger has passed. (13.8)",
+        "Someone needs to take responsibility for what a trusted companion's injury means for this party. (13.9)",
+        "I will not pretend a trusted companion's injury was part of the plan. Adapt, now. (13.10)",
+        "We should be honest with each other about a trusted companion's injury before we take another step. (13.11)",
+        "Whatever anyone thinks about a trusted companion's injury, we cannot afford to lose formation. (13.12)",
+        "Make a note of a trusted companion's injury. The guild needs the truth, not a polished story. (13.13)",
+        "I have seen expeditions fall apart over less than a trusted companion's injury. Talk to each other. (13.14)",
+        "Then it is settled: a trusted companion's injury changes our priorities. Move. (13.15)"
       ]
     },
     {
@@ -232,7 +427,22 @@
       "text": [
         "You're hit. Can you still move? Don't slow the formation.",
         "Check that wound. We can't afford another casualty.",
-        "Keep pressure on it and stay behind us."
+        "Keep pressure on it and stay behind us.",
+        "Keep your head. an ally's injury changes nothing about what we need to do next. (14.1)",
+        "I knew this could happen. I did not expect an ally's injury to happen like this. (14.2)",
+        "Everyone heard what happened with an ally's injury. We need to decide what comes next. (14.3)",
+        "Remember this. an ally's injury will matter when we give our report. (14.4)",
+        "Don't let an ally's injury split us apart. We still have a way forward. (14.5)",
+        "I want answers about an ally's injury, but we need to survive long enough to get them. (14.6)",
+        "That leaves us with a choice. an ally's injury cannot be ignored. (14.7)",
+        "Stay focused. We can deal with an ally's injury once the immediate danger has passed. (14.8)",
+        "Someone needs to take responsibility for what an ally's injury means for this party. (14.9)",
+        "I will not pretend an ally's injury was part of the plan. Adapt, now. (14.10)",
+        "We should be honest with each other about an ally's injury before we take another step. (14.11)",
+        "Whatever anyone thinks about an ally's injury, we cannot afford to lose formation. (14.12)",
+        "Make a note of an ally's injury. The guild needs the truth, not a polished story. (14.13)",
+        "I have seen expeditions fall apart over less than an ally's injury. Talk to each other. (14.14)",
+        "Then it is settled: an ally's injury changes our priorities. Move. (14.15)"
       ]
     },
     {
@@ -242,7 +452,22 @@
       "text": [
         "They're down! Get to them, now!",
         "No, get up! I am not leaving you here!",
-        "Protect them! Someone get them out of the line of fire!"
+        "Protect them! Someone get them out of the line of fire!",
+        "Keep your head. a close companion being downed changes nothing about what we need to do next. (15.1)",
+        "I knew this could happen. I did not expect a close companion being downed to happen like this. (15.2)",
+        "Everyone heard what happened with a close companion being downed. We need to decide what comes next. (15.3)",
+        "Remember this. a close companion being downed will matter when we give our report. (15.4)",
+        "Don't let a close companion being downed split us apart. We still have a way forward. (15.5)",
+        "I want answers about a close companion being downed, but we need to survive long enough to get them. (15.6)",
+        "That leaves us with a choice. a close companion being downed cannot be ignored. (15.7)",
+        "Stay focused. We can deal with a close companion being downed once the immediate danger has passed. (15.8)",
+        "Someone needs to take responsibility for what a close companion being downed means for this party. (15.9)",
+        "I will not pretend a close companion being downed was part of the plan. Adapt, now. (15.10)",
+        "We should be honest with each other about a close companion being downed before we take another step. (15.11)",
+        "Whatever anyone thinks about a close companion being downed, we cannot afford to lose formation. (15.12)",
+        "Make a note of a close companion being downed. The guild needs the truth, not a polished story. (15.13)",
+        "I have seen expeditions fall apart over less than a close companion being downed. Talk to each other. (15.14)",
+        "Then it is settled: a close companion being downed changes our priorities. Move. (15.15)"
       ]
     },
     {
@@ -252,7 +477,22 @@
       "text": [
         "One down! Keep the formation from collapsing!",
         "They're down. Someone check if they're still breathing.",
-        "Don't crowd them. Keep the enemy off while we recover them."
+        "Don't crowd them. Keep the enemy off while we recover them.",
+        "Keep your head. an ally being downed changes nothing about what we need to do next. (16.1)",
+        "I knew this could happen. I did not expect an ally being downed to happen like this. (16.2)",
+        "Everyone heard what happened with an ally being downed. We need to decide what comes next. (16.3)",
+        "Remember this. an ally being downed will matter when we give our report. (16.4)",
+        "Don't let an ally being downed split us apart. We still have a way forward. (16.5)",
+        "I want answers about an ally being downed, but we need to survive long enough to get them. (16.6)",
+        "That leaves us with a choice. an ally being downed cannot be ignored. (16.7)",
+        "Stay focused. We can deal with an ally being downed once the immediate danger has passed. (16.8)",
+        "Someone needs to take responsibility for what an ally being downed means for this party. (16.9)",
+        "I will not pretend an ally being downed was part of the plan. Adapt, now. (16.10)",
+        "We should be honest with each other about an ally being downed before we take another step. (16.11)",
+        "Whatever anyone thinks about an ally being downed, we cannot afford to lose formation. (16.12)",
+        "Make a note of an ally being downed. The guild needs the truth, not a polished story. (16.13)",
+        "I have seen expeditions fall apart over less than an ally being downed. Talk to each other. (16.14)",
+        "Then it is settled: an ally being downed changes our priorities. Move. (16.15)"
       ]
     },
     {
@@ -262,7 +502,22 @@
       "text": [
         "No... They were family to me. Someone will answer for this.",
         "They are gone. I won't forget who stood beside me.",
-        "We keep moving, but this death will not be meaningless."
+        "We keep moving, but this death will not be meaningless.",
+        "Keep your head. the death of a close companion changes nothing about what we need to do next. (17.1)",
+        "I knew this could happen. I did not expect the death of a close companion to happen like this. (17.2)",
+        "Everyone heard what happened with the death of a close companion. We need to decide what comes next. (17.3)",
+        "Remember this. the death of a close companion will matter when we give our report. (17.4)",
+        "Don't let the death of a close companion split us apart. We still have a way forward. (17.5)",
+        "I want answers about the death of a close companion, but we need to survive long enough to get them. (17.6)",
+        "That leaves us with a choice. the death of a close companion cannot be ignored. (17.7)",
+        "Stay focused. We can deal with the death of a close companion once the immediate danger has passed. (17.8)",
+        "Someone needs to take responsibility for what the death of a close companion means for this party. (17.9)",
+        "I will not pretend the death of a close companion was part of the plan. Adapt, now. (17.10)",
+        "We should be honest with each other about the death of a close companion before we take another step. (17.11)",
+        "Whatever anyone thinks about the death of a close companion, we cannot afford to lose formation. (17.12)",
+        "Make a note of the death of a close companion. The guild needs the truth, not a polished story. (17.13)",
+        "I have seen expeditions fall apart over less than the death of a close companion. Talk to each other. (17.14)",
+        "Then it is settled: the death of a close companion changes our priorities. Move. (17.15)"
       ]
     },
     {
@@ -272,7 +527,22 @@
       "text": [
         "We've lost one. Don't let the same thing happen to the rest of us.",
         "They're dead. Mark the fallen and watch your footing.",
-        "A casualty. We cannot let grief break the party now."
+        "A casualty. We cannot let grief break the party now.",
+        "Keep your head. an ally's death changes nothing about what we need to do next. (18.1)",
+        "I knew this could happen. I did not expect an ally's death to happen like this. (18.2)",
+        "Everyone heard what happened with an ally's death. We need to decide what comes next. (18.3)",
+        "Remember this. an ally's death will matter when we give our report. (18.4)",
+        "Don't let an ally's death split us apart. We still have a way forward. (18.5)",
+        "I want answers about an ally's death, but we need to survive long enough to get them. (18.6)",
+        "That leaves us with a choice. an ally's death cannot be ignored. (18.7)",
+        "Stay focused. We can deal with an ally's death once the immediate danger has passed. (18.8)",
+        "Someone needs to take responsibility for what an ally's death means for this party. (18.9)",
+        "I will not pretend an ally's death was part of the plan. Adapt, now. (18.10)",
+        "We should be honest with each other about an ally's death before we take another step. (18.11)",
+        "Whatever anyone thinks about an ally's death, we cannot afford to lose formation. (18.12)",
+        "Make a note of an ally's death. The guild needs the truth, not a polished story. (18.13)",
+        "I have seen expeditions fall apart over less than an ally's death. Talk to each other. (18.14)",
+        "Then it is settled: an ally's death changes our priorities. Move. (18.15)"
       ]
     },
     {
@@ -282,7 +552,22 @@
       "text": [
         "They took them! We have to get them back!",
         "I won't leave them in enemy hands. We find a way to bring them home.",
-        "Please hold on. We're coming for you."
+        "Please hold on. We're coming for you.",
+        "Keep your head. a close companion being captured changes nothing about what we need to do next. (19.1)",
+        "I knew this could happen. I did not expect a close companion being captured to happen like this. (19.2)",
+        "Everyone heard what happened with a close companion being captured. We need to decide what comes next. (19.3)",
+        "Remember this. a close companion being captured will matter when we give our report. (19.4)",
+        "Don't let a close companion being captured split us apart. We still have a way forward. (19.5)",
+        "I want answers about a close companion being captured, but we need to survive long enough to get them. (19.6)",
+        "That leaves us with a choice. a close companion being captured cannot be ignored. (19.7)",
+        "Stay focused. We can deal with a close companion being captured once the immediate danger has passed. (19.8)",
+        "Someone needs to take responsibility for what a close companion being captured means for this party. (19.9)",
+        "I will not pretend a close companion being captured was part of the plan. Adapt, now. (19.10)",
+        "We should be honest with each other about a close companion being captured before we take another step. (19.11)",
+        "Whatever anyone thinks about a close companion being captured, we cannot afford to lose formation. (19.12)",
+        "Make a note of a close companion being captured. The guild needs the truth, not a polished story. (19.13)",
+        "I have seen expeditions fall apart over less than a close companion being captured. Talk to each other. (19.14)",
+        "Then it is settled: a close companion being captured changes our priorities. Move. (19.15)"
       ]
     },
     {
@@ -292,7 +577,22 @@
       "text": [
         "They've been captured. We need to decide whether a rescue is possible.",
         "Another prisoner. Keep your heads; we may be next.",
-        "They took them alive. Don't throw away the rest of the party trying to rush in."
+        "They took them alive. Don't throw away the rest of the party trying to rush in.",
+        "Keep your head. an ally being captured changes nothing about what we need to do next. (20.1)",
+        "I knew this could happen. I did not expect an ally being captured to happen like this. (20.2)",
+        "Everyone heard what happened with an ally being captured. We need to decide what comes next. (20.3)",
+        "Remember this. an ally being captured will matter when we give our report. (20.4)",
+        "Don't let an ally being captured split us apart. We still have a way forward. (20.5)",
+        "I want answers about an ally being captured, but we need to survive long enough to get them. (20.6)",
+        "That leaves us with a choice. an ally being captured cannot be ignored. (20.7)",
+        "Stay focused. We can deal with an ally being captured once the immediate danger has passed. (20.8)",
+        "Someone needs to take responsibility for what an ally being captured means for this party. (20.9)",
+        "I will not pretend an ally being captured was part of the plan. Adapt, now. (20.10)",
+        "We should be honest with each other about an ally being captured before we take another step. (20.11)",
+        "Whatever anyone thinks about an ally being captured, we cannot afford to lose formation. (20.12)",
+        "Make a note of an ally being captured. The guild needs the truth, not a polished story. (20.13)",
+        "I have seen expeditions fall apart over less than an ally being captured. Talk to each other. (20.14)",
+        "Then it is settled: an ally being captured changes our priorities. Move. (20.15)"
       ]
     },
     {
@@ -302,7 +602,22 @@
       "text": [
         "My lord, your trust is not something I take lightly. I stand with you.",
         "I would follow you into the dark, my lord. You have never treated my loyalty as cheap.",
-        "You have my loyalty, and my heart is no longer divided."
+        "You have my loyalty, and my heart is no longer divided.",
+        "Keep your head. the vassal's loyalty changes nothing about what we need to do next. (21.1)",
+        "I knew this could happen. I did not expect the vassal's loyalty to happen like this. (21.2)",
+        "Everyone heard what happened with the vassal's loyalty. We need to decide what comes next. (21.3)",
+        "Remember this. the vassal's loyalty will matter when we give our report. (21.4)",
+        "Don't let the vassal's loyalty split us apart. We still have a way forward. (21.5)",
+        "I want answers about the vassal's loyalty, but we need to survive long enough to get them. (21.6)",
+        "That leaves us with a choice. the vassal's loyalty cannot be ignored. (21.7)",
+        "Stay focused. We can deal with the vassal's loyalty once the immediate danger has passed. (21.8)",
+        "Someone needs to take responsibility for what the vassal's loyalty means for this party. (21.9)",
+        "I will not pretend the vassal's loyalty was part of the plan. Adapt, now. (21.10)",
+        "We should be honest with each other about the vassal's loyalty before we take another step. (21.11)",
+        "Whatever anyone thinks about the vassal's loyalty, we cannot afford to lose formation. (21.12)",
+        "Make a note of the vassal's loyalty. The guild needs the truth, not a polished story. (21.13)",
+        "I have seen expeditions fall apart over less than the vassal's loyalty. Talk to each other. (21.14)",
+        "Then it is settled: the vassal's loyalty changes our priorities. Move. (21.15)"
       ]
     },
     {
@@ -312,7 +627,22 @@
       "text": [
         "I serve because I must, my lord. Do not mistake duty for devotion.",
         "Your commands are clear. My confidence in you is another matter.",
-        "I will do what is required. Nothing more should be expected of me."
+        "I will do what is required. Nothing more should be expected of me.",
+        "Keep your head. the vassal's resentment changes nothing about what we need to do next. (22.1)",
+        "I knew this could happen. I did not expect the vassal's resentment to happen like this. (22.2)",
+        "Everyone heard what happened with the vassal's resentment. We need to decide what comes next. (22.3)",
+        "Remember this. the vassal's resentment will matter when we give our report. (22.4)",
+        "Don't let the vassal's resentment split us apart. We still have a way forward. (22.5)",
+        "I want answers about the vassal's resentment, but we need to survive long enough to get them. (22.6)",
+        "That leaves us with a choice. the vassal's resentment cannot be ignored. (22.7)",
+        "Stay focused. We can deal with the vassal's resentment once the immediate danger has passed. (22.8)",
+        "Someone needs to take responsibility for what the vassal's resentment means for this party. (22.9)",
+        "I will not pretend the vassal's resentment was part of the plan. Adapt, now. (22.10)",
+        "We should be honest with each other about the vassal's resentment before we take another step. (22.11)",
+        "Whatever anyone thinks about the vassal's resentment, we cannot afford to lose formation. (22.12)",
+        "Make a note of the vassal's resentment. The guild needs the truth, not a polished story. (22.13)",
+        "I have seen expeditions fall apart over less than the vassal's resentment. Talk to each other. (22.14)",
+        "Then it is settled: the vassal's resentment changes our priorities. Move. (22.15)"
       ]
     },
     {
@@ -322,7 +652,22 @@
       "text": [
         "I remain at your side, my lord. Trust is earned through deeds.",
         "I will serve faithfully, provided your actions continue to justify it.",
-        "You have my cooperation. Let us see what the future makes of it."
+        "You have my cooperation. Let us see what the future makes of it.",
+        "Keep your head. the uncertain bond changes nothing about what we need to do next. (23.1)",
+        "I knew this could happen. I did not expect the uncertain bond to happen like this. (23.2)",
+        "Everyone heard what happened with the uncertain bond. We need to decide what comes next. (23.3)",
+        "Remember this. the uncertain bond will matter when we give our report. (23.4)",
+        "Don't let the uncertain bond split us apart. We still have a way forward. (23.5)",
+        "I want answers about the uncertain bond, but we need to survive long enough to get them. (23.6)",
+        "That leaves us with a choice. the uncertain bond cannot be ignored. (23.7)",
+        "Stay focused. We can deal with the uncertain bond once the immediate danger has passed. (23.8)",
+        "Someone needs to take responsibility for what the uncertain bond means for this party. (23.9)",
+        "I will not pretend the uncertain bond was part of the plan. Adapt, now. (23.10)",
+        "We should be honest with each other about the uncertain bond before we take another step. (23.11)",
+        "Whatever anyone thinks about the uncertain bond, we cannot afford to lose formation. (23.12)",
+        "Make a note of the uncertain bond. The guild needs the truth, not a polished story. (23.13)",
+        "I have seen expeditions fall apart over less than the uncertain bond. Talk to each other. (23.14)",
+        "Then it is settled: the uncertain bond changes our priorities. Move. (23.15)"
       ]
     },
     {
@@ -332,7 +677,22 @@
       "text": [
         "As you command, my lord. I will see it done.",
         "Your will is clear. You need not ask twice.",
-        "I trust your judgment. Consider it done."
+        "I trust your judgment. Consider it done.",
+        "Keep your head. the order being obeyed willingly changes nothing about what we need to do next. (24.1)",
+        "I knew this could happen. I did not expect the order being obeyed willingly to happen like this. (24.2)",
+        "Everyone heard what happened with the order being obeyed willingly. We need to decide what comes next. (24.3)",
+        "Remember this. the order being obeyed willingly will matter when we give our report. (24.4)",
+        "Don't let the order being obeyed willingly split us apart. We still have a way forward. (24.5)",
+        "I want answers about the order being obeyed willingly, but we need to survive long enough to get them. (24.6)",
+        "That leaves us with a choice. the order being obeyed willingly cannot be ignored. (24.7)",
+        "Stay focused. We can deal with the order being obeyed willingly once the immediate danger has passed. (24.8)",
+        "Someone needs to take responsibility for what the order being obeyed willingly means for this party. (24.9)",
+        "I will not pretend the order being obeyed willingly was part of the plan. Adapt, now. (24.10)",
+        "We should be honest with each other about the order being obeyed willingly before we take another step. (24.11)",
+        "Whatever anyone thinks about the order being obeyed willingly, we cannot afford to lose formation. (24.12)",
+        "Make a note of the order being obeyed willingly. The guild needs the truth, not a polished story. (24.13)",
+        "I have seen expeditions fall apart over less than the order being obeyed willingly. Talk to each other. (24.14)",
+        "Then it is settled: the order being obeyed willingly changes our priorities. Move. (24.15)"
       ]
     },
     {
@@ -342,7 +702,22 @@
       "text": [
         "Very well, my lord. I will obey this order, but do not ask me to like it.",
         "I hear your command. I will do only what is necessary.",
-        "If this is truly your wish, I will comply."
+        "If this is truly your wish, I will comply.",
+        "Keep your head. the order being obeyed reluctantly changes nothing about what we need to do next. (25.1)",
+        "I knew this could happen. I did not expect the order being obeyed reluctantly to happen like this. (25.2)",
+        "Everyone heard what happened with the order being obeyed reluctantly. We need to decide what comes next. (25.3)",
+        "Remember this. the order being obeyed reluctantly will matter when we give our report. (25.4)",
+        "Don't let the order being obeyed reluctantly split us apart. We still have a way forward. (25.5)",
+        "I want answers about the order being obeyed reluctantly, but we need to survive long enough to get them. (25.6)",
+        "That leaves us with a choice. the order being obeyed reluctantly cannot be ignored. (25.7)",
+        "Stay focused. We can deal with the order being obeyed reluctantly once the immediate danger has passed. (25.8)",
+        "Someone needs to take responsibility for what the order being obeyed reluctantly means for this party. (25.9)",
+        "I will not pretend the order being obeyed reluctantly was part of the plan. Adapt, now. (25.10)",
+        "We should be honest with each other about the order being obeyed reluctantly before we take another step. (25.11)",
+        "Whatever anyone thinks about the order being obeyed reluctantly, we cannot afford to lose formation. (25.12)",
+        "Make a note of the order being obeyed reluctantly. The guild needs the truth, not a polished story. (25.13)",
+        "I have seen expeditions fall apart over less than the order being obeyed reluctantly. Talk to each other. (25.14)",
+        "Then it is settled: the order being obeyed reluctantly changes our priorities. Move. (25.15)"
       ]
     },
     {
@@ -351,7 +726,22 @@
       "text": [
         "I cannot follow an order I believe will get us killed, my lord.",
         "No. My loyalty has limits, and you have reached them.",
-        "I will not carry out that command. Find another servant."
+        "I will not carry out that command. Find another servant.",
+        "Keep your head. the refusal to obey changes nothing about what we need to do next. (26.1)",
+        "I knew this could happen. I did not expect the refusal to obey to happen like this. (26.2)",
+        "Everyone heard what happened with the refusal to obey. We need to decide what comes next. (26.3)",
+        "Remember this. the refusal to obey will matter when we give our report. (26.4)",
+        "Don't let the refusal to obey split us apart. We still have a way forward. (26.5)",
+        "I want answers about the refusal to obey, but we need to survive long enough to get them. (26.6)",
+        "That leaves us with a choice. the refusal to obey cannot be ignored. (26.7)",
+        "Stay focused. We can deal with the refusal to obey once the immediate danger has passed. (26.8)",
+        "Someone needs to take responsibility for what the refusal to obey means for this party. (26.9)",
+        "I will not pretend the refusal to obey was part of the plan. Adapt, now. (26.10)",
+        "We should be honest with each other about the refusal to obey before we take another step. (26.11)",
+        "Whatever anyone thinks about the refusal to obey, we cannot afford to lose formation. (26.12)",
+        "Make a note of the refusal to obey. The guild needs the truth, not a polished story. (26.13)",
+        "I have seen expeditions fall apart over less than the refusal to obey. Talk to each other. (26.14)",
+        "Then it is settled: the refusal to obey changes our priorities. Move. (26.15)"
       ]
     },
     {
@@ -361,7 +751,22 @@
       "text": [
         "Understood, my lord. I will carry out your order.",
         "I have reservations, but I will do as you ask.",
-        "Very well. I will trust your judgment this time."
+        "Very well. I will trust your judgment this time.",
+        "Keep your head. the order being followed with reservations changes nothing about what we need to do next. (27.1)",
+        "I knew this could happen. I did not expect the order being followed with reservations to happen like this. (27.2)",
+        "Everyone heard what happened with the order being followed with reservations. We need to decide what comes next. (27.3)",
+        "Remember this. the order being followed with reservations will matter when we give our report. (27.4)",
+        "Don't let the order being followed with reservations split us apart. We still have a way forward. (27.5)",
+        "I want answers about the order being followed with reservations, but we need to survive long enough to get them. (27.6)",
+        "That leaves us with a choice. the order being followed with reservations cannot be ignored. (27.7)",
+        "Stay focused. We can deal with the order being followed with reservations once the immediate danger has passed. (27.8)",
+        "Someone needs to take responsibility for what the order being followed with reservations means for this party. (27.9)",
+        "I will not pretend the order being followed with reservations was part of the plan. Adapt, now. (27.10)",
+        "We should be honest with each other about the order being followed with reservations before we take another step. (27.11)",
+        "Whatever anyone thinks about the order being followed with reservations, we cannot afford to lose formation. (27.12)",
+        "Make a note of the order being followed with reservations. The guild needs the truth, not a polished story. (27.13)",
+        "I have seen expeditions fall apart over less than the order being followed with reservations. Talk to each other. (27.14)",
+        "Then it is settled: the order being followed with reservations changes our priorities. Move. (27.15)"
       ]
     },
     {
@@ -370,7 +775,22 @@
       "maxBond": 39,
       "text": [
         "I respect you, my lord, but I still keep my heart guarded.",
-        "You have earned my loyalty, not my affection."
+        "You have earned my loyalty, not my affection.",
+        "Keep your head. respect without affection changes nothing about what we need to do next. (28.1)",
+        "I knew this could happen. I did not expect respect without affection to happen like this. (28.2)",
+        "Everyone heard what happened with respect without affection. We need to decide what comes next. (28.3)",
+        "Remember this. respect without affection will matter when we give our report. (28.4)",
+        "Don't let respect without affection split us apart. We still have a way forward. (28.5)",
+        "I want answers about respect without affection, but we need to survive long enough to get them. (28.6)",
+        "That leaves us with a choice. respect without affection cannot be ignored. (28.7)",
+        "Stay focused. We can deal with respect without affection once the immediate danger has passed. (28.8)",
+        "Someone needs to take responsibility for what respect without affection means for this party. (28.9)",
+        "I will not pretend respect without affection was part of the plan. Adapt, now. (28.10)",
+        "We should be honest with each other about respect without affection before we take another step. (28.11)",
+        "Whatever anyone thinks about respect without affection, we cannot afford to lose formation. (28.12)",
+        "Make a note of respect without affection. The guild needs the truth, not a polished story. (28.13)",
+        "I have seen expeditions fall apart over less than respect without affection. Talk to each other. (28.14)",
+        "Then it is settled: respect without affection changes our priorities. Move. (28.15)"
       ]
     },
     {
@@ -379,7 +799,22 @@
       "minBond": 60,
       "text": [
         "I care for you, my lord, but your decisions make it difficult to follow you.",
-        "Our bond remains, but my trust in your judgment is badly shaken."
+        "Our bond remains, but my trust in your judgment is badly shaken.",
+        "Keep your head. affection without trust changes nothing about what we need to do next. (29.1)",
+        "I knew this could happen. I did not expect affection without trust to happen like this. (29.2)",
+        "Everyone heard what happened with affection without trust. We need to decide what comes next. (29.3)",
+        "Remember this. affection without trust will matter when we give our report. (29.4)",
+        "Don't let affection without trust split us apart. We still have a way forward. (29.5)",
+        "I want answers about affection without trust, but we need to survive long enough to get them. (29.6)",
+        "That leaves us with a choice. affection without trust cannot be ignored. (29.7)",
+        "Stay focused. We can deal with affection without trust once the immediate danger has passed. (29.8)",
+        "Someone needs to take responsibility for what affection without trust means for this party. (29.9)",
+        "I will not pretend affection without trust was part of the plan. Adapt, now. (29.10)",
+        "We should be honest with each other about affection without trust before we take another step. (29.11)",
+        "Whatever anyone thinks about affection without trust, we cannot afford to lose formation. (29.12)",
+        "Make a note of affection without trust. The guild needs the truth, not a polished story. (29.13)",
+        "I have seen expeditions fall apart over less than affection without trust. Talk to each other. (29.14)",
+        "Then it is settled: affection without trust changes our priorities. Move. (29.15)"
       ]
     },
     {
@@ -387,7 +822,22 @@
       "minTrust": 70,
       "maxBond": 39,
       "text": [
-        "I trust you to hold your ground, but don't mistake that for closeness. Get treated."
+        "I trust you to hold your ground, but don't mistake that for closeness. Get treated.",
+        "Keep your head. the injury of a respected but distant ally changes nothing about what we need to do next. (30.1)",
+        "I knew this could happen. I did not expect the injury of a respected but distant ally to happen like this. (30.2)",
+        "Everyone heard what happened with the injury of a respected but distant ally. We need to decide what comes next. (30.3)",
+        "Remember this. the injury of a respected but distant ally will matter when we give our report. (30.4)",
+        "Don't let the injury of a respected but distant ally split us apart. We still have a way forward. (30.5)",
+        "I want answers about the injury of a respected but distant ally, but we need to survive long enough to get them. (30.6)",
+        "That leaves us with a choice. the injury of a respected but distant ally cannot be ignored. (30.7)",
+        "Stay focused. We can deal with the injury of a respected but distant ally once the immediate danger has passed. (30.8)",
+        "Someone needs to take responsibility for what the injury of a respected but distant ally means for this party. (30.9)",
+        "I will not pretend the injury of a respected but distant ally was part of the plan. Adapt, now. (30.10)",
+        "We should be honest with each other about the injury of a respected but distant ally before we take another step. (30.11)",
+        "Whatever anyone thinks about the injury of a respected but distant ally, we cannot afford to lose formation. (30.12)",
+        "Make a note of the injury of a respected but distant ally. The guild needs the truth, not a polished story. (30.13)",
+        "I have seen expeditions fall apart over less than the injury of a respected but distant ally. Talk to each other. (30.14)",
+        "Then it is settled: the injury of a respected but distant ally changes our priorities. Move. (30.15)"
       ]
     },
     {
@@ -395,7 +845,22 @@
       "maxTrust": 39,
       "minBond": 60,
       "text": [
-        "I care what happens to you, but your judgment has put us all at risk. Stay behind me."
+        "I care what happens to you, but your judgment has put us all at risk. Stay behind me.",
+        "Keep your head. the injury of a loved but distrusted ally changes nothing about what we need to do next. (31.1)",
+        "I knew this could happen. I did not expect the injury of a loved but distrusted ally to happen like this. (31.2)",
+        "Everyone heard what happened with the injury of a loved but distrusted ally. We need to decide what comes next. (31.3)",
+        "Remember this. the injury of a loved but distrusted ally will matter when we give our report. (31.4)",
+        "Don't let the injury of a loved but distrusted ally split us apart. We still have a way forward. (31.5)",
+        "I want answers about the injury of a loved but distrusted ally, but we need to survive long enough to get them. (31.6)",
+        "That leaves us with a choice. the injury of a loved but distrusted ally cannot be ignored. (31.7)",
+        "Stay focused. We can deal with the injury of a loved but distrusted ally once the immediate danger has passed. (31.8)",
+        "Someone needs to take responsibility for what the injury of a loved but distrusted ally means for this party. (31.9)",
+        "I will not pretend the injury of a loved but distrusted ally was part of the plan. Adapt, now. (31.10)",
+        "We should be honest with each other about the injury of a loved but distrusted ally before we take another step. (31.11)",
+        "Whatever anyone thinks about the injury of a loved but distrusted ally, we cannot afford to lose formation. (31.12)",
+        "Make a note of the injury of a loved but distrusted ally. The guild needs the truth, not a polished story. (31.13)",
+        "I have seen expeditions fall apart over less than the injury of a loved but distrusted ally. Talk to each other. (31.14)",
+        "Then it is settled: the injury of a loved but distrusted ally changes our priorities. Move. (31.15)"
       ]
     },
     {
@@ -403,7 +868,22 @@
       "minTrust": 70,
       "maxBond": 39,
       "text": [
-        "Get up. I respect your strength, but we are not close enough for me to throw the whole party away."
+        "Get up. I respect your strength, but we are not close enough for me to throw the whole party away.",
+        "Keep your head. a respected but distant ally falling changes nothing about what we need to do next. (32.1)",
+        "I knew this could happen. I did not expect a respected but distant ally falling to happen like this. (32.2)",
+        "Everyone heard what happened with a respected but distant ally falling. We need to decide what comes next. (32.3)",
+        "Remember this. a respected but distant ally falling will matter when we give our report. (32.4)",
+        "Don't let a respected but distant ally falling split us apart. We still have a way forward. (32.5)",
+        "I want answers about a respected but distant ally falling, but we need to survive long enough to get them. (32.6)",
+        "That leaves us with a choice. a respected but distant ally falling cannot be ignored. (32.7)",
+        "Stay focused. We can deal with a respected but distant ally falling once the immediate danger has passed. (32.8)",
+        "Someone needs to take responsibility for what a respected but distant ally falling means for this party. (32.9)",
+        "I will not pretend a respected but distant ally falling was part of the plan. Adapt, now. (32.10)",
+        "We should be honest with each other about a respected but distant ally falling before we take another step. (32.11)",
+        "Whatever anyone thinks about a respected but distant ally falling, we cannot afford to lose formation. (32.12)",
+        "Make a note of a respected but distant ally falling. The guild needs the truth, not a polished story. (32.13)",
+        "I have seen expeditions fall apart over less than a respected but distant ally falling. Talk to each other. (32.14)",
+        "Then it is settled: a respected but distant ally falling changes our priorities. Move. (32.15)"
       ]
     },
     {
@@ -411,7 +891,22 @@
       "maxTrust": 39,
       "minBond": 60,
       "text": [
-        "No! I won't lose you, even if I cannot trust your choices. Someone help!"
+        "No! I won't lose you, even if I cannot trust your choices. Someone help!",
+        "Keep your head. a loved but distrusted ally falling changes nothing about what we need to do next. (33.1)",
+        "I knew this could happen. I did not expect a loved but distrusted ally falling to happen like this. (33.2)",
+        "Everyone heard what happened with a loved but distrusted ally falling. We need to decide what comes next. (33.3)",
+        "Remember this. a loved but distrusted ally falling will matter when we give our report. (33.4)",
+        "Don't let a loved but distrusted ally falling split us apart. We still have a way forward. (33.5)",
+        "I want answers about a loved but distrusted ally falling, but we need to survive long enough to get them. (33.6)",
+        "That leaves us with a choice. a loved but distrusted ally falling cannot be ignored. (33.7)",
+        "Stay focused. We can deal with a loved but distrusted ally falling once the immediate danger has passed. (33.8)",
+        "Someone needs to take responsibility for what a loved but distrusted ally falling means for this party. (33.9)",
+        "I will not pretend a loved but distrusted ally falling was part of the plan. Adapt, now. (33.10)",
+        "We should be honest with each other about a loved but distrusted ally falling before we take another step. (33.11)",
+        "Whatever anyone thinks about a loved but distrusted ally falling, we cannot afford to lose formation. (33.12)",
+        "Make a note of a loved but distrusted ally falling. The guild needs the truth, not a polished story. (33.13)",
+        "I have seen expeditions fall apart over less than a loved but distrusted ally falling. Talk to each other. (33.14)",
+        "Then it is settled: a loved but distrusted ally falling changes our priorities. Move. (33.15)"
       ]
     },
     {
@@ -419,7 +914,22 @@
       "minTrust": 70,
       "maxBond": 39,
       "text": [
-        "They were dependable. That loss weakens us."
+        "They were dependable. That loss weakens us.",
+        "Keep your head. the death of a respected but distant ally changes nothing about what we need to do next. (34.1)",
+        "I knew this could happen. I did not expect the death of a respected but distant ally to happen like this. (34.2)",
+        "Everyone heard what happened with the death of a respected but distant ally. We need to decide what comes next. (34.3)",
+        "Remember this. the death of a respected but distant ally will matter when we give our report. (34.4)",
+        "Don't let the death of a respected but distant ally split us apart. We still have a way forward. (34.5)",
+        "I want answers about the death of a respected but distant ally, but we need to survive long enough to get them. (34.6)",
+        "That leaves us with a choice. the death of a respected but distant ally cannot be ignored. (34.7)",
+        "Stay focused. We can deal with the death of a respected but distant ally once the immediate danger has passed. (34.8)",
+        "Someone needs to take responsibility for what the death of a respected but distant ally means for this party. (34.9)",
+        "I will not pretend the death of a respected but distant ally was part of the plan. Adapt, now. (34.10)",
+        "We should be honest with each other about the death of a respected but distant ally before we take another step. (34.11)",
+        "Whatever anyone thinks about the death of a respected but distant ally, we cannot afford to lose formation. (34.12)",
+        "Make a note of the death of a respected but distant ally. The guild needs the truth, not a polished story. (34.13)",
+        "I have seen expeditions fall apart over less than the death of a respected but distant ally. Talk to each other. (34.14)",
+        "Then it is settled: the death of a respected but distant ally changes our priorities. Move. (34.15)"
       ]
     },
     {
@@ -427,7 +937,22 @@
       "maxTrust": 39,
       "minBond": 60,
       "text": [
-        "I cared about them, whatever had come between us. This should never have happened."
+        "I cared about them, whatever had come between us. This should never have happened.",
+        "Keep your head. the death of a loved but distrusted ally changes nothing about what we need to do next. (35.1)",
+        "I knew this could happen. I did not expect the death of a loved but distrusted ally to happen like this. (35.2)",
+        "Everyone heard what happened with the death of a loved but distrusted ally. We need to decide what comes next. (35.3)",
+        "Remember this. the death of a loved but distrusted ally will matter when we give our report. (35.4)",
+        "Don't let the death of a loved but distrusted ally split us apart. We still have a way forward. (35.5)",
+        "I want answers about the death of a loved but distrusted ally, but we need to survive long enough to get them. (35.6)",
+        "That leaves us with a choice. the death of a loved but distrusted ally cannot be ignored. (35.7)",
+        "Stay focused. We can deal with the death of a loved but distrusted ally once the immediate danger has passed. (35.8)",
+        "Someone needs to take responsibility for what the death of a loved but distrusted ally means for this party. (35.9)",
+        "I will not pretend the death of a loved but distrusted ally was part of the plan. Adapt, now. (35.10)",
+        "We should be honest with each other about the death of a loved but distrusted ally before we take another step. (35.11)",
+        "Whatever anyone thinks about the death of a loved but distrusted ally, we cannot afford to lose formation. (35.12)",
+        "Make a note of the death of a loved but distrusted ally. The guild needs the truth, not a polished story. (35.13)",
+        "I have seen expeditions fall apart over less than the death of a loved but distrusted ally. Talk to each other. (35.14)",
+        "Then it is settled: the death of a loved but distrusted ally changes our priorities. Move. (35.15)"
       ]
     },
     {
@@ -435,7 +960,22 @@
       "minTrust": 70,
       "maxBond": 39,
       "text": [
-        "They took a capable ally. We need a plan, not a reckless charge."
+        "They took a capable ally. We need a plan, not a reckless charge.",
+        "Keep your head. the capture of a respected but distant ally changes nothing about what we need to do next. (36.1)",
+        "I knew this could happen. I did not expect the capture of a respected but distant ally to happen like this. (36.2)",
+        "Everyone heard what happened with the capture of a respected but distant ally. We need to decide what comes next. (36.3)",
+        "Remember this. the capture of a respected but distant ally will matter when we give our report. (36.4)",
+        "Don't let the capture of a respected but distant ally split us apart. We still have a way forward. (36.5)",
+        "I want answers about the capture of a respected but distant ally, but we need to survive long enough to get them. (36.6)",
+        "That leaves us with a choice. the capture of a respected but distant ally cannot be ignored. (36.7)",
+        "Stay focused. We can deal with the capture of a respected but distant ally once the immediate danger has passed. (36.8)",
+        "Someone needs to take responsibility for what the capture of a respected but distant ally means for this party. (36.9)",
+        "I will not pretend the capture of a respected but distant ally was part of the plan. Adapt, now. (36.10)",
+        "We should be honest with each other about the capture of a respected but distant ally before we take another step. (36.11)",
+        "Whatever anyone thinks about the capture of a respected but distant ally, we cannot afford to lose formation. (36.12)",
+        "Make a note of the capture of a respected but distant ally. The guild needs the truth, not a polished story. (36.13)",
+        "I have seen expeditions fall apart over less than the capture of a respected but distant ally. Talk to each other. (36.14)",
+        "Then it is settled: the capture of a respected but distant ally changes our priorities. Move. (36.15)"
       ]
     },
     {
@@ -443,7 +983,22 @@
       "maxTrust": 39,
       "minBond": 60,
       "text": [
-        "They took someone I care about. I won't leave them there."
+        "They took someone I care about. I won't leave them there.",
+        "Keep your head. the capture of a loved but distrusted ally changes nothing about what we need to do next. (37.1)",
+        "I knew this could happen. I did not expect the capture of a loved but distrusted ally to happen like this. (37.2)",
+        "Everyone heard what happened with the capture of a loved but distrusted ally. We need to decide what comes next. (37.3)",
+        "Remember this. the capture of a loved but distrusted ally will matter when we give our report. (37.4)",
+        "Don't let the capture of a loved but distrusted ally split us apart. We still have a way forward. (37.5)",
+        "I want answers about the capture of a loved but distrusted ally, but we need to survive long enough to get them. (37.6)",
+        "That leaves us with a choice. the capture of a loved but distrusted ally cannot be ignored. (37.7)",
+        "Stay focused. We can deal with the capture of a loved but distrusted ally once the immediate danger has passed. (37.8)",
+        "Someone needs to take responsibility for what the capture of a loved but distrusted ally means for this party. (37.9)",
+        "I will not pretend the capture of a loved but distrusted ally was part of the plan. Adapt, now. (37.10)",
+        "We should be honest with each other about the capture of a loved but distrusted ally before we take another step. (37.11)",
+        "Whatever anyone thinks about the capture of a loved but distrusted ally, we cannot afford to lose formation. (37.12)",
+        "Make a note of the capture of a loved but distrusted ally. The guild needs the truth, not a polished story. (37.13)",
+        "I have seen expeditions fall apart over less than the capture of a loved but distrusted ally. Talk to each other. (37.14)",
+        "Then it is settled: the capture of a loved but distrusted ally changes our priorities. Move. (37.15)"
       ]
     },
     {
@@ -451,7 +1006,22 @@
       "text": [
         "Trap! Check the floor before anyone else moves.",
         "That mechanism was hidden. Watch for a second trigger.",
-        "We know the dungeon is trapped now. Move carefully."
+        "We know the dungeon is trapped now. Move carefully.",
+        "Keep your head. the triggered trap changes nothing about what we need to do next. (38.1)",
+        "I knew this could happen. I did not expect the triggered trap to happen like this. (38.2)",
+        "Everyone heard what happened with the triggered trap. We need to decide what comes next. (38.3)",
+        "Remember this. the triggered trap will matter when we give our report. (38.4)",
+        "Don't let the triggered trap split us apart. We still have a way forward. (38.5)",
+        "I want answers about the triggered trap, but we need to survive long enough to get them. (38.6)",
+        "That leaves us with a choice. the triggered trap cannot be ignored. (38.7)",
+        "Stay focused. We can deal with the triggered trap once the immediate danger has passed. (38.8)",
+        "Someone needs to take responsibility for what the triggered trap means for this party. (38.9)",
+        "I will not pretend the triggered trap was part of the plan. Adapt, now. (38.10)",
+        "We should be honest with each other about the triggered trap before we take another step. (38.11)",
+        "Whatever anyone thinks about the triggered trap, we cannot afford to lose formation. (38.12)",
+        "Make a note of the triggered trap. The guild needs the truth, not a polished story. (38.13)",
+        "I have seen expeditions fall apart over less than the triggered trap. Talk to each other. (38.14)",
+        "Then it is settled: the triggered trap changes our priorities. Move. (38.15)"
       ]
     },
     {
@@ -459,7 +1029,22 @@
       "text": [
         "Good. Keep them on their feet; we still need everyone.",
         "That treatment bought us another chance. Don't waste it.",
-        "Thank you. A living ally is worth more than a clean victory."
+        "Thank you. A living ally is worth more than a clean victory.",
+        "Keep your head. the healing changes nothing about what we need to do next. (39.1)",
+        "I knew this could happen. I did not expect the healing to happen like this. (39.2)",
+        "Everyone heard what happened with the healing. We need to decide what comes next. (39.3)",
+        "Remember this. the healing will matter when we give our report. (39.4)",
+        "Don't let the healing split us apart. We still have a way forward. (39.5)",
+        "I want answers about the healing, but we need to survive long enough to get them. (39.6)",
+        "That leaves us with a choice. the healing cannot be ignored. (39.7)",
+        "Stay focused. We can deal with the healing once the immediate danger has passed. (39.8)",
+        "Someone needs to take responsibility for what the healing means for this party. (39.9)",
+        "I will not pretend the healing was part of the plan. Adapt, now. (39.10)",
+        "We should be honest with each other about the healing before we take another step. (39.11)",
+        "Whatever anyone thinks about the healing, we cannot afford to lose formation. (39.12)",
+        "Make a note of the healing. The guild needs the truth, not a polished story. (39.13)",
+        "I have seen expeditions fall apart over less than the healing. Talk to each other. (39.14)",
+        "Then it is settled: the healing changes our priorities. Move. (39.15)"
       ]
     },
     {
@@ -467,7 +1052,22 @@
       "text": [
         "They're alive. That's what matters. Get them somewhere safe.",
         "We got them back. No one gets left behind if I can help it.",
-        "You risked yourself for them. The party will remember that."
+        "You risked yourself for them. The party will remember that.",
+        "Keep your head. the rescue of an ally changes nothing about what we need to do next. (40.1)",
+        "I knew this could happen. I did not expect the rescue of an ally to happen like this. (40.2)",
+        "Everyone heard what happened with the rescue of an ally. We need to decide what comes next. (40.3)",
+        "Remember this. the rescue of an ally will matter when we give our report. (40.4)",
+        "Don't let the rescue of an ally split us apart. We still have a way forward. (40.5)",
+        "I want answers about the rescue of an ally, but we need to survive long enough to get them. (40.6)",
+        "That leaves us with a choice. the rescue of an ally cannot be ignored. (40.7)",
+        "Stay focused. We can deal with the rescue of an ally once the immediate danger has passed. (40.8)",
+        "Someone needs to take responsibility for what the rescue of an ally means for this party. (40.9)",
+        "I will not pretend the rescue of an ally was part of the plan. Adapt, now. (40.10)",
+        "We should be honest with each other about the rescue of an ally before we take another step. (40.11)",
+        "Whatever anyone thinks about the rescue of an ally, we cannot afford to lose formation. (40.12)",
+        "Make a note of the rescue of an ally. The guild needs the truth, not a polished story. (40.13)",
+        "I have seen expeditions fall apart over less than the rescue of an ally. Talk to each other. (40.14)",
+        "Then it is settled: the rescue of an ally changes our priorities. Move. (40.15)"
       ]
     },
     {
@@ -475,7 +1075,22 @@
       "text": [
         "Our leader is down. Someone take command before panic spreads.",
         "The party has lost its leader. Keep formation and follow the next voice.",
-        "Don't scatter! We need a new lead, now."
+        "Don't scatter! We need a new lead, now.",
+        "Keep your head. the loss of the party leader changes nothing about what we need to do next. (41.1)",
+        "I knew this could happen. I did not expect the loss of the party leader to happen like this. (41.2)",
+        "Everyone heard what happened with the loss of the party leader. We need to decide what comes next. (41.3)",
+        "Remember this. the loss of the party leader will matter when we give our report. (41.4)",
+        "Don't let the loss of the party leader split us apart. We still have a way forward. (41.5)",
+        "I want answers about the loss of the party leader, but we need to survive long enough to get them. (41.6)",
+        "That leaves us with a choice. the loss of the party leader cannot be ignored. (41.7)",
+        "Stay focused. We can deal with the loss of the party leader once the immediate danger has passed. (41.8)",
+        "Someone needs to take responsibility for what the loss of the party leader means for this party. (41.9)",
+        "I will not pretend the loss of the party leader was part of the plan. Adapt, now. (41.10)",
+        "We should be honest with each other about the loss of the party leader before we take another step. (41.11)",
+        "Whatever anyone thinks about the loss of the party leader, we cannot afford to lose formation. (41.12)",
+        "Make a note of the loss of the party leader. The guild needs the truth, not a polished story. (41.13)",
+        "I have seen expeditions fall apart over less than the loss of the party leader. Talk to each other. (41.14)",
+        "Then it is settled: the loss of the party leader changes our priorities. Move. (41.15)"
       ]
     },
     {
@@ -483,7 +1098,22 @@
       "text": [
         "Fall back together. A retreat only works if we all make it out.",
         "We've been ordered to withdraw. Cover the wounded and keep moving.",
-        "This is not the end. Survive now, regroup later."
+        "This is not the end. Survive now, regroup later.",
+        "Keep your head. the retreat changes nothing about what we need to do next. (42.1)",
+        "I knew this could happen. I did not expect the retreat to happen like this. (42.2)",
+        "Everyone heard what happened with the retreat. We need to decide what comes next. (42.3)",
+        "Remember this. the retreat will matter when we give our report. (42.4)",
+        "Don't let the retreat split us apart. We still have a way forward. (42.5)",
+        "I want answers about the retreat, but we need to survive long enough to get them. (42.6)",
+        "That leaves us with a choice. the retreat cannot be ignored. (42.7)",
+        "Stay focused. We can deal with the retreat once the immediate danger has passed. (42.8)",
+        "Someone needs to take responsibility for what the retreat means for this party. (42.9)",
+        "I will not pretend the retreat was part of the plan. Adapt, now. (42.10)",
+        "We should be honest with each other about the retreat before we take another step. (42.11)",
+        "Whatever anyone thinks about the retreat, we cannot afford to lose formation. (42.12)",
+        "Make a note of the retreat. The guild needs the truth, not a polished story. (42.13)",
+        "I have seen expeditions fall apart over less than the retreat. Talk to each other. (42.14)",
+        "Then it is settled: the retreat changes our priorities. Move. (42.15)"
       ]
     },
     {
@@ -491,7 +1121,22 @@
       "text": [
         "You're running out of strength. Stop wasting movement.",
         "Save your stamina. You won't win a fight if your legs give out.",
-        "Breathe. Recover before you try another physical attack."
+        "Breathe. Recover before you try another physical attack.",
+        "Keep your head. exhaustion changes nothing about what we need to do next. (43.1)",
+        "I knew this could happen. I did not expect exhaustion to happen like this. (43.2)",
+        "Everyone heard what happened with exhaustion. We need to decide what comes next. (43.3)",
+        "Remember this. exhaustion will matter when we give our report. (43.4)",
+        "Don't let exhaustion split us apart. We still have a way forward. (43.5)",
+        "I want answers about exhaustion, but we need to survive long enough to get them. (43.6)",
+        "That leaves us with a choice. exhaustion cannot be ignored. (43.7)",
+        "Stay focused. We can deal with exhaustion once the immediate danger has passed. (43.8)",
+        "Someone needs to take responsibility for what exhaustion means for this party. (43.9)",
+        "I will not pretend exhaustion was part of the plan. Adapt, now. (43.10)",
+        "We should be honest with each other about exhaustion before we take another step. (43.11)",
+        "Whatever anyone thinks about exhaustion, we cannot afford to lose formation. (43.12)",
+        "Make a note of exhaustion. The guild needs the truth, not a polished story. (43.13)",
+        "I have seen expeditions fall apart over less than exhaustion. Talk to each other. (43.14)",
+        "Then it is settled: exhaustion changes our priorities. Move. (43.15)"
       ]
     },
     {
@@ -499,7 +1144,422 @@
       "text": [
         "Your mana is nearly gone. Don't rely on spells you cannot cast.",
         "Conserve your magic. We may need it for the way out.",
-        "No more careless casting. Your reserves are almost empty."
+        "No more careless casting. Your reserves are almost empty.",
+        "Keep your head. depleted mana changes nothing about what we need to do next. (44.1)",
+        "I knew this could happen. I did not expect depleted mana to happen like this. (44.2)",
+        "Everyone heard what happened with depleted mana. We need to decide what comes next. (44.3)",
+        "Remember this. depleted mana will matter when we give our report. (44.4)",
+        "Don't let depleted mana split us apart. We still have a way forward. (44.5)",
+        "I want answers about depleted mana, but we need to survive long enough to get them. (44.6)",
+        "That leaves us with a choice. depleted mana cannot be ignored. (44.7)",
+        "Stay focused. We can deal with depleted mana once the immediate danger has passed. (44.8)",
+        "Someone needs to take responsibility for what depleted mana means for this party. (44.9)",
+        "I will not pretend depleted mana was part of the plan. Adapt, now. (44.10)",
+        "We should be honest with each other about depleted mana before we take another step. (44.11)",
+        "Whatever anyone thinks about depleted mana, we cannot afford to lose formation. (44.12)",
+        "Make a note of depleted mana. The guild needs the truth, not a polished story. (44.13)",
+        "I have seen expeditions fall apart over less than depleted mana. Talk to each other. (44.14)",
+        "Then it is settled: depleted mana changes our priorities. Move. (44.15)"
+      ]
+    },
+    {
+      "event": "raid_subjugation",
+      "text": [
+        "Keep your head. the target must be subdued or forced to surrender; killing them is not the stated objective. changes nothing about what we need to do next. (raid_subjugation.1)",
+        "I knew this could happen. I did not expect the target must be subdued or forced to surrender; killing them is not the stated objective. to happen like this. (raid_subjugation.2)",
+        "Everyone heard what happened with the target must be subdued or forced to surrender; killing them is not the stated objective.. We need to decide what comes next. (raid_subjugation.3)",
+        "Remember this. the target must be subdued or forced to surrender; killing them is not the stated objective. will matter when we give our report. (raid_subjugation.4)",
+        "Don't let the target must be subdued or forced to surrender; killing them is not the stated objective. split us apart. We still have a way forward. (raid_subjugation.5)",
+        "I want answers about the target must be subdued or forced to surrender; killing them is not the stated objective., but we need to survive long enough to get them. (raid_subjugation.6)",
+        "That leaves us with a choice. the target must be subdued or forced to surrender; killing them is not the stated objective. cannot be ignored. (raid_subjugation.7)",
+        "Stay focused. We can deal with the target must be subdued or forced to surrender; killing them is not the stated objective. once the immediate danger has passed. (raid_subjugation.8)",
+        "Someone needs to take responsibility for what the target must be subdued or forced to surrender; killing them is not the stated objective. means for this party. (raid_subjugation.9)",
+        "I will not pretend the target must be subdued or forced to surrender; killing them is not the stated objective. was part of the plan. Adapt, now. (raid_subjugation.10)",
+        "We should be honest with each other about the target must be subdued or forced to surrender; killing them is not the stated objective. before we take another step. (raid_subjugation.11)",
+        "Whatever anyone thinks about the target must be subdued or forced to surrender; killing them is not the stated objective., we cannot afford to lose formation. (raid_subjugation.12)",
+        "Make a note of the target must be subdued or forced to surrender; killing them is not the stated objective.. The guild needs the truth, not a polished story. (raid_subjugation.13)",
+        "I have seen expeditions fall apart over less than the target must be subdued or forced to surrender; killing them is not the stated objective.. Talk to each other. (raid_subjugation.14)",
+        "Then it is settled: the target must be subdued or forced to surrender; killing them is not the stated objective. changes our priorities. Move. (raid_subjugation.15)"
+      ]
+    },
+    {
+      "event": "raid_dungeon_conquest",
+      "text": [
+        "Keep your head. the party intends to seize control of the dungeon and its core. changes nothing about what we need to do next. (raid_dungeon_conquest.1)",
+        "I knew this could happen. I did not expect the party intends to seize control of the dungeon and its core. to happen like this. (raid_dungeon_conquest.2)",
+        "Everyone heard what happened with the party intends to seize control of the dungeon and its core.. We need to decide what comes next. (raid_dungeon_conquest.3)",
+        "Remember this. the party intends to seize control of the dungeon and its core. will matter when we give our report. (raid_dungeon_conquest.4)",
+        "Don't let the party intends to seize control of the dungeon and its core. split us apart. We still have a way forward. (raid_dungeon_conquest.5)",
+        "I want answers about the party intends to seize control of the dungeon and its core., but we need to survive long enough to get them. (raid_dungeon_conquest.6)",
+        "That leaves us with a choice. the party intends to seize control of the dungeon and its core. cannot be ignored. (raid_dungeon_conquest.7)",
+        "Stay focused. We can deal with the party intends to seize control of the dungeon and its core. once the immediate danger has passed. (raid_dungeon_conquest.8)",
+        "Someone needs to take responsibility for what the party intends to seize control of the dungeon and its core. means for this party. (raid_dungeon_conquest.9)",
+        "I will not pretend the party intends to seize control of the dungeon and its core. was part of the plan. Adapt, now. (raid_dungeon_conquest.10)",
+        "We should be honest with each other about the party intends to seize control of the dungeon and its core. before we take another step. (raid_dungeon_conquest.11)",
+        "Whatever anyone thinks about the party intends to seize control of the dungeon and its core., we cannot afford to lose formation. (raid_dungeon_conquest.12)",
+        "Make a note of the party intends to seize control of the dungeon and its core.. The guild needs the truth, not a polished story. (raid_dungeon_conquest.13)",
+        "I have seen expeditions fall apart over less than the party intends to seize control of the dungeon and its core.. Talk to each other. (raid_dungeon_conquest.14)",
+        "Then it is settled: the party intends to seize control of the dungeon and its core. changes our priorities. Move. (raid_dungeon_conquest.15)"
+      ]
+    },
+    {
+      "event": "raid_assassination",
+      "text": [
+        "Keep your head. the demon lord is specifically marked for assassination. changes nothing about what we need to do next. (raid_assassination.1)",
+        "I knew this could happen. I did not expect the demon lord is specifically marked for assassination. to happen like this. (raid_assassination.2)",
+        "Everyone heard what happened with the demon lord is specifically marked for assassination.. We need to decide what comes next. (raid_assassination.3)",
+        "Remember this. the demon lord is specifically marked for assassination. will matter when we give our report. (raid_assassination.4)",
+        "Don't let the demon lord is specifically marked for assassination. split us apart. We still have a way forward. (raid_assassination.5)",
+        "I want answers about the demon lord is specifically marked for assassination., but we need to survive long enough to get them. (raid_assassination.6)",
+        "That leaves us with a choice. the demon lord is specifically marked for assassination. cannot be ignored. (raid_assassination.7)",
+        "Stay focused. We can deal with the demon lord is specifically marked for assassination. once the immediate danger has passed. (raid_assassination.8)",
+        "Someone needs to take responsibility for what the demon lord is specifically marked for assassination. means for this party. (raid_assassination.9)",
+        "I will not pretend the demon lord is specifically marked for assassination. was part of the plan. Adapt, now. (raid_assassination.10)",
+        "We should be honest with each other about the demon lord is specifically marked for assassination. before we take another step. (raid_assassination.11)",
+        "Whatever anyone thinks about the demon lord is specifically marked for assassination., we cannot afford to lose formation. (raid_assassination.12)",
+        "Make a note of the demon lord is specifically marked for assassination.. The guild needs the truth, not a polished story. (raid_assassination.13)",
+        "I have seen expeditions fall apart over less than the demon lord is specifically marked for assassination.. Talk to each other. (raid_assassination.14)",
+        "Then it is settled: the demon lord is specifically marked for assassination. changes our priorities. Move. (raid_assassination.15)"
+      ]
+    },
+    {
+      "event": "raid_resource_extraction",
+      "text": [
+        "Keep your head. the party is here to recover specified materials and escape with them. changes nothing about what we need to do next. (raid_resource_extraction.1)",
+        "I knew this could happen. I did not expect the party is here to recover specified materials and escape with them. to happen like this. (raid_resource_extraction.2)",
+        "Everyone heard what happened with the party is here to recover specified materials and escape with them.. We need to decide what comes next. (raid_resource_extraction.3)",
+        "Remember this. the party is here to recover specified materials and escape with them. will matter when we give our report. (raid_resource_extraction.4)",
+        "Don't let the party is here to recover specified materials and escape with them. split us apart. We still have a way forward. (raid_resource_extraction.5)",
+        "I want answers about the party is here to recover specified materials and escape with them., but we need to survive long enough to get them. (raid_resource_extraction.6)",
+        "That leaves us with a choice. the party is here to recover specified materials and escape with them. cannot be ignored. (raid_resource_extraction.7)",
+        "Stay focused. We can deal with the party is here to recover specified materials and escape with them. once the immediate danger has passed. (raid_resource_extraction.8)",
+        "Someone needs to take responsibility for what the party is here to recover specified materials and escape with them. means for this party. (raid_resource_extraction.9)",
+        "I will not pretend the party is here to recover specified materials and escape with them. was part of the plan. Adapt, now. (raid_resource_extraction.10)",
+        "We should be honest with each other about the party is here to recover specified materials and escape with them. before we take another step. (raid_resource_extraction.11)",
+        "Whatever anyone thinks about the party is here to recover specified materials and escape with them., we cannot afford to lose formation. (raid_resource_extraction.12)",
+        "Make a note of the party is here to recover specified materials and escape with them.. The guild needs the truth, not a polished story. (raid_resource_extraction.13)",
+        "I have seen expeditions fall apart over less than the party is here to recover specified materials and escape with them.. Talk to each other. (raid_resource_extraction.14)",
+        "Then it is settled: the party is here to recover specified materials and escape with them. changes our priorities. Move. (raid_resource_extraction.15)"
+      ]
+    },
+    {
+      "event": "raid_investigation",
+      "text": [
+        "Keep your head. the party's mission is to investigate, gather intelligence, and report back. changes nothing about what we need to do next. (raid_investigation.1)",
+        "I knew this could happen. I did not expect the party's mission is to investigate, gather intelligence, and report back. to happen like this. (raid_investigation.2)",
+        "Everyone heard what happened with the party's mission is to investigate, gather intelligence, and report back.. We need to decide what comes next. (raid_investigation.3)",
+        "Remember this. the party's mission is to investigate, gather intelligence, and report back. will matter when we give our report. (raid_investigation.4)",
+        "Don't let the party's mission is to investigate, gather intelligence, and report back. split us apart. We still have a way forward. (raid_investigation.5)",
+        "I want answers about the party's mission is to investigate, gather intelligence, and report back., but we need to survive long enough to get them. (raid_investigation.6)",
+        "That leaves us with a choice. the party's mission is to investigate, gather intelligence, and report back. cannot be ignored. (raid_investigation.7)",
+        "Stay focused. We can deal with the party's mission is to investigate, gather intelligence, and report back. once the immediate danger has passed. (raid_investigation.8)",
+        "Someone needs to take responsibility for what the party's mission is to investigate, gather intelligence, and report back. means for this party. (raid_investigation.9)",
+        "I will not pretend the party's mission is to investigate, gather intelligence, and report back. was part of the plan. Adapt, now. (raid_investigation.10)",
+        "We should be honest with each other about the party's mission is to investigate, gather intelligence, and report back. before we take another step. (raid_investigation.11)",
+        "Whatever anyone thinks about the party's mission is to investigate, gather intelligence, and report back., we cannot afford to lose formation. (raid_investigation.12)",
+        "Make a note of the party's mission is to investigate, gather intelligence, and report back.. The guild needs the truth, not a polished story. (raid_investigation.13)",
+        "I have seen expeditions fall apart over less than the party's mission is to investigate, gather intelligence, and report back.. Talk to each other. (raid_investigation.14)",
+        "Then it is settled: the party's mission is to investigate, gather intelligence, and report back. changes our priorities. Move. (raid_investigation.15)"
+      ]
+    },
+    {
+      "event": "objective_compromised",
+      "text": [
+        "Keep your head. the assigned objective has become impossible or unsafe to complete. changes nothing about what we need to do next. (objective_compromised.1)",
+        "I knew this could happen. I did not expect the assigned objective has become impossible or unsafe to complete. to happen like this. (objective_compromised.2)",
+        "Everyone heard what happened with the assigned objective has become impossible or unsafe to complete.. We need to decide what comes next. (objective_compromised.3)",
+        "Remember this. the assigned objective has become impossible or unsafe to complete. will matter when we give our report. (objective_compromised.4)",
+        "Don't let the assigned objective has become impossible or unsafe to complete. split us apart. We still have a way forward. (objective_compromised.5)",
+        "I want answers about the assigned objective has become impossible or unsafe to complete., but we need to survive long enough to get them. (objective_compromised.6)",
+        "That leaves us with a choice. the assigned objective has become impossible or unsafe to complete. cannot be ignored. (objective_compromised.7)",
+        "Stay focused. We can deal with the assigned objective has become impossible or unsafe to complete. once the immediate danger has passed. (objective_compromised.8)",
+        "Someone needs to take responsibility for what the assigned objective has become impossible or unsafe to complete. means for this party. (objective_compromised.9)",
+        "I will not pretend the assigned objective has become impossible or unsafe to complete. was part of the plan. Adapt, now. (objective_compromised.10)",
+        "We should be honest with each other about the assigned objective has become impossible or unsafe to complete. before we take another step. (objective_compromised.11)",
+        "Whatever anyone thinks about the assigned objective has become impossible or unsafe to complete., we cannot afford to lose formation. (objective_compromised.12)",
+        "Make a note of the assigned objective has become impossible or unsafe to complete.. The guild needs the truth, not a polished story. (objective_compromised.13)",
+        "I have seen expeditions fall apart over less than the assigned objective has become impossible or unsafe to complete.. Talk to each other. (objective_compromised.14)",
+        "Then it is settled: the assigned objective has become impossible or unsafe to complete. changes our priorities. Move. (objective_compromised.15)"
+      ]
+    },
+    {
+      "event": "objective_completed",
+      "text": [
+        "Keep your head. the assigned objective has been achieved, whether or not the raid itself is over. changes nothing about what we need to do next. (objective_completed.1)",
+        "I knew this could happen. I did not expect the assigned objective has been achieved, whether or not the raid itself is over. to happen like this. (objective_completed.2)",
+        "Everyone heard what happened with the assigned objective has been achieved, whether or not the raid itself is over.. We need to decide what comes next. (objective_completed.3)",
+        "Remember this. the assigned objective has been achieved, whether or not the raid itself is over. will matter when we give our report. (objective_completed.4)",
+        "Don't let the assigned objective has been achieved, whether or not the raid itself is over. split us apart. We still have a way forward. (objective_completed.5)",
+        "I want answers about the assigned objective has been achieved, whether or not the raid itself is over., but we need to survive long enough to get them. (objective_completed.6)",
+        "That leaves us with a choice. the assigned objective has been achieved, whether or not the raid itself is over. cannot be ignored. (objective_completed.7)",
+        "Stay focused. We can deal with the assigned objective has been achieved, whether or not the raid itself is over. once the immediate danger has passed. (objective_completed.8)",
+        "Someone needs to take responsibility for what the assigned objective has been achieved, whether or not the raid itself is over. means for this party. (objective_completed.9)",
+        "I will not pretend the assigned objective has been achieved, whether or not the raid itself is over. was part of the plan. Adapt, now. (objective_completed.10)",
+        "We should be honest with each other about the assigned objective has been achieved, whether or not the raid itself is over. before we take another step. (objective_completed.11)",
+        "Whatever anyone thinks about the assigned objective has been achieved, whether or not the raid itself is over., we cannot afford to lose formation. (objective_completed.12)",
+        "Make a note of the assigned objective has been achieved, whether or not the raid itself is over.. The guild needs the truth, not a polished story. (objective_completed.13)",
+        "I have seen expeditions fall apart over less than the assigned objective has been achieved, whether or not the raid itself is over.. Talk to each other. (objective_completed.14)",
+        "Then it is settled: the assigned objective has been achieved, whether or not the raid itself is over. changes our priorities. Move. (objective_completed.15)"
+      ]
+    },
+    {
+      "event": "objective_abandoned",
+      "text": [
+        "Keep your head. the party has deliberately given up its assigned objective. changes nothing about what we need to do next. (objective_abandoned.1)",
+        "I knew this could happen. I did not expect the party has deliberately given up its assigned objective. to happen like this. (objective_abandoned.2)",
+        "Everyone heard what happened with the party has deliberately given up its assigned objective.. We need to decide what comes next. (objective_abandoned.3)",
+        "Remember this. the party has deliberately given up its assigned objective. will matter when we give our report. (objective_abandoned.4)",
+        "Don't let the party has deliberately given up its assigned objective. split us apart. We still have a way forward. (objective_abandoned.5)",
+        "I want answers about the party has deliberately given up its assigned objective., but we need to survive long enough to get them. (objective_abandoned.6)",
+        "That leaves us with a choice. the party has deliberately given up its assigned objective. cannot be ignored. (objective_abandoned.7)",
+        "Stay focused. We can deal with the party has deliberately given up its assigned objective. once the immediate danger has passed. (objective_abandoned.8)",
+        "Someone needs to take responsibility for what the party has deliberately given up its assigned objective. means for this party. (objective_abandoned.9)",
+        "I will not pretend the party has deliberately given up its assigned objective. was part of the plan. Adapt, now. (objective_abandoned.10)",
+        "We should be honest with each other about the party has deliberately given up its assigned objective. before we take another step. (objective_abandoned.11)",
+        "Whatever anyone thinks about the party has deliberately given up its assigned objective., we cannot afford to lose formation. (objective_abandoned.12)",
+        "Make a note of the party has deliberately given up its assigned objective.. The guild needs the truth, not a polished story. (objective_abandoned.13)",
+        "I have seen expeditions fall apart over less than the party has deliberately given up its assigned objective.. Talk to each other. (objective_abandoned.14)",
+        "Then it is settled: the party has deliberately given up its assigned objective. changes our priorities. Move. (objective_abandoned.15)"
+      ]
+    },
+    {
+      "event": "party_disagreement",
+      "text": [
+        "Keep your head. party members disagree about a consequential decision. changes nothing about what we need to do next. (party_disagreement.1)",
+        "I knew this could happen. I did not expect party members disagree about a consequential decision. to happen like this. (party_disagreement.2)",
+        "Everyone heard what happened with party members disagree about a consequential decision.. We need to decide what comes next. (party_disagreement.3)",
+        "Remember this. party members disagree about a consequential decision. will matter when we give our report. (party_disagreement.4)",
+        "Don't let party members disagree about a consequential decision. split us apart. We still have a way forward. (party_disagreement.5)",
+        "I want answers about party members disagree about a consequential decision., but we need to survive long enough to get them. (party_disagreement.6)",
+        "That leaves us with a choice. party members disagree about a consequential decision. cannot be ignored. (party_disagreement.7)",
+        "Stay focused. We can deal with party members disagree about a consequential decision. once the immediate danger has passed. (party_disagreement.8)",
+        "Someone needs to take responsibility for what party members disagree about a consequential decision. means for this party. (party_disagreement.9)",
+        "I will not pretend party members disagree about a consequential decision. was part of the plan. Adapt, now. (party_disagreement.10)",
+        "We should be honest with each other about party members disagree about a consequential decision. before we take another step. (party_disagreement.11)",
+        "Whatever anyone thinks about party members disagree about a consequential decision., we cannot afford to lose formation. (party_disagreement.12)",
+        "Make a note of party members disagree about a consequential decision.. The guild needs the truth, not a polished story. (party_disagreement.13)",
+        "I have seen expeditions fall apart over less than party members disagree about a consequential decision.. Talk to each other. (party_disagreement.14)",
+        "Then it is settled: party members disagree about a consequential decision. changes our priorities. Move. (party_disagreement.15)"
+      ]
+    },
+    {
+      "event": "member_disobeyed",
+      "text": [
+        "Keep your head. a party member has ignored a direct order from the leader. changes nothing about what we need to do next. (member_disobeyed.1)",
+        "I knew this could happen. I did not expect a party member has ignored a direct order from the leader. to happen like this. (member_disobeyed.2)",
+        "Everyone heard what happened with a party member has ignored a direct order from the leader.. We need to decide what comes next. (member_disobeyed.3)",
+        "Remember this. a party member has ignored a direct order from the leader. will matter when we give our report. (member_disobeyed.4)",
+        "Don't let a party member has ignored a direct order from the leader. split us apart. We still have a way forward. (member_disobeyed.5)",
+        "I want answers about a party member has ignored a direct order from the leader., but we need to survive long enough to get them. (member_disobeyed.6)",
+        "That leaves us with a choice. a party member has ignored a direct order from the leader. cannot be ignored. (member_disobeyed.7)",
+        "Stay focused. We can deal with a party member has ignored a direct order from the leader. once the immediate danger has passed. (member_disobeyed.8)",
+        "Someone needs to take responsibility for what a party member has ignored a direct order from the leader. means for this party. (member_disobeyed.9)",
+        "I will not pretend a party member has ignored a direct order from the leader. was part of the plan. Adapt, now. (member_disobeyed.10)",
+        "We should be honest with each other about a party member has ignored a direct order from the leader. before we take another step. (member_disobeyed.11)",
+        "Whatever anyone thinks about a party member has ignored a direct order from the leader., we cannot afford to lose formation. (member_disobeyed.12)",
+        "Make a note of a party member has ignored a direct order from the leader.. The guild needs the truth, not a polished story. (member_disobeyed.13)",
+        "I have seen expeditions fall apart over less than a party member has ignored a direct order from the leader.. Talk to each other. (member_disobeyed.14)",
+        "Then it is settled: a party member has ignored a direct order from the leader. changes our priorities. Move. (member_disobeyed.15)"
+      ]
+    },
+    {
+      "event": "ally_protected",
+      "text": [
+        "Keep your head. a party member has taken a risk or a hit to protect another. changes nothing about what we need to do next. (ally_protected.1)",
+        "I knew this could happen. I did not expect a party member has taken a risk or a hit to protect another. to happen like this. (ally_protected.2)",
+        "Everyone heard what happened with a party member has taken a risk or a hit to protect another.. We need to decide what comes next. (ally_protected.3)",
+        "Remember this. a party member has taken a risk or a hit to protect another. will matter when we give our report. (ally_protected.4)",
+        "Don't let a party member has taken a risk or a hit to protect another. split us apart. We still have a way forward. (ally_protected.5)",
+        "I want answers about a party member has taken a risk or a hit to protect another., but we need to survive long enough to get them. (ally_protected.6)",
+        "That leaves us with a choice. a party member has taken a risk or a hit to protect another. cannot be ignored. (ally_protected.7)",
+        "Stay focused. We can deal with a party member has taken a risk or a hit to protect another. once the immediate danger has passed. (ally_protected.8)",
+        "Someone needs to take responsibility for what a party member has taken a risk or a hit to protect another. means for this party. (ally_protected.9)",
+        "I will not pretend a party member has taken a risk or a hit to protect another. was part of the plan. Adapt, now. (ally_protected.10)",
+        "We should be honest with each other about a party member has taken a risk or a hit to protect another. before we take another step. (ally_protected.11)",
+        "Whatever anyone thinks about a party member has taken a risk or a hit to protect another., we cannot afford to lose formation. (ally_protected.12)",
+        "Make a note of a party member has taken a risk or a hit to protect another.. The guild needs the truth, not a polished story. (ally_protected.13)",
+        "I have seen expeditions fall apart over less than a party member has taken a risk or a hit to protect another.. Talk to each other. (ally_protected.14)",
+        "Then it is settled: a party member has taken a risk or a hit to protect another. changes our priorities. Move. (ally_protected.15)"
+      ]
+    },
+    {
+      "event": "ally_abandoned",
+      "text": [
+        "Keep your head. a party member has knowingly refused to help an ally in danger. changes nothing about what we need to do next. (ally_abandoned.1)",
+        "I knew this could happen. I did not expect a party member has knowingly refused to help an ally in danger. to happen like this. (ally_abandoned.2)",
+        "Everyone heard what happened with a party member has knowingly refused to help an ally in danger.. We need to decide what comes next. (ally_abandoned.3)",
+        "Remember this. a party member has knowingly refused to help an ally in danger. will matter when we give our report. (ally_abandoned.4)",
+        "Don't let a party member has knowingly refused to help an ally in danger. split us apart. We still have a way forward. (ally_abandoned.5)",
+        "I want answers about a party member has knowingly refused to help an ally in danger., but we need to survive long enough to get them. (ally_abandoned.6)",
+        "That leaves us with a choice. a party member has knowingly refused to help an ally in danger. cannot be ignored. (ally_abandoned.7)",
+        "Stay focused. We can deal with a party member has knowingly refused to help an ally in danger. once the immediate danger has passed. (ally_abandoned.8)",
+        "Someone needs to take responsibility for what a party member has knowingly refused to help an ally in danger. means for this party. (ally_abandoned.9)",
+        "I will not pretend a party member has knowingly refused to help an ally in danger. was part of the plan. Adapt, now. (ally_abandoned.10)",
+        "We should be honest with each other about a party member has knowingly refused to help an ally in danger. before we take another step. (ally_abandoned.11)",
+        "Whatever anyone thinks about a party member has knowingly refused to help an ally in danger., we cannot afford to lose formation. (ally_abandoned.12)",
+        "Make a note of a party member has knowingly refused to help an ally in danger.. The guild needs the truth, not a polished story. (ally_abandoned.13)",
+        "I have seen expeditions fall apart over less than a party member has knowingly refused to help an ally in danger.. Talk to each other. (ally_abandoned.14)",
+        "Then it is settled: a party member has knowingly refused to help an ally in danger. changes our priorities. Move. (ally_abandoned.15)"
+      ]
+    },
+    {
+      "event": "recognition",
+      "text": [
+        "Keep your head. a party member has received meaningful praise or recognition. changes nothing about what we need to do next. (recognition.1)",
+        "I knew this could happen. I did not expect a party member has received meaningful praise or recognition. to happen like this. (recognition.2)",
+        "Everyone heard what happened with a party member has received meaningful praise or recognition.. We need to decide what comes next. (recognition.3)",
+        "Remember this. a party member has received meaningful praise or recognition. will matter when we give our report. (recognition.4)",
+        "Don't let a party member has received meaningful praise or recognition. split us apart. We still have a way forward. (recognition.5)",
+        "I want answers about a party member has received meaningful praise or recognition., but we need to survive long enough to get them. (recognition.6)",
+        "That leaves us with a choice. a party member has received meaningful praise or recognition. cannot be ignored. (recognition.7)",
+        "Stay focused. We can deal with a party member has received meaningful praise or recognition. once the immediate danger has passed. (recognition.8)",
+        "Someone needs to take responsibility for what a party member has received meaningful praise or recognition. means for this party. (recognition.9)",
+        "I will not pretend a party member has received meaningful praise or recognition. was part of the plan. Adapt, now. (recognition.10)",
+        "We should be honest with each other about a party member has received meaningful praise or recognition. before we take another step. (recognition.11)",
+        "Whatever anyone thinks about a party member has received meaningful praise or recognition., we cannot afford to lose formation. (recognition.12)",
+        "Make a note of a party member has received meaningful praise or recognition.. The guild needs the truth, not a polished story. (recognition.13)",
+        "I have seen expeditions fall apart over less than a party member has received meaningful praise or recognition.. Talk to each other. (recognition.14)",
+        "Then it is settled: a party member has received meaningful praise or recognition. changes our priorities. Move. (recognition.15)"
+      ]
+    },
+    {
+      "event": "blame",
+      "text": [
+        "Keep your head. a party member has been blamed for a mistake, failure, or casualty. changes nothing about what we need to do next. (blame.1)",
+        "I knew this could happen. I did not expect a party member has been blamed for a mistake, failure, or casualty. to happen like this. (blame.2)",
+        "Everyone heard what happened with a party member has been blamed for a mistake, failure, or casualty.. We need to decide what comes next. (blame.3)",
+        "Remember this. a party member has been blamed for a mistake, failure, or casualty. will matter when we give our report. (blame.4)",
+        "Don't let a party member has been blamed for a mistake, failure, or casualty. split us apart. We still have a way forward. (blame.5)",
+        "I want answers about a party member has been blamed for a mistake, failure, or casualty., but we need to survive long enough to get them. (blame.6)",
+        "That leaves us with a choice. a party member has been blamed for a mistake, failure, or casualty. cannot be ignored. (blame.7)",
+        "Stay focused. We can deal with a party member has been blamed for a mistake, failure, or casualty. once the immediate danger has passed. (blame.8)",
+        "Someone needs to take responsibility for what a party member has been blamed for a mistake, failure, or casualty. means for this party. (blame.9)",
+        "I will not pretend a party member has been blamed for a mistake, failure, or casualty. was part of the plan. Adapt, now. (blame.10)",
+        "We should be honest with each other about a party member has been blamed for a mistake, failure, or casualty. before we take another step. (blame.11)",
+        "Whatever anyone thinks about a party member has been blamed for a mistake, failure, or casualty., we cannot afford to lose formation. (blame.12)",
+        "Make a note of a party member has been blamed for a mistake, failure, or casualty.. The guild needs the truth, not a polished story. (blame.13)",
+        "I have seen expeditions fall apart over less than a party member has been blamed for a mistake, failure, or casualty.. Talk to each other. (blame.14)",
+        "Then it is settled: a party member has been blamed for a mistake, failure, or casualty. changes our priorities. Move. (blame.15)"
+      ]
+    },
+    {
+      "event": "discovery",
+      "text": [
+        "Keep your head. the party has found an unexpected room, passage, cache, or dungeon feature. changes nothing about what we need to do next. (discovery.1)",
+        "I knew this could happen. I did not expect the party has found an unexpected room, passage, cache, or dungeon feature. to happen like this. (discovery.2)",
+        "Everyone heard what happened with the party has found an unexpected room, passage, cache, or dungeon feature.. We need to decide what comes next. (discovery.3)",
+        "Remember this. the party has found an unexpected room, passage, cache, or dungeon feature. will matter when we give our report. (discovery.4)",
+        "Don't let the party has found an unexpected room, passage, cache, or dungeon feature. split us apart. We still have a way forward. (discovery.5)",
+        "I want answers about the party has found an unexpected room, passage, cache, or dungeon feature., but we need to survive long enough to get them. (discovery.6)",
+        "That leaves us with a choice. the party has found an unexpected room, passage, cache, or dungeon feature. cannot be ignored. (discovery.7)",
+        "Stay focused. We can deal with the party has found an unexpected room, passage, cache, or dungeon feature. once the immediate danger has passed. (discovery.8)",
+        "Someone needs to take responsibility for what the party has found an unexpected room, passage, cache, or dungeon feature. means for this party. (discovery.9)",
+        "I will not pretend the party has found an unexpected room, passage, cache, or dungeon feature. was part of the plan. Adapt, now. (discovery.10)",
+        "We should be honest with each other about the party has found an unexpected room, passage, cache, or dungeon feature. before we take another step. (discovery.11)",
+        "Whatever anyone thinks about the party has found an unexpected room, passage, cache, or dungeon feature., we cannot afford to lose formation. (discovery.12)",
+        "Make a note of the party has found an unexpected room, passage, cache, or dungeon feature.. The guild needs the truth, not a polished story. (discovery.13)",
+        "I have seen expeditions fall apart over less than the party has found an unexpected room, passage, cache, or dungeon feature.. Talk to each other. (discovery.14)",
+        "Then it is settled: the party has found an unexpected room, passage, cache, or dungeon feature. changes our priorities. Move. (discovery.15)"
+      ]
+    },
+    {
+      "event": "overranked_dungeon",
+      "text": [
+        "Keep your head. the dungeon's actual danger is significantly greater than the party's intelligence suggested. changes nothing about what we need to do next. (overranked_dungeon.1)",
+        "I knew this could happen. I did not expect the dungeon's actual danger is significantly greater than the party's intelligence suggested. to happen like this. (overranked_dungeon.2)",
+        "Everyone heard what happened with the dungeon's actual danger is significantly greater than the party's intelligence suggested.. We need to decide what comes next. (overranked_dungeon.3)",
+        "Remember this. the dungeon's actual danger is significantly greater than the party's intelligence suggested. will matter when we give our report. (overranked_dungeon.4)",
+        "Don't let the dungeon's actual danger is significantly greater than the party's intelligence suggested. split us apart. We still have a way forward. (overranked_dungeon.5)",
+        "I want answers about the dungeon's actual danger is significantly greater than the party's intelligence suggested., but we need to survive long enough to get them. (overranked_dungeon.6)",
+        "That leaves us with a choice. the dungeon's actual danger is significantly greater than the party's intelligence suggested. cannot be ignored. (overranked_dungeon.7)",
+        "Stay focused. We can deal with the dungeon's actual danger is significantly greater than the party's intelligence suggested. once the immediate danger has passed. (overranked_dungeon.8)",
+        "Someone needs to take responsibility for what the dungeon's actual danger is significantly greater than the party's intelligence suggested. means for this party. (overranked_dungeon.9)",
+        "I will not pretend the dungeon's actual danger is significantly greater than the party's intelligence suggested. was part of the plan. Adapt, now. (overranked_dungeon.10)",
+        "We should be honest with each other about the dungeon's actual danger is significantly greater than the party's intelligence suggested. before we take another step. (overranked_dungeon.11)",
+        "Whatever anyone thinks about the dungeon's actual danger is significantly greater than the party's intelligence suggested., we cannot afford to lose formation. (overranked_dungeon.12)",
+        "Make a note of the dungeon's actual danger is significantly greater than the party's intelligence suggested.. The guild needs the truth, not a polished story. (overranked_dungeon.13)",
+        "I have seen expeditions fall apart over less than the dungeon's actual danger is significantly greater than the party's intelligence suggested.. Talk to each other. (overranked_dungeon.14)",
+        "Then it is settled: the dungeon's actual danger is significantly greater than the party's intelligence suggested. changes our priorities. Move. (overranked_dungeon.15)"
+      ]
+    },
+    {
+      "event": "demon_lord_identified",
+      "text": [
+        "Keep your head. the party has identified the demon lord or discovered their true capabilities. changes nothing about what we need to do next. (demon_lord_identified.1)",
+        "I knew this could happen. I did not expect the party has identified the demon lord or discovered their true capabilities. to happen like this. (demon_lord_identified.2)",
+        "Everyone heard what happened with the party has identified the demon lord or discovered their true capabilities.. We need to decide what comes next. (demon_lord_identified.3)",
+        "Remember this. the party has identified the demon lord or discovered their true capabilities. will matter when we give our report. (demon_lord_identified.4)",
+        "Don't let the party has identified the demon lord or discovered their true capabilities. split us apart. We still have a way forward. (demon_lord_identified.5)",
+        "I want answers about the party has identified the demon lord or discovered their true capabilities., but we need to survive long enough to get them. (demon_lord_identified.6)",
+        "That leaves us with a choice. the party has identified the demon lord or discovered their true capabilities. cannot be ignored. (demon_lord_identified.7)",
+        "Stay focused. We can deal with the party has identified the demon lord or discovered their true capabilities. once the immediate danger has passed. (demon_lord_identified.8)",
+        "Someone needs to take responsibility for what the party has identified the demon lord or discovered their true capabilities. means for this party. (demon_lord_identified.9)",
+        "I will not pretend the party has identified the demon lord or discovered their true capabilities. was part of the plan. Adapt, now. (demon_lord_identified.10)",
+        "We should be honest with each other about the party has identified the demon lord or discovered their true capabilities. before we take another step. (demon_lord_identified.11)",
+        "Whatever anyone thinks about the party has identified the demon lord or discovered their true capabilities., we cannot afford to lose formation. (demon_lord_identified.12)",
+        "Make a note of the party has identified the demon lord or discovered their true capabilities.. The guild needs the truth, not a polished story. (demon_lord_identified.13)",
+        "I have seen expeditions fall apart over less than the party has identified the demon lord or discovered their true capabilities.. Talk to each other. (demon_lord_identified.14)",
+        "Then it is settled: the party has identified the demon lord or discovered their true capabilities. changes our priorities. Move. (demon_lord_identified.15)"
+      ]
+    },
+    {
+      "event": "prisoners_found",
+      "text": [
+        "Keep your head. the party has discovered captives, including adventurers or civilians. changes nothing about what we need to do next. (prisoners_found.1)",
+        "I knew this could happen. I did not expect the party has discovered captives, including adventurers or civilians. to happen like this. (prisoners_found.2)",
+        "Everyone heard what happened with the party has discovered captives, including adventurers or civilians.. We need to decide what comes next. (prisoners_found.3)",
+        "Remember this. the party has discovered captives, including adventurers or civilians. will matter when we give our report. (prisoners_found.4)",
+        "Don't let the party has discovered captives, including adventurers or civilians. split us apart. We still have a way forward. (prisoners_found.5)",
+        "I want answers about the party has discovered captives, including adventurers or civilians., but we need to survive long enough to get them. (prisoners_found.6)",
+        "That leaves us with a choice. the party has discovered captives, including adventurers or civilians. cannot be ignored. (prisoners_found.7)",
+        "Stay focused. We can deal with the party has discovered captives, including adventurers or civilians. once the immediate danger has passed. (prisoners_found.8)",
+        "Someone needs to take responsibility for what the party has discovered captives, including adventurers or civilians. means for this party. (prisoners_found.9)",
+        "I will not pretend the party has discovered captives, including adventurers or civilians. was part of the plan. Adapt, now. (prisoners_found.10)",
+        "We should be honest with each other about the party has discovered captives, including adventurers or civilians. before we take another step. (prisoners_found.11)",
+        "Whatever anyone thinks about the party has discovered captives, including adventurers or civilians., we cannot afford to lose formation. (prisoners_found.12)",
+        "Make a note of the party has discovered captives, including adventurers or civilians.. The guild needs the truth, not a polished story. (prisoners_found.13)",
+        "I have seen expeditions fall apart over less than the party has discovered captives, including adventurers or civilians.. Talk to each other. (prisoners_found.14)",
+        "Then it is settled: the party has discovered captives, including adventurers or civilians. changes our priorities. Move. (prisoners_found.15)"
+      ]
+    },
+    {
+      "event": "morale_break",
+      "text": [
+        "Keep your head. fear, losses, or setbacks have caused the party's morale to collapse. changes nothing about what we need to do next. (morale_break.1)",
+        "I knew this could happen. I did not expect fear, losses, or setbacks have caused the party's morale to collapse. to happen like this. (morale_break.2)",
+        "Everyone heard what happened with fear, losses, or setbacks have caused the party's morale to collapse.. We need to decide what comes next. (morale_break.3)",
+        "Remember this. fear, losses, or setbacks have caused the party's morale to collapse. will matter when we give our report. (morale_break.4)",
+        "Don't let fear, losses, or setbacks have caused the party's morale to collapse. split us apart. We still have a way forward. (morale_break.5)",
+        "I want answers about fear, losses, or setbacks have caused the party's morale to collapse., but we need to survive long enough to get them. (morale_break.6)",
+        "That leaves us with a choice. fear, losses, or setbacks have caused the party's morale to collapse. cannot be ignored. (morale_break.7)",
+        "Stay focused. We can deal with fear, losses, or setbacks have caused the party's morale to collapse. once the immediate danger has passed. (morale_break.8)",
+        "Someone needs to take responsibility for what fear, losses, or setbacks have caused the party's morale to collapse. means for this party. (morale_break.9)",
+        "I will not pretend fear, losses, or setbacks have caused the party's morale to collapse. was part of the plan. Adapt, now. (morale_break.10)",
+        "We should be honest with each other about fear, losses, or setbacks have caused the party's morale to collapse. before we take another step. (morale_break.11)",
+        "Whatever anyone thinks about fear, losses, or setbacks have caused the party's morale to collapse., we cannot afford to lose formation. (morale_break.12)",
+        "Make a note of fear, losses, or setbacks have caused the party's morale to collapse.. The guild needs the truth, not a polished story. (morale_break.13)",
+        "I have seen expeditions fall apart over less than fear, losses, or setbacks have caused the party's morale to collapse.. Talk to each other. (morale_break.14)",
+        "Then it is settled: fear, losses, or setbacks have caused the party's morale to collapse. changes our priorities. Move. (morale_break.15)"
+      ]
+    },
+    {
+      "event": "extraction_success",
+      "text": [
+        "Keep your head. the party has reached extraction with some or all of its intended survivors or cargo. changes nothing about what we need to do next. (extraction_success.1)",
+        "I knew this could happen. I did not expect the party has reached extraction with some or all of its intended survivors or cargo. to happen like this. (extraction_success.2)",
+        "Everyone heard what happened with the party has reached extraction with some or all of its intended survivors or cargo.. We need to decide what comes next. (extraction_success.3)",
+        "Remember this. the party has reached extraction with some or all of its intended survivors or cargo. will matter when we give our report. (extraction_success.4)",
+        "Don't let the party has reached extraction with some or all of its intended survivors or cargo. split us apart. We still have a way forward. (extraction_success.5)",
+        "I want answers about the party has reached extraction with some or all of its intended survivors or cargo., but we need to survive long enough to get them. (extraction_success.6)",
+        "That leaves us with a choice. the party has reached extraction with some or all of its intended survivors or cargo. cannot be ignored. (extraction_success.7)",
+        "Stay focused. We can deal with the party has reached extraction with some or all of its intended survivors or cargo. once the immediate danger has passed. (extraction_success.8)",
+        "Someone needs to take responsibility for what the party has reached extraction with some or all of its intended survivors or cargo. means for this party. (extraction_success.9)",
+        "I will not pretend the party has reached extraction with some or all of its intended survivors or cargo. was part of the plan. Adapt, now. (extraction_success.10)",
+        "We should be honest with each other about the party has reached extraction with some or all of its intended survivors or cargo. before we take another step. (extraction_success.11)",
+        "Whatever anyone thinks about the party has reached extraction with some or all of its intended survivors or cargo., we cannot afford to lose formation. (extraction_success.12)",
+        "Make a note of the party has reached extraction with some or all of its intended survivors or cargo.. The guild needs the truth, not a polished story. (extraction_success.13)",
+        "I have seen expeditions fall apart over less than the party has reached extraction with some or all of its intended survivors or cargo.. Talk to each other. (extraction_success.14)",
+        "Then it is settled: the party has reached extraction with some or all of its intended survivors or cargo. changes our priorities. Move. (extraction_success.15)"
       ]
     }
   ]
