@@ -26,7 +26,21 @@
   };
 
   // Gear definitions are keyed by stable IDs. Add permanent equipment records here.
-  const items = Object.create(null);
+  const items = {
+    "minor-recovery-potion":{id:"minor-recovery-potion",name:"Minor Recovery Potion",kind:"consumable",recipeId:"minor_potion",description:"A basic restorative item."},
+    "bandage":{id:"bandage",name:"Bandage",kind:"consumable",recipeId:"bandage",description:"Treats wounds and clears status effects according to the existing bandage rules."},
+    "stamina-potion":{id:"stamina-potion",name:"Stamina Potion",kind:"consumable",recipeId:"stamina_potion",description:"Restores 50% of maximum stamina."},
+    "mana-potion":{id:"mana-potion",name:"Mana Potion",kind:"consumable",recipeId:"mana_potion",description:"Restores 50% of maximum mana."},
+    "iron-blade":{id:"iron-blade",name:"Iron Blade",kind:"weapon",rank:"E",recipeId:"iron_blade"},
+    "leather-armor":{id:"leather-armor",name:"Leather Armor",kind:"armor",rank:"E",recipeId:"leather_armor",slot:"Cuirass",physicalRating:100,magicRating:50},
+    "basic-snare":{id:"basic-snare",name:"Basic Snare",kind:"trap",rank:"F",recipeId:"basic_trap"},
+    "gold-bundle":{id:"gold-bundle",name:"Gold Bundle",kind:"currency",recipeId:"gold_bundle",amount:100},
+    "material-herb":{id:"material-herb",name:"Herb",kind:"material"},
+    "material-essence":{id:"material-essence",name:"Essence",kind:"material"},
+    "material-iron":{id:"material-iron",name:"Iron",kind:"material"},
+    "material-hide":{id:"material-hide",name:"Hide",kind:"material"},
+    "material-wood":{id:"material-wood",name:"Wood",kind:"material"}
+  };
   const runtimeItems = Object.create(null);
   try {
     const saved = JSON.parse(localStorage.getItem("wotf.runtimeItems.v1") || "{}");
@@ -41,7 +55,7 @@
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Item definition must be an object.");
     if (!/^[a-z0-9][a-z0-9._-]{1,95}$/i.test(String(item.id || ""))) throw new Error("Item needs a stable id (2–96 letters, numbers, dots, underscores, or hyphens).");
     if (!String(item.name || "").trim()) throw new Error("Item needs a name.");
-    if (!["weapon","staff","armor","consumable","material","quest","misc"].includes(item.kind)) throw new Error("Item kind is not supported.");
+    if (!["weapon","staff","armor","consumable","material","quest","misc","trap","currency"].includes(item.kind)) throw new Error("Item kind is not supported.");
     if (item.rank != null && !RANKS.includes(String(item.rank).toUpperCase())) throw new Error("Item rank must be F–S.");
     if (["weapon","staff"].includes(item.kind) && (!(Number(item.rating) > 0) || !Number.isFinite(Number(item.rating)))) throw new Error("Weapons and staffs need a positive rating.");
     if (item.kind === "armor") {
@@ -85,6 +99,16 @@
   }
   window.GameItemCatalog = Object.freeze({
     schemaVersion:1,
+    catalogueVersion:"2026-12-22",
+    rankMaterials:Object.freeze({
+      F:["Bronze","Obsidian","Monster Bone","Chitin","Petrified Wood"],
+      E:["Carmot","Prometheum","Aredrite","Rubracium"],
+      D:["Iron","Cold Iron","Blood Iron","Meteoric Iron"],
+      C:["Blacksteel","Voidsteel","Haderoth","Celenegil","Sanguinite"],
+      B:["Enchanted Silver","Astral Silver","Electrum","Quicksilver","Moon Silver"],
+      A:["Orichalcum","Adamantine","Star Metal","Scarletite","Soulstone"],
+      S:["Mithril","Arcanum","Tartarite","Abyssal Mithril","Einherjarium","Dragon Scales"]
+    }),
     ranks:RANKS,
     rankMultipliers:RANK_MULTIPLIERS,
     weaponTypes:WEAPON_TYPES,
