@@ -1971,7 +1971,9 @@
         if(p.name!=="Super slow")return false;
         unit.turnBP=0;unit.movementLockedNextTurn=true;unit.movementLocked=true;
         unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
-        unit.position={x:next.x,y:next.y};unit.currentLightLevel=lightLevelAt(s,next,b.floorId);applyExtremeLightEffects(s,b,unit);return true;
+        unit.position={x:next.x,y:next.y};unit.currentLightLevel=lightLevelAt(s,next,b.floorId);applyExtremeLightEffects(s,b,unit);
+      for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={x:next.x,y:next.y};follower.floorId=unit.floorId;}
+      return true;
       }
       unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-cost)*100)/100);
       unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
@@ -2455,6 +2457,7 @@
       const sight=sightTiles(e),behaviors=e.behaviors||[];
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
       const style=behaviors.find(v=>["balanced","power","dexterity","magic"].includes(v));
+      if((Number.isFinite(e.lastDamageDealtTurn)&&b.turn-e.lastDamageDealtTurn<=1)||(Number.isFinite(e.lastDamagedTurn)&&b.turn-e.lastDamagedTurn<=1))return true;
       let reach=e.range||((e.role==="mage"||e.role==="ranged")?2:1);
       if(formation==="frontline"||formation==="head_on")reach=1;
       if(formation==="midline")reach=Math.max(2,reach);
@@ -2469,8 +2472,6 @@
         if(type==="mob")return allAllies().some(u=>u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId)&&canReach(u.position));
         return false;
       }
-      if(Number.isFinite(e.lastDamageDealtTurn)&&b.turn-e.lastDamageDealtTurn<=1)return true;
-      if(Number.isFinite(e.lastDamagedTurn)&&b.turn-e.lastDamagedTurn<=1)return true;
       if(objective==="exploration"){if(seesCore&&e.id===party.coreSaboteurId)return true;if(seesDemon)return true;return allAllies().some(u=>u.position&&canReach(u.position));}
       if(seesCore)return true;
       if(seesDemon)return true;
