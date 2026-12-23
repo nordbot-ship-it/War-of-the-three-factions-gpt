@@ -36,7 +36,15 @@ Raid leaders have a separate leadership profile. While the leader is alive, aggr
 
 Monster stacks retain independent engagement checks. A raid party uses one group engagement check: once any active, non-retreating member can engage, the active, non-retreating party members are treated as engaged together. This shared party state is separate from monster-stack engagement.
 
-The engine now exposes the normalized playstyle, party-doctrine, raid-order-compliance, and group-engagement helpers. The full class catalogue and deeper use of individual preferences in tactical movement/target/action selection remain follow-on integration work. World-map raid simulation is still not connected to the dungeon combat prototype.
+The 185-class catalogue is loaded before raid combat and attached to invading characters by class name. Its 0–100 preferences now influence preferred formation, raid leader formation orders, Trust/Bond-based obedience, tactical target scoring, flanking/backstab approach selection, trap avoidance, objective path scoring, and individual/party flee calculations. Skill preferences remain empty until the skill catalogue is designed.
+
+The raid objective selected before deployment remains the party's mission (Dungeon Clear, Grinding/EXP Farm, Vengeance, Looting, Exploration, Questing, Dungeon Snipe, or Rescue Captive). The living leader adjusts the objective's effective trap risk, combat drive, side-loot interest, mission commitment, and retreat pressure without silently replacing that goal. Leader succession recalculates the doctrine for the new leader.
+
+Raid-party engagement is group-wide; monster stacks continue to have independent engagement checks. Party formation orders are issued by the leader and each member independently follows or ignores them according to directional Trust, Bond, and the strength of their own preferred formation. A member who ignores an order retains their preferred formation, even when that choice disadvantages the rest of the party.
+
+Flee calculations combine health, visible threat, resources, wounds/statuses, recent deaths, relationships, individual class survival preferences, leader temperament, and the assigned objective. Objective danger events now use the same party flee calculation plus event-specific pressure rather than unconditional retreat. Critical emergency and extraction rules remain authoritative.
+
+Stealth and ambush preferences are carried into each member's raid tactical profile; ambush preference selects a backstab approach where the formation permits it. Prisoner-rescue priority is applied to Rescue Captive routing. Prisoner-protection/no-capture and reinforcement preferences are stored in the party/member doctrine, but the current raid prototype has no invading-party capture action or external reinforcement arrival system to execute those two preferences yet. Skill/action-specific selection remains a later integration pass. World-map raid simulation is still not connected to the dungeon combat prototype.
 
 ## Trust and Bond
 
