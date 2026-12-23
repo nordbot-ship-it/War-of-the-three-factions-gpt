@@ -1840,6 +1840,31 @@
     if(updateBattleClearState(b))return {turn:b.turn,bp:b.bp,active:true,cleared:true};
     const livingAllies=()=>s.units.filter(u=>u.status==="active"&&u.count>0&&u.hp>0&&u.floorId===b.floorId);
     const livingEnemies=()=>b.enemies.filter(e=>e.status==="active"&&e.hp>0);
+    const disloyaltyAction=(actor,party,side)=>{
+      if(!actor||actor.status!=="active"||actor.hp<=0)return null;
+      const targets=party.filter(t=>t.id!==actor.id&&t.status==="active"&&t.hp>0);
+      const abandoned=party.filter(t=>t.id!==actor.id&&["active","downed"].includes(t.status));
+      if(!targets.length&&!abandoned.length)return null;
+      const betrayal=targets.length?disloyaltyChance(s,actor.id,targets[0].id,"betrayal"):0;
+      if(targets.length&&Math.random()<.035*betrayal){
+        const target=targets.slice().sort((a,c)=>(a.hp/Math.max(1,a.maxHp))-(c.hp/Math.max(1,c.maxHp)))[0];
+        const damage=Math.max(1,Math.round((Number(actor.damage)||1)*Math.max(1,Number(actor.count)||1)));
+        target.hp=Math.max(0,Number(target.hp)||0);target.hp=Math.max(0,target.hp-damage);
+        if(target.hp<=0){target.status="downed";target.downedHp=1;target.downedAtTurn=b.turn;}
+        recordBetrayal(s,actor.id,target.id,"murderous");
+        b.log.unshift(actor.name+" BETRAYED "+target.name+" and attacked an ally for "+damage+" damage.");
+        return "betrayal";
+      }
+      const abandonmentTarget=abandoned.find(t=>t.status==="downed")||abandoned[0];
+      const abandonment=abandonmentTarget?disloyaltyChance(s,actor.id,abandonmentTarget.id,"abandonment"):0;
+      if(abandoned.length&&Math.random()<.025*abandonment){
+        recordAbandonment(s,actor.id,abandoned.map(t=>t.id));
+        actor.retreating=true;actor.disloyaltyRetreat=true;
+        b.log.unshift(actor.name+" abandoned the party and fled, leaving allies behind.");
+        return "abandonment";
+      }
+      return null;
+    };
     const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));
     const resourceRatio=(unit,key)=>{const cap=key==="mana"?effectiveMaxMana(unit):effectiveMaxStamina(unit);return clamp(Number(unit[key]??cap)/Math.max(1,cap),0,1);};
     const resourcePersonality=unit=>unit.resourcePersonality||(["explosive","reservist"].includes(unit.personality)?unit.personality:"balanced");
@@ -1970,6 +1995,7 @@
       if(ally.status!=="active"||!livingEnemies().length)continue;
       ally.turnAP=ally.actionPoints||actionPointsForSize(ally.size||UNIT_CATALOG[ally.unitKey]?.size||1);
       if(hasStatus(ally,"stunned")){ally.turnAP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
+      if(disloyaltyAction(ally,livingAllies(),"allied")==="abandonment"){ally.turnAP=0;continue;}
       if(ally.retreating){
         const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room")||{x:b.playerPosition.x,y:b.playerPosition.y};
         if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnAP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
@@ -2599,6 +2625,7 @@
           // Ordinary members without a sighting return to formation; objective teams keep navigating toward their strategic target.
           break;
         }
+        if(disloyaltyAction(enemy,b.enemies.filter(e=>e.status==="active"&&e.hp>0),"invading")==="abandonment")break;
         if(enemy.retreating)break;
         if(objective==="questing"&&party.questCompleted&&party.quest?.action!=="destroy"){enemy.turnAP=0;break;}
         if(["healer","buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v))){
