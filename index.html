@@ -937,7 +937,7 @@ function startGame(){
   }
  },40);
 }
-function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' * Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver;const counts=state.world?.counts;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Ownership test · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString();}
+function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver;const counts=state.world?.counts;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Ownership test · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString();}
 function drawTerrain(ctx){
  if(!worldImage.complete||!worldImage.naturalWidth)throw new Error('The uploaded world atlas could not be loaded.');
  ctx.drawImage(worldImage,0,0,MAP_W,MAP_H);
