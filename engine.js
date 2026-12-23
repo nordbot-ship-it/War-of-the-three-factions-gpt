@@ -908,7 +908,7 @@
     modifiers.resource=-15*(1-clamp(resource/resourceMax,0,1));
     if(resourceKey==="mana"&&resource/resourceMax<.25)modifiers.lowMana=-25*(.25-resource/resourceMax)/.2;
     const experience=Number(attacker?.experience??attacker?.xp??attacker?.level??1)||1;
-    modifiers.experience=Math.min(10,Math.max(0,(experience-1)*.5));
+    modifiers.experience=Math.min(10,Math.max(0,(experience-1)*.5));modifiers.teamwork=clamp(((Number(attacker?.teamworkTrust)||50)-50)*.1,-5,5);
     const statName=category==="magic"||category==="debuff"||category==="control"?"magic":"power";
     const stat=combatStatValue(attacker,statName,10);
     modifiers.statInvestment=clamp(stat.points*1.5*stat.multiplier,0,30);
@@ -949,7 +949,7 @@
     const attackKind=category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee";
     const attackerStats=combatAttributes(attacker);
     const tracking=attackKind==="magic"?attackerStats.trackingMagic:attackKind==="ranged"?attackerStats.trackingPhysical:profile.tracking;
-    const extremeLight=Number(target?.currentLightLevel)===0||Number(target?.currentLightLevel)===7;const dodgeChance=extremeLight?1:clamp(12+((targetStats.speed+targetStats.evasion-profile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0),0,85);
+    const extremeLight=Number(target?.currentLightLevel)===0||Number(target?.currentLightLevel)===7;const dodgeChance=extremeLight?1:clamp(12+((targetStats.speed+targetStats.evasion-profile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target?.teamworkBond)||0)*.05),0,85);
     if(Math.random()*100<dodgeChance){
       const maxStamina=Number(target?.maxStamina)||100;
       if(target&&typeof target==="object"){
@@ -2140,6 +2140,7 @@
       }
     }
     const enemyOrder=[...livingEnemies()];
+    const relationshipGroups=[enemyOrder,livingAllies()];for(const group of relationshipGroups)for(const member of group){const companions=group.filter(other=>other.id!==member.id);member.teamworkTrust=companions.length?companions.reduce((n,other)=>n+getRelationship(s,member.id,other.id).trust,0)/companions.length:50;member.teamworkBond=companions.length?companions.reduce((n,other)=>n+getRelationship(s,member.id,other.id).bond,0)/companions.length:0;}
     player.position={...b.playerPosition};
     const detectionObservers=[player,...livingAllies()];
     for(const unit of [player,...livingAllies(),...enemyOrder])applyExtremeLightEffects(s,b,unit);
