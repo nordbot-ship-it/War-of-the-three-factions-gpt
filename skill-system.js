@@ -20,11 +20,11 @@
     ["Battle Hymn","A support spell that strengthens an ally.", "support",0,32,0,3]
   ];
   const PASSIVE_FORMS = [
-    ["Vigor","Improves endurance and stamina recovery."],["Iron Resolve","Improves resistance to disruption."],
-    ["Keen Instinct","Improves awareness and combat precision."],["Focused Mind","Improves magical control."],
-    ["Elemental Attunement","Strengthens affinity-aligned techniques."],["Combat Rhythm","Improves sustained combat effectiveness."],
-    ["Guardian's Poise","Improves defensive stability."],["Efficient Casting","Reduces magical resource strain."],
-    ["Battle Readiness","Improves effectiveness when entering combat."],["Unyielding Spirit","Improves recovery under pressure."]
+    ["Vigor","Reduces stamina costs by 5%."],["Iron Resolve","Reduces incoming damage by 4%."],
+    ["Keen Instinct","Adds 2 percentage points to skill accuracy."],["Focused Mind","Increases spell damage by 5%."],
+    ["Elemental Attunement","Increases affinity-aligned damage by 8%."],["Combat Rhythm","Increases skill damage by 3%."],
+    ["Guardian's Poise","Reduces incoming damage by a further 3%."],["Efficient Casting","Reduces mana costs by 5%."],
+    ["Battle Readiness","Increases skill damage by 4%."],["Unyielding Spirit","Increases healing received and performed by 5%."]
   ];
   const ULTIMATE_FORMS = {
     "Tank":["Aegis of Eternity","World's Bastion","Unbreakable Citadel","Titan's Oath","Last Fortress","Sovereign Guard","Immovable Mountain","Absolute Bulwark","Sanctuary of Steel","Guardian Ascendant","Iron Dominion","Eternal Vigil","Fortress Heart","Indomitable Wall","Bastion of Kings","Sentinel's Judgment","Unshaken Realm","Colossus Stance","Divine Rampart","Final Shelter"],
@@ -67,7 +67,12 @@
       range:form[2]==="physical"?1:form[2]==="spell"?4:3,statusEffects:i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[],
       tags:[category.toLowerCase().replace(/ /g,"_"),form[2],form[0].toLowerCase().replace(/ /g,"_")]
     }));
-    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
+    const passiveMods=[
+      {staminaCostMultiplier:.95},{damageReduction:.04},{accuracy:2},{magicDamageMultiplier:1.05},
+      {affinityDamageMultiplier:1.08},{damageMultiplier:1.03},{damageReduction:.03},{manaCostMultiplier:.95},
+      {damageMultiplier:1.04},{healingMultiplier:1.05}
+    ];
+    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
     return {classId:id,className:name,category,rank,active,passive};
   }
   function build(catalogue) {
@@ -84,8 +89,9 @@
   function ensureCharacter(unit,initialClass) {
     unit.classProgression=unit.classProgression&&typeof unit.classProgression==="object"?unit.classProgression:{};
     const p=unit.classProgression;
-    if(!p.currentClassId&&initialClass){p.currentClassId=classId(initialClass);p.currentClassLevel=1;p.previousClasses=[];p.unlockedSkills=[];p.unlockedPassives=[];p.unlockedUltimates=[];p.unlockedMilestones=[];}
+    if(!p.currentClassId&&initialClass){p.currentClassId=classId(initialClass);p.currentClassLevel=1;p.previousClasses=[];p.classUnlocks=[{classId:p.currentClassId,level:1}];p.unlockedSkills=[];p.unlockedPassives=[];p.unlockedUltimates=[];p.unlockedMilestones=[];}
     p.previousClasses=Array.isArray(p.previousClasses)?p.previousClasses:[];
+    p.classUnlocks=Array.isArray(p.classUnlocks)?p.classUnlocks:[];
     p.unlockedSkills=Array.isArray(p.unlockedSkills)?p.unlockedSkills:[];
     p.unlockedPassives=Array.isArray(p.unlockedPassives)?p.unlockedPassives:[];
     p.unlockedUltimates=Array.isArray(p.unlockedUltimates)?p.unlockedUltimates:[];
@@ -119,6 +125,7 @@
     const oldIndex=RANKS.indexOf(old.rank),newIndex=RANKS.indexOf(next.rank);
     if(newIndex<=oldIndex||newIndex>oldIndex+3)throw new Error("Specialization must advance one to three class ranks.");
     p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50});
+    p.classUnlocks.push({classId:next.classId,level:1,specializedAt:50});
     p.currentClassId=next.classId;p.currentClassLevel=1;p.characterLevel=Math.max(50,Number(totalLevel)||50);
     const skill=grant(unit,"passive",next,50,hashSeed(unit.id+":specialize:"+next.classId));
     if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":specialization:passive";
