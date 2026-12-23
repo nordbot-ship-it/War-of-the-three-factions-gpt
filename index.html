@@ -750,7 +750,6 @@ function drawMap(which){
   }
  }
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
- if(which==='game'&&mode==='default'&&state?.world?.countries){if(!countryBorderPath)buildCountryBorderPath();ctx.save();ctx.strokeStyle='#050505';ctx.lineWidth=3.2/view.scale;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(countryBorderPath);ctx.restore()}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
  if(mark&&which==='setup'&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
  // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
@@ -760,6 +759,11 @@ function drawMap(which){
    for(const tile of tiles){const feature=state.world.tileSets[tile.id];if(feature&&!(showArt&&tileArt[feature]!==undefined)){const isRoad=feature==='road';ctx.fillStyle=isRoad?'#299cff':'#ffd52a';ctx.strokeStyle=isRoad?'rgba(0,35,90,.95)':'rgba(45,35,0,.9)';ctx.beginPath();ctx.arc(tile.cx,tile.cy,2.2/view.scale,0,Math.PI*2);ctx.fill();ctx.lineWidth=.65/view.scale;ctx.stroke()}}
    ctx.restore();
   }
+ // Country boundaries are drawn last so terrain features and settlement markers cannot cover them.
+ if(which==='game'&&mode==='default'&&state?.world?.countries?.territoryCountry){
+  if(!countryBorderPath)buildCountryBorderPath();
+  ctx.save();ctx.strokeStyle='#050505';ctx.lineWidth=4.6/view.scale;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(countryBorderPath);ctx.restore();
+ }
  const selected=selectedTileId?tileById.get(selectedTileId):null;
  if(selected&&which==='game'){
   const mine=ownerFor(selected)==='you';
