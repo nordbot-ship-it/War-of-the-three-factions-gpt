@@ -14,7 +14,7 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => {
       const b = document.querySelector("#chooseChaos");
       return b && !b.disabled;
-    }, { timeout: 120000 });
+    }, null, { timeout: 120000 });
     await page.locator("#newGame").click();
     await page.locator("#chooseChaos").click();
     await page.locator("#worldMap").waitFor({ state: "visible" });
@@ -55,7 +55,7 @@ const assert = require("node:assert/strict");
     await page.locator('[data-main-view="dungeon"]').click();
     await dungeon.locator("#tabs").waitFor({ state: "visible", timeout: 15000 });
     assert.deepEqual(failures, [], "browser reported JavaScript errors");
-    process.stdout.write("PASS: game starts, dungeon opens, dungeon renders, and End Turn advances (" + before + " -> " + after + ").\\n");
+    process.stdout.write("PASS: game starts, dungeon opens, dungeon renders, and End Turn advances (" + before + " -> " + after + ").\n");
   } finally {
     await browser.close();
   }
