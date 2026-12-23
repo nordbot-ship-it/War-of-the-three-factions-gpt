@@ -178,7 +178,7 @@ test("Human Bonds requires a Soul Bound relationship",()=>{
  const target={id:"human-target",name:"Trusted Human",race:"Human",rank:"F",status:"active"};s.units.push(target);
  assert.throws(()=>E.startVassalRecruitment(s,target.id),/Soul Bound/);
  E.adjustRelationship(s,target.id,"player",{bond:80});
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"bonds");
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"bonds");assert.equal(E.getRelationship(s,r.vassal.id,"player").bond,80);
 });
 
 test("Fairy Trust requires reciprocal devotion and spends the current maximum AP pool",()=>{
@@ -186,7 +186,7 @@ test("Fairy Trust requires reciprocal devotion and spends the current maximum AP
  const target={id:"fairy-target",name:"Fairy",race:"Fairy",rank:"F",status:"active"};s.units.push(target);
  E.adjustRelationship(s,target.id,"player",{trust:85});E.adjustRelationship(s,"player",target.id,{trust:85});
  s.player.apMax=300;s.player.ap=300;
- const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"trust");assert.equal(s.player.ap,0);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"trust");assert.equal(E.getRelationship(s,r.vassal.id,"player").trust,85);assert.equal(E.getRelationship(s,"player",r.vassal.id).trust,85);assert.equal(s.player.ap,0);
 });
 
 test("Demonic Hell's Pact drains all mana and max AP and records an equipped sacrifice",()=>{
