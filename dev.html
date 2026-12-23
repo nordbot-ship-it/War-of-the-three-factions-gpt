@@ -213,30 +213,53 @@ return '<div class="split-controls"><span class="label">Detach</span><select id=
 
 
 function setupFemaleConditionCanvas(canvas){
- const health=JSON.parse(canvas.dataset.health||"{}"),img=new Image();
+ const img=new Image();
  const fallback=()=>{const wrap=canvas.nextElementSibling;if(!wrap)return;canvas.style.display="none";wrap.hidden=false;wrap.querySelectorAll("[data-body-part]").forEach(p=>p.onclick=()=>{inspectBodyPartKey=p.dataset.bodyPart;render();});};
  img.onerror=fallback;
- img.onload=()=>{try{
-  const W=320,H=924,off=document.createElement("canvas");off.width=W;off.height=H;
-  const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(img,540,80,320,924,0,0,W,H);
-  const original=oc.getImageData(0,0,W,H),src=original.data,total=W*H;
-  const seeds={head:[[160,70],[160,120]],neck:[[160,190]],torso:[[160,345]],leftArm:[[88,245],[52,355]],rightArm:[[232,245],[268,355]],leftHand:[[30,475]],rightHand:[[290,475]],leftLeg:[[120,650]],rightLeg:[[200,650]],leftFoot:[[120,880]],rightFoot:[[200,880]]};
-  const masks={};
-  function lum(i){return .2126*src[i*4]+.7152*src[i*4+1]+.0722*src[i*4+2];}
-  function flood(mask,sx,sy,threshold){
-   threshold=threshold===undefined?38:threshold;
-   let seed=sy*W+sx;if(seed<0||seed>=total||mask[seed])return;
-   if(lum(seed)<threshold){let found=-1;for(let r=1;r<=9&&found<0;r++)for(let dy=-r;dy<=r&&found<0;dy++)for(let dx=-r;dx<=r;dx++){if(Math.abs(dx)!==r&&Math.abs(dy)!==r)continue;const x=sx+dx,y=sy+dy;if(x<0||x>=W||y<0||y>=H)continue;const q=y*W+x;if(!mask[q]&&lum(q)>=threshold){found=q;break;}}if(found<0)return;seed=found;}
-   const queue=new Int32Array(total);let head=0,tail=0;queue[tail++]=seed;mask[seed]=1;
-   while(head<tail){const p=queue[head++],x=p%W,y=(p/W)|0,ns=[x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1];for(const q of ns)if(q>=0&&!mask[q]&&lum(q)>=38){mask[q]=1;queue[tail++]=q;}}
-  }
-  for(const [key,points] of Object.entries(seeds)){const mask=new Uint8Array(total);for(const [x,y] of points)flood(mask,x,y,key==="leftFoot"?5:38);masks[key]=mask;}
-  const stops=[[0,[0,0,0]],[.3,[230,35,35]],[.6,[255,135,0]],[.8,[255,230,0]],[1,[255,255,255]]];
-  function color(r){r=Math.max(0,Math.min(1,r));let a=stops[0],b=stops[stops.length-1];for(let i=0;i<stops.length-1;i++)if(r>=stops[i][0]&&r<=stops[i+1][0]){a=stops[i];b=stops[i+1];break;}const t=(r-a[0])/Math.max(.0001,b[0]-a[0]);return a[1].map((v,i)=>Math.round(v+(b[1][i]-v)*t));}
-  for(const [key,mask] of Object.entries(masks)){const h=health[key]||{ratio:1},c=color(h.obliterated?0:h.ratio);for(let p=0;p<total;p++)if(mask[p]){const i=p*4;src[i]=c[0];src[i+1]=c[1];src[i+2]=c[2];}}
-  const selected=masks[canvas.dataset.selected||""];if(selected)for(let p=0;p<total;p++)if(selected[p]){const x=p%W,y=(p/W)|0;if((x>0&&!selected[p-1])||(x<W-1&&!selected[p+1])||(y>0&&!selected[p-W])||(y<H-1&&!selected[p+W])){const i=p*4;src[i]=Math.round(src[i]*.55+220*.45);src[i+1]=Math.round(src[i+1]*.55+155*.45);src[i+2]=Math.round(src[i+2]*.55+255*.45);}}
-  oc.putImageData(original,0,0);canvas.getContext("2d").drawImage(off,0,0);canvas.__femaleMasks=masks;
- }catch(err){fallback();}};
+ img.onload=()=>{
+  try{
+   const W=320,H=924,off=document.createElement("canvas");off.width=W;off.height=H;
+   const oc=off.getContext("2d",{willReadFrequently:true});
+   // Use the exact central character crop from the uploaded reference artwork.
+   oc.drawImage(img,540,80,320,924,0,0,W,H);
+   const pixels=oc.getImageData(0,0,W,H),src=pixels.data,total=W*H;
+   const seeds={head:[[160,70],[160,120]],neck:[[160,190]],torso:[[160,345]],leftArm:[[88,245],[52,355]],rightArm:[[232,245],[268,355]],leftHand:[[30,475]],rightHand:[[290,475]],leftLeg:[[120,650]],rightLeg:[[200,650]],leftFoot:[[120,880]],rightFoot:[[200,880]]};
+   const masks={};
+   function lum(i){return .2126*src[i*4]+.7152*src[i*4+1]+.0722*src[i*4+2];}
+   function flood(mask,sx,sy,threshold){
+    threshold=threshold===undefined?38:threshold;
+    let seed=sy*W+sx;
+    if(seed<0||seed>=total||mask[seed])return;
+    if(lum(seed)<threshold){
+     let found=-1;
+     for(let r=1;r<=9&&found<0;r++)for(let dy=-r;dy<=r&&found<0;dy++)for(let dx=-r;dx<=r;dx++){
+      if(Math.abs(dx)!==r&&Math.abs(dy)!==r)continue;
+      const x=sx+dx,y=sy+dy;if(x<0||x>=W||y<0||y>=H)continue;
+      const q=y*W+x;if(!mask[q]&&lum(q)>=threshold){found=q;break;}
+     }
+     if(found<0)return;seed=found;
+    }
+    const queue=new Int32Array(total);let head=0,tail=0;queue[tail++]=seed;mask[seed]=1;
+    while(head<tail){
+     const p=queue[head++],x=p%W,y=(p/W)|0;
+     const ns=[x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1];
+     for(const q of ns)if(q>=0&&!mask[q]&&lum(q)>=38){mask[q]=1;queue[tail++]=q;}
+    }
+   }
+   for(const [key,points] of Object.entries(seeds)){
+    const mask=new Uint8Array(total);
+    for(const [x,y] of points)flood(mask,x,y,key==="leftFoot"?5:38);
+    masks[key]=mask;
+   }
+   // Every selectable body region is rendered pure white, regardless of its health.
+   for(const mask of Object.values(masks))for(let p=0;p<total;p++)if(mask[p]){
+    const i=p*4;src[i]=255;src[i+1]=255;src[i+2]=255;src[i+3]=255;
+   }
+   oc.putImageData(pixels,0,0);
+   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,W,H);ctx.drawImage(off,0,0);
+   canvas.__femaleMasks=masks;
+  }catch(err){fallback();}
+ };
  img.src=new URL("./Dark%20Fantasy%20Female%20Condition%20Panel.png",document.baseURI).href;
 }
 function inspectBodyPanel(unit){
