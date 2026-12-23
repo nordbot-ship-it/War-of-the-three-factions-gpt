@@ -31,7 +31,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding:12p
 h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-size:21px;margin:0 0 12px}p{color:#c9d0d2}.stack{display:grid;gap:12px}.menu{max-width:430px;margin:9vh auto 0}.menu button{width:100%;font-size:17px}.panel{background:var(--panel);border:1px solid #333;border-radius:14px;padding:16px;margin:14px 0}.muted{color:var(--muted)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.back{background:transparent}.factions{display:grid;grid-template-columns:1fr;gap:10px}.faction{min-height:76px;text-align:left}.faction strong{display:block;font-size:18px}.faction span{font-size:13px;color:#aaa}.faction.chaos{border-color:#88734c;background:#29251d}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#222b30;border-radius:8px;padding:10px}.stat b{display:block;font-size:19px}.notice{border-left:3px solid #b99a60;padding:9px 12px;background:#242a2c;color:#d0d3d1;font-size:14px}
 .mapwrap{position:relative;width:100%;height:auto;aspect-ratio:1672 / 941;min-height:0;background:#071b2b;border:1px solid #647078;border-radius:10px;overflow:hidden;touch-action:none}
 #worldMap{display:block;width:100%;height:100%;cursor:grab}#worldMap.dragging{cursor:grabbing}.maphud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}.maphud span{background:#101820d9;border:1px solid #71818a;border-radius:6px;padding:5px 8px;font-size:11px;color:#e7e6dc}.mapcontrols{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:3}.mapcontrols button{width:42px;height:42px;padding:0;font-size:22px;font-weight:700;background:#101820eF;border:1px solid #a5b1b4;color:#fff;box-shadow:0 2px 8px #0008}.mapcontrols button.reset{width:auto;padding:0 12px;font-size:12px}.sectionnav{display:flex;gap:8px;margin:0 0 14px}.sectionnav button{flex:1;background:#202b31;border:1px solid #62727a;color:#d8e0df;border-radius:9px;padding:10px 12px;font-weight:700}.sectionnav button.active{background:#52656b;border-color:#e0c77b;color:#fff}.sectionnav .menu-icon{flex:0 0 42px;width:42px;padding:8px 0;font-size:19px;line-height:1}#dungeonFrame{display:block;width:100%;height:calc(100vh - 84px);min-height:700px;border:0;background:#111;border-radius:10px}.mapmodes{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.mapmodes button{flex:1 1 125px;padding:9px 11px;background:#202b31;border:1px solid #62727a;color:#d8e0df;font-size:12px}.mapmodes button.active{background:#52656b;border-color:#e0c77b;color:#fff;box-shadow:inset 0 0 0 1px #e0c77b}.maplegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#ccc;margin:10px 0}.swatch{display:inline-block;width:10px;height:10px;border:1px solid #ddd;margin-right:4px}.swatch.you{background:#bd3939}.swatch.chaos{background:#241b27}.swatch.order{background:#e7e5d8}.swatch.neutral{background:#78878a}.mapnote{font-size:12px;color:#aeb9bb}.start-actions{display:grid;gap:10px;margin-top:12px}.start-actions button{width:100%}
-@media(min-width:600px){.factions{grid-template-columns:repeat(3,1fr)}.faction{min-height:125px}}
+@media(min-width:600px){.factions{grid-template-columns:repeat(3,1fr)}.faction{min-height:125px}}.hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -353,7 +353,8 @@ const regions=[
 {name:'The Verdant Isles',kind:'tropical'}
 ];
 function sendDungeonInit(){
- if(!state?.started||!dungeonFrameReady)return;
+ if(!state?.started)return;
+ if(!dungeonFrameReady){requestDungeonReady();return;}
  const start=tileById.get(state.startTerritoryId);
  $('dungeonFrame').contentWindow.postMessage({
   type:'dungeon-init',engineState:state.dungeonState||null,
@@ -376,15 +377,15 @@ window.addEventListener('message',event=>{
  const data=event.data;
  if(data.type==='dungeon-ready'){
   dungeonFrameReady=true;
-  if(!dungeonInitializedForFrame){dungeonInitializedForFrame=true;sendDungeonInit();}
-  if(pendingDungeonTurn){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
+  if(state?.started&&!dungeonInitializedForFrame){dungeonInitializedForFrame=true;sendDungeonInit();}
+  if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
  }else if(data.type==='dungeon-state'&&state?.started){
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
   state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
   renderGame();drawMap('game');
  }
 });
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon';$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')requestAnimationFrame(()=>drawMap('game'));if(id==='dungeon')sendDungeonInit();if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon';$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')requestAnimationFrame(()=>drawMap('game'));if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(b.dataset.mainView==='world'?'game':'dungeon'));
 document.querySelectorAll('[data-map-mode]').forEach(b=>b.onclick=()=>setGameMapMode(b.dataset.mapMode));
 function setGameMapMode(mode){
@@ -395,7 +396,7 @@ function setGameMapMode(mode){
  drawMap('game');
 }
 $('newGame').onclick=()=>show('faction');$('loadMenu').onclick=()=>{renderSaves();show('saves')};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('startHere').onclick=()=>startGame();$('saveGame').onclick=saveGame;$('saveFromMenu').onclick=saveGame;
-function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonFrameReady)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else pendingDungeonTurn=true}
+function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonFrameReady)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
  if(x>.79&&y<.25)return regions[4];
