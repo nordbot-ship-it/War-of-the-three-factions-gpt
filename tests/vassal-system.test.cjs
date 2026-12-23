@@ -252,7 +252,7 @@ test("Dwarf Drinking Bout accepts a captured enemy",()=>{
 test("Elf Covenant reduces AP cap by vassal rank and restores it on release",()=>{
  const s=E.createInitialState({id:"elf-ap-cap",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Elf");s.player.apBaseMax=300;s.player.apMax=300;s.player.ap=300;
  const skills=Array.from({length:10},(_,i)=>"skill-"+i),target={id:"elf-target",name:"Elf",race:"Elf",rank:"C",status:"active",skills};s.units.push(target);
- const result=E.startVassalRecruitment(s,target.id);assert.equal(s.player.apMax,260);assert.equal(result.vassal.elfApPenalty,40);assert.equal(result.vassal.sealedSkills.length,3);assert.equal(result.vassal.skills.length,7);
+ const result=E.startVassalRecruitment(s,target.id);assert.equal(s.player.apMax,260);assert.equal(result.vassal.elfApPenalty,40);assert.equal(result.vassal.sealedSkills.length,3);assert.equal(result.vassal.sealedSkillSlots.length,3);assert.equal(result.vassal.skills.length,7);
  E.releaseVassal(s,result.vassal.id);assert.equal(s.player.apMax,300);
 });
 
