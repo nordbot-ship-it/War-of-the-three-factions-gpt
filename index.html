@@ -508,7 +508,7 @@ window.addEventListener('message',event=>{
   renderGame();drawMap('game');
  }
 });
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')requestAnimationFrame(()=>drawMap('game'));if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(b.dataset.mainView==='world'?'game':'dungeon'));
 document.querySelectorAll('[data-map-mode]').forEach(b=>b.onclick=()=>setGameMapMode(b.dataset.mapMode));
 function setGameMapMode(mode){
@@ -686,9 +686,9 @@ function startGame(){
    countryBorderPath=null;
    renderGame();
    show('game');
-   drawMap('game');
    sendDungeonInit();
-   setTimeout(()=>{try{buildCountryBorderPath();if($('game').classList.contains('active'))drawMap('game')}catch(error){console.error('Country border rendering failed:',error)}},30);
+   // Let the first map render complete before doing the expensive country-border pass.
+   setTimeout(()=>{try{buildCountryBorderPath();if($('game').classList.contains('active'))drawMap('game')}catch(error){console.error('Country border rendering failed:',error)}},1200);
   }catch(error){
    state.started=false;state.world=null;
    console.error('World generation failed:',error);
