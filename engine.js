@@ -641,16 +641,31 @@
   }
   function applyRaidLeaderOrders(s,party,members,leader,doctrine) {
     if(!leader||!doctrine?.activeLeader)return {issued:false,formation:null,followed:[],ignored:[]};
-    const signature=[leader.id,doctrine.formation,doctrine.objective,doctrine.stealthPreference,doctrine.ambushPreference,doctrine.enemyFormationDisruption].join("|");
+    const signature=[leader.id,doctrine.formation,doctrine.objective,doctrine.stealthPreference,doctrine.ambushPreference,doctrine.enemyFormationDisruption,doctrine.aggressiveness,doctrine.caution,doctrine.formationAdaptation].join("|");
     if(party.formationOrderSignature===signature)return party.formationOrderResult||{issued:false,formation:doctrine.formation,followed:[],ignored:[]};
-    const followed=[],ignored=[];
+    const followed=[],ignored=[],assignments={};
     for(const member of members||[]){
       if(!member||member.status!=="active")continue;
-      const profile=unitPlaystyle(member),preferred=Object.entries(profile.formation).sort((a,b)=>b[1]-a[1])[0]?.[0]||formationKind(member);
-      if(member.id===leader.id){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;followed.push(member.id);}
+      const profile=unitPlaystyle(member);
+      const personalScores={...profile.formation};
+      const adaptation=doctrine.formationAdaptation/100;
+      const bias={
+        frontline:(doctrine.aggressiveness-50)*.34+(doctrine.enemyFormationDisruption-50)*.08,
+        midline:(doctrine.tacticalIntelligence-50)*.24+(doctrine.formationAdaptation-50)*.08,
+        backline:(doctrine.caution-50)*.28+(50-doctrine.aggressiveness)*.08,
+        flanker:(doctrine.ambushPreference-50)*.30+(doctrine.enemyFormationDisruption-50)*.12,
+        backstab:(doctrine.stealthPreference-50)*.25+(doctrine.ambushPreference-50)*.28
+      };
+      if(doctrine.objective==="rescue_captive"){bias.frontline+=12;bias.midline+=8;bias.backstab-=10;}
+      if(doctrine.objective==="looting"||doctrine.objective==="exploration"){bias.backline+=8;bias.flanker-=5;}
+      if(doctrine.objective==="grinding"||doctrine.objective==="vengeance"){bias.frontline+=8;bias.flanker+=4;}
+      const commanded=Object.entries(personalScores).map(([key,value])=>[key,value+bias[key]*adaptation+(bias[key]*(1-adaptation)*.35)]).sort((a,b)=>b[1]-a[1])[0]?.[0]||"midline";
+      const preferred=Object.entries(personalScores).sort((a,b)=>b[1]-a[1])[0]?.[0]||"midline";
+      assignments[member.id]=commanded;
+      if(member.id===leader.id){member.formation=commanded;member.commandedFormation=commanded;followed.push(member.id);}
       else{
-        const followChance=raidOrderFollowChance(s,member,leader,{behavior:doctrine.formation});
-        if(Math.random()<followChance){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;member.raidOrderFollowChance=followChance;followed.push(member.id);}
+        const followChance=raidOrderFollowChance(s,member,leader,{behavior:commanded});
+        if(Math.random()<followChance){member.formation=commanded;member.commandedFormation=commanded;member.raidOrderFollowChance=followChance;followed.push(member.id);}
         else{member.formation=preferred;member.commandedFormation=null;member.raidOrderFollowChance=followChance;ignored.push(member.id);}
       }
       member.raidTactics={
@@ -664,7 +679,8 @@
       };
     }
     party.formationOrderSignature=signature;
-    party.formationOrderResult={issued:true,formation:doctrine.formation,followed,ignored};
+    party.formationOrderResult={issued:true,formation:doctrine.formation,assignments,followed,ignored};
+    party.formationAssignments=assignments;
     party.commandedFormation=doctrine.formation;
     return party.formationOrderResult;
   }
@@ -676,13 +692,17 @@
       const fp=unitPlaystyle(member,catalog).formation;
       for(const key of Object.keys(formationScores))formationScores[key]+=fp[key];
     }
-    const leaderBias={frontline:p.aggressiveness,backline:p.caution,flanker:p.ambush_preference,backstab:p.stealth_preference,midline:p.tactical_intelligence};
-    for(const key of Object.keys(formationScores))formationScores[key]=(roster.length?formationScores[key]/roster.length:50)*.7+leaderBias[key]*.3;
-    if(objective==="rescue_captive"||objective==="vengeance")formationScores.frontline+=10;
-    if(objective==="looting"||objective==="exploration")formationScores.backline+=10;
-    const formation=Object.entries(formationScores).sort((a,b)=>b[1]-a[1])[0]?.[0]||"balanced";
+    for(const key of Object.keys(formationScores))formationScores[key]=roster.length?formationScores[key]/roster.length:50;
+    const ambushScore=(p.ambush_preference+p.stealth_preference)/2;
+    let formation="balanced";
+    if(objective==="rescue_captive")formation="rescue";
+    else if(ambushScore>=72)formation="stealth_ambush";
+    else if(p.aggressiveness>=72&&p.recklessness>=65)formation="aggressive";
+    else if(p.caution>=72)formation="defensive";
+    else if(objective==="looting"||objective==="exploration")formation="spread_out";
+    else if(p.enemy_formation_disruption>=75)formation="disruptive";
     const objectivePriority=objective==="rescue_captive"?Math.max(p.objective_priority,p.prisoner_rescue):p.objective_priority;
-    const formationScore=formationScores[formation]??50;
+    const formationScore=Object.values(formationScores).reduce((n,v)=>n+v,0)/5;
     return {
       leaderId:leader?.id||null,objective,formation,formationScore,
       aggressiveness:p.aggressiveness,caution:p.caution,tacticalIntelligence:p.tactical_intelligence,
@@ -1806,6 +1826,8 @@
       enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("order-adventurer"),rank:String(u.rank||"F").toUpperCase(),role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||hpByRole[u.role||u.className]||18,maxHp:Number(u.maxHp)||Number(u.hp)||hpByRole[u.role||u.className]||18,damage:Number(u.damage)||damageByRole[u.role||u.className]||5,elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||1,totalSize:Number(u.size)||1,maxStack:5,poise:10,actionPoints:humanActionPoints(u),behaviors:Array.isArray(u.behaviors)?u.behaviors:(behaviorSets[u.role||u.className]||[])})));
     }
     const assignedInvaderNames=[];for(const enemy of enemies){const identity=generateCharacterName(null,{exclude:assignedInvaderNames});if(identity){enemy.name=identity.name;enemy.firstName=identity.firstName;enemy.lastName=identity.lastName;enemy.origin=identity.origin;enemy.countryOfOrigin=null;assignedInvaderNames.push(identity.name);}}
+    // Apply class formation preferences before splitting the raid into independent stacks.
+    attachClassPlaystyles(enemies);
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; only a final partial stack may have fewer than 4.
     const organizeInvadingParty=members=>{
@@ -3092,6 +3114,10 @@
       while(enemy.turnAP>0&&enemy.status==="active"&&b.active){
         // Recheck vision after every action and at the start of every turn.
         enemy.sightTiles=sightTiles(enemy);
+        if(Number(enemy.raidTactics?.stealthPreference??unitPlaystyle(enemy).stealth_preference)>=70&&stealthEffectiveTier(enemy)>0&&!enemy.stealthRevealed){
+          enemy.stealthActive=true;
+          enemy.preferStealthApproach=true;
+        }
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
         const seesDemonNow=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player);
         for(const hiddenTarget of allAllies())detectStealthForObserver(s,b,enemy,hiddenTarget,enemyOrder);
@@ -3191,6 +3217,8 @@
             score-=(prefs.enemy_ranged||50)*(targetRole.includes("ranged")||targetRole.includes("archer")?1:0);
             score-=(prefs.enemy_support||50)*(["support","buffer","debuffer","control"].some(role=>targetRole.includes(role))?1:0);
             score-=(prefs.enemy_leader||50)*(target.isLeader||target.partyLeader?1:0);
+            const targetFormation=formationKind(target);
+            score-=(Number(enemy.raidTactics?.enemyFormationDisruption??50)-50)*(["backline","midline","flanker","backstab"].includes(targetFormation)?0.18:0);
             const nearby=allAllies().filter(ally=>ally.id!==target.id&&distance(ally.position,target.position)<=2).length;
             score+=(prefs.isolated_enemy||50)*nearby*.08;
             if(Number.isFinite(target.lastDamageDealtTurn)&&b.turn-target.lastDamageDealtTurn<=1)score-=(prefs.attacking_ally||50)*.25;
