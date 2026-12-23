@@ -360,40 +360,116 @@ function adventurerPartySpeechMode(b,member){
 }
 function ambientDialogueLine(b){
  if(!b?.active||!b.playerPosition||!combatDialogueLibrary)return;
- const recent=new Set((b.dialogue||[]).slice(-10).map(x=>x.text));
+ const recent=new Set((b.dialogue||[]).slice(-16).map(x=>x.text));
  const audible=(u,mode='talk',checkFloor=true)=>u?.position&&(!checkFloor||u.floorId===b.floorId)&&combatTileDistance(u.position,b.playerPosition)<=speechHearRange(mode);
+ const memory=b.dialogueMemory||(b.dialogueMemory={actors:{},seenEvents:[],initialized:false,objectiveAnnounced:false});
  const actors=[];
+ const party=[...(state.units||[]),...(state.vassals||[]),...(b.enemies||[])];
+ const relationship=(a,c)=>{try{return E.getRelationship(state,a?.id,c?.id)||{trust:50,bond:10}}catch(_){return {trust:50,bond:10}}};
+ const pick=(event,rel={trust:50,bond:10})=>{
+  const choices=(combatDialogueLibrary.conditional||[]).filter(x=>x.event===event&&
+   (x.minTrust===undefined||rel.trust>=x.minTrust)&&(x.maxTrust===undefined||rel.trust<=x.maxTrust)&&
+   (x.minBond===undefined||rel.bond>=x.minBond)&&(x.maxBond===undefined||rel.bond<=x.maxBond));
+  const lines=choices.flatMap(x=>x.text||[]).filter(line=>!recent.has(line));
+  return lines.length?lines[Math.floor(Math.random()*lines.length)]:null;
+ };
+ const speak=(actor,event,target=null,rel=null)=>{
+  if(!actor)return false;
+  const line=pick(event,rel|| (target?relationship(actor,target):relationship(actor,state.player)));
+  if(!line)return false;
+  const mode=actor.mode||'talk',label=mode==='shout'?'Shouting':mode==='whisper'?'Whispering':'Talking';
+  b.dialogue=b.dialogue||[];
+  b.dialogue.push({id:'conditional-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),speaker:actor.speaker||actor.name||'Adventurer',kind:actor.kind||'ally',text:line,mode,status:label,event,targetId:target?.id||null});
+  recent.add(line);return true;
+ };
+ const eligibleCommenters=[
+  ...(state.units||[]).filter(u=>u.status==='active'&&audible(u,'talk')).map(u=>({unit:u,speaker:u.name||u.unitKey||'Ally',kind:'ally',mode:'talk'})),
+  ...(state.vassals||[]).filter(v=>['active','downed'].includes(v.status)&&audible(v,'talk')).map(v=>({unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'})),
+  ...(b.enemies||[]).filter(e=>['active','downed','captured'].includes(e.status)&&e.position).map(e=>({unit:e,speaker:e.name||'Adventurer',kind:'enemy',mode:adventurerPartySpeechMode(b,e)}))
+ ];
+ const commenters=eligibleCommenters.filter(a=>a.kind!=='enemy'||audible(a.unit,a.mode,false));
+ const chooseCommenter=target=>commenters.filter(a=>a.unit.id!==target?.id)[Math.floor(Math.random()*Math.max(1,commenters.filter(a=>a.unit.id!==target?.id).length))]||commenters[0];
+ // First contact dialogue is specific to the adventurers' assigned raid objective.
+ if(!memory.objectiveAnnounced&&b.partyState?.objective){
+  const objective=String(b.partyState.objective).toLowerCase();
+  const event=objective.includes('snipe')?'encounter_dungeon_snipe':objective.includes('rescue')?'encounter_rescue':objective.includes('recon')?'encounter_recon':objective.includes('loot')?'encounter_loot':'encounter_dungeon_clear';
+  const speaker=commenters.find(a=>a.kind==='enemy')||commenters[0];
+  if(speaker)speak(speaker,event);
+  memory.objectiveAnnounced=true;
+ }
+ // Track character status changes so injury, incapacitation, death and capture lines fire once.
+ for(const target of party){
+  if(!target?.id)continue;
+  const old=memory.actors[target.id]||{};
+  const status=target.status||'active';
+  if(old.status&&old.status!==status){
+   const speaker=chooseCommenter(target);
+   if(speaker){
+    const rel=relationship(speaker.unit,target);
+    const trust=rel.trust,bond=rel.bond;
+    if(['downed','injured'].includes(status))speak(speaker,'ally_downed_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
+    else if(['dead','defeated'].includes(status))speak(speaker,'ally_dead_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
+    else if(status==='captured')speak(speaker,'ally_captured_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
+    else if(status==='active'&&old.status==='active'&&Number(target.hp)<Number(old.hp))speak(speaker,'ally_injured_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
+    else if(status==='escaped')speak(speaker,'abandonment',target,rel);
+   }
+  }
+  const d=target.disloyalty||{},secrets=Array.isArray(d.secrets)?d.secrets:[];
+  const oldSecrets=Number(old.secretCount)||0;
+  for(const secret of secrets.slice(oldSecrets)){
+   const speaker=chooseCommenter(target);
+   if(speaker&&secret.type==='betrayal')speak(speaker,'betrayal',target,relationship(speaker.unit,target));
+   if(speaker&&secret.type==='abandonment')speak(speaker,'abandonment',target,relationship(speaker.unit,target));
+   if(speaker&&['evil_agent','infiltration','hostile_agent'].includes(secret.type))speak(speaker,'evil_agent',target,relationship(speaker.unit,target));
+  }
+  if(!old.evilAgent&&(target.evilAgent===true||target.isEvilAgent===true||target.secretRole==='evil_agent')){
+   const speaker=chooseCommenter(target);if(speaker)speak(speaker,'evil_agent',target,relationship(speaker.unit,target));
+  }
+  memory.actors[target.id]={status,hp:Number(target.hp)||0,secretCount:secrets.length,evilAgent:!!(target.evilAgent||target.isEvilAgent||target.secretRole==='evil_agent'),order:target.orders||'wait',trustBand:Math.floor(relationship(target,state.player).trust/20),bondBand:Math.floor(relationship(target,state.player).bond/20)};
+ }
+ // Vassal reactions are keyed to relationship bands and actual order changes.
+ for(const v of state.vassals||[]){
+  if(!v?.id)continue;
+  const current=memory.actors[v.id]||{},rel=relationship(v,state.player);
+  const trustBand=rel.trust>=70?'high':rel.trust<40?'low':'mid';
+  const bondBand=rel.bond>=60?'high':rel.bond<40?'low':'mid';
+  const relationKey=trustBand+'_'+bondBand;
+  if(current.vassalRelation!==relationKey){
+   const event=trustBand==='high'&&bondBand==='high'?'vassal_high':trustBand==='low'&&bondBand==='low'?'vassal_low':'vassal_mid';
+   if(audible(v,'talk'))speak({unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'},event,null,rel);
+   current.vassalRelation=relationKey;
+  }
+  if(current.order&&current.order!==(v.orders||'wait')&&audible(v,'talk')){
+   const event=trustBand==='high'&&bondBand==='high'?'vassal_obey_high':trustBand==='low'&&bondBand==='low'?'vassal_obey_low':'vassal_obey_mid';
+   speak({unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'},event,null,rel);
+  }
+  memory.actors[v.id]={...memory.actors[v.id],order:v.orders||'wait',vassalRelation:current.vassalRelation,status:v.status||'active',hp:Number(v.hp)||0,secretCount:(v.disloyalty?.secrets||[]).length};
+ }
+ // Surface outcomes from new combat-log entries, with a cooldown through the seen-event cache.
+ const logKey=(b.log||[]).slice(0,4).join('|');
+ if(logKey&&logKey!==memory.lastLogKey){
+  const fresh=(b.log||[]).slice(0,4).join(' ').toLowerCase();
+  const event=/victory|success|secured|rescued|escaped safely|objective complete/.test(fresh)?'good_outcome':/retreat|defeat|failed|party wiped|casualt|lost the battle/.test(fresh)?'bad_outcome':null;
+  if(event){const speaker=commenters[0];if(speaker)speak(speaker,event);memory.lastOutcome=event;}
+  memory.lastLogKey=logKey;
+ }
+ // Ordinary ambient chatter remains available between important conditional moments.
+ const ambient=[];
  for(const u of state.units||[]){
   if(u.status!=='active'||!audible(u,'talk'))continue;
-  const key=String(u.unitKey||'').toLowerCase();
-  const animal=combatDialogueLibrary.animals?.[key];
-  const pool=animal||combatDialogueLibrary.gibberish||[];
-  actors.push({unit:u,speaker:u.name||u.unitKey||'Creature',pool,kind:animal?'animal':'ally',mode:'talk'});
+  const key=String(u.unitKey||'').toLowerCase(),animal=combatDialogueLibrary.animals?.[key];
+  ambient.push({unit:u,speaker:u.name||u.unitKey||'Creature',pool:animal||combatDialogueLibrary.gibberish||[],kind:animal?'animal':'ally',mode:'talk'});
  }
- for(const v of state.vassals||[]){
-  if(!['active','downed'].includes(v.status)||!audible(v,'talk'))continue;
-  actors.push({unit:v,speaker:v.name||'Vassal',pool:combatDialogueLibrary.vassal||combatDialogueLibrary.human||[],kind:'ally',mode:'talk'});
- }
+ for(const v of state.vassals||[])if(['active','downed'].includes(v.status)&&audible(v,'talk'))ambient.push({unit:v,speaker:v.name||'Vassal',pool:combatDialogueLibrary.vassal||combatDialogueLibrary.human||[],kind:'vassal',mode:'talk'});
  for(const e of b.enemies||[]){
   if(!['active','downed','captured'].includes(e.status))continue;
-  const mode=adventurerPartySpeechMode(b,e);
-  if(!audible(e,mode,false))continue;
-  const key=String(e.unitKey||e.species||e.race||'').toLowerCase().replace(/[ -]/g,'_');
-  const animal=combatDialogueLibrary.animals?.[key];
-  actors.push({unit:e,speaker:e.name||'Invader',pool:animal||combatDialogueLibrary.human||[],kind:animal?'animal':'enemy',mode});
+  const mode=adventurerPartySpeechMode(b,e);if(!audible(e,mode,false))continue;
+  const key=String(e.unitKey||e.species||e.race||'').toLowerCase().replace(/[ -]/g,'_'),animal=combatDialogueLibrary.animals?.[key];
+  ambient.push({unit:e,speaker:e.name||'Invader',pool:animal||combatDialogueLibrary.human||[],kind:animal?'animal':'enemy',mode});
  }
- if(actors.length<1||Math.random()>.72)return;
- const count=actors.length>3&&Math.random()<.35?2:1;
- for(let n=0;n<count;n++){
-  const actor=actors[Math.floor(Math.random()*actors.length)];
-  const choices=(actor.pool||[]).filter(line=>!recent.has(line));
-  const pool=choices.length?choices:actor.pool;
-  if(!pool?.length)continue;
-  const line=pool[Math.floor(Math.random()*pool.length)];
-  b.dialogue=b.dialogue||[];
-  const modeLabel=actor.mode==='shout'?'Shouting':actor.mode==='whisper'?'Whispering':'Talking';
-  b.dialogue.push({id:'ambient-'+Date.now()+'-'+n+'-'+Math.random().toString(36).slice(2,7),speaker:actor.speaker,kind:actor.kind,text:line,mode:actor.mode,status:modeLabel});
-  recent.add(line);
+ if(ambient.length&&Math.random()<=.48){
+  const actor=ambient[Math.floor(Math.random()*ambient.length)],choices=(actor.pool||[]).filter(line=>!recent.has(line)),pool=choices.length?choices:actor.pool;
+  if(pool?.length){const line=pool[Math.floor(Math.random()*pool.length)],modeLabel=actor.mode==='shout'?'Shouting':'Talking';b.dialogue=b.dialogue||[];b.dialogue.push({id:'ambient-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),speaker:actor.speaker,kind:actor.kind,text:line,mode:actor.mode,status:modeLabel});}
  }
  if(b.dialogue.length>100)b.dialogue=b.dialogue.slice(-100);
 }
