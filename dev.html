@@ -106,7 +106,7 @@
 .inspect-condition-top strong{font-size:20px;color:#e6c344}
 .inspect-body-layout{display:flex;justify-content:center;align-items:center;min-height:250px;padding:8px 0 2px;background:radial-gradient(ellipse at center,#292929 0%,#191919 68%,transparent 100%)}
 .inspect-body-figure{display:block;width:min(100%,196px);height:auto;aspect-ratio:196/565;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}
-.inspect-condition-screen{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr);gap:22px;align-items:center;min-height:440px;padding:12px 18px;background:radial-gradient(ellipse at 50% 45%,#25252a 0%,#17171a 70%);border:1px solid #39313f;border-radius:9px}.inspect-condition-figure{display:flex;justify-content:center;align-items:center;min-height:410px}.inspect-condition-detail{padding:18px 4px}.inspect-condition-detail h3{font-size:20px;color:#d8b6ed;margin:0 0 16px}.inspect-condition-detail .part-name{font-size:23px;font-weight:800;margin-bottom:12px}.inspect-condition-detail .part-health{font-size:18px;margin:12px 0}.inspect-condition-bar{height:15px;background:#292a30;border:1px solid #555;border-radius:2px;overflow:hidden;margin:12px 0}.inspect-condition-bar span{display:block;height:100%}.inspect-condition-meta{font-size:14px;line-height:1.9;color:#c6c6cc}.inspect-body-part{cursor:pointer;transition:filter .12s}.inspect-body-part:hover{filter:brightness(1.25)}.inspect-body-part.selected{stroke:#f3d5ff;stroke-width:3.2}@media(max-width:600px){.inspect-condition-screen{grid-template-columns:1fr;gap:4px;padding:8px}.inspect-condition-figure{min-height:300px}.inspect-body-figure{height:auto;width:min(100%,196px)}.inspect-condition-detail{padding:4px 12px 16px}}
+.inspect-condition-screen{display:flex;justify-content:center;align-items:center;min-height:0;padding:12px;background:radial-gradient(ellipse at 50% 45%,#25252a 0%,#17171a 70%);border:1px solid #39313f;border-radius:9px}.inspect-condition-figure{display:flex;justify-content:center;align-items:center;width:100%;min-height:0}.inspect-body-figure{display:block;width:min(100%,340px);height:auto;aspect-ratio:196/565;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}.inspect-body-part{cursor:pointer;transition:filter .12s}.inspect-body-part:hover{filter:brightness(1.25)}.inspect-body-part.selected{stroke:#f3d5ff;stroke-width:3.2}@media(max-width:600px){.inspect-condition-screen{padding:8px}.inspect-body-figure{width:min(100%,340px)}}
 .inspect-body-part{stroke:#171717;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.inspect-body-hair,.inspect-body-detail{pointer-events:none}.inspect-body-detail{fill:none}
 .inspect-status-list,.inspect-wounds-list{border-top:1px solid #383838;padding-top:10px;margin-top:8px}
 .inspect-status-effect{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;margin:4px 0;background:#222;border-radius:6px;font-size:12px}
@@ -213,10 +213,10 @@ return '<div class="split-controls"><span class="label">Detach</span><select id=
 
 
 function inspectBodyPanel(unit){
- const parts=E.initializeBodyParts(unit),status=Array.isArray(unit.statusEffects)?unit.statusEffects:[];
+ const parts=E.initializeBodyParts(unit);
  const sex=String(unit.sex||"female").toLowerCase(),male=sex==="male"||sex==="man";
  const fill=key=>{const p=parts[key]||{hp:1,maxHp:1};if(p.obliterated||p.hp<=0)return "#080808";const ratio=p.hp/Math.max(1,p.maxHp);return ratio<.3?"#7f1717":ratio<.6?"#d93632":ratio<.9?"#ed8618":"#f0c52e";};
- const title=key=>{const p=parts[key]||{hp:0,maxHp:0};return key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase())+": "+(p.obliterated||p.hp<=0?"Missing":Math.max(0,Math.round(p.hp/Math.max(1,p.maxHp)*100))+"%");};
+ const title=key=>{const p=parts[key]||{hp:0,maxHp:0};return key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase())+": "+(p.obliterated||p.hp<=0?"Destroyed":Math.max(0,Math.round(p.hp/Math.max(1,p.maxHp)*100))+"% health");};
  const part=(key,d)=>'<path class="inspect-body-part '+(inspectBodyPartKey===key?'selected':'')+'" data-body-part="'+key+'" d="'+d+'" fill="'+fill(key)+'"><title>'+esc(title(key))+'</title></path>';
  const hair=male
   ?'<path d="M83 39Q78 29 79 17Q81 5 94 3Q109 -1 119 9Q125 17 121 34L116 24Q109 17 99 18Q91 18 84 25Z" fill="'+fill("head")+'" stroke="#171717" stroke-width="2"/><path d="M84 12Q98 0 114 9" fill="none" stroke="#aaa" stroke-width="1.2"/>'
@@ -224,7 +224,7 @@ function inspectBodyPanel(unit){
  const torso=male
   ?'M87 67Q77 67 68 73Q61 77 56 88L64 111L73 106L77 139Q78 151 84 158Q100 164 116 158Q122 151 123 139L127 106L136 111L144 88Q139 77 132 73Q123 67 113 67L108 58H92Z'
   :'M88 67Q79 67 72 73Q65 78 60 89L67 111L76 106L81 127Q75 140 78 154Q100 163 122 154Q125 140 119 127L124 106L133 111L140 89Q135 78 128 73Q121 67 112 67L108 58H92Z';
- const vectorFigure='<svg class="inspect-body-figure '+(male?"male":"female")+'" viewBox="0 0 200 340" role="img" aria-label="'+(male?"Male":"Female")+' anatomical body condition diagram">'
+ const vectorFigure='<svg class="inspect-body-figure '+(male?"male":"female")+'" viewBox="0 0 200 340" role="img" aria-label="'+(male?"Male":"Female")+' body condition diagram">'
   +part("head","M84 17Q88 5 100 5Q112 5 116 17L115 35Q113 49 100 54Q87 49 85 35Z")
   +'<g class="inspect-body-hair">'+hair+'</g>'
   +part("neck","M91 49Q100 55 109 49L112 69Q100 75 88 69Z")
@@ -233,36 +233,26 @@ function inspectBodyPanel(unit){
   +part("rightArm","M131 75Q138 73 143 82Q148 94 152 108L162 139Q165 149 159 153Q153 156 149 147L136 119L122 91Z")
   +part("leftHand","M40 148Q34 148 31 156L29 169Q29 176 35 178Q40 179 43 171L48 161L48 153Z")
   +part("rightHand","M160 148Q166 148 169 156L171 169Q171 176 165 178Q160 179 157 171L152 161L152 153Z")
-  +part("leftLeg","M79 151Q88 158 99 158L98 205Q97 224 94 244L90 274Q86 282 78 279Q70 277 72 267L73 239L70 209Q68 190 75 169Z")
-  +part("rightLeg","M101 158Q112 158 121 151L125 169Q132 190 130 209L127 239L128 267Q130 277 122 279Q114 282 110 274L106 244Q103 224 102 205Z")
+  +part("leftLeg","M79 151Q88 158 99 158L98 205Q97 224 94 244L90 274Q86 282 78 279Q70 277 72 267L76 239Q79 216 79 195Z")
+  +part("rightLeg","M121 151Q112 158 101 158L102 205Q103 224 106 244L110 274Q114 282 122 279Q130 277 128 267L124 239Q121 216 121 195Z")
   +part("leftFoot","M77 273Q84 281 91 275L94 287Q95 294 88 297L61 300Q55 299 59 292L68 282Z")
   +part("rightFoot","M109 275Q116 281 123 273L132 282L141 292Q145 299 139 300L112 297Q105 294 106 287Z")
-  +'<g class="inspect-body-detail"><path d="M91 28Q95 30 98 28M102 28Q105 30 109 28M96 40Q100 43 104 40" fill="none" stroke="#777" stroke-width="1.3" stroke-linecap="round"/><path d="M100 76L100 151M82 82Q91 88 98 85M118 82Q109 88 102 85M81 126Q100 133 119 126M83 155Q100 161 117 155M79 173Q87 179 96 176M121 173Q113 179 104 176" fill="none" stroke="#b8b8b8" stroke-width="1.2" opacity=".85"/><path d="M79 190Q87 194 96 191M121 190Q113 194 104 191M79 232Q86 236 94 232M121 232Q114 236 106 232" fill="none" stroke="#b8b8b8" stroke-width="1.1" opacity=".75"/></g></svg>';
+  +'<g class="inspect-body-detail"><path d="M91 28Q95 30 98 28M102 28Q105 30 109 28M96 40Q100 43 104 40" fill="none" stroke="#777" stroke-width="1.3" stroke-linecap="round"/><path d="M100 76L100 151M82 82Q91 88 98 85M118 82Q109 88 102 85M81 126Q100 133 119 126M83 155Q100 161 117 155M79 173Q87 179 96 176M121 173Q113 179 104 176M79 190Q87 194 96 191M121 190Q113 194 104 191M79 232Q86 236 94 232M121 232Q114 236 106 232" fill="none" stroke="#b8b8b8" stroke-width="1.2" opacity=".75"/></g></svg>';
  const femalePart=(key,d)=>'<path class="inspect-body-part '+(inspectBodyPartKey===key?'selected':'')+'" data-body-part="'+key+'" d="'+d+'" fill="'+fill(key)+'" fill-opacity="'+((parts[key]?.hp||0)<=0?'.92':'.58')+'" stroke="none"><title>'+esc(title(key))+'</title></path>';
  const femaleFigure='<svg class="inspect-body-figure female" viewBox="0 0 196 565" role="img" aria-label="Female body condition diagram"><image href="assets/female-condition-base.webp" x="0" y="0" width="196" height="565" preserveAspectRatio="none"/>'
- +femalePart("head","M49 8Q62 0 94 2Q129 0 142 21L145 80L132 103L112 98L99 105L78 98L58 91L45 73Z")
- +femalePart("neck","M77 84Q97 99 121 84L125 115Q100 126 74 113Z")
- +femalePart("torso","M47 98Q61 94 77 106Q98 118 121 106Q140 94 151 111L151 217Q145 252 126 277Q98 294 69 274Q49 252 43 218Z")
- +femalePart("leftArm","M47 98Q30 100 25 122L12 183Q7 202 15 218L27 225L39 204L52 158L67 121Z")
- +femalePart("rightArm","M147 98Q164 100 171 122L184 183Q189 202 181 218L169 225L157 204L144 158L129 121Z")
- +femalePart("leftHand","M13 215L27 224L29 252L29 282Q24 299 13 290L7 274L9 241Z")
- +femalePart("rightHand","M183 215L169 224L167 252L167 282Q172 299 183 290L189 274L187 241Z")
- +femalePart("leftLeg","M49 270Q70 283 96 278L97 347L92 426L88 504L75 524L59 513L55 447L47 372Z")
- +femalePart("rightLeg","M147 270Q126 283 100 278L99 347L104 426L108 504L121 524L137 513L141 447L149 372Z")
- +femalePart("leftFoot","M59 502Q72 521 89 510L94 538Q92 557 76 560L48 558Q42 554 48 541Z")
- +femalePart("rightFoot","M137 502Q124 521 107 510L102 538Q104 557 120 560L148 558Q154 554 148 541Z")
- +'</svg>';
- const figure=male?vectorFigure:femaleFigure;
- const selected=parts[inspectBodyPartKey]||parts.torso||{hp:0,maxHp:1};
- const percent=Math.max(0,Math.min(100,Math.round((Number(selected.hp)||0)/Math.max(1,Number(selected.maxHp)||1)*100)));
- const labels={head:"Head",neck:"Neck",torso:"Torso",leftArm:"Left Arm",rightArm:"Right Arm",leftHand:"Left Hand",rightHand:"Right Hand",leftLeg:"Left Leg",rightLeg:"Right Leg",leftFoot:"Left Foot",rightFoot:"Right Foot"};
- const slot=["head","neck"].includes(inspectBodyPartKey)?"helmet":["torso","leftArm","rightArm","leftHand","rightHand"].includes(inspectBodyPartKey)?"cuirass":"greaves";
- const gear=unit.equipment||{},armor=gear[slot],armorName=armor?(typeof armor==="string"?armor:armor.name||armor.key||"Equipped"):"None";
- const armorValue=armor&&typeof armor==="object"?(armor.physicalRating??armor.physical??armor.rating??"—"):"—";
- const durability=armor&&typeof armor==="object"&&Number.isFinite(Number(armor.durability))?Math.round(armor.durability)+" / "+(armor.maxDurability??"?"):"—";
- const damage=percent===0?"Destroyed":percent<30?"Severe":percent<60?"Moderate":percent<90?"Minor":"Healthy";
- const color=percent===0?"#777":percent<30?"#9f2929":percent<60?"#d94138":percent<90?"#ed8b19":"#f0c52e";
- return '<div class="inspect-condition-screen"><div class="inspect-condition-figure">'+figure+'</div><div class="inspect-condition-detail"><h3>Selected Part</h3><div class="part-name" style="color:'+color+'">'+esc(labels[inspectBodyPartKey]||"Torso")+'</div><div class="part-health">Health: '+Math.round(Number(selected.hp)||0)+' / '+Math.round(Number(selected.maxHp)||1)+'</div><div class="inspect-condition-bar"><span style="width:'+percent+'%;background:'+color+'"></span></div><div class="inspect-condition-meta"><b style="color:'+color+'">Damage Level: '+damage+'</b><br>Protected By: '+slot.charAt(0).toUpperCase()+slot.slice(1)+'<br>Armor: '+esc(armorName)+'<br>Armor (Physical): '+esc(String(armorValue))+'<br>Durability: '+esc(String(durability))+'</div></div></div>';
+  +femalePart("head","M49 8Q62 0 94 2Q129 0 142 21L145 80L132 103L112 98L99 105L78 98L58 91L45 73Z")
+  +femalePart("neck","M77 84Q97 99 121 84L125 115Q100 126 74 113Z")
+  +femalePart("torso","M47 98Q61 94 77 106Q98 118 121 106Q140 94 151 111L151 217Q145 252 126 277Q98 294 69 274Q49 252 43 218Z")
+  +femalePart("leftArm","M47 98Q30 100 25 122L12 183Q7 202 15 218L27 225L39 204L52 158L67 121Z")
+  +femalePart("rightArm","M147 98Q164 100 171 122L184 183Q189 202 181 218L169 225L157 204L144 158L129 121Z")
+  +femalePart("leftHand","M13 215L27 224L29 252L29 282Q24 299 13 290L7 274L9 241Z")
+  +femalePart("rightHand","M183 215L169 224L167 252L167 282Q172 299 183 290L189 274L187 241Z")
+  +femalePart("leftLeg","M49 270Q70 283 96 278L97 347L92 426L88 504L75 524L59 513L55 447L47 372Z")
+  +femalePart("rightLeg","M147 270Q126 283 100 278L99 347L104 426L108 504L121 524L137 513L141 447L149 372Z")
+  +femalePart("leftFoot","M59 502Q72 521 89 510L94 538Q92 557 76 560L48 558Q42 554 48 541Z")
+  +femalePart("rightFoot","M137 502Q124 521 107 510L102 538Q104 557 120 560L148 558Q154 554 148 541Z")
+  +'</svg>';
+ return '<div class="inspect-condition-screen"><div class="inspect-condition-figure">'+(male?vectorFigure:femaleFigure)+'</div></div>';
 }
 function inspectStatStar(enemy){
  const stats=["Knowledge","Power","Body","Mana","Magic"];
