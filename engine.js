@@ -1454,7 +1454,7 @@
       const originalRace=target.race;const result=complete("bloodoath",{race:"Vampire",originalRace,bloodedVampire:true,bloodedByDemonLord:true});const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.originalRace=originalRace;stored.bloodedVampire=true;stored.bloodedByDemonLord=true;stored.bloodChaliceCreatedTurn=s.meta.turn;stored.bloodChaliceConsumed=true;result.vassal=clone(stored);return result;
     }
     if(race==="dragon"||race==="fallenangel"){
-      if(race==="dragon"&&(s.player.level<10||RANKS.indexOf(String(target.rank||"F").toUpperCase())<RANKS.indexOf("C")))throw new Error("The ritual cannot begin yet.");
+      if(race==="dragon"&&s.player.level<10)throw new Error("The ritual cannot begin yet.");
       s.vassalCeremony={type:race+"_ritual",targetId:target.id,target:clone(target),startedTurn:s.meta.turn,lastAdvancedTurn:s.meta.turn-1,ritualStage:0,totalStages:4};
       addEvent(s,"vassal","A multi-stage ritual has begun for "+target.name+".");return {completed:false,ceremony:clone(s.vassalCeremony)};
     }
