@@ -64,3 +64,12 @@ test("bond passively increases Trust and survives save/load", () => {
   const loaded = E.load(E.save(s));
   assert.deepEqual({ ...E.getRelationship(loaded, ally.id, "player") }, { ...E.getRelationship(s, ally.id, "player") });
 });
+
+
+test("Soul Bound party relationships cap the experience bonus at 20 percent", () => {
+  const { s, ally, vassal } = makeState();
+  E.adjustRelationship(s, ally.id, vassal.id, { bond: 100 });
+  const reward = E.bondAdjustedExperience(s, ally.id, 100, [vassal.id]);
+  assert.equal(reward.multiplier, 1.2);
+  assert.equal(reward.awardedXP, 120);
+});
