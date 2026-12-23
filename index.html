@@ -127,7 +127,73 @@ function generateTerritories(){
   return t;
  });
  tileById=new Map(tiles.map(t=>[t.id,t]));
+ assignTerrainFromAtlas();
  return tiles;
+}
+function pointInTile(tile,x,y){
+ let inside=false;
+ for(const poly of tile.polys){
+  let hit=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+   const [ax,ay]=poly[i],[bx,by]=poly[j];
+   if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)hit=!hit;
+  }
+  if(hit)inside=!inside;
+ }
+ return inside;
+}
+function assignTerrainFromAtlas(){
+ const sampleCanvas=document.createElement('canvas');
+ sampleCanvas.width=MAP_W;sampleCanvas.height=MAP_H;
+ const sampleCtx=sampleCanvas.getContext('2d',{willReadFrequently:true});
+ sampleCtx.drawImage(worldImage,0,0,MAP_W,MAP_H);
+ const pixels=sampleCtx.getImageData(0,0,MAP_W,MAP_H).data;
+ const pixel=(x,y)=>{
+  x=Math.max(0,Math.min(MAP_W-1,Math.round(x)));
+  y=Math.max(0,Math.min(MAP_H-1,Math.round(y)));
+  const i=(y*MAP_W+x)*4;return [pixels[i],pixels[i+1],pixels[i+2]];
+ };
+ const counts=Object.fromEntries(TERRAIN_IDS.map(id=>[id,0]));
+ for(const tile of tiles){
+  const radius=Math.max(1.4,Math.min(5.5,Math.sqrt(Math.max(1,tile.area))*.19));
+  const offsets=[[0,0],[-.65,-.65],[0,-.8],[.65,-.65],[-.8,0],[.8,0],[-.65,.65],[0,.8],[.65,.65]];
+  let n=0,green=0,sand=0,rock=0,snow=0,purple=0,lava=0,water=0;
+  for(const [ox,oy] of offsets){
+   const x=tile.cx+ox*radius,y=tile.cy+oy*radius;
+   if(!pointInTile(tile,x,y))continue;
+   const [r,g,b]=pixel(x,y);n++;
+   if(g>r*1.07&&g>b*1.04&&g>48)green++;
+   if(r>g*1.035&&g>b*1.08&&r>105)sand++;
+   if((r>145&&g>145&&b>145)||(r<145&&g<145&&Math.abs(r-g)<38&&Math.abs(g-b)<42))rock++;
+   if(r>190&&g>190&&b>190)snow++;
+   if(b>r*1.08&&r>g*1.12&&b>75)purple++;
+   if(r>175&&g>65&&g<190&&b<115&&r>g*1.15)lava++;
+   if(b>r*1.13&&b>g*1.02&&b>65)water++;
+  }
+  const denom=Math.max(1,n),G=green/denom,S=sand/denom,R=rock/denom,W=water/denom,P=purple/denom,L=lava/denom;
+  let terrain='plains';
+  if(P>=.08)terrain='arcane_rift';
+  else if(L>=.06)terrain='volcano';
+  else if(W>=.22)terrain='lakeland';
+  else if(W>=.055)terrain='riverland';
+  else if(S>=.48&&R>=.18)terrain='mesa';
+  else if(S>=.43)terrain='desert';
+  else if(R>=.32||snow/denom>=.34)terrain='mountains';
+  else if(G>=.38)terrain='forest';
+  else if(tile.cy/MAP_H<.22&&G<.3)terrain='tundra';
+  else if(R>=.18)terrain='hills';
+  if(!['arcane_rift','volcano','mesa','mountains','tundra','lakeland','riverland'].includes(terrain)&&W<.055){
+   let sea=0;const rr=radius*2.35;
+   for(let a=0;a<8;a++){
+    const angle=a*Math.PI/4,[r,g,b]=pixel(tile.cx+Math.cos(angle)*rr,tile.cy+Math.sin(angle)*rr);
+    if(b>r*1.13&&b>g*1.02&&b>65)sea++;
+   }
+   if(sea>=3)terrain='coastland';
+  }
+  tile.terrain=terrain;tile.terrainSource='atlas-image-sampling';tile.terrainConfidence=Math.max(G,S,R,W,P,L);
+  counts[terrain]++;
+ }
+ window.FantasyWorldTerrainCounts=counts;
 }
 function tileAt(x,y){
  for(const t of hitGrid.get(Math.floor(x/16)+','+Math.floor(y/16))||[]){
