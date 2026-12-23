@@ -2721,7 +2721,6 @@
       if(s.player.hp<=0){s.player.status="dead";s.gameOver={reason:"The Demon Lord was killed during the invasion.",turn:s.meta.turn,day:s.meta.day};addEvent(s,"gameover","The Demon Lord was killed while the world turn was passing. The dungeon has fallen.");}
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
     }else advanceGlobalTurn(s);
-    if(s.meta.turn%3===1)s.meta.day++;
     s.player.ap=s.player.apMax;
     for(const u of s.units||[])if(u.status==="active")u.worldBP=movementProfile(u).bp;
     for(const u of s.units){if(["active","downed"].includes(u.status)){if(u.status==="active")u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.03));regenerateStamina(u,.05);regenerateMana(u,.05);}}
