@@ -1589,7 +1589,7 @@
       const initialBP=DEMON_LORD_BP;
       s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
     s.player.position={...s.combat.playerPosition};for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
@@ -2400,6 +2400,16 @@
     }
     party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
     const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
+    const raidLeader=enemyOrder.find(e=>e.id===party.leaderId&&e.status==="active")||null;
+    const leaderGoal=party.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue"}[objective]||objective);
+    party.leaderGoal=leaderGoal;
+    const raidDoctrine=raidPartyDoctrine(raidLeader,objective,activeParty);
+    raidDoctrine.goal=leaderGoal;
+    const raidProfile=raidObjectiveProfile(objective,raidDoctrine);
+    party.leaderProfile=raidLeader?clone(normalizePlaystyle(raidLeader.playstyle||{}).party_leadership):party.leaderProfile||{};
+    if(raidLeader&&party.doctrineLeaderId!==raidLeader.id){applyRaidLeaderOrders(s,party,activeParty,raidLeader,raidDoctrine);party.doctrineLeaderId=raidLeader.id;}
+    party.leaderDoctrine=clone(raidDoctrine);
+
     const partyMaxHp=b.enemies.reduce((n,e)=>n+(e.maxHp||0),0);
     const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):e.status==="downed"?Math.max(0,Number(e.downedHp)||0):0),0);
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
@@ -2427,6 +2437,13 @@
       // because enemies are visible.
       if(hpPct<100){const threatObserver=partyWide?(enemyOrder.find(e=>e.id===party.leaderId)||member):member;chance+=Math.min(15,visibleThreatsFor(threatObserver)*3);}
       chance+=party.recentDeaths.length*10;
+      if(partyWide){
+        chance*=raidProfile.retreatMultiplier;
+        chance+=(raidDoctrine.caution-50)*.08-(raidDoctrine.aggressiveness-50)*.06-(raidDoctrine.recklessness-50)*.04;
+      }else{
+        const survival=normalizePlaystyle(member.playstyle||{}).survival;
+        chance+=(50-survival.risk_tolerance)*.06+(survival.self_preservation-50)*.05;
+      }
       const companions=enemyOrder.filter(e=>e.id!==member.id&&["active","downed"].includes(e.status));if(companions.length){const trust=companions.reduce((n,e)=>n+getRelationship(s,member.id,e.id).trust,0)/companions.length,bond=companions.reduce((n,e)=>n+getRelationship(s,member.id,e.id).bond,0)/companions.length;chance-=Math.max(0,trust-40)*.12;chance-=bond*.08;}
       chance+=Number(combatAttributes(member).woundFleePenalty||0);chance+=statusScale(member,"fearful",30);if(hasStatus(member,"encouraged"))chance*=.5;if(hasStatus(member,"rallied")&&!party.retreatReason)chance=0;
       chance-=Math.max(0,party.enemyKills||0)*10;
@@ -2504,7 +2521,7 @@
       party.discoveries.push(found.id);
       if(found.template==="chest"||found.template==="secret_loot"){const reward=rollDungeonChestLoot(s);party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn,reward});b.log.unshift("The human party looted "+found.name+": "+reward.label+".");}
       if(/^trap_/.test(found.template)&&!party.trapsAttempted.includes(found.id)){
-        party.trapsAttempted.push(found.id);const trapChance=INVADER_OBJECTIVES[objective].trapChance;
+        party.trapsAttempted.push(found.id);const trapChance=raidProfile.trapChance;
         if(Math.random()<trapChance){party.trapsTriggered.push(found.id);const trapDamage=Math.max(1,Math.ceil((Number(e.maxHp)||1)*.15));e.hp=Math.max(1,(Number(e.hp)||1)-trapDamage);applyWound(e,trapDamage,"trap");b.log.unshift("A dungeon trap triggered against "+e.name+" for "+trapDamage+" damage ("+Math.round(trapChance*100)+"% objective risk).");}
         else b.log.unshift("The party avoided a trap in "+found.name+" ("+Math.round(trapChance*100)+"% trigger chance).");
       }
