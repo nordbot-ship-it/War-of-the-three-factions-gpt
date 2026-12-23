@@ -265,6 +265,13 @@ function generateWorldTileSets(seed){
   if(next){delete assigned[fortId];assigned[next.id]='fort';fortIds[fortIds.indexOf(fortId)]=next.id}
   else delete assigned[fortId];
  }
+ // Remove any leftover road fragments from a settlement relocation; every
+ // retained road must belong to a network reachable from a city.
+ const cityReachable=new Set(cityIds),cityQueue=[...cityIds];
+ for(let head=0;head<cityQueue.length;head++)for(const next of tileById.get(cityQueue[head])?.neighbors||[]){
+  if(routeTypes.has(assigned[next])&&!cityReachable.has(next)){cityReachable.add(next);cityQueue.push(next)}
+ }
+ for(const id of Object.keys(assigned))if(assigned[id]==='road'&&!cityReachable.has(id))delete assigned[id];
  return assigned;
 }
 function getWorldTileSet(tileOrId){
