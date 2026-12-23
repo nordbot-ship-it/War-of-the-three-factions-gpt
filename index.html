@@ -841,10 +841,32 @@ function changeMapZoom(which,action){const v=mapViews[which];if(action==='reset'
 function attachMapControls(){
   const canvas=$('worldMap');let drag=null;
   const activeMap=()=>canvas.closest('#setup')?'setup':'game';
-  canvas.onpointerdown=e=>{const which=activeMap();drag={which,x:e.clientX,y:e.clientY,ox:mapViews[which].ox,oy:mapViews[which].oy,moved:false};canvas.setPointerCapture(e.pointerId);canvas.classList.add('dragging')};
-  canvas.onpointermove=e=>{if(!drag)return;const which=drag.which,rect=canvas.getBoundingClientRect(),sx=MAP_W/rect.width,sy=MAP_H/rect.height,dx=(e.clientX-drag.x)*sx,dy=(e.clientY-drag.y)*sy;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;mapViews[which].ox=drag.ox+dx;mapViews[which].oy=drag.oy+dy;drawMap(which)};
-  canvas.onpointerup=e=>{if(!drag)return;const {which,moved}=drag;drag=null;canvas.classList.remove('dragging');if(!moved){const rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],x=(cx-v.ox)/v.scale,y=(cy-v.oy)/v.scale;selectTileAt(x,y,which)}};
-  canvas.onpointercancel=()=>{drag=null;canvas.classList.remove('dragging')};
+  canvas.onpointerdown=e=>{
+   const which=activeMap(),rect=canvas.getBoundingClientRect();
+   drag={which,x:e.clientX,y:e.clientY,rectLeft:rect.left,rectTop:rect.top,rectWidth:rect.width,rectHeight:rect.height,ox:mapViews[which].ox,oy:mapViews[which].oy,moved:false};
+   canvas.style.transform='';canvas.setPointerCapture(e.pointerId);canvas.classList.add('dragging');
+  };
+  // Translate the existing canvas during drag; avoid redrawing 20,000 territories
+  // and the country linework for every pointer event. Redraw once on release.
+  canvas.onpointermove=e=>{
+   if(!drag)return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
+   if(drag.moved)canvas.style.transform='translate('+dx+'px,'+dy+'px)';
+  };
+  canvas.onpointerup=e=>{
+   if(!drag)return;
+   const d=drag;drag=null;canvas.classList.remove('dragging');
+   if(d.moved){
+    const dx=(e.clientX-d.x)*MAP_W/d.rectWidth,dy=(e.clientY-d.y)*MAP_H/d.rectHeight,v=mapViews[d.which];
+    v.ox=d.ox+dx;v.oy=d.oy+dy;canvas.style.transform='';drawMap(d.which);
+   }else{
+    canvas.style.transform='';
+    const cx=(e.clientX-d.rectLeft)*MAP_W/d.rectWidth,cy=(e.clientY-d.rectTop)*MAP_H/d.rectHeight,v=mapViews[d.which],x=(cx-v.ox)/v.scale,y=(cy-v.oy)/v.scale;
+    selectTileAt(x,y,d.which);
+   }
+  };
+  canvas.onpointercancel=()=>{drag=null;canvas.style.transform='';canvas.classList.remove('dragging')};
   canvas.onwheel=e=>{e.preventDefault();const which=activeMap(),rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],worldX=(cx-v.ox)/v.scale,worldY=(cy-v.oy)/v.scale,next=Math.max(1,Math.min(20,v.scale*(e.deltaY<0?1.18:.85)));v.scale=next;v.ox=cx-worldX*next;v.oy=cy-worldY*next;drawMap(which)};
 }
 function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('claimTerritoryBtn').hidden=true;drawMap(which)}return}
