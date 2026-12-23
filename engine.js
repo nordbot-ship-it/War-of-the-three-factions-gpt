@@ -1147,7 +1147,7 @@
       const former=s.vassals.find(x=>x.id===id);
       if(!former)continue;
       const unit=s.units.find(x=>x.vassalId===id);
-      if(unit){delete unit.vassalId;delete unit.vassal;delete unit.subjectOfVassalId;unit.unitKey=unit.unitKey==="vassal:"+id?"unaffiliated:"+id:unit.unitKey;}
+      if(unit){delete unit.vassalId;delete unit.vassal;delete unit.subjectOfVassalId;}
       for(const subjectId of former.subjectUnitIds||[]){const subject=s.units.find(x=>x.id===subjectId);if(subject?.subjectOfVassalId===id)delete subject.subjectOfVassalId;}
       s.vassals=s.vassals.filter(x=>x.id!==id);
     }
