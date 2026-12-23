@@ -218,45 +218,39 @@ function setupFemaleConditionCanvas(canvas){
  img.onerror=fallback;
  img.onload=()=>{
   try{
-   const W=320,H=924,off=document.createElement("canvas");off.width=W;off.height=H;
+   const W=320,H=924,total=W*H,off=document.createElement("canvas");off.width=W;off.height=H;
    const oc=off.getContext("2d",{willReadFrequently:true});
-   // Use the exact central character crop from the uploaded reference artwork.
+   // This is a literal crop of the original center character, not a recreated SVG.
    oc.drawImage(img,540,80,320,924,0,0,W,H);
-   const pixels=oc.getImageData(0,0,W,H),src=pixels.data,total=W*H;
-   const seeds={head:[[160,70],[160,120]],neck:[[160,190]],torso:[[160,345]],leftArm:[[88,245],[52,355]],rightArm:[[232,245],[268,355]],leftHand:[[30,475]],rightHand:[[290,475]],leftLeg:[[120,650]],rightLeg:[[200,650]],leftFoot:[[120,880]],rightFoot:[[200,880]]};
-   const masks={};
-   function lum(i){return .2126*src[i*4]+.7152*src[i*4+1]+.0722*src[i*4+2];}
-   function flood(mask,sx,sy,threshold){
-    threshold=threshold===undefined?38:threshold;
-    let seed=sy*W+sx;
-    if(seed<0||seed>=total||mask[seed])return;
-    if(lum(seed)<threshold){
-     let found=-1;
-     for(let r=1;r<=9&&found<0;r++)for(let dy=-r;dy<=r&&found<0;dy++)for(let dx=-r;dx<=r;dx++){
-      if(Math.abs(dx)!==r&&Math.abs(dy)!==r)continue;
-      const x=sx+dx,y=sy+dy;if(x<0||x>=W||y<0||y>=H)continue;
-      const q=y*W+x;if(!mask[q]&&lum(q)>=threshold){found=q;break;}
-     }
-     if(found<0)return;seed=found;
-    }
-    const queue=new Int32Array(total);let head=0,tail=0;queue[tail++]=seed;mask[seed]=1;
-    while(head<tail){
-     const p=queue[head++],x=p%W,y=(p/W)|0;
-     const ns=[x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1];
-     for(const q of ns)if(q>=0&&!mask[q]&&lum(q)>=38){mask[q]=1;queue[tail++]=q;}
-    }
+   const frame=oc.getImageData(0,0,W,H),d=frame.data;
+   const exterior=new Uint8Array(total),queue=new Int32Array(total);
+   let head=0,tail=0;
+   const isBackground=p=>Math.max(d[p*4],d[p*4+1],d[p*4+2])<45;
+   const add=p=>{if(p>=0&&p<total&&!exterior[p]&&isBackground(p)){exterior[p]=1;queue[tail++]=p;}};
+   // Flood only from the crop edges. The dark outline encloses the exact figure;
+   // enclosed dark details (hair/shoes) are therefore included in the white body.
+   for(let x=0;x<W;x++){add(x);add((H-1)*W+x);}
+   for(let y=0;y<H;y++){add(y*W);add(y*W+W-1);}
+   while(head<tail){
+    const p=queue[head++],x=p%W,y=(p/W)|0;
+    if(x>0)add(p-1);if(x<W-1)add(p+1);if(y>0)add(p-W);if(y<H-1)add(p+W);
    }
+   for(let p=0;p<total;p++){
+    const i=p*4;
+    if(!exterior[p]){d[i]=255;d[i+1]=255;d[i+2]=255;d[i+3]=255;}
+    else if(Math.max(d[i],d[i+1],d[i+2])>=18){d[i+3]=0;}
+   }
+   oc.putImageData(frame,0,0);
+   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,W,H);ctx.drawImage(off,0,0);
+   // Keep per-part hit regions independent from the white rendering.
+   const seeds={head:[[160,70],[160,120]],neck:[[160,190]],torso:[[160,345]],leftArm:[[88,245],[52,355]],rightArm:[[232,245],[268,355]],leftHand:[[30,475]],rightHand:[[290,475]],leftLeg:[[120,650]],rightLeg:[[200,650]],leftFoot:[[120,880]],rightFoot:[[200,880]]};
+   const masks={},lum=p=>.2126*d[p*4]+.7152*d[p*4+1]+.0722*d[p*4+2];
    for(const [key,points] of Object.entries(seeds)){
-    const mask=new Uint8Array(total);
-    for(const [x,y] of points)flood(mask,x,y,key==="leftFoot"?5:38);
+    const mask=new Uint8Array(total),q=new Int32Array(total);let a=0,b=0;
+    for(const [x,y] of points){const p=y*W+x;if(p>=0&&p<total&&!mask[p]&&lum(p)>45){mask[p]=1;q[b++]=p;}}
+    while(a<b){const p=q[a++],x=p%W,y=(p/W)|0,ns=[x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1];for(const n of ns)if(n>=0&&!mask[n]&&lum(n)>45){mask[n]=1;q[b++]=n;}}
     masks[key]=mask;
    }
-   // Every selectable body region is rendered pure white, regardless of its health.
-   for(const mask of Object.values(masks))for(let p=0;p<total;p++)if(mask[p]){
-    const i=p*4;src[i]=255;src[i+1]=255;src[i+2]=255;src[i+3]=255;
-   }
-   oc.putImageData(pixels,0,0);
-   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,W,H);ctx.drawImage(off,0,0);
    canvas.__femaleMasks=masks;
   }catch(err){fallback();}
  };
