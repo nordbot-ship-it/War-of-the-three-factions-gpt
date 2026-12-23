@@ -133,7 +133,7 @@ function generateWorldTileSets(seed){
   const id=item.tile.id;
   if(assigned[id]||!villageTerrain.has(item.tile.terrain))continue;
   if(hash((seed||1)+49999,item.index+97)>.22)continue;
-  if((cityDistances.get(id)??Infinity)>15||(castleDistances.get(id)??Infinity)<15)continue;
+  if((cityDistances.get(id)??Infinity)>15||(castleDistances.get(id)??Infinity)<=15)continue;
   assigned[id]='castle';castleIds.push(id);castleDistances=worldTileDistances(castleIds,15);
  }
  // Forts must be near a settlement (including ports), and at least 10 tiles from castles and other forts.
@@ -146,7 +146,7 @@ function generateWorldTileSets(seed){
   if(assigned[id]||!villageTerrain.has(item.tile.terrain))continue;
   if(hash((seed||1)+70001,item.index+193)>.24)continue;
   if((settlementDistances.get(id)??Infinity)>10)continue;
-  if((castleExclusionDistances.get(id)??Infinity)<10||(fortDistances.get(id)??Infinity)<10)continue;
+  if((castleExclusionDistances.get(id)??Infinity)<=10||(fortDistances.get(id)??Infinity)<=10)continue;
   assigned[id]='fort';fortIds.push(id);fortDistances=worldTileDistances(fortIds,10);
  }
  // Build a separate connected road network on each contiguous landmass.
@@ -246,7 +246,7 @@ function generateWorldTileSets(seed){
    const tooFarFromCity=(localCityDistances.get(oldId)??Infinity)>15;
    if(reachable.has(oldId)&&!tooFarFromCity)continue;
    const currentCastleSpacing=worldTileDistances(castleIds.filter(id=>id!==oldId),15);
-   const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&villageTerrain.has(tileById.get(id).terrain)&&(localCityDistances.get(id)??Infinity)<=15&&(currentCastleSpacing.get(id)??Infinity)>=15&&canAttach(id));
+   const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&villageTerrain.has(tileById.get(id).terrain)&&(localCityDistances.get(id)??Infinity)<=15&&(currentCastleSpacing.get(id)??Infinity)>15&&canAttach(id));
    options.sort((a,b)=>Number(!!assigned[a])-Number(!!assigned[b])||hash((seed||1)+199999,tileById.get(a).cy|0)-hash((seed||1)+199999,tileById.get(b).cy|0));
    const next=options[0];if(!next)continue;
    delete assigned[oldId];assigned[next]='castle';castleIds[castleIds.indexOf(oldId)]=next;reachable.add(next);
@@ -259,9 +259,9 @@ function generateWorldTileSets(seed){
  let finalFortDistances=worldTileDistances([],10);
  for(const fortId of [...fortIds]){
   const hasSettlement=(finalSettlementDistances.get(fortId)??Infinity)<=10;
-  const conflicts=(finalCastleDistances.get(fortId)??Infinity)<10||(finalFortDistances.get(fortId)??Infinity)<10;
+  const conflicts=(finalCastleDistances.get(fortId)??Infinity)<=10||(finalFortDistances.get(fortId)??Infinity)<=10;
   if(hasSettlement&&!conflicts){finalFortDistances=worldTileDistances(fortIds.filter(id=>id!==fortId&&assigned[id]==='fort'),10);continue}
-  const options=tiles.filter(tile=>tile.id!==fortId&&!assigned[tile.id]&&villageTerrain.has(tile.terrain)&&(finalSettlementDistances.get(tile.id)??Infinity)<=10&&(finalCastleDistances.get(tile.id)??Infinity)>=10&&(finalFortDistances.get(tile.id)??Infinity)>=10);
+  const options=tiles.filter(tile=>tile.id!==fortId&&!assigned[tile.id]&&villageTerrain.has(tile.terrain)&&(finalSettlementDistances.get(tile.id)??Infinity)<=10&&(finalCastleDistances.get(tile.id)??Infinity)>10&&(finalFortDistances.get(tile.id)??Infinity)>10);
   options.sort((a,b)=>hash((seed||1)+299993,a.cx|0)-hash((seed||1)+299993,b.cx|0));
   const next=options[0];
   if(next){delete assigned[fortId];assigned[next.id]='fort';fortIds[fortIds.indexOf(fortId)]=next.id}
