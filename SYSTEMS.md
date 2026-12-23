@@ -73,3 +73,20 @@ The public engine API exposes hidden-profile evaluation and event-recording hook
 
 
 **Asymmetric capture doctrine:** invading raiders do not seek to capture defending pawns; their intent is to kill. Defender-side units may choose to capture invading pawns when their capture preference, orders, and tactical situation support it. This distinction must be respected by future raid AI target/action selection. External reinforcement arrival remains deferred until the world raid scheduler exists.
+
+## Class skills and progression
+
+The skill catalogue is generated from the 185-entry class catalogue by `skill-system.js` and remains separate from class progression and combat execution. Each class receives ten active skills and ten passive skills. Each of the six broad class categories has a separate pool of twenty ultimate skills.
+
+Human characters receive their class at class level 1. Unlocks are deterministic random selections from the eligible roster, without duplicates:
+- Class level 5: first passive.
+- Class levels 10, 20, 30, and 40: four active skills.
+- Character level 50: non-S classes automatically roll a class one to three ranks higher. The former class is recorded at level 50; the new class begins at level 1 and grants its first passive immediately.
+- New-class level 5 (character level 55): the new class grants its second passive.
+- New-class levels 10, 20, 30, and 40 (character levels 60, 70, 80, and 90): four more active skills.
+- Character level 100: one ultimate from the current class's broad-category pool.
+- S-rank classes do not specialize. They receive passives at levels 5, 50, and 55, active skills at 10, 20, 30, 40, 60, 70, 80, and 90, and a category ultimate at 100.
+
+Skills carry one of the six elemental affinities or no affinity, individual accuracy, status-effect applications, resource costs, range, and Battle Point cost. Physical and ranged skills multiply weapon damage; spells use fixed base damage multiplied by the equipped staff's effective rating. Support spells use fixed healing or shield values and are multiplied by staff rating as well. Accuracy begins from the existing physical (100%), ranged (90%), magic (80%), or control (70%) baseline, then uses each skill's own accuracy value and the existing hit-resolution modifiers and natural miss rolls.
+
+Passive skills apply their recorded bonuses when unlocked. Human invader AI selects unlocked offensive skills when a valid target is in range, and healer AI uses unlocked staff-scaled healing/support skills when eligible.
