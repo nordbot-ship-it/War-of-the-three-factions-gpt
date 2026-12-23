@@ -154,9 +154,10 @@ function generateWorldTileSets(seed){
     if(next!==targetId&&assigned[next])continue;
     if(next===targetId&& !['city','castle'].includes(assigned[next]))continue;
     if(next!==targetId){
-     const count=(tileById.get(next)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||seen.has(adj)&&assigned[adj]==='road'?1:0),0);
+     const adjacent=tileById.get(next)?.neighbors||[];
+     const count=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])?1:0),0);
      if(count>2)continue;
-     for(const adj of tileById.get(next)?.neighbors||[])if(assigned[adj]==='road'&&routeNeighborCount(adj)>=2)continue;
+     if(adjacent.some(adj=>assigned[adj]==='road'&&routeNeighborCount(adj)>=2))continue;
     }
     seen.add(next);previous.set(next,id);queue.push(next);
    }
@@ -169,6 +170,13 @@ function generateWorldTileSets(seed){
   if(connected.has(target))continue;
   const path=findRoadPath(target);
   if(!path)continue;
+  const additions=new Set(path.filter(id=>!assigned[id]));
+  let valid=true;
+  for(const id of additions){
+   const degree=(tileById.get(id)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||additions.has(adj)?1:0),0);
+   if(degree>2){valid=false;break}
+  }
+  if(!valid)continue;
   for(const id of path){if(!assigned[id])assigned[id]='road';connected.add(id)}
  }
  return assigned;
