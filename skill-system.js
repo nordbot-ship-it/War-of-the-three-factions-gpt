@@ -148,6 +148,8 @@
       if(cleanse&&!situation.allyHasNegativeStatus)return -Infinity;
       if(!(skill.baseHealing>0||skill.baseShield>0)&&!cleanse){
         if(!situation.hasUsefulBuffTarget||!situation.allyNeedsBuff)return -Infinity;
+        const buffEffects=(skill.statusEffects||[]).map(effect=>effect.key).filter(key=>key!=="cleansed");
+        if(buffEffects.length&&Array.isArray(situation.supportMissingEffectKeys)&&!buffEffects.some(key=>situation.supportMissingEffectKeys.includes(key)))return -Infinity;
         utility+=24;
       }
       if(cleanse)utility+=situation.allyHasDangerousNegativeStatus?32:18;
@@ -161,7 +163,6 @@
       utility-=repeatedEffects*18;
       const freshEffects=(skill.statusEffects||[]).filter(effect=>!situation.targetStatuses?.includes(effect.key)).length;
       utility+=Math.min(18,freshEffects*6);
-      if(skill.tags?.includes("control")&&situation.targetDangerous&&!situation.targetControlled)utility+=10;
       if(situation.targetHealthRatio!==undefined&&situation.targetHealthRatio<=.3)utility+=12;
       if(situation.targetPriority!==undefined)utility+=Math.max(-10,Math.min(20,Number(situation.targetPriority)||0));
     }
