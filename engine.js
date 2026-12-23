@@ -1034,18 +1034,64 @@
     else {const existing=s.inventory.items.find(i=>i.key===key);if(existing)existing.count+=count;else s.inventory.items.push({id:uid("item"),key,name:r.name,kind:r.kind,rank:r.rank||null,count});}
     addEvent(s,"crafting",`Crafted ${count} × ${r.name}.`);return clone(s.inventory);
   }
+  const VASSAL_RACE_BASELINES=Object.freeze({
+    human:{hp:100,damage:8,speed:25,range:1,size:1,role:"melee"},
+    elf:{hp:88,damage:8,speed:42,range:2,size:1,role:"ranged"},
+    dark_elf:{hp:92,damage:10,speed:38,range:2,size:1,role:"ranged"},
+    dwarf:{hp:135,damage:10,speed:18,range:1,size:1.1,role:"tank"},
+    orc:{hp:145,damage:12,speed:22,range:1,size:1.2,role:"tank"},
+    goblin:{hp:76,damage:7,speed:38,range:1,size:.8,role:"rogue"},
+    dragon:{hp:190,damage:15,speed:35,range:2,size:2,role:"mage"},
+    vampire:{hp:105,damage:12,speed:36,range:1,size:1,role:"rogue"},
+    fairy:{hp:72,damage:7,speed:52,range:2,size:.6,role:"mage"},
+    fallen_angel:{hp:125,damage:12,speed:32,range:2,size:1,role:"mage"}
+  });
+  const VASSAL_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
+  function vassalCombatStats(v){
+    const key=String(v?.race||"human").toLowerCase().trim().replace(/[ -]/g,"_"),base=VASSAL_RACE_BASELINES[key]||VASSAL_RACE_BASELINES.human;
+    const level=Math.max(1,Math.floor(Number(v?.level)||1)),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
+    const levelScale=1+(level-1)*.06,rankScale=VASSAL_RANK_MULTIPLIER[rank]||1;
+    return {hp:Math.max(1,Math.round(base.hp*levelScale*rankScale)),damage:Math.max(1,Math.round(base.damage*levelScale*rankScale)),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
+  }
+  function vassalUnitFor(s,v,position=null){
+    const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
+    const throne=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9},p=position||v.deployment?.position||throne;
+    return {id:"vassal-unit-"+v.id,vassalId:v.id,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,actionPoints:actionPointsForSize(stats.size),hp:Number(v.hp)||stats.hp,maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,range:stats.range,elementalAffinity:RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",orders:v.orders||"guard",status:v.status==="dead"?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],vassal:true};
+  }
+  function syncVassalUnit(s,v){
+    const unit=s.units.find(u=>u.vassalId===v.id);if(!unit)return null;
+    v.hp=Math.max(0,Number(unit.hp)||0);v.status=unit.status==="defeated"?"injured":unit.status==="dead"?"dead":"loyal";
+    v.wounds=clone(unit.wounds||[]);v.statusEffects=clone(unit.statusEffects||[]);
+    v.deployment={...(v.deployment||{}),floorId:unit.floorId,position:{...unit.position},mode:v.deployment?.mode||"throne"};return v;
+  }
+  function deployVassal(s,id,options={}){
+    if(s.combat?.active)throw new Error("Vassals cannot be redeployed during combat.");
+    const v=s.vassals.find(x=>x.id===id);if(!v)throw new Error("Vassal not found.");
+    const floorId=options.floorId||"floor-1";let position=null,mode="tile",stack=null;
+    if(options.unitId){stack=s.units.find(u=>u.id===options.unitId&&u.status==="active"&&u.floorId===floorId);if(!stack)throw new Error("Choose an active monster stack on this floor.");position={...stack.position};mode="stack";v.stackUnitId=stack.id;stack.vassalIds=Array.isArray(stack.vassalIds)?stack.vassalIds:[];if(!stack.vassalIds.includes(v.id))stack.vassalIds.push(v.id);}
+    else if(Number.isInteger(options.x)&&Number.isInteger(options.y))position={x:options.x,y:options.y};
+    else throw new Error("Choose a monster stack or a specific dungeon tile.");
+    const f=floor(s,floorId);if(position.x<0||position.y<0||position.x>=f.width||position.y>=f.height)throw new Error("Deployment tile is outside the floor.");
+    const room=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.x===position.x&&r.y===position.y);if(room&&(room.blocking||room.template==="wall"))throw new Error("Vassals cannot deploy inside a wall.");
+    let unit=s.units.find(u=>u.vassalId===v.id);if(unit){unit.floorId=floorId;unit.position={...position};unit.guardPosition={...position};}
+    else s.units.push(vassalUnitFor(s,v,position));
+    v.deployment={mode,floorId,position:{...position},unitId:options.unitId||null};
+    addEvent(s,"vassal",v.name+" deployed "+(mode==="stack"?"with a monster stack":"to dungeon tile ("+(position.x+1)+", "+(position.y+1)+")")+".");return clone(v);
+  }
   function createVassal(s,character) {
     if(s.player.level<3)throw new Error("Vassals unlock at Demon Lord level 3.");
-    const cap=5+Math.floor((s.player.level-3)/5)*5;
-    if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
+    const cap=5+Math.floor((s.player.level-3)/5)*5;if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
     if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
-    const v={id:uid("vassal"),name:character.name,race:character.race,level:character.level||1,rank:character.rank||"F",
-      method:character.method,status:"loyal",covert:character.race==="Human",subjectUnitIds:[],equipment:{},skills:[],xp:0,createdTurn:s.meta.turn};
-    s.vassals.push(v);s.player.vassalIds.push(v.id);ensureRelationships(s);for(const other of s.vassals)if(other.id!==v.id){adjustRelationship(s,v.id,other.id,{trust:5,bond:3});adjustRelationship(s,other.id,v.id,{trust:5,bond:3});}addEvent(s,"vassal",`${v.name} has become your vassal.`,{vassalId:v.id});return clone(v);
+    const v={id:uid("vassal"),name:character.name,race:character.race,level:character.level||1,rank:character.rank||"F",method:character.method,status:"loyal",covert:character.race==="Human",subjectUnitIds:[],equipment:clone(character.equipment||{}),skills:clone(character.skills||[]),xp:0,createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
+    const stats=vassalCombatStats(v),f=floor(s,"floor-1"),throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9};
+    v.hp=stats.hp;v.maxHp=stats.hp;v.damage=stats.damage;v.speed=stats.speed;v.deployment.position={x:throne.x,y:throne.y};
+    s.vassals.push(v);s.units.push(vassalUnitFor(s,v,v.deployment.position));s.player.vassalIds.push(v.id);ensureRelationships(s);
+    for(const other of s.vassals)if(other.id!==v.id){adjustRelationship(s,v.id,other.id,{trust:5,bond:3});adjustRelationship(s,other.id,v.id,{trust:5,bond:3});}
+    addEvent(s,"vassal",v.name+" has become your vassal and is stationed in the Throne Room.",{vassalId:v.id});return clone(v);
   }
   function releaseVassal(s,id) {
     const i=s.vassals.findIndex(v=>v.id===id);if(i<0)throw new Error("Vassal not found.");
-    const v=s.vassals.splice(i,1)[0];s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);
+    const v=s.vassals.splice(i,1)[0];s.units=s.units.filter(u=>u.vassalId!==id);s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
@@ -1479,7 +1525,7 @@
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
   }
-  function demonLordIsInCombat(s,b=s.combat){if(!b?.active)return false;const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));const enemies=(b.enemies||[]).filter(e=>e.status==="active"&&e.hp>0);const withinAttackRange=enemies.some(e=>distance(e.position,b.playerPosition)<=2);const recentlyDamaged=Number.isFinite(b.playerLastDamagedTurn)&&b.turn-b.playerLastDamagedTurn<=1;return withinAttackRange||recentlyDamaged;}
+  function demonLordIsInCombat(s,b=s.combat){if(!b?.active)return false;const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));const enemies=(b.enemies||[]).filter(e=>e.status==="active"&&e.hp>0&&!e.retreating);const withinAttackRange=enemies.some(e=>distance(e.position,b.playerPosition)<=2&&hasClearShot(s,b,e.position,b.playerPosition));const recentlyDamaged=Number.isFinite(b.playerLastDamagedTurn)&&b.turn-b.playerLastDamagedTurn<=1;const recentlyDealt=enemies.some(e=>Number.isFinite(e.lastDamageDealtTurn)&&b.turn-e.lastDamageDealtTurn<=1);return withinAttackRange||recentlyDamaged||recentlyDealt;}
   function combatMovePlayer(s,direction,options={}) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
@@ -1583,6 +1629,7 @@
       const home=b.allyStartPositions?.[unit.id];
       if(home&&unit.status==="active"&&unit.hp>0){unit.position={...home.position};unit.facing=home.facing;}
     }
+    for(const v of s.vassals||[])syncVassalUnit(s,v);
     if(b.partyState){
       const isVengeance=b.partyState.objective==="vengeance";
       for(const enemy of b.enemies||[]){
@@ -2012,7 +2059,7 @@
       const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
       if(stealthEffectiveTier(ally)>0){revealStealthAttack(s,b,ally,target);ally.stealthActive=false;ally.stealthSource=null;ally.stealthEffectiveTier=0;ally.orders="wait";}
       const damage=base===0||formation.damage===0?0:rollDamage(base*weaponDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(ally,"inspired")?1.15:1)*consumeAttackPreparation(ally,category));
-      const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category,category,attackRatingFor(ally,category,base));triggerDefensiveEffects(target,ally,damage,b,false);}
+      const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category,category,attackRatingFor(ally,category,base));ally.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,ally,damage,b,false);}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":formation.face==="backstab"?ally.name+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     };
@@ -2039,6 +2086,10 @@
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const order=ally.orders||"guard",reach=ownReach(ally);
+      const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1);
+      const inOwnEngagementRange=livingEnemies().some(enemy=>distance(ally.position||b.playerPosition,enemy.position)<=reach&&hasClearShot(s,b,ally.position||b.playerPosition,enemy.position));
+      ally.engaged=recentDamage||inOwnEngagementRange;
+      if(!ally.engaged&&order!=="chase"){ally.turnAP=0;continue;}
       useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");
       const sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
       if(Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally)))){
@@ -2405,7 +2456,7 @@
       if(formation==="frontline"||formation==="head_on")reach=1;
       if(formation==="midline")reach=Math.max(2,reach);
       if(formation==="backline"||style==="magic")reach=Math.max(3,reach);
-      const canReach=p=>sight.some(v=>v.x===p.x&&v.y===p.y)&&distance(e.position,p)<=reach;
+      const canReach=p=>sight.some(v=>v.x===p.x&&v.y===p.y)&&distance(e.position,p)<=reach&&hasClearShot(s,b,e.position,p);
       const seesCore=core.status==="active"&&core.hp>0&&canReach(core.position),seesDemon=canReach(b.playerPosition);
       if(objective==="dungeon_snipe")return party.snipeAssignments?.find(a=>a.id===e.id)?.role==="core"?seesCore:seesDemon;
       if(objective==="questing"&&party.quest){
@@ -2415,6 +2466,8 @@
         if(type==="mob")return allAllies().some(u=>u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId)&&canReach(u.position));
         return false;
       }
+      if(Number.isFinite(e.lastDamageDealtTurn)&&b.turn-e.lastDamageDealtTurn<=1)return true;
+      if(Number.isFinite(e.lastDamagedTurn)&&b.turn-e.lastDamagedTurn<=1)return true;
       if(objective==="exploration"){if(seesCore&&e.id===party.coreSaboteurId)return true;if(seesDemon)return true;return allAllies().some(u=>u.position&&canReach(u.position));}
       if(seesCore)return true;
       if(seesDemon)return true;
@@ -2422,7 +2475,10 @@
     };
     // Spotting a hostile starts an approach, not a formation split. Tactical
     // combat movement begins only once at least one party member can engage.
-    const allSeeObjective=enemyOrder.some(enemyCanEngage);
+    const engagedMembers=enemyOrder.filter(e=>e.status==="active"&&!e.retreating&&enemyCanEngage(e));
+    const allSeeObjective=engagedMembers.length>0;
+    party.engagedMemberIds=engagedMembers.map(e=>e.id);
+    for(const e of enemyOrder)e.engaged=!!(e.status==="active"&&!e.retreating&&allSeeObjective);
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
       if(allSeen&&objective==="exploration")return {...party.entrance};
@@ -2472,7 +2528,7 @@
     if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
     if(!allSeeObjective&&party.mode==="regroup"){
       let regrouped=true;
-      for(const e of enemyOrder){
+      for(const e of enemyOrder.filter(member=>member.status==="active"&&!member.retreating)){
         const home=party.combatFormation?.[e.id]||party.formation?.slots?.[e.id]&&{position:{x:party.formation.origin.x+party.formation.slots[e.id].x,y:party.formation.origin.y+party.formation.slots[e.id].y}};
         if(!home?.position)continue;
         const goal=home.position;
@@ -2528,7 +2584,7 @@
       // Capture the party's current positions exactly once when engagement
       // begins. These are the positions members must return to after combat.
       if(party.mode!=="combat"&&party.mode!=="regroup"){
-        party.combatFormation=Object.fromEntries(enemyOrder.filter(e=>e.status==="active"&&e.position).map(e=>[e.id,{position:{...e.position},facing:e.facing||"S"}]));
+        party.combatFormation=Object.fromEntries(enemyOrder.filter(e=>e.status==="active"&&!e.retreating&&e.position).map(e=>[e.id,{position:{...e.position},facing:e.facing||"S"}]));
         party.combatStartedTurn=b.turn;
       }
       party.mode="combat";
@@ -2790,7 +2846,7 @@
             if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,targetAlly);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
             const rawDamage=formationResult.damage===0?0:rollDamage(base*weaponDamageMultiplier(enemy,category)*formationResult.damage*check.damageMultiplier*(physical?.75:1)*(stealthStrike?1.25:1));
             const bodyParts=initializeBodyParts(targetAlly),bodyPartKeys=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),hitPart=bodyPartKeys[Math.floor(Math.random()*bodyPartKeys.length)]||"torso",armorHit=resolveArmorDamage(targetAlly,rawDamage,attackRatingFor(enemy,category,base),category,hitPart),damage=armorHit.damage;
-            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift(targetAlly.name+"'s "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");normalizeUnitStack(targetAlly);
+            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);if(damage>0){enemy.lastDamageDealtTurn=b.turn;targetAlly.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;}staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift(targetAlly.name+"'s "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");normalizeUnitStack(targetAlly);
             if(objective==="questing"&&party.quest?.targetType==="mob"&&!party.questCompleted&&targetAlly.status==="defeated"&&(!party.quest.targetId||party.quest.targetId===targetAlly.id||party.quest.targetId===targetAlly.unitKey)){party.questCompleted=true;b.log.unshift("Quest objective completed: target monster defeated.");}
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
@@ -2872,7 +2928,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
