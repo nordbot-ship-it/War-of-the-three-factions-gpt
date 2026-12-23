@@ -179,7 +179,7 @@ function generateWorldTileSets(seed){
     const adjacent=tileById.get(next)?.neighbors||[];
     if(next!==targetId){
      const degree=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||pathRoads.has(adj)?1:0),0);
-     if(degree>2)continue;
+     if(degree>1)continue;
      let blocked=false;
      for(const adj of adjacent){
       if(assigned[adj]==='road'&&routeNeighborCount(adj)>=2){blocked=true;break}
