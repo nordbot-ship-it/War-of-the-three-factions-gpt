@@ -163,8 +163,10 @@ function generateWorldTileSets(seed){
    if(id===targetId){found=id;break}
    for(const next of tileById.get(id)?.neighbors||[]){
     if(seen.has(next))continue;
-    if(next!==targetId&&['city','castle'].includes(assigned[next]))continue;
     if(next===targetId&&!['city','castle'].includes(assigned[next]))continue;
+    if(next!==targetId&&['city','castle'].includes(assigned[next])){
+     seen.add(next);previous.set(next,id);queue.push(next);continue;
+    }
     const adjacent=tileById.get(next)?.neighbors||[];
     if(next!==targetId){
      const degree=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||pathRoads.has(adj)?1:0),0);
