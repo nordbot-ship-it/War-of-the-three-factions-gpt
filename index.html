@@ -204,6 +204,40 @@ function generateWorldTileSets(seed){
    for(const id of path){if(!['city','castle'].includes(assigned[id]))assigned[id]='road';connected.add(id)}
   }
  }
+ // If a settlement cannot be reached without creating a road junction above
+ // degree two, relocate it to a legal tile directly beside its connected network.
+ for(const component of components){
+  const componentSet=new Set(component);
+  const localCities=cityIds.filter(id=>componentSet.has(id));
+  if(!localCities.length)continue;
+  const reachable=new Set([localCities[0]]),queue=[localCities[0]];
+  for(let head=0;head<queue.length;head++)for(const next of tileById.get(queue[head])?.neighbors||[]){
+   if(routeTypes.has(assigned[next])&&!reachable.has(next)){reachable.add(next);queue.push(next)}
+  }
+  const canAttach=id=>{
+   const adjacent=tileById.get(id)?.neighbors||[];
+   if(!adjacent.some(next=>reachable.has(next)))return false;
+   return adjacent.every(next=>assigned[next]!=='road'||routeNeighborCount(next)<2);
+  };
+  for(const oldId of [...localCities]){
+   if(reachable.has(oldId))continue;
+   const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&cityTerrain.has(tileById.get(id).terrain)&&canAttach(id));
+   options.sort((a,b)=>Number(!!assigned[a])-Number(!!assigned[b])||hash((seed||1)+99173,tileById.get(a).cx|0)-hash((seed||1)+99173,tileById.get(b).cx|0));
+   const next=options[0];if(!next)continue;
+   delete assigned[oldId];assigned[next]='city';cityIds[cityIds.indexOf(oldId)]=next;reachable.add(next);
+  }
+  const localCastles=castleIds.filter(id=>componentSet.has(id));
+  for(const oldId of [...localCastles]){
+   if(reachable.has(oldId))continue;
+   const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&villageTerrain.has(tileById.get(id).terrain)&&worldTileDistance(id,new Set(cityIds.filter(city=>componentSet.has(city))),15)<=15&&canAttach(id));
+   options.sort((a,b)=>Number(!!assigned[a])-Number(!!assigned[b])||hash((seed||1)+199999,tileById.get(a).cy|0)-hash((seed||1)+199999,tileById.get(b).cy|0));
+   const next=options[0];if(!next)continue;
+   delete assigned[oldId];assigned[next]='castle';castleIds[castleIds.indexOf(oldId)]=next;reachable.add(next);
+  }
+ }
+ // A city that gains a castle cannot also retain a nearby fort.
+ const finalCitiesWithCastle=new Set(cityIds.filter(city=>castleIds.some(castle=>worldTileDistance(city,[castle],15)<=15)));
+ for(const fortId of [...fortIds])if([...finalCitiesWithCastle].some(city=>worldTileDistance(fortId,[city],10)<=10))delete assigned[fortId];
  return assigned;
 }
 function getWorldTileSet(tileOrId){
