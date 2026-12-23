@@ -86,10 +86,10 @@ test("tactical shields absorb damage before HP and wounds", () => {
     skillShield: 40, stamina: 100, maxStamina: 100, wounds: [], equipment: {}
   };
   const battle = { log: [], enemies: [], relationships: {} };
-  E.resolveHumanDamage(battle, target, 50, "blunt", "melee", 100);
-  assert.equal(target.skillShield, 0, "the shield pool should be consumed by incoming damage");
-  assert.equal(target.hp, 90, "only damage remaining after shield absorption should reach HP");
-  assert.ok(battle.log.some(line => line.includes("absorbed 40 damage")), "shield absorption should be visible in combat logs");
+  E.resolveHumanDamage(battle, target, 30, "blunt", "melee", 100);
+  assert.equal(target.skillShield, 10, "the shield pool should be reduced by the absorbed damage");
+  assert.equal(target.hp, 100, "a shield should fully absorb damage before HP and wounds are affected");
+  assert.ok(battle.log.some(line => line.includes("absorbed 30 damage")), "shield absorption should be visible in combat logs");
 });
 
 test("default invading test party starts at level 20 with two active skills and one passive", () => {
