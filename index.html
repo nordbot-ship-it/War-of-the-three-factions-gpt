@@ -404,6 +404,37 @@ function generateCountries(seed,tileSets){
    distance.set(id,0);owner.set(id,country.id);push({id,cost:0,countryId:country.id});
   }
  }
+ // The atlas includes disconnected components (for example, detached islands
+ // and separated landmasses). Any component without a city anchor must receive
+ // its own seed, assigned to the country whose capital is geographically closest.
+ // Expansion within that component still follows the actual territory neighbors.
+ const visitedComponents=new Set();
+ for(const startTile of tiles){
+  if(visitedComponents.has(startTile.id))continue;
+  const component=[],queue=[startTile.id];visitedComponents.add(startTile.id);
+  let hasSeed=false;
+  for(let qi=0;qi<queue.length;qi++){
+   const id=queue[qi],tile=tileById.get(id);component.push(tile);
+   if(owner.has(id))hasSeed=true;
+   for(const nextId of tile?.neighbors||[]){
+    if(tileById.has(nextId)&&!visitedComponents.has(nextId)){
+     visitedComponents.add(nextId);queue.push(nextId);
+    }
+   }
+  }
+  if(!hasSeed){
+   let seedTile=null,seedCountry=null,bestDistance=Infinity;
+   for(const tile of component)for(const country of countries){
+    const capital=tileById.get(country.capitalId);
+    const dx=tile.cx-capital.cx,dy=tile.cy-capital.cy,d=dx*dx+dy*dy;
+    if(d<bestDistance){bestDistance=d;seedTile=tile;seedCountry=country}
+   }
+   if(seedTile){
+    owner.set(seedTile.id,seedCountry.id);distance.set(seedTile.id,0);
+    push({id:seedTile.id,cost:0,countryId:seedCountry.id});
+   }
+  }
+ }
  // Every territory remains reachable. Preferred natural-border terrain has
  // the lowest traversal cost; disfavored terrain is more expensive, never blocked.
  // This avoids disconnected leftovers being assigned by straight-line distance.
