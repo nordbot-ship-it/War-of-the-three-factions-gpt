@@ -115,3 +115,58 @@ test("all planned Demon Lord races have an elemental affinity for selection", ()
     assert.doesNotThrow(() => E.changeDemonLordRace(s, race), race);
   }
 });
+
+test("Dwarf Drinking Bout consumes beer only on turns 3, 6, and 9, then recruits", () => {
+  const s=E.createInitialState({id:"dwarf-ceremony",country:"Test",lat:0,lng:0});
+  s.player.level=10;E.changeDemonLordRace(s,"Dwarf");
+  s.inventory.items.push({id:"beer-stack",key:"beer",catalogId:"beer",name:"Beer",count:300,rank:"E"});
+  s.prisoners.push({id:"prisoner-f",capturedFromId:"target-f",name:"Captured F-rank",race:"Human",rank:"F",level:2,status:"prisoner"});
+  const started=E.startVassalRecruitment(s,"prisoner-f");
+  assert.equal(started.ceremony.beerPerPayment,100);
+  for(let turn=1;turn<=2;turn++){E.processVassalCeremonyTurn(s);assert.equal(s.inventory.items[0].count,300);}
+  E.processVassalCeremonyTurn(s);assert.equal(s.inventory.items[0].count,200);
+  for(let turn=4;turn<=5;turn++)E.processVassalCeremonyTurn(s);
+  assert.equal(s.inventory.items[0].count,200);
+  E.processVassalCeremonyTurn(s);assert.equal(s.inventory.items[0].count,100);
+  for(let turn=7;turn<=8;turn++)E.processVassalCeremonyTurn(s);
+  assert.equal(s.vassals.length,0);
+  const finished=E.processVassalCeremonyTurn(s);
+  assert.equal(finished.completed,true);
+  assert.equal(s.inventory.items.length,0);
+  assert.equal(s.vassals.length,1);
+  assert.equal(s.vassals[0].method,"drinking_bout");
+});
+
+test("Dwarf Drinking Bout cancels if beer is missing at a payment checkpoint", () => {
+  const s=E.createInitialState({id:"dwarf-cancel",country:"Test",lat:0,lng:0});
+  s.player.level=3;E.changeDemonLordRace(s,"Dwarf");
+  s.inventory.items.push({id:"beer-stack",key:"beer",name:"Beer",count:30});
+  s.prisoners.push({id:"prisoner-1",capturedFromId:"target-1",name:"Target",race:"Human",rank:"F",status:"prisoner"});
+  E.startVassalRecruitment(s,"prisoner-1");
+  for(let turn=0;turn<3;turn++)E.processVassalCeremonyTurn(s);
+  assert.equal(s.vassalCeremony,undefined);
+  assert.equal(s.vassals.length,0);
+  assert.equal(s.inventory.items.reduce((n,item)=>n+(Number(item.count)||0),0),0);
+});
+
+test("Dwarf E-rank target costs 150 Beer per payment at Demon Lord level 10", () => {
+  const s=E.createInitialState({id:"dwarf-e-rank",country:"Test",lat:0,lng:0});
+  s.player.level=10;E.changeDemonLordRace(s,"Dwarf");
+  s.inventory.items.push({id:"beer-stack",key:"beer",name:"Beer",count:450});
+  s.prisoners.push({id:"prisoner-e",capturedFromId:"target-e",name:"E-rank Target",race:"Human",rank:"E",status:"prisoner"});
+  const result=E.startVassalRecruitment(s,"prisoner-e");
+  assert.equal(result.ceremony.beerPerPayment,150);
+  assert.equal(result.ceremony.totalTurns,9);
+});
+
+test("Oni Submission accepts captured targets only when personally downed by the Demon Lord", () => {
+  const s=E.createInitialState({id:"oni-ceremony",country:"Test",lat:0,lng:0});
+  s.player.level=3;E.changeDemonLordRace(s,"Oni");
+  s.prisoners.push({id:"prisoner-oni",capturedFromId:"target-oni",name:"Target",race:"Human",rank:"F",status:"prisoner",downedByDemonLord:true});
+  assert.throws(()=>E.startVassalRecruitment(s,"prisoner-oni"),/personally down/);
+  s.prisoners[0].downedByDemonLordId="player";
+  const result=E.startVassalRecruitment(s,"prisoner-oni");
+  assert.equal(result.completed,true);
+  assert.equal(result.vassal.method,"submission");
+  assert.equal(s.vassals.length,1);
+});
