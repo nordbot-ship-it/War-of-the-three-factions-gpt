@@ -170,20 +170,21 @@ function refreshTerritories(){
  const renderToken=++territoryRenderToken;
  territoryLayer.clearLayers();
  if(map.getZoom()<8){$('mapStatus').textContent='Zoom in to level 8 or closer to reveal individual land territories (75% minimum land coverage).';return}
- const bounds=map.getBounds(),south=Math.max(-60,bounds.getSouth()),north=Math.min(80,bounds.getNorth()),minY=Math.floor((south+90)/WORLD_TILE_STEP),maxY=Math.floor((north+90)/WORLD_TILE_STEP),tiles=[];
- const max=350;
- for(let iy=minY;iy<=maxY&&tiles.length<max;iy++){
+ const bounds=map.getBounds(),center=map.getCenter(),south=Math.max(-60,bounds.getSouth()),north=Math.min(80,bounds.getNorth()),minY=Math.floor((south+90)/WORLD_TILE_STEP),maxY=Math.floor((north+90)/WORLD_TILE_STEP),candidates=[];
+ const max=700;
+ for(let iy=minY;iy<=maxY;iy++){
   const rowLat=-90+(iy+.5)*WORLD_TILE_STEP,cos=Math.max(.12,Math.cos(rowLat*Math.PI/180)),dLon=WORLD_TILE_STEP/cos,minX=Math.floor((bounds.getWest()+180)/dLon),maxX=Math.floor((bounds.getEast()+180)/dLon);
-  for(let ix=minX;ix<=maxX&&tiles.length<max;ix++){
+  for(let ix=minX;ix<=maxX;ix++){
    const lng=-180+(ix+.5)*dLon;
    if(lng< -180||lng>180)continue;
-   tiles.push({lat:rowLat,lng});
+   const dx=(lng-center.lng)/dLon,dy=(rowLat-center.lat)/WORLD_TILE_STEP;candidates.push({lat:rowLat,lng,distance:dx*dx+dy*dy});
   }
  }
+ candidates.sort((a,b)=>a.distance-b.distance);const tiles=candidates.slice(0,max);
  let index=0,count=0,landRejected=0;
  const drawBatch=()=>{
   if(renderToken!==territoryRenderToken||!map||!state?.started)return;
-  const stop=Math.min(index+12,tiles.length);
+  const stop=Math.min(index+24,tiles.length);
   for(;index<stop;index++){
    const t=territoryAt(tiles[index].lat,tiles[index].lng);
    if(!t.valid){landRejected++;continue}
