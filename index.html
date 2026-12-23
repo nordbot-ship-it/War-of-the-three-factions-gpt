@@ -72,6 +72,33 @@ const TERRAIN_TYPES={
  mesa:{id:'mesa',name:'Mesa',class:'land',description:'Desert mountains: elevated plateaus, steep escarpments, and arid rock formations.'},
  ocean:{id:'ocean',name:'Ocean',class:'water',description:'Open saltwater; distinct from coastal land and inland lakes.'}
 };
+const WORLD_TILE_SET_TYPES=Object.freeze({
+ road:Object.freeze({id:'road',name:'Road'}),
+ village:Object.freeze({id:'village',name:'Village'}),
+ town:Object.freeze({id:'town',name:'Town'}),
+ city:Object.freeze({id:'city',name:'City'}),
+ port:Object.freeze({id:'port',name:'Port'}),
+ fort:Object.freeze({id:'fort',name:'Fort'}),
+ castle:Object.freeze({id:'castle',name:'Castle'}),
+ watch_tower:Object.freeze({id:'watch_tower',name:'Watch Tower'})
+});
+const WORLD_TILE_SET_IDS=Object.keys(WORLD_TILE_SET_TYPES);
+const WORLD_TILE_SET_SPAWN_CHANCE=.06;
+function generateWorldTileSets(seed){
+ const assigned={};
+ tiles.forEach((tile,index)=>{
+  if(hash((seed||1)+7919,index+104729)>=WORLD_TILE_SET_SPAWN_CHANCE)return;
+  const typeIndex=Math.floor(hash((seed||1)+15485863,index+32452843)*WORLD_TILE_SET_IDS.length);
+  assigned[tile.id]=WORLD_TILE_SET_IDS[Math.min(typeIndex,WORLD_TILE_SET_IDS.length-1)];
+ });
+ return assigned;
+}
+function getWorldTileSet(tileOrId){
+ const id=typeof tileOrId==='string'?tileOrId:tileOrId?.id;
+ const type=state?.world?.tileSets?.[id];
+ return type?WORLD_TILE_SET_TYPES[type]||null:null;
+}
+function normalizeWorldTileSetId(value){const id=String(value||'').toLowerCase().replace(/[ -]+/g,'_');return WORLD_TILE_SET_TYPES[id]?id:null}
 const TERRAIN_IDS=Object.keys(TERRAIN_TYPES);
 function normalizeTerrainId(value){const id=String(value||'').toLowerCase().replace(/[ -]+/g,'_');return TERRAIN_TYPES[id]?id:null}
 function setTileTerrain(id,terrain){const tile=tileById.get(id),terrainId=normalizeTerrainId(terrain);if(!tile||!terrainId)return false;tile.terrain=terrainId;return true}
@@ -194,7 +221,7 @@ function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.wor
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
-window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,setTileTerrain,getTileTerrain,getTerrainCounts:()=>({...window.FantasyWorldTerrainCounts})};
+window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,worldTileSetTypes:WORLD_TILE_SET_TYPES,worldTileSetIds:WORLD_TILE_SET_IDS,normalizeWorldTileSetId,getWorldTileSet,setTileTerrain,getTileTerrain,getTerrainCounts:()=>({...window.FantasyWorldTerrainCounts})};
 function beginSetup(){if(!mapReady){$('mapStatus').textContent='The atlas is still loading. Please wait a moment.';return}state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;mapViews.setup={scale:1,ox:0,oy:0};$('startHere').disabled=true;$('startSelection').textContent='Select a valid land territory on the map.';show('setup');drawMap('setup');$('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated; all meet the 75% land requirement.'}
 function buildTestOwnership(startId,seed){
  const sizes=[300,350,400,450,500,550,600,450,400,350,300,350];
@@ -248,7 +275,7 @@ function buildTestOwnership(startId,seed){
  const chaosCount=Object.values(owners).filter(v=>v==='chaos'||v==='you').length;
  const orderCount=orderIds.size;
  if(chaosCount!==5000||orderCount!==1000)throw new Error('Ownership allocation mismatch: '+chaosCount+' Demon Lord, '+orderCount+' Order.');
- return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'test-v1',counts:{demonLord:5000,neutral:14000,order:1000},clusterSeeds,owners};
+ return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'test-v1',counts:{demonLord:5000,neutral:14000,order:1000},clusterSeeds,owners,tileSets:generateWorldTileSets(seed)};
 }
 function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:7,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:buildTestOwnership(pendingStart.id,seed)};$('gameMapWrap').insertBefore($('worldMap'),$('gameMapWrap').firstChild);mapViews.game={scale:1,ox:0,oy:0};renderGame();sendDungeonInit();show('game');drawMap('game')}
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent=state.gameOver?'GAME OVER · Day '+state.day+' · Turn '+state.turn:'Day '+state.day+' · Turn '+state.turn;$('endTurn').disabled=!!state.gameOver;if(state.gameOver)$('turnMessage').textContent='The Demon Lord has fallen. This world can no longer advance.';const counts=state.world?.counts;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Ownership test · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString();}
@@ -271,6 +298,11 @@ function drawMap(which){
  if(mark&&which==='setup'&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
  // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
  if(which==='game'&&state?.turn===3){ctx.fillStyle='rgba(5,9,24,.52)';ctx.fillRect(0,0,MAP_W,MAP_H)}
+  if(which==='game'&&state?.world?.tileSets){
+   ctx.save();ctx.fillStyle='#ffd52a';ctx.strokeStyle='rgba(45,35,0,.9)';
+   for(const tile of tiles){if(state.world.tileSets[tile.id]){ctx.beginPath();ctx.arc(tile.cx,tile.cy,2.2/view.scale,0,Math.PI*2);ctx.fill();ctx.lineWidth=.65/view.scale;ctx.stroke()}}
+   ctx.restore();
+  }
  const selected=selectedTileId?tileById.get(selectedTileId):null;
  if(selected&&which==='game'){
   const mine=ownerFor(selected)==='you';
@@ -293,7 +325,7 @@ function attachMapControls(){
 }
 function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('startHere').disabled=true;$('startSelection').textContent='That location is ocean.';drawMap(which)}return}
  if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+tile.neighbors.length+' bordering territories.'}
- else{selectedTileId=tile.id;$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+tile.neighbors.length+' bordering territories.'}
+ else{selectedTileId=tile.id;$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(getWorldTileSet(tile)?.name||'No Building Feature')+' · '+tile.neighbors.length+' bordering territories.'}
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
