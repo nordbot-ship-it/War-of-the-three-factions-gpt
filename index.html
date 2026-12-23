@@ -381,7 +381,7 @@ function assignCountryNames(countries,seed){
   const country=countries[index];
   if(country.origin&&country.name&&!/^Country \d+$/.test(country.name))continue;
   const origin=origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
-  const names=[...new Set(data[origin]?.countryNames||[])];
+  const names=[...new Set(data[origin]||[])];
   if(!names.length)throw new Error('No country names are available for '+origin+'.');
   const combinations=[];
   const addCombinations=(size,start=0,parts=[])=>{
