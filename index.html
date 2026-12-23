@@ -156,6 +156,7 @@ function generateWorldTileSets(seed){
     if(next!==targetId){
      const count=(tileById.get(next)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||seen.has(adj)&&assigned[adj]==='road'?1:0),0);
      if(count>2)continue;
+     for(const adj of tileById.get(next)?.neighbors||[])if(assigned[adj]==='road'&&routeNeighborCount(adj)>=2)continue;
     }
     seen.add(next);previous.set(next,id);queue.push(next);
    }
