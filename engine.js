@@ -2380,17 +2380,14 @@
       addEvent(s,"combat","The last owned Dungeon Core was destroyed. The Demon Lord and all minions died instantly.");
       return true;
     };
-    const reviveBPSpent=new Map();
     const reviveHelpers=[...livingEnemies()];
     for(const helper of reviveHelpers){
-      let bp=3;
       const healer=helper.role==="healer",cost=healer?2:3,wait=healer?1:2;
       const candidates=b.enemies.filter(e=>e.status==="downed"&&b.turn-(e.downedAtTurn??b.turn)>=wait)
         .filter(e=>healer?(distance(helper.position,e.position)<=(helper.reviveRange||3)&&lineClear(helper.position,e.position)):(helper.position.x===e.position.x&&helper.position.y===e.position.y));
       const target=candidates.sort((a,c)=>((a.hp/a.maxHp)-getRelationship(s,helper.id,a.id).bond*.002)-((c.hp/c.maxHp)-getRelationship(s,helper.id,c.id).bond*.002))[0];
-      if(target&&bp>=cost){
-        bp-=cost;target.status="active";target.hp=Math.max(1,Math.ceil(target.maxHp*.25));delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;target.icon=null;
-        reviveBPSpent.set(helper.id,cost);
+      if(target&&Number(helper.turnBP||0)>=cost){
+        helper.turnBP-=cost;target.status="active";target.hp=Math.max(1,Math.ceil(target.maxHp*.25));delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;target.icon=null;
         recordCharacterRevived(s,helper.id,target.id);b.log.unshift(helper.name+" revived "+target.name+" for "+target.hp+"/"+target.maxHp+" HP · "+cost+" BP.");
       }
     }
@@ -2786,7 +2783,7 @@
       if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
       useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
       if(party.resourceWithdrawing){enemy.turnBP=0;continue;}
-      enemy.turnBP=Math.max(0,Number(enemy.turnBP||0)-(reviveBPSpent.get(enemy.id)||0));
+      enemy.turnBP=Math.max(0,Number(enemy.turnBP||0));
       if(hasStatus(enemy,"stunned")){enemy.turnBP=0;b.log.unshift(enemy.name+" is stunned by blinding light and loses its turn.");continue;}
       const behaviors=enemy.behaviors||[];
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
