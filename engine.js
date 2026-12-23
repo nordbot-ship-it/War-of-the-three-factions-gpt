@@ -1371,7 +1371,7 @@
       if((Number(target.hp)||maxHp)<=hpSacrifice)throw new Error("The target does not have enough HP to survive the Beast Sympathy sacrifice.");
       spendMaxAp();s.player.stamina=0;target.hp=Math.max(1,(Number(target.hp)||maxHp)-hpSacrifice);target.maxHp=Math.max(1,maxHp-hpSacrifice);target.beastSympathyHpSacrifice=hpSacrifice;
       const result=complete("sympathy",{hp:target.hp,maxHp:target.maxHp,beastSympathyHpSacrifice:hpSacrifice});
-      const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.hp=Math.min(stored.hp,Math.max(1,Math.round(stored.maxHp*.75)));stored.maxHp=Math.max(1,Math.round(stored.maxHp*.75));syncVassalUnit(s,stored);
+      const stored=s.vassals.find(v=>v.id===result.vassal.id),reducedMaxHp=Math.max(1,Math.round(stored.maxHp*.75)),unit=s.units.find(u=>u.vassalId===stored.id);stored.hp=Math.min(stored.hp,reducedMaxHp);stored.maxHp=reducedMaxHp;if(unit){unit.hp=stored.hp;unit.maxHp=reducedMaxHp;unit.unitMaxHp=reducedMaxHp;}syncVassalUnit(s,stored);
       result.vassal=clone(stored);return result;
     }
     if(race==="fairy"){
