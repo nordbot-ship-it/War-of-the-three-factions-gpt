@@ -1167,7 +1167,7 @@
     const race=String(s.player.race||"").toLowerCase().replace(/[ _-]/g,""),target=vassalCeremonyCandidate(s,targetId);
     if(race==="oni"){if(!target.downedByDemonLord||(target.downedByDemonLordId&&target.downedByDemonLordId!=="player"))throw new Error("Oni Submission requires the Demon Lord to personally down the target. Capturing them afterward still qualifies.");const v=createVassal(s,{...target,race:target.race||"Human",method:"submission"});addEvent(s,"vassal",v.name+" was forced into Oni Submission after being personally downed by the Demon Lord.");return {completed:true,vassal:v};}
     if(race!=="dwarf")throw new Error("Recruitment ceremonies for your selected race are not implemented yet.");
-    if(!target.name||!target.race)throw new Error("The target character details are incomplete.");
+    if(!target.name)throw new Error("The target character details are incomplete.");target.race=target.race||"Human";
     const rank=String(target.rank||"F").toUpperCase(),multiplier=VASSAL_BEER_RANK_MULTIPLIERS[rank];if(!multiplier)throw new Error("The target has an unsupported rank for the Drinking Bout.");
     const beerPerPayment=Math.ceil(10*s.player.level*multiplier),owned=(s.inventory.items||[]).filter(i=>i.key==="beer"||i.catalogId==="beer").reduce((n,i)=>n+Math.max(0,Number(i.count)||0),0);
     if(owned<beerPerPayment*3)throw new Error("You need at least "+(beerPerPayment*3)+" Beer to begin this 9-turn Drinking Bout.");
