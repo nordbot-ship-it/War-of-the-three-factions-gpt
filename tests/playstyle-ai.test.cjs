@@ -17,6 +17,14 @@ test("playstyle preferences default to neutral and clamp to the 0-100 scale", ()
   assert.deepEqual(Object.keys(style.skill_preferences), []);
 });
 
+test("catalogue leadership values populate the party leader profile and tactical preferences", () => {
+  const style = E.normalizePlaystyle({ leadership: { stealth_preference: 88, ambush_preference: 91, objective_priority: 80, tactical_intelligence: 95 }, party_leadership: {} });
+  assert.equal(style.stealth_preference, 88);
+  assert.equal(style.ambush_preference, 91);
+  assert.equal(style.party_leadership.tactical_intelligence, 95);
+  assert.equal(style.party_leadership.objective_priority, 80);
+});
+
 test("raid leader doctrine combines leader temperament with party composition", () => {
   const leader = {
     id: "leader", status: "active", hp: 100, className: "Tactician",
@@ -33,16 +41,26 @@ test("raid leader doctrine combines leader temperament with party composition", 
   assert.ok(["frontline", "backline", "midline", "flanker", "backstab"].includes(doctrine.formation));
 });
 
-test("raid obedience uses directional Trust and Bond and allows preference conflict to reduce compliance", () => {
+test("raid objective variables preserve the assigned goal but adapt to leader temperament", () => {
+  const base = E.raidObjectiveProfile("grinding", { activeLeader: true, caution: 90, tacticalIntelligence: 90, aggressiveness: 20, recklessness: 10, objectivePriority: 95 });
+  const reckless = E.raidObjectiveProfile("grinding", { activeLeader: true, caution: 10, tacticalIntelligence: 10, aggressiveness: 90, recklessness: 90, objectivePriority: 20 });
+  assert.equal(base.objective, "grinding");
+  assert.equal(reckless.objective, "grinding");
+  assert.ok(base.trapChance < reckless.trapChance);
+  assert.ok(base.combat < reckless.combat);
+  assert.ok(base.retreatMultiplier < reckless.retreatMultiplier);
+});
+
+test("raid obedience uses directional Trust and Bond and accounts for a stronger alternative formation preference", () => {
   const s = E.createInitialState({ id: "playstyle-obedience", country: "Test", lat: 0, lng: 0 });
-  const member = { id: "member", status: "active", playstyle: { formation: { backstab: 100 } } };
+  const member = { id: "member", status: "active", playstyle: { formation: { backstab: 100, frontline: 0 } } };
   const leader = { id: "leader", status: "active" };
   s.units.push(member);
   s.vassals.push(leader);
   E.adjustRelationship(s, "member", "leader", { trust: 10, bond: 0 });
-  const lowTrust = E.raidOrderFollowChance(s, member, leader, { behavior: "backstab", preferenceValue: 0 });
+  const lowTrust = E.raidOrderFollowChance(s, member, leader, { behavior: "frontline" });
   E.adjustRelationship(s, "member", "leader", { trust: 80, bond: 80 });
-  const highTrust = E.raidOrderFollowChance(s, member, leader, { behavior: "backstab", preferenceValue: 0 });
+  const highTrust = E.raidOrderFollowChance(s, member, leader, { behavior: "frontline" });
   assert.ok(highTrust > lowTrust);
   assert.ok(lowTrust < 0.5, "strong personal preference conflict can cause disobedience");
 });
