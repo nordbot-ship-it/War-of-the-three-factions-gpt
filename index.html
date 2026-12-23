@@ -115,17 +115,66 @@ function generateWorldTileSets(seed){
   .filter(x=>x.roll<WORLD_TILE_SET_SPAWN_CHANCE)
   .sort((a,b)=>a.pick-b.pick);
  const eligible=(tile,type)=>type==='port'?['coastland','riverland','lakeland'].includes(tile.terrain):type==='city'?cityTerrain.has(tile.terrain):type==='town'?townTerrain.has(tile.terrain):type==='village'?villageTerrain.has(tile.terrain):type==='watch_tower';
+ // Settlement centers grow into irregular, radial clusters. Directions are
+ // based on the eight compass sectors around each center; each spoke has its
+ // own independently seeded reach, so clusters are deliberately asymmetric.
+ const directionCount=8;
+ const directionAngle=(tile,center)=>Math.atan2(-(tile.cy-center.cy),tile.cx-center.cx);
+ const directionSector=(tile,center)=>{
+  const angle=(directionAngle(tile,center)+Math.PI*2)%(Math.PI*2);
+  return Math.round(angle/(Math.PI*2/directionCount))%directionCount;
+ };
+ const seeded=(salt,index)=>hash((seed||1)+salt,index+271828);
+ function weightedReach(roll,weights){
+  let total=weights.reduce((a,b)=>a+b,0),v=roll*total;
+  for(let i=0;i<weights.length;i++){v-=weights[i];if(v<0)return i}
+  return weights.length-1;
+ }
+ function growSettlementCluster(center,type,item){
+  const terrain=type==='city'?cityTerrain:type==='town'?townTerrain:villageTerrain;
+  const weights=type==='city'?[0,34,34,20,12]:type==='town'?[48,38,10,4]:[88,12];
+  const reaches=Array.from({length:directionCount},(_,d)=>weightedReach(seeded(81001+item.index*13,d),weights));
+  if(type==='city')reaches[weightedReach(seeded(82003,item.index),Array(8).fill(1))]=Math.max(3,reaches[weightedReach(seeded(82003,item.index),Array(8).fill(1))]);
+  if(type==='town'&&!reaches.some(n=>n>=1))reaches[weightedReach(seeded(82007,item.index),Array(8).fill(1))]=1;
+  if(type==='village'&&seeded(82009,item.index)<.12)reaches[weightedReach(seeded(82011,item.index),Array(8).fill(1))]=1;
+  const centerId=center.id;
+  if(assigned[centerId]||!terrain.has(center.terrain))return;
+  assigned[centerId]=type;
+  const spokes=Array.from({length:directionCount},()=>({id:centerId,used:new Set([centerId])}));
+  for(let step=1;step<=(type==='city'?4:type==='town'?3:1);step++){
+   for(let d=0;d<directionCount;d++){
+    if(reaches[d]<step)continue;
+    const spoke=spokes[d],current=tileById.get(spoke.id);
+    const options=(current?.neighbors||[]).map(id=>tileById.get(id)).filter(t=>t&&!spoke.used.has(t.id)&&!assigned[t.id]&&terrain.has(t.terrain));
+    options.sort((a,b)=>{
+     const da=directionAngle(a,center),db=directionAngle(b,center);
+     const target=d*Math.PI*2/directionCount;
+     const diff=x=>Math.abs(Math.atan2(Math.sin(x-target),Math.cos(x-target)));
+     return diff(da)-diff(db)||seeded(83000+item.index*17,a.id)-seeded(83000+item.index*17,b.id);
+    });
+    const next=options[0];
+    if(!next)continue;
+    assigned[next.id]=type;spoke.id=next.id;spoke.used.add(next.id);
+   }
+  }
+ }
  for(const item of candidates){
   const {tile}=item;
   const type=WORLD_TILE_SET_IDS[Math.min(7,Math.floor(item.pick*8))];
-  if(type==='road')continue;
-  if(type==='castle'||type==='fort')continue;
+  if(type==='road'||type==='castle'||type==='fort')continue;
   if(!eligible(tile,type)||assigned[tile.id])continue;
+  if(type==='city'||type==='town'||type==='village'){
+   growSettlementCluster(tile,type,item);
+   if(type==='city'&&assigned[tile.id]==='city')cityIds.push(tile.id);
+   continue;
+  }
   if(type==='port'&&worldTileDistance(tile.id,new Set(portIds),20)<=20)continue;
   assigned[tile.id]=type;
-  if(type==='city')cityIds.push(tile.id);
   if(type==='port')portIds.push(tile.id);
  }
+ // Include every city tile in the city network, not only cluster centers.
+ cityIds.length=0;
+ for(const tile of tiles)if(assigned[tile.id]==='city')cityIds.push(tile.id);
  // Castles require a city or port within 15 tiles and stay at least 15 tiles apart.
  const cityDistances=worldTileDistances([...cityIds,...portIds],15);
  let castleDistances=worldTileDistances([],15);
