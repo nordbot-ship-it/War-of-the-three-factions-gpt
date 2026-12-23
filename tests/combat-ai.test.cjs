@@ -6,6 +6,10 @@ const assert = require("node:assert/strict");
 
 const context = { window: {}, console, Date, Math, JSON, Object, Array, Number, String, Set, Map };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../items.js"), "utf8"), context);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../skill-system.js"), "utf8"), context);
+const testClasses=["Tank","Physical Fighter","Ranged Fighter","Mage","Healer","Support"].map(name=>({name,className:name,rank:"F"}));
+context.window.GameClassCatalog={classes:testClasses};
+context.window.GameSkillCatalogue=context.window.GameSkillSystem.build(testClasses);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../engine.js"), "utf8"), context);
 const E = context.window.GameEngine;
 
@@ -67,6 +71,18 @@ test("allied units use one shared BP pool for movement and combat", () => {
   assert.ok(ally.turnBP >= 0 && ally.turnBP <= ally.turnBPMax, "allied BP should remain within its turn budget");
   assert.equal(ally.turnAP, undefined, "allied units should not receive a separate AP combat pool");
   assert.equal(ally.actionPoints, undefined, "legacy allied AP budgets should be removed when loading a save");
+});
+
+test("default invading test party starts at level 20 with two active skills and one passive", () => {
+  const s = E.createInitialState({ id: "level-20-invaders", country: "Test", lat: 0, lng: 0 });
+  E.startCombat(s, "Level 20 invader test");
+  assert.equal(s.combat.enemies.length, 100);
+  for (const member of s.combat.enemies) {
+    assert.equal(member.level, 20, member.name + " should start at level 20");
+    assert.equal(member.classProgression.characterLevel, 20);
+    assert.equal(member.classProgression.unlockedSkills.length, 2, member.name + " should have two active skills");
+    assert.equal(member.classProgression.unlockedPassives.length, 1, member.name + " should have one passive");
+  }
 });
 
 test("invading party is organized into four-member stacks before combat appears", () => {
