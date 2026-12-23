@@ -626,7 +626,14 @@
     const combatDrive=clamp(1+((aggression-50)*.004)+((recklessness-50)*.002)-((caution-50)*.002),.45,1.8);
     const goalCommitment=clamp(.65+missionFocus*.007, .65,1.35);
     const sideLootInterest=objective==="looting"?1:clamp(1.25-(missionFocus/100)*.9,.25,1.25);
-    const retreatMultiplier=clamp(1.25-(missionFocus-50)*.008+(caution-50)*.006-(aggression-50)*.004-(recklessness-50)*.002,.35,1.9);
+    const stealthPreference=Number(d.stealthPreference??50),ambushPreference=Number(d.ambushPreference??50);
+    const disruption=Number(d.enemyFormationDisruption??50),reinforcement=Number(d.reinforcementPreference??50);
+    const prisonerProtection=Number(d.prisonerProtectionNoCapture??50),prisonerRescue=Number(d.prisonerRescue??50);
+    const retreatMultiplier=clamp(
+      1.25-(missionFocus-50)*.008+(caution-50)*.006-(aggression-50)*.004-(recklessness-50)*.002
+      -(stealthPreference-50)*.001-(ambushPreference-50)*.001-(disruption-50)*.0012
+      -(reinforcement-50)*.0008-(objective==="rescue_captive"?(prisonerRescue-50)*.003:0)
+      ,.35,1.9);
     return {
       objective,name:base.name,trapChance:clamp(base.trapChance*trapAvoidance,.01,.95),
       loot:base.loot*sideLootInterest,combat:base.combat*combatDrive,
@@ -653,8 +660,8 @@
         frontline:(doctrine.aggressiveness-50)*.34+(doctrine.enemyFormationDisruption-50)*.08,
         midline:(doctrine.tacticalIntelligence-50)*.24+(doctrine.formationAdaptation-50)*.08,
         backline:(doctrine.caution-50)*.28+(50-doctrine.aggressiveness)*.08,
-        flanker:(doctrine.ambushPreference-50)*.30+(doctrine.enemyFormationDisruption-50)*.12,
-        backstab:(doctrine.stealthPreference-50)*.25+(doctrine.ambushPreference-50)*.28
+        flanker:(doctrine.ambushPreference-50)*.30+(doctrine.enemyFormationDisruption-50)*.12+(profile.movement.split_from_stack-50)*.18+(profile.movement.flank-50)*.12,
+        backstab:(doctrine.stealthPreference-50)*.25+(doctrine.ambushPreference-50)*.28+(profile.movement.split_from_stack-50)*.12+(profile.movement.backstab-50)*.12
       };
       if(doctrine.objective==="rescue_captive"){bias.frontline+=12;bias.midline+=8;bias.backstab-=10;}
       if(doctrine.objective==="looting"||doctrine.objective==="exploration"){bias.backline+=8;bias.flanker-=5;}
@@ -2743,6 +2750,12 @@
         chance+=(criticalRetreat-50)*.10;
         chance-=(fightToDeath-50)*.12;
         chance-=(personalStyle.teamwork.stay_with_stack-50)*.04;
+        chance-=(personalStyle.stealth_preference-50)*.035;
+        chance-=(personalStyle.ambush_preference-50)*.035;
+        chance-=(personalStyle.enemy_formation_disruption-50)*.025;
+        chance-=(personalStyle.reinforcement_preference-50)*.025;
+        if(objective==="rescue_captive"&&!party.rescueCompleted)chance-=(personalStyle.prisoner_rescue-50)*.08;
+        if(activeParty.some(unit=>unit.status==="downed"))chance-=(personalStyle.prisoner_protection_no_capture-50)*.04;
       }else{
         const survivors=enemyOrder.filter(e=>e.status==="active"||e.status==="downed");
         if(survivors.length){
@@ -2752,6 +2765,9 @@
           chance+=(avg("critical_health_retreat")-50)*.05;
           chance-=(avg("fight_to_death")-50)*.06;
         }
+        const doctrine=party.leaderDoctrine||{};
+        if(objective==="rescue_captive"&&!party.rescueCompleted)chance-=(Number(doctrine.prisonerRescue??50)-50)*.1;
+        if(activeParty.some(unit=>unit.status==="downed"))chance-=(Number(doctrine.prisonerProtectionNoCapture??50)-50)*.06;
       }
       if(partyWide&&party.leaderDoctrine?.activeLeader){
         const doctrine=party.leaderDoctrine;
