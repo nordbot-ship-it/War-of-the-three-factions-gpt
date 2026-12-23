@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 
 test("dev.html inline JavaScript parses", () => {
   const html = fs.readFileSync(path.join(__dirname, "../dev.html"), "utf8");
-  const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
     .map(match => match[1])
     .filter(source => source.trim());
   assert.ok(scripts.length > 0, "expected at least one inline script");
