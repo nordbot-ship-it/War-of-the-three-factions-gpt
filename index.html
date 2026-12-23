@@ -150,44 +150,45 @@ function generateWorldTileSets(seed){
   components.push(component);
  }
  function findRoadPath(targetId,connected){
-  const queue=[],previous=new Map(),seen=new Set();
-  for(const id of connected){queue.push(id);seen.add(id);previous.set(id,null)}
-  let found=null;
-  function ancestors(id){
-   const result=new Set();
-   for(let p=id;p!==null;p=previous.get(p))if(!['city','castle'].includes(assigned[p]))result.add(p);
-   return result;
-  }
-  for(let head=0;head<queue.length&&!found;head++){
-   const id=queue[head],pathRoads=ancestors(id);
-   if(id===targetId){found=id;break}
-   for(const next of tileById.get(id)?.neighbors||[]){
-    if(seen.has(next))continue;
-    if(next===targetId&&!['city','castle'].includes(assigned[next]))continue;
-    if(next!==targetId&&['city','castle'].includes(assigned[next])){
-     seen.add(next);previous.set(next,id);queue.push(next);continue;
-    }
-    const adjacent=tileById.get(next)?.neighbors||[];
-    if(next!==targetId){
-     const degree=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||pathRoads.has(adj)?1:0),0);
-     if(degree>2)continue;
-     if(degree>=2&&!adjacent.includes(targetId))continue;
-     let blocked=false;
-     for(const adj of adjacent){
-      if(assigned[adj]==='road'&&routeNeighborCount(adj)>=2){blocked=true;break}
-      if(pathRoads.has(adj)){
-       const priorDegree=(tileById.get(adj)?.neighbors||[]).reduce((n,x)=>n+(routeTypes.has(assigned[x])||pathRoads.has(x)?1:0),0);
-       if(priorDegree>=2){blocked=true;break}
-      }
+  const blocked=new Set();
+  for(let attempt=0;attempt<40;attempt++){
+   const queue=[],previous=new Map(),seen=new Set();
+   for(const id of connected){queue.push(id);seen.add(id);previous.set(id,null)}
+   let found=null;
+   for(let head=0;head<queue.length&&!found;head++){
+    const id=queue[head];
+    if(id===targetId){found=id;break}
+    for(const next of tileById.get(id)?.neighbors||[]){
+     if(seen.has(next)||blocked.has(next))continue;
+     if(next===targetId&&!['city','castle'].includes(assigned[next]))continue;
+     if(next!==targetId&&['city','castle'].includes(assigned[next])){
+      seen.add(next);previous.set(next,id);queue.push(next);continue;
      }
-     if(blocked)continue;
+     const adjacent=tileById.get(next)?.neighbors||[];
+     const fixedDegree=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])?1:0),0);
+     if(fixedDegree>2)continue;
+     if(adjacent.some(adj=>assigned[adj]==='road'&&routeNeighborCount(adj)>=2))continue;
+     seen.add(next);previous.set(next,id);queue.push(next);
     }
-    seen.add(next);previous.set(next,id);queue.push(next);
    }
+   if(!found)return null;
+   const path=[];for(let id=found;id!==null;id=previous.get(id))path.push(id);
+   path.reverse();
+   const additions=new Set(path.filter(id=>!['city','castle'].includes(assigned[id])));
+   let invalid=null;
+   for(const id of additions){
+    const degree=(tileById.get(id)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||additions.has(adj)?1:0),0);
+    if(degree>2){invalid=id;break}
+    for(const adj of tileById.get(id)?.neighbors||[])if(assigned[adj]==='road'){
+     const after=routeNeighborCount(adj)+1;
+     if(after>2){invalid=id;break}
+    }
+    if(invalid)break;
+   }
+   if(!invalid)return path;
+   blocked.add(invalid);
   }
-  if(!found)return null;
-  const path=[];for(let id=found;id!==null;id=previous.get(id))path.push(id);
-  return path.reverse();
+  return null;
  }
  for(const component of components){
   const componentSet=new Set(component);
@@ -200,13 +201,6 @@ function generateWorldTileSets(seed){
    if(connected.has(target))continue;
    const path=findRoadPath(target,connected);
    if(!path)continue;
-   const additions=new Set(path.filter(id=>!['city','castle'].includes(assigned[id])));
-   let valid=true;
-   for(const id of additions){
-    const degree=(tileById.get(id)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||additions.has(adj)?1:0),0);
-    if(degree>2){valid=false;break}
-   }
-   if(!valid)continue;
    for(const id of path){if(!['city','castle'].includes(assigned[id]))assigned[id]='road';connected.add(id)}
   }
  }
