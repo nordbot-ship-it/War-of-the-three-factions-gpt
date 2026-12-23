@@ -1248,7 +1248,7 @@
     return converted;
   }
   const VASSAL_BEER_RANK_MULTIPLIERS=Object.freeze({F:1,E:1.5,D:2,C:2.5,B:3,A:3.5,S:4});
-  function vassalCeremonyCandidate(s,targetId){const enemy=s.combat?.enemies?.find(e=>e.id===targetId);if(enemy&&["downed","captured"].includes(enemy.status))return enemy;const prisoner=(s.prisoners||[]).find(p=>p.capturedFromId===targetId||p.id===targetId);if(prisoner)return prisoner;throw new Error("Choose an enemy who is downed or captured.");}
+  function vassalCeremonyCandidate(s,targetId){const enemy=s.combat?.enemies?.find(e=>e.id===targetId);if(enemy&&["downed","captured"].includes(enemy.status))return enemy;const prisoner=(s.prisoners||[]).find(p=>p.capturedFromId===targetId||p.id===targetId);if(prisoner)return prisoner;const friendly=(s.units||[]).find(u=>u.id===targetId&&u.status==="active"&&!u.vassalId&&!u.subjectOfVassalId);if(friendly)return friendly;throw new Error("Choose an eligible downed, captured, surrendered, or friendly character.");}
   function startVassalRecruitment(s,targetId){
     if(s.player.level<3||!s.player.raceChosen)throw new Error("Choose your Demon Lord race after reaching level 3 before recruiting vassals.");
     if(s.vassalCeremony)throw new Error("A vassal ceremony is already in progress.");
@@ -1277,7 +1277,7 @@
       const sacrificedSlot=slots[0],sacrifice=gear[sacrificedSlot];delete gear[sacrificedSlot];
       const manaLost=Number(s.player.mana)||0;drainMana(s.player,manaLost);
       const result=complete("hells_pact",{equipment:gear,sacrificedItem:clone(sacrifice),sacrificedSlot});
-      result.vassal.sacrificedItem=clone(sacrifice);result.vassal.sacrificedSlot=sacrificedSlot;
+      const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.sacrificedItem=clone(sacrifice);stored.sacrificedSlot=sacrificedSlot;result.vassal=clone(stored);
       return result;
     }
     if(race==="elf"){
@@ -1323,7 +1323,7 @@
     }
     if(race==="dragon"){
       if(String(target.race).toLowerCase()!=="dragon")throw new Error("Dragon Domination requires a Dragon target.");
-      if(s.player.level<10||String(target.rank||"F")<"C")throw new Error("Dragon Domination requires Demon Lord level 10 and a C-rank-or-higher Dragon.");
+      if(s.player.level<10||RANKS.indexOf(String(target.rank||"F").toUpperCase())<RANKS.indexOf("C"))throw new Error("Dragon Domination requires Demon Lord level 10 and a C-rank-or-higher Dragon.");
       const result=complete("domination",{dragonDominion:true,damageBonus:0.25,defenseBonus:0.25});
       const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.dragonDominion=true;stored.damageBonus=.25;stored.defenseBonus=.25;result.vassal=clone(stored);return result;
     }
