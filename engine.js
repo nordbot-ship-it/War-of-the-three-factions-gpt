@@ -1615,7 +1615,10 @@
   }
 
   function resolveHumanDamage(b,target,damage,source="blunt",attackCategory="melee",weaponRating=null,downedByDemonLord=false) {
-    damage=Math.max(0,Number(damage)||0)*(1-clamp(Number(target?.skillPassiveBonuses?.damageReduction)||0,0,.5));
+    damage=Math.max(0,Number(damage)||0);
+    const shieldAbsorbed=Math.min(damage,Math.max(0,Number(target?.skillShield)||0));
+    if(shieldAbsorbed>0){target.skillShield=Math.max(0,(Number(target.skillShield)||0)-shieldAbsorbed);damage-=shieldAbsorbed;}
+    damage*=1-clamp(Number(target?.skillPassiveBonuses?.damageReduction)||0,0,.5);
     const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
     if(target.hp===0){
       if(target.deathCause==="pain shock"){
