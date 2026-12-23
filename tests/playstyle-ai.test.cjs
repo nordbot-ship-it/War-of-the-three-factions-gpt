@@ -46,7 +46,7 @@ test("raid leader doctrine combines leader temperament with party composition", 
   assert.equal(doctrine.activeLeader, true);
   assert.equal(doctrine.aggressiveness, 90);
   assert.equal(doctrine.caution, 20);
-  assert.ok(["balanced", "aggressive", "defensive", "stealth_ambush", "spread_out", "disruptive", "rescue"].includes(doctrine.formation));
+  assert.ok(["balanced", "aggressive", "defensive", "stealth_ambush", "spread_out", "disruptive", "flanking", "screened_advance", "rescue"].includes(doctrine.formation));
 });
 
 test("raid objective variables preserve the assigned goal but adapt to leader temperament", () => {
