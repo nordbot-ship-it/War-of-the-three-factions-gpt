@@ -1,0 +1,37 @@
+const fs=require("node:fs");
+const vm=require("node:vm");
+const assert=require("node:assert/strict");
+const window={};
+vm.runInNewContext(fs.readFileSync(require.resolve("../skill-system.js"),"utf8"),{window,Math,JSON,Object,Array,String,Number,Error});
+const S=window.GameSkillSystem;
+const classes=[
+ {id:"warrior",name:"Warrior",rank:"C",category:"Physical Fighter"},
+ {id:"spellblade",name:"Spellblade",rank:"A",category:"Mage"},
+ {id:"worldbreaker",name:"Worldbreaker",rank:"S",category:"Mage"}
+];
+const cat=S.build({classes});
+assert.equal(Object.keys(cat.classes).length,3);
+for(const roster of Object.values(cat.classes)){assert.equal(roster.active.length,10);assert.equal(roster.passive.length,10);}
+for(const category of S.CATEGORIES)assert.equal(cat.ultimates[category].length,20);
+assert.equal(S.resolveValues({actionType:"support",baseHealing:100,baseShield:50},200).healing,200);
+assert.equal(S.resolveValues({actionType:"spell",baseDamage:80},150).damage,120);
+assert.equal(S.resolveValues({actionType:"physical",damageMultiplier:1.5},100).weaponDamageMultiplier,1.5);
+const unit={id:"unit-1",name:"Test",level:1};
+S.ensureCharacter(unit,classes[0]);
+let result=S.advance(unit,5,cat);assert.equal(result.newPassives.length,1);
+result=S.advance(unit,10,cat);assert.equal(result.newSkills.length,1);
+result=S.advance(unit,50,cat);
+assert.equal(unit.classProgression.previousClasses.length,1,"level 50 automatically specializes");
+assert.equal(unit.classProgression.previousClasses[0].level,50);
+assert.equal(unit.classProgression.unlockedPassives.length,2,"specialization grants the new class passive");
+result=S.advance(unit,55,cat);
+assert.equal(unit.classProgression.unlockedPassives.length,3,"new class grants its second passive at class level 5");
+result=S.advance(unit,100,cat);
+assert.equal(unit.classProgression.unlockedSkills.length,8);
+assert.equal(unit.classProgression.unlockedUltimates.length,1);
+const s={id:"s-1",level:1};S.ensureCharacter(s,classes[2]);S.advance(s,100,cat);
+assert.equal(s.classProgression.previousClasses.length,0,"S rank does not specialize");
+assert.equal(s.classProgression.unlockedSkills.length,8);
+assert.equal(s.classProgression.unlockedPassives.length,3);
+assert.equal(s.classProgression.unlockedUltimates.length,1);
+console.log("skill-system tests passed");
