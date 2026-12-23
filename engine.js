@@ -1385,6 +1385,74 @@
     return {allowed:quota.allowed&&distance.allowed&&(!snipe||roster.length>0),quota,distance,partySize:Math.min(partySize,roster.length||partySize),maximumPartySize:maximum,roster,threat,behavior};
   }
 
+  const PLAYSTYLE_GROUPS={formation:["frontline","midline","backline","flanker","backstab"],movement:["close_distance","maintain_distance","create_distance","split_from_stack","flank","backstab","pursue","disengage","return_to_formation","protect_position"],action_preferences:["attack","use_skill","use_spell","dodge","block","parry","counterattack","shove","charge","guard","intercept","retreat","recover"],target_preferences:["nearest_enemy","lowest_health","highest_threat","enemy_healer","enemy_mage","enemy_ranged","enemy_leader","enemy_support","isolated_enemy","attacking_ally","vulnerable_enemy"],survival:["risk_tolerance","self_preservation","ally_preservation","resource_conservation","critical_health_retreat","fight_to_death","protect_leader","protect_healer"],teamwork:["stay_with_stack","assist_ally","protect_allies","heal_ally","revive_ally","follow_leader","coordinate_attacks","surround_enemy","avoid_friendly_fire"],tactical:["stealth_preference","ambush_preference","enemy_formation_disruption","prisoner_protection_no_capture","prisoner_rescue","objective_priority","reinforcement_preference"]};
+  const LEADERSHIP_KEYS=["raid_leadership","aggressiveness","caution","tactical_intelligence","recklessness","formation_adaptation","stealth_preference","ambush_preference","enemy_formation_disruption","prisoner_protection_no_capture","prisoner_rescue","objective_priority","reinforcement_preference"];
+  const preferenceValue=(value,fallback=50)=>clamp(Number.isFinite(Number(value))?Number(value):fallback,0,100);
+  function normalizePlaystyle(input={}){
+    const source=input&&typeof input==="object"?input:{},leadership=source.leadership&&typeof source.leadership==="object"?source.leadership:{},partyLeadership=source.party_leadership&&typeof source.party_leadership==="object"?source.party_leadership:{};
+    const out={};for(const [group,keys] of Object.entries(PLAYSTYLE_GROUPS)){const values=source[group]&&typeof source[group]==="object"?source[group]:{};out[group]=Object.fromEntries(keys.filter(key=>Object.prototype.hasOwnProperty.call(values,key)).map(key=>[key,preferenceValue(values[key])]));for(const key of keys)if(!(key in out[group]))out[group][key]=50;}
+    out.skill_preferences=Object.fromEntries(Object.entries(source.skill_preferences||{}).map(([key,value])=>[key,preferenceValue(value)]));
+    for(const key of LEADERSHIP_KEYS){const value=leadership[key]??source[key];if(value!==undefined)out[key]=preferenceValue(value);}
+    out.party_leadership=Object.fromEntries(LEADERSHIP_KEYS.map(key=>[key,preferenceValue(partyLeadership[key]??leadership[key]??source[key])]));
+    return out;
+  }
+  function attachClassPlaystyles(units,catalogue){
+    const classes=Array.isArray(catalogue?.classes)?catalogue.classes:[],byName=new Map();
+    for(const c of classes){for(const key of [c.class_name,c.className,c.name,c.id])if(key)byName.set(String(key).toLowerCase(),c);}
+    for(const unit of units||[]){const match=byName.get(String(unit.className||unit.class_name||unit.classId||"").toLowerCase());if(match)unit.playstyle=normalizePlaystyle(match.playstyle||match.ai_playstyle||{});else if(unit.playstyle)unit.playstyle=normalizePlaystyle(unit.playstyle);}
+    return units;
+  }
+  function leadershipValue(leader,key){return preferenceValue(leader?.playstyle?.party_leadership?.[key]??leader?.playstyle?.leadership?.[key]??leader?.playstyle?.[key]);}
+  function raidPartyDoctrine(leader,objective="dungeon_clear",members=[]){
+    const activeLeader=!!leader&&leader.status!=="defeated"&&leader.status!=="captured"&&leader.status!=="escaped"&&(Number(leader.hp??1)>0);
+    const profile={aggressiveness:leadershipValue(leader,"aggressiveness"),caution:leadershipValue(leader,"caution"),tacticalIntelligence:leadershipValue(leader,"tactical_intelligence"),recklessness:leadershipValue(leader,"recklessness"),formationAdaptation:leadershipValue(leader,"formation_adaptation"),stealth:leadershipValue(leader,"stealth_preference"),ambush:leadershipValue(leader,"ambush_preference"),disruption:leadershipValue(leader,"enemy_formation_disruption"),objectivePriority:leadershipValue(leader,"objective_priority"),prisonerRescue:leadershipValue(leader,"prisoner_rescue"),reinforcement:leadershipValue(leader,"reinforcement_preference"),raidLeadership:leadershipValue(leader,"raid_leadership")};
+    let formation="balanced";
+    if(objective==="rescue_captive")formation="rescue";
+    else if(profile.stealth>=70&&profile.ambush>=65&&profile.tacticalIntelligence>=55)formation="stealth_ambush";
+    else if(profile.disruption>=75)formation="disruptive";
+    else if(profile.aggressiveness>=70&&profile.caution<=45)formation="aggressive";
+    else if(profile.caution>=70&&profile.aggressiveness<=50)formation="defensive";
+    else if(profile.formationAdaptation>=75)formation="screened_advance";
+    return {...profile,activeLeader,objective,formation,members:(members||[]).length};
+  }
+  function raidObjectiveProfile(objective="dungeon_clear",doctrine={}){
+    const base=INVADER_OBJECTIVES?.[objective]||{trapChance:.35,loot:1,combat:1};
+    const caution=preferenceValue(doctrine.caution),intelligence=preferenceValue(doctrine.tacticalIntelligence??doctrine.tactical_intelligence),aggression=preferenceValue(doctrine.aggressiveness),recklessness=preferenceValue(doctrine.recklessness),priority=preferenceValue(doctrine.objectivePriority??doctrine.objective_priority);
+    const trapChance=clamp(base.trapChance+(recklessness-50)*.003-(caution-50)*.002-(intelligence-50)*.0015,.02,.95);
+    const combat=clamp(base.combat*(.75+aggression/200+recklessness/250),.1,4);
+    const retreatMultiplier=clamp(1+(caution-50)*.009-(aggression-50)*.004-(recklessness-50)*.006-(priority-50)*.002,.45,1.8);
+    return {objective,trapChance,loot:base.loot,combat,retreatMultiplier,objectivePriority:priority};
+  }
+  function raidOrderFollowChance(s,member,leader,order={}){
+    if(!member||!leader)return 0;
+    const relation=getRelationship(s,member.id,leader.id),trust=preferenceValue(relation.trust),bond=preferenceValue(relation.bond);
+    const behavior=String(order.behavior||order.formation||"balanced"),prefs=normalizePlaystyle(member.playstyle||{}).formation;
+    const preference=preferenceValue(prefs[behavior],50),conflict=Math.max(0,50-preference);
+    const authority=leadershipValue(leader,"raid_leadership");
+    return clamp(.12+trust*.0045+bond*.0018+authority*.0015-conflict*.004,0,1);
+  }
+  function raidPartyEngagementCheck(members,canEngage){
+    const eligible=(members||[]).filter(member=>member.status==="active"&&!member.retreating),engaged=eligible.filter(member=>typeof canEngage==="function"&&canEngage(member));
+    return {engaged:engaged.length>0,engagedMemberIds:engaged.map(member=>member.id),engagedIds:engaged.length?eligible.map(member=>member.id):[]};
+  }
+  function applyRaidLeaderOrders(s,party,members,leader,doctrine){
+    if(!leader||!doctrine?.activeLeader)return {issued:false,assigned:[]};
+    const assigned=[];
+    for(const member of members||[]){if(member.status!=="active"||member.id===leader.id)continue;
+      const prefs=normalizePlaystyle(member.playstyle||{}).formation;
+      const own=Object.entries(prefs).sort((a,b)=>b[1]-a[1])[0];
+      const adaptive=doctrine.formationAdaptation>=60&&own&&own[1]>=55;
+      const preferred=adaptive?own[0]:doctrine.formation==="aggressive"?"frontline":doctrine.formation==="defensive"?"backline":doctrine.formation==="stealth_ambush"?"backstab":doctrine.formation==="disruptive"?"flanker":doctrine.formation==="rescue"?"midline":"midline";
+      const chance=raidOrderFollowChance(s,member,leader,{behavior:preferred});
+      const roll=((Number.parseInt(String(member.id||"").replace(/\D/g,"").slice(-6),10)||1)*9301+((Number(s.meta?.turn)||1)*49297))%10000/10000;
+      member.commandedFormation=roll<chance?preferred:(own?.[1]>=55?own[0]:preferred);
+      member.raidOrderLeaderId=leader.id;assigned.push({id:member.id,formation:member.commandedFormation,obedience:chance});
+    }
+    party.commandedFormationByMember=Object.fromEntries(assigned.map(item=>[item.id,item.formation]));
+    party.doctrine=clone(doctrine);
+    return {issued:true,assigned};
+  }
+
   const INVADER_OBJECTIVES=Object.freeze({
     dungeon_clear:{name:"Dungeon Clear",trapChance:.35,loot:1,combat:1},
     grinding:{name:"Grinding",trapChance:.35,loot:1.25,combat:1.2},
@@ -2933,6 +3001,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
+    normalizePlaystyle,attachClassPlaystyles,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,
     createInitialState,assertState,addEvent,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
