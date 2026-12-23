@@ -80,6 +80,18 @@ test("allied units use one shared BP pool for movement and combat", () => {
   assert.equal(ally.turnAP, undefined, "allied combat must not recreate a separate AP pool");
 });
 
+test("tactical shields absorb damage before HP and wounds", () => {
+  const target = {
+    id: "shield-test", name: "Shielded Ally", status: "active", hp: 100, maxHp: 100,
+    skillShield: 40, stamina: 100, maxStamina: 100, wounds: [], equipment: {}
+  };
+  const battle = { log: [], enemies: [], relationships: {} };
+  E.resolveHumanDamage(battle, target, 50, "blunt", "melee", 100);
+  assert.equal(target.skillShield, 0, "the shield pool should be consumed by incoming damage");
+  assert.equal(target.hp, 90, "only damage remaining after shield absorption should reach HP");
+  assert.ok(battle.log.some(line => line.includes("absorbed 40 damage")), "shield absorption should be visible in combat logs");
+});
+
 test("default invading test party starts at level 20 with two active skills and one passive", () => {
   const s = E.createInitialState({ id: "level-20-invaders", country: "Test", lat: 0, lng: 0 });
   E.startCombat(s, "Level 20 invader test");
