@@ -545,6 +545,65 @@ function generateCountries(seed,tileSets){
   }
   for(const tile of regionTiles){const assigned=regionalOwner.get(tile.id);if(assigned)owner.set(tile.id,assigned)}
  }
+ // Enforce a hard maximum country size. This is applied after regional
+ // splits, so large regions (especially the Astral Marches) cannot remain
+ // dominated by one oversized country. Each split uses two graph-distance
+ // fronts restricted to the original country's territory, keeping both new
+ // countries contiguous and respecting actual territory adjacency.
+ const MAX_COUNTRY_TERRITORIES=1200;
+ let safetySplits=0;
+ while(true){
+  const sizes=new Map();
+  for(const id of owner.values())sizes.set(id,(sizes.get(id)||0)+1);
+  let largestId=null,largestSize=0;
+  for(const [id,size] of sizes)if(size>largestSize){largestId=id;largestSize=size}
+  if(largestSize<=MAX_COUNTRY_TERRITORIES)break;
+  if(++safetySplits>tiles.length)throw new Error('Country size limit could not be enforced safely.');
+  const oldCountry=countries.find(c=>c.id===largestId);
+  const capitalId=oldCountry?.capitalId;
+  if(!oldCountry||!capitalId||owner.get(capitalId)!==largestId)throw new Error('Cannot split oversized country '+largestId+': its capital is missing.');
+  // Find the most distant reachable territory from the current capital.
+  const graphDistance=new Map([[capitalId,0]]),queue=[capitalId];
+  for(let qi=0;qi<queue.length;qi++){
+   const id=queue[qi],d=graphDistance.get(id),tile=tileById.get(id);
+   for(const nextId of tile?.neighbors||[]){
+    if(owner.get(nextId)!==largestId||graphDistance.has(nextId))continue;
+    graphDistance.set(nextId,d+1);queue.push(nextId);
+   }
+  }
+  let splitTile=null,furthest=-1;
+  for(const id of graphDistance.keys()){
+   if(id===capitalId)continue;
+   const d=graphDistance.get(id);
+   if(d>furthest){furthest=d;splitTile=tileById.get(id)}
+  }
+  if(!splitTile)throw new Error('Country '+largestId+' has no reachable territory available for splitting.');
+  const newId='country-'+(countries.length+1);
+  if(tileSets[splitTile.id]!=='city')tileSets[splitTile.id]='city';
+  oldCountry.cityIds=oldCountry.cityIds.filter(id=>id!==splitTile.id);
+  countries.push({id:newId,name:'Country '+(countries.length+1),territoryIds:[],cityIds:[splitTile.id],capitalId:splitTile.id});
+  const localDistance=new Map([[capitalId,0],[splitTile.id,0]]),localOwner=new Map([[capitalId,largestId],[splitTile.id,newId]]);
+  heap.length=0;
+  push({id:capitalId,cost:0,countryId:largestId});
+  push({id:splitTile.id,cost:0,countryId:newId});
+  while(heap.length){
+   const current=pop();
+   if(current.cost!==localDistance.get(current.id)||localOwner.get(current.id)!==current.countryId)continue;
+   const tile=tileById.get(current.id);
+   for(const nextId of tile?.neighbors||[]){
+    if(owner.get(nextId)!==largestId)continue;
+    const next=tileById.get(nextId),terrainCost=preferredBorderTerrain.has(next.terrain)?1:3.4;
+    const variation=.88+hash((seed||1)+94009,Number(next.id.slice(3)))*.24;
+    const cost=current.cost+terrainCost*variation;
+    if(cost<(localDistance.get(nextId)??Infinity)){
+     localDistance.set(nextId,cost);localOwner.set(nextId,current.countryId);
+     push({id:nextId,cost,countryId:current.countryId});
+    }
+   }
+  }
+  for(const [id,countryId] of localOwner)owner.set(id,countryId);
+  if(localOwner.size!==largestSize)throw new Error('Country split failed to reach every territory in '+largestId+'.');
+ }
  if(owner.size!==tiles.length)throw new Error('Country generation left territories unassigned ('+owner.size+'/'+tiles.length+').');
  const territoryCountry={};
  for(const tile of tiles){const id=owner.get(tile.id);territoryCountry[tile.id]=id;countries.find(c=>c.id===id)?.territoryIds.push(tile.id)}
