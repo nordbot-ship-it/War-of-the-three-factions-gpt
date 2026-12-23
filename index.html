@@ -471,10 +471,15 @@ function buildCountryBorderPath(){
    edge.uses++;
   }
  }
- // Draw every shared edge between different countries, regardless of terrain.
- // This keeps borders continuous through plains, forests, deserts, and coastland.
+ // Draw shared edges between different countries AND exposed coastline edges.
+ // Exposed edges (used by only one territory polygon) form the outer outlines
+ // of islands and coastlines; omitting them made isolated landmasses look blank.
  const path=new Path2D();
- for(const edge of edgeMap.values())if(edge.uses>1&&edge.mixed){path.moveTo(edge.a[0],edge.a[1]);path.lineTo(edge.b[0],edge.b[1])}
+ for(const edge of edgeMap.values()){
+  if((edge.uses===1)||(edge.uses>1&&edge.mixed)){
+   path.moveTo(edge.a[0],edge.a[1]);path.lineTo(edge.b[0],edge.b[1]);
+  }
+ }
  countryBorderPath=path;
 }
 
