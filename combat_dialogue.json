@@ -114,5 +114,273 @@
     "*a sharp squeak echoes nearby*",
     "*claws scrape against stone*",
     "*an uneasy animal chitter*"
+  ],
+  "conditional": [
+    {
+      "event": "betrayal",
+      "minTrust": 0,
+      "maxTrust": 39,
+      "text": [
+        "I knew there was something wrong with them. I should have seen it sooner.",
+        "They turned on us. Keep your eyes on everyone, not just the enemy.",
+        "A blade in the back is still a blade. Don't let them get away."
+      ]
+    },
+    {
+      "event": "betrayal",
+      "minTrust": 40,
+      "text": [
+        "After everything we shared, they still chose to betray us.",
+        "I trusted them. That mistake won't happen twice."
+      ]
+    },
+    {
+      "event": "abandonment",
+      "minTrust": 0,
+      "maxTrust": 39,
+      "text": [
+        "They left us when we needed them. Remember that.",
+        "No one gets to call this a retreat. They abandoned the party."
+      ]
+    },
+    {
+      "event": "abandonment",
+      "minTrust": 40,
+      "text": [
+        "They promised they would stay. We will settle this if we both survive.",
+        "I thought they were one of us. I was wrong."
+      ]
+    },
+    {
+      "event": "evil_agent",
+      "text": [
+        "An agent was hiding among us. Assume our plans are compromised.",
+        "We have a traitor in our midst. Say nothing important until we know who else is involved.",
+        "They were never here to help us. Watch every move they make."
+      ]
+    },
+    {
+      "event": "good_outcome",
+      "text": [
+        "That went better than expected. Take a breath, then keep moving.",
+        "Good work. Everyone still standing owes that to the others.",
+        "We made it through. Don't waste the opening."
+      ]
+    },
+    {
+      "event": "bad_outcome",
+      "text": [
+        "That was a disaster. Count heads and get the wounded moving.",
+        "We lost ground. No more careless mistakes.",
+        "This is going badly. Stay together or we will be picked off."
+      ]
+    },
+    {
+      "event": "encounter_dungeon_clear",
+      "text": [
+        "The objective is to clear this dungeon. Keep moving until the route is secure.",
+        "We are here to eliminate the dungeon threat. Don't get distracted by the Demon Lord.",
+        "Clear the rooms, secure the core, and watch for reinforcements."
+      ]
+    },
+    {
+      "event": "encounter_dungeon_snipe",
+      "text": [
+        "The Demon Lord is the target. Ignore distractions and create an opening.",
+        "This is a strike mission. We take the Demon Lord down and get out.",
+        "Find the Demon Lord. The rest of the dungeon can wait."
+      ]
+    },
+    {
+      "event": "encounter_rescue",
+      "text": [
+        "Our priority is the prisoners. Find them and get them out alive.",
+        "This is a rescue, not a conquest. Keep the captives safe.",
+        "We leave with the prisoners. Don't turn this into a needless battle."
+      ]
+    },
+    {
+      "event": "encounter_recon",
+      "text": [
+        "We are here to learn, not die. Mark what you see and avoid unnecessary fights.",
+        "Recon first. A report is worth more than a heroic corpse.",
+        "Observe the defenses and withdraw if we are discovered."
+      ]
+    },
+    {
+      "event": "encounter_loot",
+      "text": [
+        "The contract is for the hoard. Secure the valuables and avoid a pointless wipeout.",
+        "Keep the objective in mind: recover the treasure and make it out.",
+        "We came for the loot. Don't let greed get the whole party killed."
+      ]
+    },
+    {
+      "event": "ally_injured_high",
+      "minTrust": 70,
+      "minBond": 60,
+      "text": [
+        "Stay with me. I won't let them take another step toward you.",
+        "You're hurt. Fall back; I'll cover you.",
+        "Not you. Keep breathing. We'll get you treated."
+      ]
+    },
+    {
+      "event": "ally_injured_low",
+      "maxTrust": 69,
+      "maxBond": 59,
+      "text": [
+        "You're hit. Can you still move? Don't slow the formation.",
+        "Check that wound. We can't afford another casualty.",
+        "Keep pressure on it and stay behind us."
+      ]
+    },
+    {
+      "event": "ally_downed_high",
+      "minTrust": 70,
+      "minBond": 60,
+      "text": [
+        "They're down! Get to them, now!",
+        "No, get up! I am not leaving you here!",
+        "Protect them! Someone get them out of the line of fire!"
+      ]
+    },
+    {
+      "event": "ally_downed_low",
+      "maxTrust": 69,
+      "maxBond": 59,
+      "text": [
+        "One down! Keep the formation from collapsing!",
+        "They're down. Someone check if they're still breathing.",
+        "Don't crowd them. Keep the enemy off while we recover them."
+      ]
+    },
+    {
+      "event": "ally_dead_high",
+      "minTrust": 70,
+      "minBond": 60,
+      "text": [
+        "No... They were family to me. Someone will answer for this.",
+        "They are gone. I won't forget who stood beside me.",
+        "We keep moving, but this death will not be meaningless."
+      ]
+    },
+    {
+      "event": "ally_dead_low",
+      "maxTrust": 69,
+      "maxBond": 59,
+      "text": [
+        "We've lost one. Don't let the same thing happen to the rest of us.",
+        "They're dead. Mark the fallen and watch your footing.",
+        "A casualty. We cannot let grief break the party now."
+      ]
+    },
+    {
+      "event": "ally_captured_high",
+      "minTrust": 70,
+      "minBond": 60,
+      "text": [
+        "They took them! We have to get them back!",
+        "I won't leave them in enemy hands. We find a way to bring them home.",
+        "Please hold on. We're coming for you."
+      ]
+    },
+    {
+      "event": "ally_captured_low",
+      "maxTrust": 69,
+      "maxBond": 59,
+      "text": [
+        "They've been captured. We need to decide whether a rescue is possible.",
+        "Another prisoner. Keep your heads; we may be next.",
+        "They took them alive. Don't throw away the rest of the party trying to rush in."
+      ]
+    },
+    {
+      "event": "vassal_high",
+      "minTrust": 70,
+      "minBond": 60,
+      "text": [
+        "My lord, your trust is not something I take lightly. I stand with you.",
+        "I would follow you into the dark, my lord. You have never treated my loyalty as cheap.",
+        "You have my loyalty, and my heart is no longer divided."
+      ]
+    },
+    {
+      "event": "vassal_low",
+      "maxTrust": 39,
+      "maxBond": 39,
+      "text": [
+        "I serve because I must, my lord. Do not mistake duty for devotion.",
+        "Your commands are clear. My confidence in you is another matter.",
+        "I will do what is required. Nothing more should be expected of me."
+      ]
+    },
+    {
+      "event": "vassal_mid",
+      "minTrust": 40,
+      "maxTrust": 69,
+      "text": [
+        "I remain at your side, my lord. Trust is earned through deeds.",
+        "I will serve faithfully, provided your actions continue to justify it.",
+        "You have my cooperation. Let us see what the future makes of it."
+      ]
+    },
+    {
+      "event": "vassal_obey_high",
+      "minTrust": 70,
+      "minBond": 60,
+      "text": [
+        "As you command, my lord. I will see it done.",
+        "Your will is clear. You need not ask twice.",
+        "I trust your judgment. Consider it done."
+      ]
+    },
+    {
+      "event": "vassal_obey_low",
+      "maxTrust": 39,
+      "maxBond": 39,
+      "text": [
+        "Very well, my lord. I will obey this order, but do not ask me to like it.",
+        "I hear your command. I will do only what is necessary.",
+        "If this is truly your wish, I will comply."
+      ]
+    },
+    {
+      "event": "vassal_disobey_low",
+      "maxTrust": 39,
+      "text": [
+        "I cannot follow an order I believe will get us killed, my lord.",
+        "No. My loyalty has limits, and you have reached them.",
+        "I will not carry out that command. Find another servant."
+      ]
+    },
+    {
+      "event": "vassal_obey_mid",
+      "minTrust": 40,
+      "maxTrust": 69,
+      "text": [
+        "Understood, my lord. I will carry out your order.",
+        "I have reservations, but I will do as you ask.",
+        "Very well. I will trust your judgment this time."
+      ]
+    },
+    {
+      "event": "vassal_bond_low_trust_high",
+      "minTrust": 70,
+      "maxBond": 39,
+      "text": [
+        "I respect you, my lord, but I still keep my heart guarded.",
+        "You have earned my loyalty, not my affection."
+      ]
+    },
+    {
+      "event": "vassal_bond_high_trust_low",
+      "maxTrust": 39,
+      "minBond": 60,
+      "text": [
+        "I care for you, my lord, but your decisions make it difficult to follow you.",
+        "Our bond remains, but my trust in your judgment is badly shaken."
+      ]
+    }
   ]
 }
