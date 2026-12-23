@@ -241,7 +241,8 @@ function generateWorldTileSets(seed){
   const localCityDistances=worldTileDistances(cityIds.filter(city=>componentSet.has(city)),15);
   const localCastles=castleIds.filter(id=>componentSet.has(id));
   for(const oldId of [...localCastles]){
-   if(reachable.has(oldId))continue;
+   const tooFarFromCity=(localCityDistances.get(oldId)??Infinity)>15;
+   if(reachable.has(oldId)&&!tooFarFromCity)continue;
    const options=component.filter(id=>id!==oldId&&!routeTypes.has(assigned[id])&&villageTerrain.has(tileById.get(id).terrain)&&(localCityDistances.get(id)??Infinity)<=15&&canAttach(id));
    options.sort((a,b)=>Number(!!assigned[a])-Number(!!assigned[b])||hash((seed||1)+199999,tileById.get(a).cy|0)-hash((seed||1)+199999,tileById.get(b).cy|0));
    const next=options[0];if(!next)continue;
