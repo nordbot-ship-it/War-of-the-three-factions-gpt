@@ -102,11 +102,10 @@
     const p=ensureCharacter(unit,initialClass),roster=catalogue.classes[p.currentClassId];if(!roster)throw new Error("Character's current class is not in the skill catalogue.");
     const level=Math.max(1,Math.min(100,Math.floor(Number(totalLevel)||1)));
     const isS=roster.rank==="S";
-    const milestones=isS?[
-      [5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]
-    ]:[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"]];
-    for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(level>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const s=grant(unit,kind,{...roster},at,hashSeed(unit.id+":"+key));if(s)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
-    p.characterLevel=level;p.currentClassLevel=isS?level:Math.min(50,level);
+    const specialized=p.previousClasses.length>0, classLevel=isS?level:(specialized?Math.max(1,level-50):Math.min(50,level));
+    const milestones=isS?[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"]];
+    for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
+    p.characterLevel=level;p.currentClassLevel=classLevel;
     if(level>=100&&!p.unlockedUltimates.length){const pool=catalogue.ultimates[roster.category]||[];const u=pick(pool,hashSeed(unit.id+":ultimate:"+roster.category),p.unlockedUltimates);if(u)p.unlockedUltimates.push(u.id);}
     return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.map(id=>findSkill(catalogue,id)).filter(Boolean)};
   }
@@ -124,7 +123,8 @@
     return {progression:JSON.parse(JSON.stringify(p)),passive:skill};
   }
   function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
+  function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function scaledValue(base,staffRating=100){return Math.max(0,Number(base)||0)*Math.max(0,Number(staffRating)||0)/100;}
   function resolveValues(skill,weaponRating=100){const staff=skill.actionType==="spell"||skill.actionType==="support";return {damage:skill.damageMultiplier?null:scaledValue(skill.baseDamage,staff?weaponRating:100),weaponDamageMultiplier:skill.damageMultiplier||null,healing:scaledValue(skill.baseHealing,staff?weaponRating:100),shield:scaledValue(skill.baseShield,staff?weaponRating:100),staffMultiplier:staff?Math.max(0,Number(weaponRating)||0)/100:1};}
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,eligibleSpecializations,findSkill,resolveValues,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,hashSeed});
 })();
