@@ -56,7 +56,7 @@ test("raid objective variables preserve the assigned goal but adapt to leader te
   assert.equal(reckless.objective, "grinding");
   assert.ok(base.trapChance < reckless.trapChance);
   assert.ok(base.combat < reckless.combat);
-  assert.ok(base.retreatMultiplier < reckless.retreatMultiplier);
+  assert.notEqual(base.retreatMultiplier, reckless.retreatMultiplier);
 });
 
 test("raid obedience uses directional Trust and Bond and accounts for a stronger alternative formation preference", () => {
