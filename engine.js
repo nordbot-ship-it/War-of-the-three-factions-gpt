@@ -1533,10 +1533,11 @@
     if(category==="item"){
       const pool=Array.isArray(inv.offerPool)?inv.offerPool.filter(x=>(Number(x.count)||0)>0):[];
       if(pool.length){
-        const weights=pool.map(x=>Math.max(0,pool.reduce((sum,v)=>sum+Math.max(1,Number(v.apCost)||1),0)-Math.max(1,Number(x.apCost)||1)));
+        const totalAP=pool.reduce((sum,x)=>sum+Math.max(1,Number(x.apCost)||1)*Math.max(0,Number(x.count)||0),0);
+        const weights=pool.map(x=>Math.max(0,Number(x.count)||0)*Math.max(0,totalAP-Math.max(1,Number(x.apCost)||1)));
         const total=weights.reduce((a,v)=>a+v,0);
-        let roll=Math.random()*(total||pool.length),chosen=pool[pool.length-1];
-        for(let i=0;i<pool.length;i++){roll-=total?weights[i]:1;if(roll<0){chosen=pool[i];break;}}
+        let roll=Math.random()*(total||pool.reduce((sum,x)=>sum+Math.max(0,Number(x.count)||0),0)),chosen=pool[pool.length-1];
+        for(let i=0;i<pool.length;i++){roll-=total?weights[i]:Math.max(0,Number(pool[i].count)||0);if(roll<0){chosen=pool[i];break;}}
         chosen.count=Math.max(0,(Number(chosen.count)||0)-1);
         inv.offerPool=pool.filter(x=>(Number(x.count)||0)>0);
         return {type:"item",catalogId:chosen.catalogId,name:chosen.name,label:chosen.name};
