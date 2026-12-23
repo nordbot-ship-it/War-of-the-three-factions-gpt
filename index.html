@@ -403,6 +403,30 @@ function regionAt(x,y){
  return regions[0];
 }
 const tileId=i=>'FR-'+String(i+1).padStart(5,'0');
+// Detect coastline arcs (edges used by only one territory) and find each tile's most open-water edge.
+function findCoasts(D,arcs){
+ const uses=new Uint8Array(arcs.length),arcId=ref=>ref>=0?ref:~ref;
+ for(const [rings] of D.t)for(const ring of rings)for(const ref of ring)uses[arcId(ref)]++;
+ D.t.forEach(([rings],n)=>{
+  const shore=[];
+  for(const ring of rings)for(const ref of ring){
+   if(uses[arcId(ref)]!==1)continue;
+   const a=arcs[arcId(ref)];
+   for(let i=1;i<a.length;i++){
+    const [ax,ay]=a[i-1],[bx,by]=a[i],len=Math.hypot(bx-ax,by-ay);
+    if(!len)continue;
+    const x=(ax+bx)/2,y=(ay+by)/2;let nx=(by-ay)/len,ny=(ax-bx)/len;
+    if(tileAt(x+nx*.4,y+ny*.4)){nx=-nx;ny=-ny}
+    let open=0;while(open<12&&!tileAt(x+nx*(open+.6),y+ny*(open+.6)))open++;
+    shore.push({x,y,nx,ny,len,open});
+   }
+  }
+  if(!shore.length)return;
+  const best=Math.max(...shore.map(e=>e.open)),wide=shore.filter(e=>e.open===best);
+  const main=wide.reduce((a,b)=>b.len>a.len?b:a);
+  tiles[n].coast={x:main.x,y:main.y,angle:Math.atan2(main.ny,main.nx),open:best};
+ });
+}
 function generateTerritories(){
  if(tiles.length)return tiles;
  const D=window.TERRITORY_DATA;if(!D)throw new Error('territories.js is missing.');
@@ -426,6 +450,7 @@ function generateTerritories(){
  });
  tileById=new Map(tiles.map(t=>[t.id,t]));
  assignTerrainFromAtlas();
+ findCoasts(D,arcs);
  return tiles;
 }
 function pointInTile(tile,x,y){
@@ -521,6 +546,59 @@ function drawTerrain(ctx){
  if(!worldImage.complete||!worldImage.naturalWidth)throw new Error('The uploaded world atlas could not be loaded.');
  ctx.drawImage(worldImage,0,0,MAP_W,MAP_H);
 }
+// World tile artwork. The PNG variants are selected deterministically per territory.
+const tileArt={city:[],town:[],village:[],castle:[],fort:[],watch_tower:[],port:[],road:null};
+function loadTileArt(){
+ const load=src=>{const img=new Image();img.onload=()=>{if(state?.started)drawMap('game')};img.src='assets/world/'+src+'.png';return img};
+ for(const [type,folder] of [['city','cities'],['town','towns'],['village','villages'],['castle','castles'],['fort','forts'],['watch_tower','watch_towers'],['port','ports']]){
+  for(let i=1;i<=10;i++)tileArt[type].push(load(folder+'/'+type+'_'+String(i).padStart(2,'0')));
+ }
+ tileArt.road=load('roads/road_E');
+}
+const artReady=img=>!!img&&img.complete&&img.naturalWidth>0;
+const artVariant=(type,t)=>tileArt[type][Math.floor(hash(Number(t.id.slice(3)),7331)*10)];
+const cityPatterns=new Map();
+let roadPattern=null;
+function cityPattern(ctx,img){
+ let p=cityPatterns.get(img);
+ if(!p){p=ctx.createPattern(img,'repeat');p.setTransform(new DOMMatrix().scale(6/img.naturalWidth));cityPatterns.set(img,p)}
+ return p;
+}
+function drawTileArt(ctx,view){
+ const sets=state.world.tileSets,pad=12,x0=-view.ox/view.scale-pad,y0=-view.oy/view.scale-pad,x1=x0+MAP_W/view.scale+pad*2,y1=y0+MAP_H/view.scale+pad*2;
+ const shown=tiles.filter(t=>sets[t.id]&&t.cx>x0&&t.cx<x1&&t.cy>y0&&t.cy<y1);
+ const linked=type=>type==='road'||type==='city'||type==='port'||type==='castle';
+ const road=tileArt.road;
+ if(artReady(road)){
+  const path=new Path2D();
+  for(const t of shown){
+   if(sets[t.id]!=='road')continue;
+   for(const id of t.neighbors){const n=tileById.get(id);if(!n||!linked(sets[id]))continue;path.moveTo(t.cx,t.cy);path.lineTo(n.cx,n.cy)}
+  }
+  if(!roadPattern){
+   const c=document.createElement('canvas');c.width=c.height=16;c.getContext('2d').drawImage(road,96,56,16,16,0,0,16,16);
+   roadPattern=ctx.createPattern(c,'repeat');roadPattern.setTransform(new DOMMatrix().scale(.08));
+  }
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(62,50,36,.7)';ctx.lineWidth=2;ctx.stroke(path);ctx.strokeStyle=roadPattern;ctx.lineWidth=1.5;ctx.stroke(path);ctx.restore();
+ }
+ for(const t of shown){
+  const type=sets[t.id];if(type!=='city'&&type!=='port')continue;
+  const img=artVariant('city',t);if(artReady(img)){const pattern=cityPattern(ctx,img);if(pattern){ctx.fillStyle=pattern;ctx.fill(t.path,'evenodd')}}
+ }
+ for(const t of shown){
+  const type=sets[t.id],scale={town:1.25,village:1.25,castle:1.6,fort:1.4,watch_tower:1.15}[type];if(!scale)continue;
+  const img=artVariant(type,t),size=Math.sqrt(t.area)*scale;
+  if(artReady(img))ctx.drawImage(img,t.cx-size/2,t.cy-size/2,size,size);
+ }
+ for(const t of shown){
+  if(sets[t.id]!=='port'||!t.coast)continue;
+  const img=artVariant('port',t),size=Math.sqrt(t.area)*1.8;
+  if(!artReady(img))continue;
+  ctx.save();ctx.translate(t.coast.x,t.coast.y);ctx.rotate(t.coast.angle);ctx.drawImage(img,-size/2,-size/2,size,size);ctx.restore();
+ }
+}
+
+loadTileArt();
 function drawMap(which){
  const canvas=$('worldMap');if(!canvas)return;const ctx=canvas.getContext('2d'),view=mapViews[which];ctx.clearRect(0,0,MAP_W,MAP_H);ctx.save();ctx.translate(view.ox,view.oy);ctx.scale(view.scale,view.scale);drawTerrain(ctx);
  const mode=which==='game'?gameMapMode:'default';
@@ -531,6 +609,8 @@ function drawMap(which){
    if(mode==='default'&&owner==='you'){ctx.fillStyle='rgba(229,57,53,.58)';ctx.fill(t.path,'evenodd')}
    if(mode==='factions'&&owner!=='neutral'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';ctx.fill(t.path,'evenodd')}
  }
+ const showArt=which==='game'&&mode!=='factions'&&!!state?.world?.tileSets;
+ if(showArt)drawTileArt(ctx,view);
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
  if(mark&&which==='setup'&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
@@ -538,7 +618,7 @@ function drawMap(which){
  if(which==='game'&&state?.turn===3){ctx.fillStyle='rgba(5,9,24,.52)';ctx.fillRect(0,0,MAP_W,MAP_H)}
   if(which==='game'&&state?.world?.tileSets){
    ctx.save();
-   for(const tile of tiles){const feature=state.world.tileSets[tile.id];if(feature){const isRoad=feature==='road';ctx.fillStyle=isRoad?'#299cff':'#ffd52a';ctx.strokeStyle=isRoad?'rgba(0,35,90,.95)':'rgba(45,35,0,.9)';ctx.beginPath();ctx.arc(tile.cx,tile.cy,2.2/view.scale,0,Math.PI*2);ctx.fill();ctx.lineWidth=.65/view.scale;ctx.stroke()}}
+   for(const tile of tiles){const feature=state.world.tileSets[tile.id];if(feature&&!(showArt&&tileArt[feature]!==undefined)){const isRoad=feature==='road';ctx.fillStyle=isRoad?'#299cff':'#ffd52a';ctx.strokeStyle=isRoad?'rgba(0,35,90,.95)':'rgba(45,35,0,.9)';ctx.beginPath();ctx.arc(tile.cx,tile.cy,2.2/view.scale,0,Math.PI*2);ctx.fill();ctx.lineWidth=.65/view.scale;ctx.stroke()}}
    ctx.restore();
   }
  const selected=selectedTileId?tileById.get(selectedTileId):null;
