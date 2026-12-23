@@ -91,3 +91,26 @@ test("releasing a vassal detaches their subjects from the former command", () =>
   assert.equal(subject.subjectOfVassalId, undefined);
   assert.equal(E.canLeaveTerritory(s, subject.id), false);
 });
+
+test("Demon Lord race selection unlocks at level 3 and is optional until chosen", () => {
+  const s = E.createInitialState({ id: "race-selection-test", country: "Test", lat: 0, lng: 0 });
+  assert.equal(s.player.raceChosen, false);
+  assert.throws(() => E.changeDemonLordRace(s, "Human"), /unlocks at level 3/);
+  s.player.level = 3;
+  assert.equal(s.player.raceChosen, false);
+  assert.equal(s.player.race, "Demon Lord");
+  const chosen = E.changeDemonLordRace(s, "Fallen Angel");
+  assert.equal(chosen.race, "Fallen Angel");
+  assert.equal(chosen.elementalAffinity, "light");
+  assert.equal(s.player.raceChosen, true);
+  assert.throws(() => E.changeDemonLordRace(s, "Dragon"), /already been chosen/);
+});
+
+test("all planned Demon Lord races have an elemental affinity for selection", () => {
+  const races = ["Human", "Oni", "Demonic", "Elf", "Dwarf", "Slime", "Beast", "Fairy", "Vampiric", "Dragon", "Fallen Angel"];
+  for (const race of races) {
+    const s = E.createInitialState({ id: "race-" + race, country: "Test", lat: 0, lng: 0 });
+    s.player.level = 3;
+    assert.doesNotThrow(() => E.changeDemonLordRace(s, race), race);
+  }
+});
