@@ -23,7 +23,8 @@
     iron_blade:{name:"Iron Blade",ap:20,materials:{},kind:"weapon",rank:"E"},
     leather_armor:{name:"Leather Armor",ap:18,materials:{},kind:"armor",rank:"E"},
     basic_trap:{name:"Basic Snare",ap:15,materials:{},kind:"trap",rank:"F"},
-    gold_bundle:{name:"Zenny",ap:25,materials:{},kind:"currency",amount:100,description:"Create 100 Zenny using 25 AP."}
+    gold_bundle:{name:"Zenny",ap:25,materials:{},kind:"currency",amount:100,description:"Create 100 Zenny using 25 AP."},
+    gold_bundle_200:{name:"Zenny",ap:35,materials:{},kind:"currency",amount:200,description:"Create 200 Zenny using 35 AP."}
   };
 
   // Gear definitions are keyed by stable IDs. Add permanent equipment records here.
@@ -43,6 +44,7 @@
     "leather_armor":{id:"leather_armor",name:"Leather Armor",kind:"armor",rank:"E",recipeId:"leather_armor",slot:"Cuirass",physicalRating:100,magicRating:50},
     "basic_trap":{id:"basic_trap",name:"Basic Snare",kind:"trap",rank:"F",recipeId:"basic_trap"},
     "gold_bundle":{id:"gold_bundle",name:"Zenny",kind:"currency",category:"Resource",rank:"E",apCost:25,recipeId:"gold_bundle",amount:100,description:"Create 100 Zenny using 25 AP."},
+    "gold_bundle_200":{id:"gold_bundle_200",name:"Zenny",kind:"currency",category:"Resource",rank:"E",apCost:35,recipeId:"gold_bundle_200",amount:200,description:"Create 200 Zenny using 35 AP."},
     "herb":{id:"herb",name:"Herb",kind:"material"},
     "iron":{id:"iron",name:"Iron",kind:"material"},
     "hide":{id:"hide",name:"Hide",kind:"material"},
