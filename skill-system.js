@@ -61,7 +61,7 @@
     const active=ACTIVE_FORMS.map((form,i)=>{
       const actionType=category==="Mage"?"spell":category==="Healer"?(i<3?"spell":"support"):category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
       const physical=actionType==="physical"||actionType==="ranged",spell=actionType==="spell",support=actionType==="support";
-      const statusEffects=i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[];
+      const statusEffects=support?(i===2?[{key:"rallied",chance:0.45,duration:2}]:i===5?[{key:"regenerating",chance:0.8,amount:20}]:i===8?[{key:"cleansed",chance:1,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[];
       return {
         id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
         kind:"active",actionType,damageMultiplier:physical?1.15+i*.08:null,baseDamage:spell?18+i*5:0,
