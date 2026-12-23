@@ -82,22 +82,20 @@ function buildCountryOwnershipLayout(countryId){
  if(!shares){const empty={countryId:id,chaosTerritories:new Set(),orderTerritories:new Set(),clusters:[],shares:null,generated:false};ownershipLayouts.set(id,empty);return empty}
  country.populationAssignment=shares;country.adventurerEligiblePopulation=shares.order;
  country.orderTerritoryTarget=id==="392"?1:orderTerritoryCount(country.areaSquareMiles||0);
- const target=Math.max(0,Math.round(shares.demonLords));
- const desiredClusterCount=target>=20?Math.ceil(target/1100):0;
+ const target=Math.max(0,Math.round(shares.demonLords)),desiredClusterCount=target>=20?Math.ceil(target/1100):0;
  const cityRecords=populatedPlaces.filter(place=>placeCountryCode(place)===String(country.iso3||'').toUpperCase()||String(place.properties?.adm0name||'').toLowerCase()===String(country.name||'').toLowerCase()).sort((a,b)=>cityPriority(b)-cityPriority(a));
- const orderSet=new Set(),cityCandidates=[];
- const cityLimit=Math.min(500,Math.max(200,desiredClusterCount*2));
+ const cityCandidates=[],cityLimit=Math.min(500,Math.max(200,desiredClusterCount*2));
  for(const place of cityRecords){
   if(cityCandidates.length>=cityLimit)break;
   const [lng,lat]=place.geometry?.coordinates||[place.properties?.longitude,place.properties?.latitude];
   if(!Number.isFinite(lat)||!Number.isFinite(lng))continue;
-  const tile=findNearbyCountryTile(lat,lng,id,new Set(),orderSet,5);
-  if(tile&&!cityCandidates.some(candidate=>candidate.tile.id===tile.id))cityCandidates.push({tile,priority:cityPriority(place),name:place.properties?.name||'City',capital:Number(place.properties?.adm0cap)===1||String(place.properties?.featurecla||'').toLowerCase().includes('admin-0 capital')});
+  const tile={...territoryGridPosition(lat,lng),valid:true,countryId:id,country:country.name};
+  if(!cityCandidates.some(candidate=>candidate.tile.id===tile.id))cityCandidates.push({tile,lat,lng,priority:cityPriority(place),name:place.properties?.name||'City',capital:Number(place.properties?.adm0cap)===1||String(place.properties?.featurecla||'').toLowerCase().includes('admin-0 capital')});
  }
  /* Osaka is missing from the current Natural Earth populated-place layer; add major Japanese population centers explicitly. */
  if(id==="392"){
   const supplemental=[["Osaka",34.6937,135.5023,19000000],["Nagoya",35.1815,136.9066,9500000],["Fukuoka",33.5902,130.4017,5500000],["Sapporo",43.0618,141.3545,2600000],["Hiroshima",34.3853,132.4553,2000000],["Sendai",38.2682,140.8694,2300000]];
-  for(const [name,lat,lng,pop] of supplemental){const tile=findNearbyCountryTile(lat,lng,id,new Set(),orderSet,5);if(tile&&!cityCandidates.some(c=>c.tile.id===tile.id))cityCandidates.push({tile,priority:pop,name,capital:false})}
+  for(const [name,lat,lng,pop] of supplemental){const tile={...territoryGridPosition(lat,lng),valid:true,countryId:id,country:country.name};if(!cityCandidates.some(c=>c.tile.id===tile.id))cityCandidates.push({tile,lat,lng,priority:pop,name,capital:false})}
  }
  cityCandidates.sort((a,b)=>b.priority-a.priority);
  const spawnRaw=state?.started&&String(state.startTerritoryId||'')?territoryAt(state.startLat,state.startLng):null;
@@ -105,20 +103,19 @@ function buildCountryOwnershipLayout(countryId){
  const orderCount=Math.min(country.orderTerritoryTarget,cityCandidates.length||1),selectedOrder=[];
  for(const candidate of cityCandidates){
   if(selectedOrder.length>=orderCount)break;
-  let orderTile=candidate.tile;
-  if(validSpawnTile&&orderTile.id===validSpawnTile.id)orderTile=findNearbyCountryTile(candidate.tile.lat,candidate.tile.lng,id,new Set([validSpawnTile.id]),orderSet,5);
+  let orderTile=findNearbyCountryTile(candidate.lat,candidate.lng,id,new Set(),new Set(),5);
+  if(validSpawnTile&&orderTile?.id===validSpawnTile.id)orderTile=findNearbyCountryTile(candidate.lat,candidate.lng,id,new Set([validSpawnTile.id]),new Set(),5);
   if(!orderTile||selectedOrder.some(x=>x.tile.id===orderTile.id))continue;
   selectedOrder.push({tile:orderTile,name:candidate.name,capital:candidate.capital});
  }
  if(!selectedOrder.length){
   const record=landFeatureRecords.find(r=>String(r.id)===id),bounds=record?.bounds;
-  if(bounds){const [west,south,east,north]=bounds;for(let y=0;y<9&&!selectedOrder.length;y++)for(let x=0;x<9&&!selectedOrder.length;x++){const lat=south+(y+.5)*(north-south)/9,lng=west+(x+.5)*(east-west)/9,near=findNearbyCountryTile(lat,lng,id,new Set(),orderSet,3);if(near)selectedOrder.push({tile:near,name:'Country interior'})}}
+  if(bounds){const [west,south,east,north]=bounds;for(let y=0;y<9&&!selectedOrder.length;y++)for(let x=0;x<9&&!selectedOrder.length;x++){const lat=south+(y+.5)*(north-south)/9,lng=west+(x+.5)*(east-west)/9,near=findNearbyCountryTile(lat,lng,id,new Set(),new Set(),3);if(near)selectedOrder.push({tile:near,name:'Country interior'})}}
  }
- for(const item of selectedOrder)orderSet.add(item.tile.id);
+ const orderSet=new Set(selectedOrder.map(x=>x.tile.id));
  const clusters=[],seedBlocked=new Set(orderSet);
- if(validSpawnTile){clusters.push({id:'C-'+id+'-spawn',center:validSpawnTile.id,seedTile:validSpawnTile,size:target>=20?Math.min(1500,Math.max(20,Math.ceil(target/Math.max(1,desiredClusterCount)))):20,radiusTiles:Math.sqrt((target>=20?Math.min(1500,Math.max(20,Math.ceil(target/Math.max(1,desiredClusterCount)))):20)/Math.PI),source:'spawn'});seedBlocked.add(validSpawnTile.id)}
- const clusterSize=target>=20?Math.min(1500,Math.max(20,Math.ceil(target/Math.max(1,desiredClusterCount)))):20;
- const radiusTiles=Math.sqrt(clusterSize/Math.PI);
+ if(validSpawnTile){const spawnSize=target>=20?Math.min(1500,Math.max(20,Math.ceil(target/Math.max(1,desiredClusterCount)))):20;clusters.push({id:'C-'+id+'-spawn',center:validSpawnTile.id,seedTile:validSpawnTile,size:spawnSize,radiusTiles:Math.sqrt(spawnSize/Math.PI),source:'spawn'});seedBlocked.add(validSpawnTile.id)}
+ const clusterSize=target>=20?Math.min(1500,Math.max(20,Math.ceil(target/Math.max(1,desiredClusterCount)))):20,radiusTiles=Math.sqrt(clusterSize/Math.PI);
  const addClusterSeed=(candidate,source)=>{
   if(!candidate?.valid||String(candidate.countryId)!==id||seedBlocked.has(candidate.id))return false;
   if(clusters.some(c=>Math.hypot((candidate.lat-c.seedTile.lat)/candidate.latStep,(candidate.lng-c.seedTile.lng)/candidate.lonStep)<4))return false;
@@ -128,7 +125,7 @@ function buildCountryOwnershipLayout(countryId){
  for(const candidate of cityCandidates){
   if(clusters.length>=Math.max(desiredClusterCount,validSpawnTile?1:0))break;
   let seed=candidate.tile;
-  if(seedBlocked.has(seed.id))seed=findNearbyCountryTile(candidate.tile.lat,candidate.tile.lng,id,seedBlocked,orderSet,5);
+  if(seedBlocked.has(seed.id))seed=findNearbyCountryTile(candidate.lat,candidate.lng,id,seedBlocked,orderSet,5);
   if(seed)addClusterSeed(seed,candidate.name);
  }
  const record=landFeatureRecords.find(r=>String(r.id)===id),bounds=record?.bounds;
@@ -138,17 +135,18 @@ function buildCountryOwnershipLayout(countryId){
    let seed=null;
    for(let attempt=0;attempt<24&&!seed;attempt++){
     const randomBase=(Number(state?.seed)||1)+ci*104729;
-    const lat=south+hash(randomBase,attempt*2+1)*(north-south),lng=west+hash(randomBase,attempt*2+2)*(east-west);
-    const candidate=territoryAt(lat,lng);
-    if(candidate.valid&&String(candidate.countryId)===id&&!seedBlocked.has(candidate.id)&&!clusters.some(c=>Math.hypot((candidate.lat-c.seedTile.lat)/candidate.latStep,(candidate.lng-c.seedTile.lng)/candidate.lonStep)<4))seed=candidate;
+    const lat=south+hash(randomBase,attempt*2+1)*(north-south),lng=west+hash(randomBase,attempt*2+2)*(east-west),countryHit=countryAt(lat,lng);
+    if(countryHit&&String(countryHit.id)===id){
+     const pos={...territoryGridPosition(lat,lng),valid:true,countryId:id,country:countryHit.name};
+     if(!seedBlocked.has(pos.id)&&!clusters.some(c=>Math.hypot((pos.lat-c.seedTile.lat)/pos.latStep,(pos.lng-c.seedTile.lng)/pos.lonStep)<4))seed=pos;
+    }
    }
    if(!seed)break;
    addClusterSeed(seed,'random');
   }
  }
- const planned=clusters.reduce((sum,c)=>sum+c.size,0);
- const chaosSet=new Set();
- country.ownershipLayout={version:2,generatedSeed:state?.seed||0,orderTerritoryIds:selectedOrder.map(x=>x.tile.id),chaosClusterCount:clusters.length,clusterSeparationTiles:0,chaosTerritoriesAllocated:planned,chaosTerritoriesTarget:target,unallocatedChaosTerritories:Math.max(0,target-planned),orderTerritoryTarget:country.orderTerritoryTarget,orderTerritoryCount:selectedOrder.length,orderCityNames:selectedOrder.map(x=>x.name),generationMode:'lazy-radius-clusters'};
+ const planned=clusters.reduce((sum,c)=>sum+c.size,0),chaosSet=new Set();
+ country.ownershipLayout={version:3,generatedSeed:state?.seed||0,orderTerritoryIds:selectedOrder.map(x=>x.tile.id),chaosClusterCount:clusters.length,clusterSeparationTiles:0,chaosTerritoriesAllocated:planned,chaosTerritoriesTarget:target,unallocatedChaosTerritories:Math.max(0,target-planned),orderTerritoryTarget:country.orderTerritoryTarget,orderTerritoryCount:selectedOrder.length,orderCityNames:selectedOrder.map(x=>x.name),generationMode:'lazy-radius-clusters'};
  const layout={countryId:id,chaosTerritories:chaosSet,orderTerritories:orderSet,clusters,shares,generated:true};
  ownershipLayouts.set(id,layout);return layout;
 }
