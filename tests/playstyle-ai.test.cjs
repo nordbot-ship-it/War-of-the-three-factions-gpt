@@ -92,6 +92,19 @@ test("raid leader orders assign roles per member rather than forcing one formati
   assert.notEqual(tank.commandedFormation, healer.commandedFormation);
 });
 
+test("leader goal and doctrine persist into raid combat and adapt the objective profile", () => {
+  const s = E.createInitialState({ id: "leader-goal-test", country: "Test", lat: 0, lng: 0 });
+  E.startCombat(s, "Leader goal test", { objective: "dungeon_clear", leaderGoal: "exp_farm" });
+  assert.equal(s.combat.partyState.leaderGoal, "exp_farm");
+  E.nextBattleTurn(s);
+  assert.equal(s.combat.partyState.leaderDoctrine.goal, "exp_farm");
+  assert.ok(s.combat.partyState.leaderProfile);
+  const farm = E.raidObjectiveProfile("dungeon_clear", { goal: "exp_farm", aggressiveness: 50, caution: 50, recklessness: 50, objectivePriority: 50 });
+  const clear = E.raidObjectiveProfile("dungeon_clear", { goal: "dungeon_clear", aggressiveness: 50, caution: 50, recklessness: 50, objectivePriority: 50 });
+  assert.ok(farm.combat > clear.combat, "EXP farming should commit more strongly to combat opportunities");
+  assert.ok(farm.retreatMultiplier < clear.retreatMultiplier, "EXP farming should be less eager to abandon a viable raid");
+});
+
 test("raid party engagement is group-wide once any active non-retreating member can engage", () => {
   const members = [
     { id: "scout", status: "active" },
