@@ -612,10 +612,19 @@
   }
   function attachClassPlaystyles(units,catalog=window.GameClassCatalog) {
     for(const unit of units||[]){
-      if(unit?.playstyle&&typeof unit.playstyle==="object")continue;
-      if(unit?.classPlaystyle&&typeof unit.classPlaystyle==="object"){unit.playstyle=normalizePlaystyle(unit.classPlaystyle);continue;}
       const entry=findClassCatalogEntry(unit?.className||unit?.class||"",catalog);
-      if(entry)unit.playstyle=normalizePlaystyle(entry.playstyle||{});
+      if(unit?.playstyle&&typeof unit.playstyle==="object"){} 
+      else if(unit?.classPlaystyle&&typeof unit.classPlaystyle==="object")unit.playstyle=normalizePlaystyle(unit.classPlaystyle);
+      else if(entry)unit.playstyle=normalizePlaystyle(entry.playstyle||{});
+      if(entry&&window.GameSkillSystem&&catalog){
+        const skillCatalogue=getSkillCatalogue(),label=String(entry.class_name||entry.className||unit.className||"");
+        const roster=Object.values(skillCatalogue.classes).find(r=>r.className.toLowerCase()===label.toLowerCase());
+        if(roster){
+          if(!unit.classProgression)window.GameSkillSystem.ensureCharacter(unit,{id:roster.classId,name:roster.className,rank:roster.rank});
+          window.GameSkillSystem.advance(unit,unit.level||entry.level||1,skillCatalogue);
+          rebuildSkillPassiveBonuses(unit);
+        }
+      }
     }
     return units;
   }
