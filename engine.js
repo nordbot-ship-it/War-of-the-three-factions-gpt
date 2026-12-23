@@ -1158,6 +1158,31 @@
     addEvent(s,"vassal",character.name+" surrendered and became your vassal. Their former vassals returned to ordinary units.",{vassalId:converted.id});
     return converted;
   }
+  const VASSAL_BEER_RANK_MULTIPLIERS=Object.freeze({F:1,E:1.5,D:2,C:2.5,B:3,A:3.5,S:4});
+  function vassalCeremonyCandidate(s,targetId){const enemy=s.combat?.enemies?.find(e=>e.id===targetId);if(enemy&&["downed","captured"].includes(enemy.status))return enemy;const prisoner=(s.prisoners||[]).find(p=>p.capturedFromId===targetId||p.id===targetId);if(prisoner)return prisoner;throw new Error("Choose an enemy who is downed or captured.");}
+  function startVassalRecruitment(s,targetId){
+    if(s.player.level<3||!s.player.raceChosen)throw new Error("Choose your Demon Lord race after reaching level 3 before recruiting vassals.");
+    if(s.vassalCeremony)throw new Error("A vassal ceremony is already in progress.");
+    if((s.vassals||[]).length>=vassalCapacityForLevel(s.player.level))throw new Error("Vassal capacity reached.");
+    const race=String(s.player.race||"").toLowerCase().replace(/[ _-]/g,""),target=vassalCeremonyCandidate(s,targetId);
+    if(race==="oni"){if(!target.downedByDemonLord||(target.downedByDemonLordId&&target.downedByDemonLordId!=="player"))throw new Error("Oni Submission requires the Demon Lord to personally down the target. Capturing them afterward still qualifies.");const v=createVassal(s,{...target,race:target.race||"Human",method:"submission"});addEvent(s,"vassal",v.name+" was forced into Oni Submission after being personally downed by the Demon Lord.");return {completed:true,vassal:v};}
+    if(race!=="dwarf")throw new Error("Recruitment ceremonies for your selected race are not implemented yet.");
+    if(!target.name||!target.race)throw new Error("The target character details are incomplete.");
+    const rank=String(target.rank||"F").toUpperCase(),multiplier=VASSAL_BEER_RANK_MULTIPLIERS[rank];if(!multiplier)throw new Error("The target has an unsupported rank for the Drinking Bout.");
+    const beerPerPayment=Math.ceil(10*s.player.level*multiplier),owned=(s.inventory.items||[]).filter(i=>i.key==="beer"||i.catalogId==="beer").reduce((n,i)=>n+Math.max(0,Number(i.count)||0),0);
+    if(owned<beerPerPayment*3)throw new Error("You need at least "+(beerPerPayment*3)+" Beer to begin this 9-turn Drinking Bout.");
+    s.vassalCeremony={type:"dwarf_drinking_bout",targetId:target.id||target.capturedFromId,target:{name:target.name,race:target.race,level:target.level||1,rank,method:"drinking_bout"},startedTurn:s.meta.turn,turnsElapsed:0,totalTurns:9,beerPerPayment,paymentsMade:0};
+    addEvent(s,"vassal","Dwarven Drinking Bout started with "+target.name+". It lasts 9 turns and consumes "+beerPerPayment+" Beer at the end of turns 3, 6, and 9.");return {completed:false,ceremony:clone(s.vassalCeremony)};
+  }
+  function cancelVassalCeremony(s,reason="The ceremony was cancelled."){if(!s.vassalCeremony)return false;const name=s.vassalCeremony.target?.name||"the candidate";delete s.vassalCeremony;addEvent(s,"vassal","Drinking Bout with "+name+" cancelled. "+reason);return true;}
+  function processVassalCeremonyTurn(s){
+    const c=s.vassalCeremony;if(!c)return null;c.turnsElapsed++;
+    if(c.turnsElapsed%3===0){const remaining=(s.inventory.items||[]).filter(i=>i.key==="beer"||i.catalogId==="beer").reduce((n,i)=>n+Math.max(0,Number(i.count)||0),0);if(remaining<c.beerPerPayment){cancelVassalCeremony(s,"Not enough Beer remained for the scheduled payment.");return {cancelled:true};}
+      let consume=c.beerPerPayment;for(let i=s.inventory.items.length-1;i>=0&&consume>0;i--){const item=s.inventory.items[i];if(item.key!=="beer"&&item.catalogId!=="beer")continue;const take=Math.min(consume,Math.max(0,Number(item.count)||0));item.count-=take;consume-=take;if(item.count<=0)s.inventory.items.splice(i,1);}
+      c.paymentsMade++;addEvent(s,"vassal","Drinking Bout payment "+c.paymentsMade+"/3: "+c.beerPerPayment+" Beer consumed ("+c.turnsElapsed+"/9 turns).");
+      if(c.turnsElapsed===9){const target={...c.target};delete s.vassalCeremony;const v=createVassal(s,target);addEvent(s,"vassal",v.name+" completed the 3-day Drinking Bout and became your vassal.");return {completed:true,vassal:v};}
+    }return {completed:false,turnsElapsed:c.turnsElapsed,paymentsMade:c.paymentsMade};
+  }
   function createVassal(s,character) {
     if(s.player.level<3)throw new Error("Vassals unlock at Demon Lord level 3.");
     const cap=vassalCapacityForLevel(s.player.level);if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
@@ -1177,13 +1202,13 @@
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
-  function resolveHumanDamage(b,target,damage,source="blunt",attackCategory="melee",weaponRating=null) {
+  function resolveHumanDamage(b,target,damage,source="blunt",attackCategory="melee",weaponRating=null,downedByDemonLord=false) {
     const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
     if(target.hp===0){
       if(target.deathCause==="pain shock"){
         target.status="defeated";target.icon="💀";b.log.unshift(target.name+" died from pain shock.");
       }else if(Math.random()<.20){
-        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.icon="✚";addInjury(target,"Critical injury");
+        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.icon="✚";if(downedByDemonLord){target.downedByDemonLord=true;target.downedByDemonLordId="player";}addInjury(target,"Critical injury");
         b.log.unshift(target.name+" was critically injured and is downed.");
       }else{
         target.status="defeated";target.icon="💀";
@@ -1203,7 +1228,7 @@
     }else{
       const chance=target.hp/Math.max(1,target.maxHp)<=.33?.10:.03;
       if(Math.random()<chance){
-        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.downedHp=target.hp;target.hp=0;target.icon="✚";addInjury(target,"Combat injury");
+        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.downedHp=target.hp;target.hp=0;target.icon="✚";if(downedByDemonLord){target.downedByDemonLord=true;target.downedByDemonLordId="player";}addInjury(target,"Combat injury");
         b.log.unshift(target.name+" was knocked down by the hit.");
       }
     }
@@ -1700,7 +1725,7 @@
       }}
     updateBattleClearState(b);
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);}
+  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;processVassalCeremonyTurn(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);}
   function finishCombat(s,b) {
     if(b.globalTurnFinalized)return;
     const completed=Math.max(0,(b.turn||1)-1);
@@ -1783,7 +1808,7 @@
     if(stealthEffectiveTier(s.player)>0){revealStealthAttack(s,b,s.player,target);s.player.stealthActive=false;s.player.stealthSource=null;s.player.stealthExitPenalty=true;if(!b.infiniteBP)b.bp=Math.floor((b.bp||0)/2);}
     const raw=physical&&!s.player.equipment?.weapon?1:rollDamage(attack.damage*weaponDamageMultiplier(s.player,category))*(hasStatus(s.player,"taunted")?1:1)*(stealthStrike?1.25:1);
     const localized=localizedInjuryEffects(s.player),damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localized.meleeDamageMultiplier:1)*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(category==="magic"?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*consumeAttackPreparation(s.player,category)));
-    const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,style,category,attackRatingFor(s.player,category,attack.damage));target.lastDamagedTurn=b.turn;triggerDefensiveEffects(target,s.player,damage,b,true);}
+    const priorStatus=target.status;if(damage>0){resolveHumanDamage(b,target,damage,style,category,attackRatingFor(s.player,category,attack.damage),true);target.lastDamagedTurn=b.turn;triggerDefensiveEffects(target,s.player,damage,b,true);}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+(s.player.name||'The Demon Lord')+"'s attack.":check.outcome==="critical_miss"?(s.player.name||'The Demon Lord')+" critically missed "+target.name+".":formation.face==="backstab"?(s.player.name||'The Demon Lord')+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":(s.player.name||'The Demon Lord')+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
@@ -1906,7 +1931,7 @@
     if(success){
       target.status="captured";target.icon="⛓️";target.hp=0;
       if(!Array.isArray(s.prisoners))s.prisoners=[];
-      s.prisoners.push({id:uid("prisoner"),capturedFromId:target.id,name:target.name,role:target.role,color:target.color,rank:target.rank,status:"prisoner",capturedAtTurn:s.meta.turn,floorId:b.floorId,position:{...target.position}});
+      s.prisoners.push({id:uid("prisoner"),capturedFromId:target.id,name:target.name,race:target.race||"Human",level:target.level||1,role:target.role,color:target.color,rank:target.rank,status:"prisoner",downedByDemonLord:!!target.downedByDemonLord,downedByDemonLordId:target.downedByDemonLordId||null,capturedAtTurn:s.meta.turn,floorId:b.floorId,position:{...target.position}});
       b.log.unshift("Capture successful: "+target.name+" is now your prisoner · "+Math.round(captureChance)+"% chance · 8 AP spent.");
     }else{
       b.log.unshift("Capture failed: "+target.name+" resisted · "+Math.round(captureChance)+"% chance · 8 AP spent.");
@@ -3015,7 +3040,7 @@
   window.GameEngine = Object.freeze({
     createInitialState,assertState,addEvent,generateCharacterName,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,vassalCapacityForLevel,territoryTravelPermission,canLeaveTerritory,assignVassalSubject,removeVassalSubject,convertSurrenderedDemonLord,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,startVassalRecruitment,cancelVassalCeremony,processVassalCeremonyTurn,releaseVassal,deployVassal,vassalCombatStats,vassalCapacityForLevel,territoryTravelPermission,canLeaveTerritory,assignVassalSubject,removeVassalSubject,convertSurrenderedDemonLord,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
