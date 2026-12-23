@@ -590,15 +590,76 @@
     const keys=PLAYSTYLE_GROUPS.leadership;
     return Object.fromEntries(keys.map(key=>[key,clamp(Number.isFinite(Number(profile?.[key]))?Number(profile[key]):50,0,100)]));
   }
-  function classPlaystyleFor(className,catalog=window.GameClassCatalog) {
+  function findClassCatalogEntry(className,catalog=window.GameClassCatalog) {
     const entries=Array.isArray(catalog?.classes)?catalog.classes:[];
-    const entry=entries.find(item=>String(item.class_name||item.className||"").toLowerCase()===String(className||"").toLowerCase());
+    return entries.find(item=>String(item.class_name||item.className||"").toLowerCase()===String(className||"").toLowerCase())||null;
+  }
+  function classPlaystyleFor(className,catalog=window.GameClassCatalog) {
+    const entry=findClassCatalogEntry(className,catalog);
     return normalizePlaystyle(entry?.playstyle||{});
   }
   function unitPlaystyle(unit,catalog=window.GameClassCatalog) {
     if(unit?.playstyle&&typeof unit.playstyle==="object")return normalizePlaystyle(unit.playstyle);
     if(unit?.classPlaystyle&&typeof unit.classPlaystyle==="object")return normalizePlaystyle(unit.classPlaystyle);
-    return classPlaystyleFor(unit?.className||unit?.class||"",catalog);
+    const entry=findClassCatalogEntry(unit?.className||unit?.class||"",catalog);
+    return normalizePlaystyle(entry?.playstyle||{});
+  }
+  function attachClassPlaystyles(units,catalog=window.GameClassCatalog) {
+    for(const unit of units||[]){
+      if(unit?.playstyle&&typeof unit.playstyle==="object")continue;
+      if(unit?.classPlaystyle&&typeof unit.classPlaystyle==="object"){unit.playstyle=normalizePlaystyle(unit.classPlaystyle);continue;}
+      const entry=findClassCatalogEntry(unit?.className||unit?.class||"",catalog);
+      if(entry)unit.playstyle=normalizePlaystyle(entry.playstyle||{});
+    }
+    return units;
+  }
+  function raidObjectiveProfile(objective="dungeon_clear",doctrine=null) {
+    const base=INVADER_OBJECTIVES[objective]||INVADER_OBJECTIVES.dungeon_clear;
+    const d=doctrine?.activeLeader?doctrine:{};
+    const caution=Number(d.caution??50),intelligence=Number(d.tacticalIntelligence??50);
+    const aggression=Number(d.aggressiveness??50),recklessness=Number(d.recklessness??50);
+    const missionFocus=Number(d.objectivePriority??50),stealth=Number(d.stealthPreference??50);
+    const trapAvoidance=clamp(1-((caution-50)*.003)-((intelligence-50)*.004)-((stealth-50)*.0015),.45,1.65);
+    const combatDrive=clamp(1+((aggression-50)*.004)+((recklessness-50)*.002)-((caution-50)*.002),.45,1.8);
+    const goalCommitment=clamp(.65+missionFocus*.007, .65,1.35);
+    const sideLootInterest=objective==="looting"?1:clamp(1.25-(missionFocus/100)*.9,.25,1.25);
+    const retreatMultiplier=clamp(1.25-(missionFocus-50)*.008+(caution-50)*.006-(aggression-50)*.004-(recklessness-50)*.002,.35,1.9);
+    return {
+      objective,name:base.name,trapChance:clamp(base.trapChance*trapAvoidance,.01,.95),
+      loot:base.loot*sideLootInterest,combat:base.combat*combatDrive,
+      missionFocus,goalCommitment,retreatMultiplier,trapAvoidance,combatDrive,
+      rescuePriority:objective==="rescue_captive"?Number(d.prisonerRescue??50):50,
+      reinforcementPreference:Number(d.reinforcementPreference??50),
+      stealthPreference:stealth,ambushPreference:Number(d.ambushPreference??50),
+      enemyFormationDisruption:Number(d.enemyFormationDisruption??50),
+      prisonerProtectionNoCapture:Number(d.prisonerProtectionNoCapture??50),
+      prisonerRescue:Number(d.prisonerRescue??50)
+    };
+  }
+  function applyRaidLeaderOrders(s,party,members,leader,doctrine) {
+    if(!leader||!doctrine?.activeLeader)return {issued:false,formation:null,followed:[],ignored:[]};
+    const signature=[leader.id,doctrine.formation,doctrine.objective,doctrine.stealthPreference,doctrine.ambushPreference,doctrine.enemyFormationDisruption].join("|");
+    if(party.formationOrderSignature===signature)return party.formationOrderResult||{issued:false,formation:doctrine.formation,followed:[],ignored:[]};
+    const followed=[],ignored=[];
+    for(const member of members||[]){
+      if(!member||member.status!=="active")continue;
+      const profile=unitPlaystyle(member),preferred=Object.entries(profile.formation).sort((a,b)=>b[1]-a[1])[0]?.[0]||formationKind(member);
+      if(member.id===leader.id){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;followed.push(member.id);continue;}
+      const followChance=raidOrderFollowChance(s,member,leader,{behavior:doctrine.formation,preferenceValue:doctrine.formationScore??50});
+      if(Math.random()<followChance){member.formation=doctrine.formation;member.commandedFormation=doctrine.formation;member.raidOrderFollowChance=followChance;followed.push(member.id);}
+      else{member.formation=preferred;member.commandedFormation=null;member.raidOrderFollowChance=followChance;ignored.push(member.id);}
+      member.stealthPreference=profile.stealth_preference;
+      member.ambushPreference=profile.ambush_preference;
+      member.enemyFormationDisruption=profile.enemy_formation_disruption;
+      member.prisonerProtectionNoCapture=profile.prisoner_protection_no_capture;
+      member.prisonerRescue=profile.prisoner_rescue;
+      member.objectivePriority=profile.objective_priority;
+      member.reinforcementPreference=profile.reinforcement_preference;
+    }
+    party.formationOrderSignature=signature;
+    party.formationOrderResult={issued:true,formation:doctrine.formation,followed,ignored};
+    party.commandedFormation=doctrine.formation;
+    return party.formationOrderResult;
   }
   function raidPartyDoctrine(leader,objective="dungeon_clear",members=[],catalog=window.GameClassCatalog) {
     const style=unitPlaystyle(leader,catalog),p=style.party_leadership;
@@ -613,9 +674,10 @@
     if(objective==="rescue_captive"||objective==="vengeance")formationScores.frontline+=10;
     if(objective==="looting"||objective==="exploration")formationScores.backline+=10;
     const formation=Object.entries(formationScores).sort((a,b)=>b[1]-a[1])[0]?.[0]||"balanced";
-    const objectivePriority=objective==="rescue_captive"?p.prisoner_rescue:p.objective_priority;
+    const objectivePriority=objective==="rescue_captive"?Math.max(p.objective_priority,p.prisoner_rescue):p.objective_priority;
+    const formationScore=formationScores[formation]??50;
     return {
-      leaderId:leader?.id||null,objective,formation,
+      leaderId:leader?.id||null,objective,formation,formationScore,
       aggressiveness:p.aggressiveness,caution:p.caution,tacticalIntelligence:p.tactical_intelligence,
       recklessness:p.recklessness,formationAdaptation:p.formation_adaptation,
       stealthPreference:p.stealth_preference,ambushPreference:p.ambush_preference,
@@ -653,6 +715,11 @@
 
   function formationKind(unit) {
     const b=unit?.behaviors||[];
+    if(unit?.playstyle&&typeof unit.playstyle==="object"){
+      const fp=normalizePlaystyle(unit.playstyle).formation;
+      const preferred=Object.entries(fp).sort((a,z)=>z[1]-a[1])[0];
+      if(preferred&&preferred[1]>50)return preferred[0];
+    }
     if(["frontline","midline","backline","flanker","backstab"].includes(unit?.formation))return unit.formation;
     if(b.includes("backstab"))return "backstab";
     if(b.includes("flanker"))return "flanker";
@@ -2574,6 +2641,7 @@
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
     const party=b.partyState;party.objective=INVADER_OBJECTIVES[party.objective]?party.objective:"dungeon_clear";const objective=party.objective;
+    attachClassPlaystyles(enemyOrder);
     if(!Array.isArray(party.recentDeaths))party.recentDeaths=[];
     if(!Array.isArray(party.lootCollected))party.lootCollected=[];
     if(!Array.isArray(party.escapedIds))party.escapedIds=[];
@@ -2593,6 +2661,8 @@
     // A living raid leader sets the party's tactical temperament. It is not an order override
     // for ordinary stacks; raid members may disobey according to Trust, Bond, and their own profile.
     party.leaderDoctrine=activeLeader?raidPartyDoctrine(activeLeader,party.objective,enemyOrder):null;
+    party.objectiveProfile=raidObjectiveProfile(party.objective,party.leaderDoctrine);
+    party.formationOrderResult=applyRaidLeaderOrders(s,party,enemyOrder,activeLeader,party.leaderDoctrine);
     party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
     const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
     const partyMaxHp=b.enemies.reduce((n,e)=>n+(e.maxHp||0),0);
@@ -2630,6 +2700,29 @@
       if(partyWide&&groupReserve<.12)chance+=35;else if(partyWide&&groupReserve<.22)chance+=12;
       if(!partyWide&&personalReserve<.08)chance+=35;else if(!partyWide&&personalReserve<.15)chance+=15;
       const trait=member.personality;
+      const personalStyle=unitPlaystyle(member);
+      const riskTolerance=personalStyle.survival.risk_tolerance;
+      const selfPreservation=personalStyle.survival.self_preservation;
+      const criticalRetreat=personalStyle.survival.critical_health_retreat;
+      const fightToDeath=personalStyle.survival.fight_to_death;
+      // Individual class tendencies always affect personal flee decisions. For a party-wide
+      // check, the leader's doctrine and the party's average survival profile also contribute.
+      if(!partyWide){
+        chance-=(riskTolerance-50)*.16;
+        chance+=(selfPreservation-50)*.12;
+        chance+=(criticalRetreat-50)*.10;
+        chance-=(fightToDeath-50)*.12;
+        chance-=(personalStyle.teamwork.stay_with_stack-50)*.04;
+      }else{
+        const survivors=enemyOrder.filter(e=>e.status==="active"||e.status==="downed");
+        if(survivors.length){
+          const avg=key=>survivors.reduce((n,e)=>n+unitPlaystyle(e).survival[key],0)/survivors.length;
+          chance-=(avg("risk_tolerance")-50)*.08;
+          chance+=(avg("self_preservation")-50)*.06;
+          chance+=(avg("critical_health_retreat")-50)*.05;
+          chance-=(avg("fight_to_death")-50)*.06;
+        }
+      }
       if(partyWide&&party.leaderDoctrine?.activeLeader){
         const doctrine=party.leaderDoctrine;
         chance+=(doctrine.caution-50)*.14;
@@ -2639,9 +2732,14 @@
         // makes the party more likely to persist in a bad engagement or retreat from a manageable one.
         chance+=(50-doctrine.tacticalIntelligence)*.06;
       }
-      if(objective==="vengeance"&&hpPct>20)chance=0;
-      if(objective==="dungeon_snipe")chance=0;
-      if(objective==="exploration"&&demonSpotted&&partyHpPct>=60&&Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))>=.25)chance=0;
+      const objectiveProfile=party.objectiveProfile||raidObjectiveProfile(objective,party.leaderDoctrine);
+      const missionFocus=objectiveProfile.missionFocus??50;
+      const objectiveRetreatScale=objectiveProfile.retreatMultiplier??1;
+      if(partyWide)chance*=objectiveRetreatScale;
+      else chance*=clamp(1.05-(personalStyle.survival.risk_tolerance-50)*.004+(50-missionFocus)*.002,.55,1.5);
+      if(objective==="vengeance"&&hpPct>20)chance*=.18;
+      if(objective==="dungeon_snipe")chance*=.08;
+      if(objective==="exploration"&&demonSpotted&&partyHpPct>=60&&Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))>=.25)chance*=.12;
       if(objective==="grinding"&&strongHostileMembers.length)chance+=20;
       if(objective==="looting"&&strongHostileMembers.length)chance+=30;
       if(objective==="grinding"&&visibleHostileUnits.size>=3)chance+=20;
@@ -2708,7 +2806,7 @@
       party.discoveries.push(found.id);
       if(found.template==="chest"||found.template==="secret_loot"){const reward=rollDungeonChestLoot(s);party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn,reward});b.log.unshift("The human party looted "+found.name+": "+reward.label+".");}
       if(found.template==="trap_room"&&!party.trapsAttempted.includes(found.id)){
-        party.trapsAttempted.push(found.id);const trapChance=INVADER_OBJECTIVES[objective].trapChance;
+        party.trapsAttempted.push(found.id);const trapChance=(party.objectiveProfile||raidObjectiveProfile(objective,party.leaderDoctrine)).trapChance;
         if(Math.random()<trapChance){party.trapsTriggered.push(found.id);const trapDamage=Math.max(1,Math.ceil((Number(e.maxHp)||1)*.15));e.hp=Math.max(1,(Number(e.hp)||1)-trapDamage);applyWound(e,trapDamage,"trap");b.log.unshift("A dungeon trap triggered against "+e.name+" for "+trapDamage+" damage ("+Math.round(trapChance*100)+"% objective risk).");}
         else b.log.unshift("The party avoided a trap in "+found.name+" ("+Math.round(trapChance*100)+"% trigger chance).");
       }
@@ -2793,11 +2891,17 @@
         if(objective==="vengeance")value+=["monster_den","guard_room"].includes(template)?-120:0;
         if(objective==="exploration")value+=chest?-12:0;
         if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200:0;
-        const trap=template==="trap_room",trapPenalty=INVADER_OBJECTIVES[objective].trapChance*80;
+        const trap=template==="trap_room",trapPenalty=(party.objectiveProfile||raidObjectiveProfile(objective,party.leaderDoctrine)).trapChance*80;
         if(trap)value+=trapPenalty;
         if(leader?.personality==="greedy"&&objective==="dungeon_clear")value+=chest?-100:0;
         if(leader?.personality==="smart"&&trap)value+=100;
         if(leader?.personality==="dumb"&&trap)value-=20;
+        const doctrine=party.leaderDoctrine||{};
+        const objectiveProfile=party.objectiveProfile||raidObjectiveProfile(objective,doctrine);
+        if(chest)value-=(objectiveProfile.loot||0)*Math.max(0,Number(doctrine.objectivePriority??50)-35)*.35;
+        if(trap)value+=(Number(doctrine.tacticalIntelligence??50)-50)*.35+(Number(doctrine.caution??50)-50)*.2;
+        if(["monster_den","guard_room"].includes(template))value-=(objectiveProfile.combat||1)*Math.max(0,Number(doctrine.aggressiveness??50)-40)*.25;
+        if(objective==="rescue_captive"&&party.rescueTargetPosition)value+=distance(p,party.rescueTargetPosition)*Math.max(0,50-(doctrine.prisonerRescue??50))*.4;
         return value;
       };
       candidates.sort((a,z)=>score(a)-score(z));
@@ -3208,6 +3312,6 @@
     createInitialState,assertState,addEvent,generateCharacterName,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,startVassalRecruitment,cancelVassalCeremony,processVassalCeremonyTurn,releaseVassal,deployVassal,vassalCombatStats,vassalCapacityForLevel,territoryTravelPermission,canLeaveTerritory,assignVassalSubject,removeVassalSubject,convertSurrenderedDemonLord,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
-    normalizePlaystyle,normalizeLeadershipProfile,classPlaystyleFor,unitPlaystyle,raidPartyDoctrine,raidOrderFollowChance,raidPartyEngagementCheck,PLAYSTYLE_GROUPS,applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
+    normalizePlaystyle,normalizeLeadershipProfile,classPlaystyleFor,unitPlaystyle,attachClassPlaystyles,raidPartyDoctrine,raidObjectiveProfile,applyRaidLeaderOrders,raidOrderFollowChance,raidPartyEngagementCheck,PLAYSTYLE_GROUPS,applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
