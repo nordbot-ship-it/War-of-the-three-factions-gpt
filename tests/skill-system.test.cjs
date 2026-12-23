@@ -59,4 +59,16 @@ assert.equal(s.classProgression.previousClasses.length,0,"S rank does not specia
 assert.equal(s.classProgression.unlockedSkills.length,8);
 assert.equal(s.classProgression.unlockedPassives.length,3);
 assert.equal(s.classProgression.unlockedUltimates.length,1);
+const healOnly=cat.classes.healer.active.filter(skill=>skill.baseHealing>0);
+const healSituation={distance:1,allyNeedsHealing:true,allyHpRatio:.25,mana:100,bp:8};
+const tacticalHeal=S.chooseTacticalSkill(healOnly,cat.classes.healer.skillPreferences,healSituation,77);
+assert.ok(tacticalHeal&&tacticalHeal.baseHealing>0,"healer AI should choose a healing skill when an ally needs healing");
+assert.equal(S.chooseTacticalSkill(healOnly,cat.classes.healer.skillPreferences,{...healSituation,allyNeedsHealing:false,allyHpRatio:1},77),null,"healer AI should not waste healing on a healthy party");
+const affordable=S.chooseTacticalSkill(cat.classes.worldbreaker.active,cat.classes.worldbreaker.skillPreferences,{distance:2,targetPresent:true,targetMaxHp:100,targetDangerous:true,mana:5,stamina:100,bp:8},88);
+assert.equal(affordable,null,"AI must reject skills it cannot afford");
+const rangedPool=cat.classes.ranger.active;
+assert.equal(S.chooseTacticalSkill(rangedPool,cat.classes.ranger.skillPreferences,{distance:8,targetPresent:true,mana:100,stamina:100,bp:8},88),null,"AI must reject skills outside their range");
+const bestScore=S.tacticalSkillScore(tacticalHeal,cat.classes.healer.skillPreferences,healSituation);
+assert.ok(Number.isFinite(bestScore),"valid tactical actions should receive a finite utility score");
+assert.equal(S.chooseTacticalSkill(healOnly,cat.classes.healer.skillPreferences,healSituation,77).id,tacticalHeal.id,"tactical skill selection should be deterministic");
 console.log("skill-system tests passed");
