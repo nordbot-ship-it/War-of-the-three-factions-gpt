@@ -49,7 +49,7 @@ test("subject assignment rejects inactive units, vassals, and duplicate commande
   assert.throws(() => E.assignVassalSubject(s, vassal.id, "vassal-unit-" + second.id), /cannot become another vassal/);
   E.removeVassalSubject(s, vassal.id, subject.id);
   assert.equal(subject.subjectOfVassalId, undefined);
-  assert.deepEqual(s.vassals.find(v => v.id === vassal.id).subjectUnitIds, []);
+  assert.equal(s.vassals.find(v => v.id === vassal.id).subjectUnitIds.length, 0);
 });
 
 test("released vassals no longer have vassal status or territory travel privileges", () => {
