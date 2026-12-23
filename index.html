@@ -55,7 +55,7 @@ const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET
 let mapReady=false,borderPath=null,hitGrid=null;
 const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
-let state=null,pendingStart=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
+let state=null,pendingStart=null,selectedTileId=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 const TERRAIN_TYPES={
  plains:{id:'plains',name:'Plains',class:'land',description:'Open, mostly level grassland with few natural obstacles.'},
  forest:{id:'forest',name:'Forest',class:'land',description:'Wooded terrain with dense tree cover.'},
@@ -94,7 +94,7 @@ function setGameMapMode(mode){
  drawMap('game');
 }
 $('newGame').onclick=()=>show('faction');$('loadMenu').onclick=()=>{renderSaves();show('saves')};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('startHere').onclick=()=>startGame();$('saveGame').onclick=saveGame;$('saveFromMenu').onclick=saveGame;
-function advanceTurn(){if(!state)return;state.turn++;let newDay=false;if(state.turn>3){state.turn=1;state.day++;newDay=true}state.ap=Math.min(state.apMax||100,state.apMax||100);$('turnMessage').textContent=newDay?'Day '+state.day+' begins. Your action points have been restored.':'Turn '+state.turn+' begins. Your action points have been restored.';renderGame()}
+function advanceTurn(){if(!state)return;state.turn++;let newDay=false;if(state.turn>3){state.turn=1;state.day++;newDay=true}state.ap=Math.min(state.apMax||100,state.apMax||100);$('turnMessage').textContent=newDay?'Day '+state.day+' begins. Your action points have been restored.':'Turn '+state.turn+' begins. Your action points have been restored.';renderGame();drawMap('game')}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
  if(x>.79&&y<.25)return regions[4];
@@ -275,9 +275,10 @@ function drawMap(which){
  const mode=which==='game'?gameMapMode:'default';
  for(const t of tiles){
   const owner=ownerFor(t);
-  // Default View is a clean atlas: only the player's position is marked.
-  // Faction Territories is the only mode that paints ownership fills.
-  if(mode==='factions'&&owner!=='neutral'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';ctx.fill(t.path,'evenodd')}
+  
+   // Default View marks every territory owned by the player in red.
+   if(mode==='default'&&owner==='you'){ctx.fillStyle='rgba(229,57,53,.58)';ctx.fill(t.path,'evenodd')}
+   if(mode==='factions'&&owner!=='neutral'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';ctx.fill(t.path,'evenodd')}
  }
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
@@ -288,6 +289,13 @@ function drawMap(which){
  }
  // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
  if(which==='game'&&state?.turn===3){ctx.fillStyle='rgba(5,9,24,.52)';ctx.fillRect(0,0,MAP_W,MAP_H)}
+ const selected=selectedTileId?tileById.get(selectedTileId):null;
+ if(selected&&which==='game'){
+  const mine=ownerFor(selected)==='you';
+  ctx.save();ctx.shadowColor=mine?'rgba(229,57,53,.95)':'rgba(255,224,90,.95)';ctx.shadowBlur=18/view.scale;
+  ctx.fillStyle=mine?'rgba(229,57,53,.42)':'rgba(255,224,90,.38)';ctx.fill(selected.path,'evenodd');
+  ctx.lineWidth=3/view.scale;ctx.strokeStyle=mine?'rgba(255,80,72,.98)':'rgba(255,239,150,.98)';ctx.stroke(selected.path);ctx.restore();
+ }
  ctx.restore();
  const zoomEl=$(which==='setup'?'setupZoom':'gameZoom');if(zoomEl)zoomEl.textContent='Zoom '+view.scale.toFixed(1)+'×';
 }
@@ -303,7 +311,7 @@ function attachMapControls(){
 }
 function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('startHere').disabled=true;$('startSelection').textContent='That location is ocean.';drawMap(which)}return}
  if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+tile.neighbors.length+' bordering territories.'}
- else{$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+tile.neighbors.length+' bordering territories.'}
+ else{selectedTileId=tile.id;$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+tile.neighbors.length+' bordering territories.'}
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
