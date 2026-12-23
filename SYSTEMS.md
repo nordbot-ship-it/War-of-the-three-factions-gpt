@@ -38,3 +38,15 @@ Every character has directional Trust and Bond relationships with other characte
 - Party Trust improves attack accuracy and lowers flee pressure; party Bond improves evasion, reduces flee pressure, prioritizes bonded allies for healing/revival, and can trigger a short Enraged effect when a Soul Bound party member dies.
 - The Rescue Captive raid objective targets a recorded captive location, avoids attacking the Demon Lord, core, and defending allies, frees the captive, then immediately orders the party to retreat and extract.
 - The engine now calculates a capped Bond experience multiplier (up to 1.20×) for party XP rewards. It is exposed for reward systems to call; automatic allied XP and veterancy awarding are still follow-on integrations.
+
+
+## Betrayal, Abandonment, and Broken Promises
+
+Characters receive a hidden disloyalty profile when first initialized. Ten percent are generated as permanently rotten: their betrayal, abandonment, and deception tendencies remain high regardless of relationship improvements. The remaining characters have no permanent rotten baseline, but their disloyalty propensity rises as their Trust and Bond with other party members deteriorate. Profiles and secrets persist in saves and are not exposed in ordinary character UI.
+
+- **Betrayal** is active hostility. During combat, a disloyal unit may attack a member of its own side; victims lose Trust and Bond toward the betrayer. The engine records whether betrayal is murderous or self-serving for future intention-specific behaviour.
+- **Abandonment** is selfish withdrawal. During combat, a disloyal unit may independently retreat even when it is not critically injured; party members left behind lose Trust and Bond toward the deserter.
+- **Broken Promises** are recorded as hidden deceptions. The engine supports false detection, concealed detection, stealth sabotage, trap-damage transfer, diplomatic lies, and loot theft as distinct recorded deception kinds. Victims lose Trust and Bond toward the liar. Loot theft also records the stolen amount.
+- A character's history of betrayal, abandonment, and broken promises, their permanent rotten tendencies, and their relationships influence how readily they accept Demon Lord offers.
+
+The public engine API exposes hidden-profile evaluation and event-recording hooks so stealth, trap, diplomacy, and loot systems can apply the appropriate consequence when those systems resolve the corresponding event. Deception hooks are in place, but the individual stealth/trap/diplomacy/loot event pipelines are not all connected yet.
