@@ -35,7 +35,7 @@
     "Support":["Fate's Grand Design","Absolute Command","Crown of Providence","Worldweaver's Edict","Sovereign Symphony","Threads of Eternity","Grand Concord","Unwritten Future","Perfect Coordination","Domain of the Strategist","Destiny's Turning","Eternal Standard","Unbreakable Covenant","A Thousand Possibilities","Final Arrangement","Convergence of Will","Heaven's Mandate","Fate Unbound","Allies Ascendant","The Last Directive"]
   };
   const norm = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
-  const className = c => String(c?.name||c?.className||c?.class_name||c?.id||"Unknown Class");
+  const className = c => String(c?.class_name||c?.className||c?.name||c?.id||"Unknown Class");
   const classId = c => String(c?.id||c?.key||norm(className(c)));
   function categoryOf(c) {
     const raw=String(c?.category||c?.broadCategory||c?.broad_category||c?.class_category||c?.type||c?.role||"").toLowerCase();
@@ -58,15 +58,21 @@
   function elementFor(index,offset=0){return (index+offset)%7===6?null:ELEMENTS[(index+offset)%6];}
   function makeClassRoster(c) {
     const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
-    const active=ACTIVE_FORMS.map((form,i)=>({
-      id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
-      kind:"active",actionType:category==="Ranged Fighter"&&form[2]==="physical"?"ranged":form[2],damageMultiplier:form[3]||null,baseDamage:form[4]||null,baseHealing:form[5]||null,
-      baseShield:form[6]===2?form[5]||0:0,accuracy:Math.max(45,Math.min(100,(form[2]==="physical"?100:form[2]==="spell"?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
-      affinity:elementFor(i,hashSeed(id)%6),resource:form[2]==="physical"?"stamina":form[2]==="spell"||form[2]==="support"?"mana":"stamina",
-      staminaCost:form[2]==="physical"?12+i*3:0,manaCost:form[2]==="spell"||form[2]==="support"?10+i*4:0,bpCost:Math.min(8,1+Math.floor(i/2)),
-      range:form[2]==="physical"?1:form[2]==="spell"?4:3,statusEffects:i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[],
-      tags:[category.toLowerCase().replace(/ /g,"_"),form[2],form[0].toLowerCase().replace(/ /g,"_")]
-    }));
+    const active=ACTIVE_FORMS.map((form,i)=>{
+      const actionType=category==="Mage"?"spell":category==="Healer"?(i<3?"spell":"support"):category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
+      const physical=actionType==="physical"||actionType==="ranged",spell=actionType==="spell",support=actionType==="support";
+      const statusEffects=i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[];
+      return {
+        id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
+        kind:"active",actionType,damageMultiplier:physical?1.15+i*.08:null,baseDamage:spell?18+i*5:0,
+        baseHealing:support&&i%3===0?25+i*8:0,baseShield:support&&i%3===1?30+i*7:0,
+        accuracy:Math.max(45,Math.min(100,(physical?100:actionType==="ranged"?90:spell?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
+        affinity:elementFor(i,hashSeed(id)%6),resource:physical?"stamina":"mana",
+        staminaCost:physical?12+i*3:0,manaCost:physical?0:10+i*4,bpCost:Math.min(8,1+Math.floor(i/2)),
+        range:physical?1:actionType==="ranged"?5:spell?4:3,statusEffects,
+        tags:[category.toLowerCase().replace(/ /g,"_"),actionType,form[0].toLowerCase().replace(/ /g,"_")]
+      };
+    });
     const passiveMods=[
       {staminaCostMultiplier:.95},{damageReduction:.04},{accuracy:2},{magicDamageMultiplier:1.05},
       {affinityDamageMultiplier:1.08},{damageMultiplier:1.03},{damageReduction:.03},{manaCostMultiplier:.95},
