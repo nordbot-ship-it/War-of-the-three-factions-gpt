@@ -3453,6 +3453,8 @@
             const healerCatalogue=enemy.classProgression?getSkillCatalogue():null;
             const healingSkills=healerCatalogue?[...(enemy.classProgression.unlockedSkills||[])].map(id=>window.GameSkillSystem.findSkill(healerCatalogue,id)).filter(skill=>skill?.actionType==="support"&&Number(skill.baseHealing)>0):[];
             const healingSkill=healingSkills.length?healingSkills[Math.floor(Math.random()*healingSkills.length)]:null;
+            const healBPCost=Math.max(1,Number(healingSkill?.bpCost)||2);
+            if(enemy.turnBP<healBPCost)continue;
             const manaCost=healingSkill?Math.max(0,Number(healingSkill.manaCost)||0):manaCostForSpell(enemy,{strength:10,duration:0});
             if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
               drainMana(enemy,manaCost);
@@ -3484,8 +3486,9 @@
         const selectedEnemySkill=learnedEnemySkills.length?learnedEnemySkills[Math.floor(Math.random()*learnedEnemySkills.length)]:null;
         if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=(selectedEnemySkill?.range||reach)&&objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
-          if(enemy.turnBP<attackCost)break;
-          enemy.turnBP-=attackCost;
+          const actionBPCost=selectedEnemySkill?Math.max(1,Number(selectedEnemySkill.bpCost)||attackCost):attackCost;
+          if(enemy.turnBP<actionBPCost)break;
+          enemy.turnBP-=actionBPCost;
           let base=Math.max(1,enemy.damage||1);
           if(style==="power")base=Math.ceil(base*1.5);
           if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
