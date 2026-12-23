@@ -2815,7 +2815,10 @@
         // to the party's basic attack and support behaviors.
         const skillSystem=window.GameSkillSystem,skillCatalogue=window.GameSkillCatalogue;
         if(skillSystem?.chooseCharacterTacticalSkill&&skillCatalogue&&!enemy.cannotAttackUntilStanceEnds){
-          const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=Math.max(1,Number(enemy.range)||reach));
+          const unlockedSkillIds=[...(enemy.classProgression?.unlockedSkills||[]),...(enemy.classProgression?.unlockedUltimates||[])];
+          const currentRoster=skillCatalogue.classes?.[enemy.classProgression?.currentClassId];
+          const unlockedSkillRange=currentRoster?[...currentRoster.active,...Object.values(skillCatalogue.ultimates||{}).flat()].filter(skill=>unlockedSkillIds.includes(skill.id)).reduce((max,skill)=>Math.max(max,Number(skill.range)||0),0):0;
+          const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=Math.max(1,Number(enemy.range)||reach,unlockedSkillRange));
           const targetPriority=u=>{
             const role={healer:48,support:42,mage:36,ranged:30,rogue:24,melee:18,tank:10}[String(u.role||u.className||"").toLowerCase()]||0;
             const hpRatio=Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
@@ -2857,6 +2860,7 @@
             allyThreatened:!!threatenedFriend,allyAlreadyShielded:!!threatenedFriend&&Number(threatenedFriend.skillShield)>0,
             allyHasNegativeStatus:!!cleansableFriend,allyHasDangerousNegativeStatus:!!cleansableFriend&&statusKeys(cleansableFriend).some(key=>dangerousNegativeKeys.includes(key)),
             hasUsefulBuffTarget:!!buffFriend,allyNeedsBuff:!!buffFriend,
+            supportMissingEffectKeys:[...new Set(supportFriends.flatMap(friend=>["inspired","rallied","regenerating","encouraged","powered_up","hastened","fortified"].filter(key=>!statusKeys(friend).includes(key))))],
             mana:Number(enemy.mana??effectiveMaxMana(enemy)),stamina:Number(enemy.stamina??effectiveMaxStamina(enemy)),
             bp:Number(enemy.turnBP||0),bpReserve:hostileTarget?2:0,weaponDamage:Math.max(1,Number(enemy.damage)||1),
             staffRating:weaponDamageMultiplier(enemy,"magic")*100,
