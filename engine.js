@@ -1289,6 +1289,7 @@
     modifiers.statusAccuracy=-Math.round(statusScale(attacker,"disoriented",35)+statusScale(attacker,"suppressed",25)+statusScale(attacker,"weakened",10));
     modifiers.blinded=hasStatus(attacker,"blinded")?-20:0;modifiers.marked=hasStatus(target,"marked")?Math.round(statusScale(target,"marked",20)):0;modifiers.stealthAware=stealthEffectiveTier(target)>0&&stealthAware(attacker,target)?-20:0;
     modifiers.pain=-Math.min(30,Math.max(0,Number(attacker?.pain)||0)*.35);
+    modifiers.skillPassiveAccuracy=clamp(Number(attacker?.skillPassiveBonuses?.accuracy)||0,-20,20);
     const hpRatio=clamp(Number(attacker?.hp??attacker?.maxHp??1)/Math.max(1,Number(attacker?.maxHp)||1),0,1);
     modifiers.injury=-20*(1-hpRatio);
     const resourceKey=category==="magic"||category==="debuff"||category==="control"?"mana":"stamina";
@@ -1605,6 +1606,7 @@
   }
 
   function resolveHumanDamage(b,target,damage,source="blunt",attackCategory="melee",weaponRating=null,downedByDemonLord=false) {
+    damage=Math.max(0,Number(damage)||0)*(1-clamp(Number(target?.skillPassiveBonuses?.damageReduction)||0,0,.5));
     const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
     if(target.hp===0){
       if(target.deathCause==="pain shock"){
@@ -2224,6 +2226,15 @@
     if(!window.GameSkillCatalogue)window.GameSkillCatalogue=system.build(catalogue);
     return window.GameSkillCatalogue;
   }
+  function rebuildSkillPassiveBonuses(unit) {
+    const p=unit?.classProgression;if(!p)return null;
+    const cat=getSkillCatalogue(),bonus={accuracy:0,damageReduction:0,damageMultiplier:1,magicDamageMultiplier:1,affinityDamageMultiplier:1,healingMultiplier:1,staminaCostMultiplier:1,manaCostMultiplier:1};
+    for(const id of p.unlockedPassives||[]){const skill=window.GameSkillSystem.findSkill(cat,id),m=skill?.modifiers;if(!m)continue;
+      bonus.accuracy+=Number(m.accuracy)||0;bonus.damageReduction+=Number(m.damageReduction)||0;
+      for(const key of ["damageMultiplier","magicDamageMultiplier","affinityDamageMultiplier","healingMultiplier","staminaCostMultiplier","manaCostMultiplier"])if(Number(m[key])>0)bonus[key]*=Number(m[key]);
+    }
+    unit.skillPassiveBonuses=bonus;return clone(bonus);
+  }
   function findSkillOwner(s,id) {
     if(id==="player")return s.player;
     return [...(s.units||[]),...(s.vassals||[])].find(u=>u.id===id&&u.status!=="dead")||null;
@@ -2240,14 +2251,14 @@
     const unit=findSkillOwner(s,unitId);if(!unit)throw new Error("Character not found.");
     const cat=getSkillCatalogue(),p=unit.classProgression||{};
     if(!p.currentClassId){const wanted=unit.classId||unit.classKey||unit.className||unit.class;const roster=cat.classes[wanted]||Object.values(cat.classes).find(r=>r.className===wanted);if(!roster)throw new Error("Assign a class before advancing class progression.");window.GameSkillSystem.ensureCharacter(unit,{id:roster.classId,name:roster.className,rank:roster.rank});}
-    const result=window.GameSkillSystem.advance(unit,level??unit.level??1,cat);
+    const result=window.GameSkillSystem.advance(unit,level??unit.level??1,cat);rebuildSkillPassiveBonuses(unit);
     for(const skill of [...result.newSkills,...result.newPassives])addEvent(s,"leveling",(unit.name||"Character")+" unlocked "+skill.name+".",{unitId,skillId:skill.id});
     for(const skill of result.ultimate)addEvent(s,"leveling",(unit.name||"Character")+" unlocked ultimate skill "+skill.name+".",{unitId,skillId:skill.id});
     return result;
   }
   function specializeCharacterClass(s,unitId) {
     const unit=findSkillOwner(s,unitId);if(!unit)throw new Error("Character not found.");
-    const result=window.GameSkillSystem.rollSpecialization(unit,getSkillCatalogue());
+    const result=window.GameSkillSystem.rollSpecialization(unit,getSkillCatalogue());rebuildSkillPassiveBonuses(unit);
     addEvent(s,"leveling",(unit.name||"Character")+" specialized from "+result.progression.previousClasses.at(-1).className+" to "+result.progression.currentClassId+".");
     return result;
   }
@@ -2263,7 +2274,7 @@
     const distance=support?Math.max(Math.abs((target.position?.x??b.playerPosition.x)-b.playerPosition.x),Math.abs((target.position?.y??b.playerPosition.y)-b.playerPosition.y)):Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>skill.range)throw new Error("Target is outside this skill's range.");
     const physical=skill.actionType==="physical"||skill.actionType==="ranged",magical=!physical;
-    const staminaCost=Math.max(0,Number(skill.staminaCost)||0),manaCost=Math.max(0,Number(skill.manaCost)||0),bpCost=Math.max(1,Number(skill.bpCost)||1);
+    const passive=s.player.skillPassiveBonuses||{},staminaCost=Math.max(0,Math.ceil((Number(skill.staminaCost)||0)*(Number(passive.staminaCostMultiplier)||1))),manaCost=Math.max(0,Math.ceil((Number(skill.manaCost)||0)*(Number(passive.manaCostMultiplier)||1))),bpCost=Math.max(1,Number(skill.bpCost)||1);
     if(staminaCost){initializeStamina(s.player);if(s.player.stamina<staminaCost)throw new Error("Not enough stamina. This skill requires "+staminaCost+" stamina.");}
     if(manaCost){initializeMana(s.player);if(s.player.mana<manaCost)throw new Error("Not enough mana. This skill requires "+manaCost+" mana.");}
     if(!b.infiniteBP&&b.bp<bpCost)throw new Error("Not enough BP. This skill requires "+bpCost+" BP.");
@@ -2275,13 +2286,13 @@
     let damage=0,healing=0;
     if(check.outcome==="hit"||check.outcome==="glancing"){
       if(support){
-        healing=Math.max(0,Math.round(values.healing*check.damageMultiplier));
+        healing=Math.max(0,Math.round(values.healing*check.damageMultiplier*(Number(passive.healingMultiplier)||1)));
         if(healing>0){if(target===s.player)target.hp=Math.min(target.maxHp,target.hp+healing);else {normalizeUnitStack(target);target.hp=Math.min(target.maxHp,target.hp+healing);normalizeUnitStack(target);}}
         if(values.shield>0)target.skillShield=Math.max(Number(target.skillShield)||0,Math.round(values.shield));
       }else{
         const equippedWeapon=s.player.equipment?.weapon,weaponBase=Math.max(1,Number(equippedWeapon?.damage??equippedWeapon?.baseDamage??10));
         const raw=skill.actionType==="physical"||skill.actionType==="ranged"?rollDamage(weaponBase*(Number(skill.damageMultiplier)||1)*weaponDamageMultiplier(s.player,category)):rollDamage(Math.max(1,values.damage));
-        damage=Math.max(0,Math.round(raw*check.damageMultiplier*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(magical?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)));
+        damage=Math.max(0,Math.round(raw*check.damageMultiplier*(skill.actionType==="spell"?(Number(passive.magicDamageMultiplier)||1):1)*(skill.affinity&&skill.affinity===s.player.elementalAffinity?(Number(passive.affinityDamageMultiplier)||1):1)*(Number(passive.damageMultiplier)||1)*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(magical?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)));
         if(damage>0)resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(s.player,category,Number(skill.baseDamage)||10),true);
       }
       for(const effect of skill.statusEffects||[]){if(Math.random()<(Number(effect.chance)||0)){const def=STATUS_EFFECT_CATALOG[effect.key];if(def)applyStatusEffect(target,effect.key,{amount:effect.amount,duration:effect.duration,source:skill.id,element:skill.affinity,turn:b.turn});}}
@@ -3672,7 +3683,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    createInitialState,assertState,addEvent,generateCharacterName,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,getSkillCatalogue,initializeCharacterClass,advanceCharacterClass,specializeCharacterClass,combatUseSkill,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    createInitialState,assertState,addEvent,generateCharacterName,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,getSkillCatalogue,initializeCharacterClass,advanceCharacterClass,specializeCharacterClass,rebuildSkillPassiveBonuses,combatUseSkill,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,startVassalRecruitment,cancelVassalCeremony,advanceVassalRitual,processVassalCeremonyTurn,releaseVassal,deployVassal,syncVassalUnit,vassalCombatStats,vassalCapacityForLevel,territoryTravelPermission,canLeaveTerritory,assignVassalSubject,removeVassalSubject,convertSurrenderedDemonLord,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     normalizePlaystyle,normalizeLeadershipProfile,classPlaystyleFor,unitPlaystyle,attachClassPlaystyles,raidPartyDoctrine,raidObjectiveProfile,applyRaidLeaderOrders,raidOrderFollowChance,raidPartyEngagementCheck,beginRaidCombatEngagement,raidEngagementEnemiesDefeated,raidPartyRescueEagerness,registerRaidPartyMemberCapture,resolveRaidPartyPrisonerRescue,PLAYSTYLE_GROUPS,applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
