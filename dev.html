@@ -139,7 +139,8 @@ body.embedded-mode [data-tab="test"]{display:none}
 <script src="creature-inspector.js?v=1"></script>
 <script src="character-names.js?v=1"></script>
 <script src="class-catalogue.js?v=1"></script>
-<script src="engine.js?v=character-origin-names-1"></script>
+<script src="skill-system.js?v=1"></script>
+<script src="engine.js?v=class-skills-1"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='slash',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Potion',itemPiece='',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function humanIcon(e){
