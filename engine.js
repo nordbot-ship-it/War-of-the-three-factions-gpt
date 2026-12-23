@@ -2704,11 +2704,12 @@
       party.mode="combat";
     }
     // Fleeing members physically travel to the entrance. Friendly units blocking
-    // the route must be shoved aside (2 AP), then the tile beyond is entered (1 AP).
+    // the route must be shoved aside (2 BP), then movement spends its normal terrain-based BP cost.
     const shoveAndAdvance=(enemy,step)=>{
       const blocker=s.units.find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===step.x&&u.position?.y===step.y);
       if(!blocker){return spendUnitMovement(enemy,step)?1:0;}
-      if((enemy.turnBP||0)<3)return 0;
+      const movementCost=movementProfile(enemy).walkBP*movementTerrainProfile(s,b,enemy.position,step).bp;
+      if((enemy.turnBP||0)<2+movementCost)return 0;
       const enemyPoise=unitSize(enemy)*10,blockerPoise=Math.max(Number(blocker.poise)||unitSize(blocker)*10,unitSize(blocker)*10);
       const exits=[{x:step.x+1,y:step.y},{x:step.x-1,y:step.y},{x:step.x,y:step.y+1},{x:step.x,y:step.y-1}].filter(p=>
         p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&
@@ -2718,11 +2719,11 @@
         !(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
       if(!exits.length){
         const attackCost=enemy.attackBP||2;
-        if(enemy.turnBP<attackCost+1)return 0;
+        if(enemy.turnBP<attackCost)return 0;
         const before=blocker.count||1;blocker.hp=Math.max(0,(blocker.hp||0)-Math.max(1,enemy.damage||1));normalizeUnitStack(blocker);
         const killed=Math.max(0,before-(blocker.count||0));
         b.log.unshift(enemy.name+" attacked "+blocker.name+" blocking the escape route"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" BP.");
-        if(blocker.status==="defeated"&&spendUnitMovement(enemy,step)){enemy.turnBP-=attackCost;return 1;}
+        if(blocker.status==="defeated"&&enemy.turnBP>=attackCost+movementCost&&spendUnitMovement(enemy,step)){enemy.turnBP-=attackCost;return 1;}
         enemy.turnBP-=attackCost;return 0;
       }
       const moverSize=Math.max(unitSize(enemy),Number(enemy.totalSize)||0);
@@ -2783,7 +2784,7 @@
       if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
       useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
       if(party.resourceWithdrawing){enemy.turnBP=0;continue;}
-      enemy.turnBP=Math.max(0,Number(enemy.turnBP||0));
+      
       if(hasStatus(enemy,"stunned")){enemy.turnBP=0;b.log.unshift(enemy.name+" is stunned by blinding light and loses its turn.");continue;}
       const behaviors=enemy.behaviors||[];
       const formation=behaviors.find(v=>["frontline","midline","backline","flanker","head_on","backstab"].includes(v));
