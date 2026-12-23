@@ -1,4 +1,23 @@
 <!doctype html>
+<!--
+=== INSTRUCTIONS FOR CHATGPT ===
+Repo: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt   Branch: main
+Task: publish the new world map. Commit these three attached files to the repository root:
+  1. index.html          (this file, replaces the current one)
+  2. territories.js      (new: 20,000 precomputed territory polygons)
+  3. world_map_game.jpg  (new: map image)
+Rules:
+  - Upload the files exactly as attached. Do not retype, reformat, shorten or regenerate
+    territories.js or the JPG. If you cannot upload a file byte for byte, stop and say so.
+  - Keep the file names. Do not change engine.js, dev.html or any other file.
+  - This file was built on commit 505893b. If index.html on main has changed since then,
+    stop and report the difference instead of overwriting it.
+  - You may delete this comment block before committing. Change nothing else.
+  - Commit message: "Replace grid territories with polygon world map"
+  - After pushing, open the game and check: Play > Chaos is enabled, zooming shows
+    irregular borders, a territory can be selected, and the game starts.
+================================
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -30,12 +49,13 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
+<script src="territories.js"></script>
 <script>
-const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v1';
-let GRID_X=0,GRID_Y=0,TILE_W=0,TILE_H=0,mapReady=false,landMask=null;
-const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='https://raw.githubusercontent.com/nordbot-ship-it/War-of-the-three-factions-gpt/main/Mythic%20Continents%20and%20Elemental%20Isles.png';
+const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
+let mapReady=false,borderPath=null,hitGrid=null;
+const worldImage=new Image();worldImage.src='world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
-let state=null,pendingStart=null,tiles=[],tileById=new Map(),tileByCell=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
+let state=null,pendingStart=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 const regions=[
 {name:'The Heartlands',kind:'central'},
 {name:'The Astral Marches',kind:'astral'},
@@ -44,7 +64,7 @@ const regions=[
 {name:'The Emberchain',kind:'volcanic'},
 {name:'The Verdant Isles',kind:'tropical'}
 ];
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');const inGame=id==='game'||id==='dungeon';$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')requestAnimationFrame(()=>drawMap('game'));if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon';$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')requestAnimationFrame(()=>drawMap('game'));if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(b.dataset.mainView==='world'?'game':'dungeon'));
 document.querySelectorAll('[data-map-mode]').forEach(b=>b.onclick=()=>setGameMapMode(b.dataset.mapMode));
 function setGameMapMode(mode){
@@ -65,69 +85,38 @@ function regionAt(x,y){
  if(y>.76)return regions[5];
  return regions[0];
 }
-function isOceanPixel(r,g,b,a){
- if(a<32)return true;
- const hi=Math.max(r,g,b),lo=Math.min(r,g,b),delta=hi-lo,sat=hi?delta/hi:0;
- let hue=0;
- if(delta){if(hi===r)hue=60*(((g-b)/delta)%6);else if(hi===g)hue=60*((b-r)/delta+2);else hue=60*((r-g)/delta+4);if(hue<0)hue+=360;}
- return hue>=175&&hue<=255&&sat>.18&&hi>35;
-}
-function buildLandMask(){
- const source=document.createElement('canvas');source.width=MAP_W;source.height=MAP_H;
- const c=source.getContext('2d',{willReadFrequently:true});c.drawImage(worldImage,0,0,MAP_W,MAP_H);
- const pixels=c.getImageData(0,0,MAP_W,MAP_H).data;landMask=new Uint8Array(MAP_W*MAP_H);
- let land=0;
- for(let i=0,p=0;i<landMask.length;i++,p+=4){const isLand=!isOceanPixel(pixels[p],pixels[p+1],pixels[p+2],pixels[p+3]);landMask[i]=isLand?1:0;if(isLand)land++;}
- return land/landMask.length;
-}
-function sampleLand(ix,iy){
- let n=0,total=0;
- for(let sy=0;sy<4;sy++)for(let sx=0;sx<4;sx++){
-  const px=Math.min(MAP_W-1,Math.floor((ix+(sx+.5)/4)*TILE_W));
-  const py=Math.min(MAP_H-1,Math.floor((iy+(sy+.5)/4)*TILE_H));
-  n+=landMask[py*MAP_W+px];total++;
- }
- return n/total;
-}
-function collectCandidates(gx,gy){
- GRID_X=gx;GRID_Y=gy;TILE_W=MAP_W/GRID_X;TILE_H=MAP_H/GRID_Y;
- const out=[];
- for(let y=0;y<GRID_Y;y++)for(let x=0;x<GRID_X;x++){
-  const fraction=sampleLand(x,y);
-  if(fraction>=LAND_THRESHOLD){
-   const nx=(x+.5)/GRID_X,ny=(y+.5)/GRID_Y,region=regionAt(nx,ny);
-   out.push({x,y,nx,ny,landFraction:fraction,region:region.name,regionKind:region.kind});
-  }
- }
- return out;
-}
-function generateTerritories(landRatio){
+const tileId=i=>'FR-'+String(i+1).padStart(5,'0');
+function generateTerritories(){
  if(tiles.length)return tiles;
- let targetCells=TILE_TARGET/Math.max(.18,landRatio*.88);
- let gx=Math.max(80,Math.round(Math.sqrt(targetCells*MAP_W/MAP_H)));
- let gy=Math.max(45,Math.round(gx*MAP_H/MAP_W));
- let best=null,bestExcess=Infinity;
- for(let attempt=0;attempt<32;attempt++){
-  const candidates=collectCandidates(gx,gy),delta=candidates.length-TILE_TARGET;
-  if(delta>=0&&delta<bestExcess){best={candidates,gx,gy};bestExcess=delta;}
-  if(delta>=0){const factor=Math.sqrt(TILE_TARGET/candidates.length);gx=Math.max(80,Math.floor(gx*factor));gy=Math.max(45,Math.floor(gy*factor));}
-  else{const factor=Math.sqrt(TILE_TARGET/Math.max(1,candidates.length));gx=Math.ceil(gx*factor*1.006);gy=Math.ceil(gy*factor*1.006);}
-  if(best&&bestExcess<=8)break;
- }
- if(!best){
-  for(let attempt=0;attempt<16&&!best;attempt++){
-   gx=Math.ceil(gx*1.025);gy=Math.ceil(gy*1.025);
-   const candidates=collectCandidates(gx,gy);
-   if(candidates.length>=TILE_TARGET)best={candidates,gx,gy};
-  }
- }
- if(!best)throw new Error('The uploaded atlas did not contain 20,000 cells with at least 75% land coverage.');
- GRID_X=best.gx;GRID_Y=best.gy;TILE_W=MAP_W/GRID_X;TILE_H=MAP_H/GRID_Y;
- best.candidates.sort((a,b)=>b.landFraction-a.landFraction||a.y-b.y||a.x-b.x);
- const chosen=best.candidates.slice(0,TILE_TARGET).sort((a,b)=>a.y-b.y||a.x-b.x);
- tiles=chosen.map((t,i)=>({...t,id:'FR-'+String(i+1).padStart(5,'0'),owner:'neutral'}));
- tileById=new Map(tiles.map(t=>[t.id,t]));tileByCell=new Map(tiles.map(t=>[t.y*GRID_X+t.x,t]));
+ const D=window.TERRITORY_DATA;if(!D)throw new Error('territories.js is missing.');
+ const k=MAP_W/D.width;
+ const arcs=D.arcs.map(a=>{const p=[];for(let i=0;i<a.length;i+=2)p.push([a[i]*k,a[i+1]*k]);return p});
+ borderPath=new Path2D();
+ for(const a of arcs){borderPath.moveTo(a[0][0],a[0][1]);for(let i=1;i<a.length;i++)borderPath.lineTo(a[i][0],a[i][1])}
+ hitGrid=new Map();
+ tiles=D.t.map(([rings,cx,cy,area,near],n)=>{
+  const path=new Path2D();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  const polys=rings.map(ring=>{
+   const pts=[];
+   for(const ref of ring){const a=ref>=0?arcs[ref]:arcs[~ref].slice().reverse();for(let i=0;i<a.length-1;i++)pts.push(a[i])}
+   pts.forEach(([x,y],i)=>{i?path.lineTo(x,y):path.moveTo(x,y);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)});
+   path.closePath();return pts;
+  });
+  const region=regionAt(cx*k/MAP_W,cy*k/MAP_H);
+  const t={id:tileId(n),path,polys,area,neighbors:near.map(tileId),cx:cx*k,cy:cy*k,landFraction:1,region:region.name,regionKind:region.kind,owner:'neutral'};
+  for(let gy=Math.floor(y0/16);gy<=Math.floor(y1/16);gy++)for(let gx=Math.floor(x0/16);gx<=Math.floor(x1/16);gx++){const key=gx+','+gy;if(!hitGrid.has(key))hitGrid.set(key,[]);hitGrid.get(key).push(t)}
+  return t;
+ });
+ tileById=new Map(tiles.map(t=>[t.id,t]));
  return tiles;
+}
+function tileAt(x,y){
+ for(const t of hitGrid.get(Math.floor(x/16)+','+Math.floor(y/16))||[]){
+  let inside=false;
+  for(const p of t.polys)for(let i=0,j=p.length-1;i<p.length;j=i++){const[ax,ay]=p[i],[bx,by]=p[j];if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside}
+  if(inside)return t;
+ }
+ return null;
 }
 function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
@@ -145,17 +134,12 @@ function drawMap(which){
  const canvas=$('worldMap');if(!canvas)return;const ctx=canvas.getContext('2d'),view=mapViews[which];ctx.clearRect(0,0,MAP_W,MAP_H);ctx.save();ctx.translate(view.ox,view.oy);ctx.scale(view.scale,view.scale);drawTerrain(ctx);
  const mode=which==='game'?gameMapMode:'default';
  for(const t of tiles){
-  const owner=ownerFor(t),x=t.x*TILE_W,y=t.y*TILE_H;
-  if(mode!=='naked'&&owner!=='neutral'){
-   ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';
-   ctx.fillRect(x,y,TILE_W,TILE_H);
-  }
-  if(mode==='default'&&view.scale>=1.12){
-   if(owner==='neutral'){ctx.fillStyle='rgba(125,140,143,.045)';ctx.fillRect(x,y,TILE_W,TILE_H);}
-   ctx.strokeStyle='rgba(12,24,30,.28)';ctx.lineWidth=.55;ctx.strokeRect(x,y,TILE_W,TILE_H);
-  }
+  const owner=ownerFor(t);
+  if(mode!=='naked'&&owner!=='neutral'){ctx.fillStyle=owner==='you'?'rgba(200,48,48,.72)':owner==='chaos'?'rgba(42,24,43,.65)':'rgba(245,240,220,.68)';ctx.fill(t.path,'evenodd')}
  }
- if(mode==='default'&&state?.started&&state.startTerritoryId){const t=tileById.get(state.startTerritoryId);if(t){ctx.strokeStyle='#fff4b0';ctx.lineWidth=2.5;ctx.strokeRect(t.x*TILE_W-2,t.y*TILE_H-2,TILE_W+4,TILE_H+4)}}
+ if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
+ const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
+ if(mark&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
  ctx.restore();
  const zoomEl=$(which==='setup'?'setupZoom':'gameZoom');if(zoomEl)zoomEl.textContent='Zoom '+view.scale.toFixed(1)+'×';
 }
@@ -169,9 +153,9 @@ function attachMapControls(){
   canvas.onpointercancel=()=>{drag=null;canvas.classList.remove('dragging')};
   canvas.onwheel=e=>{e.preventDefault();const which=activeMap(),rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],worldX=(cx-v.ox)/v.scale,worldY=(cy-v.oy)/v.scale,next=Math.max(1,Math.min(8,v.scale*(e.deltaY<0?1.18:.85)));v.scale=next;v.ox=cx-worldX*next;v.oy=cy-worldY*next;drawMap(which)};
 }
-function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const gx=Math.floor(x/TILE_W),gy=Math.floor(y/TILE_H),tile=tileByCell.get(gy*GRID_X+gx);if(!tile){if(which==='setup'){$('startHere').disabled=true;$('startSelection').textContent='That location is ocean or does not meet the 75% land threshold.'}return}
- if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+(tile.landFraction*100).toFixed(0)+'% land · '+TILE_W.toFixed(1)+' × '+TILE_H.toFixed(1)+' map units.'}
- else{$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+(tile.landFraction*100).toFixed(0)+'% land · '+ownerFor(tile).toUpperCase();if(state?.world&&tile.id!==state.startTerritoryId){$('territoryInfo').textContent+=' · Registered fantasy territory.'}}
+function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('startHere').disabled=true;$('startSelection').textContent='That location is ocean.';drawMap(which)}return}
+ if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+tile.neighbors.length+' bordering territories.'}
+ else{$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+tile.neighbors.length+' bordering territories.'}
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
@@ -180,14 +164,12 @@ function renderSaves(){const list=$('saveList');list.innerHTML='';for(let i=1;i<
 async function boot(){
  $('atlasStatus').textContent='Loading the uploaded map…';
  try{
-  if(!worldImage.complete)await new Promise((resolve,reject)=>{worldImage.onload=resolve;worldImage.onerror=()=>reject(new Error('Could not load Mythic Continents and Elemental Isles.png.'))});
-  if(!worldImage.naturalWidth)throw new Error('The uploaded atlas image returned no image data.');
-  $('atlasStatus').textContent='Atlas loaded. Building the land mask and registering territories…';
-  await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
-  const landRatio=buildLandMask();generateTerritories(landRatio);mapReady=true;
+  if(!worldImage.complete)await new Promise((resolve,reject)=>{worldImage.onload=resolve;worldImage.onerror=()=>reject(new Error('Could not load world_map_game.jpg.'))});
+  if(!worldImage.naturalWidth)throw new Error('world_map_game.jpg could not be read.');
+  generateTerritories();mapReady=true;
   attachMapControls();document.querySelectorAll('[data-map-zoom]').forEach(btn=>btn.onclick=()=>changeMapZoom(btn.dataset.map,btn.dataset.mapZoom));$('chooseChaos').disabled=false;
   $('atlasStatus').textContent=tiles.length.toLocaleString()+' territories ready. You can choose Chaos.';
-  $('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated from the uploaded atlas · '+(landRatio*100).toFixed(1)+'% land pixels · every territory has at least 75% land coverage.';
+  $('mapStatus').textContent=tiles.length.toLocaleString()+' territories ready. Zoom in to see borders.';
 
  }catch(error){
   $('atlasStatus').textContent='World map failed to initialize: '+error.message+' Reload the game to retry.';
