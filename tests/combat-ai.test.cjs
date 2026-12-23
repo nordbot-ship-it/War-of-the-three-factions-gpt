@@ -55,6 +55,15 @@ test("trace generated healer/support movement across combat turns", () => {
   assert.ok(!s.combat.log.some(line => line.includes("Test Slime dealt 1 damage")), "zero-damage slime must not damage the party");
 });
 
+test("allied units use one shared BP pool for movement and combat", () => {
+  const s = makeScenario();
+  E.nextBattleTurn(s);
+  const ally = s.units.find(unit => unit.id === "test-slime");
+  assert.ok(ally.turnBPMax > 0, "allied units should receive a BP budget at the start of their turn");
+  assert.ok(ally.turnBP >= 0 && ally.turnBP <= ally.turnBPMax, "allied BP should remain within its turn budget");
+  assert.equal(ally.turnAP, undefined, "allied units should not receive a separate AP combat pool");
+});
+
 test("invading party is organized into four-member stacks before combat appears", () => {
   const s = E.createInitialState({ id: "organization-test", country: "Test", lat: 0, lng: 0 });
   E.startCombat(s, "Pre-combat organization test");
