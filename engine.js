@@ -3162,7 +3162,7 @@
     applyPassiveBondTrust(s);if(!b)addEvent(s,"turn",`Day ${s.meta.day}, turn ${((s.meta.turn-1)%3)+1} begins. AP restored to ${s.player.ap}.`);
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap,combatTurns:simulated,gameOver:!!s.gameOver};
   }
-  function persistentStateSnapshot(s) {
+  function save(s) {
     assertState(s);
     const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","combat","gameOver"];
     const out={format:"three-factions-dungeon-state",formatVersion:2,state:{}};
