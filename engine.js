@@ -1433,7 +1433,7 @@
   }
   function vassalCapacityForLevel(level){
     const value=Math.max(1,Math.floor(Number(level)||1));
-    return value<3?0:5+Math.floor((value-3)/2)*5;
+    return value<3?0:5+Math.floor((value-2)/2)*5;
   }
   function territoryTravelPermission(s,characterId,partyIds=[]){
     const id=String(characterId||""),party=new Set((partyIds||[]).map(String));
