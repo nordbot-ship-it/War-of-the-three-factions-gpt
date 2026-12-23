@@ -235,3 +235,48 @@ test("Vampiric Bloodoath records chalice creation and transforms the target",()=
  const target={id:"vamp-target",name:"Human",race:"Human",rank:"F",status:"active"};s.units.push(target);s.player.apMax=175;s.player.ap=175;
  const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"bloodoath");assert.equal(r.vassal.race,"Vampire");assert.equal(r.vassal.bloodChaliceConsumed,true);assert.equal(s.player.ap,0);
 });
+
+test("Dwarf Drinking Bout accepts allied or captured targets but rejects downed enemies",()=>{
+ const s=E.createInitialState({id:"dwarf-targets",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Dwarf");s.inventory.items.push({key:"beer",count:90});
+ s.combat={enemies:[{id:"downed-enemy",name:"Downed",race:"Goblin",rank:"F",status:"downed"}]};
+ assert.throws(()=>E.startVassalRecruitment(s,"downed-enemy"),/allied unit or captured unit/);
+ const ally={id:"allied-target",name:"Ally",race:"Elf",rank:"F",status:"active"};s.units.push(ally);
+ const result=E.startVassalRecruitment(s,ally.id);assert.equal(result.completed,false);assert.equal(result.ceremony.target.name,"Ally");
+});
+
+test("Dwarf Drinking Bout accepts a captured enemy",()=>{
+ const s=E.createInitialState({id:"dwarf-captured",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Dwarf");s.inventory.items.push({key:"beer",count:90});
+ s.combat={enemies:[{id:"captured-target",name:"Captured",race:"Oni",rank:"F",status:"captured"}]};
+ const result=E.startVassalRecruitment(s,"captured-target");assert.equal(result.completed,false);assert.equal(result.ceremony.target.name,"Captured");
+});
+
+test("Elf Covenant reduces AP cap by vassal rank and restores it on release",()=>{
+ const s=E.createInitialState({id:"elf-ap-cap",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Elf");s.player.apBaseMax=300;s.player.apMax=300;s.player.ap=300;
+ const skills=Array.from({length:10},(_,i)=>"skill-"+i),target={id:"elf-target",name:"Elf",race:"Elf",rank:"C",status:"active",skills};s.units.push(target);
+ const result=E.startVassalRecruitment(s,target.id);assert.equal(s.player.apMax,260);assert.equal(result.vassal.elfApPenalty,40);assert.equal(result.vassal.sealedSkills.length,3);assert.equal(result.vassal.skills.length,7);
+ E.releaseVassal(s,result.vassal.id);assert.equal(s.player.apMax,300);
+});
+
+test("Demonic Hell's Pact sacrifices the highest-AP equipped item and enforces rank threshold",()=>{
+ const s=E.createInitialState({id:"demonic-threshold",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Demonic");s.player.apMax=300;s.player.apBaseMax=300;s.player.ap=300;s.player.mana=80;
+ const target={id:"demon-e-rank",name:"Demon",race:"Demon",rank:"E",status:"active",equipment:{weapon:{id:"weapon",name:"Weapon",apCost:50},armor:{id:"armor",name:"Armor",apCost:45}}};s.units.push(target);
+ const result=E.startVassalRecruitment(s,target.id);assert.equal(result.vassal.sacrificedItem.id,"weapon");assert.equal(result.vassal.sacrificedSlot,"weapon");
+ const s2=E.createInitialState({id:"demonic-fail",country:"Test",lat:0,lng:0});s2.player.level=3;E.changeDemonLordRace(s2,"Demonic");s2.player.apMax=300;s2.player.apBaseMax=300;s2.player.ap=300;s2.player.mana=80;
+ s2.units.push({id:"weak-gear",name:"Weak Gear",race:"Demon",rank:"E",status:"active",equipment:{weapon:{id:"weak",apCost:39}}});
+ assert.throws(()=>E.startVassalRecruitment(s2,"weak-gear"),/requires at least 40 AP/);assert.equal(s2.player.ap,300);
+});
+
+test("Beast Sympathy sacrifices 15 percent of target maximum HP",()=>{
+ const s=E.createInitialState({id:"beast-15",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Beast");s.player.apMax=300;s.player.apBaseMax=300;s.player.ap=300;s.player.stamina=50;
+ s.units.push({id:"beast-target",name:"Beast",race:"Beast",rank:"F",status:"active",hp:100,maxHp:100});
+ const result=E.startVassalRecruitment(s,"beast-target");assert.equal(result.vassal.maxHp,85);assert.equal(result.vassal.hp,85);
+});
+
+test("Dragon and Fallen Angel ceremonies do not restrict targets by target race",()=>{
+ const s=E.createInitialState({id:"dragon-any-target",country:"Test",lat:0,lng:0});s.player.level=10;E.changeDemonLordRace(s,"Dragon");
+ s.units.push({id:"dragon-target",name:"Ordinary Unit",race:"Goblin",rank:"C",status:"active"});
+ assert.doesNotThrow(()=>E.startVassalRecruitment(s,"dragon-target"));
+ const s2=E.createInitialState({id:"fallen-any-target",country:"Test",lat:0,lng:0});s2.player.level=3;E.changeDemonLordRace(s2,"Fallen Angel");s2.player.apBaseMax=300;s2.player.apMax=300;s2.player.ap=300;
+ s2.units.push({id:"fallen-target",name:"Ordinary Unit",race:"Goblin",rank:"F",status:"active"});
+ assert.doesNotThrow(()=>E.startVassalRecruitment(s2,"fallen-target"));
+});
