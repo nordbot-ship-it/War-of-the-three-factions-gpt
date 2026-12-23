@@ -83,3 +83,11 @@ test("a surrendered Demon Lord becomes a vassal and their former vassals become 
   assert.equal(formerSubject.subjectOfVassalId, undefined);
   assert.equal(formerLord.subjectUnitIds.length, 0);
 });
+
+test("releasing a vassal detaches their subjects from the former command", () => {
+  const { s, subject, vassal } = makeState();
+  E.assignVassalSubject(s, vassal.id, subject.id);
+  E.releaseVassal(s, vassal.id);
+  assert.equal(subject.subjectOfVassalId, undefined);
+  assert.equal(E.canLeaveTerritory(s, subject.id), false);
+});
