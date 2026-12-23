@@ -2789,7 +2789,7 @@
       if(otherCores.length){core.hp=0;core.status="destroyed";return false;}
       core.hp=0;core.status="destroyed";player.hp=0;
       for(const u of s.units){if(u.status==="active"){u.status="defeated";u.hp=0;}}
-      for(const v of s.vassals||[]){if(v.status==="active"||v.status==="loyal"){v.status="dead";const unit=s.units.find(u=>u.vassalId===v.id);if(unit){unit.status="dead";unit.hp=0;}}}recalculateVassalAPCap(s);
+      for(const v of s.vassals||[]){if(v.status!=="dead"){v.status="dead";const unit=s.units.find(u=>u.vassalId===v.id);if(unit){unit.status="dead";unit.hp=0;}}}recalculateVassalAPCap(s);
       b.active=false;b.defeat=true;
       b.log.unshift("The final Dungeon Core was destroyed. The Demon Lord and all remaining minions have perished.");
       addEvent(s,"combat","The last owned Dungeon Core was destroyed. The Demon Lord and all minions died instantly.");
