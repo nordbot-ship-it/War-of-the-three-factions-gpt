@@ -408,7 +408,8 @@ function battleDialogueContext(b,text,mode){
 async function initializeBattleAgent(){
  const b=state?.combat;if(!b?.active)return;
  b.dialogue=Array.isArray(b.dialogue)?b.dialogue:[];b.pendingDmProposals=Array.isArray(b.pendingDmProposals)?b.pendingDmProposals:[];
- ambientDialogueLine(b);\n const initialText='[Battle initialization: review the full battle context and begin observing the encounter.]';
+ ambientDialogueLine(b);
+ const initialText='[Battle initialization: review the full battle context and begin observing the encounter.]';
  const context=battleDialogueContext(b,initialText,'system');
  try{
   const response=await fetch('/api/dungeon-master',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'battle_start',context})});
