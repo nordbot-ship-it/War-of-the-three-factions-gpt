@@ -530,20 +530,24 @@ function buildTestOwnership(startId,seed){
   }
   clusterSeeds.push({territoryId:tiles[seedIndex].id,size:sizes[c]});
  }
- const candidates=tiles.map((t,i)=>i).filter(i=>!claimed.has(i));
- for(let i=candidates.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}
- const orderIds=new Set(),orderBlocked=new Set();
- for(const idx of candidates){
-  if(orderIds.size>=1000)break;
-  const t=tiles[idx];if(orderBlocked.has(t.id))continue;
-  orderIds.add(t.id);owners[t.id]='order';orderBlocked.add(t.id);
-  for(const id of t.neighbors)orderBlocked.add(id);
+ const tileSets=generateWorldTileSets(seed);
+ const orderIds=new Set();
+ // Every city and port outside Demon Lord territory belongs to ORDER.
+ // This is intentionally uncapped: city/port ownership takes priority over a fixed faction quota.
+ const orderCityPortIds=tiles.filter(t=>['city','port'].includes(tileSets[t.id])&&!['you','chaos'].includes(owners[t.id])).map(t=>t.id);
+ for(const id of orderCityPortIds){owners[id]='order';orderIds.add(id)}
+ // Only when no eligible city or port exists, seed ORDER on ten unclaimed towns.
+ if(orderIds.size===0){
+  const townCandidates=tiles.filter(t=>tileSets[t.id]==='town'&&!owners[t.id]).map(t=>t.id);
+  for(let i=townCandidates.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[townCandidates[i],townCandidates[j]]=[townCandidates[j],townCandidates[i]]}
+  if(townCandidates.length<10)throw new Error('Not enough unclaimed town territories to place the 10 fallback ORDER territories.');
+  for(const id of townCandidates.slice(0,10)){owners[id]='order';orderIds.add(id)}
  }
- if(orderIds.size<1000)for(const idx of candidates){const id=tiles[idx].id;if(orderIds.size>=1000)break;if(!orderIds.has(id)){orderIds.add(id);owners[id]='order'}}
  const chaosCount=Object.values(owners).filter(v=>v==='chaos'||v==='you').length;
  const orderCount=orderIds.size;
- if(chaosCount!==5000||orderCount!==1000)throw new Error('Ownership allocation mismatch: '+chaosCount+' Demon Lord, '+orderCount+' Order.');
- return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'test-v1',counts:{demonLord:5000,neutral:14000,order:1000},clusterSeeds,owners,tileSets:generateWorldTileSets(seed),tileSetVersion:2};
+ const neutralCount=TILE_TARGET-chaosCount-orderCount;
+ if(chaosCount!==5000)throw new Error('Ownership allocation mismatch: '+chaosCount+' Demon Lord territories.');
+ return {schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,distribution:'city-port-order-v2',counts:{demonLord:chaosCount,neutral:neutralCount,order:orderCount},clusterSeeds,owners,tileSets,tileSetVersion:2};
 }
 function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:7,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:buildTestOwnership(pendingStart.id,seed)};$('gameMapWrap').insertBefore($('worldMap'),$('gameMapWrap').firstChild);mapViews.game={scale:1,ox:0,oy:0};renderGame();sendDungeonInit();show('game');drawMap('game')}
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent=state.gameOver?'GAME OVER · Day '+state.day+' · Turn '+state.turn:'Day '+state.day+' · Turn '+state.turn;$('endTurn').disabled=!!state.gameOver;if(state.gameOver)$('turnMessage').textContent='The Demon Lord has fallen. This world can no longer advance.';const counts=state.world?.counts;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Ownership test · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString();}
