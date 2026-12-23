@@ -27,6 +27,14 @@
     "Healer":["Holy Bolt","Radiant Smite","Purifying Flame","Mend Wounds","Healing Wave","Regeneration","Sanctuary","Greater Restoration","Cleanse","Divine Grace"],
     "Support":["Rallying Cry","Protective Ward","Battle Hymn","Tactical Command","Fortify","Inspiring Aura","Purge","Guardian Link","Haste","Grand Strategy"]
   };
+  const CLASS_PREFERENCE_PROFILES = {
+    "Tank": {"tank":88,"physical_fighter":68,"physical":72,"ranged":25,"spell":25,"support":72,"offensive":58,"defensive":94,"control":86,"healing":48,"shielding":92,"buff":62},
+    "Physical Fighter": {"tank":38,"physical_fighter":94,"physical":96,"ranged":28,"spell":12,"support":24,"offensive":94,"defensive":35,"control":58,"healing":12,"shielding":15,"buff":18},
+    "Ranged Fighter": {"tank":22,"physical_fighter":42,"physical":25,"ranged_fighter":96,"ranged":98,"spell":20,"support":25,"offensive":90,"defensive":42,"control":76,"healing":12,"shielding":18,"buff":20},
+    "Mage": {"tank":15,"physical_fighter":18,"physical":12,"ranged":42,"spell":98,"support":42,"offensive":92,"defensive":32,"control":72,"healing":22,"shielding":30,"buff":48},
+    "Healer": {"tank":38,"physical_fighter":15,"physical":12,"ranged":12,"spell":62,"support":96,"offensive":28,"defensive":86,"control":52,"healing":100,"shielding":90,"buff":88},
+    "Support": {"tank":48,"physical_fighter":28,"physical":22,"ranged":22,"spell":62,"support":100,"offensive":38,"defensive":76,"control":82,"healing":78,"shielding":86,"buff":100}
+  };
   const PASSIVE_FORMS = [
     ["Vigor","Reduces stamina costs by 5%."],["Iron Resolve","Reduces incoming damage by 4%."],
     ["Keen Instinct","Adds 2 percentage points to skill accuracy."],["Focused Mind","Increases spell damage by 5%."],
@@ -78,7 +86,7 @@
         affinity:elementFor(i,hashSeed(id)%6),resource:physical?"stamina":"mana",
         staminaCost:physical?12+i*3:0,manaCost:physical?0:10+i*4,bpCost:Math.min(8,1+Math.floor(i/2)),
         range:actionType==="physical"?1:actionType==="ranged"?5:spell?4:3,statusEffects,
-        tags:[category.toLowerCase().replace(/ /g,"_"),actionType,form[0].toLowerCase().replace(/ /g,"_")]
+        tags:[category.toLowerCase().replace(/ /g,"_"),actionType,form[0].toLowerCase().replace(/ /g,"_"),"offensive",...(support?(i%3===0?["healing"]:i%3===1?["shielding"]:["buff"]):[]),...(statusEffects.some(e=>["stunned","slowed","weakened","rooted","silenced","frozen","fearful","petrified","crippled","disoriented"].includes(e.key))?["control"]:[])]
       };
     });
     const passiveMods=[
@@ -87,7 +95,7 @@
       {damageMultiplier:1.04},{healingMultiplier:1.05}
     ];
     const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
-    return {classId:id,className:name,category,rank,active,passive};
+    return {classId:id,className:name,category,rank,active,passive,skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
   }
   function build(catalogue) {
     const classes=Array.isArray(catalogue)?catalogue:Array.isArray(catalogue?.classes)?catalogue.classes:[];
@@ -104,6 +112,18 @@
       };
     })]));
     return {version:1,elements:[...ELEMENTS,null],categories:[...CATEGORIES],classes:rosters,ultimates};
+  }
+  function preferenceScore(skill,preferences={}) {
+    const tags=Array.isArray(skill?.tags)?skill.tags:[];
+    const values=tags.filter(tag=>Object.prototype.hasOwnProperty.call(preferences,tag)).map(tag=>Math.max(0,Math.min(100,Number(preferences[tag])||0)));
+    return values.length?values.reduce((a,b)=>a+b,0)/values.length:50;
+  }
+  function choosePreferredSkill(pool,preferences={},seed=1) {
+    const available=(pool||[]).filter(Boolean);if(!available.length)return null;if(available.length===1)return available[0];
+    const weighted=available.map(skill=>({skill,weight:Math.exp((preferenceScore(skill,preferences)-50)/35)}));
+    const total=weighted.reduce((sum,item)=>sum+item.weight,0),roll=rng(seed)()*total;
+    let cursor=0;for(const item of weighted){cursor+=item.weight;if(roll<cursor)return item.skill;}
+    return weighted[weighted.length-1].skill;
   }
   function ensureCharacter(unit,initialClass) {
     unit.classProgression=unit.classProgression&&typeof unit.classProgression==="object"?unit.classProgression:{};
@@ -154,5 +174,5 @@
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function scaledValue(base,staffRating=100){return Math.max(0,Number(base)||0)*Math.max(0,Number(staffRating)||0)/100;}
   function resolveValues(skill,weaponRating=100){const staff=skill.actionType==="spell"||skill.actionType==="support";return {damage:skill.damageMultiplier?null:scaledValue(skill.baseDamage,staff?weaponRating:100),weaponDamageMultiplier:skill.damageMultiplier||null,healing:scaledValue(skill.baseHealing,staff?weaponRating:100),shield:scaledValue(skill.baseShield,staff?weaponRating:100),staffMultiplier:staff?Math.max(0,Number(weaponRating)||0)/100:1};}
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,preferenceScore,choosePreferredSkill,hashSeed});
 })();
