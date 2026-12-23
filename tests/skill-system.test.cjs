@@ -73,7 +73,7 @@ assert.equal(unit.classProgression.unlockedPassives.length,3,"new class grants i
 result=S.advance(unit,100,cat);
 assert.equal(unit.classProgression.unlockedSkills.length,8);
 assert.equal(unit.classProgression.unlockedUltimates.length,1);
-const s={id:"s-1",level:1};S.ensureCharacter(s,classes[2]);S.advance(s,100,cat);
+const s={id:"s-1",level:1};S.ensureCharacter(s,classes.find(item=>item.id==="worldbreaker"));S.advance(s,100,cat);
 assert.equal(s.classProgression.previousClasses.length,0,"S rank does not specialize");
 assert.equal(s.classProgression.unlockedSkills.length,8);
 assert.equal(s.classProgression.unlockedPassives.length,3);
