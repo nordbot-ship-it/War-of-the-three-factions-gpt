@@ -1278,9 +1278,10 @@
     }
     return true;
   }
-  function combatHitChance(attacker,target,{category="melee",distance=1,range=1,clearShot=true,light=1}={}) {
+  function combatHitChance(attacker,target,{category="melee",distance=1,range=1,clearShot=true,light=1,baseAccuracy=null}={}) {
     if(["heal","buff"].includes(category))return {chance:100,base:100,modifiers:{},alwaysHit:true};
-    const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
+    const categoryBase=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
+    const base=Number.isFinite(Number(baseAccuracy))?clamp(Number(baseAccuracy),1,100):categoryBase;
     const modifiers={};
     const attackerWounds=woundTotals(attacker||{}),localized=localizedInjuryEffects(attacker||{});
     modifiers.wounds=-Math.min(25,Math.max(0,attackerWounds.speedPct*100*.5));
@@ -2216,6 +2217,77 @@
     if(target.status==="defeated"&&priorStatus!=="defeated")s.player.kills.players++;
     updateBattleClearState(b);
     return {damage,bpCost,manaCost,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
+  }
+  function getSkillCatalogue() {
+    const system=window.GameSkillSystem,catalogue=window.GameClassCatalog;
+    if(!system||!catalogue)throw new Error("Class and skill catalogues have not finished loading.");
+    if(!window.GameSkillCatalogue)window.GameSkillCatalogue=system.build(catalogue);
+    return window.GameSkillCatalogue;
+  }
+  function findSkillOwner(s,id) {
+    if(id==="player")return s.player;
+    return [...(s.units||[]),...(s.vassals||[])].find(u=>u.id===id&&u.status!=="dead")||null;
+  }
+  function initializeCharacterClass(s,unitId,classId) {
+    const unit=findSkillOwner(s,unitId);if(!unit)throw new Error("Character not found.");
+    const cat=getSkillCatalogue(),roster=cat.classes[classId]||Object.values(cat.classes).find(r=>r.className===classId);
+    if(!roster)throw new Error("Choose a valid class from the class catalogue.");
+    const p=window.GameSkillSystem.ensureCharacter(unit,{id:roster.classId,name:roster.className,rank:roster.rank});
+    p.currentClassId=roster.classId;p.currentClassLevel=1;p.characterLevel=1;
+    return clone(p);
+  }
+  function advanceCharacterClass(s,unitId,level=null) {
+    const unit=findSkillOwner(s,unitId);if(!unit)throw new Error("Character not found.");
+    const cat=getSkillCatalogue(),p=unit.classProgression||{};
+    if(!p.currentClassId){const wanted=unit.classId||unit.classKey||unit.className||unit.class;const roster=cat.classes[wanted]||Object.values(cat.classes).find(r=>r.className===wanted);if(!roster)throw new Error("Assign a class before advancing class progression.");window.GameSkillSystem.ensureCharacter(unit,{id:roster.classId,name:roster.className,rank:roster.rank});}
+    const result=window.GameSkillSystem.advance(unit,level??unit.level??1,cat);
+    for(const skill of [...result.newSkills,...result.newPassives])addEvent(s,"leveling",(unit.name||"Character")+" unlocked "+skill.name+".",{unitId,skillId:skill.id});
+    for(const skill of result.ultimate)addEvent(s,"leveling",(unit.name||"Character")+" unlocked ultimate skill "+skill.name+".",{unitId,skillId:skill.id});
+    return result;
+  }
+  function specializeCharacterClass(s,unitId) {
+    const unit=findSkillOwner(s,unitId);if(!unit)throw new Error("Character not found.");
+    const result=window.GameSkillSystem.rollSpecialization(unit,getSkillCatalogue());
+    addEvent(s,"leveling",(unit.name||"Character")+" specialized from "+result.progression.previousClasses.at(-1).className+" to "+result.progression.currentClassId+".");
+    return result;
+  }
+  function combatUseSkill(s,skillId,targetId) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    const p=s.player.classProgression;if(!p)throw new Error("Your character has no class progression.");
+    if(!p.unlockedSkills?.includes(skillId)&&!p.unlockedUltimates?.includes(skillId))throw new Error("That skill has not been unlocked.");
+    const cat=getSkillCatalogue(),skill=window.GameSkillSystem.findSkill(cat,skillId);if(!skill)throw new Error("Skill definition not found.");
+    if(s.player.downedShock||hasStatus(s.player,"stunned")||hasStatus(s.player,"resting"))throw new Error("Your current condition prevents you from using a skill.");
+    const ally=(s.units||[]).find(u=>u.id===targetId&&u.status==="active"),enemy=(b.enemies||[]).find(u=>u.id===targetId&&u.status==="active");
+    const support=skill.actionType==="support",target=support?(ally|| (targetId==="player"?s.player:null)):enemy;
+    if(!target)throw new Error(support?"Choose a living ally for this support skill.":"Choose a living enemy for this skill.");
+    const distance=support?Math.max(Math.abs((target.position?.x??b.playerPosition.x)-b.playerPosition.x),Math.abs((target.position?.y??b.playerPosition.y)-b.playerPosition.y)):Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
+    if(distance>skill.range)throw new Error("Target is outside this skill's range.");
+    const physical=skill.actionType==="physical"||skill.actionType==="ranged",magical=!physical;
+    const staminaCost=Math.max(0,Number(skill.staminaCost)||0),manaCost=Math.max(0,Number(skill.manaCost)||0),bpCost=Math.max(1,Number(skill.bpCost)||1);
+    if(staminaCost){initializeStamina(s.player);if(s.player.stamina<staminaCost)throw new Error("Not enough stamina. This skill requires "+staminaCost+" stamina.");}
+    if(manaCost){initializeMana(s.player);if(s.player.mana<manaCost)throw new Error("Not enough mana. This skill requires "+manaCost+" mana.");}
+    if(!b.infiniteBP&&b.bp<bpCost)throw new Error("Not enough BP. This skill requires "+bpCost+" BP.");
+    const category=support?"heal":skill.actionType==="ranged"?"ranged":physical?"melee":"magic";
+    const check=support?{outcome:"hit",hitChance:100,dodgeChance:0,damageMultiplier:1}:resolveCombatAttackCheck(s.player,target,{category,distance,range:skill.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition),baseAccuracy:skill.accuracy});
+    if(staminaCost)s.player.stamina-=staminaCost;if(manaCost)drainMana(s.player,manaCost);if(!b.infiniteBP)b.bp-=bpCost;
+    const staffRating=skill.actionType==="spell"||support?weaponEffectiveRating(s.player.equipment?.staff)||100:100;
+    const values=window.GameSkillSystem.resolveValues(skill,staffRating);
+    let damage=0,healing=0;
+    if(check.outcome==="hit"||check.outcome==="glancing"){
+      if(support){
+        healing=Math.max(0,Math.round(values.healing*check.damageMultiplier));
+        if(healing>0){if(target===s.player)target.hp=Math.min(target.maxHp,target.hp+healing);else {normalizeUnitStack(target);target.hp=Math.min(target.maxHp,target.hp+healing);normalizeUnitStack(target);}}
+        if(values.shield>0)target.skillShield=Math.max(Number(target.skillShield)||0,Math.round(values.shield));
+      }else{
+        const raw=skill.actionType==="physical"||skill.actionType==="ranged"?rollDamage(Math.max(1,weaponDamageMultiplier(s.player,category)*(Number(skill.damageMultiplier)||1)*10)):rollDamage(Math.max(1,values.damage));
+        damage=Math.max(0,Math.round(raw*check.damageMultiplier*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(magical?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)));
+        if(damage>0)resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(s.player,category,Number(skill.baseDamage)||10),true);
+      }
+      for(const effect of skill.statusEffects||[]){if(Math.random()<(Number(effect.chance)||0)){const def=STATUS_EFFECT_CATALOG[effect.key];if(def)applyStatusEffect(target,effect.key,{amount:effect.amount,duration:effect.duration,source:skill.id,element:skill.affinity,turn:b.turn});}}
+    }
+    b.log.unshift((s.player.name||"The Demon Lord")+" used "+skill.name+(damage?" for "+damage+" damage":healing?" and restored "+healing+" HP":"")+".");
+    updateBattleClearState(b);
+    return {skill:clone(skill),damage,healing,values,check,bpCost,staminaCost,manaCost,target:clone(target),active:b.active};
   }
   function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -3599,7 +3671,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    createInitialState,assertState,addEvent,generateCharacterName,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    createInitialState,assertState,addEvent,generateCharacterName,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,getSkillCatalogue,initializeCharacterClass,advanceCharacterClass,specializeCharacterClass,combatUseSkill,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,startVassalRecruitment,cancelVassalCeremony,advanceVassalRitual,processVassalCeremonyTurn,releaseVassal,deployVassal,syncVassalUnit,vassalCombatStats,vassalCapacityForLevel,territoryTravelPermission,canLeaveTerritory,assignVassalSubject,removeVassalSubject,convertSurrenderedDemonLord,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     normalizePlaystyle,normalizeLeadershipProfile,classPlaystyleFor,unitPlaystyle,attachClassPlaystyles,raidPartyDoctrine,raidObjectiveProfile,applyRaidLeaderOrders,raidOrderFollowChance,raidPartyEngagementCheck,beginRaidCombatEngagement,raidEngagementEnemiesDefeated,raidPartyRescueEagerness,registerRaidPartyMemberCapture,resolveRaidPartyPrisonerRescue,PLAYSTYLE_GROUPS,applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
