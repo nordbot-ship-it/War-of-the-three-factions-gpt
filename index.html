@@ -373,10 +373,10 @@ $('dungeonFrame').addEventListener('load',()=>{
 });
 setInterval(()=>{
  if(state?.started&&!dungeonInitializedForFrame){
-  requestDungeonReady();
   if(dungeonFrameReady)sendDungeonInit();
+  else requestDungeonReady();
  }
-},1000);
+},500);
 if($('dungeonFrame').contentDocument?.readyState==='complete')requestDungeonReady();
 window.addEventListener('message',event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
