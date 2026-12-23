@@ -2090,9 +2090,10 @@
       }
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
-      const order=ally.orders||"guard",reach=ownReach(ally);
-      const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1);
-      const inOwnEngagementRange=livingEnemies().some(enemy=>distance(ally.position||b.playerPosition,enemy.position)<=reach&&hasClearShot(s,b,ally.position||b.playerPosition,enemy.position));
+      const commandStack=ally.vassal&&ally.stackUnitId?livingAllies().find(unit=>unit.id===ally.stackUnitId):null;
+      const order=commandStack?.orders||ally.orders||"guard",reach=ownReach(commandStack||ally),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
+      const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1)||(commandStack&&((Number.isFinite(commandStack.lastDamagedTurn)&&b.turn-commandStack.lastDamagedTurn<=1)||(Number.isFinite(commandStack.lastDamageDealtTurn)&&b.turn-commandStack.lastDamageDealtTurn<=1)));
+      const inOwnEngagementRange=livingEnemies().some(enemy=>distance(engagementPosition,enemy.position)<=reach&&hasClearShot(s,b,engagementPosition,enemy.position));
       ally.engaged=recentDamage||inOwnEngagementRange;
       if(!ally.engaged&&order!=="chase"){ally.turnAP=0;continue;}
       useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");
