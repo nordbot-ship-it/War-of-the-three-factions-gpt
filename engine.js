@@ -2835,7 +2835,8 @@
           const statusKeys=u=>(u.statusEffects||[]).map(effect=>effect.key);
           const woundedFriend=supportFriends.filter(u=>u.hp<u.maxHp*.92).sort((a,c)=>{
             const aRatio=a.hp/Math.max(1,a.maxHp),cRatio=c.hp/Math.max(1,c.maxHp);
-            return aRatio-cRatio+(Number(c.lastDamagedTurn)>=b.turn-1?-.08:0)-(Number(a.lastDamagedTurn)>=b.turn-1?-.08:0);
+            const aRecent=Number(a.lastDamagedTurn)>=b.turn-1?.08:0,cRecent=Number(c.lastDamagedTurn)>=b.turn-1?.08:0;
+            return (aRatio-aRecent)-(cRatio-cRecent);
           })[0]||null;
           const cleansableFriend=supportFriends.filter(u=>statusKeys(u).some(key=>negativeKeys.includes(key))).sort((a,c)=>{
             const score=u=>statusKeys(u).reduce((n,key)=>n+(dangerousNegativeKeys.includes(key)?3:negativeKeys.includes(key)?1:0),0);
