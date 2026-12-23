@@ -32,7 +32,7 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v1';
 let GRID_X=0,GRID_Y=0,TILE_W=0,TILE_H=0,mapReady=false,landMask=null;
-const worldImage=new Image();worldImage.src='Mythic%20Continents%20and%20Elemental%20Isles.png';
+const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='https://raw.githubusercontent.com/nordbot-ship-it/War-of-the-three-factions-gpt/main/Mythic%20Continents%20and%20Elemental%20Isles.png';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let state=null,pendingStart=null,tiles=[],tileById=new Map(),tileByCell=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={};
 const regions=[
