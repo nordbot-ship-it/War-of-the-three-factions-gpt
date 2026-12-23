@@ -35,10 +35,10 @@
     "Support":["Fate's Grand Design","Absolute Command","Crown of Providence","Worldweaver's Edict","Sovereign Symphony","Threads of Eternity","Grand Concord","Unwritten Future","Perfect Coordination","Domain of the Strategist","Destiny's Turning","Eternal Standard","Unbreakable Covenant","A Thousand Possibilities","Final Arrangement","Convergence of Will","Heaven's Mandate","Fate Unbound","Allies Ascendant","The Last Directive"]
   };
   const norm = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
-  const className = c => String(c?.name||c?.className||c?.id||"Unknown Class");
+  const className = c => String(c?.name||c?.className||c?.class_name||c?.id||"Unknown Class");
   const classId = c => String(c?.id||c?.key||norm(className(c)));
   function categoryOf(c) {
-    const raw=String(c?.category||c?.broadCategory||c?.type||c?.role||"").toLowerCase();
+    const raw=String(c?.category||c?.broadCategory||c?.broad_category||c?.class_category||c?.type||c?.role||"").toLowerCase();
     if(raw.includes("tank")||raw.includes("defend"))return "Tank";
     if(raw.includes("range")||raw.includes("archer")||raw.includes("gun"))return "Ranged Fighter";
     if(raw.includes("heal"))return "Healer";
@@ -57,7 +57,7 @@
   function rng(seed) { let x=seed>>>0; return () => {x+=0x6D2B79F5;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}; }
   function elementFor(index,offset=0){return (index+offset)%7===6?null:ELEMENTS[(index+offset)%6];}
   function makeClassRoster(c) {
-    const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||"F").toUpperCase();
+    const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
     const active=ACTIVE_FORMS.map((form,i)=>({
       id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
       kind:"active",actionType:category==="Ranged Fighter"&&form[2]==="physical"?"ranged":form[2],damageMultiplier:form[3]||null,baseDamage:form[4]||null,baseHealing:form[5]||null,
