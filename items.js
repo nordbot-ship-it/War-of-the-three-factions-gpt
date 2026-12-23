@@ -922,6 +922,7 @@
     if (!definition) throw new Error("Unknown catalogue item: " + id);
     const instance = clone(definition);
     instance.instanceId = "item-" + Math.random().toString(36).slice(2,10) + "-" + Date.now().toString(36);
+    if (instance.kind === "staff" && Number(instance.staffEffectRating) > 0) instance.rating = Number(instance.staffEffectRating);
     if (instance.kind === "armor" || instance.kind === "armor-set") {
       const durability = Number(instance.durability) || Math.round((instance.physicalRating + instance.magicRating * .5) * (RANK_MULTIPLIERS[instance.rank] || 1) * 2);
       instance.maxDurability = durability;
