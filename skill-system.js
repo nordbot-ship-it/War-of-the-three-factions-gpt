@@ -125,6 +125,44 @@
     let cursor=0;for(const item of weighted){cursor+=item.weight;if(roll<cursor)return item.skill;}
     return weighted[weighted.length-1].skill;
   }
+  function tacticalSkillScore(skill,preferences={},situation={}){
+    if(!skill)return -Infinity;
+    const distance=Math.max(0,Number(situation.distance)||0),range=Math.max(0,Number(skill.range)||0);
+    if(situation.canUse===false||distance>range)return -Infinity;
+    const action=skill.actionType||"physical",allyHpRatio=situation.allyHpRatio??1;
+    const mana=Number(situation.mana??Infinity),stamina=Number(situation.stamina??Infinity),bp=Number(situation.bp??Infinity);
+    if((Number(skill.manaCost)||0)>mana||(Number(skill.staminaCost)||0)>stamina||(Number(skill.bpCost)||0)>bp)return -Infinity;
+    const pref=preferenceScore(skill,preferences);
+    let utility=20+(pref-50)*.42;
+    if(action==="support"){
+      if((Number(skill.baseHealing)||0)>0){if(!situation.allyNeedsHealing)return -Infinity;utility+=Math.max(0,1-allyHpRatio)*55;}
+      if((Number(skill.baseShield)||0)>0){if(!situation.allyThreatened)return -Infinity;utility+=28;}
+      if(!(skill.baseHealing>0||skill.baseShield>0)&&!situation.hasUsefulBuffTarget)return -Infinity;
+      if(skill.statusEffects?.some(effect=>effect.key==="cleansed")&&!situation.allyHasNegativeStatus)return -Infinity;
+    }else{
+      if(!situation.targetPresent)return -Infinity;
+      const power=action==="spell"?Number(skill.baseDamage||0)*Math.max(0,Number(situation.staffRating??100))/100:(Number(situation.weaponDamage)||Number(situation.baseDamage)||1)*(Number(skill.damageMultiplier)||1);
+      utility+=Math.min(55,power/Math.max(1,Number(situation.targetMaxHp)||100)*100);
+      if(skill.tags?.includes("control")&&situation.targetDangerous&&!situation.targetControlled)utility+=22;
+      if(skill.affinity&&situation.targetAffinity&&skill.affinity!==situation.targetAffinity)utility+=3;
+      if(skill.statusEffects?.some(effect=>situation.targetStatuses?.includes(effect.key)))utility-=18;
+      if(skill.statusEffects?.some(effect=>["stunned","rooted","silenced","frozen"].includes(effect.key))&&situation.targetDangerous)utility+=12;
+    }
+    const totalCost=(Number(skill.manaCost)||0)+(Number(skill.staminaCost)||0)+(Number(skill.bpCost)||0)*3;
+    utility-=totalCost*.12*(situation.resourceConservation?1.8:1);
+    if(skill.kind==="ultimate"&&situation.saveUltimate)utility-=35;
+    if(situation.objectivePriority!==undefined)utility+=(pref-50)*Math.max(0,Number(situation.objectivePriority)-50)*.002;
+    return utility;
+  }
+  function chooseTacticalSkill(pool,preferences={},situation={},seed=1){
+    const ranked=(pool||[]).map(skill=>({skill,score:tacticalSkillScore(skill,preferences,situation)})).filter(item=>Number.isFinite(item.score));
+    if(!ranked.length)return null;
+    const best=Math.max(...ranked.map(item=>item.score));
+    const weights=ranked.map(item=>({skill:item.skill,weight:Math.exp(Math.max(-20,Math.min(20,(item.score-best)/18)))}));
+    const total=weights.reduce((sum,item)=>sum+item.weight,0),roll=rng(seed)()*total;let cursor=0;
+    for(const item of weights){cursor+=item.weight;if(roll<cursor)return item.skill;}
+    return weights[weights.length-1].skill;
+  }
   function ensureCharacter(unit,initialClass) {
     unit.classProgression=unit.classProgression&&typeof unit.classProgression==="object"?unit.classProgression:{};
     const p=unit.classProgression;
@@ -174,5 +212,5 @@
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function scaledValue(base,staffRating=100){return Math.max(0,Number(base)||0)*Math.max(0,Number(staffRating)||0)/100;}
   function resolveValues(skill,weaponRating=100){const staff=skill.actionType==="spell"||skill.actionType==="support";return {damage:skill.damageMultiplier?null:scaledValue(skill.baseDamage,staff?weaponRating:100),weaponDamageMultiplier:skill.damageMultiplier||null,healing:scaledValue(skill.baseHealing,staff?weaponRating:100),shield:scaledValue(skill.baseShield,staff?weaponRating:100),staffMultiplier:staff?Math.max(0,Number(weaponRating)||0)/100:1};}
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,preferenceScore,choosePreferredSkill,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,hashSeed});
 })();
