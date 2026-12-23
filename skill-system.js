@@ -66,10 +66,10 @@
         id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,
         kind:"active",actionType,damageMultiplier:physical?1.15+i*.08:null,baseDamage:spell?18+i*5:0,
         baseHealing:support&&i%3===0?25+i*8:0,baseShield:support&&i%3===1?30+i*7:0,
-        accuracy:Math.max(45,Math.min(100,(physical?100:actionType==="ranged"?90:spell?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
+        accuracy:Math.max(45,Math.min(100,(actionType==="physical"?100:actionType==="ranged"?90:spell?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
         affinity:elementFor(i,hashSeed(id)%6),resource:physical?"stamina":"mana",
         staminaCost:physical?12+i*3:0,manaCost:physical?0:10+i*4,bpCost:Math.min(8,1+Math.floor(i/2)),
-        range:physical?1:actionType==="ranged"?5:spell?4:3,statusEffects,
+        range:actionType==="physical"?1:actionType==="ranged"?5:spell?4:3,statusEffects,
         tags:[category.toLowerCase().replace(/ /g,"_"),actionType,form[0].toLowerCase().replace(/ /g,"_")]
       };
     });
