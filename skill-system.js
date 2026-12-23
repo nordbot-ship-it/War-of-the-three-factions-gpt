@@ -128,8 +128,8 @@
   function tacticalSkillScore(skill,preferences={},situation={}){
     if(!skill)return -Infinity;
     const distance=Math.max(0,Number(situation.distance)||0),range=Math.max(0,Number(skill.range)||0);
-    if(situation.canUse===false||distance>range)return -Infinity;
     const action=skill.actionType||"physical",allyHpRatio=situation.allyHpRatio??1;
+    if(situation.canUse===false||(action!=="support"&&distance>range))return -Infinity;
     const mana=Number(situation.mana??Infinity),stamina=Number(situation.stamina??Infinity),bp=Number(situation.bp??Infinity);
     if((Number(skill.manaCost)||0)>mana||(Number(skill.staminaCost)||0)>stamina||(Number(skill.bpCost)||0)>bp)return -Infinity;
     const pref=preferenceScore(skill,preferences);
@@ -170,7 +170,8 @@
     utility-=totalCost*.12*(situation.resourceConservation?1.8:1);
     const bpReserve=Math.max(0,Number(situation.bpReserve)||0);
     if(bpReserve&&bp-bpCost<bpReserve)utility-=18;
-    if(situation.resourceReservePressure)utility-=12;
+    if(action==="physical"||action==="ranged"){if(situation.staminaReservePressure)utility-=12;}
+    else if(situation.manaReservePressure)utility-=12;
     if(skill.kind==="ultimate"&&situation.saveUltimate)utility-=35;
     if(situation.objectivePriority!==undefined)utility+=(pref-50)*Math.max(0,Number(situation.objectivePriority)-50)*.002;
     return utility;
