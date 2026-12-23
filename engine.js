@@ -1721,6 +1721,17 @@
     if(item.kind!=="consumable")throw new Error("Only consumable items can be used during combat.");
     if((item.count||0)<1)throw new Error("You do not have any of that item left.");
     if(item.key==="minor_potion"&&s.player.wounds?.length){const result=useHealingPotionOnWound(s,s.player);b.log.unshift("Used "+item.name+" · healed one wound and restored "+result.restored+" HP · 1 AP.");return {item:item.name,...result};}
+    const catalogEffect=item.effect;
+    if(catalogEffect&&["hp","mana","stamina"].includes(catalogEffect.resource)){
+      spendAP(s,1);
+      const resource=catalogEffect.resource,amount=Math.max(0,Math.floor(Number(catalogEffect.amount)||0));
+      const cap=resource==="hp"?(Number(s.player.maxHp)||100):resource==="mana"?effectiveMaxMana(s.player):effectiveMaxStamina(s.player);
+      const current=Number(s.player[resource])||0,restored=Math.min(amount,Math.max(0,cap-current));
+      s.player[resource]=Math.min(cap,current+amount);
+      item.count--;if(item.count<=0)s.inventory.items.splice(index,1);
+      b.log.unshift("Used "+item.name+" · restored "+restored+" "+(resource==="hp"?"HP":resource)+" · 1 AP.");
+      return {item:item.name,resource,restored,[resource]:s.player[resource]};
+    }
     const effect=item.key==="minor_potion"?{healing:30}:item.key==="stamina_potion"?{stamina:true}:item.key==="mana_potion"?{mana:true}:null;
     if(!effect)throw new Error("This consumable does not have a combat effect yet.");
     if(effect.stamina){
