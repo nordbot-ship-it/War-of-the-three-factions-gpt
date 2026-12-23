@@ -215,3 +215,23 @@ test("Dragon Domination requires a high-rank Dragon and level 10",()=>{
  const target={id:"dragon-target",name:"Dragon",race:"Dragon",rank:"C",status:"active"};s.units.push(target);
  const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"domination");assert.equal(r.vassal.damageBonus,.25);
 });
+
+test("Elf Covenant restricts the same stat for both parties",()=>{
+ const s=E.createInitialState({id:"elf-covenant",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Elf");
+ const target={id:"elf-target",name:"Elf",race:"Elf",rank:"F",status:"active",stats:{Body:"E"}};s.units.push(target);
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"covenant");assert.equal(s.player.restrictedStats.Body,true);assert.equal(r.vassal.covenantRestriction,"Body");
+ assert.throws(()=>E.rankUpStat(s,"Body"),/restricted by an active covenant/);
+});
+
+test("Slime Absorption creates a clone subject under the new vassal",()=>{
+ const s=E.createInitialState({id:"slime-clone",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Slime");
+ s.prisoners.push({id:"slime-prisoner",capturedFromId:"slime-enemy",name:"Absorbed",race:"Goblin",rank:"F",status:"prisoner"});
+ const r=E.startVassalRecruitment(s,"slime-prisoner"),v=s.vassals.find(x=>x.id===r.vassal.id);
+ assert.ok(v.slimeClone?.unitId);const clone=s.units.find(u=>u.id===v.slimeClone.unitId);assert.ok(clone);assert.equal(clone.subjectOfVassalId,v.id);assert.ok(v.subjectUnitIds.includes(clone.id));
+});
+
+test("Vampiric Bloodoath records chalice creation and transforms the target",()=>{
+ const s=E.createInitialState({id:"vampire-bloodoath",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Vampiric");
+ const target={id:"vamp-target",name:"Human",race:"Human",rank:"F",status:"active"};s.units.push(target);s.player.apMax=175;s.player.ap=175;
+ const r=E.startVassalRecruitment(s,target.id);assert.equal(r.vassal.method,"bloodoath");assert.equal(r.vassal.race,"Vampire");assert.equal(r.vassal.bloodChaliceConsumed,true);assert.equal(s.player.ap,0);
+});
