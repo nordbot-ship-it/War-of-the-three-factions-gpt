@@ -2942,6 +2942,8 @@
       const leader=b.enemies.find(e=>e.id===party.leaderId);
       const score=p=>{
         const room=roomAt(p),template=room?.template;
+        const doctrine=party.leaderDoctrine||{};
+        const objectiveProfile=party.objectiveProfile||raidObjectiveProfile(objective,doctrine);
         let value=distance(p,partyCenter);
         const chest=template==="chest"||template==="secret_loot";
         if(objective==="looting")value+=chest?-120:40;
@@ -2956,8 +2958,6 @@
         if(leader?.personality==="greedy"&&objective==="dungeon_clear")value+=chest?-100:0;
         if(leader?.personality==="smart"&&trap)value+=100;
         if(leader?.personality==="dumb"&&trap)value-=20;
-        const doctrine=party.leaderDoctrine||{};
-        const objectiveProfile=party.objectiveProfile||raidObjectiveProfile(objective,doctrine);
         if(chest)value-=(objectiveProfile.loot||0)*Math.max(0,Number(doctrine.objectivePriority??50)-35)*.35;
         if(trap)value+=(Number(doctrine.tacticalIntelligence??50)-50)*.35+(Number(doctrine.caution??50)-50)*.2;
         if(["monster_den","guard_room"].includes(template))value-=(objectiveProfile.combat||1)*Math.max(0,Number(doctrine.aggressiveness??50)-40)*.25;
