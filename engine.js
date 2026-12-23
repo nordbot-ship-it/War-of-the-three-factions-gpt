@@ -3454,9 +3454,8 @@
             const healingSkills=healerCatalogue?[...(enemy.classProgression.unlockedSkills||[])].map(id=>window.GameSkillSystem.findSkill(healerCatalogue,id)).filter(skill=>skill?.actionType==="support"&&Number(skill.baseHealing)>0):[];
             const healingSkill=healingSkills.length?healingSkills[Math.floor(Math.random()*healingSkills.length)]:null;
             const healBPCost=Math.max(1,Number(healingSkill?.bpCost)||2);
-            if(enemy.turnBP<healBPCost)continue;
             const manaCost=healingSkill?Math.max(0,Number(healingSkill.manaCost)||0):manaCostForSpell(enemy,{strength:10,duration:0});
-            if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
+            if(enemy.turnBP>=healBPCost&&enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
               drainMana(enemy,manaCost);
               const baseHealing=healingSkill?Number(healingSkill.baseHealing)*weaponDamageMultiplier(enemy,"magic")*(Number(enemy.skillPassiveBonuses?.healingMultiplier)||1):Math.ceil(wounded.maxHp*.2);
               const healed=Math.min(Math.ceil(baseHealing),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnBP-=healBPCost;
