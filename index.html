@@ -280,10 +280,12 @@ function drawMap(which){
  if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
  if(mark&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
+ // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
+ if(which==='game'&&state?.turn===3){ctx.fillStyle='rgba(5,9,24,.52)';ctx.fillRect(0,0,MAP_W,MAP_H)}
  ctx.restore();
  const zoomEl=$(which==='setup'?'setupZoom':'gameZoom');if(zoomEl)zoomEl.textContent='Zoom '+view.scale.toFixed(1)+'×';
 }
-function changeMapZoom(which,action){const v=mapViews[which];if(action==='reset'){v.scale=1;v.ox=0;v.oy=0}else{const next=Math.max(1,Math.min(8,v.scale*(action==='in'?1.35:1/1.35))),cx=MAP_W/2,cy=MAP_H/2,wx=(cx-v.ox)/v.scale,wy=(cy-v.oy)/v.scale;v.scale=next;v.ox=cx-wx*next;v.oy=cy-wy*next}drawMap(which)}
+function changeMapZoom(which,action){const v=mapViews[which];if(action==='reset'){v.scale=1;v.ox=0;v.oy=0}else{const next=Math.max(1,Math.min(20,v.scale*(action==='in'?1.35:1/1.35))),cx=MAP_W/2,cy=MAP_H/2,wx=(cx-v.ox)/v.scale,wy=(cy-v.oy)/v.scale;v.scale=next;v.ox=cx-wx*next;v.oy=cy-wy*next}drawMap(which)}
 function attachMapControls(){
   const canvas=$('worldMap');let drag=null;
   const activeMap=()=>canvas.closest('#setup')?'setup':'game';
@@ -291,7 +293,7 @@ function attachMapControls(){
   canvas.onpointermove=e=>{if(!drag)return;const which=drag.which,rect=canvas.getBoundingClientRect(),sx=MAP_W/rect.width,sy=MAP_H/rect.height,dx=(e.clientX-drag.x)*sx,dy=(e.clientY-drag.y)*sy;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;mapViews[which].ox=drag.ox+dx;mapViews[which].oy=drag.oy+dy;drawMap(which)};
   canvas.onpointerup=e=>{if(!drag)return;const {which,moved}=drag;drag=null;canvas.classList.remove('dragging');if(!moved){const rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],x=(cx-v.ox)/v.scale,y=(cy-v.oy)/v.scale;selectTileAt(x,y,which)}};
   canvas.onpointercancel=()=>{drag=null;canvas.classList.remove('dragging')};
-  canvas.onwheel=e=>{e.preventDefault();const which=activeMap(),rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],worldX=(cx-v.ox)/v.scale,worldY=(cy-v.oy)/v.scale,next=Math.max(1,Math.min(8,v.scale*(e.deltaY<0?1.18:.85)));v.scale=next;v.ox=cx-worldX*next;v.oy=cy-worldY*next;drawMap(which)};
+  canvas.onwheel=e=>{e.preventDefault();const which=activeMap(),rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],worldX=(cx-v.ox)/v.scale,worldY=(cy-v.oy)/v.scale,next=Math.max(1,Math.min(20,v.scale*(e.deltaY<0?1.18:.85)));v.scale=next;v.ox=cx-worldX*next;v.oy=cy-worldY*next;drawMap(which)};
 }
 function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('startHere').disabled=true;$('startSelection').textContent='That location is ocean.';drawMap(which)}return}
  if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+tile.neighbors.length+' bordering territories.'}
