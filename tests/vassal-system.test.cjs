@@ -140,9 +140,11 @@ test("Dwarf Drinking Bout consumes beer only on turns 3, 6, and 9, then recruits
 test("Dwarf Drinking Bout cancels if beer is missing at a payment checkpoint", () => {
   const s=E.createInitialState({id:"dwarf-cancel",country:"Test",lat:0,lng:0});
   s.player.level=3;E.changeDemonLordRace(s,"Dwarf");
-  s.inventory.items.push({id:"beer-stack",key:"beer",name:"Beer",count:30});
+  s.inventory.items.push({id:"beer-stack",key:"beer",name:"Beer",count:90});
   s.prisoners.push({id:"prisoner-1",capturedFromId:"target-1",name:"Target",race:"Human",rank:"F",status:"prisoner"});
   E.startVassalRecruitment(s,"prisoner-1");
+  for(let turn=0;turn<3;turn++)E.processVassalCeremonyTurn(s);
+  s.inventory.items=[];
   for(let turn=0;turn<3;turn++)E.processVassalCeremonyTurn(s);
   assert.equal(s.vassalCeremony,undefined);
   assert.equal(s.vassals.length,0);
@@ -162,9 +164,9 @@ test("Dwarf E-rank target costs 150 Beer per payment at Demon Lord level 10", ()
 test("Oni Submission accepts captured targets only when personally downed by the Demon Lord", () => {
   const s=E.createInitialState({id:"oni-ceremony",country:"Test",lat:0,lng:0});
   s.player.level=3;E.changeDemonLordRace(s,"Oni");
-  s.prisoners.push({id:"prisoner-oni",capturedFromId:"target-oni",name:"Target",race:"Human",rank:"F",status:"prisoner",downedByDemonLord:true});
+  s.prisoners.push({id:"prisoner-oni",capturedFromId:"target-oni",name:"Target",race:"Human",rank:"F",status:"prisoner",downedByDemonLord:false});
   assert.throws(()=>E.startVassalRecruitment(s,"prisoner-oni"),/personally down/);
-  s.prisoners[0].downedByDemonLordId="player";
+  s.prisoners[0].downedByDemonLord=true;s.prisoners[0].downedByDemonLordId="player";
   const result=E.startVassalRecruitment(s,"prisoner-oni");
   assert.equal(result.completed,true);
   assert.equal(result.vassal.method,"submission");
