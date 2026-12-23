@@ -1,0 +1,118 @@
+{
+  "human": [
+    "Keep your voice down. I don't like how quiet this place has become.",
+    "Did you hear that? Tell me you heard that.",
+    "Stay close. I have no intention of dying alone in this corridor.",
+    "Save your strength. We may need every bit of it before this is over.",
+    "I was promised this would be an easy expedition. Someone owes me an explanation.",
+    "Check your straps and count your arrows. We move when everyone is ready.",
+    "I swear I saw something move beyond that doorway.",
+    "If we survive, I'm never taking another contract from that guild.",
+    "Don't touch anything. The last person who did nearly lost a hand.",
+    "How much farther? My legs are starting to give out.",
+    "Keep watching the shadows. Something is following us.",
+    "I can hear fighting nearby. We should find out who needs help.",
+    "You take the left passage. I'll keep watch over here.",
+    "That smell means something has been dead here for a while.",
+    "We should turn back while we still can.",
+    "Quiet. Footsteps. More than one set.",
+    "I don't care what the contract says. We are not leaving anyone behind.",
+    "Did you bring the healing supplies? Please tell me you brought them.",
+    "The map says this passage should lead toward the central chamber.",
+    "I knew this dungeon was dangerous. I didn't think it would feel alive.",
+    "When this is done, drinks are on me. If we make it out.",
+    "I heard the Demon Lord is somewhere nearby. Don't do anything foolish.",
+    "Something is wrong with the air here. Keep your guard up.",
+    "Wait for my signal. We go together.",
+    "I can't tell if that noise was a growl or a warning.",
+    "Check the wounded. Anyone who can't walk stays in the middle.",
+    "Don't get distracted by treasure. We came here for a reason.",
+    "I think we're being watched.",
+    "If you hear me shout, run. Don't argue.",
+    "This place is bigger than the reports said."
+  ],
+  "vassal": [
+    "My lord, the intruders are closer than I expected.",
+    "I will remain at your side. You need only give the word.",
+    "The enemy is testing our defenses. They have not found the weak point.",
+    "I recognize that voice. They are trying to draw us out.",
+    "The western passage is exposed. We should reinforce it.",
+    "I can handle this. Save your strength for the greater threat.",
+    "They speak as though this dungeon belongs to them.",
+    "My lord, I would advise caution. There are more of them than we first thought.",
+    "I will not abandon this post.",
+    "Their confidence will fade once they understand what they face."
+  ],
+  "gibberish": [
+    "Ghrak! Nakka tor vesh!",
+    "Urr-kha, zhul! Zhul!",
+    "Kra vekk na! Hrrr!",
+    "Mok-tar! Gresh va-nok!",
+    "Ikk-ikk-rah! Tov!",
+    "Brakka zhun, brakka zhun!",
+    "Neh? Grrak! Vok!",
+    "Thrum-ka! Zha vek!",
+    "Ruk! Ruk! Nakka!",
+    "Vesh-tor, gromm-ak!",
+    "Kha-zik! Hrr-um!",
+    "Grrr... mokka! Tesh!",
+    "Zhurra vek! Nakka tor!",
+    "Ugh! Ghash-tek!",
+    "Tikka-tak! Vrosh!",
+    "Kroth na zhul! Hah!",
+    "Vek-vek-vek! Grr!",
+    "Mrrak? Tov zha!",
+    "Grom! Grom! Hrraka!",
+    "Nok-tesh va! Zhur!"
+  ],
+  "animals": {
+    "rat": [
+      "Squeak! Squeak!",
+      "Kree-ik!",
+      "*rapid little scrabbling*",
+      "Chit-chit!"
+    ],
+    "bat": [
+      "*high-pitched chittering*",
+      "Skree! Skree!",
+      "*rapid wing fluttering*",
+      "Tsee-tsee-tsee!"
+    ],
+    "wolf": [
+      "Rrrr... woof!",
+      "Awooooo!",
+      "*low warning growl*",
+      "Yip! Yip!"
+    ],
+    "dog": [
+      "Woof! Woof!",
+      "Ruff!",
+      "*short excited bark*",
+      "Grrrr..."
+    ],
+    "cat": [
+      "Mrrrow!",
+      "Hissss!",
+      "*low feline growl*",
+      "Mew!"
+    ],
+    "bird": [
+      "Caw! Caw!",
+      "Chirp-chirp!",
+      "Kreee!",
+      "*rapid bird calls*"
+    ],
+    "slime": [
+      "*wet bubbling*",
+      "Blorp. Blorp.",
+      "*a soft gelatinous wobble*",
+      "Glrrb!"
+    ]
+  },
+  "genericAnimal": [
+    "*an animal growls softly*",
+    "*a sharp squeak echoes nearby*",
+    "*claws scrape against stone*",
+    "*an uneasy animal chitter*"
+  ]
+}
