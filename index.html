@@ -395,45 +395,36 @@ function generateCountries(seed,tileSets){
   }
   if(best)best.cityIds.push(tile.id);
  }
- const owner=new Map(),distance=new Map(),pathSteps=new Map(),disfavoredSteps=new Map(),heap=[];
+ const owner=new Map(),distance=new Map(),heap=[];
  const preferredBorderTerrain=new Set(['mountains','riverland','lakeland','mesa']);
- const maxDisfavoredShare=.35;
  const push=(node)=>{heap.push(node);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p].cost<=node.cost)break;heap[i]=heap[p];i=p}heap[i]=node};
  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(true){let l=i*2+1,r=i*2+2,b=i;if(l<heap.length&&heap[l].cost<heap[b].cost)b=l;if(r<heap.length&&heap[r].cost<heap[b].cost)b=r;if(b===i)break;heap[i]=heap[b];i=b}heap[i]=last}return top};
  for(const country of countries){
   for(const id of country.cityIds){
-   distance.set(id,0);pathSteps.set(id,0);disfavoredSteps.set(id,0);owner.set(id,country.id);push({id,cost:0,countryId:country.id,steps:0,disfavored:0});
+   distance.set(id,0);owner.set(id,country.id);push({id,cost:0,countryId:country.id});
   }
  }
+ // Every territory remains reachable. Preferred natural-border terrain has
+ // the lowest traversal cost; disfavored terrain is more expensive, never blocked.
+ // This avoids disconnected leftovers being assigned by straight-line distance.
  while(heap.length){
   const current=pop();
-  if(current.cost!==distance.get(current.id)||owner.get(current.id)!==current.countryId||current.steps!==pathSteps.get(current.id)||current.disfavored!==disfavoredSteps.get(current.id))continue;
+  if(current.cost!==distance.get(current.id)||owner.get(current.id)!==current.countryId)continue;
   const tile=tileById.get(current.id);
   for(const nextId of tile?.neighbors||[]){
    const next=tileById.get(nextId);if(!next)continue;
-   const steps=current.steps+1,disfavored=current.disfavored+(preferredBorderTerrain.has(next.terrain)?0:1);
-   // Prefer the requested natural-border terrain. Other terrain may still be
-   // crossed, but no expansion route may be made up of more than 35% of it.
-   if(disfavored/steps>maxDisfavoredShare)continue;
-   const terrainCost=preferredBorderTerrain.has(next.terrain)?1:2.8;
+   const terrainCost=preferredBorderTerrain.has(next.terrain)?1:3.4;
    const variation=.88+hash((seed||1)+92003,Number(next.id.slice(3)))*.24;
-   const nextCost=current.cost+terrainCost*variation,oldCost=distance.get(nextId)??Infinity;
-   if(nextCost<oldCost){
-    distance.set(nextId,nextCost);pathSteps.set(nextId,steps);disfavoredSteps.set(nextId,disfavored);owner.set(nextId,current.countryId);
-    push({id:nextId,cost:nextCost,countryId:current.countryId,steps,disfavored});
+   const nextCost=current.cost+terrainCost*variation;
+   if(nextCost<(distance.get(nextId)??Infinity)){
+    distance.set(nextId,nextCost);owner.set(nextId,current.countryId);push({id:nextId,cost:nextCost,countryId:current.countryId});
    }
   }
  }
- // A disconnected land fragment still belongs to the nearest country seed.
- for(const tile of tiles){
-  if(owner.has(tile.id))continue;
-  let best=countries[0],bestD=Infinity;
-  for(const country of countries){const c=tileById.get(country.capitalId),d=(tile.cx-c.cx)**2+(tile.cy-c.cy)**2;if(d<bestD){bestD=d;best=country}}
-  owner.set(tile.id,best.id);
- }
+ if(owner.size!==tiles.length)throw new Error('Country generation left territories unassigned ('+owner.size+'/'+tiles.length+').');
  const territoryCountry={};
  for(const tile of tiles){const id=owner.get(tile.id);territoryCountry[tile.id]=id;countries.find(c=>c.id===id)?.territoryIds.push(tile.id)}
- return {version:1,generatedFrom:'city-anchors-terrain-barriers',count:countries.length,countries,territoryCountry};
+ return {version:1,generatedFrom:'connected-city-anchored-terrain-weighted',count:countries.length,countries,territoryCountry};
 }
 function buildCountryBorderPath(){
  const edgeMap=new Map();
