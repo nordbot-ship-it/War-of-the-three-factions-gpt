@@ -24,7 +24,7 @@
     leather_armor:{name:"Leather Armor",ap:18,materials:{},kind:"armor",rank:"E"},
     basic_trap:{name:"Basic Snare",ap:15,materials:{},kind:"trap",rank:"F"},
     gold_bundle:{name:"Zenny",ap:25,materials:{},kind:"currency",amount:100,description:"Create 100 Zenny using 25 AP."},
-    gold_bundle_200:{name:"Zenny",ap:35,materials:{},kind:"currency",amount:200,description:"Create 200 Zenny using 35 AP."}
+    gold_bundle_200:{name:"Zenny (200)",ap:35,materials:{},kind:"currency",amount:200,description:"Create 200 Zenny using 35 AP."}
   };
 
   // Gear definitions are keyed by stable IDs. Add permanent equipment records here.
