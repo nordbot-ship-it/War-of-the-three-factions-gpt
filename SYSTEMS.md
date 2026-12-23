@@ -26,6 +26,18 @@ The deterministic engine validates and applies game-state changes. The browser p
 - Remaining combat AI work includes deeper role coordination, complete floor-to-floor exploration, full quest/staircase transitions, trap variety, and integration with world simulation.
 - World map, factions other than Chaos, AI players, and long-running world simulation.
 
+## Class Playstyle and Raid Leadership
+
+Class playstyles are structured AI preference profiles using a 0–100 scale (50 is neutral). Missing values default to 50. They describe tendencies rather than guaranteed actions. Skill-specific preference tags are intentionally deferred until the skill catalogue is designed.
+
+Individual profiles cover formation, movement, action selection, target selection, survival, teamwork, stealth, ambush, enemy-formation disruption, prisoner protection without capture, prisoner rescue, objective priority, and reinforcement preference.
+
+Raid leaders have a separate leadership profile. While the leader is alive, aggressiveness, caution, tactical intelligence, recklessness, and formation adaptation influence party doctrine and party-wide retreat pressure. The leader's doctrine considers the raid objective and party composition when choosing a formation. Individual members may disobey raid formation/tactical orders according to their directional Trust and Bond toward the leader and the strength of their own conflicting preferences. Such disobedience can be harmful to allies. This raid-party obedience rule does not override standing orders for ordinary independent monster stacks.
+
+Monster stacks retain independent engagement checks. A raid party uses one group engagement check: once any active, non-retreating member can engage, the active, non-retreating party members are treated as engaged together. This shared party state is separate from monster-stack engagement.
+
+The engine now exposes the normalized playstyle, party-doctrine, raid-order-compliance, and group-engagement helpers. The full class catalogue and deeper use of individual preferences in tactical movement/target/action selection remain follow-on integration work. World-map raid simulation is still not connected to the dungeon combat prototype.
+
 ## Trust and Bond
 
 Every character has directional Trust and Bond relationships with other characters. Values range from 0–100 and are stored in the save state as directed character-pair records.
