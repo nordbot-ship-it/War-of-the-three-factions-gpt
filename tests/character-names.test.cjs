@@ -43,3 +43,11 @@ test("new vassals are assigned generated Japanese names while country remains un
   assert.equal(linkedUnit.origin, "Japanese");
   assert.equal(linkedUnit.countryOfOrigin, null);
 });
+
+test("Japanese and Korean generated names put given name before family name",()=>{
+ for(const origin of ["Japanese","Korean"]){
+  const generated=E.generateCharacterName(origin);
+  assert.ok(generated.firstName);assert.ok(generated.lastName);
+  assert.equal(generated.name,generated.firstName+" "+generated.lastName);
+ }
+});
