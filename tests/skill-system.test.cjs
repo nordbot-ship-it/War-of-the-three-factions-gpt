@@ -71,4 +71,9 @@ assert.equal(S.chooseTacticalSkill(rangedPool,cat.classes.ranger.skillPreference
 const bestScore=S.tacticalSkillScore(tacticalHeal,cat.classes.healer.skillPreferences,healSituation);
 assert.ok(Number.isFinite(bestScore),"valid tactical actions should receive a finite utility score");
 assert.equal(S.chooseTacticalSkill(healOnly,cat.classes.healer.skillPreferences,healSituation,77).id,tacticalHeal.id,"tactical skill selection should be deterministic");
+const skilledHealer={classProgression:{currentClassId:"healer",unlockedSkills:[healerSkill.id],unlockedUltimates:[]}};
+assert.equal(S.chooseCharacterTacticalSkill(skilledHealer,cat,healSituation,77).id,healerSkill.id,"character selector must only choose unlocked skills from the current class roster");
+const lockedHealer={classProgression:{currentClassId:"healer",unlockedSkills:[],unlockedUltimates:[]}};
+assert.equal(S.chooseCharacterTacticalSkill(lockedHealer,cat,healSituation,77),null,"character selector must not choose locked skills");
+
 console.log("skill-system tests passed");
