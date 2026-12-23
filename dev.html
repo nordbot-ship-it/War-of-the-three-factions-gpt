@@ -354,7 +354,7 @@ function ambientDialogueLine(b){
  if(!b?.active||!b.playerPosition||!combatDialogueLibrary)return;
  const recent=new Set((b.dialogue||[]).slice(-10).map(x=>x.text));
  const distance=(a,c)=>Math.max(Math.abs((a?.x??0)-(c?.x??0)),Math.abs((a?.y??0)-(c?.y??0)));
- const near=(u)=>u?.position&&u.floorId===b.floorId&&distance(u.position,b.playerPosition)<=1;
+ const near=(u,checkFloor=true)=>u?.position&&(!checkFloor||u.floorId===b.floorId)&&distance(u.position,b.playerPosition)<=1;
  const vassalIds=new Set((state.vassals||[]).map(v=>v.id));
  const actors=[];
  for(const u of state.units||[]){
@@ -369,8 +369,8 @@ function ambientDialogueLine(b){
   actors.push({unit:v,speaker:v.name||'Vassal',pool:combatDialogueLibrary.vassal||combatDialogueLibrary.human||[],kind:'ally'});
  }
  for(const e of b.enemies||[]){
-  if(!['active','downed','captured'].includes(e.status)||!near(e))continue;
-  const key=String(e.unitKey||e.species||'').toLowerCase();
+  if(!['active','downed','captured'].includes(e.status)||!near(e,false))continue;
+  const key=String(e.unitKey||e.species||e.race||'').toLowerCase().replace(/[ -]/g,'_');
   const animal=combatDialogueLibrary.animals?.[key];
   actors.push({unit:e,speaker:e.name||'Invader',pool:animal||combatDialogueLibrary.human||[],kind:animal?'animal':'enemy'});
  }
