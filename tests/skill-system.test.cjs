@@ -37,6 +37,15 @@ assert.ok(cat.classes.worldbreaker.active.every(skill=>!skill.name.startsWith("W
 assert.ok(cat.classes.ranger.skillPreferences.ranged>90);
 const healerSkill=cat.classes.healer.active.find(skill=>skill.tags.includes("healing"));
 const rangedSkill=cat.classes.ranger.active.find(skill=>skill.actionType==="ranged");
+const tank=cat.classes.tank;
+const tankShieldPool=tank.active.filter(skill=>skill.actionType==="support"&&skill.baseShield>0);
+assert.ok(tankShieldPool.length>=1,"tank classes should have real defensive support skills");
+const tankShieldSituation={distance:0,allyThreatened:true,allyAlreadyShielded:false,hasUsefulBuffTarget:true,allyNeedsBuff:true,mana:100,stamina:100,bp:8};
+assert.ok(S.chooseTacticalSkill(tankShieldPool,tank.skillPreferences,tankShieldSituation,91),"tank AI should choose a shield skill when an ally is threatened");
+assert.equal(S.chooseTacticalSkill(tankShieldPool,tank.skillPreferences,{...tankShieldSituation,allyThreatened:false},91),null,"tank AI should not waste a shield skill when nobody is threatened");
+const tauntSkill=tank.active.find(skill=>skill.actionType==="control");
+assert.ok(tauntSkill&&tauntSkill.statusEffects.some(effect=>effect.key==="taunted"),"tank control skills should apply taunt");
+assert.ok(S.preferenceScore(tankShieldPool[0],tank.skillPreferences)>S.preferenceScore(tank.active.find(skill=>skill.actionType==="physical"),tank.skillPreferences),"tank preferences should favor defensive skills over ordinary physical skills");
 assert.ok(S.preferenceScore(healerSkill,cat.classes.healer.skillPreferences)>S.preferenceScore(healerSkill,cat.classes.ranger.skillPreferences));
 assert.ok(S.preferenceScore(rangedSkill,cat.classes.ranger.skillPreferences)>S.preferenceScore(rangedSkill,cat.classes.healer.skillPreferences));
 let healerWins=0,rangerWins=0;
