@@ -349,7 +349,7 @@ function combatDialoguePanel(b){
  return '<section class="card combat-dialogue"><div class="row between"><h3>Battle Dialogue</h3><span class="pill">'+lines.length+' messages</span></div><div class="combat-chat-history" id="combatChatHistory" aria-live="polite">'+(chat||'<div class="empty">No dialogue yet. Allies and invading parties may speak here.</div>')+'</div><form class="combat-chat-form" id="combatChatForm"><label class="label" for="combatChatInput">Speak as the Demon Lord</label><textarea id="combatChatInput" maxlength="1200" placeholder="Say something to the people around you…"></textarea><div class="combat-chat-help">WHISPER: same tile · Normal speech: 1 tile · SHOUT: 2 tiles</div><button class="primary" id="combatChatSend" type="submit">Speak</button><div class="combat-chat-status" id="combatChatStatus" role="status"></div></form></section>';
 }
 let combatDialogueLibrary=null;
-fetch('combat_dialogue.json?v=ambient-dialogue-1').then(r=>{if(!r.ok)throw new Error('Dialogue library unavailable');return r.json()}).then(data=>{combatDialogueLibrary=data}).catch(error=>console.warn('Ambient dialogue library could not be loaded:',error));
+fetch('combat_dialogue.json?v=conditional-dialogue-1').then(r=>{if(!r.ok)throw new Error('Dialogue library unavailable');return r.json()}).then(data=>{combatDialogueLibrary=data}).catch(error=>console.warn('Ambient dialogue library could not be loaded:',error));
 function combatTileDistance(a,c){return Math.max(Math.abs((a?.x??0)-(c?.x??0)),Math.abs((a?.y??0)-(c?.y??0)));}
 function speechHearRange(mode){return mode==='shout'?2:mode==='whisper'?0:1;}
 function adventurerPartySpeechMode(b,member){
@@ -411,8 +411,8 @@ function ambientDialogueLine(b){
     const rel=relationship(speaker.unit,target);
     const trust=rel.trust,bond=rel.bond;
     if(['downed','injured'].includes(status))speak(speaker,'ally_downed_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
-    else if(['dead','defeated'].includes(status))speak(speaker,'ally_dead_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
-    else if(status==='captured')speak(speaker,'ally_captured_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
+    else if(['dead','defeated'].includes(status))speak(speaker,'ally_dead_'+suffix,target,rel);
+    else if(status==='captured')speak(speaker,'ally_captured_'+suffix,target,rel);
     else if(status==='active'&&old.status==='active'&&Number(target.hp)<Number(old.hp))speak(speaker,'ally_injured_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
     else if(status==='escaped')speak(speaker,'abandonment',target,rel);
    }
@@ -438,7 +438,7 @@ function ambientDialogueLine(b){
   const bondBand=rel.bond>=60?'high':rel.bond<40?'low':'mid';
   const relationKey=trustBand+'_'+bondBand;
   if(current.vassalRelation!==relationKey){
-   const event=trustBand==='high'&&bondBand==='high'?'vassal_high':trustBand==='low'&&bondBand==='low'?'vassal_low':'vassal_mid';
+   const event=trustBand==='high'&&bondBand==='high'?'vassal_high':trustBand==='low'&&bondBand==='low'?'vassal_low':trustBand==='high'&&bondBand==='low'?'vassal_bond_low_trust_high':trustBand==='low'&&bondBand==='high'?'vassal_bond_high_trust_low':'vassal_mid';
    if(audible(v,'talk'))speak({unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'},event,null,rel);
    current.vassalRelation=relationKey;
   }
@@ -446,7 +446,7 @@ function ambientDialogueLine(b){
    const event=trustBand==='high'&&bondBand==='high'?'vassal_obey_high':trustBand==='low'&&bondBand==='low'?'vassal_obey_low':'vassal_obey_mid';
    speak({unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'},event,null,rel);
   }
-  if(current.status&&current.status!==(v.status||'active')){const speaker=commenters.find(a=>a.unit.id!==v.id)||{unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'};const rel=relationship(speaker.unit,v);const suffix=rel.trust>=70&&rel.bond>=60?'high':'low';if(v.status==='downed')speak(speaker,'ally_downed_'+suffix,v,rel);else if(v.status==='dead'||v.status==='defeated')speak(speaker,'ally_dead_'+suffix,v,rel);else if(v.status==='captured')speak(speaker,'ally_captured_'+suffix,v,rel);}
+  if(current.status&&current.status!==(v.status||'active')){const speaker=commenters.find(a=>a.unit.id!==v.id)||{unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'};const rel=relationship(speaker.unit,v);const suffix=rel.trust>=70&&rel.bond>=60?'high':rel.trust<40&&rel.bond<40?'low':rel.trust>=70&&rel.bond<40?'high_trust_low_bond':rel.trust<40&&rel.bond>=60?'low_trust_high_bond':'low';if(v.status==='downed')speak(speaker,'ally_downed_'+suffix,v,rel);else if(v.status==='dead'||v.status==='defeated')speak(speaker,'ally_dead_'+suffix,v,rel);else if(v.status==='captured')speak(speaker,'ally_captured_'+suffix,v,rel);}
   memory.actors[v.id]={...current,order:v.orders||'wait',vassalRelation:relationKey,status:v.status||'active',hp:Number(v.hp)||0,secretCount:(v.disloyalty?.secrets||[]).length};
  }
  // Surface outcomes from new combat-log entries, with a cooldown through the seen-event cache.
