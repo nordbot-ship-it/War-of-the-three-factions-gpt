@@ -193,7 +193,7 @@
   function recordCharacterRallied(s,id){const c=findCharacter(s,id);return adjustRelationship(s,id,"player",{trust:3},(c?.name||"An ally")+" gained trust after being rallied by the Demon Lord.");}
   function recordCharacterRevived(s,reviver,target){adjustRelationship(s,target,reviver,{trust:8,bond:5},(findCharacter(s,target)?.name||"A character")+" gained trust and bond after being revived by "+(findCharacter(s,reviver)?.name||"an ally")+".");adjustRelationship(s,reviver,target,{trust:3,bond:3});return getRelationship(s,target,reviver);}
   function recordCharacterSavedFromCapture(s,rescuer,target){adjustRelationship(s,target,rescuer,{trust:10,bond:6},(findCharacter(s,target)?.name||"A character")+" was saved from capture by "+(findCharacter(s,rescuer)?.name||"an ally")+".");adjustRelationship(s,rescuer,target,{trust:4,bond:3});return getRelationship(s,target,rescuer);}
-  function recordSuccessfulRaid(s,ids){ids=[...new Set((ids||[]).filter(id=>findCharacter(s,id)))];for(const id of ids)adjustRelationship(s,id,"player",{trust:2});for(const a of ids)for(const b of ids)if(a!==b)adjustRelationship(s,a,b,{trust:1,bond:2});return ids.length;}
+  function recordSuccessfulRaid(s,ids){ids=[...new Set((ids||[]).filter(id=>findCharacter(s,id)))];for(const a of ids)for(const b of ids)if(a!==b)adjustRelationship(s,a,b,{trust:3,bond:2});return ids.length;}
   function applyPassiveBondTrust(s){ensureRelationships(s);for(const r of Object.values(s.relationships))if((Number(r.bond)||0)>=20)r.trust=clamp(Math.round(((Number(r.trust)||0)+Math.min(.1,(Number(r.bond)||0)/1000))*100)/100,0,100);}
   function healPlayerFull(s) {
     if(!s?.player)throw new Error("No active game state.");
@@ -1517,6 +1517,7 @@
           try{recordOrderThreat(s,enemy.renowned||enemy.famous||enemy.legendary?"renowned_team_wipe":"dungeon_killings",{country,multiplier:enemy.renowned||enemy.famous||enemy.legendary?1:0.5,character:enemy.name});}catch(error){}
         }
       }
+      if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
       if(isVengeance&&ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);
       b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};
     }
