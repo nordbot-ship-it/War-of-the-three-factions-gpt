@@ -221,13 +221,14 @@ function setupFemaleConditionCanvas(canvas){
   const seeds={head:[[160,70],[160,120]],neck:[[160,190]],torso:[[160,345]],leftArm:[[88,245],[52,355]],rightArm:[[232,245],[268,355]],leftHand:[[30,475]],rightHand:[[290,475]],leftLeg:[[120,650]],rightLeg:[[200,650]],leftFoot:[[120,880]],rightFoot:[[200,880]]};
   const masks={};
   function lum(i){return .2126*src[i*4]+.7152*src[i*4+1]+.0722*src[i*4+2];}
-  function flood(mask,sx,sy){
+  function flood(mask,sx,sy,threshold){
+   threshold=threshold===undefined?38:threshold;
    let seed=sy*W+sx;if(seed<0||seed>=total||mask[seed])return;
-   if(lum(seed)<38){let found=-1;for(let r=1;r<=9&&found<0;r++)for(let dy=-r;dy<=r&&found<0;dy++)for(let dx=-r;dx<=r;dx++){if(Math.abs(dx)!==r&&Math.abs(dy)!==r)continue;const x=sx+dx,y=sy+dy;if(x<0||x>=W||y<0||y>=H)continue;const q=y*W+x;if(!mask[q]&&lum(q)>=38){found=q;break;}}if(found<0)return;seed=found;}
+   if(lum(seed)<threshold){let found=-1;for(let r=1;r<=9&&found<0;r++)for(let dy=-r;dy<=r&&found<0;dy++)for(let dx=-r;dx<=r;dx++){if(Math.abs(dx)!==r&&Math.abs(dy)!==r)continue;const x=sx+dx,y=sy+dy;if(x<0||x>=W||y<0||y>=H)continue;const q=y*W+x;if(!mask[q]&&lum(q)>=threshold){found=q;break;}}if(found<0)return;seed=found;}
    const queue=new Int32Array(total);let head=0,tail=0;queue[tail++]=seed;mask[seed]=1;
    while(head<tail){const p=queue[head++],x=p%W,y=(p/W)|0,ns=[x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1];for(const q of ns)if(q>=0&&!mask[q]&&lum(q)>=38){mask[q]=1;queue[tail++]=q;}}
   }
-  for(const [key,points] of Object.entries(seeds)){const mask=new Uint8Array(total);for(const [x,y] of points)flood(mask,x,y);masks[key]=mask;}
+  for(const [key,points] of Object.entries(seeds)){const mask=new Uint8Array(total);for(const [x,y] of points)flood(mask,x,y,key==="leftFoot"?5:38);masks[key]=mask;}
   const stops=[[0,[0,0,0]],[.3,[230,35,35]],[.6,[255,135,0]],[.8,[255,230,0]],[1,[255,255,255]]];
   function color(r){r=Math.max(0,Math.min(1,r));let a=stops[0],b=stops[stops.length-1];for(let i=0;i<stops.length-1;i++)if(r>=stops[i][0]&&r<=stops[i+1][0]){a=stops[i];b=stops[i+1];break;}const t=(r-a[0])/Math.max(.0001,b[0]-a[0]);return a[1].map((v,i)=>Math.round(v+(b[1][i]-v)*t));}
   for(const [key,mask] of Object.entries(masks)){const h=health[key]||{ratio:1},c=color(h.obliterated?0:h.ratio);for(let p=0;p<total;p++)if(mask[p]){const i=p*4;src[i]=c[0];src[i+1]=c[1];src[i+2]=c[2];}}
