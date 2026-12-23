@@ -186,7 +186,55 @@
   function relationshipKey(a,b){return String(a)+"::"+String(b);}
   function findCharacter(s,id){return id==="player"?s.player:[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].find(v=>v.id===id)||null;}
   function relationshipDefault(s,a,b){const from=[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].find(v=>v.id===a);if(b==="player")return from&&s.vassals?.some(v=>v.id===a)?{trust:60,bond:15}:{trust:50,bond:10};if(s.combat?.enemies?.some(v=>v.id===a)&&s.combat?.enemies?.some(v=>v.id===b))return {trust:50,bond:20};return {trust:50,bond:10};}
-  function ensureRelationships(s){s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const people=[s.player,...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(v=>v?.id);for(const a of people)for(const b of people)if(a.id!==b.id){const key=relationshipKey(a.id,b.id),base=relationshipDefault(s,a.id,b.id),old=s.relationships[key];s.relationships[key]=old?{trust:clamp(Number(old.trust??base.trust),0,100),bond:clamp(Number(old.bond??base.bond),0,100)}:{trust:base.trust,bond:base.bond};}return s.relationships;}
+  // Disloyalty profiles are hidden from ordinary character UI. Ten percent of generated characters
+  // receive permanent rotten traits; everyone else can still develop disloyal behaviour through relationships.
+  function ensureDisloyaltyProfile(character){
+    if(!character||!character.id)return null;
+    if(!character.disloyalty||typeof character.disloyalty!=="object"){
+      const rotten=Math.random()<.10;
+      character.disloyalty={rotten,permanent:rotten?{betrayal:.75+Math.random()*.25,abandonment:.75+Math.random()*.25,deception:.75+Math.random()*.25}:{betrayal:0,abandonment:0,deception:0},secrets:[],betrayals:0,abandonments:0,brokenPromises:0,stolenLoot:0};
+    }
+    const d=character.disloyalty;d.permanent=d.permanent||{betrayal:0,abandonment:0,deception:0};d.secrets=Array.isArray(d.secrets)?d.secrets:[];for(const k of ["betrayals","abandonments","brokenPromises","stolenLoot"])d[k]=Math.max(0,Number(d[k])||0);
+    return d;
+  }
+  function disloyaltyChance(s,actorId,targetId,kind="betrayal"){
+    const actor=findCharacter(s,actorId),target=findCharacter(s,targetId);if(!actor||!target||actorId===targetId)return 0;
+    const d=ensureDisloyaltyProfile(actor),r=getRelationship(s,actorId,targetId),base=Number(d.permanent?.[kind])||0;
+    const relationshipPressure=clamp((55-r.trust)*.006+(35-r.bond)*.003,0,.55);
+    const dynamic=clamp(relationshipPressure,0,.55);
+    return clamp(base+(1-base)*dynamic,0,.98);
+  }
+  function recordBetrayal(s,actorId,targetId,style="self_serving"){
+    const actor=findCharacter(s,actorId),target=findCharacter(s,targetId);if(!actor||!target)throw new Error("Betrayal requires two existing characters.");
+    const d=ensureDisloyaltyProfile(actor);d.betrayals++;d.secrets.push({type:"betrayal",targetId,style,turn:s.meta?.turn||0});
+    adjustRelationship(s,targetId,actorId,{trust:-18,bond:-8});
+    return {recorded:true,style,count:d.betrayals};
+  }
+  function recordAbandonment(s,actorId,targetIds=[]){
+    const actor=findCharacter(s,actorId);if(!actor)throw new Error("Abandonment requires an existing character.");
+    const d=ensureDisloyaltyProfile(actor);d.abandonments++;for(const targetId of targetIds)if(findCharacter(s,targetId)){d.secrets.push({type:"abandonment",targetId,turn:s.meta?.turn||0});adjustRelationship(s,targetId,actorId,{trust:-12,bond:-5});}
+    return {recorded:true,count:d.abandonments};
+  }
+  function recordBrokenPromise(s,actorId,victimIds=[],kind="deception"){
+    const actor=findCharacter(s,actorId);if(!actor)throw new Error("A broken promise requires an existing character.");
+    const d=ensureDisloyaltyProfile(actor);d.brokenPromises++;d.secrets.push({type:"broken_promise",kind,victimIds:[...victimIds],turn:s.meta?.turn||0});
+    for(const victimId of victimIds)if(findCharacter(s,victimId))adjustRelationship(s,victimId,actorId,{trust:-10,bond:-3});
+    return {recorded:true,kind,count:d.brokenPromises};
+  }
+  function recordLootTheft(s,actorId,victimIds=[],amount=1){
+    const actor=findCharacter(s,actorId);if(!actor)throw new Error("Loot theft requires an existing character.");
+    const d=ensureDisloyaltyProfile(actor);d.stolenLoot+=Math.max(1,Math.floor(Number(amount)||1));return recordBrokenPromise(s,actorId,victimIds,"loot_theft");
+  }
+  function demonLordOfferAcceptanceChance(s,actorId,baseChance=25){
+    const actor=findCharacter(s,actorId);if(!actor)return clamp(Number(baseChance)||0,0,100);
+    const d=ensureDisloyaltyProfile(actor),worst=Math.max(Number(d.permanent?.betrayal)||0,Number(d.permanent?.abandonment)||0,Number(d.permanent?.deception)||0);
+    const relationships=[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(v=>v.id!==actorId).map(v=>getRelationship(s,actorId,v.id));
+    const avgTrust=relationships.length?relationships.reduce((n,r)=>n+r.trust,0)/relationships.length:50;
+    const avgBond=relationships.length?relationships.reduce((n,r)=>n+r.bond,0)/relationships.length:20;
+    const broken=d.brokenPromises*4+d.betrayals*6+d.abandonments*3;
+    return clamp((Number(baseChance)||0)+worst*35+(50-avgTrust)*.35+(25-avgBond)*.2+broken,0,100);
+  }
+  function ensureRelationships(s){s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const people=[s.player,...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(v=>v?.id);for(const p of people)ensureDisloyaltyProfile(p);for(const a of people)for(const b of people)if(a.id!==b.id){const key=relationshipKey(a.id,b.id),base=relationshipDefault(s,a.id,b.id),old=s.relationships[key];s.relationships[key]=old?{trust:clamp(Number(old.trust??base.trust),0,100),bond:clamp(Number(old.bond??base.bond),0,100)}:{trust:base.trust,bond:base.bond};}return s.relationships;}
   function getRelationship(s,a,b){if(!a||!b||a===b)return {trust:100,bond:100};s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b);if(!s.relationships[key])s.relationships[key]=relationshipDefault(s,a,b);return clone(s.relationships[key]);}
   function relationshipTier(value,type="trust"){const n=clamp(Number(value)||0,0,100),tiers=RELATIONSHIP_TIERS[type]||RELATIONSHIP_TIERS.trust;return tiers.find(v=>n>=v.min&&n<=v.max)?.name||tiers[tiers.length-1].name;}
   function adjustRelationship(s,a,b,changes={},reason=""){if(!a||!b||a===b)throw new Error("Two different character IDs are required.");s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b),r=s.relationships[key]||relationshipDefault(s,a,b),before=clone(r);r.trust=clamp(Math.round(((Number(r.trust)||0)+(Number(changes.trust)||0))*100)/100,0,100);r.bond=clamp(Math.round(((Number(r.bond)||0)+(Number(changes.bond)||0))*100)/100,0,100);s.relationships[key]=r;if(reason&&(changes.trust||changes.bond))addEvent(s,"relationship",reason,{fromId:a,toId:b,trust:r.trust,bond:r.bond});return {before,after:clone(r)};}
@@ -2772,6 +2820,6 @@
     createInitialState,assertState,addEvent,spendAP,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
-    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
+    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
   });
 })();
