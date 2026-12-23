@@ -1249,7 +1249,7 @@
     return converted;
   }
   const VASSAL_BEER_RANK_MULTIPLIERS=Object.freeze({F:1,E:1.5,D:2,C:2.5,B:3,A:3.5,S:4});
-  function vassalCeremonyCandidate(s,targetId){const enemy=s.combat?.enemies?.find(e=>e.id===targetId);if(enemy&&["downed","captured"].includes(enemy.status))return enemy;const prisoner=(s.prisoners||[]).find(p=>p.capturedFromId===targetId||p.id===targetId);if(prisoner)return prisoner;const friendly=(s.units||[]).find(u=>u.id===targetId&&u.status==="active"&&!u.vassalId&&!u.subjectOfVassalId);if(friendly)return friendly;throw new Error("Choose an eligible downed, captured, surrendered, or friendly character.");}
+  function vassalCeremonyCandidate(s,targetId){const enemy=s.combat?.enemies?.find(e=>e.id===targetId);if(enemy&&["downed","captured"].includes(enemy.status))return enemy;const prisoner=(s.prisoners||[]).find(p=>p.capturedFromId===targetId||p.id===targetId);if(prisoner)return prisoner;const friendly=(s.units||[]).find(u=>u.id===targetId&&["active","surrendered"].includes(u.status)&&!u.vassalId&&!u.subjectOfVassalId);if(friendly)return friendly;throw new Error("Choose an eligible downed, captured, surrendered, or friendly character.");}
   function startVassalRecruitment(s,targetId){
     if(s.player.level<3||!s.player.raceChosen)throw new Error("Choose your Demon Lord race after reaching level 3 before recruiting vassals.");
     if(s.vassalCeremony)throw new Error("A vassal ceremony is already in progress.");
