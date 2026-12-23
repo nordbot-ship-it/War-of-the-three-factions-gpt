@@ -24,6 +24,19 @@ assert.equal(mage.active.find(skill=>skill.name.endsWith("Ice Spike")).accuracy,
 assert.ok(cat.classes.ranger.active.every(skill=>skill.actionType==="ranged"));
 assert.ok(cat.classes.ranger.active.every(skill=>skill.accuracy>=45&&skill.accuracy<=100));
 assert.ok(cat.classes.healer.active.some(skill=>skill.actionType==="support"&&skill.baseHealing>0));
+assert.ok(cat.classes.healer.skillPreferences.healing>90);
+assert.ok(cat.classes.ranger.skillPreferences.ranged>90);
+const healerSkill=cat.classes.healer.active.find(skill=>skill.tags.includes("healing"));
+const rangedSkill=cat.classes.ranger.active.find(skill=>skill.actionType==="ranged");
+assert.ok(S.preferenceScore(healerSkill,cat.classes.healer.skillPreferences)>S.preferenceScore(healerSkill,cat.classes.ranger.skillPreferences));
+assert.ok(S.preferenceScore(rangedSkill,cat.classes.ranger.skillPreferences)>S.preferenceScore(rangedSkill,cat.classes.healer.skillPreferences));
+let healerWins=0,rangerWins=0;
+for(let seed=1;seed<=500;seed++){
+  const selected=S.choosePreferredSkill([healerSkill,rangedSkill],cat.classes.healer.skillPreferences,seed);
+  if(selected.id===healerSkill.id)healerWins++;else rangerWins++;
+}
+assert.ok(healerWins>rangerWins*2,"class preferences should materially favor matching skills");
+assert.equal(S.choosePreferredSkill([healerSkill,rangedSkill],cat.classes.healer.skillPreferences,123).id,S.choosePreferredSkill([healerSkill,rangedSkill],cat.classes.healer.skillPreferences,123).id,"weighted selection is deterministic");
 assert.equal(S.resolveValues({actionType:"support",baseHealing:100,baseShield:50},200).healing,200);
 assert.equal(S.resolveValues({actionType:"support",baseHealing:100,baseShield:50},200).shield,100);
 assert.equal(S.resolveValues({actionType:"spell",baseDamage:80},150).damage,120);
