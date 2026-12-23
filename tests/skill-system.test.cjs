@@ -6,13 +6,14 @@ vm.runInNewContext(fs.readFileSync(require.resolve("../skill-system.js"),"utf8")
 const S=window.GameSkillSystem;
 const classes=[
  {id:"warrior",name:"Warrior",rank:"C",category:"Physical Fighter"},
+ {id:"tank",name:"Tank",rank:"C",category:"Tank"},
  {id:"spellblade",name:"Spellblade",rank:"A",category:"Mage"},
  {id:"worldbreaker",name:"Worldbreaker",rank:"S",category:"Mage"},
  {id:"ranger",name:"Ranger",rank:"D",category:"Ranged Fighter"},
  {id:"healer",name:"Healer",rank:"B",category:"Healer"}
 ];
 const cat=S.build({classes});
-assert.equal(Object.keys(cat.classes).length,5);
+assert.equal(Object.keys(cat.classes).length,6);
 for(const roster of Object.values(cat.classes)){assert.equal(roster.active.length,10);assert.equal(roster.passive.length,10);}
 for(const category of S.CATEGORIES)assert.equal(cat.ultimates[category].length,20);
 assert.ok(cat.ultimates.Mage.every(skill=>skill.actionType==="spell"));
