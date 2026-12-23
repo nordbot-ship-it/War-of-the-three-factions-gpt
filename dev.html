@@ -106,7 +106,7 @@
 .inspect-condition-top strong{font-size:20px;color:#e6c344}
 .inspect-body-layout{display:flex;justify-content:center;align-items:center;min-height:250px;padding:8px 0 2px;background:radial-gradient(ellipse at center,#292929 0%,#191919 68%,transparent 100%)}
 .inspect-body-figure{display:block;width:min(100%,196px);height:auto;aspect-ratio:196/565;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}
-.inspect-condition-screen{display:flex;justify-content:center;align-items:center;min-height:0;padding:12px;background:radial-gradient(ellipse at 50% 45%,#25252a 0%,#17171a 70%);border:1px solid #39313f;border-radius:9px}.inspect-condition-figure{display:flex;justify-content:center;align-items:center;width:100%;min-height:0}.inspect-body-figure{display:block;width:min(100%,340px);height:auto;aspect-ratio:196/565;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}.inspect-body-part{cursor:pointer;transition:filter .12s}.inspect-body-part:hover{filter:brightness(1.25)}.inspect-body-part.selected{stroke:#f3d5ff;stroke-width:3.2}@media(max-width:600px){.inspect-condition-screen{padding:8px}.inspect-body-figure{width:min(100%,340px)}}
+.inspect-condition-screen{display:flex;justify-content:center;align-items:center;min-height:0;padding:12px;background:radial-gradient(ellipse at 50% 45%,#25252a 0%,#17171a 70%);border:1px solid #39313f;border-radius:9px}.inspect-condition-figure{display:flex;justify-content:center;align-items:center;width:100%;min-height:0}.female-condition-fallback{width:100%;justify-content:center;align-items:center}.female-condition-fallback:not([hidden]){display:flex}.female-condition-fallback .inspect-body-figure{width:min(100%,340px)}.inspect-body-figure{display:block;width:min(100%,340px);height:auto;aspect-ratio:196/565;overflow:visible;filter:drop-shadow(0 3px 4px #0008)}.inspect-body-part{cursor:pointer;transition:filter .12s}.inspect-body-part:hover{filter:brightness(1.25)}.inspect-body-part.selected{stroke:#f3d5ff;stroke-width:3.2}@media(max-width:600px){.inspect-condition-screen{padding:8px}.inspect-body-figure{width:min(100%,340px)}}
 .inspect-body-part{stroke:#171717;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.inspect-body-hair,.inspect-body-detail{pointer-events:none}.inspect-body-detail{fill:none}
 .inspect-status-list,.inspect-wounds-list{border-top:1px solid #383838;padding-top:10px;margin-top:8px}
 .inspect-status-effect{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;margin:4px 0;background:#222;border-radius:6px;font-size:12px}
@@ -214,7 +214,9 @@ return '<div class="split-controls"><span class="label">Detach</span><select id=
 
 function setupFemaleConditionCanvas(canvas){
  const health=JSON.parse(canvas.dataset.health||"{}"),img=new Image();
- img.onload=()=>{
+ const fallback=()=>{const wrap=canvas.nextElementSibling;if(!wrap)return;canvas.style.display="none";wrap.hidden=false;wrap.querySelectorAll("[data-body-part]").forEach(p=>p.onclick=()=>{inspectBodyPartKey=p.dataset.bodyPart;render();});};
+ img.onerror=fallback;
+ img.onload=()=>{try{
   const W=320,H=924,off=document.createElement("canvas");off.width=W;off.height=H;
   const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(img,540,80,320,924,0,0,W,H);
   const original=oc.getImageData(0,0,W,H),src=original.data,total=W*H;
@@ -234,7 +236,7 @@ function setupFemaleConditionCanvas(canvas){
   for(const [key,mask] of Object.entries(masks)){const h=health[key]||{ratio:1},c=color(h.obliterated?0:h.ratio);for(let p=0;p<total;p++)if(mask[p]){const i=p*4;src[i]=c[0];src[i+1]=c[1];src[i+2]=c[2];}}
   const selected=masks[canvas.dataset.selected||""];if(selected)for(let p=0;p<total;p++)if(selected[p]){const x=p%W,y=(p/W)|0;if((x>0&&!selected[p-1])||(x<W-1&&!selected[p+1])||(y>0&&!selected[p-W])||(y<H-1&&!selected[p+W])){const i=p*4;src[i]=Math.round(src[i]*.55+220*.45);src[i+1]=Math.round(src[i+1]*.55+155*.45);src[i+2]=Math.round(src[i+2]*.55+255*.45);}}
   oc.putImageData(original,0,0);canvas.getContext("2d").drawImage(off,0,0);canvas.__femaleMasks=masks;
- };
+ }catch(err){fallback();}};
  img.src=new URL("./Dark%20Fantasy%20Female%20Condition%20Panel.png",document.baseURI).href;
 }
 function inspectBodyPanel(unit){
@@ -264,7 +266,7 @@ function inspectBodyPanel(unit){
   +part("rightFoot","M109 275Q116 281 123 273L132 282L141 292Q145 299 139 300L112 297Q105 294 106 287Z")
   +'<g class="inspect-body-detail"><path d="M91 28Q95 30 98 28M102 28Q105 30 109 28M96 40Q100 43 104 40" fill="none" stroke="#777" stroke-width="1.3" stroke-linecap="round"/><path d="M100 76L100 151M82 82Q91 88 98 85M118 82Q109 88 102 85M81 126Q100 133 119 126M83 155Q100 161 117 155M79 173Q87 179 96 176M121 173Q113 179 104 176M79 190Q87 194 96 191M121 190Q113 194 104 191M79 232Q86 236 94 232M121 232Q114 236 106 232" fill="none" stroke="#b8b8b8" stroke-width="1.2" opacity=".75"/></g></svg>';
  const health=Object.fromEntries(Object.entries(parts).map(([key,p])=>[key,{ratio:p.hp/Math.max(1,p.maxHp),obliterated:!!p.obliterated}]));
- const femaleFigure='<canvas class="inspect-body-figure female" width="320" height="924" data-body-canvas="female" data-health="'+esc(JSON.stringify(health))+'" data-selected="'+esc(inspectBodyPartKey)+'" role="img" aria-label="Selectable female body condition diagram"></canvas>';
+ const femaleFigure='<canvas class="inspect-body-figure female" width="320" height="924" data-body-canvas="female" data-health="'+esc(JSON.stringify(health))+'" data-selected="'+esc(inspectBodyPartKey)+'" role="img" aria-label="Selectable female body condition diagram"></canvas><div class="female-condition-fallback" hidden>'+vectorFigure+'</div>';
  return '<div class="inspect-condition-screen"><div class="inspect-condition-figure">'+(male?vectorFigure:femaleFigure)+'</div></div>';
 }
 function inspectStatStar(enemy){
