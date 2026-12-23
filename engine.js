@@ -3454,10 +3454,16 @@
           const guardActionPreference=(actionStyle.action_preferences.guard+actionStyle.teamwork.protect_allies)/2;
           const wounded=b.enemies.filter(e=>e.status==="active"&&e.hp<e.maxHp).sort((a,c)=>(a.hp/a.maxHp-getRelationship(s,enemy.id,a.id).bond*.002)-(c.hp/c.maxHp-getRelationship(s,enemy.id,c.id).bond*.002))[0];
           if(wounded&&enemy.role==="healer"&&healActionPreference>=50&&distance(enemy.position,wounded.position)<=3&&enemy.turnAP>=2){
-            const manaCost=manaCostForSpell(enemy,{strength:10,duration:0});
+            const healerCatalogue=enemy.classProgression?getSkillCatalogue():null;
+            const healingSkills=healerCatalogue?[...(enemy.classProgression.unlockedSkills||[])].map(id=>window.GameSkillSystem.findSkill(healerCatalogue,id)).filter(skill=>skill?.actionType==="support"&&Number(skill.baseHealing)>0):[];
+            const healingSkill=healingSkills.length?healingSkills[Math.floor(Math.random()*healingSkills.length)]:null;
+            const manaCost=healingSkill?Math.max(0,Number(healingSkill.manaCost)||0):manaCostForSpell(enemy,{strength:10,duration:0});
             if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
-              drainMana(enemy,manaCost);const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
-              b.log.unshift(enemy.name+" spent "+manaCost+" mana to heal "+wounded.name+" for "+healed+" HP · 2 AP.");continue;
+              drainMana(enemy,manaCost);
+              const baseHealing=healingSkill?Number(healingSkill.baseHealing)*weaponDamageMultiplier(enemy,"magic")*(Number(enemy.skillPassiveBonuses?.healingMultiplier)||1):Math.ceil(wounded.maxHp*.2);
+              const healed=Math.min(Math.ceil(baseHealing),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnAP-=2;
+              if(healingSkill)for(const effect of healingSkill.statusEffects||[])if(Math.random()<(Number(effect.chance)||0)&&STATUS_EFFECT_CATALOG[effect.key])applyStatusEffect(wounded,effect.key,{amount:effect.amount,duration:effect.duration,source:healingSkill.id,element:healingSkill.affinity,turn:b.turn});
+              b.log.unshift(enemy.name+" used "+(healingSkill?.name||"a healing spell")+" and spent "+manaCost+" mana to heal "+wounded.name+" for "+healed+" HP · 2 AP.");continue;
             }
           }
           if(wounded&&behaviors.includes("buffer")&&guardActionPreference>=50&&distance(enemy.position,wounded.position)<=2&&enemy.turnAP>=1){
