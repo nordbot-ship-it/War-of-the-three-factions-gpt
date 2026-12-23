@@ -114,12 +114,12 @@ function buildCountryOwnershipLayout(countryId){
  }
  const orderSet=new Set(selectedOrder.map(x=>x.tile.id));
  const clusters=[],seedBlocked=new Set(orderSet);
- if(validSpawnTile){const spawnSize=target>=20?Math.min(1500,Math.max(20,Math.ceil(target/Math.max(1,desiredClusterCount)))):20;clusters.push({id:'C-'+id+'-spawn',center:validSpawnTile.id,seedTile:validSpawnTile,size:spawnSize,radiusTiles:Math.sqrt(spawnSize/Math.PI),source:'spawn'});seedBlocked.add(validSpawnTile.id)}
- const clusterSize=target>=20?Math.min(1500,Math.max(20,Math.ceil(target/Math.max(1,desiredClusterCount)))):20,radiusTiles=Math.sqrt(clusterSize/Math.PI);
+ const sizeForCluster=index=>target>=20?Math.min(1500,Math.max(20,Math.floor(target/Math.max(1,desiredClusterCount))+(index<target%Math.max(1,desiredClusterCount)?1:0))):20;
+ if(validSpawnTile){const spawnSize=sizeForCluster(0);clusters.push({id:'C-'+id+'-spawn',center:validSpawnTile.id,seedTile:validSpawnTile,size:spawnSize,radiusTiles:Math.sqrt(spawnSize/Math.PI),source:'spawn'});seedBlocked.add(validSpawnTile.id)}
  const addClusterSeed=(candidate,source)=>{
   if(!candidate?.valid||String(candidate.countryId)!==id||seedBlocked.has(candidate.id))return false;
   if(clusters.some(c=>Math.hypot((candidate.lat-c.seedTile.lat)/candidate.latStep,(candidate.lng-c.seedTile.lng)/candidate.lonStep)<4))return false;
-  clusters.push({id:'C-'+id+'-'+clusters.length,center:candidate.id,seedTile:candidate,size:clusterSize,radiusTiles,source});
+  const size=sizeForCluster(clusters.length);clusters.push({id:'C-'+id+'-'+clusters.length,center:candidate.id,seedTile:candidate,size,radiusTiles:Math.sqrt(size/Math.PI),source});
   seedBlocked.add(candidate.id);return true;
  };
  for(const candidate of cityCandidates){
