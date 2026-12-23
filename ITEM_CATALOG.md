@@ -50,7 +50,7 @@ GameEngine.registerCatalogItem({
 });
 ```
 
-Runtime registrations are saved in the current browser's local storage and remain available in that browser after refresh. This is a local runtime overlay; it does not write to GitHub or synchronize automatically to other players.
+Use `GameEngine.createCatalogItem(id)` to create an item instance. For convenience, `GameEngine.equipGear(unit, slot, "stable-item-id")` can equip an item directly by catalogue ID. Runtime registrations are saved in the current browser's local storage and remain available in that browser after refresh. This is a local runtime overlay; it does not write to GitHub or synchronize automatically to other players.
 
 ## Make an item permanent
 
