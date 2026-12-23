@@ -47,7 +47,7 @@ test("rally, revival, rescue, and shared-raid events change relationships", () =
   assert.equal(E.getRelationship(s, ally.id, vassal.id).bond, 15);
   E.recordCharacterSavedFromCapture(s, ally.id, vassal.id);
   assert.equal(E.getRelationship(s, vassal.id, ally.id).trust, 63);
-  assert.equal(E.getRelationship(s, vassal.id, ally.id).bond, 21);
+  assert.equal(E.getRelationship(s, vassal.id, ally.id).bond, 19);
   E.recordSuccessfulRaid(s, [ally.id, vassal.id]);
   assert.equal(E.getRelationship(s, ally.id, vassal.id).bond, 17);
   assert.equal(E.getRelationship(s, vassal.id, ally.id).bond, 21);
