@@ -1283,7 +1283,7 @@
     }
     if(race==="elf"){
       const stat="Body";s.player.restrictedStats=s.player.restrictedStats||{};target.restrictedStats=target.restrictedStats||{};if(s.player.restrictedStats[stat]||target.restrictedStats[stat])throw new Error("Both parties must be free to accept the Body restriction.");s.player.restrictedStats[stat]=true;target.restrictedStats[stat]=true;target.covenantRestriction=stat;s.player.covenantRestriction=stat;
-      return complete("covenant",{stats:target.stats||{},restrictedStats:target.restrictedStats,covenantRestriction:stat});
+      const result=complete("covenant",{stats:target.stats||{},restrictedStats:target.restrictedStats,covenantRestriction:stat});const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.covenantRestriction=stat;stored.restrictedStats=clone(target.restrictedStats);result.vassal=clone(stored);return result;
     }
     if(race==="dwarf"){
       const rank=String(target.rank||"F").toUpperCase(),multiplier=VASSAL_BEER_RANK_MULTIPLIERS[rank];if(!multiplier)throw new Error("The target has an unsupported rank for the Drinking Bout.");
@@ -1314,7 +1314,7 @@
     }
     if(race==="vampiric"||race==="vampire"){
       spendMaxAp();
-      const originalRace=target.race;const result=complete("bloodoath",{race:"Vampire",originalRace,bloodedVampire:true,bloodedByDemonLord:true,bloodChaliceCreatedTurn:s.meta.turn,bloodChaliceConsumed:true});return result;
+      const originalRace=target.race;const result=complete("bloodoath",{race:"Vampire",originalRace,bloodedVampire:true,bloodedByDemonLord:true});const stored=s.vassals.find(v=>v.id===result.vassal.id);stored.originalRace=originalRace;stored.bloodedVampire=true;stored.bloodedByDemonLord=true;stored.bloodChaliceCreatedTurn=s.meta.turn;stored.bloodChaliceConsumed=true;result.vassal=clone(stored);return result;
     }
     if(race==="dragon"){
       if(String(target.race).toLowerCase()!=="dragon")throw new Error("Dragon Domination requires a Dragon target.");
