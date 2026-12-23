@@ -74,6 +74,17 @@ The public engine API exposes hidden-profile evaluation and event-recording hook
 
 **Asymmetric capture doctrine:** invading raiders do not seek to capture defending pawns; their intent is to kill. Defender-side units may choose to capture invading pawns when their capture preference, orders, and tactical situation support it. This distinction must be respected by future raid AI target/action selection. External reinforcement arrival remains deferred until the world raid scheduler exists.
 
+## Raid leadership and party AI
+
+Raid parties now retain a leader goal and leadership profile in combat state. The goal is established from the assigned raid objective unless explicitly supplied (for example, Grinding maps to `exp_farm`); it does not silently replace the raid objective. The living leader's profile is recalculated when leadership changes, and the replacement leader's doctrine is applied to the party.
+
+- Leadership values use the shared 0–100 scale, with 50 neutral. Class playstyle data is attached to invading adventurers when the class catalogue has loaded. Personality traits provide fallback leadership tendencies when a class has no explicit profile (for example, Smart favors tactical intelligence and formation adaptation; Bloodthirsty favors aggression and recklessness; Protective favors caution and prisoner rescue).
+- The doctrine derives a party formation approach from aggression, caution, tactical intelligence, stealth, ambush, disruption, and the raid objective. Members receive individual formation orders; their own formation preferences and directional Trust/Bond influence whether they follow.
+- Objective profiles retain the selected raid objective while adapting trap exposure, combat commitment, and retreat pressure to the leader's doctrine. Group flee pressure is influenced by caution, aggression, recklessness, and objective priority. Individual flee pressure additionally uses that member's risk tolerance and self-preservation preferences.
+- Party engagement checks can report the members who initiated engagement separately from all eligible party members who become engaged together. Retreating members are excluded from the group engagement set.
+
+The class skill catalogue now exposes a tactical selector in addition to its preference-weighted selector. It rejects skills that are out of range or unaffordable, evaluates whether healing, shielding, buffs, control, or damage are useful against the current situation, accounts for resource conservation and duplicate status effects, and uses class preferences as a weighting factor rather than allowing preference to override tactical validity. The dungeon page loads the skill catalogue and class playstyle catalogue. Full execution of selected class skills by the invading combat AI remains a follow-on integration; this pass establishes and tests the selection layer rather than claiming the AI already casts these skills in battle.
+
 ## Class skills and progression
 
 The skill catalogue is generated from the 185-entry class catalogue by `skill-system.js` and remains separate from class progression and combat execution. Each class receives ten active skills and ten passive skills. Each of the six broad class categories has a separate pool of twenty ultimate skills.
