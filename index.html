@@ -295,7 +295,7 @@ function attachMapControls(){
 }
 function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('startHere').disabled=true;$('startSelection').textContent='That location is ocean.';drawMap(which)}return}
  if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+tile.neighbors.length+' bordering territories.'}
- else{$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+tile.neighbors.length+' bordering territories.'}
+ else{$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+tile.neighbors.length+' bordering territories.'}
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return s;const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
