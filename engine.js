@@ -2304,7 +2304,11 @@
       for(const u of targets){
         u.status="captured";u.icon="⛓️";u.hp=0;u.retreating=false;u.equipment={};
         s.prisoners=Array.isArray(s.prisoners)?s.prisoners:[];
-        if(!s.prisoners.some(p=>p.capturedFromId===u.id))s.prisoners.push({id:uid("prisoner"),capturedFromId:u.id,name:u.name,role:u.role,color:u.color,rank:u.rank,status:"prisoner",capturedAtTurn:s.meta.turn,disarmed:true,surrendered:true,floorId:b.floorId,position:{...u.position}});
+        if(!s.prisoners.some(p=>p.capturedFromId===u.id)){
+          const prisonerRecord={id:uid("prisoner"),capturedFromId:u.id,name:u.name,role:u.role,color:u.color,rank:u.rank,status:"prisoner",capturedAtTurn:s.meta.turn,disarmed:true,surrendered:true,floorId:b.floorId,position:{...u.position},capturedInCombatId:b.combatInstanceId||null};
+          s.prisoners.push(prisonerRecord);
+          registerRaidPartyMemberCapture(s,b,u,prisonerRecord);
+        }
       }
       log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured.");
       updateBattleClearState(b);
