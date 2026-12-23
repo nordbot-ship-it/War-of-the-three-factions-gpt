@@ -2744,7 +2744,7 @@
         return 0;
       }
       if(!spendUnitMovement(enemy,step))return 0;blocker.position=exits[0];
-      b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · 3 BP.");
+      b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · "+Math.round((2+movementCost)*100)/100+" BP.");
       return 1;
     };
     for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
