@@ -402,7 +402,10 @@ function ambientDialogueLine(b){
   if(!target?.id)continue;
   const old=memory.actors[target.id]||{};
   const status=target.status||'active';
-  if(old.hp!==undefined&&Number(target.hp)<Number(old.hp)&&old.status===status&&status==='active'){\n   const speaker=chooseCommenter(target);if(speaker){const rel=relationship(speaker.unit,target);speak(speaker,'ally_injured_'+(rel.trust>=70&&rel.bond>=60?'high':'low'),target,rel);}\n  }\n  if(old.status&&old.status!==status){
+  if(old.hp!==undefined&&Number(target.hp)<Number(old.hp)&&old.status===status&&status==='active'){
+   const speaker=chooseCommenter(target);if(speaker){const rel=relationship(speaker.unit,target);speak(speaker,'ally_injured_'+(rel.trust>=70&&rel.bond>=60?'high':'low'),target,rel);}
+  }
+  if(old.status&&old.status!==status{
    const speaker=chooseCommenter(target);
    if(speaker){
     const rel=relationship(speaker.unit,target);
@@ -443,7 +446,8 @@ function ambientDialogueLine(b){
    const event=trustBand==='high'&&bondBand==='high'?'vassal_obey_high':trustBand==='low'&&bondBand==='low'?'vassal_obey_low':'vassal_obey_mid';
    speak({unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'},event,null,rel);
   }
-  if(current.status&&current.status!==(v.status||'active')){const speaker=commenters.find(a=>a.unit.id!==v.id)||{unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'};const rel=relationship(speaker.unit,v);const suffix=rel.trust>=70&&rel.bond>=60?'high':'low';if(v.status==='downed')speak(speaker,'ally_downed_'+suffix,v,rel);else if(v.status==='dead'||v.status==='defeated')speak(speaker,'ally_dead_'+suffix,v,rel);else if(v.status==='captured')speak(speaker,'ally_captured_'+suffix,v,rel);}\n  memory.actors[v.id]={...current,order:v.orders||'wait',vassalRelation:relationKey,status:v.status||'active',hp:Number(v.hp)||0,secretCount:(v.disloyalty?.secrets||[]).length};
+  if(current.status&&current.status!==(v.status||'active')){const speaker=commenters.find(a=>a.unit.id!==v.id)||{unit:v,speaker:v.name||'Vassal',kind:'vassal',mode:'talk'};const rel=relationship(speaker.unit,v);const suffix=rel.trust>=70&&rel.bond>=60?'high':'low';if(v.status==='downed')speak(speaker,'ally_downed_'+suffix,v,rel);else if(v.status==='dead'||v.status==='defeated')speak(speaker,'ally_dead_'+suffix,v,rel);else if(v.status==='captured')speak(speaker,'ally_captured_'+suffix,v,rel);}
+  memory.actors[v.id]={...current,order:v.orders||'wait',vassalRelation:relationKey,status:v.status||'active',hp:Number(v.hp)||0,secretCount:(v.disloyalty?.secrets||[]).length};
  }
  // Surface outcomes from new combat-log entries, with a cooldown through the seen-event cache.
  const logKey=(b.log||[]).slice(0,4).join('|');
