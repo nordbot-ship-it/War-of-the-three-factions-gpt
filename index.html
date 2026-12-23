@@ -135,29 +135,49 @@ function generateWorldTileSets(seed){
   if(cityIds.some(cityId=>citiesWithCastle.has(cityId)&&worldTileDistance(id,[cityId],10)<=10))continue;
   assigned[id]='fort';fortIds.push(id);
  }
- // Build a connected road network between all cities and castles. Roads occupy
- // otherwise empty tiles; each road may touch at most two road/city/castle tiles.
- const terminals=[...cityIds,...castleIds].sort((a,b)=>hash((seed||1)+88001,tileById.get(a).cx|0)-hash((seed||1)+88001,tileById.get(b).cx|0));
- const connected=new Set();
- if(terminals.length)connected.add(terminals[0]);
+ // Build a separate connected road network on each contiguous landmass.
+ // Every city is connected to the local city network; every castle joins it too.
  const routeTypes=new Set(['road','city','castle']);
  const routeNeighborCount=id=>(tileById.get(id)?.neighbors||[]).reduce((n,next)=>n+(routeTypes.has(assigned[next])?1:0),0);
- function findRoadPath(targetId){
+ const components=[],componentSeen=new Set();
+ for(const tile of tiles){
+  if(componentSeen.has(tile.id))continue;
+  const component=[],queue=[tile.id];componentSeen.add(tile.id);
+  for(let head=0;head<queue.length;head++){
+   const id=queue[head];component.push(id);
+   for(const next of tileById.get(id)?.neighbors||[])if(!componentSeen.has(next)){componentSeen.add(next);queue.push(next)}
+  }
+  components.push(component);
+ }
+ function findRoadPath(targetId,connected){
   const queue=[],previous=new Map(),seen=new Set();
   for(const id of connected){queue.push(id);seen.add(id);previous.set(id,null)}
   let found=null;
+  function ancestors(id){
+   const result=new Set();
+   for(let p=id;p!==null;p=previous.get(p))if(!assigned[p])result.add(p);
+   return result;
+  }
   for(let head=0;head<queue.length&&!found;head++){
-   const id=queue[head];
+   const id=queue[head],pathRoads=ancestors(id);
    if(id===targetId){found=id;break}
    for(const next of tileById.get(id)?.neighbors||[]){
     if(seen.has(next))continue;
     if(next!==targetId&&assigned[next])continue;
-    if(next===targetId&& !['city','castle'].includes(assigned[next]))continue;
+    if(next===targetId&&!['city','castle'].includes(assigned[next]))continue;
+    const adjacent=tileById.get(next)?.neighbors||[];
     if(next!==targetId){
-     const adjacent=tileById.get(next)?.neighbors||[];
-     const count=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])?1:0),0);
-     if(count>2)continue;
-     if(adjacent.some(adj=>assigned[adj]==='road'&&routeNeighborCount(adj)>=2))continue;
+     const degree=adjacent.reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||pathRoads.has(adj)?1:0),0);
+     if(degree>2)continue;
+     let blocked=false;
+     for(const adj of adjacent){
+      if(assigned[adj]==='road'&&routeNeighborCount(adj)>=2){blocked=true;break}
+      if(pathRoads.has(adj)){
+       const priorDegree=(tileById.get(adj)?.neighbors||[]).reduce((n,x)=>n+(routeTypes.has(assigned[x])||pathRoads.has(x)?1:0),0);
+       if(priorDegree>=2){blocked=true;break}
+      }
+     }
+     if(blocked)continue;
     }
     seen.add(next);previous.set(next,id);queue.push(next);
    }
@@ -166,18 +186,26 @@ function generateWorldTileSets(seed){
   const path=[];for(let id=found;id!==null;id=previous.get(id))path.push(id);
   return path.reverse();
  }
- for(const target of terminals.slice(1)){
-  if(connected.has(target))continue;
-  const path=findRoadPath(target);
-  if(!path)continue;
-  const additions=new Set(path.filter(id=>!assigned[id]));
-  let valid=true;
-  for(const id of additions){
-   const degree=(tileById.get(id)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||additions.has(adj)?1:0),0);
-   if(degree>2){valid=false;break}
+ for(const component of components){
+  const componentSet=new Set(component);
+  const localCities=cityIds.filter(id=>componentSet.has(id));
+  const localCastles=castleIds.filter(id=>componentSet.has(id));
+  const terminals=[...localCities,...localCastles];
+  if(!terminals.length)continue;
+  const connected=new Set([localCities[0]||localCastles[0]]);
+  for(const target of terminals){
+   if(connected.has(target))continue;
+   const path=findRoadPath(target,connected);
+   if(!path)continue;
+   const additions=new Set(path.filter(id=>!assigned[id]));
+   let valid=true;
+   for(const id of additions){
+    const degree=(tileById.get(id)?.neighbors||[]).reduce((n,adj)=>n+(routeTypes.has(assigned[adj])||additions.has(adj)?1:0),0);
+    if(degree>2){valid=false;break}
+   }
+   if(!valid)continue;
+   for(const id of path){if(!assigned[id])assigned[id]='road';connected.add(id)}
   }
-  if(!valid)continue;
-  for(const id of path){if(!assigned[id])assigned[id]='road';connected.add(id)}
  }
  return assigned;
 }
