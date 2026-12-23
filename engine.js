@@ -3324,9 +3324,7 @@
     // separately consumes movement BP calculated from speed and terrain.
     const shoveAndAdvance=(enemy,step)=>{
       const blocker=s.units.find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===step.x&&u.position?.y===step.y);
-      if(!blocker){return spendUnitMovement(enemy,step)?1:0;}
-      if((enemy.turnBP||0)<3)return 0;
-      const enemyPoise=unitSize(enemy)*10,blockerPoise=Math.max(Number(blocker.poise)||unitSize(blocker)*10,unitSize(blocker)*10);
+      if(!blocker)return spendUnitMovement(enemy,step);
       const exits=[{x:step.x+1,y:step.y},{x:step.x-1,y:step.y},{x:step.x,y:step.y+1},{x:step.x,y:step.y-1}].filter(p=>
         p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&
         !rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&
@@ -3335,16 +3333,18 @@
         !(b.playerPosition.x===p.x&&b.playerPosition.y===p.y));
       if(!exits.length){
         const attackCost=enemy.attackBP||2;
-        if(enemy.turnBP<attackCost+1)return 0;
+        if(enemy.turnBP<attackCost)return false;
         const before=blocker.count||1;blocker.hp=Math.max(0,(blocker.hp||0)-Math.max(1,enemy.damage||1));normalizeUnitStack(blocker);
         const killed=Math.max(0,before-(blocker.count||0));
         b.log.unshift(enemy.name+" attacked "+blocker.name+" blocking the escape route"+(killed?" and defeated "+killed+" unit(s)":"")+" · "+attackCost+" BP.");
-        if(blocker.status==="defeated"&&spendUnitMovement(enemy,step)){enemy.turnBP-=attackCost;return 1;}
-        enemy.turnBP-=attackCost;return 0;
+        enemy.turnBP-=attackCost;
+        return blocker.status==="defeated"&&spendUnitMovement(enemy,step);
       }
       const moverSize=Math.max(unitSize(enemy),Number(enemy.totalSize)||0);
       const blockerSize=Math.max(unitSize(blocker),Number(blocker.totalSize)||0);
       const shoveChance=blockerSize<moverSize?1:Math.max(.03,.5*moverSize/blockerSize);
+      const movementCost=movementProfile(enemy).walkBP*movementTerrainProfile(s,b,enemy.position,step).bp;
+      if(enemy.turnBP<2+movementCost)return false;
       enemy.turnBP-=2;
       if(Math.random()>=shoveChance){
         const overwhelming=blockerSize>=moverSize*2.5;
@@ -3357,11 +3357,12 @@
           b.log.unshift(enemy.name+" failed to shove past "+blocker.name+" and took "+collisionDamage+" collision damage.");
           if(enemy.hp<=0){enemy.status="downed";enemy.downedAtTurn=b.turn;enemy.downedAtRound=b.round;enemy.downedHp=1;enemy.icon="✚";}
         }
-        return 0;
+        return false;
       }
-      if(!spendUnitMovement(enemy,step))return 0;blocker.position=exits[0];enemy.turnBP-=1;
-      b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · 3 AP.");
-      return 1;
+      if(!spendUnitMovement(enemy,step))return false;
+      blocker.position=exits[0];
+      b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · 2 BP plus movement.");
+      return true;
     };
     for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
       enemy.turnBP=Number(enemy.turnBP??movementProfile(enemy).bp);
@@ -3381,9 +3382,7 @@
           step=alternatives[0]||null;
         }
         if(!step||step.x===enemy.position.x&&step.y===enemy.position.y)break;
-        const cost=shoveAndAdvance(enemy,step);
-        if(!cost||enemy.turnBP<cost)break;
-        enemy.turnBP-=cost;
+        if(!shoveAndAdvance(enemy,step))break;
       }
       if(enemy.status==="active"&&enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
         enemy.status="escaped";party.escapedIds.push(enemy.id);
