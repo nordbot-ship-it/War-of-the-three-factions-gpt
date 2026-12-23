@@ -282,3 +282,11 @@ test("Dragon and Fallen Angel rituals accept any target race and raise a real st
  const fallenStart=E.startVassalRecruitment(s2,"fallen-target");assert.equal(fallenStart.completed,false);finishRitual(s2);
  const fallen=s2.vassals[0];assert.equal(fallen.race,"Fallen Angel");assert.equal(fallen.stats.Knowledge,"E");assert.equal(fallen.ritualStatBoost.stat,"Knowledge");
 });
+
+test("Elf AP cap penalty is restored when the vassal dies",()=>{
+ const s=E.createInitialState({id:"elf-death-refund",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Elf");s.player.apBaseMax=300;s.player.apMax=300;s.player.ap=300;
+ s.units.push({id:"elf-dead-target",name:"Elf",race:"Elf",rank:"E",status:"active",skills:["a","b","c","d"]});
+ const r=E.startVassalRecruitment(s,"elf-dead-target");assert.equal(s.player.apMax,285);
+ const unit=s.units.find(u=>u.vassalId===r.vassal.id);unit.status="dead";unit.hp=0;E.syncVassalUnit(s,r.vassal);
+ assert.equal(r.vassal.status,"dead");assert.equal(s.player.apMax,300);
+});
