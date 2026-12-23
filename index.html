@@ -383,20 +383,26 @@ function assignCountryNames(countries,seed){
   const origin=origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
   const names=[...new Set(data[origin]||[])];
   if(!names.length)throw new Error('No country names are available for '+origin+'.');
-  const combinations=[];
+  const combinationsBySize={1:[],2:[]};
   const addCombinations=(size,start=0,parts=[])=>{
-   if(parts.length===size){combinations.push(parts.map(i=>names[i]));return}
+   if(parts.length===size){combinationsBySize[size].push(parts.map(i=>names[i]));return}
    for(let i=start;i<names.length;i++)addCombinations(size,i+1,[...parts,i]);
   };
+  // Most countries keep a single traditional name; hybrids are occasional.
+  // Country names are never composed of more than two source names.
+  addCombinations(1);
+  addCombinations(2);
   const preferredRoll=hash((seed||1)+61007,index+1);
-  const preferredSize=preferredRoll<.58?1:preferredRoll<.91?2:3;
-  for(const size of [preferredSize,...[1,2,3].filter(n=>n!==preferredSize)])addCombinations(size);
+  const preferredSize=preferredRoll<.85?1:2;
   const salt=61013+index*37;
-  combinations.sort((a,b)=>hash((seed||1)+salt,a.join('|').length+Array.from(a.join('|')).reduce((v,ch)=>v+ch.charCodeAt(0),0))-hash((seed||1)+salt,b.join('|').length+Array.from(b.join('|')).reduce((v,ch)=>v+ch.charCodeAt(0),0)));
-  let chosen=null;
-  for(const parts of combinations){
-   const name=parts.join('–'),key=origin+'|'+name.toLowerCase();
-   if(!used.has(key)){chosen={name,key};break}
+  const combinationScore=parts=>hash((seed||1)+salt,parts.join('|').length+Array.from(parts.join('|')).reduce((v,ch)=>v+ch.charCodeAt(0),0));
+  for(const size of [preferredSize,preferredSize===1?2:1]){
+   combinationsBySize[size].sort((a,b)=>combinationScore(a)-combinationScore(b));
+   for(const parts of combinationsBySize[size]){
+    const name=parts.join('–'),key=origin+'|'+name.toLowerCase();
+    if(!used.has(key)){chosen={name,key};break}
+   }
+   if(chosen)break;
   }
   if(!chosen){
    const fallback=names[Math.floor(hash((seed||1)+salt,1)*names.length)];
