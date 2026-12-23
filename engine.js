@@ -261,6 +261,7 @@
   }
   function rankUpStat(s,stat) {
     if(!STAT_NAMES.includes(stat))throw new Error("Unknown Demon Lord stat.");
+    if(s.player.restrictedStats?.[stat])throw new Error(stat+" is restricted by an active covenant and cannot be upgraded.");
     const current=s.player.stats[stat],i=DL_RANKS.indexOf(current);
     if(i<0||i===DL_RANKS.length-1)throw new Error("That stat is already at its maximum rank.");
     const cost=DL_STAT_COST[current];
@@ -1281,14 +1282,8 @@
       return result;
     }
     if(race==="elf"){
-      const stat="Body",rankOrder=DL_RANKS;
-      if(!s.player.stats?.[stat]||!target.stats?.[stat])throw new Error("Elf Covenant requires both characters to have a Body stat rank to restrict.");
-      const playerRank=rankOrder.indexOf(s.player.stats[stat]),targetRank=rankOrder.indexOf(target.stats[stat]);
-      if(playerRank<=0||targetRank<=0)throw new Error("Neither party can restrict Body further.");
-      s.player.stats[stat]=rankOrder[playerRank-1];
-      target.stats[stat]=rankOrder[targetRank-1];
-      target.covenantRestriction=stat;s.player.covenantRestriction=stat;
-      return complete("covenant",{stats:target.stats,covenantRestriction:stat});
+      const stat="Body";s.player.restrictedStats=s.player.restrictedStats||{};target.restrictedStats=target.restrictedStats||{};if(s.player.restrictedStats[stat]||target.restrictedStats[stat])throw new Error("Both parties must be free to accept the Body restriction.");s.player.restrictedStats[stat]=true;target.restrictedStats[stat]=true;target.covenantRestriction=stat;s.player.covenantRestriction=stat;
+      return complete("covenant",{stats:target.stats||{},restrictedStats:target.restrictedStats,covenantRestriction:stat});
     }
     if(race==="dwarf"){
       const rank=String(target.rank||"F").toUpperCase(),multiplier=VASSAL_BEER_RANK_MULTIPLIERS[rank];if(!multiplier)throw new Error("The target has an unsupported rank for the Drinking Bout.");
