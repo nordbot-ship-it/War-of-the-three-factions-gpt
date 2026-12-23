@@ -85,6 +85,34 @@ test("default invading test party starts at level 20 with two active skills and 
   }
 });
 
+test("invading party uses unlocked class skills during combat", () => {
+  const s = E.createInitialState({ id: "invader-skill-use", country: "Test", lat: 0, lng: 0 });
+  s.units.push({
+    id: "skill-target", unitKey: "slime", name: "Skill Target", status: "active",
+    floorId: "floor-1", position: { x: 4, y: 0 }, count: 1,
+    hp: 1000000, maxHp: 1000000, size: 0.3, totalSize: 0.3,
+    maxStack: 16, poise: 3, damage: 0, role: "support", orders: "guard", facing: "N"
+  });
+  E.startCombat(s, "Invader skill use regression test");
+  const invader = s.combat.enemies[0];
+  const roster = Object.values(context.window.GameSkillCatalogue.classes).find(item => item.category === "Physical Fighter");
+  invader.role = "melee";
+  invader.position = { x: 4, y: 1 };
+  invader.range = 1;
+  invader.behaviors = ["frontline", "balanced", "offensive"];
+  invader.classProgression = {
+    currentClassId: roster.classId, currentClassLevel: 20, characterLevel: 20,
+    previousClasses: [], classUnlocks: [{ classId: roster.classId, level: 1 }],
+    unlockedSkills: roster.active.slice(0, 2).map(skill => skill.id),
+    unlockedPassives: [], unlockedUltimates: [], unlockedMilestones: []
+  };
+  const before = s.units[0].hp;
+  E.nextBattleTurn(s);
+  assert.ok(s.combat.log.some(line => line.includes(" used ") && roster.active.slice(0, 2).some(skill => line.includes(skill.name))),
+    "an invading member should execute an unlocked class skill instead of only using basic attacks");
+  assert.ok(s.units[0].hp < before, "an offensive skill should resolve damage against a visible hostile");
+});
+
 test("invading party is organized into four-member stacks before combat appears", () => {
   const s = E.createInitialState({ id: "organization-test", country: "Test", lat: 0, lng: 0 });
   E.startCombat(s, "Pre-combat organization test");
