@@ -38,7 +38,7 @@ test("raid leader doctrine combines leader temperament with party composition", 
   assert.equal(doctrine.activeLeader, true);
   assert.equal(doctrine.aggressiveness, 90);
   assert.equal(doctrine.caution, 20);
-  assert.ok(["frontline", "backline", "midline", "flanker", "backstab"].includes(doctrine.formation));
+  assert.ok(["balanced", "aggressive", "defensive", "stealth_ambush", "spread_out", "disruptive", "rescue"].includes(doctrine.formation));
 });
 
 test("raid objective variables preserve the assigned goal but adapt to leader temperament", () => {
@@ -63,6 +63,25 @@ test("raid obedience uses directional Trust and Bond and accounts for a stronger
   const highTrust = E.raidOrderFollowChance(s, member, leader, { behavior: "frontline" });
   assert.ok(highTrust > lowTrust);
   assert.ok(lowTrust < 0.5, "strong personal preference conflict can cause disobedience");
+});
+
+
+test("raid leader orders assign roles per member rather than forcing one formation on everyone", () => {
+  const s = E.createInitialState({ id: "playstyle-formation", country: "Test", lat: 0, lng: 0 });
+  const leader = { id: "leader", status: "active", hp: 100, playstyle: { party_leadership: { formation_adaptation: 100, aggressiveness: 70, caution: 30 } } };
+  const tank = { id: "tank", status: "active", playstyle: { formation: { frontline: 100, backline: 0 } } };
+  const healer = { id: "healer", status: "active", playstyle: { formation: { frontline: 0, backline: 100 } } };
+  s.units.push(tank, healer);
+  s.vassals.push(leader);
+  E.adjustRelationship(s, "tank", "leader", { trust: 100, bond: 100 });
+  E.adjustRelationship(s, "healer", "leader", { trust: 100, bond: 100 });
+  const party = {};
+  const doctrine = E.raidPartyDoctrine(leader, "dungeon_clear", [leader, tank, healer]);
+  const result = E.applyRaidLeaderOrders(s, party, [leader, tank, healer], leader, doctrine);
+  assert.equal(result.issued, true);
+  assert.ok(["frontline", "midline", "backline", "flanker", "backstab"].includes(tank.commandedFormation));
+  assert.ok(["frontline", "midline", "backline", "flanker", "backstab"].includes(healer.commandedFormation));
+  assert.notEqual(tank.commandedFormation, healer.commandedFormation);
 });
 
 test("raid party engagement is group-wide once any active non-retreating member can engage", () => {
