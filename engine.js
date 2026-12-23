@@ -3045,6 +3045,20 @@
         b.log.unshift("The human party explored together · 1 tile.");
       }
       if(!party.discoveries)party.discoveries=[];for(const e of enemyOrder)recordPartyRoomDiscovery(e);
+      if(objective==="rescue_captive"&&!party.rescueCompleted){
+        const captive=(s.prisoners||[]).find(prisoner=>prisoner.id===party.rescueTargetId);
+        const rescuePosition=captive?.position||party.rescueTargetPosition;
+        const rescuer=enemyOrder.find(member=>member.status==="active"&&rescuePosition&&distance(member.position,rescuePosition)<=1);
+        if(rescuer){
+          party.rescueCompleted=true;
+          if(captive)s.prisoners=s.prisoners.filter(prisoner=>prisoner.id!==captive.id);
+          if(captive?.capturedFromId)recordCharacterSavedFromCapture(s,rescuer.id,captive.capturedFromId);
+          recordSuccessfulRaid(s,activeParty.map(member=>member.id));
+          party.retreatReason="The party released "+(captive?.name||"the captive")+" and is retreating to extract them. The party will avoid further combat.";
+          for(const member of activeParty)member.retreating=true;
+          b.log.unshift(party.retreatReason);
+        }
+      }
     }else{
       // Capture the party's current positions exactly once when engagement
       // begins. These are the positions members must return to after combat.
