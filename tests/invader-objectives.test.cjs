@@ -181,6 +181,7 @@ test("blinding light stuns the Demon Lord, defenders, and invaders for their tur
   const positions = s.combat.enemies.map(v => ({ id: v.id, x: v.position.x, y: v.position.y }));
   E.nextBattleTurn(s);
   assert.equal(s.combat.enemies.some(v => v.turnBP > 0), false, "stunned invaders should receive no BP for their turn");
+  assert.ok(s.combat.enemies.every(v => v.turnAP === undefined && v.turnBPMax > 0), "invaders should have a BP pool, not a separate AP pool");
   assert.deepEqual(s.combat.enemies.map(v => ({ id: v.id, x: v.position.x, y: v.position.y })), positions,
     "stunned invaders should not move or act");
 });
