@@ -296,3 +296,13 @@ test("Five C-rank Elf vassals leave 100 AP cap from a level-3 base of 300",()=>{
  for(let i=0;i<5;i++){const id="elf-five-"+i;s.units.push({id,name:"Elf "+i,race:"Elf",rank:"C",status:"active",skills:["a","b","c","d","e","f","g","h","i","j"]});E.startVassalRecruitment(s,id);}
  assert.equal(s.vassals.length,5);assert.equal(E.vassalCapacityForLevel(3),5);assert.equal(s.player.apMax,100);
 });
+
+test("legacy saves without an explicit race choice remain locked",()=>{
+ const s=E.createInitialState({id:"race-migration",country:"Test",lat:0,lng:0});s.player.level=3;s.player.race="Human";delete s.player.raceChosen;
+ const loaded=E.load(s);assert.equal(loaded.player.raceChosen,false);assert.throws(()=>E.startVassalRecruitment(loaded,"not-a-target"),/Choose your Demon Lord race/);
+});
+
+test("explicitly chosen race remains unlocked after save/load",()=>{
+ const s=E.createInitialState({id:"race-migration-chosen",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Human");
+ const loaded=E.load(E.save(s));assert.equal(loaded.player.raceChosen,true);assert.equal(loaded.player.race,"Human");
+});
