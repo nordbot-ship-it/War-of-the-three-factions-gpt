@@ -5,6 +5,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 const context = { window: {}, console, Date, Math, JSON, Object, Array, Number, String, Set, Map };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../items.js"), "utf8"), context);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../engine.js"), "utf8"), context);
 const E = context.window.GameEngine;
 
