@@ -381,6 +381,126 @@
         "I care for you, my lord, but your decisions make it difficult to follow you.",
         "Our bond remains, but my trust in your judgment is badly shaken."
       ]
+    },
+    {
+      "event": "ally_injured_high_trust_low_bond",
+      "minTrust": 70,
+      "maxBond": 39,
+      "text": [
+        "I trust you to hold your ground, but don't mistake that for closeness. Get treated."
+      ]
+    },
+    {
+      "event": "ally_injured_low_trust_high_bond",
+      "maxTrust": 39,
+      "minBond": 60,
+      "text": [
+        "I care what happens to you, but your judgment has put us all at risk. Stay behind me."
+      ]
+    },
+    {
+      "event": "ally_downed_high_trust_low_bond",
+      "minTrust": 70,
+      "maxBond": 39,
+      "text": [
+        "Get up. I respect your strength, but we are not close enough for me to throw the whole party away."
+      ]
+    },
+    {
+      "event": "ally_downed_low_trust_high_bond",
+      "maxTrust": 39,
+      "minBond": 60,
+      "text": [
+        "No! I won't lose you, even if I cannot trust your choices. Someone help!"
+      ]
+    },
+    {
+      "event": "ally_dead_high_trust_low_bond",
+      "minTrust": 70,
+      "maxBond": 39,
+      "text": [
+        "They were dependable. That loss weakens us."
+      ]
+    },
+    {
+      "event": "ally_dead_low_trust_high_bond",
+      "maxTrust": 39,
+      "minBond": 60,
+      "text": [
+        "I cared about them, whatever had come between us. This should never have happened."
+      ]
+    },
+    {
+      "event": "ally_captured_high_trust_low_bond",
+      "minTrust": 70,
+      "maxBond": 39,
+      "text": [
+        "They took a capable ally. We need a plan, not a reckless charge."
+      ]
+    },
+    {
+      "event": "ally_captured_low_trust_high_bond",
+      "maxTrust": 39,
+      "minBond": 60,
+      "text": [
+        "They took someone I care about. I won't leave them there."
+      ]
+    },
+    {
+      "event": "trap_triggered",
+      "text": [
+        "Trap! Check the floor before anyone else moves.",
+        "That mechanism was hidden. Watch for a second trigger.",
+        "We know the dungeon is trapped now. Move carefully."
+      ]
+    },
+    {
+      "event": "healing",
+      "text": [
+        "Good. Keep them on their feet; we still need everyone.",
+        "That treatment bought us another chance. Don't waste it.",
+        "Thank you. A living ally is worth more than a clean victory."
+      ]
+    },
+    {
+      "event": "ally_saved",
+      "text": [
+        "They're alive. That's what matters. Get them somewhere safe.",
+        "We got them back. No one gets left behind if I can help it.",
+        "You risked yourself for them. The party will remember that."
+      ]
+    },
+    {
+      "event": "party_leader_lost",
+      "text": [
+        "Our leader is down. Someone take command before panic spreads.",
+        "The party has lost its leader. Keep formation and follow the next voice.",
+        "Don't scatter! We need a new lead, now."
+      ]
+    },
+    {
+      "event": "party_retreat",
+      "text": [
+        "Fall back together. A retreat only works if we all make it out.",
+        "We've been ordered to withdraw. Cover the wounded and keep moving.",
+        "This is not the end. Survive now, regroup later."
+      ]
+    },
+    {
+      "event": "low_stamina",
+      "text": [
+        "You're running out of strength. Stop wasting movement.",
+        "Save your stamina. You won't win a fight if your legs give out.",
+        "Breathe. Recover before you try another physical attack."
+      ]
+    },
+    {
+      "event": "low_mana",
+      "text": [
+        "Your mana is nearly gone. Don't rely on spells you cannot cast.",
+        "Conserve your magic. We may need it for the way out.",
+        "No more careless casting. Your reserves are almost empty."
+      ]
     }
   ]
 }
