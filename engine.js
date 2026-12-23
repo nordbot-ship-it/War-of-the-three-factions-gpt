@@ -2766,13 +2766,24 @@
     if(party.retreatReason)for(const e of activeParty)e.retreating=true;
     const retreating=!!party.retreatReason||activeParty.some(e=>e.retreating);
     const demonSpotted=enemyOrder.some(e=>stealthAware(e,player)||((e.sightTiles||[]).some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(e,player)));
-    if(!party.retreatReason&&((objective==="grinding"||objective==="looting")&&demonSpotted)){
-      party.retreatReason="The party spotted the Demon Lord and fled according to its "+INVADER_OBJECTIVES[objective].name+" objective.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
+    const leaderForRetreat=enemyOrder.find(e=>e.id===party.leaderId&&e.status==="active")||enemyOrder.find(e=>e.status==="active");
+    const partyRetreatCheck=(extraPressure=0)=>!!leaderForRetreat&&Math.random()*100<clamp(fleeChance(leaderForRetreat,true)+extraPressure,0,99);
+    const commitPartyRetreat=reason=>{party.retreatReason=reason;for(const e of activeParty)e.retreating=true;b.log.unshift(reason);};
+    if(!party.retreatReason&&(objective==="grinding"||objective==="looting")&&demonSpotted&&partyRetreatCheck(objective==="looting"?55:40)){
+      commitPartyRetreat("The party spotted the Demon Lord and withdrew according to its "+INVADER_OBJECTIVES[objective].name+" objective and leader's risk assessment.");
     }
-    if(!party.retreatReason&&objective==="exploration"&&demonSpotted&&(partyHpPct<60||Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.25)){party.retreatReason="The exploration party encountered the Demon Lord while in poor condition and retreated.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
-    if(!party.retreatReason&&objective==="exploration"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The exploration party encountered an overwhelming group or a powerful monster.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
-    if(!party.retreatReason&&objective==="looting"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The looting party retreated from a dangerous group of monsters.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
-    if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20){party.retreatReason="The Vengeance party suffered critical losses and can no longer continue.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    if(!party.retreatReason&&objective==="exploration"&&demonSpotted&&(partyHpPct<60||Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.25)&&partyRetreatCheck(35)){
+      commitPartyRetreat("The exploration party encountered the Demon Lord while in poor condition and retreated.");
+    }
+    if(!party.retreatReason&&objective==="exploration"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)&&partyRetreatCheck(45)){
+      commitPartyRetreat("The exploration party encountered an overwhelming group or a powerful monster.");
+    }
+    if(!party.retreatReason&&objective==="looting"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)&&partyRetreatCheck(55)){
+      commitPartyRetreat("The looting party retreated from a dangerous group of monsters.");
+    }
+    if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20&&partyRetreatCheck(65)){
+      commitPartyRetreat("The Vengeance party suffered critical losses and could no longer continue.");
+    }
     if(!party.retreatReason&&objective==="questing"){
       const questReserve=Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"));
       const noRecovery=activeParty.filter(e=>e.status==="active").every(e=>!(Number(e.healthPotions||0)+Number(e.healingPotions||0)+Number(e.hpPotions||0)+Number(e.manaPotions||0)+Number(e.staminaPotions||0)>0));
@@ -3168,7 +3179,24 @@
           break;
         }
         if(!enemy.cannotAttackUntilStanceEnds&&visibleAllies.length){
-          visibleAllies.sort((a,c)=>(enemy.tauntTargetId===a.id?-1:enemy.tauntTargetId===c.id?1:0)||distance(enemy.position,a.position)-distance(enemy.position,c.position));
+          const targetPreferences=unitPlaystyle(enemy).target_preferences;
+          const targetScore=target=>{
+            const targetRole=String(target.role||target.className||"").toLowerCase();
+            const prefs=targetPreferences;
+            let score=distance(enemy.position,target.position)*12;
+            score-=(prefs.lowest_health||50)*(1-(Number(target.hp)||0)/Math.max(1,Number(target.maxHp)||1))*.22;
+            score-=(prefs.highest_threat||50)*(Math.max(0,Number(target.damage)||0)/10)*.16;
+            score-=(prefs.enemy_healer||50)*(targetRole.includes("healer")?1.1:0);
+            score-=(prefs.enemy_mage||50)*(targetRole.includes("mage")?1:0);
+            score-=(prefs.enemy_ranged||50)*(targetRole.includes("ranged")||targetRole.includes("archer")?1:0);
+            score-=(prefs.enemy_support||50)*(["support","buffer","debuffer","control"].some(role=>targetRole.includes(role))?1:0);
+            score-=(prefs.enemy_leader||50)*(target.isLeader||target.partyLeader?1:0);
+            const nearby=allAllies().filter(ally=>ally.id!==target.id&&distance(ally.position,target.position)<=2).length;
+            score+=(prefs.isolated_enemy||50)*nearby*.08;
+            if(Number.isFinite(target.lastDamageDealtTurn)&&b.turn-target.lastDamageDealtTurn<=1)score-=(prefs.attacking_ally||50)*.25;
+            return score;
+          };
+          visibleAllies.sort((a,c)=>(enemy.tauntTargetId===a.id?-1:enemy.tauntTargetId===c.id?1:0)||targetScore(a)-targetScore(c));
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
           if(formation==="backline"){
             // Backliners split only after a nearby frontline has established
@@ -3195,7 +3223,12 @@
             const flankA={x:targetAlly.position.x-face.y,y:targetAlly.position.y+face.x};
             const flankB={x:targetAlly.position.x+face.y,y:targetAlly.position.y-face.x};
             const behind={x:targetAlly.position.x-face.x,y:targetAlly.position.y-face.y};
-            const choices=formation==="backstab"?[behind,flankA,flankB]:[flankA,flankB];
+            const ambushPreference=Number(enemy.raidTactics?.ambushPreference??unitPlaystyle(enemy).ambush_preference);
+            const stealthPreference=Number(enemy.raidTactics?.stealthPreference??unitPlaystyle(enemy).stealth_preference);
+            const preferBackstab=formation==="backstab"||ambushPreference>=65;
+            const choices=preferBackstab?[behind,flankA,flankB]:[flankA,flankB];
+            enemy.ambushApproach=ambushPreference>=65;
+            enemy.preferStealthApproach=stealthPreference>=65;
             goal=choices.find(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height&&!rooms.some(r=>r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"))&&!livingEnemies().some(v=>v.id!==enemy.id&&v.position.x===p.x&&v.position.y===p.y))||{...targetAlly.position};
           }else if(formation==="frontline"||formation==="head_on"){
             const adjacentSlots=[{x:targetAlly.position.x,y:targetAlly.position.y-1},{x:targetAlly.position.x+1,y:targetAlly.position.y},{x:targetAlly.position.x,y:targetAlly.position.y+1},{x:targetAlly.position.x-1,y:targetAlly.position.y}];
