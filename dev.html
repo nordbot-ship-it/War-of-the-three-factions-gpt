@@ -118,7 +118,7 @@
 <section id="gameScreen" class="hidden"><div id="pageContent"></div></section>
 </main>
 <nav class="tabs hidden" id="tabs"><button type="button" data-tab="dungeon" class="active">Dungeon</button><button type="button" data-tab="units">Units</button><button type="button" data-tab="conditions">Conditions</button><button type="button" data-tab="alchemy">Alchemy</button><button type="button" data-tab="stats">Stats</button><button type="button" data-tab="vassals">Vassals</button><button type="button" data-tab="combat">Combat</button><button type="button" data-tab="events">Events</button><button type="button" data-tab="test">TEST</button></nav>
-<script src="items.js?v=1"></script>
+<script src="items.js?v=2"></script>
 <script src="condition-panel.js?v=2"></script>
 <script src="engine.js?v=female-condition-panel-1"></script>
 <script>
@@ -212,7 +212,7 @@ function alchemy(){
  if(!itemRanks.includes(itemRank))itemRank=itemRanks[itemRanks.length-1]||'F';
  const itemCategories=window.GameItemCatalog.itemCategories||['Potion','Resource','Building','Food'];
  if(!itemCategories.includes(itemType))itemType=itemCategories[0];
- const categoryItems=(()=>{const listed=E.listCatalogItems({rank:itemRank,category:itemType}).filter(i=>i.category===itemType);if(itemRank==='E'&&itemType==='Resource'){const zenny=E.getCatalogItem('gold_bundle');if(zenny&&zenny.rank==='E'&&zenny.category==='Resource'&&!listed.some(i=>i.id==='gold_bundle'))listed.unshift(zenny);}return listed;})();
+ const categoryItems=E.listCatalogItems({rank:itemRank,category:itemType}).filter(i=>i.category===itemType);
  if(!categoryItems.some(i=>i.name===itemPiece))itemPiece=categoryItems[0]?.name||'';
  const selectedItem=categoryItems.find(i=>i.name===itemPiece)||null;
  const itemCount=Math.max(1,Math.min(99,Number(itemAmount)||1));
