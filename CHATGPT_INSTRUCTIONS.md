@@ -1,30 +1,21 @@
-# Push the character condition panel to main
+# Push the male and female Body panel to main
 
 Repo: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt (branch `main`)
 
-## Commit these three files to the repository root
-1. `dev.html` (replaces the current file)
-2. `condition-panel.js` (new)
-3. `condition-panel.css` (new)
-
-Do not commit `reference/` or this file. Do not change `engine.js`, `items.js`, `index.html` or any image.
+Commit these three files to the repository root, copied exactly (do not rewrite or reformat them):
+`dev.html`, `condition-panel.js`, `condition-panel.css`.
+Do not commit `reference/` or this file, and do not change anything else.
 
 ## Check before pushing
-`dev.html` was edited from the version with git blob SHA `e5da7d5844dce61cd2f0f51739547f324c4692e6`.
-If `dev.html` on main has a different SHA, do not overwrite it. Re-apply these changes to the current file instead:
-- Add `<link rel="stylesheet" href="condition-panel.css?v=1">` before `</head>`.
-- Add `<script src="condition-panel.js?v=1"></script>` after the `items.js` script tag.
-- Replace everything from `const TEST_ZONES=[` up to `function wire(){` with `function test(){return '<div id="conditionPanel"></div>';}`
-- In `wire()`, replace the whole `if(tab==='test'){...}` block with `if(tab==='test')window.ConditionPanel.mount($('conditionPanel'),state);`
-- Change the `test:` entry in `pages` to `['TEST','Character condition. Select a body part to inspect it.']`
-- Remove the old `.test-*` CSS rules.
+`dev.html` on main should have one of these git blob SHAs:
+- `e5da7d5844dce61cd2f0f51739547f324c4692e6` (before any condition panel)
+- `0e61b5c963f1c318e67ecc6436dfe53b41f2f57c` (first condition panel already pushed)
 
-Copy the files exactly. Do not rewrite or reformat them; the figure's shape data is inside `condition-panel.js`.
+If it has neither, someone has changed it since. Do not overwrite it. Stop and tell the user.
 
 ## Verify after pushing
-1. Open `dev.html`, then the TEST tab. A white female figure appears with the character's name above it.
-2. Click each of the 11 parts; the right-hand details change.
-3. Open Test controls, choose Equip test armor, then Hit selected part. Health, color and durability change.
-4. Reset to live data restores the real values.
+1. TEST tab: the panel loads for the chosen character.
+2. Combat: start a battle, then Party, Inspect, the "⋯" button on a hostile, then Body.
+3. The button reads "Body" for everyone. Men get the male figure and women the female one, and all 11 parts can be clicked.
 
-`tests/combat-ai.test.cjs` and `tests/invader-objectives.test.cjs` already failed or timed out before this change. They only load `engine.js` and `items.js`, which are unchanged.
+`tests/combat-ai.test.cjs` and `tests/invader-objectives.test.cjs` already failed or timed out before this work. They only load `engine.js` and `items.js`, which are unchanged.

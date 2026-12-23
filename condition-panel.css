@@ -3,7 +3,7 @@
 .cp h2{margin:0;color:#d3bdf2;font-size:30px;overflow-wrap:anywhere}.cp h3{margin:2px 0 8px;font-size:24px}.cp h4{margin:0 0 8px;color:#c3a5e8;font-size:18px}.cp p{margin:6px 0}
 .cp header button{background:none;border:1px solid #8a5fb0;color:#c99cf0;font-size:22px;width:40px;height:40px;padding:0}
 .cp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr);gap:20px;align-items:start}
-.cp-body{display:flex;justify-content:center}.cp-figure{width:100%;max-width:300px;height:auto}
+.cp-body{display:flex;justify-content:center}.cp-figure{width:100%;max-width:390px;height:auto}
 .cp-outline{fill:#08080a;stroke:#6d6878;stroke-width:2}
 .cp-part{cursor:pointer;stroke:transparent;stroke-width:6;stroke-linejoin:round;outline:none}
 .cp-part:hover{filter:brightness(.85)}.cp-part.on{stroke:#a866ff}.cp-part:focus-visible{stroke:#4fd6ff}
@@ -14,4 +14,4 @@
 .cp-muted{color:#a7a3b3}.cp-bad{color:#e85050}
 .cp-pick{display:flex;gap:8px;align-items:center;margin-bottom:10px}.cp-pick select{flex:1;max-width:320px}
 .cp-tools{margin-top:10px}.cp-tools summary{cursor:pointer}.cp-tools button{margin:0 6px 6px 0}
-@container (max-width:620px){.cp-grid{grid-template-columns:minmax(0,1fr)}.cp-figure{max-width:220px}}
+@container (max-width:620px){.cp-grid{grid-template-columns:minmax(0,1fr)}.cp-figure{max-width:300px}}
