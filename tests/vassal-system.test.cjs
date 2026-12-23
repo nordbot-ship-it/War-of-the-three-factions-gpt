@@ -290,3 +290,9 @@ test("Elf AP cap penalty is restored when the vassal dies",()=>{
  const actual=s.vassals.find(v=>v.id===r.vassal.id),unit=s.units.find(u=>u.vassalId===r.vassal.id);unit.status="dead";unit.hp=0;E.syncVassalUnit(s,actual);
  assert.equal(actual.status,"dead");assert.equal(s.player.apMax,300);
 });
+
+test("Five C-rank Elf vassals leave 100 AP cap from a level-3 base of 300",()=>{
+ const s=E.createInitialState({id:"elf-five-vassals",country:"Test",lat:0,lng:0});s.player.level=3;E.changeDemonLordRace(s,"Elf");s.player.apBaseMax=300;s.player.apMax=300;s.player.ap=300;
+ for(let i=0;i<5;i++){const id="elf-five-"+i;s.units.push({id,name:"Elf "+i,race:"Elf",rank:"C",status:"active",skills:["a","b","c","d","e","f","g","h","i","j"]});E.startVassalRecruitment(s,id);}
+ assert.equal(s.vassals.length,5);assert.equal(E.vassalCapacityForLevel(3),5);assert.equal(s.player.apMax,100);
+});
