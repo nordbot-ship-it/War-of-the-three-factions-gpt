@@ -32,7 +32,7 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1440,MAP_H=900,GRID_X=360,GRID_Y=225,TILE_W=MAP_W/GRID_X,TILE_H=MAP_H/GRID_Y,TILE_TARGET=20000,LAND_THRESHOLD=.75;
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
-let state=null,pendingStart=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={};
+let state=null,pendingStart=null,tiles=[],tileById=new Map(),tileByCell=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={};
 const regions=[
 {name:'The Heartlands',kind:'central',points:[[.28,.20],[.37,.13],[.50,.15],[.59,.12],[.73,.20],[.82,.30],[.80,.42],[.86,.53],[.79,.67],[.72,.77],[.59,.78],[.48,.75],[.40,.82],[.31,.73],[.27,.61],[.22,.51],[.25,.39],[.22,.29]]},
 {name:'The Astral Marches',kind:'astral',points:[[.03,.28],[.08,.18],[.17,.17],[.25,.23],[.29,.34],[.27,.45],[.30,.56],[.23,.67],[.12,.65],[.05,.56],[.02,.42]]},
@@ -61,7 +61,7 @@ function generateTerritories(){
  candidates.sort((a,b)=>a.sort-b.sort||a.y-b.y||a.x-b.x);
  const chosen=candidates.slice(0,TILE_TARGET).sort((a,b)=>a.y-b.y||a.x-b.x);
  tiles=chosen.map((t,i)=>({...t,id:'FR-'+String(i+1).padStart(5,'0'),owner:'neutral'}));
- tileById=new Map(tiles.map(t=>[t.id,t]));
+ tileById=new Map(tiles.map(t=>[t.id,t]));tileByCell=new Map(tiles.map(t=>[t.y*GRID_X+t.x,t]));
  return tiles;
 }
 function ensureWorld(){if(!state.world||state.world.schemaVersion!==1)state.world={schemaVersion:1,mapId:'shattered-realms-v1',territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};return state.world}
@@ -70,7 +70,7 @@ function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','orde
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
 window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions};
 function beginSetup(){state={version:6,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;mapViews.setup={scale:1,ox:0,oy:0};$('startHere').disabled=true;$('startSelection').textContent='Select a valid land territory on the map.';show('setup');drawMap('setup');$('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated; all meet the 75% land requirement.'}
-function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:6,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:{schemaVersion:1,mapId:'shattered-realms-v1',territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{[pendingStart.id]:'you'}}};$('mapMount').appendChild($('worldMap'));$('mapMount').appendChild($('mapStatus'));$('gameMapWrap').appendChild($('worldMap'));$('gameMapWrap').appendChild($('mapStatus'));mapViews.game={scale:1,ox:0,oy:0};renderGame();show('game');drawMap('game')}
+function startGame(){if(!pendingStart)return;const seed=state.seed;state={version:6,faction:'Chaos',level:1,ap:100,apMax:100,day:1,turn:1,territory:pendingStart.region+' · '+pendingStart.id,seed,startTerritoryId:pendingStart.id,created:new Date().toISOString(),started:true,world:{schemaVersion:1,mapId:'shattered-realms-v1',territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{[pendingStart.id]:'you'}}};$('gameMapWrap').appendChild($('worldMap'));mapViews.game={scale:1,ox:0,oy:0};renderGame();show('game');drawMap('game')}
 function renderGame(){if(!state)return;$('level').textContent=state.level;$('ap').textContent=state.ap+' / '+(state.apMax||100);$('day').textContent=state.day;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Day '+state.day+' · Turn '+state.turn;$('gameMapStatus').textContent=TILE_TARGET.toLocaleString()+' fantasy territories · 75% minimum land coverage.'}
 function drawPolygon(ctx,points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>{const x=p[0]*MAP_W,y=p[1]*MAP_H;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
 function pathLine(ctx,pts,color,width){ctx.beginPath();pts.forEach((p,i)=>{const x=p[0]*MAP_W,y=p[1]*MAP_H;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
@@ -133,7 +133,7 @@ function attachMapControls(which){
  canvas.onpointercancel=()=>{drag=null;canvas.classList.remove('dragging')};
  canvas.onwheel=e=>{e.preventDefault();const rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],worldX=(cx-v.ox)/v.scale,worldY=(cy-v.oy)/v.scale,next=Math.max(1,Math.min(8,v.scale*(e.deltaY<0?1.18:.85)));v.scale=next;v.ox=cx-worldX*next;v.oy=cy-worldY*next;drawMap(which)};
 }
-function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const gx=Math.floor(x/TILE_W),gy=Math.floor(y/TILE_H),tile=tiles.find(t=>t.x===gx&&t.y===gy);if(!tile){if(which==='setup'){$('startHere').disabled=true;$('startSelection').textContent='That location is ocean or does not meet the 75% land threshold.'}return}
+function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const gx=Math.floor(x/TILE_W),gy=Math.floor(y/TILE_H),tile=tileByCell.get(gy*GRID_X+gx);if(!tile){if(which==='setup'){$('startHere').disabled=true;$('startSelection').textContent='That location is ocean or does not meet the 75% land threshold.'}return}
  if(which==='setup'){pendingStart=tile;$('startHere').disabled=false;$('startSelection').textContent=tile.id+' · '+tile.region+' · '+(tile.landFraction*100).toFixed(0)+'% land · '+TILE_W.toFixed(1)+' × '+TILE_H.toFixed(1)+' map units.'}
  else{$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+(tile.landFraction*100).toFixed(0)+'% land · '+ownerFor(tile).toUpperCase();if(state?.world&&tile.id!==state.startTerritoryId){$('territoryInfo').textContent+=' · Registered fantasy territory.'}}
  drawMap(which);
