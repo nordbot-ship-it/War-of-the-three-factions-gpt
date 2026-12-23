@@ -1300,7 +1300,7 @@
     if(race==="slime"){
       if(!["captured","prisoner","surrendered","friendly"].includes(String(target.status||"").toLowerCase())&&!s.units.some(u=>u.id===target.id))throw new Error("Slime Absorption requires a surrendered, captured, or friendly target.");
       const result=complete("absorption",{absorbedRace:target.race,cloneCreated:true});
-      const v=s.vassals.find(x=>x.id===result.vassal.id);v.slimeClone={race:v.race,level:v.level,rank:v.rank,createdTurn:s.meta.turn,sourceVassalId:v.id};
+      const v=s.vassals.find(x=>x.id===result.vassal.id);const sourceUnit=s.units.find(u=>u.vassalId===v.id);if(sourceUnit){const cloneUnit=clone(sourceUnit);cloneUnit.id=uid("slime-clone");cloneUnit.unitKey="slime-clone:"+v.id;cloneUnit.name=v.name+" Clone";delete cloneUnit.vassalId;delete cloneUnit.vassal;cloneUnit.cloneOfVassalId=v.id;cloneUnit.status="active";s.units.push(cloneUnit);assignVassalSubject(s,v.id,cloneUnit.id);v.slimeClone={unitId:cloneUnit.id,race:v.race,level:v.level,rank:v.rank,createdTurn:s.meta.turn,sourceVassalId:v.id};}else v.slimeClone={race:v.race,level:v.level,rank:v.rank,createdTurn:s.meta.turn,sourceVassalId:v.id};result.vassal=clone(v);
       return result;
     }
     if(race==="beast"){
@@ -1319,7 +1319,7 @@
     }
     if(race==="vampiric"||race==="vampire"){
       spendMaxAp();
-      const originalRace=target.race;return complete("bloodoath",{race:"Vampire",originalRace,bloodedVampire:true,bloodedByDemonLord:true});
+      const originalRace=target.race;const result=complete("bloodoath",{race:"Vampire",originalRace,bloodedVampire:true,bloodedByDemonLord:true,bloodChaliceCreatedTurn:s.meta.turn,bloodChaliceConsumed:true});return result;
     }
     if(race==="dragon"){
       if(String(target.race).toLowerCase()!=="dragon")throw new Error("Dragon Domination requires a Dragon target.");
