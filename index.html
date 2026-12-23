@@ -174,11 +174,12 @@ function assignTerrainFromAtlas(){
   let terrain='plains';
   if(P>=.08)terrain='arcane_rift';
   else if(L>=.06)terrain='volcano';
+  else if(W>=.6)terrain='ocean';
   else if(W>=.22)terrain='lakeland';
   else if(W>=.055)terrain='riverland';
   else if(S>=.48&&R>=.18)terrain='mesa';
   else if(S>=.43)terrain='desert';
-  else if(R>=.32||snow/denom>=.34)terrain='mountains';
+  else if(R>=.32||(snow/denom>=.34&&R>=.2))terrain='mountains';
   else if(G>=.38)terrain='forest';
   else if(tile.cy/MAP_H<.22&&G<.3)terrain='tundra';
   else if(R>=.18)terrain='hills';
@@ -207,7 +208,7 @@ function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.wor
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
-window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,setTileTerrain,getTileTerrain};
+window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,setTileTerrain,getTileTerrain,getTerrainCounts:()=>({...window.FantasyWorldTerrainCounts})};
 function beginSetup(){if(!mapReady){$('mapStatus').textContent='The atlas is still loading. Please wait a moment.';return}state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;mapViews.setup={scale:1,ox:0,oy:0};$('startHere').disabled=true;$('startSelection').textContent='Select a valid land territory on the map.';show('setup');drawMap('setup');$('mapStatus').textContent=tiles.length.toLocaleString()+' territories generated; all meet the 75% land requirement.'}
 function buildTestOwnership(startId,seed){
  const sizes=[300,350,400,450,500,550,600,450,400,350,300,350];
