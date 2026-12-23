@@ -135,21 +135,42 @@
     const pref=preferenceScore(skill,preferences);
     let utility=20+(pref-50)*.42;
     if(action==="support"){
-      if((Number(skill.baseHealing)||0)>0){if(!situation.allyNeedsHealing)return -Infinity;utility+=Math.max(0,1-allyHpRatio)*55;}
-      if((Number(skill.baseShield)||0)>0){if(!situation.allyThreatened)return -Infinity;utility+=28;}
-      if(!(skill.baseHealing>0||skill.baseShield>0)&&!situation.hasUsefulBuffTarget)return -Infinity;
-      if(skill.statusEffects?.some(effect=>effect.key==="cleansed")&&!situation.allyHasNegativeStatus)return -Infinity;
+      if((Number(skill.baseHealing)||0)>0){
+        if(!situation.allyNeedsHealing)return -Infinity;
+        utility+=Math.max(0,1-allyHpRatio)*62;
+        if(situation.allyRecentlyDamaged)utility+=8;
+      }
+      if((Number(skill.baseShield)||0)>0){
+        if(!situation.allyThreatened||situation.allyAlreadyShielded)return -Infinity;
+        utility+=situation.allyRecentlyDamaged?38:26;
+      }
+      const cleanse=skill.statusEffects?.some(effect=>effect.key==="cleansed");
+      if(cleanse&&!situation.allyHasNegativeStatus)return -Infinity;
+      if(!(skill.baseHealing>0||skill.baseShield>0)&&!cleanse){
+        if(!situation.hasUsefulBuffTarget||!situation.allyNeedsBuff)return -Infinity;
+        utility+=24;
+      }
+      if(cleanse)utility+=situation.allyHasDangerousNegativeStatus?32:18;
     }else{
       if(!situation.targetPresent)return -Infinity;
       const power=action==="spell"?Number(skill.baseDamage||0)*Math.max(0,Number(situation.staffRating??100))/100:(Number(situation.weaponDamage)||Number(situation.baseDamage)||1)*(Number(skill.damageMultiplier)||1);
       utility+=Math.min(55,power/Math.max(1,Number(situation.targetMaxHp)||100)*100);
       if(skill.tags?.includes("control")&&situation.targetDangerous&&!situation.targetControlled)utility+=22;
       if(skill.affinity&&situation.targetAffinity&&skill.affinity!==situation.targetAffinity)utility+=3;
-      if(skill.statusEffects?.some(effect=>situation.targetStatuses?.includes(effect.key)))utility-=18;
-      if(skill.statusEffects?.some(effect=>["stunned","rooted","silenced","frozen"].includes(effect.key))&&situation.targetDangerous)utility+=12;
+      const repeatedEffects=(skill.statusEffects||[]).filter(effect=>situation.targetStatuses?.includes(effect.key)).length;
+      utility-=repeatedEffects*18;
+      const freshEffects=(skill.statusEffects||[]).filter(effect=>!situation.targetStatuses?.includes(effect.key)).length;
+      utility+=Math.min(18,freshEffects*6);
+      if(skill.tags?.includes("control")&&situation.targetDangerous&&!situation.targetControlled)utility+=10;
+      if(situation.targetHealthRatio!==undefined&&situation.targetHealthRatio<=.3)utility+=12;
+      if(situation.targetPriority!==undefined)utility+=Math.max(-10,Math.min(20,Number(situation.targetPriority)||0));
     }
-    const totalCost=(Number(skill.manaCost)||0)+(Number(skill.staminaCost)||0)+(Number(skill.bpCost)||0)*3;
+    const bpCost=Math.max(0,Number(skill.bpCost)||0);
+    const totalCost=(Number(skill.manaCost)||0)+(Number(skill.staminaCost)||0)+bpCost*3;
     utility-=totalCost*.12*(situation.resourceConservation?1.8:1);
+    const bpReserve=Math.max(0,Number(situation.bpReserve)||0);
+    if(bpReserve&&bp-bpCost<bpReserve)utility-=18;
+    if(situation.resourceReservePressure)utility-=12;
     if(skill.kind==="ultimate"&&situation.saveUltimate)utility-=35;
     if(situation.objectivePriority!==undefined)utility+=(pref-50)*Math.max(0,Number(situation.objectivePriority)-50)*.002;
     return utility;
