@@ -405,15 +405,16 @@ function ambientDialogueLine(b){
   if(old.hp!==undefined&&Number(target.hp)<Number(old.hp)&&old.status===status&&status==='active'){
    const speaker=chooseCommenter(target);if(speaker){const rel=relationship(speaker.unit,target);speak(speaker,'ally_injured_'+(rel.trust>=70&&rel.bond>=60?'high':'low'),target,rel);}
   }
-  if(old.status&&old.status!==status{
+  if(old.status&&old.status!==status){
    const speaker=chooseCommenter(target);
    if(speaker){
     const rel=relationship(speaker.unit,target);
     const trust=rel.trust,bond=rel.bond;
-    if(['downed','injured'].includes(status))speak(speaker,'ally_downed_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
-    else if(['dead','defeated'].includes(status))speak(speaker,'ally_dead_'+suffix,target,rel);
-    else if(status==='captured')speak(speaker,'ally_captured_'+suffix,target,rel);
-    else if(status==='active'&&old.status==='active'&&Number(target.hp)<Number(old.hp))speak(speaker,'ally_injured_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
+     const suffix=trust>=70&&bond>=60?'high':trust<40&&bond<40?'low':trust>=70&&bond<40?'high_trust_low_bond':trust<40&&bond>=60?'low_trust_high_bond':'low';
+     if(status==='downed')speak(speaker,'ally_downed_'+suffix,target,rel);
+     else if(['dead','defeated'].includes(status))speak(speaker,'ally_dead_'+suffix,target,rel);
+     else if(status==='captured')speak(speaker,'ally_captured_'+suffix,target,rel);
+     else if(status==='active'&&old.status==='active'&&Number(target.hp)<Number(old.hp))speak(speaker,'ally_injured_'+(trust>=70&&bond>=60?'high':'low'),target,rel);
     else if(status==='escaped')speak(speaker,'abandonment',target,rel);
    }
   }
