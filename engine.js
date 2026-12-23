@@ -1030,7 +1030,7 @@
     for(const [mat,n] of Object.entries(r.materials))if((s.inventory.materials[mat]||0)<n*count)throw new Error(`Not enough ${mat}.`);
     spendAP(s,r.ap*count);
     for(const [mat,n] of Object.entries(r.materials))s.inventory.materials[mat]-=n*count;
-    if(r.kind==="currency")s.inventory.gold+=r.amount*count;
+    if(r.kind==="currency"){s.inventory.zenny=Math.max(0,Number(s.inventory.zenny??s.inventory.gold)||0)+r.amount*count;s.inventory.gold=s.inventory.zenny;}
     else {const existing=s.inventory.items.find(i=>i.key===key);if(existing)existing.count+=count;else s.inventory.items.push({id:uid("item"),key,name:r.name,kind:r.kind,rank:r.rank||null,count});}
     addEvent(s,"crafting",`Crafted ${count} × ${r.name}.`);return clone(s.inventory);
   }
