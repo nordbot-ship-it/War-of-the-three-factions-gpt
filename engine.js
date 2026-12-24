@@ -1840,7 +1840,7 @@
     if(race==="elf"){
       const activePenalty=(s.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead").reduce((sum,v)=>sum+Math.max(0,Number(v.apCapacityPenalty)||0),0);
       const baseAp=Number(s.player.baseApMax)||((Number(s.player.apMax)||100)+activePenalty),apPenalty=Math.max(1,Math.ceil(baseAp*(VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F)));
-      const skillCount=new Set([...(unit.skills||[]),...(unit.activeSkills||[]),...(unit.unlockedActiveSkillIds||[]),...(unit.unlockedPassiveSkillIds||[]),...(unit.unlockedUltimateSkillIds||[])].map(skill=>String(skill?.id||skill?.key||skill))).size;
+      const skillCount=new Set([...(unit.skills||[]),...(unit.activeSkills||[]),...(unit.unlockedActiveSkillIds||[]),...(unit.unlockedPassiveSkillIds||[]),...(unit.unlockedUltimateSkillIds||[])].map(vassalSkillKey).filter(Boolean)).size;
       return {allowed:true,method:"elven_covenant",apPenalty,skillsLost:Math.min(3,Math.ceil(skillCount/3)),reason:"The covenant permanently reduces maximum AP until this vassal dies or is released."};
     }
     if(race==="dwarf")return {allowed:false,method:"dwarven_drinking_bout",reason:"Complete the existing nine-round Drinking Bout."};
