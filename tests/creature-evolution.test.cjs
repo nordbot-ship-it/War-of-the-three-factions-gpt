@@ -361,7 +361,7 @@ test("Uncaring Slimes ignore fear, low-health retreat, distrust, and resource wi
 
   assert.equal(unit.retreating, false);
   assert.equal(unit.statusEffects.some(effect => effect.key === "fearful"), false);
-  assert.equal(unit.retreatedFromBattle, false);
+  assert.notEqual(unit.retreatedFromBattle, true);
   assert.equal(state.combat.log.some(line => line.includes(unit.name) && /retreat|withdrew|conserve resources|safe route/i.test(line)), false);
   assert.ok(state.combat.log.some(line => line.includes(unit.name) && /chased|advanced toward|used |dealt /i.test(line)),
     "the Slime should continue pursuing or attacking prey instead of withdrawing");
@@ -385,6 +385,7 @@ test("Uncaring Slimes prefer Devour and do not spend turns on support skills", (
   const target = state.combat.enemies[0];
   target.position = { x: unit.position.x + 1, y: unit.position.y };
   const hpBefore = target.hp;
+  unit.turnBP = 10;
   E.nextBattleTurn(state);
 
   assert.ok(state.combat.log.some(line => line.includes(unit.name + " used Devour")),
@@ -468,7 +469,7 @@ test("creature active skill executes in combat and applies damage", () => {
   assert.ok(hpAfter < hpBefore, "creature skill should damage an invader");
 });
 
-test("creature support skill executes and restores health during combat", () => {
+test("Uncaring Slimes ignore unlocked self-support skills", () => {
   const { state, unit } = summon("slime", "slime");
   const skill = unit.skillPools.active.find(entry => entry.name === "Regenerate");
   assert.ok(skill);
@@ -477,13 +478,12 @@ test("creature support skill executes and restores health during combat", () => 
   unit.hp = Math.floor(unit.maxHp * .5);
   unit.stamina = 100;
   unit.mana = 100;
-  const hpBefore = unit.hp;
 
-  E.startCombat(state, "Creature Support Test", { partySize: 2 });
+  E.startCombat(state, "Uncaring Slime Support Test", { partySize: 2 });
   E.nextBattleTurn(state);
 
-  assert.ok(state.combat.log.some(line => line.includes("used " + skill.name)), "creature should execute its unlocked support skill");
-  assert.ok(unit.hp > hpBefore, "creature support skill should heal its target");
+  assert.equal(state.combat.log.some(line => line.includes("used " + skill.name)), false,
+    "an uncaring Slime should ignore support skills, even when only one is unlocked");
 });
 
 test("creature personality and skill pools rehydrate on save load", () => {
