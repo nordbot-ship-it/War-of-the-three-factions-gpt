@@ -1008,7 +1008,7 @@
   function weaponDamageMultiplier(unit,category="melee"){if(category==="magic"||category==="debuff"||category==="control"){const staff=unit?.equipment?.staff;return staff?weaponEffectiveRating(staff)/100:1;}const weapon=unit?.equipment?.weapon;return weapon?weaponEffectiveRating(weapon)/100:1;}
   function armorSlotForPart(part){for(const [slot,parts] of Object.entries(ARMOR_SLOTS))if(parts.includes(part))return slot;return null;}
   function armorRatingForPart(unit,part,category){const slot=armorSlotForPart(part),armor=slot?unit?.equipment?.[slot]:null;if(!armor||armor.kind!=="armor"||Number(armor.durability)<=0)return {armor:null,slot,rating:0};const raw=(category==="magic"||category==="debuff"||category==="control")?armor.magicRating:armor.physicalRating;return {armor,slot,rating:Math.round(Math.max(0,Number(raw)||0)*gearRankMultiplier(armor.rank))};}
-  function resolveArmorDamage(unit,damage,weaponRating,category="melee",part=null,forcedRoll=null,durabilityDamageBase=null){const parts=Object.keys(BODY_PARTS),hitPart=part&&BODY_PARTS[part]?part:parts[Math.floor(Math.random()*parts.length)]||"torso",found=armorRatingForPart(unit,hitPart,category),armor=found.armor;if(!armor)return {damage:Math.max(0,Math.round(damage)),part:hitPart,armor:null,slot:found.slot,multiplier:1,roll:null,pierced:false,durabilityDamage:0};const attack=Math.max(0,Number(weaponRating)||0),defense=found.rating,ratio=defense>0?attack/defense:Infinity;let multiplier=0,roll=null,pierced=false;if(ratio>1.1){multiplier=1;pierced=true;}else if(ratio>=.9){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=2?.4:roll<=4?.7:.9;}else if(ratio>.8){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=3?.2:.4;}const durabilityScale=ratio>1.1?2.5:ratio>=.9?1.5:ratio>.8?1:.7,durabilityDamage=Math.max(1,Math.round(Math.max(0,Number(durabilityDamageBase??damage)||0)*durabilityScale));armor.durability=Math.max(0,Math.round((Number(armor.durability)||0)-durabilityDamage));return {damage:Math.max(0,Math.round((Number(damage)||0)*multiplier)),part:hitPart,armor:armor.name,slot:found.slot,armorRating:defense,weaponRating:attack,multiplier,roll,pierced,durabilityDamage,durability:armor.durability,maxDurability:armor.maxDurability};}
+  function resolveArmorDamage(unit,damage,weaponRating,category="melee",part=null,forcedRoll=null,durabilityDamageBase=null){const parts=Object.keys(BODY_PARTS),hitPart=part&&BODY_PARTS[part]?part:parts[Math.floor(Math.random()*parts.length)]||"torso",found=armorRatingForPart(unit,hitPart,category),armor=found.armor;if(!armor)return {damage:Math.max(0,Math.round(damage)),part:hitPart,armor:null,slot:found.slot,multiplier:1,roll:null,pierced:false,durabilityDamage:0};const attack=Math.max(0,Number(weaponRating)||0),defense=found.rating,ratio=defense>0?attack/defense:Infinity;let multiplier=0,roll=null,pierced=false;if(ratio>1.1){multiplier=1;pierced=true;}else if(ratio>=.9){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=2?.4:roll<=4?.7:.9;}else if(ratio>.8){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=3?.2:.4;}const durabilityScale=ratio>1.1?2.5:ratio>=.9?1.5:ratio>.8?1:.7,durabilityDamage=Math.max(1,Math.round(durabilityDamageBase!==null&&durabilityDamageBase!==undefined?Math.max(0,Number(durabilityDamageBase)||0):Math.max(0,Number(damage)||0)*durabilityScale));armor.durability=Math.max(0,Math.round((Number(armor.durability)||0)-durabilityDamage));return {damage:Math.max(0,Math.round((Number(damage)||0)*multiplier)),part:hitPart,armor:armor.name,slot:found.slot,armorRating:defense,weaponRating:attack,multiplier,roll,pierced,durabilityDamage,durability:armor.durability,maxDurability:armor.maxDurability};}
   function attackRatingFor(attacker,category,base=1){if(category==="magic"||category==="debuff"||category==="control"){const rating=Number(attacker?.spellWeaponRating??attacker?.attackRating);return Number.isFinite(rating)&&rating>0?Math.round(rating):Math.max(1,Math.round(Number(base)||1)*100);}const weapon=attacker?.equipment?.weapon;if(weapon)return weaponEffectiveRating(weapon);return attacker?.id==="player"?1:Math.max(1,Math.round(Number(base)||1)*100);}
   function defensiveWeaponProfile(unit){
     const weapon=unit?.equipment?.weapon||{},type=String(weapon.weaponType||weapon.type||weapon.name||"").toLowerCase();
@@ -1018,7 +1018,7 @@
       /great sword|great axe|war hammer|halberd/.test(type)?72:
       /long sword|spear|axe|mace/.test(type)?58:
       /katana/.test(type)?38:/dagger/.test(type)?22:/bow|javelin|pistol|rifle/.test(type)?8:30;
-    const agility=/dagger/.test(type)?24:/katana/.test(type)?20:/short sword/.test(type)?14:/long sword/.test(type)?8:/great sword|great axe|war hammer|halberd/.test(type)?-12:0;
+    const agility=Number.isFinite(Number(weapon.parryAgility))?Number(weapon.parryAgility):/dagger/.test(type)?24:/katana/.test(type)?20:/sword and shield|short sword/.test(type)?14:/long sword/.test(type)?8:/great sword|great axe|war hammer|halberd/.test(type)?-12:0;
     return {weapon,blockValue,agility};
   }
   function defensiveReactionPreferences(unit){
@@ -1060,9 +1060,9 @@
     if(reaction==="block"){
       const score=clamp(18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08+Math.random()*34,0,100);
       if(score>=81)return {reaction,outcome:"perfect_block",blockScore:score,damageMultiplier:0,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.05};
-      if(score>=61)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.30,durabilityDamageBase:null};
-      if(score>=41)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.50,durabilityDamageBase:null};
-      if(score>=21)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.80,durabilityDamageBase:null};
+      if(score>=61)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.30,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.30};
+      if(score>=41)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.50,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.50};
+      if(score>=21)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.80,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.80};
       return {reaction,outcome:"block_failed",blockScore:score,damageMultiplier:1,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*1.5};
     }
     const parryChance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12,5,90);
@@ -1076,7 +1076,7 @@
       if(attacker.hp<=0){attacker.status="defeated";attacker.icon="💀";}
       return {reaction,outcome:"parried",damageMultiplier:0,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.05,counterDamage:counterArmor.damage,counterArmor:counterArmor.armor};
     }
-    return {reaction,outcome:"parry_failed",damageMultiplier:1.25,durabilityDamageBase:null,parryChance};
+    return {reaction,outcome:"parry_failed",damageMultiplier:1.25,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*1.25,parryChance};
   }
   function resolveCombatAttackCheck(attacker,target,options={}) {
     const {category="melee",distance=1,range=1,clearShot=true,light=1,accuracyModifier=0}=options;
