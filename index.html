@@ -1480,45 +1480,55 @@ function requestSaveGame(){
  }
  saveWorldAndDungeonToSlot(pendingSaveSlot);
 }
-function saveWorldAndDungeonToSlot(slot){
+async function saveWorldAndDungeonToSlot(slot){
  if(!state?.started||![1,2,3].includes(Number(slot)))return;
  try{
   const save=createSaveSnapshot();
-  localStorage.setItem('threefactions_save_'+slot,JSON.stringify(save));
+  const storage=await writeSaveByKey('threefactions_save_'+slot,save);
   pendingSaveSlot=null;
-  alert('Saved the complete game (world and dungeon) to Save Slot '+slot+'.');
+  alert('Saved the complete game (world and dungeon) to Save Slot '+slot+'.'+(storage==='IndexedDB'?'':' Using browser storage fallback.'));
  }catch(error){
   pendingSaveSlot=null;
   console.error('Could not save complete game state:',error);
   alert('Save failed: '+error.message);
  }
 }
-function autoSaveGame(){
+async function autoSaveGame(){
+ if(autosaveInFlight)return;
+ const globalTurn=Number(state?.globalTurn)||0;if(!globalTurn||globalTurn%7!==0)return;
+ autosaveInFlight=true;
  try{
-  const globalTurn=Number(state?.globalTurn)||0;if(!globalTurn||globalTurn%7!==0)return;
-  const existing=[];for(let i=1;i<=3;i++){const raw=localStorage.getItem('threefactions_autosave_'+i);if(raw){try{existing.push({slot:i,save:JSON.parse(raw)})}catch{existing.push({slot:i,save:{autosaveAt:0}})}}}
+  await ensureSaveStorage();
+  const existing=[];
+  for(let i=1;i<=3;i++){const save=await readSaveByKey('threefactions_autosave_'+i);if(save)existing.push({slot:i,save});}
   if(existing.some(item=>Number(item.save.globalTurn)===globalTurn&&item.save.seed===state.seed))return;
   const save=createSaveSnapshot(),now=new Date();save.autosaveAt=now.toISOString();save.autosaveLabel=now.toLocaleString();save.autosaveTurn=globalTurn;
   let target=1;for(let i=1;i<=3;i++)if(!existing.some(item=>item.slot===i)){target=i;break}
   if(existing.length>=3)target=existing.reduce((old,item)=>Number(item.save.autosaveAt?Date.parse(item.save.autosaveAt):0)<Number(old.save.autosaveAt?Date.parse(old.save.autosaveAt):0)?item:old).slot;
-  localStorage.setItem('threefactions_autosave_'+target,JSON.stringify(save));
+  await writeSaveByKey('threefactions_autosave_'+target,save);
   console.info('Autosaved world progress at global turn '+globalTurn+' ('+save.autosaveLabel+').');
  }catch(error){console.error('Autosave failed:',error)}
+ finally{autosaveInFlight=false;}
 }
 function loadSaveData(saved){
  state=migrateSave(saved);selectedTileId=null;state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
 }
-function renderSaves(){
+async function renderSaves(){
+ await ensureSaveStorage();
  const autoList=$('autoSaveList');autoList.innerHTML='';
  for(let i=1;i<=3;i++){
-  const raw=localStorage.getItem('threefactions_autosave_'+i),box=document.createElement('div');box.className='panel';
-  if(raw){try{const saved=JSON.parse(raw),info=document.createElement('div');info.innerHTML='<b>Autosave '+i+'</b><div class="small">'+(saved.autosaveLabel||saved.autosaveAt||'Timestamp unavailable')+' · Day '+saved.day+' · Turn '+saved.turn+' · Level '+saved.level+'</div>';const load=document.createElement('button');load.textContent='Load Autosave';load.onclick=()=>loadSaveData(saved);box.append(info,load)}catch{box.textContent='Autosave '+i+' · Invalid save'}}
+  const saved=await readSaveByKey('threefactions_autosave_'+i),box=document.createElement('div');box.className='panel';
+  if(saved){const info=document.createElement('div');info.innerHTML='<b>Autosave '+i+'</b><div class="small">'+(saved.autosaveLabel||saved.autosaveAt||'Timestamp unavailable')+' · Day '+saved.day+' · Turn '+saved.turn+' · Level '+saved.level+'</div>';const load=document.createElement('button');load.textContent='Load Autosave';load.onclick=()=>loadSaveData(saved);box.append(info,load)}
   else box.innerHTML='<b>Autosave '+i+'</b><div class="small">Empty</div>';
   autoList.appendChild(box);
  }
  const list=$('saveList');list.innerHTML='';
- for(let i=1;i<=slots;i++){const raw=localStorage.getItem('threefactions_save_'+i),box=document.createElement('div');box.className='panel';if(raw){try{const saved=migrateSave(JSON.parse(raw)),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+saved.faction+' · Day '+saved.day+' · Turn '+(saved.turn||1)+' · Level '+saved.level+(saved.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>loadSaveData(saved);box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}else{box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>'}list.appendChild(box)}
-
+ for(let i=1;i<=slots;i++){
+  const saved=await readSaveByKey('threefactions_save_'+i),box=document.createElement('div');box.className='panel';
+  if(saved){try{const current=migrateSave(saved),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+current.faction+' · Day '+current.day+' · Turn '+(current.turn||1)+' · Level '+current.level+(current.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>loadSaveData(current);box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}
+  else box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>';
+  list.appendChild(box);
+ }
 }
 async function boot(){
  $('atlasStatus').textContent='Loading the uploaded map…';
