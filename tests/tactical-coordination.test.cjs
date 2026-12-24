@@ -52,8 +52,8 @@ test("leaving stealth through a unit order creates high threat for observers", (
 });
 
 test("opening combat threat scales sharply with opponent size and rank", () => {
-  const dragon = { id: "dragon", size: 12, totalSize: 12, rank: "S" };
-  const rat = { id: "rat", size: .1, totalSize: .1, rank: "F" };
+  const dragon = { id: "dragon", size: 12, totalSize: 12, rank: "S", status: "active", hp: 100 };
+  const rat = { id: "rat", size: .1, totalSize: .1, rank: "F", status: "active", hp: 100 };
   assert.ok(E.combatInitialThreat(dragon) > E.combatInitialThreat(rat) * 8);
 
   const player = { id: "player", rank: "E", size: 1, status: "active", hp: 100 };
