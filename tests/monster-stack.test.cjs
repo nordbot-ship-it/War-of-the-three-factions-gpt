@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 global.window = { GameItemCatalog: { get: () => null, list: () => [], register: () => null, createInstance: () => null } };
+require("../data/monster_catalogue.js");
 require("../engine.js");
 const E = window.GameEngine;
 
