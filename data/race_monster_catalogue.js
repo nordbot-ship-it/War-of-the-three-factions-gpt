@@ -21764,6 +21764,164 @@
     }
   }
 
+  // All creature forms use the same complete playstyle/personality schema as classes
+  // and adventurers. Evolution forms retain their lineage while developing distinct
+  // tactical preferences, and all creature skills are hydrated into executable actions.
+  const PLAYSTYLE_SCHEMA = {
+    formation:["frontline","midline","backline","flanker","backstab"],
+    movement:["close_distance","maintain_distance","create_distance","split_from_stack","flank","backstab","pursue","disengage","return_to_formation","protect_position"],
+    action_preferences:["attack","use_skill","use_spell","dodge","block","parry","counterattack","shove","charge","guard","intercept","retreat","recover"],
+    target_preferences:["nearest_enemy","lowest_health","highest_threat","enemy_healer","enemy_mage","enemy_ranged","enemy_leader","enemy_support","isolated_enemy","attacking_ally","vulnerable_enemy"],
+    survival:["risk_tolerance","self_preservation","ally_preservation","resource_conservation","critical_health_retreat","fight_to_death","protect_leader","protect_healer"],
+    teamwork:["stay_with_stack","assist_ally","protect_allies","heal_ally","revive_ally","follow_leader","coordinate_attacks","surround_enemy","avoid_friendly_fire"],
+    tactical:["stealth_preference","ambush_preference","enemy_formation_disruption","prisoner_protection_no_capture","prisoner_rescue","objective_priority","reinforcement_preference"]
+  };
+  const SKILL_PREFERENCE_KEYS = ["tank","physical_fighter","ranged_fighter","physical","ranged","spell","support","offensive","defensive","control","healing","shielding","buff"];
+  const LEADERSHIP_PREFERENCE_KEYS = ["raid_leadership","aggressiveness","caution","tactical_intelligence","recklessness","formation_adaptation","stealth_preference","ambush_preference","enemy_formation_disruption","prisoner_protection_no_capture","prisoner_rescue","objective_priority","reinforcement_preference"];
+  const PERSONALITY_ARCHETYPES = Object.freeze(["brave","cowardly","greedy","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious","explosive","reservist","simple"]);
+  const ROLE_PERSONALITIES = {
+    tank:["brave","protective","loyal","proud","cautious"],
+    melee:["brave","bloodthirsty","loyal","proud","greedy"],
+    rogue:["graceful","curious","greedy","cautious","cowardly"],
+    ranged:["smart","cautious","proud","curious","reservist"],
+    mage:["smart","curious","explosive","proud","cautious"],
+    healer:["protective","loyal","cautious","smart","reservist"],
+    support:["protective","loyal","smart","cautious","simple"]
+  };
+  function creatureHash(value) {
+    let hash = 2166136261;
+    for (const char of String(value)) { hash ^= char.charCodeAt(0); hash = Math.imul(hash,16777619); }
+    return hash >>> 0;
+  }
+  function normalizeCreaturePlaystyle(source={}) {
+    const input=source&&typeof source==="object"?source:{},out={};
+    for(const [group,keys] of Object.entries(PLAYSTYLE_SCHEMA)){
+      const values=input[group]&&typeof input[group]==="object"?input[group]:{};
+      out[group]=Object.fromEntries(keys.map(key=>[key,Math.max(0,Math.min(100,Number.isFinite(Number(values[key]))?Number(values[key]):50))]));
+    }
+    const skillValues=input.skill_preferences&&typeof input.skill_preferences==="object"?input.skill_preferences:{};
+    out.skill_preferences=Object.fromEntries(SKILL_PREFERENCE_KEYS.map(key=>[key,Math.max(0,Math.min(100,Number.isFinite(Number(skillValues[key]))?Number(skillValues[key]):50))]));
+    const leadership=input.party_leadership&&typeof input.party_leadership==="object"?input.party_leadership:{};
+    out.party_leadership=Object.fromEntries(LEADERSHIP_PREFERENCE_KEYS.map(key=>[key,Math.max(0,Math.min(100,Number.isFinite(Number(leadership[key]??input[key]))?Number(leadership[key]??input[key]):50))]));
+    return out;
+  }
+  function evolveCreaturePlaystyle(source,id,stage) {
+    const profile=normalizeCreaturePlaystyle(source);
+    if(stage<=0)return profile;
+    const intensity=stage===1?5:stage===2?8:11;
+    for(const [group,values] of Object.entries(profile)){
+      for(const [key,value] of Object.entries(values)){
+        const hash=creatureHash(id+":"+group+":"+key);
+        let delta=(hash%(intensity*2+1))-intensity;
+        if(delta===0)delta=(hash&1)?1:-1;
+        values[key]=Math.max(0,Math.min(100,value+delta));
+      }
+    }
+    return profile;
+  }
+  function assignCreaturePersonality(unit) {
+    const stage=Math.max(0,Math.min(3,Math.floor(Number(unit.evolution)||0)));
+    const base=unit.playstyle||roleTemplates[unit.playstyleTemplate]||roleTemplates[unit.role==="support"?"slime":unit.role==="mage"?"bat":unit.role==="ranged"?"bat":"rat"];
+    unit.playstyle=evolveCreaturePlaystyle(base,unit.id,stage);
+    const role=String(unit.role||"melee").toLowerCase(),choices=ROLE_PERSONALITIES[role]||PERSONALITY_ARCHETYPES;
+    unit.personality=choices[creatureHash(unit.id+":personality")%choices.length];
+    unit.resourcePersonality=unit.personality==="explosive"?"explosive":unit.personality==="reservist"?"reservist":"balanced";
+    unit.personalityProfileVersion=1;
+    unit.personalitySeed=creatureHash(unit.id+":profile");
+    delete unit.playstyleTemplate;
+  }
+  function creatureStatusEffect(name,unit,kind) {
+    const value=String(name||"").toLowerCase(),effects=[];
+    const add=(key,options={})=>effects.push({key,chance:options.chance??0.55,...options});
+    if(/poison|venom|plague|toxin|blight/.test(value))add("poisoned",{amount:24,duration:2,chance:0.62});
+    if(/burn|flame|fire|ember|magma|inferno|scorch/.test(value))add("burning",{amount:22,duration:2,chance:0.58});
+    if(/bleed|rend|rending|slash|gash|wound/.test(value))add("bleeding",{amount:20,duration:2,chance:0.5});
+    if(/root|bind|snare|entangle|trap|pinning|pin /.test(value))add("rooted",{duration:2,chance:0.68});
+    if(/freeze|frost|ice|glacial/.test(value))add("frozen",{duration:1,chance:0.48});
+    if(/stun|shock|thunder|crush|slam|impact/.test(value))add("stunned",{duration:1,chance:0.34});
+    if(/slow|chill|cripple/.test(value))add("slowed",{duration:2,chance:0.58});
+    if(/weaken|curse|hex|shadow|void|dread/.test(value))add("weakened",{amount:22,duration:2,chance:0.52});
+    if(/mark|expose|reveal|focused aim/.test(value))add("marked",{amount:24,duration:2,chance:0.7});
+    if(/taunt|provok|challenge/.test(value))add("taunted",{duration:2,chance:0.78});
+    if(/cleanse|purif|dispel/.test(value))add("cleansed",{duration:1,chance:1});
+    if(/regenerat|renew|restor|mend|heal/.test(value)&&kind!=="passive")add("regenerating",{amount:25,duration:2,chance:0.72});
+    if(/rally|inspir|war cry|battle hymn|command|howl/.test(value))add("inspired",{duration:2,chance:1});
+    if(/ward|barrier|shield|protect|guard|aegis|fortif/.test(value))add("resistant",{amount:22,duration:2,chance:1});
+    if(kind==="active"&&effects.length===0&&/scout|recon|focus|aim|stance|stance/.test(value))add("marked",{amount:16,duration:1,chance:0.65});
+    return effects;
+  }
+  function hydrateCreatureSkill(skill,unit,index,kind) {
+    const name=String(skill.name||"Creature Skill"),value=name.toLowerCase(),stage=Math.max(0,Number(unit.evolution)||0),ultimate=kind==="ultimate";
+    skill.type=kind;skill.kind=kind;skill.effectSchemaVersion=1;
+    if(kind==="passive"){
+      const modifiers={damageMultiplier:0,physicalDamageMultiplier:0,magicDamageMultiplier:0,elementalDamageMultiplier:0,damageReduction:0,accuracy:0,evasion:0,healingMultiplier:0,healingReceivedMultiplier:0,staminaCostMultiplier:0,manaCostMultiplier:0,statusResistance:0};
+      if(/affinity|elemental|attunement|aspect/.test(value))modifiers.elementalDamageMultiplier=0.08;
+      if(/constitution|vitality|hardened|armor|armou?r|hide|resilience|endurance|tough|fortitude/.test(value))modifiers.damageReduction=0.045;
+      if(/instinct|awareness|keen|reflex|senses|perception/.test(value)){modifiers.accuracy=4;modifiers.evasion=3;}
+      if(/agility|swift|speed|wing|quick|nimble/.test(value)){modifiers.evasion+=4;modifiers.staminaCostMultiplier=-0.05;}
+      if(/mana|arcane|sorcery|spell|wisdom|mystic/.test(value)){modifiers.magicDamageMultiplier=0.08;modifiers.manaCostMultiplier=-0.05;}
+      if(/regenerat|recovery|healing|renew|life/.test(value)){modifiers.healingMultiplier=0.1;modifiers.healingReceivedMultiplier=0.08;}
+      if(/fury|rage|ferocity|killer|power|strength|predator|battle|war|might/.test(value))modifiers.physicalDamageMultiplier=0.075;
+      if(!Object.values(modifiers).some(number=>number!==0))modifiers.damageMultiplier=0.045;
+      skill.modifiers=modifiers;
+      skill.tags=["passive",...(/affinity|elemental/.test(value)?["spell"]:[]),...(/healing|regenerat/.test(value)?["healing","support"]:[]),...(/armor|armou?r|hide|constitution|resilience/.test(value)?["tank","defensive"]:[])];
+      skill.description=skill.description||name+" improves the creature's combat performance while unlocked.";
+      return skill;
+    }
+    const heal=/heal|mend|restore|renew|regenerat|rejuvenat/.test(value);
+    const shield=/ward|barrier|shield|protect|guard|aegis|fortif/.test(value);
+    const buff=/rally|inspir|bless|war cry|battle hymn|command|howl|sanctuary|cleanse|purif|dispel|scout/.test(value);
+    const support=heal||shield||buff||String(unit.role)==="support"&&/pulse|song|chorus|hymn/.test(value);
+    const control=/root|bind|snare|entangle|trap|pinning|stun|freeze|frost|slow|cripple|suppress|fear|taunt|mark|weaken|curse|hex|disorient|silence/.test(value);
+    const spell=/bolt|blast|arcane|magic|elemental|fire|flame|frost|ice|lightning|storm|void|shadow|nova|meteor|spirit|soul|curse|hex|breath|beam|wave|eruption/.test(value)||unit.role==="mage";
+    const ranged=!support&&!spell&&(unit.role==="ranged"||/shot|arrow|volley|bow|spear throw|scattershot|projectile/.test(value));
+    const actionType=support?"support":control&&!spell&&!ranged?"control":spell?"spell":ranged?"ranged":"physical";
+    const basePower=Math.max(8,Number(unit.damage)||Number(unit.baseStats?.magic)||12);
+    const rankBonus=Math.max(0,["F","E","D","C","B","A","S"].indexOf(String(unit.rank||"F").toUpperCase()))*0.025;
+    const scale=(ultimate?2.05:1)+(stage*0.12);
+    const effectTags=actionType==="support"
+      ?["support","defensive",...(heal?["healing"]:[]),...(shield?["shielding"]:[]),...(buff?["buff"]:[])]
+      :[actionType==="spell"?"spell":actionType==="ranged"?"ranged":"physical",actionType==="ranged"?"ranged_fighter":actionType==="physical"?"physical_fighter":"offensive",...(control?["control"]:[]),"offensive"];
+    skill.actionType=actionType;
+    skill.range=actionType==="physical"?1:actionType==="ranged"?4:actionType==="control"?3:4;
+    if(actionType==="support")skill.range=3;
+    skill.accuracy=control?-2:3;
+    skill.affinity=unit.attackElement||unit.elementalAffinity||null;
+    skill.resource=actionType==="physical"||actionType==="ranged"?"stamina":"mana";
+    skill.staminaCost=skill.resource==="stamina"?Math.round((7+index*0.65+stage*1.5)*(ultimate?1.5:1)):0;
+    skill.manaCost=skill.resource==="mana"?Math.round((8+index*0.8+stage*1.5)*(ultimate?1.6:1)):0;
+    skill.bpCost=ultimate?4:2+(index%3===2?1:0);
+    skill.statusEffects=creatureStatusEffect(name,unit,kind);
+    skill.tags=[...new Set(effectTags)];
+    skill.damageMultiplier=null;skill.baseDamage=0;skill.baseHealing=0;skill.baseShield=0;
+    if(actionType==="physical"||actionType==="ranged"){
+      skill.damageMultiplier=Math.round((1.18+((index%5)*0.1)+rankBonus+(stage*0.12))*(ultimate?1.5:1)*100)/100;
+    }else if(actionType==="spell"||actionType==="control"){
+      skill.baseDamage=Math.max(1,Math.round(basePower*(1.28+((index%4)*0.17)+rankBonus)*scale));
+    }
+    if(actionType==="support"){
+      if(heal)skill.baseHealing=Math.max(1,Math.round((Number(unit.hp)||basePower*5)*(0.14+(stage*0.025))*(ultimate?1.8:1)));
+      if(shield)skill.baseShield=Math.max(1,Math.round((Number(unit.hp)||basePower*5)*(0.11+(stage*0.02))*(ultimate?1.7:1)));
+      if(!skill.statusEffects.length){
+        const status=/cleanse|purif|dispel/.test(value)?"cleansed":/ward|barrier|shield|protect|guard|aegis|fortif/.test(value)?"resistant":/scout/.test(value)?"marked":/howl|command|rally/.test(value)?"rallied":"inspired";
+        skill.statusEffects=[{key:status,chance:1,amount:status==="resistant"?20:undefined,duration:2}];
+      }
+      if(skill.baseHealing>0)skill.tags.push("healing");
+      if(skill.baseShield>0)skill.tags.push("shielding");
+    }
+    if(/drain|devour|vampir|siphon|lifesteal/.test(value))skill.lifestealPercent=ultimate?0.3:0.16;
+    skill.description=skill.description||name+" deals "+(actionType==="support"?"supporting effects":actionType==="physical"||actionType==="ranged"?"a focused physical strike":"elemental or control damage")+" and applies its listed status effects when successful.";
+    return skill;
+  }
+  for(const unit of Object.values(catalog.units)){
+    assignCreaturePersonality(unit);
+    const pools=unit.skillPools||{};
+    for(const [kind,list] of Object.entries({passive:pools.passive||[],active:pools.active||[],ultimate:pools.ultimate||[]})){
+      list.forEach((skill,index)=>hydrateCreatureSkill(skill,unit,index,kind));
+    }
+    unit.creatureSkillPools=true;
+  }
+
   // Validate every chain: 0 -> 1 -> 2 -> 3, with no successor after stage 3.
   for (const baseId of baseCreatureIds) {
     let expectedParent = baseId;
