@@ -2002,7 +2002,100 @@
     party.squadOrderObjective=objective;
     return {orders:clone(orders),changes};
   }
-  function beginRaidPartyRetreat(party,members,reason,turn=1,entrance={x:0,y:0}){
+
+  function raidRoutDisposition(s,actor,members=[],leaderId=null){
+    if(!actor)return {averageTrust:50,leaderTrust:50,lowTrust:0,cowardice:0,selfPreservation:50,allyPreservation:50,abandonChance:0,malice:0,sacrificeChance:0};
+    const companions=(members||[]).filter(member=>member&&member.id!==actor.id&&["active","downed"].includes(member.status));
+    const relationships=companions.map(member=>s?getRelationship(s,actor.id,member.id):{trust:50,bond:20});
+    const averageTrust=relationships.length?relationships.reduce((sum,relation)=>sum+Number(relation.trust||0),0)/relationships.length:50;
+    const leader=companions.find(member=>member.id===leaderId)||null;
+    const leaderTrust=leader&&s?getRelationship(s,actor.id,leader.id).trust:averageTrust;
+    const lowTrust=clamp((50-averageTrust)/50,0,1);
+    const leaderDistrust=clamp((40-leaderTrust)/40,0,1);
+    const profile=s?ensureDisloyaltyProfile(actor):(actor.disloyalty||{permanent:{},betrayals:0,abandonments:0});
+    const permanent=profile?.permanent||{};
+    const playstyle=normalizePlaystyle(actor.playstyle||{});
+    const survival=playstyle.survival||{};
+    const teamwork=playstyle.teamwork||{};
+    const selfPreservation=preferenceValue(survival.self_preservation,50);
+    const allyPreservation=clamp((preferenceValue(survival.ally_preservation,50)+preferenceValue(teamwork.protect_allies,50))/2,0,100);
+    const riskTolerance=preferenceValue(survival.risk_tolerance,50);
+    const cowardice=actor.personality==="cowardly"?.18:actor.personality==="cautious"?.07:actor.personality==="simple"?.025:0;
+    const protective=actor.personality==="loyal"?.08:actor.personality==="protective"?.12:0;
+    const abandonmentChance=clamp(.015+cowardice+
+      (selfPreservation-50)*.0025+(50-riskTolerance)*.0012+
+      (50-allyPreservation)*.0015+lowTrust*.30+leaderDistrust*.15+
+      Math.min(.18,(Number(profile?.abandonments)||0)*.035)+
+      (Number(permanent.abandonment)||0)*.20-protective,0,.85);
+    const betrayalBase=clamp(Number(permanent.betrayal)||0,0,1);
+    const betrayalHistory=Math.min(.24,(Number(profile?.betrayals)||0)*.06);
+    const malice=clamp(betrayalBase*.72+betrayalHistory+lowTrust*.10+
+      Math.max(0,50-allyPreservation)*.001+
+      (actor.personality==="bloodthirsty"?.06:0),0,1);
+    const sacrificeChance=clamp(.01+betrayalBase*.46+betrayalHistory*.6+
+      lowTrust*.12+Math.max(0,50-allyPreservation)*.001+
+      (actor.personality==="bloodthirsty"?.045:0),0,.8);
+    return {averageTrust,leaderTrust,lowTrust,cowardice,selfPreservation,allyPreservation,riskTolerance,
+      abandonmentChance,malice,sacrificeChance,malicious:malice>=.35};
+  }
+  function raidRoutShoveChance(s,mover,blocker,members=[],leaderId=null){
+    const moverSize=Math.max(unitSize(mover),Number(mover?.totalSize)||0);
+    const blockerSize=Math.max(unitSize(blocker),Number(blocker?.totalSize)||0);
+    const disposition=raidRoutDisposition(s,mover,members,leaderId);
+    const relation=s?getRelationship(s,mover.id,blocker.id):{trust:50,bond:20};
+    const personality=mover?.personality;
+    let chance=blockerSize<moverSize?.85:clamp(.5*moverSize/Math.max(.1,blockerSize),.05,.75);
+    chance+=(disposition.selfPreservation-50)*.002+
+      (50-disposition.allyPreservation)*.0015+
+      (50-Number(relation.trust||50))*.0015+
+      (mover?.routBehavior==="bolt"?.16:0)+
+      (personality==="cowardly"?.06:0)+
+      (personality==="brave"||personality==="bloodthirsty"?.04:0)-
+      (personality==="loyal"||personality==="protective"?.10:0);
+    return clamp(chance,.05,.95);
+  }
+  function assignRaidRoutBehaviors(s,party,members,turn=1){
+    const plan=party?.retreatPlan;
+    if(!plan)return {bolterIds:[],ruthlessIds:[],assigned:false};
+    if(plan.routBehaviorsAssigned)return {bolterIds:[...(plan.bolterIds||[])],ruthlessIds:[...(plan.ruthlessIds||[])],assigned:false};
+    const eligible=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);
+    const bolterIds=[],ruthlessIds=[];
+    for(const member of eligible){
+      const disposition=raidRoutDisposition(s,member,members,plan.leaderId);
+      member.routDisposition={averageTrust:disposition.averageTrust,leaderTrust:disposition.leaderTrust,
+        abandonmentChance:disposition.abandonmentChance,malice:disposition.malice};
+      if(Math.random()<disposition.abandonmentChance){
+        member.routBehavior="bolt";member.disloyaltyRetreat=true;bolterIds.push(member.id);
+      }else if(disposition.malicious){
+        member.routBehavior="ruthless";ruthlessIds.push(member.id);
+      }else member.routBehavior="cohesive";
+    }
+    for(const member of members||[])if(member&&member.status==="downed")member.routBehavior="downed";
+    plan.bolterIds=bolterIds;plan.ruthlessIds=ruthlessIds;plan.routBehaviorsAssigned=true;
+    plan.routBehaviors=Object.fromEntries(eligible.map(member=>[member.id,member.routBehavior]));
+    for(const id of bolterIds){
+      const abandoned=eligible.filter(member=>member.id!==id&&!bolterIds.includes(member.id)).map(member=>member.id);
+      if(s&&abandoned.length)recordAbandonment(s,id,abandoned);
+    }
+    if(bolterIds.length)plan.abandonedAtTurn=Number(turn)||1;
+    return {bolterIds,ruthlessIds,assigned:true};
+  }
+  function resolveRaidRoutBetrayal(s,party,actor,target,members,turn=1){
+    if(!s||!party?.retreatPlan||!actor||!target||actor.id===target.id||actor.status!=="active"||target.status!=="active"||Number(target.hp)<=0)return null;
+    const retreatId=Number(party.retreatPlan.startedTurn)||Number(turn)||1;
+    if(actor.routBetrayalRetreatId===retreatId)return null;
+    const disposition=raidRoutDisposition(s,actor,members,party.retreatPlan.leaderId);
+    if(!disposition.malicious||Math.random()>=disposition.sacrificeChance)return null;
+    const damage=Math.max(1,Math.ceil((Number(actor.damage)||1)*Math.max(1,Number(actor.count)||1)*1.25));
+    target.hp=Math.max(0,(Number(target.hp)||0)-damage);
+    target.lastDamagedById=actor.id;target.lastDamagedTurn=Number(turn)||1;
+    if(target.hp<=0){target.status="downed";target.hp=0;target.downedHp=1;target.downedAtTurn=Number(turn)||1;target.downedAtRound=s.combat?.round||1;target.icon="✚";}
+    actor.routBetrayalRetreatId=retreatId;
+    recordBetrayal(s,actor.id,target.id,"murderous_rout");
+    return {success:true,damage,targetId:target.id,downed:target.status==="downed"};
+  }
+
+  function beginRaidPartyRetreat(party,members,reason,turn=1,entrance={x:0,y:0},s=null){
     if(!party)return null;
     party.retreatReason=party.retreatReason||String(reason||"The party leader ordered a retreat.");
     const retreaters=(members||[]).filter(member=>member&&["active","downed"].includes(member.status));
@@ -2019,6 +2112,7 @@
     }
     for(const member of retreaters){member.retreating=true;member.retreatOrderTurn=Number(turn)||1;}
     party.ambushState=null;party.regroupState=null;party.mode="retreating";
+    assignRaidRoutBehaviors(s,party,retreaters,turn);
     return clone(party.retreatPlan);
   }
   function ensureRaidPartyRegroupState(party,members,turn=1){
