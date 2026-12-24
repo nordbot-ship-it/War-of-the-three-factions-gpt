@@ -2002,7 +2002,37 @@
     party.squadOrderObjective=objective;
     return {orders:clone(orders),changes};
   }
-  function beginRaidPartyRetreat(party,members,reason,turn=1,entrance={x:0,y:0}){if(!party)return null;const active=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);party.retreatReason=party.retreatReason||String(reason||"The party leader ordered a retreat.");party.retreatPlan=party.retreatPlan||{status:"rallying",startedTurn:Number(turn)||1,leaderId:party.leaderId||active[0]?.id||null,entrance:{...entrance},memberIds:active.map(member=>member.id),rallyStalledTurns:0};for(const member of members||[])if(member&&["active","downed"].includes(member.status))member.retreating=true;party.ambushState=null;party.regroupState=null;party.mode="retreating";return clone(party.retreatPlan);}
+  function beginRaidPartyRetreat(party,members,reason,turn=1,entrance={x:0,y:0}){
+    if(!party)return null;
+    party.retreatReason=party.retreatReason||String(reason||"The party leader ordered a retreat.");
+    const retreaters=(members||[]).filter(member=>member&&["active","downed"].includes(member.status));
+    const active=retreaters.filter(member=>member.status==="active"&&Number(member.hp??1)>0);
+    const leader=active.find(member=>member.id===party.leaderId)||active[0]||retreaters[0]||null;
+    const guardScore=member=>((member.tacticalDuty==="tank"||String(member.role||member.className||"").toLowerCase()==="tank")?100:0)+((member.behaviors||[]).includes("frontline")?30:0);
+    const rearGuard=active.filter(member=>member.id!==leader?.id).sort((a,b)=>guardScore(b)-guardScore(a)||String(a.id).localeCompare(String(b.id)))[0]||null;
+    if(!party.retreatPlan)party.retreatPlan={status:"rallying",startedTurn:Number(turn)||1,leaderId:leader?.id||null,rearGuardId:rearGuard?.id||null,
+      entrance:{x:Number(entrance.x)||0,y:Number(entrance.y)||0},memberIds:retreaters.map(member=>member.id),rallyStalledTurns:0,lastRallyTurn:Number(turn)||1};
+    else{
+      party.retreatPlan.memberIds=retreaters.map(member=>member.id);
+      if(!active.some(member=>member.id===party.retreatPlan.leaderId))party.retreatPlan.leaderId=leader?.id||null;
+      if(!active.some(member=>member.id===party.retreatPlan.rearGuardId))party.retreatPlan.rearGuardId=rearGuard?.id||null;
+    }
+    for(const member of retreaters){member.retreating=true;member.retreatOrderTurn=Number(turn)||1;}
+    party.ambushState=null;party.regroupState=null;party.mode="retreating";
+    return clone(party.retreatPlan);
+  }
+  function ensureRaidPartyRegroupState(party,members,turn=1){
+    if(!party)return null;
+    const active=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);
+    const engagementId=party.engagementId||("turn-"+(Number(turn)||1));
+    if(!party.regroupState||party.regroupState.engagementId!==engagementId){
+      const leader=active.find(member=>member.id===party.leaderId)||active[0]||null;
+      const rally=party.combatFormation?.[leader?.id]?.position||leader?.position||party.entrance||{x:0,y:0};
+      party.regroupState={engagementId,phase:"forming",startedTurn:Number(turn)||1,leaderId:leader?.id||null,
+        rallyPoint:{x:Number(rally.x)||0,y:Number(rally.y)||0},memberIds:active.map(member=>member.id),stalledTurns:0,lastProgressTurn:Number(turn)||1,fallback:false};
+    }else party.regroupState.memberIds=active.map(member=>member.id);
+    return party.regroupState;
+  }
 
   function createRaidPartyAmbushPlan(party,members,target,turn=1,walkableTiles=[]){
     if(!party||!target?.position)return null;
@@ -4089,7 +4119,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
