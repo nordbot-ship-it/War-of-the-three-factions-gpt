@@ -2814,11 +2814,6 @@
         // to the party's basic attack and support behaviors.
         const skillSystem=window.GameSkillSystem,skillCatalogue=window.GameSkillCatalogue;
         if(skillSystem?.chooseCharacterTacticalSkill&&skillCatalogue&&!enemy.cannotAttackUntilStanceEnds){
-          const unlockedSkillIds=[...(enemy.classProgression?.unlockedSkills||[]),...(enemy.classProgression?.unlockedUltimates||[])];
-          const currentRoster=skillCatalogue.classes?.[enemy.classProgression?.currentClassId];
-          const unlockedSkillRange=currentRoster?[...currentRoster.active,...Object.values(skillCatalogue.ultimates||{}).flat()].filter(skill=>unlockedSkillIds.includes(skill.id)).reduce((max,skill)=>Math.max(max,Number(skill.range)||0),0):0;
-          const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=Math.max(1,Number(enemy.range)||reach,unlockedSkillRange));
-
           const targetPriority=u=>{
             const role={healer:48,support:42,mage:36,ranged:30,rogue:24,melee:18,tank:10}[String(u.role||u.className||"").toLowerCase()]||0;
             const hpRatio=Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
@@ -2926,7 +2921,7 @@
             const resourceAvailable=resourceKey==="stamina"?Number(enemy.stamina??effectiveMaxStamina(enemy)):Number(enemy.mana??effectiveMaxMana(enemy));
             const resourceCap=resourceKey==="stamina"?effectiveMaxStamina(enemy):effectiveMaxMana(enemy);
             const resourceReserveOk=true;
-            if(skillTarget&&skillDistance<=skillRange&&enemy.turnBP>=actionCost&&resourceAvailable>=resourceCost&&resourceReserveOk){
+            if(skillTarget&&skillDistance<=skillRange&&enemy.turnBP>=actionCost&&resourceAvailable>=resourceCost){
               enemy.turnBP-=actionCost;
               if(resourceKey==="stamina")enemy.stamina=Math.max(0,resourceAvailable-resourceCost);
               else if(resourceCost>0)drainMana(enemy,resourceCost);
