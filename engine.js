@@ -1961,16 +1961,12 @@
     return {rank:index>=0?rank:"F",index:index>=0?index:0};
   }
   function dominationPlayerStatRank(player,stat){
-    const read=key=>{
-      const raw=player?.statRanks?.[key]??player?.stats?.[key]??player?.[key.toLowerCase()+"Rank"]??null;
-      const rank=String(raw||"").toUpperCase(),index=CHARACTER_STAT_RANKS.indexOf(rank);
-      return index>=0?{rank,index}:null;
-    };
-    const groups={Power:["Power","Body"],Body:["Body"],Magic:["Magic","Mana"],Mana:["Mana","Magic"],Knowledge:["Knowledge"]};
-    const ranks=(groups[stat]||[stat]).map(read).filter(Boolean);
-    if(!ranks.length)return {rank:"F",index:0};
-    const index=(stat==="Power"||stat==="Magic")?Math.min(CHARACTER_STAT_RANKS.length-1,ranks.reduce((sum,item)=>sum+item.index,0)):ranks[0].index;
-    return {rank:CHARACTER_STAT_RANKS[index],index};
+    // The Demon Lord's attribute set is smaller than a creature's: Body represents both
+    // creature Power and Body, while Magic represents both creature Magic and Mana.
+    const playerStat=({Power:"Body",Body:"Body",Magic:"Magic",Mana:"Magic",Knowledge:"Knowledge"})[stat]||stat;
+    const raw=player?.statRanks?.[playerStat]??player?.stats?.[playerStat]??player?.[playerStat.toLowerCase()+"Rank"]??null;
+    const rank=String(raw||"F").toUpperCase(),index=CHARACTER_STAT_RANKS.indexOf(rank);
+    return index>=0?{rank,index}:{rank:"F",index:0};
   }
   const DOMINATION_RANK_PRESSURE=Object.freeze([4,6,8,10,13,16,22,30,42,58,70,82,92]);
   function dominationRankPressure(gap){return DOMINATION_RANK_PRESSURE[clamp(Math.round(gap),-6,6)+6];}
