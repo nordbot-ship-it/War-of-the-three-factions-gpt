@@ -39,10 +39,12 @@
   const STAT_NAMES = ["Body","Magic","Knowledge","Creation","Alchemy"];
   const ELEMENTS = ["water","fire","earth","air","light","dark"];
   const RACE_ELEMENTAL_AFFINITIES = Object.freeze({human:"earth",oni:"fire",demonic:"dark",demon:"dark",elf:"air",dwarf:"earth",slime:"water",beast:"earth",fairy:"air",vampire:"dark",vampiric:"dark",dragon:"fire",fallen_angel:"light",fallenangel:"light"});
-  const SIZE_RULES = Object.freeze({min:0.1,max:10,minStack:1,maxStack:10,minBP:2,maxBP:8});
+  const SIZE_RULES = Object.freeze({min:0.1,max:10,minStack:1,maxStack:10});
   const unitSize = u => clamp(Number(u?.size)||1,SIZE_RULES.min,SIZE_RULES.max);
   const maxStackForSize = size => {const value=clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max);if(value>=8)return 1;if(value>=5)return 2;if(value>=3)return 3;if(value>=0.8)return 4;return clamp(Math.min(10,Math.ceil(4+Math.round((0.8-value)*10))),1,10);};
-  const battlePointsForSize = size => Math.ceil(SIZE_RULES.maxBP-(clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max)-SIZE_RULES.min)*(SIZE_RULES.maxBP-SIZE_RULES.minBP)/(SIZE_RULES.max-SIZE_RULES.min));
+  // Size-to-BP bands: 0.1–0.2 = 8, 0.3–0.4 = 7, 0.5–0.6 = 6,
+  // 0.7–0.8 = 5, 0.9–2 = 4, 2.5–5 = 3, and 6–10 = 2.
+  const battlePointsForSize = size => {const value=clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max);if(value<=0.2)return 8;if(value<=0.4)return 7;if(value<=0.6)return 6;if(value<=0.8)return 5;if(value<=2)return 4;if(value<=5)return 3;return 2;};
   const stackSizeFor = u => unitSize(u)*Math.max(1,Number(u?.count)||1);
   // Future combat data only: these multipliers are intentionally not applied to damage yet.
   // Affinity-to-attack alignment is separate from attack-element effectiveness against a target.
