@@ -2818,10 +2818,10 @@
             const role={healer:48,support:42,mage:36,ranged:30,rogue:24,melee:18,tank:10}[String(u.role||u.className||"").toLowerCase()]||0;
             const hpRatio=Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
             const effects=u.statusEffects||[];
-            const rank={F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(u.rank||"F").toUpperCase()]||0;
+            
             const vulnerability=effects.reduce((n,e)=>n+(["marked","weakened","disoriented","suppressed","cursed","rended"].includes(e.key)?5:0),0);
             const controlPenalty=effects.some(e=>["stunned","rooted","silenced","frozen"].includes(e.key))?10:0;
-            return role+rank*4+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty;
+            return role+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty;
           };
           const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0);
           const supportFriends=b.enemies.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=4);
