@@ -3776,7 +3776,7 @@
     for(const vassal of s.vassals||[]){
       if(!initialVassalIds.has(vassal.id)||!["dead","defeated","captured"].includes(vassal.status))continue;
       const proxy=(s.units||[]).find(unit=>unit.vassalId===vassal.id);
-      const attacker=proxy?.lastDamagedById?registry.adventurers?.[proxy.lastDamagedById]||registry.governmentHeads?.[proxy.lastDamagedById]:null;
+      const attackerId=proxy?.lastDamagedById,attacker=(b.enemies||[]).find(member=>member.id===attackerId)||registry.adventurers?.[attackerId]||registry.governmentHeads?.[attackerId];
       const partyId=attacker?.partyId||b.partyState?.primaryPartyId;
       if(partyId)vassalDefeatsByParty[partyId]=(Number(vassalDefeatsByParty[partyId])||0)+1;
     }
