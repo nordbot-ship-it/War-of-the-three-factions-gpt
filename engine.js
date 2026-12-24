@@ -2577,6 +2577,143 @@
   const ADVENTURER_ACTIVE_POPULATION_FRACTION=0.0005;
   const ADVENTURER_CLASS_RANK_WEIGHTS=Object.freeze({F:45,E:25,D:14,C:8,B:5,A:3});
   const ADVENTURER_CLASS_RANKS=Object.freeze(["F","E","D","C","B","A"]);
+  const ADVENTURER_OVERALL_RANKS=Object.freeze(["F","E","D","C","B","A","S","S+","SS","SSR"]);
+  const ADVENTURER_FIRST_NAME_FALLBACK=["Alden","Mira","Rowan","Elara","Cassian","Soren","Lyra","Bram","Iris","Darian"];
+  const ADVENTURER_LAST_NAME_FALLBACK=["Ashford","Blackthorn","Duskwood","Emberfall","Frostmere","Greywatch","Ravenshade","Stormvale"];
+  function adventurerRankIndex(rank){
+    const key=String(rank||"F").toUpperCase();
+    if(["S","S+","SS","SSR"].includes(key))return 6;
+    return Math.max(0,["F","E","D","C","B","A"].indexOf(key));
+  }
+  function adventurerRankFromStats(character){
+    if(!character)return "F";
+    const ranks=Object.values(character.statRanks||{}).map(v=>adventurerRankIndex(v)).sort((a,b)=>b-a);
+    if(!ranks.length)return String(character.overallRank||character.rank||"F").toUpperCase();
+    const two=ranks[1]??ranks[0]??0,sCount=ranks.filter(v=>v===6).length;
+    if(sCount>=5)return "SSR";if(sCount===4)return "SS";if(sCount===3)return "S+";
+    return ["F","E","D","C","B","A","S"][two]||"F";
+  }
+  function rollAdventurerClassRank(){
+    const total=Object.values(ADVENTURER_CLASS_RANK_WEIGHTS).reduce((n,v)=>n+v,0);
+    let roll=Math.random()*total;
+    for(const rank of ADVENTURER_CLASS_RANKS){roll-=ADVENTURER_CLASS_RANK_WEIGHTS[rank]||0;if(roll<0)return rank;}
+    return "F";
+  }
+  function adventurerClassRoster(rank){
+    const classes=Object.values(window.GameSkillCatalogue?.classes||{}),matching=classes.filter(c=>String(c.rank||"F").toUpperCase()===String(rank||"F").toUpperCase());
+    return matching.length?matching[Math.floor(Math.random()*matching.length)]:null;
+  }
+  function adventurerName(country,sequence){
+    const pool=window.GameCharacterNameData?.[String(country?.origin||"Old English")];
+    const firstNames=pool?.firstNames?.length?pool.firstNames:ADVENTURER_FIRST_NAME_FALLBACK;
+    const lastNames=pool?.lastNames?.length?pool.lastNames:ADVENTURER_LAST_NAME_FALLBACK;
+    const first=firstNames[Math.floor(Math.random()*firstNames.length)],last=lastNames[Math.floor(Math.random()*lastNames.length)];
+    return {firstName:first,lastName:last,name:first+" "+last};
+  }
+  function makePersistentAdventurer(s,registry,country,classRank,options={}){
+    const id=uid("adventurer"),cls=adventurerClassRoster(classRank),name=adventurerName(country,registry.nextNameIndex++);
+    const statRanks=options.governmentHead
+      ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
+      :{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"};
+    const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
+    const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
+    const character={
+      id,name:name.name,firstName:name.firstName,lastName:name.lastName,sex:Math.random()<.5?"Female":"Male",age:18+Math.floor(Math.random()*35),
+      country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
+      isAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
+      classId,className,role:cls?.category||"Physical Fighter",classRank:String(classRank).toUpperCase(),
+      level:1,characterLevel:1,statRanks,rank:"F",overallRank:"F",morality:50,partyId:null,
+      renown:0,fame:0,infamy:0,achievements:{sRankDemonLordClear:false},
+      records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,timesCaptured:0,memberLosses:0},
+      classProgression:{currentClassId:classId,currentClassLevel:1,characterLevel:1,previousClasses:[],classUnlocks:[{classId,level:1}],unlockedSkills:[],unlockedPassives:[],unlockedUltimates:[],unlockedMilestones:[]}
+    };
+    if(options.governmentHead){character.rank="S";character.overallRank="S";}
+    else {character.rank=adventurerRankFromStats(character);character.overallRank=character.rank;}
+    if(cls&&window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
+    registry.adventurers[id]=character;
+    if(options.governmentHead)registry.governmentHeads[id]=character;
+    return character;
+  }
+  function createPersistentParty(s,registry,country,members,index=0){
+    if(!Array.isArray(members)||members.length<2||members.length>20)throw new Error("A persistent adventurer party must contain 2–20 members.");
+    const id=uid("adventurer-party"),leader=members[0],suffix=leader.lastName||leader.name||("Company "+(index+1));
+    const partyNames=["Company","Vanguard","Expedition","Covenant","Pioneers","Wayfarers","Sentinels","Freeblades"];
+    const party={id,name:suffix+" "+partyNames[index%partyNames.length],countryId:country.id,country:country.name,origin:country.origin||null,
+      leaderId:leader.id,memberIds:members.map(m=>m.id),renown:0,fame:0,infamy:0,guildId:null,guildName:null,status:"active",
+      createdTurn:s.meta?.turn||1,achievements:{sRankDemonLordClear:false},
+      records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,memberLosses:0}};
+    registry.parties[id]=party;country.partyIds.push(id);
+    for(const member of members){member.partyId=id;member.status="active";if(!country.adventurerIds.includes(member.id))country.adventurerIds.push(member.id);}
+    return party;
+  }
+  function partitionPersistentAdventurers(s,registry,country,members){
+    let cursor=0,index=0;
+    while(cursor<members.length){
+      const remaining=members.length-cursor;
+      let size=remaining<=20?remaining:4+Math.floor(Math.random()*5);
+      if(remaining-size===1)size--;
+      size=Math.max(2,Math.min(20,size));
+      const partyMembers=members.slice(cursor,cursor+size);
+      if(partyMembers.length<2)break;
+      createPersistentParty(s,registry,country,partyMembers,index++);
+      cursor+=size;
+    }
+  }
+  function initializeAdventurerWorld(s,countries=[],options={}){
+    const o=ensureOrderSystems(s),registry=o.namedAdventurers;
+    if(registry.initialized)return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:Object.keys(registry.countries).length,partyCount:Object.keys(registry.parties).length});
+    if(!Array.isArray(countries)||!countries.length)return {initialized:false,reason:"Country population data has not been supplied."};
+    registry.countries={};registry.adventurers={};registry.governmentHeads={};registry.parties={};registry.nextNameIndex=1;
+    registry.activePopulationFraction=ADVENTURER_ACTIVE_POPULATION_FRACTION;registry.classRankWeights={...ADVENTURER_CLASS_RANK_WEIGHTS};
+    registry.totalPopulation=0;registry.totalActive=0;registry.totalReserves=0;registry.totalDeaths=0;
+    for(const source of countries){
+      const population=Math.max(0,Math.floor(Number(source.startingAdventurerPopulation??source.adventurerPopulation??source.population?.adventurers)||0));
+      if(!population)continue;
+      const country={id:String(source.id||source.name||"country-"+Object.keys(registry.countries).length),name:String(source.name||source.displayName||source.id||"Unknown Country"),origin:source.origin||null};
+      const targetActive=Math.min(population,Math.max(population>=3?3:1,Math.floor(population*ADVENTURER_ACTIVE_POPULATION_FRACTION)));
+      let fieldCount=Math.max(0,targetActive-1);
+      if(fieldCount<2)fieldCount=0;
+      if(fieldCount%2===1)fieldCount--;
+      const record={id:country.id,name:country.name,origin:country.origin,startingPopulation:population,currentPopulation:population,
+        activePopulation:fieldCount+1,activeAdventurerCount:fieldCount,reservePopulation:population-fieldCount-1,
+        governmentHeadId:null,adventurerIds:[],partyIds:[],deaths:0,initializedTurn:s.meta?.turn||1};
+      registry.countries[country.id]=record;
+      const head=makePersistentAdventurer(s,registry,country,"S",{governmentHead:true});
+      record.governmentHeadId=head.id;
+      const members=[];
+      for(let i=0;i<fieldCount;i++)members.push(makePersistentAdventurer(s,registry,country,rollAdventurerClassRank()));
+      partitionPersistentAdventurers(s,registry,record,members);
+      registry.totalPopulation+=population;registry.totalActive+=fieldCount+1;registry.totalReserves+=record.reservePopulation;
+      const orderCountryRecord=o.countries[country.name];
+      if(orderCountryRecord){orderCountryRecord.adventurers.total=population;orderCountryRecord.adventurers.byRank={F:population,E:0,D:0,C:0,B:0,A:0,S:0};orderCountryRecord.adventurers.localTotal=fieldCount;orderCountryRecord.adventurers.localByRank={F:fieldCount,E:0,D:0,C:0,B:0,A:0,S:0};}
+    }
+    registry.initialized=true;registry.initializedTurn=s.meta?.turn||1;registry.initializedDay=Number(s.meta?.day)||1;
+    const summary={countries:Object.keys(registry.countries).length,active:registry.totalActive,reserves:registry.totalReserves,parties:Object.keys(registry.parties).length};
+    addEvent(s,"adventurers","Named adventurers and persistent parties entered the world. "+summary.active.toLocaleString()+" materialized from 0.05% of national pools.");
+    return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:summary.countries,partyCount:summary.parties});
+  }
+  function adventurerWorld(s){return ensureOrderSystems(s).namedAdventurers;}
+  function getAdventurer(s,id){
+    const registry=adventurerWorld(s);
+    return registry.adventurers[String(id)]||registry.governmentHeads[String(id)]||null;
+  }
+  function getAdventurerCountry(s,countryId){return clone(adventurerWorld(s).countries[String(countryId)]||null);}
+  function partyOverallRank(s,partyOrId){
+    const registry=adventurerWorld(s),party=typeof partyOrId==="string"?registry.parties[partyOrId]:partyOrId;
+    if(!party)return "F";
+    let best=0;
+    for(const id of party.memberIds||[]){const member=registry.adventurers[id]||registry.governmentHeads[id];if(member)best=Math.max(best,adventurerRankIndex(member.overallRank||member.rank));}
+    return ["F","E","D","C","B","A","S"][best]||"F";
+  }
+  function getAdventurerParties(s,countryId=null){
+    const registry=adventurerWorld(s);
+    return Object.values(registry.parties).filter(p=>!countryId||p.countryId===String(countryId)).map(p=>({...clone(p),rank:partyOverallRank(s,p)}));
+  }
+  function adventurerRenownTitle(renown,party=null){
+    const value=clamp(Number(renown)||0,0,100);
+    if(value>=95&&party?.achievements?.sRankDemonLordClear)return "Mythic";
+    if(value>=80)return "Legendary";if(value>=60)return "Renowned";if(value>=40)return "Recognized";if(value>=20)return "Locally Known";return "Nobody";
+  }
   function ensureOrderSystems(s) {
     s.world=s.world||{};
     const w=s.world;
