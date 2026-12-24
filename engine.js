@@ -3785,10 +3785,59 @@
     }
     // Fleeing members physically travel to the entrance. Friendly units blocking
     // the route must be shoved aside (2 BP), then movement spends its normal terrain-based BP cost.
+    const markRoutImpact=(target,damage,source)=>{
+      target.hp=Math.max(0,(Number(target.hp)||0)-Math.max(1,damage));
+      target.lastDamagedById=source?.id||null;target.lastDamagedTurn=b.turn;
+      if(target.hp<=0){target.status="downed";target.hp=0;target.downedHp=1;target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.icon="✚";}
+    };
     const shoveAndAdvance=(enemy,step)=>{
+      const movementCost=movementProfile(enemy).walkBP*movementTerrainProfile(s,b,enemy.position,step).bp;
+      const partyBlocker=b.enemies.find(member=>member.id!==enemy.id&&member.status==="active"&&Number(member.hp)>0&&member.position?.x===step.x&&member.position?.y===step.y);
+      if(partyBlocker){
+        const attackCost=Math.max(1,Number(enemy.attackBP)||2);
+        if(enemy.turnBP>=attackCost+movementCost){
+          const betrayal=resolveRaidRoutBetrayal(s,party,enemy,partyBlocker,retreatersForRout(),b.turn);
+          if(betrayal){
+            enemy.turnBP-=attackCost;
+            b.log.unshift(enemy.name+" BETRAYED "+partyBlocker.name+" during the rout, sacrificing an ally to clear the escape lane for "+betrayal.damage+" damage.");
+            if(betrayal.downed&&spendUnitMovement(enemy,step)){
+              b.log.unshift(enemy.name+" pushed past the downed "+partyBlocker.name+" and continued toward the entrance.");
+              return 1;
+            }
+            return 0;
+          }
+        }
+        const exits=[{x:step.x+1,y:step.y},{x:step.x-1,y:step.y},{x:step.x,y:step.y+1},{x:step.x,y:step.y-1}].filter(point=>
+          point.x>=0&&point.y>=0&&point.x<width&&point.y<height&&
+          !rooms.some(room=>room.x===point.x&&room.y===point.y&&(room.blocking||room.template==="wall"))&&
+          !b.enemies.some(member=>member.id!==enemy.id&&member.id!==partyBlocker.id&&["active","downed"].includes(member.status)&&member.position.x===point.x&&member.position.y===point.y)&&
+          !s.units.some(unit=>unit.status==="active"&&unit.floorId===b.floorId&&unit.position?.x===point.x&&unit.position?.y===point.y)&&
+          !(b.playerPosition.x===point.x&&b.playerPosition.y===point.y));
+        if(enemy.turnBP<2+movementCost)return 0;
+        if(!exits.length){
+          enemy.turnBP-=2;
+          const collision=Math.max(1,Math.ceil(Math.min(unitSize(enemy),unitSize(partyBlocker))*.5));
+          markRoutImpact(enemy,collision,partyBlocker);markRoutImpact(partyBlocker,collision,enemy);
+          if(s.relationships){adjustRelationship(s,enemy.id,partyBlocker.id,{trust:-2,bond:-1},"Allies injured each other while forcing through a blocked escape route.");adjustRelationship(s,partyBlocker.id,enemy.id,{trust:-2,bond:-1});}
+          b.log.unshift(enemy.name+" and "+partyBlocker.name+" injured each other in a desperate struggle over the blocked escape lane.");
+          return 0;
+        }
+        const shoveChance=raidRoutShoveChance(s,enemy,partyBlocker,retreatersForRout(),party.retreatPlan?.leaderId);
+        enemy.turnBP-=2;
+        if(Math.random()<shoveChance&&spendUnitMovement(enemy,step)){
+          partyBlocker.position=exits[0];
+          if(s.relationships)adjustRelationship(s,partyBlocker.id,enemy.id,{trust:-3,bond:-1},partyBlocker.name+" lost trust after being shoved aside during a rout.");
+          b.log.unshift(enemy.name+" shoved past "+partyBlocker.name+" to escape · "+Math.round(shoveChance*100)+"% success chance.");
+          return 1;
+        }
+        const collision=Math.max(1,Math.ceil(Math.min(unitSize(enemy),unitSize(partyBlocker))*.5));
+        markRoutImpact(enemy,collision,partyBlocker);markRoutImpact(partyBlocker,collision,enemy);
+        if(s.relationships){adjustRelationship(s,enemy.id,partyBlocker.id,{trust:-2,bond:-1});adjustRelationship(s,partyBlocker.id,enemy.id,{trust:-2,bond:-1});}
+        b.log.unshift(enemy.name+" failed to shove past "+partyBlocker.name+"; both allies took "+collision+" collision damage.");
+        return 0;
+      }
       const blocker=s.units.find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position?.x===step.x&&u.position?.y===step.y);
       if(!blocker){return spendUnitMovement(enemy,step)?1:0;}
-      const movementCost=movementProfile(enemy).walkBP*movementTerrainProfile(s,b,enemy.position,step).bp;
       if((enemy.turnBP||0)<2+movementCost)return 0;
       const enemyPoise=unitSize(enemy)*10,blockerPoise=Math.max(Number(blocker.poise)||unitSize(blocker)*10,unitSize(blocker)*10);
       const exits=[{x:step.x+1,y:step.y},{x:step.x-1,y:step.y},{x:step.x,y:step.y+1},{x:step.x,y:step.y-1}].filter(p=>
@@ -3828,6 +3877,7 @@
       return 1;
     };
     const retreaters=b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating);
+    const retreatersForRout=()=>retreaters.filter(member=>["active","downed"].includes(member.status));
     const retreatPlan=party.retreatPlan;
     const retreatLeader=retreaters.find(member=>member.id===retreatPlan?.leaderId&&member.status==="active")||retreaters.find(member=>member.status==="active")||null;
     if(retreatPlan&&retreatLeader)retreatPlan.leaderId=retreatLeader.id;
