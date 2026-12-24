@@ -126,7 +126,7 @@ test("old saves migrate milestone objects and catch up to the correct evolved fo
   const loaded = E.load(state);
   const migrated = loaded.units.find(entry => entry.id === unit.id);
   assert.equal(migrated.unitKey, "dragon_ancient_evo2");
-  assert.equal(migrated.name, "Dragon Sovereign");
+  assert.equal(migrated.name, "Dragon Emperor");
   assert.equal(migrated.evolution, 2);
   assert.equal(migrated.rank, "SS");
   assert.equal(rankCount(migrated), 4);
