@@ -4592,36 +4592,63 @@
       return party.visibleTiles;
     };
     refreshPartyVision();
-    const previousLeader=party.leaderId?b.enemies.find(member=>member.id===party.leaderId)||null:null;
-    if(!party.leaderId||!b.enemies.some(member=>member.id===party.leaderId&&member.status==="active"&&Number(member.hp)>0)){
-      const nextLeader=enemyOrder.find(member=>member.status==="active"&&Number(member.hp)>0);
-      party.leaderId=nextLeader?.id||null;
-      if(nextLeader&&previousLeader&&previousLeader.id!==nextLeader.id){
-        b.log.unshift(previousLeader.status==="downed"
-          ?nextLeader.name+" took command after "+previousLeader.name+" was incapacitated."
-          :nextLeader.name+" assumed command after "+previousLeader.name+" became unavailable.");
-      }
-    }
-    party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
     const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
-    const dutyRefresh=refreshRaidPartyDuties(party,enemyOrder,b.turn);
-    for(const change of dutyRefresh.changes)b.log.unshift(change.toId
-      ?"Party reassigned "+change.duty+" duty from "+change.fromName+" to "+change.toName+"."
-      :"Party lost its "+change.duty+" duty after "+change.fromName+" became unavailable.");
-    const raidLeader=enemyOrder.find(e=>e.id===party.leaderId&&e.status==="active")||null;
+    const partyLeaderStates=party.partyLeaderStates&&typeof party.partyLeaderStates==="object"?party.partyLeaderStates:{};
+    if(!Object.keys(partyLeaderStates).length){
+      party.partyLeaderStates={legacy:{partyId:"legacy-deployment",memberIds:enemyOrder.map(member=>member.id),leaderId:party.leaderId||enemyOrder.find(member=>member.status==="active")?.id||null,leaderDeaths:0,recentDeaths:[],dutyAssignments:{},doctrineLeaderId:null,leaderProfile:{},leaderDoctrine:null}};
+    }
+    const leaderOrderChanges=[];
+    const persistentRegistry=s.world?.order?.namedAdventurers;
+    for(const [partyId,groupState] of Object.entries(party.partyLeaderStates)){
+      const members=enemyOrder.filter(member=>groupState.memberIds?.includes(member.id));
+      if(!members.length)continue;
+      groupState.recentDeaths=Array.isArray(groupState.recentDeaths)?groupState.recentDeaths:[];
+      const previousGroupLeader=members.find(member=>member.id===groupState.leaderId)||null;
+      if(!previousGroupLeader||previousGroupLeader.status!=="active"||Number(previousGroupLeader.hp)<=0){
+        const successor=members.find(member=>member.status==="active"&&Number(member.hp)>0);
+        if(successor&&successor.id!==groupState.leaderId){
+          groupState.leaderDeaths=(Number(groupState.leaderDeaths)||0)+1;
+          groupState.leaderId=successor.id;
+          const persistentParty=persistentRegistry?.parties?.[partyId];
+          if(persistentParty)persistentParty.leaderId=successor.id;
+          b.log.unshift(successor.name+" assumed command of "+(persistentParty?.name||"their party")+" after its leader became unavailable.");
+          if(groupState.leaderDeaths>=3)groupState.retreatReason="Three party leaders were killed.";
+        }else if(!successor)groupState.leaderId=null;
+      }
+      groupState.recentDeaths=groupState.recentDeaths.filter(death=>b.turn-Number(death.turn||0)<=2);
+      const dutyRefresh=refreshRaidPartyDuties(groupState,members,b.turn);
+      for(const change of dutyRefresh.changes)leaderOrderChanges.push(change.toId
+        ?"Party reassigned "+change.duty+" duty from "+change.fromName+" to "+change.toName+"."
+        :"Party lost its "+change.duty+" duty after "+change.fromName+" became unavailable.");
+      const groupLeader=members.find(member=>member.id===groupState.leaderId&&member.status==="active")||null;
+      if(!groupLeader)continue;
+      const groupDoctrine=raidPartyDoctrine(groupLeader,objective,members.filter(member=>member.status==="active"||member.status==="downed"));
+      groupDoctrine.goal=party.leaderGoal||objective;
+      groupState.leaderProfile=clone(normalizePlaystyle(groupLeader.playstyle||{}).party_leadership);
+      if(groupState.doctrineLeaderId!==groupLeader.id){
+        applyRaidLeaderOrders(s,groupState,members,groupLeader,groupDoctrine);
+        groupState.doctrineLeaderId=groupLeader.id;
+      }
+      groupState.leaderDoctrine=clone(groupDoctrine);
+      const assignments=assignRaidSquadOrders(groupState,members,groupLeader,groupDoctrine,objective,b.turn);
+      for(const change of assignments.changes)leaderOrderChanges.push(change.from
+        ?"Party leader reassigned Stack "+(change.stackIndex+1)+" from "+change.from+" to "+change.to+"."
+        :"Party leader assigned Stack "+(change.stackIndex+1)+" to "+change.to+".");
+    }
+    for(const message of leaderOrderChanges)b.log.unshift(message);
+    party.recentDeaths=party.recentDeaths.filter(death=>b.turn-Number(death.turn||0)<=2);
+    const primaryGroup=party.partyLeaderStates[party.primaryPartyId]||Object.values(party.partyLeaderStates)[0]||null;
+    if(primaryGroup?.leaderId)party.leaderId=primaryGroup.leaderId;
+    party.leaderDeaths=Object.values(party.partyLeaderStates).reduce((total,group)=>total+(Number(group.leaderDeaths)||0),0);
+    if(party.leaderDeaths>=3)party.retreatReason=party.retreatReason||"Three party leaders were killed.";
+    const raidLeader=enemyOrder.find(member=>member.id===primaryGroup?.leaderId&&member.status==="active")||null;
     const leaderGoal=party.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue"}[objective]||objective);
     party.leaderGoal=leaderGoal;
-    const raidDoctrine=raidPartyDoctrine(raidLeader,objective,activeParty);
+    const raidDoctrine=clone(primaryGroup?.leaderDoctrine||raidPartyDoctrine(raidLeader,objective,activeParty));
     raidDoctrine.goal=leaderGoal;
     const raidProfile=raidObjectiveProfile(objective,raidDoctrine);
     party.leaderProfile=raidLeader?clone(normalizePlaystyle(raidLeader.playstyle||{}).party_leadership):party.leaderProfile||{};
-    if(raidLeader&&party.doctrineLeaderId!==raidLeader.id){applyRaidLeaderOrders(s,party,activeParty,raidLeader,raidDoctrine);party.doctrineLeaderId=raidLeader.id;}
     party.leaderDoctrine=clone(raidDoctrine);
-    const squadAssignment=assignRaidSquadOrders(party,enemyOrder,raidLeader,raidDoctrine,objective,b.turn);
-    for(const change of squadAssignment.changes)b.log.unshift(change.from
-      ?"Party leader reassigned Stack "+(change.stackIndex+1)+" from "+change.from+" to "+change.to+"."
-      :"Party leader assigned Stack "+(change.stackIndex+1)+" to "+change.to+".");
-
     const partyMaxHp=b.enemies.reduce((n,e)=>n+(e.maxHp||0),0);
     const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):e.status==="downed"?Math.max(0,Number(e.downedHp)||0):0),0);
     const partyHpPct=partyMaxHp?partyCurrentHp/partyMaxHp*100:0;
