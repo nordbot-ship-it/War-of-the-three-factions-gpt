@@ -7,10 +7,10 @@
   const catalog = window.GameMonsterCatalog;
   if (!catalog || !catalog.units) throw new Error("Base monster catalogue must load before race monster catalogue.");
   const roleTemplates = {
-    melee: catalog.units.rat.playstyle,
-    tank: catalog.units.orc.playstyle,
-    ranged: catalog.units.bat.playstyle,
-    support: catalog.units.slime.playstyle
+    rat: catalog.units.rat.playstyle,
+    orc: catalog.units.orc.playstyle,
+    bat: catalog.units.bat.playstyle,
+    slime: catalog.units.slime.playstyle
   };
   const entries = [
   {
@@ -830,7 +830,7 @@
     "playstyleTemplate": "rat"
   },
   {
-    "id": "oni_calammity",
+    "id": "oni_calamity",
     "name": "Calamity Oni",
     "rank": "S",
     "role": "melee",
