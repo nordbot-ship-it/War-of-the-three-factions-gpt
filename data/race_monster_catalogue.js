@@ -21828,10 +21828,10 @@
     if(rootId==="slime"){
       // Slimes have no fear, social instincts, tactical caution, or protective drive.
       // In combat they simply drift toward the nearest potential prey.
-      Object.assign(unit.playstyle.formation,{frontline:100,midline:15,backline:0,flanker:0,backstab:0});
+      Object.assign(unit.playstyle.formation,{frontline:100,midline:15+stage*3,backline:0,flanker:0,backstab:0});
       Object.assign(unit.playstyle.movement,{close_distance:100,maintain_distance:0,create_distance:0,split_from_stack:0,flank:0,backstab:0,pursue:100,disengage:0,return_to_formation:0,protect_position:0});
       Object.assign(unit.playstyle.action_preferences,{attack:100,use_skill:100,use_spell:0,dodge:0,block:0,parry:0,counterattack:0,shove:0,charge:0,guard:0,intercept:0,retreat:0,recover:0});
-      Object.assign(unit.playstyle.target_preferences,{nearest_enemy:100,lowest_health:0,highest_threat:0,enemy_healer:0,enemy_mage:0,enemy_ranged:0,enemy_leader:0,enemy_support:0,isolated_enemy:0,attacking_ally:0,vulnerable_enemy:0});
+      Object.assign(unit.playstyle.target_preferences,{nearest_enemy:100,lowest_health:0,highest_threat:stage*4,enemy_healer:0,enemy_mage:0,enemy_ranged:0,enemy_leader:0,enemy_support:0,isolated_enemy:0,attacking_ally:0,vulnerable_enemy:0});
       Object.assign(unit.playstyle.survival,{risk_tolerance:100,self_preservation:0,ally_preservation:0,resource_conservation:0,critical_health_retreat:0,fight_to_death:100,protect_leader:0,protect_healer:0});
       Object.assign(unit.playstyle.teamwork,{stay_with_stack:0,assist_ally:0,protect_allies:0,heal_ally:0,revive_ally:0,follow_leader:0,coordinate_attacks:0,surround_enemy:0,avoid_friendly_fire:100});
       Object.assign(unit.playstyle.tactical,{stealth_preference:0,ambush_preference:0,enemy_formation_disruption:0,prisoner_protection_no_capture:0,prisoner_rescue:0,objective_priority:0,reinforcement_preference:0});
