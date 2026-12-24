@@ -7,10 +7,11 @@ const E = window.GameEngine;
 
 function stateWithStack() {
   const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
-  const entry = Object.entries(E.catalogs.units).find(([, unit]) => ["F", "E"].includes(unit.rank));
+  const entry = Object.entries(E.catalogs.units).find(([, unit]) => ["F", "E"].includes(unit.rank) && Number(unit.size || 1) <= 1);
   assert.ok(entry, "a summonable low-rank monster exists in the unit catalogue");
   const [key] = entry;
-  const stack = E.summonUnit(state, key, 4, { x: 1, y: 1 }, true);
+  const summoned = E.summonUnit(state, key, 4, { x: 1, y: 1 }, true);
+  const stack = state.units.find(unit => unit.id === summoned.id);
   return { state, stack };
 }
 
