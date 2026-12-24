@@ -21345,6 +21345,10 @@
 ];
   for (const entry of entries) {
     const {playstyleTemplate,...unit} = entry;
+    unit.evolution = 0;
+    unit.evolvesFrom = null;
+    unit.evolvesTo = null;
+    unit.evolutionRootId = unit.id;
     unit.playstyle = JSON.parse(JSON.stringify(roleTemplates[playstyleTemplate] || roleTemplates.rat));
     const p = unit.playstyle;
     const add = (group, values) => {
@@ -21405,9 +21409,264 @@
     }
     catalog.units[unit.id] = unit;
   }
+
+  // Evolution chains are data-linked. Every existing catalogue creature is a
+  // stage-0 root and receives exactly three descendants (stages 1, 2, and 3).
+  const evolutionNames = Object.freeze({
+    slime: ["Gelatinous Mass", "Gluttonous Ooze", "Apex Ooze"],
+    rat: ["Dire Rat", "Plague Rat", "Rat King"],
+    bat: ["Giant Bat", "Bloodwing Bat", "Night Terror Bat"],
+    wolf: ["Direwolf", "Alpha Direwolf", "Fenrir"],
+    goblin: ["Hobgoblin", "Goblin Warlord", "Goblin King"],
+    kobold: ["Drake-Kobold", "Wyrmguard Kobold", "Kobold Dragonlord"],
+    orc: ["Orc Warrior", "Orc General", "Orc Warlord"],
+    dark_elf: ["Nightblade", "Shadow Assassin", "Dread Matriarch"],
+
+    human_scout: ["Veteran Border Scout", "Pathfinder Captain", "Horizon Pathfinder"],
+    human_footman: ["Armsman", "Shield Veteran", "War Marshal"],
+    human_crossbow: ["Marksman", "Master Crossbowman", "Royal Ballista Captain"],
+    human_knight: ["Knight Banneret", "Oathbound Paladin", "Radiant Justicar"],
+    human_priest: ["Battle Cleric", "High Priest", "Archbishop of Dawn"],
+    human_ranger: ["Deepwood Ranger", "Wild Hunt Warden", "Starfall Pathfinder"],
+    human_paladin: ["Grand Paladin", "Dawn Champion", "Celestial Paragon"],
+    human_battlemage: ["War Arcanist", "Archmagus", "Starfire Archmage"],
+    human_saint: ["Exalted Saint Knight", "Seraphic Justicar", "Ascendant Paragon"],
+    human_warcaptain: ["High Commander", "Lord Marshal", "Conqueror General"],
+    human_hero: ["Mythic Hero", "Ascendant Hero", "Godslayer Champion"],
+    human_archon: ["High Archon", "Celestial Archon", "Empyrean Sovereign"],
+
+    oni_imp: ["Cinder Fiend", "Ashen Oni", "Inferno Demon"],
+    oni_brute: ["Orc Marauder", "Ogre Berserker", "Oni Warbrute"],
+    oni_shaman: ["Magma Shaman", "Caldera Oracle", "Primordial Pyromancer"],
+    oni_ogrekin: ["Ogre Warrior", "Ogre General", "Ogre Warlord"],
+    oni_dancer: ["Blazing Blade Dancer", "Inferno Duelist", "Phoenix Dancer"],
+    oni_hornguard: ["Horned Bulwark", "Molten Guardian", "Calamity Bastion"],
+    oni_champion: ["Oni Vanguard", "Oni Paragon", "Oni Warbringer"],
+    oni_magi: ["Cinder Archmage", "Volcanic Sovereign", "Worldfire Magus"],
+    oni_tyrant: ["Ashen Tyrant", "Caldera King", "Primordial Tyrant"],
+    oni_warlord: ["Dread Emperor", "Cataclysm Marshal", "Infernal Shogun"],
+    oni_calamity: ["Worldfire Oni", "Calamity Avatar", "Cataclysm Incarnate"],
+    oni_demonking: ["Infernal Demon King", "Primordial Oni Emperor", "Lord of the First Flame"],
+
+    demonic_fiendling: ["Hell Imp", "Greater Fiend", "Dread Archdemon"],
+    demonic_hellhound: ["Cerberus Alpha", "Infernal Cerberus", "Hound of Apocalypse"],
+    demonic_screecher: ["Void Harrier", "Soul Banshee", "Abyssal Dreadwing"],
+    demonic_succubus: ["Abyssal Enchantress", "Night Temptress", "Queen of Ruin"],
+    demonic_hellknight: ["Dread Paladin", "Abyssal Dreadknight", "Infernal Executioner"],
+    demonic_dreadstalker: ["Soulstalker", "Night Terror", "Oblivion Hunter"],
+    demonic_abomination: ["Dread Abomination", "Worldrot Behemoth", "Primordial Horror"],
+    demonic_doomcaster: ["Ruin Caster", "Cataclysm Archmage", "Endbringer"],
+    demonic_overlord: ["Abyssal Overlord", "Demon Prince", "Hell Sovereign"],
+    demonic_soulreaper: ["Grim Reaper", "Death Incarnate", "Soul Harvester Supreme"],
+    demonic_archfiend: ["Greater Archfiend", "Demon Monarch", "Abyssal Godfiend"],
+    demonic_pitlord: ["Hell Tyrant", "Abyssal Warlord", "Infernal Godking"],
+
+    elf_glimmer: ["Moonlight Archer", "Starfall Ranger", "Astral Huntress"],
+    elf_woodguard: ["Elder Barkbound", "Grove Matriarch", "Worldroot Avatar"],
+    elf_moonbow: ["Lunar Marksman", "Moonwarden", "Celestial Sharpshooter"],
+    elf_dryad: ["Elder Dryad", "Grove Queen", "Worldtree Nymph"],
+    elf_spellweaver: ["High Spellweaver", "Arcane Sage", "Astral Archmage"],
+    elf_grovewarden: ["Ancient Grove Warden", "Worldroot Guardian", "Verdant Colossus"],
+    elf_silverknight: ["Moonsteel Knight", "Starfall Templar", "Eternal Sentinel"],
+    elf_starseer: ["Oracle of Stars", "Celestial Seer", "Astral Oracle"],
+    elf_eldersentinel: ["Ancient Sentinel", "Eternal Warden", "Worldtree Guardian"],
+    elf_windcaller: ["Tempest Caller", "Storm Archon", "Sky Sovereign"],
+    elf_everqueen: ["Worldtree Avatar", "Verdant Goddess", "Everqueen Ascendant"],
+    elf_stormlord: ["Tempest Sovereign", "Storm Titan", "Skyfather Dragon"],
+
+    dwarf_prospector: ["Deep Delver", "Rune Seeker", "Worldforger"],
+    dwarf_miner: ["Tunnel Breaker", "Stonebreaker", "Mountain King"],
+    dwarf_crossbow: ["Rune Marksman", "Siege Sniper", "Thunderbolt Artillerist"],
+    dwarf_shieldbearer: ["Ironwall Guardian", "Adamant Bastion", "Mountain Bulwark"],
+    dwarf_runesmith: ["Master Runesmith", "Forge Arcanist", "Runelord"],
+    dwarf_berserker: ["Iron Berserker", "Rune Berserker", "Worldbreaker"],
+    dwarf_ironbreaker: ["Adamantine Breaker", "Titanbreaker", "Forge Colossus"],
+    dwarf_artillerist: ["Master Artillerist", "Runic Bombardier", "Dragonfire Siege Master"],
+    dwarf_thane: ["Forge Thane", "High Thane", "Ancestor King"],
+    dwarf_forgepriest: ["High Runeseer", "Anvil Prophet", "Deep Forge Hierophant"],
+    dwarf_titan: ["Granite Titan", "Adamant Colossus", "Worldforge Titan"],
+    dwarf_ancientking: ["Rune Emperor", "Anvil Sovereign", "Primordial Forge King"],
+
+    slime_glob: ["Splitter Glob", "Acid Glob", "Blight Slime"],
+    slime_acid: ["Corrosive Slime", "Caustic Ooze", "Worldmelt Slime"],
+    slime_mimic: ["Treasure Mimic", "Mimic Lord", "Devourer Mimic"],
+    slime_iron: ["Steel Slime", "Adamant Slime", "Fortress Ooze"],
+    slime_frost: ["Glacier Slime", "Absolute Zero Slime", "Everfrost Monarch"],
+    slime_healer: ["Verdant Slime", "Lifeweaver Slime", "Genesis Slime"],
+    slime_prism: ["Spectrum Slime", "Aurora Slime", "Prismatic Sovereign"],
+    slime_void: ["Abyss Slime", "Null Slime", "Void Eater"],
+    slime_colossus: ["Slime Titan", "Primordial Colossus", "Worldslime"],
+    slime_queen: ["Slime Empress", "Matriarch of Ooze", "Primordial Mother"],
+    slime_primordial: ["Genesis Ooze", "Worldroot Slime", "Cosmic Primordial"],
+    slime_worldeater: ["World Devourer", "Star Eater", "Entropy Slime"],
+
+    beast_hawk: ["Warhawk", "Stormhawk", "Thunder Roc"],
+    beast_direwolf: ["Alpha Direwolf", "Fenrir Wolf", "Worldfang Fenrir"],
+    beast_boar: ["Ironhide Boar", "Dread Boar", "Mountainbreaker Boar"],
+    beast_griffin: ["Royal Griffin", "Sunwing Griffin", "Celestial Gryphon"],
+    beast_basilisk: ["Greater Basilisk", "King Basilisk", "Petrifying Tyrant"],
+    beast_manticore: ["Dread Manticore", "Royal Manticore", "Chimera King"],
+    beast_warbeast: ["Juggernaut Beast", "Dread Behemoth", "Apex Behemoth"],
+    beast_thunderbird: ["Storm Roc", "Tempest Phoenix", "Skyfire Sovereign"],
+    beast_chimera: ["Ancient Chimera", "Prime Chimera", "Cataclysm Chimera"],
+    beast_ancientwyrm: ["Labyrinth Warlord", "Minotaur King", "Asterion the Eternal"],
+    beast_phoenix: ["Elder Phoenix", "Solar Phoenix", "Eternal Phoenix"],
+    beast_behemoth: ["Ancient Behemoth", "Worldbreaker Behemoth", "Titan of the Deep"],
+
+    fairy_sprite: ["Pixie", "High Pixie", "Fae Luminary"],
+    fairy_pollen: ["Bloom Wisp", "Petal Spirit", "Springheart"],
+    fairy_thornling: ["Thorn Goblin", "Briarblade Hobgoblin", "Verdant Goblin King"],
+    fairy_nymph: ["Grove Nymph", "Dryad Queen", "Worldtree Nymph"],
+    fairy_gladeblade: ["Thorn Duelist", "Briarblade Captain", "Wildwood Champion"],
+    fairy_pixiearcher: ["Moonwing Archer", "Starlight Huntress", "Astral Fae Archer"],
+    fairy_guardian: ["Grove Protector", "Elder Fae Guardian", "Guardian of the First Glade"],
+    fairy_hexer: ["Briar Hexer", "Hollow Witch", "Queen of Thorns"],
+    fairy_queenknight: ["Thornbound Champion", "Fae High Knight", "Crownless Paragon"],
+    fairy_archdruid: ["Elder Archdruid", "Verdant Archsage", "Worldroot Druid"],
+    fairy_highqueen: ["Queen of Seasons", "Fae Empress", "Sovereign of the First Court"],
+    fairy_wildhunt: ["Wild Hunt King", "Eternal Huntsman", "King of the Unseelie"],
+
+    vampiric_bat: ["Bloodwing Bat", "Night Terror Bat", "Crimson Dreadwing"],
+    vampiric_ghoul: ["Grave Ghoul", "Ghoul Stalker", "Corpse King"],
+    vampiric_lycanthrope: ["Beastborn Lycanthrope", "Moonfang Werewolf", "Fenrir Revenant"],
+    vampiric_lilim: ["Blood Lilim", "Night Enchantress", "Queen of Sanguine"],
+    vampiric_living_mail: ["Bloodsteel Armor", "Crimson Dreadplate", "Deathless Aegis"],
+    vampiric_werewolf: ["Bloodfang Werewolf", "Dire Lycanthrope", "Moonlit Ravager"],
+    vampiric_dhampir: ["Elder Dhampir", "Blood Prince", "Progenitor Scion"],
+    vampiric_bloodknight: ["Crimson Templar", "Death Knight", "Bloodbound Dreadlord"],
+    vampiric_nosferatu: ["Ancient Nosferatu", "Night Sovereign", "Lord of the Eclipse"],
+    vampiric_bloodlord: ["High Blood Lord", "Sanguine Monarch", "First Vampire Lord"],
+    vampiric_ancient: ["Ancient Progenitor", "Bloodline Primarch", "First of All Night"],
+    vampiric_firstborn: ["Firstborn Ascendant", "Elder of Eternity", "Night's Origin"],
+
+    dragon_glider: ["Draconid Stalker", "Draconid Skyguard", "Draconic Starcaller"],
+    dragon_fang: ["Drake", "Wyrm", "Wyvern"],
+    dragon_spitter: ["Elder Basilisk", "Draconic Basilisk Lord", "Primordial Basilisk"],
+    dragon_guard: ["Drake Guardian", "Wyrm Guardian", "Ancient Draconic Warden"],
+    dragon_frost: ["Great Wyvern", "Elder Wyvern", "Stormwing Dragon"],
+    dragon_storm: ["Flame Drake", "Magma Wyrm", "Worldfire Dragon"],
+    dragon_flameknight: ["Molten Golem", "Volcanic Colossus", "Magma Titan"],
+    dragon_warden: ["Dragonlord Warden", "Elder Dragon Sentinel", "Primordial Dragon Warden"],
+    dragon_eldersage: ["Ancient Wyrm", "Celestial Wyrm", "World Serpent"],
+    dragon_skyterror: ["Tempest Wyvern", "Skybreaker Dragon", "Sky Tyrant"],
+    dragon_ancient: ["Elder Dragon", "Dragon Sovereign", "World Dragon"],
+    dragon_primordial: ["Cosmic Dragon", "Dragon God", "Creator Wyrm"],
+
+    fallen_angel_watcher: ["Fallen Sentinel", "Ashen Vanguard", "Harbinger of Ruin"],
+    fallen_angel_penitent: ["Fallen Zealot", "Vengeful Justicar", "Ashen Executioner"],
+    fallen_angel_cherub: ["Fallen Seraph", "Black Seraph", "Abyssal Cherubim"],
+    fallen_angel_justicar: ["Dread Justicar", "Inquisitor of Ash", "Archon of Vengeance"],
+    fallen_angel_oracle: ["Oracle of Ruin", "Prophecy Reaper", "Endtime Seer"],
+    fallen_angel_serapharcher: ["Blackwing Marksman", "Void Seraph Archer", "Starless Executioner"],
+    fallen_angel_vengeance: ["Avenging Templar", "Dread Vengeance Paladin", "Wrath Archon"],
+    fallen_angel_reaper: ["Black Halo Reaper", "Soul Harvester Seraph", "Death Seraph"],
+    fallen_angel_inquisitor: ["Supreme Inquisitor", "Dread Inquisitor", "Judge of the Abyss"],
+    fallen_angel_harbinger: ["Ruin Harbinger", "Apocalypse Herald", "Endbringer Seraph"],
+    fallen_angel_archseraph: ["Fallen Archseraph", "Seraphic Tyrant", "Sovereign of the Abyss"],
+    fallen_angel_abyssal: ["Abyssal Archseraph", "Void Seraph King", "Fallen God Seraph"]
+  });
+
+  const baseCreatureIds = Object.keys(catalog.units);
+  const missingEvolutionNames = baseCreatureIds.filter(id => !Object.prototype.hasOwnProperty.call(evolutionNames, id));
+  const unknownEvolutionNames = Object.keys(evolutionNames).filter(id => !catalog.units[id]);
+  if (missingEvolutionNames.length || unknownEvolutionNames.length) {
+    throw new Error("Evolution name map mismatch. Missing: " + missingEvolutionNames.join(", ") +
+      ". Unknown: " + unknownEvolutionNames.join(", "));
+  }
+
+  const rankProgression = ["F", "E", "D", "C", "B", "A", "S"];
+  const stageMultipliers = [1, 1.35, 1.8, 2.4];
+  const generatedEvolutionIds = [];
+  for (const baseId of baseCreatureIds) {
+    const base = catalog.units[baseId];
+    const names = evolutionNames[baseId];
+    base.evolution = 0;
+    base.evolvesFrom = null;
+    base.evolutionRootId = baseId;
+    base.evolvesTo = `${baseId}_evo1`;
+    let previousId = baseId;
+
+    for (let stage = 1; stage <= 3; stage++) {
+      const id = `${baseId}_evo${stage}`;
+      if (catalog.units[id]) throw new Error("Duplicate evolution unit id: " + id);
+      const evolved = JSON.parse(JSON.stringify(base));
+      const multiplier = stageMultipliers[stage];
+      const baseRankIndex = Math.max(0, rankProgression.indexOf(base.rank));
+      evolved.id = id;
+      evolved.name = names[stage - 1];
+      evolved.rank = rankProgression[Math.min(rankProgression.length - 1, baseRankIndex + stage)];
+      evolved.creationRankRequirement = evolved.rank;
+      evolved.evolution = stage;
+      evolved.evolvesFrom = previousId;
+      evolved.evolvesTo = stage < 3 ? `${baseId}_evo${stage + 1}` : null;
+      evolved.evolutionRootId = baseId;
+      evolved.hp = Math.max(1, Math.round((Number(base.hp) || 1) * multiplier));
+      evolved.damage = Number(base.damage) === 0 ? 0 : Math.max(1, Math.round(Number(base.damage) * multiplier));
+      evolved.baseXP = Math.max(1, Math.round((Number(base.baseXP) || 1) * Math.pow(1.18, stage)));
+      if (Number.isFinite(Number(base.size))) {
+        evolved.size = Math.round(Number(base.size) * (1 + stage * 0.04) * 100) / 100;
+      }
+      if (base.baseStats && typeof base.baseStats === "object") {
+        evolved.baseStats = JSON.parse(JSON.stringify(base.baseStats));
+        for (const stat of ["hp", "damage", "defense", "magic"]) {
+          if (Number.isFinite(Number(evolved.baseStats[stat]))) {
+            evolved.baseStats[stat] = stat === "damage" && Number(evolved.baseStats[stat]) === 0
+              ? 0 : Math.max(1, Math.round(Number(evolved.baseStats[stat]) * multiplier));
+          }
+        }
+        if (Number.isFinite(Number(evolved.baseStats.size))) {
+          evolved.baseStats.size = evolved.size;
+        }
+        for (const resistance of ["physicalResistance", "magicalResistance"]) {
+          if (Number.isFinite(Number(evolved.baseStats[resistance]))) {
+            evolved.baseStats[resistance] = Math.min(0.85, Math.round((Number(evolved.baseStats[resistance]) + stage * 0.025) * 1000) / 1000);
+          }
+        }
+      }
+      evolved.description = `Evolution ${stage} of ${base.name}. ${base.description || "A stronger form of the original creature."}`;
+      const renameId = value => typeof value === "string" ? value.replaceAll(baseId + "_", id + "_") : value;
+      for (const pool of Object.values(evolved.skillPools || {})) {
+        if (Array.isArray(pool)) {
+          for (const skill of pool) {
+            if (skill && typeof skill === "object" && typeof skill.id === "string") skill.id = renameId(skill.id);
+          }
+        }
+      }
+      for (const field of ["unlockedPassiveSkillIds", "unlockedActiveSkillIds", "unlockedUltimateSkillIds"]) {
+        if (Array.isArray(evolved[field])) evolved[field] = evolved[field].map(renameId);
+      }
+      if (typeof evolved.selectedUltimateSkillId === "string") {
+        evolved.selectedUltimateSkillId = renameId(evolved.selectedUltimateSkillId);
+      }
+      catalog.units[id] = evolved;
+      generatedEvolutionIds.push(id);
+      previousId = id;
+    }
+  }
+
+  // Validate every chain: 0 -> 1 -> 2 -> 3, with no successor after stage 3.
+  for (const baseId of baseCreatureIds) {
+    let expectedParent = baseId;
+    for (let stage = 1; stage <= 3; stage++) {
+      const id = `${baseId}_evo${stage}`;
+      const unit = catalog.units[id];
+      if (!unit || unit.evolution !== stage || unit.evolvesFrom !== expectedParent) {
+        throw new Error("Invalid evolution link for " + id);
+      }
+      const expectedNext = stage < 3 ? `${baseId}_evo${stage + 1}` : null;
+      if (unit.evolvesTo !== expectedNext) throw new Error("Invalid evolution successor for " + id);
+      expectedParent = id;
+    }
+    if (catalog.units[baseId].evolution !== 0 || catalog.units[baseId].evolvesFrom !== null) {
+      throw new Error("Invalid stage-0 root for " + baseId);
+    }
+  }
+  const raceEvolutionIds = generatedEvolutionIds.filter(id => catalog.units[id].raceSummonRequirement !== "always");
   window.GameRaceMonsterCatalog = Object.freeze({
     races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
-    creatureIds:Object.freeze(entries.map(entry => entry.id)),
-    count:entries.length
+    creatureIds:Object.freeze([...entries.map(entry => entry.id), ...raceEvolutionIds]),
+    count:entries.length + raceEvolutionIds.length,
+    baseCreatureCount:entries.length,
+    evolutionCount:raceEvolutionIds.length
   });
 })();
