@@ -72,6 +72,22 @@
 .dwarven-bout-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.86);display:grid;place-items:center;padding:14px;overflow-y:auto}
 .dwarven-bout{width:min(560px,100%);max-height:min(92vh,900px);overflow:auto;background:#1b1b1b;border:1px solid #a58a52;border-radius:16px;padding:20px;box-shadow:0 20px 80px rgba(0,0,0,.8)}
 .vassal-failed-only{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:180px;text-align:center}
+.domination-bout{width:min(760px,100%)}
+.domination-rank-readout{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 13px;background:#111;border:1px solid #484848;border-radius:10px;margin:10px 0}
+.domination-rank-readout strong{color:#e7d29b}
+.domination-bars{grid-template-columns:repeat(3,minmax(0,1fr))}
+.domination-gauge{margin-top:8px;text-align:left;font-size:11px;color:#bbb}
+.domination-track{height:9px;border-radius:9px;background:#333;overflow:hidden;margin-top:5px}
+.domination-track i{display:block;height:100%;background:#c45a4b;border-radius:9px}
+.domination-gauge.strain .domination-track i{background:#c69a43}
+.domination-stance{background:#111;border:1px solid #66563b;border-radius:10px;padding:12px;margin:12px 0}
+.domination-stance p{margin:7px 0 0}
+.domination-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.domination-action{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;min-height:105px;padding:11px}
+.domination-action .domination-action-meta{font-size:11px;color:#e7d29b}
+.domination-action small{font-size:11px;line-height:1.4;color:#bbb}
+.domination-action:disabled{opacity:.35}
+@media(max-width:560px){.domination-bars{grid-template-columns:1fr}.domination-actions{grid-template-columns:1fr}}
 .dwarven-bout h2{margin:8px 0 4px;font-size:25px;color:#e7d29b}
 .dwarven-bout .bout-stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
 .dwarven-bout .bout-stat{background:#111;border:1px solid #444;border-radius:10px;padding:10px;text-align:center}
@@ -259,6 +275,14 @@ function vassalTargetLookup(id){return state.units.find(u=>u.id===id&&!u.vassal&
 function vassalChallengeMarkup(){
  const c=E.getVassalChallengePrompt(state);if(!c)return '';
  const history=(c.history||[]).map(row=>'<div class="label">'+esc(row.message||'')+'</div>').join('');
+ if(c.system==='domination'){
+  if(c.status==='won'||c.status==='lost')return '<div class="dwarven-bout-backdrop"><section class="dwarven-bout domination-bout" role="dialog" aria-modal="true"><h2>'+(c.status==='won'?'Domination Successful':'Domination Failed')+'</h2><p>'+esc(c.result)+'</p><div class="bout-stat-row"><div class="bout-stat"><span class="label">Resolve remaining</span><b>'+Math.round(c.resolve)+'</b></div><div class="bout-stat"><span class="label">Strain</span><b>'+Math.round(c.strain)+'/100</b></div><div class="bout-stat"><span class="label">Rounds used</span><b>'+Math.min(5,c.history.length)+'/5</b></div></div><div class="bout-history">'+history+'</div><button class="primary wide" data-close-vassal-challenge>Continue</button></section></div>';
+  if(c.status!=='playing')return '';
+  const gauge=(label,value,max,kind)=>{const pct=Math.max(0,Math.min(100,(Number(value)||0)/Math.max(1,Number(max)||100)*100));return '<div class="domination-gauge '+kind+'"><div class="row between"><span>'+label+'</span><b>'+Math.round(value)+' / '+max+'</b></div><div class="domination-track"><i style="width:'+pct+'%"></i></div></div>';};
+  const gapText=c.powerGap>0?'+'+c.powerGap+' rank advantage':c.powerGap<0?Math.abs(c.powerGap)+' rank disadvantage':'equal Power ranks';
+  const actionMarkup=(c.actions||[]).map(action=>'<button type="button" class="domination-action" data-vassal-challenge-choice="'+esc(action.id)+'" '+(action.available?'':'disabled')+'><b>'+esc(action.name)+'</b><span class="domination-action-meta">'+esc(action.stat)+(action.id==='physical_overwhelm'?' · '+esc(c.playerPowerRank)+' vs '+esc(c.targetPowerRank):'')+'</span><small>'+esc(action.description)+'</small></button>').join('');
+  return '<div class="dwarven-bout-backdrop"><section class="dwarven-bout domination-bout" role="dialog" aria-modal="true"><div class="row between"><div><h2>DOMINATION</h2><p class="small muted">'+esc(c.targetName)+' · '+esc(c.targetRace)+' · '+esc(c.personality)+' disposition</p></div><button type="button" data-cancel-vassal-challenge>Cancel</button></div><div class="domination-rank-readout"><b>Your Power: '+esc(c.playerPowerRank)+'</b><span>Target Power: '+esc(c.targetPowerRank)+'</span><strong>'+gapText+'</strong></div><div class="bout-stat-row domination-bars"><div class="bout-stat"><span class="label">Target Resolve</span><b>'+Math.round(c.resolve)+'/100</b>'+gauge('Resolve',c.resolve,c.maxResolve,'resolve')+'</div><div class="bout-stat"><span class="label">Your Strain</span><b>'+Math.round(c.strain)+'/100</b>'+gauge('Strain',c.strain,c.maxStrain,'strain')+'</div><div class="bout-stat"><span class="label">Momentum</span><b>'+Math.round(c.momentum)+'/4</b><span class="small">Built by reading and countering the target.</span></div></div><div class="domination-stance"><div class="row between"><b>Round '+c.round+'/5 · '+esc(c.stance.title)+'</b><span class="pill">Target stance</span></div><p>'+esc(c.stance.prompt)+'</p><p class="small"><b>Effective counters:</b> '+c.stance.weakTo.map(esc).join(', ')+'.</p></div><h3>Choose your action</h3><div class="bout-choices domination-actions">'+actionMarkup+'</div><div class="bout-history"><b>Encounter history</b>'+history+'</div></section></div>';
+ }
  if(c.status==='won'||c.status==='lost')return '<div class="dwarven-bout-backdrop"><section class="dwarven-bout" role="dialog" aria-modal="true"><h2>'+(c.status==='won'?'Vassalization Successful':'Vassalization Failed')+'</h2><p>'+esc(c.result)+'</p><p class="small muted">Score: '+c.score+'/'+c.requiredScore+'</p><button class="primary wide" data-close-vassal-challenge>Continue</button></section></div>';
  if(c.status!=='playing')return '';
  return '<div class="dwarven-bout-backdrop"><section class="dwarven-bout" role="dialog" aria-modal="true"><div class="row between"><h2>'+esc(c.title)+'</h2><button type="button" data-cancel-vassal-challenge>Cancel</button></div><p><b>Round '+c.round+'/'+c.rounds+' · '+esc(c.phase)+'</b></p><div class="bout-stat-row"><div class="bout-stat"><span class="label">Progress</span><b>'+c.score+'/'+c.requiredScore+'</b></div><div class="bout-stat"><span class="label">Round</span><b>'+c.round+'/'+c.rounds+'</b></div></div><p>'+esc(c.prompt)+'</p><div class="bout-choices">'+c.choices.map(choice=>'<button type="button" data-vassal-challenge-choice="'+esc(choice[0])+'"><b>'+esc(choice[1])+'</b></button>').join('')+'</div><div class="bout-history">'+history+'</div></section></div>';
@@ -271,7 +295,7 @@ function vassalProcessMarkup(){
  if(status.method==='human_bond')detail='Current Bond: '+Math.round(status.bond||0)+' / '+status.requiredBond+'. '+detail;
  if(status.method==='oni_submission')detail='Personal downing by the Demon Lord and capture are required. '+detail;
  if(status.method==='hells_pact')detail=(status.sacrifice?'Highest-AP item: '+status.sacrifice.name+' · Item rank: '+status.itemRank+' · AP cost: '+status.sacrifice.apCost+' / '+status.requiredAp+' required. ':'')+detail;
- if(status.method==='elven_covenant')detail='Permanent maximum AP loss: '+status.apPenalty+' AP. Random skills lost on completion: '+status.skillsLost+'. '+detail;
+ if(status.method==='elven_covenant')detail='Maximum AP cost: '+(status.apPenaltyRate?Math.round(status.apPenaltyRate*100)+'% of '+status.apBase+' base AP ('+status.apPenalty+' AP currently)':status.apPenaltyFlat+' flat AP')+'. The percentage cost caps at 60%; each additional Elf then costs 200 AP. Random skills lost on completion: '+status.skillsLost+'. '+detail;
  if(status.method==='fairy_trust')detail='Trust: '+Math.round(status.trust||0)+' / '+status.requiredTrust+' · AP payment: '+status.apCost+' ('+Math.round((status.apCostRate||0)*100)+'% of '+status.apMax+' maximum AP). '+detail;
  if(status.method==='vampiric_bloodoath')detail='Blood Chalices in Vault: '+(status.chalices||0)+'. One chalice is consumed per oath. '+detail;
  if(status.method==='fallen_angel_convert')detail='Demon Lord Knowledge: '+status.knowledge+' (requires C) · Trust: '+Math.round(status.trust||0)+' / 70 · AP: '+status.apCost+' ('+Math.round((status.apCostRate||0)*100)+'% of '+status.apMax+' maximum AP). '+detail;
