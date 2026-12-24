@@ -277,7 +277,7 @@
   function calculateKillXP(target={}) {
     const rank=String(target.rank??target.overallRank??"F").toUpperCase();
     const rankMultiplier=KILL_XP_RANK_MULTIPLIER[rank]??KILL_XP_RANK_MULTIPLIER.F;
-    const accumulatedXP=Math.max(0,Number(target.totalXP??target.totalXp??target.xp)||0);
+    const accumulatedXP=Math.max(0,Number(target.totalXP)||0,Number(target.totalXp)||0,Number(target.xp)||0);
     return (BASE_XP+accumulatedXP)*KILL_XP_RATE*rankMultiplier;
   }
   function ensureXPProgression(character){if(!character||typeof character!=="object")return character;const current=Math.max(0,Number(character.xp)||0),lifetime=Math.max(current,Number(character.totalXP??character.totalXp)||0);character.xp=current;character.totalXP=lifetime;return character;}
