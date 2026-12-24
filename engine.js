@@ -3736,8 +3736,9 @@
       const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
       const reach=ownReach(ally),ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
       const physical=category==="melee"||category==="ranged";
-      if(physical){initializeStamina(ally);if(ally.stamina<2){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=2;}
-      else{initializeMana(ally);const cost=manaCostForSpell(ally,{strength:Math.max(1,base),duration:0});if(ally.mana<=effectiveMaxMana(ally)*.05||ally.mana<cost||resourcePersonality(ally)!=="explosive"&&resourceRatio(ally,"mana")<resourceLimit(ally)){b.log.unshift(ally.name+" held back a spell to conserve mana.");return;}drainMana(ally,cost);}
+      const passive=creaturePassiveModifiers(ally);
+      if(physical){initializeStamina(ally);const cost=Math.max(1,Math.ceil(2*passive.staminaCostMultiplier));if(ally.stamina<cost){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=cost;}
+      else{initializeMana(ally);const cost=Math.max(1,Math.ceil(manaCostForSpell(ally,{strength:Math.max(1,base),duration:0})*passive.manaCostMultiplier));if(ally.mana<=effectiveMaxMana(ally)*.05||ally.mana<cost||resourcePersonality(ally)!=="explosive"&&resourceRatio(ally,"mana")<resourceLimit(ally)){b.log.unshift(ally.name+" held back a spell to conserve mana.");return;}drainMana(ally,cost);}
       const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position),incomingDamage:base*weaponDamageMultiplier(ally,category),turn:b.turn,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
