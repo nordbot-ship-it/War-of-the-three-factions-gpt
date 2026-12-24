@@ -31,6 +31,26 @@ test("combat threat accumulates by source and decays gradually across turns", ()
   assert.ok(Math.abs(E.combatThreatScore(actor, tank.id, 5) - 36.4) < .001);
 });
 
+
+test("starting combat seeds presence threat toward visible enemies", () => {
+  const state = combatState(2);
+  const enemy = state.combat.enemies.find(member => member.status === "active");
+  assert.ok(E.combatThreatScore(state.player, enemy.id, state.combat.turn) > 0);
+  assert.ok(E.combatThreatScore(enemy, state.player.id, state.combat.turn) > 0);
+});
+
+test("leaving stealth through a unit order creates high threat for observers", () => {
+  const state = combatState(2);
+  const enemy = state.combat.enemies.find(member => member.status === "active");
+  enemy.position = { ...state.combat.playerPosition };
+  enemy.stealthActive = true;
+  enemy.stealthTier = 2;
+  enemy.stealthEffectiveTier = 2;
+  enemy.stealthWasActive = true;
+  E.setUnitOrder(state, enemy.id, "guard");
+  assert.ok(E.combatThreatScore(state.player, enemy.id, state.combat.turn) >= 50);
+});
+
 test("opening combat threat scales sharply with opponent size and rank", () => {
   const dragon = { id: "dragon", size: 12, totalSize: 12, rank: "S" };
   const rat = { id: "rat", size: .1, totalSize: .1, rank: "F" };
