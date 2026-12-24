@@ -634,6 +634,7 @@
   const CHARACTER_STAT_RANKS=Object.freeze(["F","E","D","C","B","A","S"]);
   const CHARACTER_STAT_ADVANCE_COST=Object.freeze({F:1,E:2,D:5,C:10,B:50,A:100});
   const CHARACTER_STAT_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
+  const characterRankMultiplier=rank=>CHARACTER_STAT_RANK_MULTIPLIER[rank]??(["S+","SS","SSR"].includes(String(rank).toUpperCase())?CHARACTER_STAT_RANK_MULTIPLIER.S:rankFactor(rank));
   function ensureCharacterStats(character){
     if(!character||typeof character!=="object")throw new Error("A character is required.");
     character.statRanks=character.statRanks&&typeof character.statRanks==="object"?character.statRanks:{};
@@ -707,7 +708,7 @@
   }
   function combatStatValue(unit,stat,baseValue=10) {
     const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
-    const points=combatStatPoints(unit,stat),statMultiplier=CHARACTER_STAT_RANK_MULTIPLIER[statRank]??rankFactor(statRank);
+    const points=combatStatPoints(unit,stat),statMultiplier=characterRankMultiplier(statRank);
     const overallMultiplier=CHARACTER_STAT_RANK_MULTIPLIER[overallRank]??rankFactor(overallRank),pointMultiplier=1+points*.003;
     const multiplier=statMultiplier*overallMultiplier*pointMultiplier;
     return {value:clamp(baseValue*multiplier,1,100),points,statRank,overallRank,multiplier};
@@ -718,7 +719,7 @@
     const race=String(unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
     const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
     const magic=combatStatRank(unit,"magic"),points=combatStatPoints(unit,"magic");
-    const overallMult=CHARACTER_STAT_RANK_MULTIPLIER[overall]??rankFactor(overall),magicMult=CHARACTER_STAT_RANK_MULTIPLIER[magic]??rankFactor(magic);
+    const overallMult=characterRankMultiplier(overall),magicMult=characterRankMultiplier(magic);
     return Math.max(1,Math.round(50*overallMult*magicMult*(1+points*.003)*(RACE_MANA_MULTIPLIERS[race]??1)));
   }
   function effectiveMaxMana(unit={}) {
@@ -806,7 +807,7 @@
     const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
     const body=combatStatRank(unit,"body");
     const points=combatStatPoints(unit,"body");
-    const overallMult=CHARACTER_STAT_RANK_MULTIPLIER[overall]??rankFactor(overall),bodyMult=CHARACTER_STAT_RANK_MULTIPLIER[body]??rankFactor(body);
+    const overallMult=CHARACTER_STAT_RANK_MULTIPLIER[overall]??rankFactor(overall),bodyMult=characterRankMultiplier(body);
     return Math.max(1,Math.round(50*overallMult*bodyMult*(1+points*.003)*(RACE_STAMINA_MULTIPLIERS[race]??1)));
   }
   function effectiveMaxStamina(unit={}) {
