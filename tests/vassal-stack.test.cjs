@@ -47,7 +47,7 @@ test("a summoned slime can be converted into one vassal without consuming the re
  const stack=E.summonUnit(state,"slime",3,{x:1,y:1},true);
  const v=E.makeSlimeVassal(state,stack.id);
  assert.equal(v.race,"slime");
- assert.equal(v.method,"monster_conversion");
+ assert.equal(v.method,"elven_covenant");
  assert.equal(state.vassals.length,1);
  assert.equal(state.units.find(u=>u.id===stack.id).count,2);
  assert.equal(state.units.filter(u=>u.vassalId===v.id).length,1);
@@ -68,7 +68,7 @@ test("any active friendly summoned unit can be converted into a vassal",()=>{
  const stack=E.summonUnit(state,"slime",3,{x:1,y:1},true);
  const v=E.makeUnitVassal(state,stack.id);
  assert.equal(v.race,"slime");
- assert.equal(v.method,"monster_conversion");
+ assert.equal(v.method,"elven_covenant");
  assert.equal(state.units.find(u=>u.id===stack.id).count,2);
  assert.equal(state.units.filter(u=>u.vassalId===v.id).length,1);
 });
