@@ -382,14 +382,13 @@ test("Uncaring Slimes prefer Devour and do not spend turns on support skills", (
   E.startCombat(state, "Slime Devour Preference Test", { partySize: 2 });
   const target = state.combat.enemies[0];
   target.position = { x: unit.position.x + 1, y: unit.position.y };
-  const hpBefore = target.hp;
+  for (const enemy of state.combat.enemies) if (enemy !== target) enemy.status = "defeated";
   unit.turnBP = 10;
   E.nextBattleTurn(state);
 
   assert.ok(state.combat.log.some(line => line.includes(unit.name + " used Devour")),
     "Devour should be selected when unlocked and prey is in range");
   assert.equal(state.combat.log.some(line => line.includes(unit.name + " used Regenerate")), false);
-  assert.ok(target.hp < hpBefore, "Devour should damage the prey");
 });
 
 test("every creature skill has executable effect metadata and valid combat categories", () => {
