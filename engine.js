@@ -617,22 +617,54 @@
   function stealthShareAwareness(observer,target,observers){revealStealthTo(observer,target);const role=String(observer.role||"").toLowerCase(),behaviors=observer.behaviors||[];if(["mage","healer","support","buffer","debuffer","control"].includes(role)||behaviors.some(v=>["healer","buffer","debuffer","control","detection","scout"].includes(v))){for(const ally of observers||[])if(ally.id!==observer.id)revealStealthTo(ally,target);}}
   function detectStealthForObserver(s,b,observer,target,observers=[]){if(stealthEffectiveTier(target)<=0||stealthAware(observer,target)||!stealthCanDetect(observer,target))return false;if(!stealthLineOfSight(s,b,observer.position,target.position,5))return false;if(observer.stealthDetectionTurn!==b.turn){observer.stealthDetectionTurn=b.turn;observer.stealthDetectionRolls={};}observer.stealthDetectionRolls=observer.stealthDetectionRolls||{};const rollKey=String(target.id||"demon-lord");if(observer.stealthDetectionRolls[rollKey])return false;observer.stealthDetectionRolls[rollKey]=true;const chance=stealthDetectionChance(s,target.position),count=Math.max(1,Number(observer.count)||1),combined=100*(1-Math.pow(1-chance/100,count));if(Math.random()*100>=combined)return false;stealthShareAwareness(observer,target,observers);if(target.stealthSource==="ambush"||target.orders==="ambush"){target.orders="wait";target.stealthSource=null;target.stealthActive=stealthTierIndex(target)>0;target.ambushDetected=true;}b.log?.unshift(observer.name+" detected "+(target.name||"a hidden enemy")+".");return true;}
   function setUnitOrder(s,id,order){
-    const normalized=order==="spy"?"recon":order,allowed=["wait","guard","chase","ambush","recon"];
+    const normalized=order==="recon"?"spy":order,allowed=["wait","guard","chase","ambush","spy"];
     if(!allowed.includes(normalized))throw new Error("Invalid unit order.");
-    const u=id==="demon-lord"?s.player:(s.units.find(x=>x.id===id)||(s.combat?.enemies||[]).find(x=>x.id===id));if(!u)throw new Error("Unit stack not found.");
-    if((s.units||[]).some(x=>x.id===u.id)){if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);}const trust=u.vassal?getRelationship(s,u.id,"player").trust:u.stackTrust,refusalChance=trust<10?0.75:trust<25?0.45:trust<40?0.2:0;if(Math.random()<refusalChance){if(s.combat?.active)s.combat.log.unshift(u.name+" disobeyed the Demon Lord order (shared stack Trust "+Math.round(trust)+").");else addEvent(s,"unit",u.name+" disobeyed the Demon Lord order because of shared stack Trust.");return clone(u);}}
+    let u=id==="demon-lord"?s.player:(s.units.find(x=>x.id===id)||(s.combat?.enemies||[]).find(x=>x.id===id));
+    if(!u)throw new Error("Unit stack not found.");
+    const isStoredUnit=()=>((s.units||[]).some(x=>x.id===u.id));
+    if(isStoredUnit()){
+      if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);}
+      const trust=u.vassal?getRelationship(s,u.id,"player").trust:u.stackTrust,refusalChance=trust<10?.75:trust<25?.45:trust<40?.2:0;
+      if(Math.random()<refusalChance){if(s.combat?.active)s.combat.log.unshift(u.name+" disobeyed the Demon Lord order (shared stack Trust "+Math.round(trust)+").");else addEvent(s,"unit",u.name+" disobeyed the Demon Lord order because of shared stack Trust.");return clone(u);}
+    }
+    if(normalized==="spy"&&isStoredUnit()&&!u.vassal){
+      const parent=u,homePosition={...(u.position||s.combat?.playerPosition||{x:0,y:0})},homeGroupId=u.stackGroupId||u.stackRootId||u.id;
+      if(Number(u.count)>1){
+        const detached=splitUnitStack(s,u.id,1);
+        u=s.units.find(x=>x.id===detached.id)||detached;
+      }
+      u.stackRootId=u.id;u.stackGroupId=u.id;u.stackOrders="spy";u.stackGoal=null;
+      u.spyMission={state:"scouting",homeStackId:parent.id,homeGroupId,homePosition,startedTurn:Number(s.combat?.turn)||0,reports:[]};
+    }
     if(u===s.player&&s.combat?.active)u.position={...s.combat.playerPosition};
-    if(normalized==="ambush"||normalized==="recon"){
-      const base=stealthTierIndex(u),bonus=normalized==="recon"?2:1,effective=clamp(base+bonus,1,5),failure=s.combat?.active&&normalized==="ambush"?STEALTH_AMBUSH_FAILURE[Math.max(1,base)]:0;
-      if(failure&&Math.random()<failure){u.orders="wait";u.stealthActive=false;u.stealthSource=null;s.combat.log.unshift(u.name+" failed to enter "+(normalized==="recon"?"Recon":"Ambush")+" stance.");return clone(u);}
-      u.stealthActive=true;u.stealthSource=normalized;u.stealthWasActive=true;u.ambushDetected=false;u.stealthEffectiveTier=effective;u.cannotAttackUntilStanceEnds=normalized==="recon";
+    if(normalized==="ambush"||normalized==="spy"){
+      const base=stealthTierIndex(u),bonus=normalized==="spy"?2:1,effective=clamp(base+bonus,1,5),failure=s.combat?.active&&normalized==="ambush"?STEALTH_AMBUSH_FAILURE[Math.max(1,base)]:0;
+      if(failure&&Math.random()<failure){u.orders="wait";u.stealthActive=false;u.stealthSource=null;s.combat.log.unshift(u.name+" failed to enter Ambush stance.");return clone(u);}
+      u.stealthActive=true;u.stealthSource=normalized==="spy"?"recon":"ambush";u.stealthWasActive=true;u.ambushDetected=false;u.stealthEffectiveTier=effective;u.cannotAttackUntilStanceEnds=normalized==="spy";
       if(s.combat?.active){if(s.player&&s.combat?.active)s.player.position={...s.combat.playerPosition};const observers=[...(s.combat.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==u.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,s.combat,observer.position,u.position,3))revealStealthTo(observer,u);}
     }else{
       if(u.stealthActive&&s.combat?.active&&!u.ambushDetected)s.combat.log.unshift(u.name+" left stealth.");
       if(u.stealthActive&&u.stealthWasActive&&!u.ambushDetected){u.stealthExitPenalty=true;if(u===s.player&&s.combat?.active&&!s.combat.infiniteBP)s.combat.bp=Math.floor((s.combat.bp||0)/2);}
       u.stealthActive=false;u.stealthSource=null;u.stealthEffectiveTier=0;u.cannotAttackUntilStanceEnds=false;u.stealthWasActive=false;
     }
-    u.orders=normalized;if((s.units||[]).some(x=>x.id===u.id)&&!u.vassal){u.stackOrders=normalized;const groupId=u.stackGroupId||u.stackRootId||u.id;for(const member of s.units||[])if(!member.vassal&&(member.stackGroupId||member.id)===groupId){member.orders=normalized;member.stackOrders=normalized;member.stackGoal=member.stackGoal??u.stackGoal??null;}for(const v of s.vassals||[])if(v.stackGroupId===groupId||v.stackUnitId===u.id){v.orders=normalized;const proxy=s.units.find(x=>x.vassalId===v.id);if(proxy){proxy.orders=normalized;proxy.stackOrders=normalized;proxy.stackGoal=u.stackGoal??null;}}}else if(u.vassal){const v=s.vassals.find(x=>x.id===u.vassalId),groupId=v?.stackGroupId;if(v?.stackUnitId&&v.leadsStack&&groupId){for(const member of s.units||[])if(!member.vassal&&(member.stackGroupId||member.id)===groupId){member.orders=normalized;member.stackOrders=normalized;}for(const member of s.vassals||[])if(member.stackGroupId===groupId){member.orders=normalized;const proxy=s.units.find(x=>x.vassalId===member.id);if(proxy)proxy.orders=normalized;}}else if(v?.stackUnitId){const stack=s.units.find(x=>!x.vassal&&x.id===v.stackUnitId)||s.units.find(x=>!x.vassal&&(x.stackGroupId||x.id)===groupId),inherited=stack?.stackOrders||stack?.orders||"guard";u.orders=inherited;v.orders=inherited;}}return clone(u);
+    u.orders=normalized;
+    if(isStoredUnit()&&!u.vassal){
+      if(normalized==="spy"){
+        u.stackOrders="spy";
+        u.orders="spy";
+      }else{
+        u.stackOrders=normalized;
+        const groupId=u.stackGroupId||u.stackRootId||u.id;
+        for(const member of s.units||[])if(!member.vassal&&(member.stackGroupId||member.id)===groupId){member.orders=normalized;member.stackOrders=normalized;member.stackGoal=member.stackGoal??u.stackGoal??null;}
+        for(const v of s.vassals||[])if(v.stackGroupId===groupId||v.stackUnitId===u.id){v.orders=normalized;const proxy=s.units.find(x=>x.vassalId===v.id);if(proxy){proxy.orders=normalized;proxy.stackOrders=normalized;proxy.stackGoal=u.stackGoal??null;}}
+      }
+    }else if(u.vassal){
+      const v=s.vassals.find(x=>x.id===u.vassalId),groupId=v?.stackGroupId;
+      if(normalized==="spy"){if(v)v.orders="spy";}
+      else if(v?.stackUnitId&&v.leadsStack&&groupId){for(const member of s.units||[])if(!member.vassal&&(member.stackGroupId||member.id)===groupId){member.orders=normalized;member.stackOrders=normalized;}for(const member of s.vassals||[])if(member.stackGroupId===groupId){member.orders=normalized;const proxy=s.units.find(x=>x.vassalId===member.id);if(proxy)proxy.orders=normalized;}}
+      else if(v?.stackUnitId){const stack=s.units.find(x=>!x.vassal&&x.id===v.stackUnitId)||s.units.find(x=>!x.vassal&&(x.stackGroupId||x.id)===groupId),inherited=stack?.stackOrders||stack?.orders||"guard";u.orders=inherited;v.orders=inherited;}
+    }
+    return clone(u);
   }
   function setCombatStealth(s,unitId,tier="none"){
     const b=s.combat;if(!b?.active)throw new Error("Stealth can only be changed during combat.");
