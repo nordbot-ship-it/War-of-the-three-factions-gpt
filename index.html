@@ -116,11 +116,17 @@ function assignWorldPopulation(world){
  const byFaction={demonLord:0,order:0,neutral:0};
  const byType={city:0,port:0,town:0,castle:0,village:0,fort:0,watch_tower:0,road:0};
  const demonTerritories=tiles.filter(tile=>['you','chaos'].includes(world.owners[tile.id])).sort((a,b)=>a.id.localeCompare(b.id));
- if(!demonTerritories.length)throw new Error('Population cannot be assigned: no Demon Lord-controlled territories exist.');
- // Spread all 5,000 Demon Lords evenly across Demon Lord territories. A new
- // world has 5,000 such territories (one lord each); migrated saves remain valid.
- for(let i=0;i<WORLD_POPULATION_BY_FACTION.demonLord;i++)demonLordAssignments.push(demonTerritories[i%demonTerritories.length].id);
+ if(demonTerritories.length!==WORLD_POPULATION_BY_FACTION.demonLord)throw new Error('Population allocation expected exactly 5,000 Demon Lord territories, found '+demonTerritories.length+'.');
+ // Demon Lords live on their own territories: exactly one population per tile.
+ // These tiles are excluded from both Order and Neutral settlement allocation.
+ for(const tile of demonTerritories){
+  populationByTile[tile.id]=1;
+  demonLordAssignments.push(tile.id);
+  const type=world.tileSets[tile.id];
+  if(Object.prototype.hasOwnProperty.call(byType,type))byType[type]++;
+ }
  byFaction.demonLord=demonLordAssignments.length;
+ // Both civilian populations are assigned in this same post-generation pass.
  for(const faction of ['order','neutral']){
   const eligible=tiles.filter(tile=>{
    const type=world.tileSets[tile.id];
@@ -133,8 +139,9 @@ function assignWorldPopulation(world){
   for(const tile of eligible)byType[tile.type]+=populationByTile[tile.id]||0;
  }
  const total=byFaction.demonLord+byFaction.order+byFaction.neutral;
- if(total!==WORLD_POPULATION_TOTAL)throw new Error('World population total mismatch: '+total+'.');
- return {version:1,total,byFaction,byType,populationByTile,demonLordAssignments,weights:{...WORLD_POPULATION_WEIGHTS}};
+ const tilePopulationTotal=Object.values(populationByTile).reduce((sum,pop)=>sum+pop,0);
+ if(total!==WORLD_POPULATION_TOTAL||tilePopulationTotal!==WORLD_POPULATION_TOTAL)throw new Error('World population total mismatch: faction total '+total+', tile total '+tilePopulationTotal+'.');
+ return {version:2,total,byFaction,byType,populationByTile,demonLordAssignments,weights:{...WORLD_POPULATION_WEIGHTS}};
 }
 function worldTileDistance(startId,targetIds,maxDistance=Infinity){
  const targets=targetIds instanceof Set?targetIds:new Set(targetIds);
@@ -945,7 +952,7 @@ function tileAt(x,y){
  }
  return null;
 }
-function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \d+$/.test(c.name))){assignCountryNames(state.world.countries.countries,state.seed||1)}if(state.world.population?.version!==1)state.world.population=assignWorldPopulation(state.world);if(!countryBorderPath)buildCountryBorderPath();return state.world}
+function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \d+$/.test(c.name))){assignCountryNames(state.world.countries.countries,state.seed||1)}if(state.world.population?.version!==2)state.world.population=assignWorldPopulation(state.world);if(!countryBorderPath)buildCountryBorderPath();return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
