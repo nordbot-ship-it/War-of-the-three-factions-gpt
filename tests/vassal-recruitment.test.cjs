@@ -144,52 +144,58 @@ test("Fallen Angel uses Knowledge as the reward stat only when the target's Magi
  assert.equal(result.status,"won");
  const v=state.vassals[0];assert.equal(v.statRanks.Magic,"S");assert.equal(v.statRanks.Knowledge,"E");assert.equal(v.fallenAngelRewardStat,"Knowledge");
 });
-test("Dragon Domination uses a live Resolve/Strain contest and can vassalize a non-dragon target",()=>{
- const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"A",name:"Human Champion",statRanks:{Power:"F",Magic:"F",Knowledge:"F"}});
- state.player.statRanks={...(state.player.statRanks||{}),Power:"S",Magic:"F",Knowledge:"F"};
+test("Dragon Domination consumes full AP and shows six choices using Demon Lord stat mappings",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"A",name:"Human Champion",statRanks:{Power:"F",Body:"E",Magic:"F",Mana:"F",Knowledge:"F"}});
+ state.player.statRanks={Power:"C",Body:"D",Magic:"D",Mana:"C",Knowledge:"B"};
  const status=E.vassalRecruitmentStatus(state,target);
  assert.equal(status.allowed,true);assert.equal(status.method,"dragon_domination");
  const prompt=E.startVassalChallenge(state,target.id);
  assert.equal(prompt.title,"Domination");assert.equal(prompt.race,"dragon");assert.equal(prompt.system,"domination");
- assert.equal(prompt.resolve,100);assert.equal(prompt.strain,0);assert.equal(prompt.powerGap,6);
- assert.ok(prompt.actions.some(action=>action.id==="physical_overwhelm"));
- const result=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
- assert.equal(result.status,"won");assert.equal(result.history[0].resolveDamage,100);
- const v=state.vassals[0];assert.equal(v.method,"dragon_domination");assert.equal(v.race,"human");assert.equal(v.statRanks.Power,"E");
+ assert.equal(state.player.ap,0);assert.equal(state.vassalChallenge.apPaid,state.player.apMax);
+ assert.equal(prompt.resolve,100);assert.equal(prompt.strain,0);
+ assert.equal(prompt.testStat,"Power");assert.equal(prompt.targetTestRank,"F");assert.equal(prompt.advantageTier,"DOMINATING");
+ assert.deepEqual(prompt.actions.map(action=>action.id),["physical_overwhelm","body_guard","overawe","mana_surge","expose_weakness","random"]);
+ assert.deepEqual(prompt.actions.map(action=>action.playerRank),["A","D","A","C","B","RANDOM"]);
+ assert.equal(state.vassalChallenge.guaranteedCounter,"physical_overwhelm");
+ assert.notEqual(state.vassalChallenge.guaranteedCounter,state.vassalChallenge.randomCounter);
+ assert.ok(prompt.actions.some(action=>action.id===state.vassalChallenge.randomCounter));
+ assert.equal(prompt.stance,undefined);
 });
-test("Dragon Power rank gaps cause a crushing physical Resolve hit: C over F breaks a disciplined target in two actions",()=>{
- const state=stateFor("dragon"),target=captured(state,{race:"ogre",rank:"F",statRanks:{Power:"F",Magic:"F",Knowledge:"F"}});
- target.personality="disciplined";
- state.player.statRanks={...(state.player.statRanks||{}),Power:"C",Magic:"F",Knowledge:"F"};
- const prompt=E.startVassalChallenge(state,target.id);
- assert.equal(prompt.powerGap,3);
- const afterFirst=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
- assert.equal(afterFirst.status,"playing");
- assert.ok(afterFirst.history[0].resolveDamage>=50);
- assert.ok(afterFirst.resolve<=50);
- const afterSecond=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
- assert.equal(afterSecond.status,"won");
+test("Each Dragon Domination choice advances one real world turn and changes the tested target stat",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"F",statRanks:{Power:"F",Body:"F",Magic:"F",Mana:"F",Knowledge:"F"}});
+ const prompt=E.startVassalChallenge(state,target.id),before=state.meta.turn;
+ const result=E.advanceVassalChallenge(state,target.id,state.vassalChallenge.guaranteedCounter);
+ assert.equal(state.meta.turn,before+1);
+ assert.equal(state.player.ap,state.player.apMax);
+ assert.equal(state.vassalChallenge.worldTurnsPassed,1);
+ assert.equal(result.round,2);assert.equal(result.testStat,"Body");
+ assert.equal(result.targetTestRank,"F");
 });
-test("Dragon S Power against F Power can break Resolve in a single physical action",()=>{
- const state=stateFor("dragon"),target=captured(state,{race:"elf",rank:"B",statRanks:{Power:"F",Magic:"F",Knowledge:"F"}});
- state.player.statRanks={...(state.player.statRanks||{}),Power:"S",Magic:"F",Knowledge:"F"};
+test("Dragon Domination pause and resume preserve progress across existing version-2 saves",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"F",statRanks:{Power:"F",Body:"F",Magic:"F",Mana:"F",Knowledge:"F"}});
  E.startVassalChallenge(state,target.id);
- const first=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
- assert.equal(first.status,"playing");assert.ok(first.history[0].resolveDamage>=60);assert.ok(first.resolve<=40);
- const result=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
- assert.equal(result.status,"won");assert.equal(result.resolve,0);
+ E.advanceVassalChallenge(state,target.id,state.vassalChallenge.guaranteedCounter);
+ const pausedRound=state.vassalChallenge.round,pausedResolve=state.vassalChallenge.resolve,pausedHistory=state.vassalChallenge.history.length;
+ assert.equal(E.cancelVassalChallenge(state),true);
+ assert.equal(state.vassalChallenge.status,"paused");
+ const saved=E.save(state),loaded=E.load(saved);
+ assert.equal(loaded.vassalChallenge.status,"paused");
+ assert.equal(loaded.vassalChallenge.round,pausedRound);
+ assert.equal(loaded.vassalChallenge.resolve,pausedResolve);
+ assert.equal(loaded.vassalChallenge.history.length,pausedHistory);
+ const resumed=E.resumeVassalChallenge(loaded);
+ assert.equal(loaded.vassalChallenge.status,"playing");
+ assert.equal(resumed.round,pausedRound);
+ assert.equal(resumed.resolve,pausedResolve);
+ assert.equal(resumed.worldTurnsPassed,1);
+ assert.equal(JSON.parse(saved).formatVersion,2);
 });
-test("Domination's Knowledge actions reveal and exploit a target weakness",()=>{
- const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"F",statRanks:{Power:"F",Magic:"F",Knowledge:"F"}});
- target.personality="cunning";
- state.player.statRanks={...(state.player.statRanks||{}),Power:"F",Magic:"F",Knowledge:"F"};
- const start=E.startVassalChallenge(state,target.id);
- assert.equal(start.stance.id,"feint");
- const exposed=E.advanceVassalChallenge(state,target.id,"expose_weakness");
- assert.equal(exposed.status,"playing");
- assert.equal(state.vassalChallenge.weaknessRevealed,2);
- const exploited=E.advanceVassalChallenge(state,target.id,"exploit");
- assert.ok(exploited.history[1].resolveDamage>exposed.history[0].resolveDamage);
+test("Dragon Domination Random action resolves against one of the Demon Lord's tested stats",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"F",statRanks:{Power:"F",Body:"F",Magic:"F",Mana:"F",Knowledge:"F"}});
+ E.startVassalChallenge(state,target.id);
+ const result=E.advanceVassalChallenge(state,target.id,"random");
+ assert.ok(["Power","Body","Magic","Mana","Knowledge"].includes(result.history[0].stat));
+ assert.equal(result.history[0].choice,"random");
 });
 test("Elf Covenant switches to a flat 200 AP cost after the combined percentage penalty reaches 60%",()=>{
  const state=stateFor("elf");state.player.level=20;state.player.baseApMax=32000;state.player.apMax=32000;state.player.ap=32000;
