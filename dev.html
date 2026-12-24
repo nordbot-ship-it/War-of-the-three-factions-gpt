@@ -157,10 +157,11 @@ window.addEventListener('message',async event=>{
    await Promise.allSettled([window.GameClassCatalogReady||Promise.resolve(),window.GameCharacterNameDataReady||Promise.resolve()]);
    if(data.engineState)state=E.load(data.engineState);
    else{
-    const start=data.start||{id:'world-start',country:'Unknown Region',lat:0,lng:0};
+    const start=data.start||{id:'world-start',country:'Unknown Region',lat:0,lng:0,countryId:null};
     state=E.createInitialState(start);
     state.meta.day=Number(data.day)||1;state.meta.turn=((Math.max(1,Number(data.globalTurn)||1)-1)%3)+1;
    }
+   if(data.start?.countryId){state.player.territory.countryId=data.start.countryId;state.player.territory.country=data.start.country||state.player.territory.country;}
    if(Array.isArray(data.adventurerCountries)&&data.adventurerCountries.length)E.initializeAdventurerWorld(state,data.adventurerCountries,{day:Number(data.day)||1});
    embeddedMode=true;embeddedInitialized=true;
    $('gameScreen').classList.remove('hidden');$('tabs').classList.remove('hidden');tab='dungeon';render();window.parent.postMessage({type:'dungeon-initialized'},'*');
