@@ -1233,6 +1233,7 @@
   }
   function isDedicatedGuardian(unit){
     if(!unit||unit.guardianDefense===false||unit.defensiveRole===false)return false;
+    if(unit.tacticalDuty==="tank")return true;
     if(unit.guardianDefense===true||unit.defensiveRole===true)return true;
     const identity=String(unit.role||"")+" "+String(unit.className||unit.class_name||unit.class||"");
     if(/\b(tank|guardian|knight|paladin|warden|defender)\b/i.test(identity))return true;
@@ -1241,6 +1242,93 @@
     const explicitlyDefensive=behaviors.includes("defensive")||behaviors.includes("guardian")||
       Number(action.guard)>=65||Number(action.intercept)>=65||Number(teamwork.protect_allies)>=65;
     return formationKind(unit)==="frontline"&&explicitlyDefensive;
+  }
+  function combatThreatScore(actor,targetId,turn=1){
+    if(!actor||!targetId)return 0;
+    const entry=actor.combatThreatByTarget?.[String(targetId)];
+    if(!entry)return 0;
+    const value=typeof entry==="number"?entry:Number(entry.value)||0;
+    const lastTurn=typeof entry==="number"?turn:Number(entry.lastTurn??turn);
+    const age=Math.max(0,Number(turn)-lastTurn);
+    return Math.max(0,value*Math.pow(.88,age));
+  }
+  function recordCombatThreat(actor,target,amount,source="action",turn=1){
+    const value=Math.max(0,Number(amount)||0);
+    if(!actor||!target?.id||value<=0)return 0;
+    actor.combatThreatByTarget=actor.combatThreatByTarget&&typeof actor.combatThreatByTarget==="object"?actor.combatThreatByTarget:{};
+    const id=String(target.id),current=combatThreatScore(actor,id,turn),next=Math.min(100000,current+value);
+    actor.combatThreatByTarget[id]={value:next,lastTurn:Number(turn)||1,source:String(source||"action")};
+    return next;
+  }
+  function combatHealerPriorityScore(member,incomingThreat=0,turn=1){
+    if(!member||member.status!=="active"||Number(member.hp)<=0)return -Infinity;
+    const maxHp=Math.max(1,Number(member.maxHp)||1),hp=Math.max(0,Number(member.hp)||0),missing=maxHp-hp,ratio=hp/maxHp;
+    if(missing<Math.max(5,maxHp*.06))return -Infinity;
+    const recent=Number.isFinite(Number(member.lastDamagedTurn))&&Number(turn)-Number(member.lastDamagedTurn)<=1;
+    const wounds=Array.isArray(member.wounds)?member.wounds:[];
+    const woundPressure=Math.min(18,wounds.reduce((sum,wound)=>sum+Math.max(1,Number(wound.severity)||1)*2,0));
+    const effects=Array.isArray(member.statusEffects)?member.statusEffects:[];
+    const dangerous=effects.some(effect=>["bleeding","poisoned","burning","stunned","silenced","frozen","fracture","rended","wither"].includes(effect.key));
+    const critical=ratio<=.25?36:ratio<=.4?20:ratio<=.6?8:0;
+    return (1-ratio)*100+critical+(recent?14:0)+Math.min(24,Math.max(0,Number(incomingThreat)||0)*2)+woundPressure+(dangerous?12:0);
+  }
+  function chooseCombatHealerTarget(members,incomingThreatFor=()=>0,turn=1){
+    return (members||[]).map(member=>({member,priority:combatHealerPriorityScore(member,incomingThreatFor(member),turn)}))
+      .filter(item=>Number.isFinite(item.priority)).sort((a,b)=>b.priority-a.priority||a.member.hp-b.member.hp)[0]?.member||null;
+  }
+  function refreshRaidPartyDuties(party,members,turn=1,skillSystem=window.GameSkillSystem,skillCatalogue=window.GameSkillCatalogue){
+    if(!party||!Array.isArray(members))return {assignments:{},changes:[]};
+    const previous=party.dutyAssignments&&typeof party.dutyAssignments==="object"?party.dutyAssignments:{},assignments={},used=new Set(),changes=[];
+    const active=members.filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);
+    const hasHealingSkill=member=>{
+      const skills=skillSystem?.getUnlockedSkills?.(member,skillCatalogue)||[];
+      return skills.some(skill=>skill?.actionType==="support"&&Number(skill.baseHealing)>0);
+    };
+    const capability=(member,duty)=>{
+      const role=String(member.role||member.className||member.class_name||"").toLowerCase(),behaviors=Array.isArray(member.behaviors)?member.behaviors:[];
+      if(duty==="tank"){
+        if(/tank|guardian|knight|paladin|warden|defender/.test(role))return 100;
+        if(behaviors.includes("guardian"))return 82;
+        if(behaviors.includes("defensive")&&formationKind(member)==="frontline")return 76;
+        if(formationKind(member)==="frontline")return 48;
+        return 0;
+      }
+      if(duty==="healer"){
+        if(role==="healer"||behaviors.includes("healer"))return 100;
+        if(/cleric|priest|medic/.test(role))return 92;
+        if(hasHealingSkill(member))return 78;
+        return 0;
+      }
+      if(duty==="scout"){
+        if(/rogue|assassin|scout|ninja/.test(role))return 100;
+        if(behaviors.includes("scout")||behaviors.includes("recon"))return 84;
+        if(stealthTierIndex(member)>0)return 68;
+        return 0;
+      }
+      return 0;
+    };
+    for(const duty of ["tank","healer","scout"]){
+      const key=duty+"Id",oldId=previous[key]||null;
+      let assigned=active.find(member=>member.id===oldId&&!used.has(member.id)&&capability(member,duty)>0);
+      if(!assigned){
+        assigned=active.filter(member=>!used.has(member.id)).map(member=>({member,score:capability(member,duty)}))
+          .filter(item=>item.score>0)
+          .sort((a,b)=>b.score-a.score||(RANK_INDEX[String(b.member.rank||"F").toUpperCase()]??0)-(RANK_INDEX[String(a.member.rank||"F").toUpperCase()]??0))[0]?.member||null;
+      }
+      if(assigned){assignments[key]=assigned.id;used.add(assigned.id);}
+      if(oldId&&oldId!==(assigned?.id||null)){
+        const oldMember=members.find(member=>member.id===oldId);
+        changes.push({duty,fromId:oldId,fromName:oldMember?.name||"a former party member",toId:assigned?.id||null,toName:assigned?.name||null,turn});
+      }
+    }
+    for(const member of members)delete member.tacticalDuty;
+    for(const [key,id] of Object.entries(assignments)){
+      const member=members.find(candidate=>candidate.id===id);
+      if(member)member.tacticalDuty=key.slice(0,-2);
+    }
+    party.dutyAssignments=assignments;
+    party.dutyAssignmentsInitialized=true;
+    return {assignments:clone(assignments),changes};
   }
   function setUnitDefensiveRole(s,id,enabled=true){
     const unit=id==="demon-lord"?s.player:(s.units||[]).find(v=>v.id===id)||(s.combat?.enemies||[]).find(v=>v.id===id);
