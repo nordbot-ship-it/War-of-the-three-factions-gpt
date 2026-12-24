@@ -63,10 +63,12 @@ test("Hell's Pact fails when the target has no equipped items",()=>{
  assert.equal(status.allowed,false);assert.equal(status.sacrifice,null);
  assert.match(status.reason,/no equipped item/i);
 });
-test("Elf Covenant removes a flat 50 AP regardless of rank, removes three of eight skills, and restores AP on release",()=>{
+test("Elf Covenant costs 2% of base AP per Elf, removes three of eight skills, and restores AP on release",()=>{
  const state=stateFor("elf"),skills=Array.from({length:8},(_,i)=>"skill-"+i),target=allied(state,{rank:"S",skills});
+ const status=E.vassalRecruitmentStatus(state,target);
+ assert.equal(status.apPenaltyRate,.02);assert.equal(status.apPenalty,2);assert.equal(status.apBase,100);
  const v=E.completeVassalRecruitment(state,target.id);
- assert.equal(v.apCapacityPenalty,50);assert.equal(state.player.baseApMax,100);assert.equal(state.player.apMax,50);
+ assert.equal(v.apCapacityRate,.02);assert.equal(v.apCapacityPenalty,2);assert.equal(state.player.baseApMax,100);assert.equal(state.player.apMax,98);
  assert.equal(v.lostSkills.length,3);assert.equal(v.skills.length,5);assert.equal(v.statRanks.Power,"E");
  E.releaseVassal(state,v.id);
  assert.equal(state.player.apMax,100);assert.equal(state.player.ap,50);
@@ -142,15 +144,61 @@ test("Fallen Angel uses Knowledge as the reward stat only when the target's Magi
  assert.equal(result.status,"won");
  const v=state.vassals[0];assert.equal(v.statRanks.Magic,"S");assert.equal(v.statRanks.Knowledge,"E");assert.equal(v.fallenAngelRewardStat,"Knowledge");
 });
-test("Dragon Domination minigame can vassalize a non-dragon target",()=>{
- const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"A",name:"Human Champion"});
+test("Dragon Domination uses a live Resolve/Strain contest and can vassalize a non-dragon target",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"A",name:"Human Champion",statRanks:{Power:"F",Magic:"F",Knowledge:"F"}});
+ state.player.statRanks={...(state.player.statRanks||{}),Power:"S",Magic:"F",Knowledge:"F"};
  const status=E.vassalRecruitmentStatus(state,target);
  assert.equal(status.allowed,true);assert.equal(status.method,"dragon_domination");
  const prompt=E.startVassalChallenge(state,target.id);
- assert.equal(prompt.title,"Domination");assert.equal(prompt.race,"dragon");
- const result=playChallenge(state,target.id,["command","hold","declare","anticipate","claim"]);
- assert.equal(result.status,"won");
+ assert.equal(prompt.title,"Domination");assert.equal(prompt.race,"dragon");assert.equal(prompt.system,"domination");
+ assert.equal(prompt.resolve,100);assert.equal(prompt.strain,0);assert.equal(prompt.powerGap,6);
+ assert.ok(prompt.actions.some(action=>action.id==="physical_overwhelm"));
+ const result=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
+ assert.equal(result.status,"won");assert.equal(result.history[0].resolveDamage,100);
  const v=state.vassals[0];assert.equal(v.method,"dragon_domination");assert.equal(v.race,"human");assert.equal(v.statRanks.Power,"E");
+});
+test("Dragon Power rank gaps cause a crushing physical Resolve hit: C over F takes most of the target's will",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"ogre",rank:"F",statRanks:{Power:"F",Magic:"F",Knowledge:"F"},personality:"proud"});
+ state.player.statRanks={...(state.player.statRanks||{}),Power:"C",Magic:"F",Knowledge:"F"};
+ const prompt=E.startVassalChallenge(state,target.id);
+ assert.equal(prompt.powerGap,3);
+ const afterFirst=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
+ assert.equal(afterFirst.status,"playing");
+ assert.ok(afterFirst.history[0].resolveDamage>=65);
+ assert.ok(afterFirst.resolve<=35);
+ const afterSecond=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
+ assert.equal(afterSecond.status,"won");
+});
+test("Dragon S Power against F Power can break Resolve in a single physical action",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"elf",rank:"B",statRanks:{Power:"F",Magic:"F",Knowledge:"F"}});
+ state.player.statRanks={...(state.player.statRanks||{}),Power:"S",Magic:"F",Knowledge:"F"};
+ E.startVassalChallenge(state,target.id);
+ const result=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
+ assert.equal(result.status,"won");assert.equal(result.resolve,0);assert.equal(result.history[0].resolveDamage,100);
+});
+test("Domination's Knowledge actions reveal and exploit a target weakness",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"F",statRanks:{Power:"F",Magic:"F",Knowledge:"F"},personality:"cunning"});
+ state.player.statRanks={...(state.player.statRanks||{}),Power:"F",Magic:"F",Knowledge:"F"};
+ const start=E.startVassalChallenge(state,target.id);
+ assert.equal(start.stance.id,"feint");
+ const exposed=E.advanceVassalChallenge(state,target.id,"expose_weakness");
+ assert.equal(exposed.status,"playing");
+ assert.equal(state.vassalChallenge.weaknessRevealed,2);
+ const exploited=E.advanceVassalChallenge(state,target.id,"exploit");
+ assert.ok(exploited.history[1].resolveDamage>exposed.history[0].resolveDamage);
+});
+test("Elf Covenant switches to a flat 200 AP cost after the combined percentage penalty reaches 60%",()=>{
+ const state=stateFor("elf");state.player.level=20;state.player.baseApMax=32000;state.player.apMax=32000;state.player.ap=32000;
+ state.vassals=Array.from({length:30},(_,i)=>({id:"elf-"+i,method:"elven_covenant",status:"active",apCapacityRate:.02,apCapacityFlat:0,apCapacityPenalty:640}));
+ E.syncVassalApCapacity(state);
+ assert.equal(state.player.apMax,12800);
+ const target=allied(state);
+ const status=E.vassalRecruitmentStatus(state,target);
+ assert.equal(status.apPenaltyRate,0);assert.equal(status.apPenaltyFlat,200);assert.equal(status.apPenalty,200);
+ const v=E.completeVassalRecruitment(state,target.id);
+ assert.equal(v.apCapacityRate,0);assert.equal(v.apCapacityFlat,200);assert.equal(state.player.apMax,12600);
+ state.player.baseApMax=40000;E.syncVassalApCapacity(state);
+ assert.equal(state.player.apMax,15800);
 });
 test("Vassal capacity grants five slots every two levels after level three",()=>{
  assert.equal(E.vassalCapacityForLevel(3),5);
@@ -172,9 +220,9 @@ test("Dwarven completion still uses its existing ceremony flag and leaves the dr
  const v=E.makeUnitVassal(state,target.id,{dwarvenCeremonyComplete:true});
  assert.equal(v.method,"dwarven_drinking_bout");assert.equal(v.statRanks.Power,"E");
 });
-test("Elven AP penalty capacity restores when the bonded vassal dies",()=>{
+test("Elven percentage AP capacity restores when the bonded vassal dies",()=>{
  const state=stateFor("elf"),target=allied(state,{rank:"A"}),v=E.completeVassalRecruitment(state,target.id);
- assert.equal(v.apCapacityPenalty,50);assert.ok(state.player.apMax<100);
+ assert.equal(v.apCapacityRate,.02);assert.equal(state.player.apMax,98);
  state.vassals.find(record=>record.id===v.id).status="dead";E.syncVassalApCapacity(state);
  assert.equal(state.player.apMax,100);
 });
