@@ -109,12 +109,12 @@ test("an exhausted guardian cannot block or spend stamina for a teammate", () =>
 
 test("the target keeps its own more favorable evade instead of using a weak guardian block", () => {
   const target = {
-    id: "protected", className: "Rogue", role: "rogue",
+    id: "protected", className: "Rogue", role: "rogue", rank: "A", baseSpeed: 100,
     position: { x: 2, y: 2 }, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100,
-    stats: { speed: 40, evasion: 100 },
+    statRanks: { Body: "A", Speed: "A", Evasion: "A" },
     stealthTier: 1, stealthActive: true, stealthSource: "skill",
     playstyle: { action_preferences: { dodge: 100, block: 0, parry: 0 } },
-    equipment: { weapon: { weaponType: "Sword and Shield", blockValue: 0, parryAgility: 0 } },
+    equipment: { weapon: { weaponType: "Dagger", blockValue: 0, parryAgility: 0 } },
   };
   const guardian = {
     id: "guardian", role: "melee", defensiveRole: true, status: "active",
