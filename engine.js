@@ -1281,7 +1281,8 @@
     const previous=party.dutyAssignments&&typeof party.dutyAssignments==="object"?party.dutyAssignments:{},assignments={},used=new Set(),changes=[];
     const active=members.filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);
     const hasHealingSkill=member=>{
-      const skills=skillSystem?.getUnlockedSkills?.(member,skillCatalogue)||[];
+      if(!skillSystem?.getUnlockedSkills||!skillCatalogue)return false;
+      const skills=skillSystem.getUnlockedSkills(member,skillCatalogue)||[];
       return skills.some(skill=>skill?.actionType==="support"&&Number(skill.baseHealing)>0);
     };
     const capability=(member,duty)=>{
@@ -2688,8 +2689,24 @@
       let order=commandStack?.stackOrders||commandStack?.orders||ally.stackOrders||ally.orders||"guard";const sharedStackTrust=ally.vassal?getRelationship(s,ally.id,"player").trust:clamp(Number(ally.stackTrust??getRelationship(s,ally.id,"player").trust),0,100);if(!ally.vassal&&sharedStackTrust<25){if(ally.hp/Math.max(1,ally.maxHp)<.35)ally.retreating=true;else if(["chase","ambush","recon"].includes(order))order="guard";}const reach=ownReach(commandStack||ally),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
       const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1)||(commandStack&&((Number.isFinite(commandStack.lastDamagedTurn)&&b.turn-commandStack.lastDamagedTurn<=1)||(Number.isFinite(commandStack.lastDamageDealtTurn)&&b.turn-commandStack.lastDamageDealtTurn<=1)));
       const inOwnEngagementRange=livingEnemies().some(enemy=>distance(engagementPosition,enemy.position)<=reach&&hasClearShot(s,b,engagementPosition,enemy.position));
-      ally.engaged=recentDamage||inOwnEngagementRange;
+      const canProtectivelyTaunt=isDedicatedGuardian(ally)&&order==="guard"&&livingEnemies().some(enemy=>
+        distance(ally.position,enemy.position)<=3&&hasClearShot(s,b,ally.position,enemy.position)&&
+        livingAllies().some(member=>member.id!==ally.id&&member.lastDamagedById===enemy.id&&b.turn-Number(member.lastDamagedTurn||0)<=1));
+      ally.engaged=recentDamage||inOwnEngagementRange||canProtectivelyTaunt;
       if(!ally.engaged&&order!=="chase"){ally.turnBP=0;continue;}
+      if(canProtectivelyTaunt&&ally.turnBP>=1&&ally.lastAutoTauntTurn!==b.turn){
+        const tauntTargets=livingEnemies().filter(enemy=>distance(ally.position,enemy.position)<=3&&hasClearShot(s,b,ally.position,enemy.position)&&
+          !stealthTargetHidden(ally,enemy)&&livingAllies().some(member=>member.id!==ally.id&&member.lastDamagedById===enemy.id&&b.turn-Number(member.lastDamagedTurn||0)<=1));
+        tauntTargets.sort((a,c)=>livingAllies().reduce((sum,member)=>sum+combatThreatScore(member,a.id,b.turn),0)-livingAllies().reduce((sum,member)=>sum+combatThreatScore(member,c.id,b.turn),0));
+        const tauntTarget=tauntTargets[0];
+        if(tauntTarget&&!(hasStatus(tauntTarget,"taunted")&&tauntTarget.tauntTargetId===ally.id)){
+          ally.turnBP--;ally.lastAutoTauntTurn=b.turn;
+          applyStatusEffect(tauntTarget,"taunted",{duration:2,source:ally.id,turn:b.turn});
+          tauntTarget.tauntTargetId=ally.id;
+          recordCombatThreat(tauntTarget,ally,12,"guardian_taunt",b.turn);
+          b.log.unshift(ally.name+" drew "+tauntTarget.name+"'s attention away from the threatened party member.");
+        }
+      }
       useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");
       const sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
       if(Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally)))){
