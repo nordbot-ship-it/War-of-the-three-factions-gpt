@@ -3614,6 +3614,9 @@
       }
     }else if(!allSeeObjective&&party.mode==="rescuing"){
       // Keep the party in its rescue maneuver; do not overwrite the rescuer's movement with exploration.
+    }else if(!allSeeObjective&&(party.mode==="ambushing"||party.mode==="retreating")){
+      // Ambush staging and coordinated extraction have their own movement phase later in this turn.
+      // Do not replace either shared order with normal exploration movement.
     }else if(!allSeeObjective){
       if(party.mode!=="returning"&&party.mode!=="returned")party.mode="explore";
       if(!party.target||party.visited.includes(visitKey(party.target)))party.target=chooseExploreTarget();
@@ -3787,7 +3790,7 @@
       }
     }
     if(party.retreatReason&&activeParty.every(e=>e.status==="escaped"||e.status==="defeated"||e.status==="captured")){
-      b.active=false;b.retreat=true;if(objective==="vengeance")s.meta.lastVengeanceFailed=true;party.lootStatus=party.lootCollected.length?"retained_by_party":"no_loot";b.log.unshift("The human party completed its retreat from the dungeon.");
+      b.active=false;b.retreat=true;party.mode="retreated";if(party.retreatPlan)party.retreatPlan.phase="complete";if(objective==="vengeance")s.meta.lastVengeanceFailed=true;party.lootStatus=party.lootCollected.length?"retained_by_party":"no_loot";b.log.unshift("The human party completed its retreat from the dungeon.");
     }
     if(party.retreatReason){
       // Party-wide retreat movement was handled above; no combat or exploration actions follow.
