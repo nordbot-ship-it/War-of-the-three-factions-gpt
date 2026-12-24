@@ -2714,6 +2714,106 @@
     if(value>=95&&party?.achievements?.sRankDemonLordClear)return "Mythic";
     if(value>=80)return "Legendary";if(value>=60)return "Renowned";if(value>=40)return "Recognized";if(value>=20)return "Locally Known";return "Nobody";
   }
+  function partyForAdventurer(registry,character){return character?.partyId?registry.parties[character.partyId]||null:null;}
+  function assignAdventurerToParty(registry,character,party){
+    if(!character||!party||party.memberIds.length>=20)return false;
+    if(!party.memberIds.includes(character.id))party.memberIds.push(character.id);
+    character.partyId=party.id;character.status="active";
+    const country=registry.countries[character.countryId];if(country&&!country.adventurerIds.includes(character.id))country.adventurerIds.push(character.id);
+    if(!party.leaderId)party.leaderId=character.id;
+    return true;
+  }
+  function promoteAdventurerReserve(s,registry,country,party){
+    if(!country||country.reservePopulation<=0||!party||party.memberIds.length>=20)return null;
+    country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
+    const character=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
+    registry.totalActive++;country.activeAdventurerCount++;country.activePopulation++;
+    assignAdventurerToParty(registry,character,party);
+    return character;
+  }
+  function destroyPersistentParty(registry,country,party){
+    if(!party)return;
+    for(const id of party.memberIds||[]){const member=registry.adventurers[id];if(member){member.partyId=null;if(member.status==="active")member.status="retired";}}
+    delete registry.parties[party.id];
+    if(country)country.partyIds=country.partyIds.filter(id=>id!==party.id);
+  }
+  function resolveSingletonParty(s,registry,country,party){
+    if(!party||party.memberIds.length!==1)return;
+    const survivor=registry.adventurers[party.memberIds[0]];
+    const other=country?.partyIds.map(id=>registry.parties[id]).find(p=>p&&p.id!==party.id&&p.memberIds.length<20);
+    if(other){
+      party.memberIds=[];delete registry.parties[party.id];country.partyIds=country.partyIds.filter(id=>id!==party.id);
+      assignAdventurerToParty(registry,survivor,other);return;
+    }
+    if(country?.reservePopulation>0){promoteAdventurerReserve(s,registry,country,party);return;}
+    if(survivor){survivor.partyId=null;survivor.status="retired";}
+    delete registry.parties[party.id];if(country)country.partyIds=country.partyIds.filter(id=>id!==party.id);
+  }
+  function recordAdventurerDeaths(s,ids=[],options={}){
+    const registry=adventurerWorld(s),dead=Array.from(new Set(ids||[])).map(id=>registry.adventurers[id]||registry.governmentHeads[id]).filter(c=>c&&c.status!=="dead");
+    const groups=new Map();
+    for(const character of dead){const key=character.partyId||"unassigned:"+character.countryId;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(character);}
+    const result={deaths:dead.length,replacements:0,wipedParties:[],mergedParties:[]};
+    for(const [partyId,casualties] of groups){
+      const party=registry.parties[partyId]||null,country=registry.countries[casualties[0].countryId]||null;
+      for(const character of casualties){
+        character.status="dead";character.partyId=null;character.diedTurn=s.meta?.turn||1;
+        registry.totalPopulation=Math.max(0,registry.totalPopulation-1);registry.totalActive=Math.max(0,registry.totalActive-1);registry.totalDeaths++;
+        if(country){country.currentPopulation=Math.max(0,country.currentPopulation-1);country.activePopulation=Math.max(0,country.activePopulation-1);if(party)country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);country.deaths++;}
+      }
+      if(!party)continue;
+      const deadIds=new Set(casualties.map(c=>c.id));party.memberIds=party.memberIds.filter(id=>!deadIds.has(id));
+      party.records=party.records||{};party.records.memberLosses=(Number(party.records.memberLosses)||0)+casualties.length;
+      if(!party.memberIds.length){
+        result.wipedParties.push(partyId);destroyPersistentParty(registry,country,party);
+        if(options.dungeonId){const current=s.world?.order?.dungeons?.[options.dungeonId];if(current){current.estimatedRank="S";current.intelligence=Math.max(100,Number(current.intelligence)||0);current.lastUpdatedTurn=s.meta?.turn||1;}}
+        continue;
+      }
+      if(options.witnessedByPartyMembers)party.infamy=clamp((Number(party.infamy)||0)+Math.min(5,casualties.length)*.1,0,100);
+      for(let i=0;i<casualties.length&&country?.reservePopulation>0&&party.memberIds.length<20;i++)if(promoteAdventurerReserve(s,registry,country,party))result.replacements++;
+      if(party.memberIds.length===1)resolveSingletonParty(s,registry,country,party);
+    }
+    return result;
+  }
+  function recordAdventurerDeath(s,id,options={}){return recordAdventurerDeaths(s,[id],options);}
+  function activateGovernmentHeadsAtYearTwo(s){
+    if((Number(s.meta?.day)||1)<366)return {activated:0};
+    const registry=adventurerWorld(s);let activated=0;
+    for(const country of Object.values(registry.countries)){
+      const head=registry.governmentHeads[country.governmentHeadId];
+      if(!head||head.status==="dead"||head.partyId)continue;
+      const party=country.partyIds.map(id=>registry.parties[id]).find(p=>p&&p.memberIds.length<20);
+      if(party){
+        assignAdventurerToParty(registry,head,party);head.governmentHead=false;head.status="active";
+        country.governmentHeadId=null;delete registry.governmentHeads[head.id];activated++;
+      }else if(country.reservePopulation>0){
+        country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
+        const newMember=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
+        country.activeAdventurerCount++;country.activePopulation++;registry.totalActive++;
+        createPersistentParty(s,registry,country,[head,newMember],country.partyIds.length);
+        head.governmentHead=false;head.status="active";country.governmentHeadId=null;delete registry.governmentHeads[head.id];activated++;
+      }
+    }
+    return {activated};
+  }
+  function recordAdventurerRaidResult(s,partyId,result={}){
+    const registry=adventurerWorld(s),party=registry.parties[partyId];if(!party)return null;
+    party.records=party.records||{};party.achievements=party.achievements||{sRankDemonLordClear:false};
+    if(result.success)party.records.raidsCompleted=(Number(party.records.raidsCompleted)||0)+1;
+    else party.records.raidsFailed=(Number(party.records.raidsFailed)||0)+1;
+    for(const field of ["demonLordsDefeated","vassalsDefeated","priorRaidCaptivesRescued"]){
+      const amount=Math.max(0,Math.floor(Number(result[field])||0));party.records[field]=(Number(party.records[field])||0)+amount;
+    }
+    if(result.sRankDemonLordClear&&result.success){
+      party.achievements.sRankDemonLordClear=true;
+      for(const id of party.memberIds){const c=registry.adventurers[id];if(c){c.achievements=c.achievements||{};c.achievements.sRankDemonLordClear=true;}}
+    }
+    if(result.witnessed){
+      if(result.success){party.fame=clamp((Number(party.fame)||0)+Math.max(0,Number(result.fame)||.1),0,100);party.renown=clamp((Number(party.renown)||0)+Math.max(0,Number(result.renown)||.1),0,100);}
+      if(result.infamy)party.infamy=clamp((Number(party.infamy)||0)+Math.max(0,Number(result.infamy)||0),0,100);
+    }
+    return clone(party);
+  }
   function ensureOrderSystems(s) {
     s.world=s.world||{};
     const w=s.world;
@@ -3495,7 +3595,7 @@
       }}
     updateBattleClearState(b);
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);}
+  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);}
   function finishCombat(s,b) {
     if(b.globalTurnFinalized)return;
     const completed=Math.max(0,(b.turn||1)-1);
@@ -5676,7 +5776,7 @@
 
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
-    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
