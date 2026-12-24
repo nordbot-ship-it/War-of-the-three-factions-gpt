@@ -2763,6 +2763,9 @@
     const result={deaths:dead.length,replacements:0,wipedParties:[],mergedParties:[]};
     for(const [partyId,casualties] of groups){
       const party=registry.parties[partyId]||null,country=registry.countries[casualties[0].countryId]||null;
+      const partyRankBefore=party?partyOverallRank(s,party):"F";
+      const otherRanks=country?.partyIds.map(id=>registry.parties[id]).filter(p=>p&&p.id!==partyId).map(p=>adventurerRankIndex(partyOverallRank(s,p)))||[];
+      const partyWasClearlyTop=!!party&&adventurerRankIndex(partyRankBefore)>Math.max(-1,...otherRanks);
       for(const character of casualties){
         character.status="dead";character.partyId=null;character.diedTurn=s.meta?.turn||1;
         registry.totalPopulation=Math.max(0,registry.totalPopulation-1);registry.totalActive=Math.max(0,registry.totalActive-1);registry.totalDeaths++;
@@ -2773,7 +2776,15 @@
       party.records=party.records||{};party.records.memberLosses=(Number(party.records.memberLosses)||0)+casualties.length;
       if(!party.memberIds.length){
         result.wipedParties.push(partyId);destroyPersistentParty(registry,country,party);
-        if(options.dungeonId){const current=s.world?.order?.dungeons?.[options.dungeonId];if(current){current.estimatedRank="S";current.intelligence=Math.max(100,Number(current.intelligence)||0);current.lastUpdatedTurn=s.meta?.turn||1;}}
+        if(options.dungeonId){
+          const current=s.world?.order?.dungeons?.[options.dungeonId]||{estimatedRank:"E",intelligence:0,knownFacts:[],highEndPartyLosses:0,partyLosses:0};
+          const highEnd=adventurerRankIndex(partyRankBefore)>=5,highEndPartyLosses=(Number(current.highEndPartyLosses)||0)+(highEnd?1:0);
+          const previousRank=["F","E","D","C","B","A","S"].indexOf(String(current.estimatedRank||"E").toUpperCase());
+          const raisedRank=["F","E","D","C","B","A","S"][Math.min(6,Math.max(0,previousRank)+1)];
+          const estimatedRank=(highEnd&&((partyWasClearlyTop&&adventurerRankIndex(partyRankBefore)>=5)||highEndPartyLosses>=2))?"S":raisedRank;
+          const knownFacts=[...(Array.isArray(current.knownFacts)?current.knownFacts:[]),{type:"adventurer_party_wipe",turn:s.meta?.turn||1,partyRank:partyRankBefore,witnessed:!!options.witnessedByOtherParty}].slice(-12);
+          setDungeonOrderIntelligence(s,options.dungeonId,{estimatedRank,intelligence:clamp((Number(current.intelligence)||0)+15,0,100),highEndPartyLosses,partyLosses:(Number(current.partyLosses)||0)+1,knownFacts});
+        }
         continue;
       }
       if(options.witnessedByPartyMembers)party.infamy=clamp((Number(party.infamy)||0)+Math.min(5,casualties.length)*.1,0,100);
