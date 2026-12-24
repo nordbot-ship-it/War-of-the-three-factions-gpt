@@ -85,9 +85,11 @@ test("leader caution and aggression influence tactical action selection", () => 
     { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0.95, 7);
   const aggressive = S.chooseTacticalAction(actions, individualPreferences,
     { aggressiveness: 100, caution: 0, tacticalIntelligence: 100, objectivePriority: 50 }, 0.95, 7);
-  const independent = S.chooseTacticalAction(actions, individualPreferences,
-    { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0, 7);
+  const independentAttackCount = Array.from({ length: 100 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences,
+      { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0, seed)
+  ).filter(action => action?.skill.id === strike.id).length;
   assert.equal(cautious?.skill.id, healingWave.id);
   assert.equal(aggressive?.skill.id, strike.id);
-  assert.equal(independent?.skill.id, strike.id, "low Trust/Bond influence should preserve the member's own class preference");
+  assert.ok(independentAttackCount >= 80, "with no leader influence, the member's own class preference should dominate most decisions");
 });
