@@ -108,7 +108,7 @@
     crippled:{name:"Crippled",kind:"scaling",description:"Reduces speed, dodge, and fleeing effectiveness."},
     mana_sickness:{name:"Mana Sickness",kind:"scaling",description:"Reduces magical damage and mana regeneration."},
     cursed:{name:"Cursed",kind:"scaling",description:"Reduces healing received and increases incoming damage."},
-    magic_fatigue:{name:"Magic Fatigue",kind:"scaling",description:"Reduces spell damage and increases spell AP costs."},
+    magic_fatigue:{name:"Magic Fatigue",kind:"scaling",description:"Reduces spell damage and increases spell BP costs."},
     disrupted:{name:"Disrupted",kind:"turn",description:"Prevents magical attacks and spellcasting for its duration; physical actions remain available."},
     fortified:{name:"Fortified",kind:"scaling",description:"Armor-related defensive effect; mechanics deferred until the armor system is implemented."},
     resistant:{name:"Resistant",kind:"scaling",description:"Reduces damage from a specified element."},
@@ -136,8 +136,8 @@
     splitting:{name:"Splitting",kind:"trait",description:"Eligible attacks may deal half damage and split the unit into two; split offspring cannot split again."},
     rooted:{name:"Rooted",kind:"turn",description:"Prevents movement; rooted members of a moving stack are left behind."},
     silenced:{name:"Silenced",kind:"turn",description:"Prevents skills and spells from being cast."},
-    stunned:{name:"Stunned",kind:"turn",description:"Reduces AP to zero for the affected turn."},
-    blinded:{name:"Blinded",kind:"turn",description:"Doubles AP costs and reduces accuracy and evasion."},
+    stunned:{name:"Stunned",kind:"turn",description:"Reduces combat BP to zero for the affected turn."},
+    blinded:{name:"Blinded",kind:"turn",description:"Doubles combat BP costs and reduces accuracy and evasion."},
     hexed:{name:"Hexed",kind:"scaling",description:"Consumes current and maximum mana over time."},
     frozen:{name:"Frozen",kind:"turn",description:"Prevents movement and applies Frostbite each frozen turn."},
     encouraged:{name:"Encouraged",kind:"turn",description:"Reduces flee chance."},
@@ -269,10 +269,8 @@
   }
   function spendAP(s,cost) {
     if (!Number.isFinite(cost)||cost<0) throw new Error("Invalid AP cost.");
-    if(hasStatus(s.player,"stunned")){s.player.ap=0;throw new Error("You are stunned and have lost your AP for this turn.");}
-    const actualCost=cost*(hasStatus(s.player,"blinded")?2:1);
-    if(s.player.ap<actualCost) throw new Error(`Not enough AP. Need ${actualCost}; have ${s.player.ap}.`);
-    s.player.ap-=actualCost;
+    if(s.player.ap<cost) throw new Error(`Not enough AP. Need ${cost}; have ${s.player.ap}.`);
+    s.player.ap-=cost;
   }
   function spendCombatBP(s,cost) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -3512,7 +3510,7 @@
     for(const key of allowed)if(s[key]!==undefined)out.state[key]=clone(s[key]);
     // Unit identity and progression persist; their balance and presentation values
     // are deliberately rehydrated from the current unit catalog on load.
-    const definitionFields=["name","rank","role","icon","damage","size","elementalAffinity","unitMaxHp","totalSize","maxStack","poise","actionPoints"];
+    const definitionFields=["name","rank","role","icon","damage","size","elementalAffinity","unitMaxHp","totalSize","maxStack","poise","battlePoints","actionPoints"];
     for(const unit of out.state.units||[])for(const key of definitionFields)delete unit[key];
     return JSON.stringify(out);
   }
