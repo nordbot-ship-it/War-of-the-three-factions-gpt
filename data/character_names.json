@@ -1,51 +1,79 @@
 {
   "schema_version": "2.0.0",
-  "title": "Character and Nation Name Dataset",
-  "description": "Sharded character and nation name dataset. Each shard contains entries tagged with type, origin, subtype, attestation status and source.",
+  "title": "Character, Nation and Settlement Name Dataset",
+  "description": "Sharded character names and original fantasy country, city, town, and castle names. Fantasy place entries are original inventions shaped by each origin's broad phonetic and historical-fantasy aesthetic.",
   "target_counts": {
     "first_name_per_origin": 1000,
-    "last_name_per_origin": 1000
+    "last_name_per_origin": 1000,
+    "country_name_per_origin": 50,
+    "city_name_per_origin": 45,
+    "town_name_per_origin": 60,
+    "castle_name_per_origin": 40
   },
   "counts_by_origin": {
     "Japanese": {
       "first_name": 1000,
       "last_name": 1000,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
     },
     "Korean": {
       "first_name": 1000,
       "last_name": 211,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 49,
+      "town_name": 60,
+      "castle_name": 40
     },
     "Old English": {
       "first_name": 1000,
       "last_name": 1000,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
     },
     "Old German": {
       "first_name": 1000,
       "last_name": 1000,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
     },
     "Italian": {
       "first_name": 1000,
       "last_name": 1000,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
     },
     "Roman / Latin": {
       "first_name": 1000,
       "last_name": 1000,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
     },
     "Old Greek": {
       "first_name": 1000,
       "last_name": 1000,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
     },
     "Russian": {
       "first_name": 1000,
       "last_name": 1000,
-      "country_name": 12
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
     }
   },
   "shards": {
@@ -59,12 +87,10 @@
     "Russian": "data/character_names/russian.json"
   },
   "notes": [
-    "Every origin has 1,000 first names. Seven origins have 1,000 last names.",
-    "Korean has 211 distinct source-backed census surname forms in this build. No invented Korean surnames were added to meet the 1,000 target because the census and reference sources do not support that many distinct family names.",
-    "Korean first names combine court-observed name data and a Korean name/Hanja component corpus. Each record retains its evidence status.",
-    "Old English, Old German and Old Greek surname-like entries are constructed from historically attested name roots and naming patterns; they are not represented as attested hereditary surnames.",
-    "Roman nomina and cognomina are attested historical name components, not exact equivalents of modern hereditary surnames; constructed Latin family-name forms are marked separately.",
-    "Japanese, Italian and Russian surname lists are dictionary or surname-list entries. Source licensing varies; retain the attribution and share-alike obligations listed in the source metadata."
+    "Every origin retains its existing first-name and surname entries; the previous historical country-name entries were replaced.",
+    "Each origin contains original fantasy country, city, town, and castle name pools, with at least 50 country names, 45 city names, 60 town names, and 40 castle names.",
+    "Fantasy place names are invented, not presented as attested historical polities or real settlements. Their phonetic shapes are loosely inspired by each origin's naming aesthetic.",
+    "Political designations such as Kingdom, Empire, Imperium, Dynasty, Shogunate, or Tsardom are assigned separately from country names according to relative population and territory scale. They are never embedded as 'of [name]' prefixes."
   ],
   "sources": [
     {
@@ -146,10 +172,9 @@
       "license": "CC BY 4.0"
     },
     {
-      "id": "historical_polities",
-      "title": "Historical polities and regions",
-      "url": "https://www.britannica.com/",
-      "license": "Place names only"
+      "id": "original_fantasy_names",
+      "title": "Original fantasy place-name compositions",
+      "license": "Original creative text composed for this game"
     }
   ]
 }
