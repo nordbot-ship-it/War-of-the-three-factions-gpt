@@ -151,7 +151,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <div class="panel world-territory-panel"><div class="world-territory-heading"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p></div><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=icon-loading-cache-20261224-2" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=icon-preload-retry-20261224-3" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -1348,16 +1348,27 @@ function openCountryInfo(){
 }
 function closeCountryInfo(){$('countryInfoModal')?.classList.add('hidden')}
 const territoryMarkerImageCache=new Map();
+const TERRITORY_MARKER_TYPES=['barony','county','dukedom','kingdom','empire'];
 function territoryMarkerImageSource(type){
- const cached=territoryMarkerImageCache.get(type);
- if(cached)return cached.src;
- const src='assets/world/markers/map_'+type+'.png?v=territory-markers-20261224-2';
+ let entry=territoryMarkerImageCache.get(type);
+ if(entry)return entry.src;
  const image=new Image();
+ entry={src:'assets/world/markers/map_'+type+'.png?v=territory-markers-prewarm-20261224-3',image,retries:0};
  image.decoding='async';
- image.src=src;
- territoryMarkerImageCache.set(type,{src,image});
- return src;
+ image.fetchPriority='high';
+ image.onerror=()=>{
+  if(entry.retries<2){
+   entry.retries++;
+   entry.src='assets/world/markers/map_'+type+'.png?v=territory-markers-prewarm-20261224-3&retry='+entry.retries;
+   image.src=entry.src;
+  }
+ };
+ image.src=entry.src;
+ territoryMarkerImageCache.set(type,entry);
+ return entry.src;
 }
+// Fetch and decode every rank marker before the player selects a country.
+for(const type of TERRITORY_MARKER_TYPES)territoryMarkerImageSource(type);
 function updateClaimMarker(which){
  const canvas=$('worldMap');if(!canvas)return;
  const claim=$('claimTerritoryBtn');
@@ -1382,10 +1393,22 @@ function updateClaimMarker(which){
   markerImage.dataset.countryMarker='true';
   markerImage.alt='';
   markerImage.draggable=false;
+  markerImage.decoding='async';
+  markerImage.fetchPriority='high';
   markerImage.style.cssText='display:block;width:100%;height:100%;object-fit:contain;pointer-events:none';
+  markerImage.onload=()=>{markerImage.style.display='block'};
+  markerImage.onerror=()=>{
+   const retries=Number(markerImage.dataset.markerRetries||0);
+   if(retries<2){
+    markerImage.dataset.markerRetries=String(retries+1);
+    markerImage.src='assets/world/markers/map_'+markerType+'.png?v=territory-markers-prewarm-20261224-3&retry='+(retries+1);
+   }else markerImage.style.display='none';
+  };
   marker.appendChild(markerImage);
  }
  if(markerImage.dataset.markerType!==markerType){
+  markerImage.style.display='none';
+  markerImage.dataset.markerRetries='0';
   markerImage.src=territoryMarkerImageSource(markerType);
   markerImage.dataset.markerType=markerType;
  }
