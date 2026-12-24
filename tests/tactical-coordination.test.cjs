@@ -271,3 +271,118 @@ test("support skill scoring includes the healer triage urgency", () => {
   const urgent = Skills.tacticalSkillScore(skill, {}, { ...base, allyTriagePriority: 90 });
   assert.ok(urgent > ordinary);
 });
+
+
+test("party ambush planning assigns distinct formation-aware strike slots and reuses stealth", () => {
+  const party = {};
+  const target = { id: "guard", name: "Dungeon Guard", facing: "N", position: { x: 4, y: 4 } };
+  const members = [
+    { id: "rogue", role: "rogue", formation: "backstab", status: "active", hp: 100, position: { x: 1, y: 4 }, stealthTier: 2, stealthActive: false },
+    { id: "flanker", role: "melee", formation: "flanker", status: "active", hp: 100, position: { x: 1, y: 5 }, stealthTier: 0 },
+    { id: "ranged", role: "mage", formation: "backline", status: "active", hp: 100, position: { x: 1, y: 6 }, stealthTier: 1 },
+  ];
+  const walkable = [];
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) walkable.push({ x, y });
+  const plan = E.createRaidPartyAmbushPlan(party, members, target, 8, walkable);
+  assert.equal(plan.status, "preparing");
+  assert.equal(party.mode, "ambushing");
+  const slots = Object.values(plan.slots);
+  assert.equal(new Set(slots.map(p => p.x + "," + p.y)).size, members.length, "each member receives a unique tile");
+  assert.ok(slots.every(p => p.x !== target.position.x || p.y !== target.position.y));
+  const rogueSlot = plan.slots.rogue;
+  assert.deepEqual(rogueSlot, { x: target.position.x, y: target.position.y + 1 }, "backstabber is staged behind a north-facing target");
+  assert.equal(members[0].stealthActive, true);
+  assert.equal(members[0].stealthSource, "ambush");
+  assert.equal(members[0].stealthEffectiveTier, 3);
+  assert.equal(members[2].stealthSource, "ambush");
+});
+
+test("party ambush waits for every active member and releases together on the following turn", () => {
+  const party = {};
+  const target = { id: "target", position: { x: 3, y: 3 } };
+  const members = [
+    { id: "one", status: "active", hp: 100, position: { x: 0, y: 0 }, stealthTier: 1 },
+    { id: "two", status: "active", hp: 100, position: { x: 0, y: 1 }, stealthTier: 0 },
+    { id: "three", status: "active", hp: 100, position: { x: 0, y: 2 }, stealthTier: 0 },
+  ];
+  const walkable = [];
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) walkable.push({ x, y });
+  E.createRaidPartyAmbushPlan(party, members, target, 2, walkable);
+  const plan = party.ambushState;
+  members[0].position = { ...plan.slots.one };
+  members[1].position = { ...plan.slots.two };
+  const partial = E.updateRaidPartyAmbushReadiness(party, members, 3);
+  assert.equal(partial.ready, false);
+  assert.equal(partial.readyMemberIds.length, 2);
+  assert.equal(plan.status, "preparing");
+
+  members[2].status = "downed";
+  members[2].hp = 0;
+  const ready = E.updateRaidPartyAmbushReadiness(party, members, 4);
+  assert.equal(ready.ready, true, "incapacitated members do not block the remaining party");
+  assert.deepEqual(ready.readyMemberIds.sort(), ["one", "two"]);
+  assert.equal(E.activateRaidPartyAmbush(party, members, 4), false, "release is not immediate on the ready turn");
+  assert.equal(E.activateRaidPartyAmbush(party, members, 5), true);
+  assert.equal(plan.status, "released");
+  assert.equal(party.mode, "combat");
+  assert.equal(members[0].cannotAttackUntilStanceEnds, false);
+  assert.equal(members[1].cannotAttackUntilStanceEnds, false);
+});
+
+test("a detected member compromises the synchronized ambush rather than leaving allies waiting indefinitely", () => {
+  const party = {};
+  const members = [
+    { id: "one", status: "active", hp: 100, position: { x: 0, y: 0 }, stealthTier: 1 },
+    { id: "two", status: "active", hp: 100, position: { x: 0, y: 1 }, stealthTier: 1 },
+  ];
+  E.createRaidPartyAmbushPlan(party, members, { id: "target", position: { x: 3, y: 3 } }, 1);
+  members[1].ambushDetected = true;
+  const result = E.updateRaidPartyAmbushReadiness(party, members, 2);
+  assert.equal(result.ready, false);
+  assert.equal(result.status, "compromised");
+  assert.equal(party.ambushState.compromisedTurn, 2);
+});
+
+test("party retreat issues one persistent plan with a leader, tank rear guard, and all survivors withdrawing", () => {
+  const party = { leaderId: "leader", ambushState: { status: "preparing" }, regroupState: { phase: "forming" } };
+  const members = [
+    { id: "leader", name: "Leader", role: "melee", status: "active", hp: 100 },
+    { id: "tank", name: "Tank", role: "tank", status: "active", hp: 100 },
+    { id: "healer", name: "Healer", role: "healer", status: "active", hp: 100 },
+    { id: "downed", name: "Downed", role: "rogue", status: "downed", hp: 0 },
+  ];
+  const plan = E.beginRaidPartyRetreat(party, members, "Overwhelming enemy force", 12, { x: 1, y: 1 });
+  assert.equal(plan.leaderId, "leader");
+  assert.equal(plan.rearGuardId, "tank");
+  assert.deepEqual(plan.memberIds.sort(), ["downed", "healer", "leader", "tank"]);
+  assert.ok(members.every(member => member.retreating));
+  assert.equal(party.mode, "retreating");
+  assert.equal(party.ambushState, null);
+  assert.equal(party.regroupState, null);
+  const again = E.beginRaidPartyRetreat(party, members, "A different reason", 13, { x: 1, y: 1 });
+  assert.equal(again.startedTurn, 12);
+  assert.equal(party.retreatReason, "Overwhelming enemy force");
+});
+
+test("regroup state preserves the engagement rally point and updates only active check-ins", () => {
+  const party = {
+    leaderId: "leader",
+    engagementId: "engagement-7",
+    entrance: { x: 0, y: 0 },
+    combatFormation: { leader: { position: { x: 4, y: 4 } } },
+  };
+  const members = [
+    { id: "leader", status: "active", hp: 100, position: { x: 4, y: 4 } },
+    { id: "healer", status: "active", hp: 50, position: { x: 2, y: 4 } },
+    { id: "downed", status: "downed", hp: 0, position: { x: 3, y: 4 } },
+  ];
+  const first = E.ensureRaidPartyRegroupState(party, members, 9);
+  assert.deepEqual(first.rallyPoint, { x: 4, y: 4 });
+  assert.deepEqual(first.memberIds.sort(), ["healer", "leader"]);
+  members[1].position = { x: 4, y: 4 };
+  const second = E.ensureRaidPartyRegroupState(party, members, 10);
+  assert.equal(second, first, "the same engagement keeps one rally plan");
+  assert.deepEqual(second.memberIds, ["leader", "healer"]);
+  assert.equal(second.engagementId, "engagement-7");
+  assert.deepEqual(second.rallyPoint, { x: 4, y: 4 });
+});
