@@ -2003,8 +2003,10 @@
     else if(choice==="exploit")damage=Math.round(c.weaknessRevealed>0?18+pressure.Knowledge*.72:4+pressure.Knowledge*.18);
     const weak=stance.weakTo.includes(choice),resisted=stance.resists.includes(choice)||(stance.counterLastAction&&choice===c.lastAction);
     let matchup=weak?1.22:(resisted ? .68 : 1);
+    if(choice==="physical_overwhelm"&&gaps.Power>=3&&!weak)matchup=Math.max(matchup,.9);
     const repeated=choice===c.lastAction?(Number(c.repeatedActionCount)||0)+1:0;
-    const repetitionMultiplier=Math.max(.48,Math.pow(.82,repeated));
+    const repetitionBase=choice==="physical_overwhelm"&&gaps.Power>=3?.92:.82;
+    const repetitionMultiplier=Math.max(.48,Math.pow(repetitionBase,repeated));
     const momentumMultiplier=1+Math.min(.18,(Number(c.momentum)||0)*.04);
     damage=isFinisher?damage:Math.max(0,Math.min(100,Math.round(damage*matchup*repetitionMultiplier*momentumMultiplier)));
     if(choice==="exploit"&&c.weaknessRevealed<=0)damage=Math.min(damage,Math.max(3,Math.round(pressure.Knowledge*.22)));
