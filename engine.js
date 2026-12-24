@@ -3500,7 +3500,7 @@
           const step=routeStep(member,slot);
           if(!step||step.x===member.position.x&&step.y===member.position.y){
             const formation=formationKind(member),desiredRange=["backline","midline"].includes(formation)||["mage","ranged"].includes(String(member.role||"").toLowerCase())?2:1;
-            const blocked=Object.entries(state.slots||{}).some(([id,point])=>id!==member.id&&point?.x===point.x&&point?.y===point.y)||
+            const blocked=Object.entries(state.slots||{}).some(([id,slot])=>id!==member.id&&slot?.x===point.x&&slot?.y===point.y)||
               activeAmbushers.some(other=>other.id!==member.id&&other.position?.x===point.x&&other.position?.y===point.y)||
               s.units.some(unit=>unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId&&unit.position?.x===point.x&&unit.position?.y===point.y)||
               (b.playerPosition.x===point.x&&b.playerPosition.y===point.y);
