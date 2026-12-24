@@ -2194,7 +2194,7 @@
       if(!ally.position)ally.position={...b.playerPosition};
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const commandStack=ally.vassal&&ally.stackUnitId?livingAllies().find(unit=>unit.id===ally.stackUnitId):null;
-      const order=commandStack?.stackOrders||commandStack?.orders||ally.stackOrders||ally.orders||"guard",reach=ownReach(commandStack||ally),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
+      let order=commandStack?.stackOrders||commandStack?.orders||ally.stackOrders||ally.orders||"guard";const sharedStackTrust=ally.vassal?getRelationship(s,ally.id,"player").trust:clamp(Number(ally.stackTrust??getRelationship(s,ally.id,"player").trust),0,100);if(!ally.vassal&&sharedStackTrust<25){if(ally.hp/Math.max(1,ally.maxHp)<.35||ally.count<=Math.max(1,Math.floor((Number(ally.originalStackCount)||ally.count)*.35)))ally.retreating=true;else if(["chase","ambush","recon"].includes(order))order="guard";}const reach=ownReach(commandStack||ally),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
       const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1)||(commandStack&&((Number.isFinite(commandStack.lastDamagedTurn)&&b.turn-commandStack.lastDamagedTurn<=1)||(Number.isFinite(commandStack.lastDamageDealtTurn)&&b.turn-commandStack.lastDamageDealtTurn<=1)));
       const inOwnEngagementRange=livingEnemies().some(enemy=>distance(engagementPosition,enemy.position)<=reach&&hasClearShot(s,b,engagementPosition,enemy.position));
       ally.engaged=recentDamage||inOwnEngagementRange;
