@@ -57,7 +57,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 <div class="panel"><h2>Current systems</h2><p>Three turns per day are active. Each turn lasts eight in-game hours. Action points are restored at the start of each new turn, up to your current maximum. World events and faction AI will be added in later systems.</p></div></section>
 <section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=autosave-every-7-turns-1" title="Dungeon interfaces"></iframe></section>
-<section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
+<section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div><h2>Dungeon Save Recovery</h2><p class="small">Older saves made with the dungeon screen’s Save button appear here. They preserve dungeon and character progress; world-map ownership from that older save format was not stored.</p><div id="dungeonSaveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
 <script src="territories.js"></script>
@@ -847,7 +847,8 @@ window.addEventListener('message',event=>{
  }else if(data.type==='dungeon-initialized'){
   dungeonInitializedForFrame=true;
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
- }else if(data.type==='dungeon-state'&&state?.started){
+ }else if(data.type==='dungeon-save-request'&&state?.started){saveGame();
+  }else if(data.type==='dungeon-state'&&state?.started){
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
   state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
   renderGame();drawMap('game');if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame();
@@ -1216,6 +1217,14 @@ function autoSaveGame(){
 function loadSaveData(saved){
  state=migrateSave(saved);state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
 }
+function loadDungeonOnlySave(saved){
+ const engineState=saved?.format==='three-factions-dungeon-state'&&saved.state?saved: saved?.player&&saved?.meta?saved:null;
+ if(!engineState)throw new Error('This dungeon save is not readable.');
+ const dungeon=engineState.state||engineState,day=Math.max(1,Number(dungeon.meta?.day)||1),turn=Math.max(1,Math.min(3,Number(dungeon.meta?.turn)||1)),level=Math.max(1,Number(dungeon.player?.level)||1),startId=tileById.has('FR-10000')?'FR-10000':tiles[0]?.id;
+ state={version:7,faction:'Chaos',seed:1,started:true,day,turn,globalTurn:(day-1)*3+turn,level,ap:Number(dungeon.player?.ap)||100,apMax:Number(dungeon.player?.apMax)||100,territory:'Recovered dungeon save',startTerritoryId:startId,created:new Date().toISOString(),world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{[startId]:'you'}},dungeonState:engineState};
+ countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
+ alert('Dungeon and character progress restored (Level '+level+'). This older save did not contain world-map ownership, so the world map was regenerated.');
+}
 function renderSaves(){
  const autoList=$('autoSaveList');autoList.innerHTML='';
  for(let i=1;i<=3;i++){
@@ -1226,6 +1235,13 @@ function renderSaves(){
  }
  const list=$('saveList');list.innerHTML='';
  for(let i=1;i<=slots;i++){const raw=localStorage.getItem('threefactions_save_'+i),box=document.createElement('div');box.className='panel';if(raw){try{const saved=migrateSave(JSON.parse(raw)),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+saved.faction+' · Day '+saved.day+' · Turn '+(saved.turn||1)+' · Level '+saved.level+(saved.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>loadSaveData(saved);box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}else{box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>'}list.appendChild(box)}
+ const dungeonList=$('dungeonSaveList');dungeonList.innerHTML='';
+ for(let i=1;i<=3;i++){
+  const raw=localStorage.getItem('threeFactionsSave'+i),box=document.createElement('div');box.className='panel';
+  if(raw){try{const saved=JSON.parse(raw),d=saved?.format==='three-factions-dungeon-state'&&saved.state?saved.state:saved;if(!d?.player||!d?.meta)throw new Error('Invalid');const info=document.createElement('div');info.innerHTML='<b>Dungeon Save '+i+'</b><div class="small">Day '+(d.meta.day||1)+' · Turn '+(d.meta.turn||1)+' · Level '+(d.player.level||1)+' · Character/dungeon only</div>';const load=document.createElement('button');load.textContent='Recover';load.onclick=()=>loadDungeonOnlySave(saved);box.append(info,load)}catch{box.textContent='Dungeon Save '+i+' · Invalid save'}}
+  else box.innerHTML='<b>Dungeon Save '+i+'</b><div class="small">Empty</div>';
+  dungeonList.appendChild(box);
+ }
 }
 async function boot(){
  $('atlasStatus').textContent='Loading the uploaded map…';
