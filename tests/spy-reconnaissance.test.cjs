@@ -34,7 +34,7 @@ test("an invading rogue splits from its stack, enters Spy mode, and shares room 
   }
 
   const mission = scout.spyMission;
-  assert.ok(mission, "the AI assigned an autonomous Spy mission");
+  assert.ok(mission, "the AI assigned an autonomous Spy mission; mode="+battle.partyState.mode+" retreat="+battle.partyState.retreatReason+" logs="+battle.log.slice(0,8).join(" | ")+" rogue="+JSON.stringify({status:scout.status,retreating:scout.retreating,role:scout.role,stackIndex:scout.stackIndex,position:scout.position})+" rooms="+state.dungeon.rooms.filter(room=>room.floorId===battle.floorId).length);
   assert.equal(scout.orders, "spy");
   assert.equal(scout.stealthActive, true);
   assert.equal(scout.stealthSource, "recon");
