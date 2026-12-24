@@ -3748,10 +3748,11 @@
       if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
       if(target.status==="defeated"&&priorStatus!=="defeated"){s.player.kills.players++;awardCombatKillXP(s,b,target,ally);}
     };
-    const performCreatureSkill=(actor,defaultTarget)=>{
+    const performCreatureSkill=(actor,defaultTarget,supportOnly=false)=>{
       const system=window.GameSkillSystem;
       if(!actor?.creatureSkillPools||!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
-      const skills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{});
+      const unlockedSkills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{});
+      const skills=supportOnly?unlockedSkills.filter(skill=>skill.actionType==="support"):unlockedSkills;
       if(!skills.length)return 0;
       const preferences=actor.playstyle?.skill_preferences||{},actionPreferences=actor.playstyle?.action_preferences||{};
       const useChance=clamp(Number(actionPreferences.use_skill??50),0,100);
@@ -3973,6 +3974,10 @@
             if(next&&spendUnitMovement(ally,next)){b.log.unshift(`${ally.name} maneuvered behind ${target.name} for an ambush.`);continue;}
             break;
           }
+        }
+        if(d<=reach&&order!=="spy"&&ambushReady&&!ally.holdFire){
+          const supportBP=performCreatureSkill(ally,target,true);
+          if(supportBP>0){ally.turnBP=Math.max(0,ally.turnBP-supportBP);continue;}
         }
         const allyFormation=formationKind(ally);
         if(allyFormation==="flanker"||allyFormation==="backstab"){
