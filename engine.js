@@ -1878,7 +1878,9 @@
     fallen_angel:{hp:125,damage:12,speed:32,range:2,size:1,role:"mage"}
   });
   const VASSAL_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
-  const VASSAL_AP_CAPACITY_LOSS=50;
+  const VASSAL_ELF_AP_RATE=.02;
+  const VASSAL_ELF_AP_PERCENT_CAP=.60;
+  const VASSAL_ELF_AP_OVERFLOW_COST=200;
   const VASSAL_FAIRY_AP_RATE=Object.freeze({F:.015,E:.02,D:.025,C:.03,B:.04,A:.05,S:.06});
   const VASSAL_FALLEN_AP_RATE=Object.freeze({F:.02,E:.025,D:.03,C:.04,B:.05,A:.06,S:.08});
   const VASSAL_FAIRY_AP_MIN=200;
@@ -1890,6 +1892,144 @@
   function vassalApRankCost(table,s,unit,minimum=1){
     const rank=String(unit?.rank||"F").toUpperCase(),rate=Number(table[rank]||table.F||0);
     return Math.max(minimum,Math.ceil(Math.max(1,Number(s?.player?.apMax)||100)*rate));
+  }
+  function activeElfCovenants(s){return (s?.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead"&&v.status!=="released");}
+  function elfCovenantApTotals(s){
+    let rate=0,fixed=0;
+    for(const v of activeElfCovenants(s)){
+      const hasRate=v.apCapacityRate!==undefined&&v.apCapacityRate!==null;
+      const hasFlat=v.apCapacityFlat!==undefined&&v.apCapacityFlat!==null;
+      if(hasRate)rate+=Math.max(0,Number(v.apCapacityRate)||0);
+      if(hasFlat)fixed+=Math.max(0,Number(v.apCapacityFlat)||0);
+      if(!hasRate&&!hasFlat)fixed+=Math.max(0,Number(v.apCapacityPenalty)||0);
+    }
+    return {rate:Math.min(VASSAL_ELF_AP_PERCENT_CAP,rate),fixed};
+  }
+  function elfCovenantBaseAp(s){
+    const current=Math.max(1,Number(s?.player?.apMax)||100),known=Number(s?.player?.baseApMax);
+    if(Number.isFinite(known)&&known>0)return known;
+    const totals=elfCovenantApTotals(s);
+    return Math.max(1,Math.ceil((current+totals.fixed)/Math.max(.01,1-totals.rate)));
+  }
+  function nextElfCovenantApCost(s){
+    const totals=elfCovenantApTotals(s),base=elfCovenantBaseAp(s),remaining=Math.max(0,VASSAL_ELF_AP_PERCENT_CAP-totals.rate);
+    if(remaining>0){const rate=Math.min(VASSAL_ELF_AP_RATE,remaining);return {rate,flat:0,base,penalty:Math.ceil(base*rate),currentRate:totals.rate};}
+    return {rate:0,flat:VASSAL_ELF_AP_OVERFLOW_COST,base,penalty:VASSAL_ELF_AP_OVERFLOW_COST,currentRate:totals.rate};
+  }
+  function dominationStatRank(character,stat){
+    const stats=character?.statRanks||character?.stats||{};
+    const rank=String(stats?.[stat]||character?.[stat.toLowerCase()+"Rank"]||character?.rank||"F").toUpperCase();
+    const index=CHARACTER_STAT_RANKS.indexOf(rank);
+    return {rank:index>=0?rank:"F",index:index>=0?index:0};
+  }
+  const DOMINATION_RANK_PRESSURE=Object.freeze([4,6,8,10,13,16,22,30,42,58,70,82,92]);
+  const DOMINATION_STANCES=Object.freeze({
+    challenge:{title:"Open Challenge",prompt:"The target squares up and dares you to prove that your strength is greater than theirs.",weakTo:["physical_overwhelm","feint"],resists:["overawe"],pressure:18},
+    guard:{title:"Defensive Guard",prompt:"The target closes off obvious openings and waits for you to waste your strength against their defense.",weakTo:["expose_weakness"],resists:["physical_overwhelm","feint"],pressure:16},
+    feint:{title:"False Opening",prompt:"The target presents a tempting opening, watching to see whether you will commit carelessly.",weakTo:["expose_weakness","endure"],resists:["feint"],pressure:18},
+    defiance:{title:"Defiant Authority",prompt:"The target tries to turn the contest into a battle of wills, refusing to acknowledge your authority.",weakTo:["overawe","physical_overwhelm"],resists:["expose_weakness"],pressure:18},
+    withdraw:{title:"Measured Withdrawal",prompt:"The target gives ground and tries to make you chase their terms instead of imposing your own.",weakTo:["physical_overwhelm","overawe"],resists:["feint"],pressure:14},
+    counter:{title:"Adaptive Counter",prompt:"The target has started reading your habits and is preparing for the tactic you relied on most recently.",weakTo:["expose_weakness","feint"],resists:[],counterLastAction:true,pressure:21},
+    desperation:{title:"Desperate Resistance",prompt:"Their resolve is nearly broken. They abandon their careful approach and make one desperate attempt to resist.",weakTo:["physical_overwhelm","exploit","final_submission"],resists:["overawe"],pressure:20}
+  });
+  const DOMINATION_ACTIONS=Object.freeze([
+    {id:"physical_overwhelm",name:"Physical Overwhelm",stat:"Power",description:"Meet resistance physically and prove that your strength is beyond theirs. Power-rank gaps cause sharply increased Resolve damage."},
+    {id:"overawe",name:"Overawe",stat:"Magic",description:"Press the target with magical presence. Effective against direct defiance, but less decisive than a massive Power advantage."},
+    {id:"expose_weakness",name:"Expose Weakness",stat:"Knowledge",description:"Read the target's stance, identify an opening, and expose it for your next action."},
+    {id:"feint",name:"Feint",stat:"Power / Knowledge",description:"Bait a reaction and punish an overcommitment. Particularly effective against an open challenge."},
+    {id:"endure",name:"Endure",stat:"Composure",description:"Refuse to be moved or baited. Deals little Resolve damage but reduces Strain and builds Momentum."},
+    {id:"exploit",name:"Exploit Weakness",stat:"Knowledge",description:"Turn a revealed weakness into a decisive tactical advantage. Much stronger after Expose Weakness."}
+  ]);
+  function dominationRankPressure(gap){return DOMINATION_RANK_PRESSURE[clamp(Math.round(gap),-6,6)+6];}
+  function dominationPersonality(target){
+    const values=[target?.personality,target?.personalityType,target?.disposition,target?.temperament,target?.behavior,...(Array.isArray(target?.personalityTraits)?target.personalityTraits:[]),...(Array.isArray(target?.traits)?target.traits:[])];
+    const known=new Set(["proud","brave","aggressive","bloodthirsty","cowardly","cautious","smart","cunning","greedy","loyal","protective","disciplined","ambitious"]);
+    for(const value of values){const key=String(typeof value==="object"?(value?.key||value?.id||value?.name||""):value||"").toLowerCase().replace(/[ -]/g,"_");if(known.has(key))return key;}
+    const race=String(target?.race||target?.unitKey||"").toLowerCase().replace(/[ -]/g,"_");
+    return ({dragon:"proud",oni:"aggressive",vampire:"cunning",vampiric:"cunning",elf:"disciplined",dwarf:"stubborn",human:"cautious",fairy:"cunning"})[race]||"proud";
+  }
+  function dominationStanceFor(c,target){
+    if(Number(c.resolve)<=25)return "desperation";
+    if(Number(c.repeatedActionCount)>=1&&Number(c.round)>1&&Number(c.round)<5)return "counter";
+    const personality=c.personality||dominationPersonality(target);
+    const sequences={
+      proud:["challenge","defiance","guard","challenge","desperation"],
+      brave:["challenge","defiance","counter","challenge","desperation"],
+      aggressive:["challenge","challenge","counter","defiance","desperation"],
+      bloodthirsty:["challenge","defiance","counter","challenge","desperation"],
+      cowardly:["guard","withdraw","feint","counter","desperation"],
+      cautious:["challenge","guard","feint","counter","desperation"],
+      smart:["feint","guard","counter","defiance","desperation"],
+      cunning:["feint","guard","counter","defiance","desperation"],
+      greedy:["challenge","feint","counter","guard","desperation"],
+      loyal:["guard","defiance","counter","guard","desperation"],
+      protective:["guard","challenge","counter","guard","desperation"],
+      disciplined:["guard","defiance","counter","guard","desperation"],
+      ambitious:["challenge","feint","counter","defiance","desperation"]
+    };
+    const sequence=sequences[personality]||sequences.proud;
+    return sequence[Math.min(sequence.length-1,Math.max(0,(Number(c.round)||1)-1))];
+  }
+  function dominationPrompt(s,c){
+    const target=vassalTargetById(s,c.targetId),stance=DOMINATION_STANCES[c.stance]||DOMINATION_STANCES.challenge;
+    const p=dominationStatRank(s.player,"Power"),tp=dominationStatRank(target,"Power"),powerGap=p.index-tp.index;
+    const actions=DOMINATION_ACTIONS.map(action=>({...action,available:true,rankGap:action.stat==="Power"?powerGap:action.stat==="Magic"?dominationStatRank(s.player,"Magic").index-dominationStatRank(target,"Magic").index:action.stat==="Knowledge"?dominationStatRank(s.player,"Knowledge").index-dominationStatRank(target,"Knowledge").index:null}));
+    if(Number(c.resolve)<=20)actions.push({id:"final_submission",name:"Final Submission",stat:"Finisher",description:"Their Resolve is low enough. Make the final claim and end the contest.",available:true});
+    return {system:"domination",title:"Domination",targetId:c.targetId,targetName:target?.name||c.targetName||"Target",targetRace:target?.race||"unknown",targetRank:target?.rank||"F",personality:c.personality,round:c.round,rounds:5,status:c.status,resolve:c.resolve,maxResolve:c.maxResolve,strain:c.strain,maxStrain:c.maxStrain,momentum:c.momentum,prompt:stance.prompt,phase:stance.title,stance:{id:c.stance,title:stance.title,prompt:stance.prompt,weakTo:[...stance.weakTo]},playerPowerRank:p.rank,targetPowerRank:tp.rank,powerGap,history:clone(c.history||[]),actions,result:c.result||""};
+  }
+  function finishDominationChallenge(s,c,target,success,result){
+    c.status=success?"won":"lost";c.result=result;
+    if(success){
+      try{const v=completeVassalRecruitment(s,c.targetId,{challengeComplete:true});c.vassalId=v.id;c.result=result+" "+target.name+" became your vassal.";}
+      catch(error){c.status="lost";c.result=error?.message||String(error);}
+    }
+    addEvent(s,"vassal",c.result,{targetId:c.targetId,method:"dragon_domination",status:c.status,resolve:c.resolve,strain:c.strain});
+    return getVassalChallengePrompt(s);
+  }
+  function advanceDragonDomination(s,c,target,choice){
+    const action=DOMINATION_ACTIONS.find(item=>item.id===choice),isFinisher=choice==="final_submission";
+    if((!action&&!isFinisher)||(isFinisher&&Number(c.resolve)>20))throw new Error("Choose an available Domination action.");
+    const stance=DOMINATION_STANCES[c.stance]||DOMINATION_STANCES.challenge;
+    const p=dominationStatRank(s.player,"Power"),tp=dominationStatRank(target,"Power"),m=dominationStatRank(s.player,"Magic"),tm=dominationStatRank(target,"Magic"),k=dominationStatRank(s.player,"Knowledge"),tk=dominationStatRank(target,"Knowledge");
+    const gaps={Power:p.index-tp.index,Magic:m.index-tm.index,Knowledge:k.index-tk.index};
+    const pressure={Power:dominationRankPressure(gaps.Power),Magic:dominationRankPressure(gaps.Magic),Knowledge:dominationRankPressure(gaps.Knowledge)};
+    let damage=0;
+    if(isFinisher)damage=Number(c.resolve)||0;
+    else if(choice==="physical_overwhelm")damage=pressure.Power;
+    else if(choice==="overawe")damage=Math.round(pressure.Magic*.72);
+    else if(choice==="expose_weakness")damage=Math.max(6,Math.round(7+Math.max(0,gaps.Knowledge)*3));
+    else if(choice==="feint")damage=Math.max(6,Math.round((pressure.Power+pressure.Knowledge)*.28));
+    else if(choice==="endure")damage=3;
+    else if(choice==="exploit")damage=Math.round(c.weaknessRevealed>0?18+pressure.Knowledge*.72:4+pressure.Knowledge*.18);
+    const weak=stance.weakTo.includes(choice),resisted=stance.resists.includes(choice)||(stance.counterLastAction&&choice===c.lastAction);
+    let matchup=weak?1.22:(resisted?.68:1);
+    const repeated=choice===c.lastAction?(Number(c.repeatedActionCount)||0)+1:0;
+    const repetitionMultiplier=Math.max(.48,Math.pow(.82,repeated));
+    const momentumMultiplier=1+Math.min(.18,(Number(c.momentum)||0)*.04);
+    damage=isFinisher?damage:Math.max(0,Math.min(100,Math.round(damage*matchup*repetitionMultiplier*momentumMultiplier)));
+    if(choice==="exploit"&&c.weaknessRevealed<=0)damage=Math.min(damage,Math.max(3,Math.round(pressure.Knowledge*.22)));
+    const previousResolve=Number(c.resolve)||0,previousStrain=Number(c.strain)||0;
+    c.resolve=Math.max(0,previousResolve-damage);
+    let strainChange=weak?Math.max(4,Math.round(stance.pressure*.25)):resisted?Math.round(stance.pressure*1.45):Math.round(stance.pressure*.78);
+    if(choice==="endure")strainChange-=22;
+    if(choice==="expose_weakness")strainChange+=2;
+    if(repeated>0)strainChange+=4*repeated;
+    c.strain=clamp(previousStrain+strainChange,0,100);
+    if(weak)c.momentum=Math.min(4,(Number(c.momentum)||0)+1);
+    else if(resisted)c.momentum=Math.max(0,(Number(c.momentum)||0)-1);
+    else if(choice==="endure")c.momentum=Math.min(4,(Number(c.momentum)||0)+1);
+    else c.momentum=Math.max(0,(Number(c.momentum)||0)-.5);
+    if(choice==="expose_weakness")c.weaknessRevealed=2;
+    else if(Number(c.weaknessRevealed)>0)c.weaknessRevealed--;
+    const message="Round "+c.round+" · "+stance.title+": "+(action?.name||"Final Submission")+" · Resolve −"+damage+" ("+Math.round(previousResolve)+" → "+Math.round(c.resolve)+") · Strain "+(strainChange<0?"−"+Math.abs(strainChange):"+"+strainChange)+" ("+Math.round(previousStrain)+" → "+Math.round(c.strain)+")."+(weak?" Strong counter.":resisted?" The target resisted this approach.":"");
+    c.history.push({round:c.round,phase:stance.title,choice,success:weak||c.resolve<=0,resolveDamage:damage,strainChange,message});
+    c.lastAction=choice;c.repeatedActionCount=repeated;
+    if(c.resolve<=0)return finishDominationChallenge(s,c,target,true,"You overwhelmed the target's resistance and established absolute dominance.");
+    if(c.strain>=100)return finishDominationChallenge(s,c,target,false,"Your Strain reached its limit. The target resisted and turned the contest against you.");
+    if(c.round>=5)return finishDominationChallenge(s,c,target,false,"Five rounds passed without breaking the target's Resolve. The target refused to submit.");
+    c.round++;
+    c.stance=dominationStanceFor(c,target);
+    return getVassalChallengePrompt(s);
   }
   function vassalTargetById(s,id){return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||null;}
   function isCapturedVassalTarget(s,target){return !!target&&(s.combat?.enemies||[]).some(member=>member.id===target.id)&&target.status==="captured"&&!s.combat?.active;}
@@ -1935,9 +2075,9 @@
       return {allowed:!!sacrifice&&sacrifice.apCost>=requiredAp,method:"hells_pact",sacrifice,requiredAp,itemRank:sacrifice?.itemRank||null,reason:!sacrifice?"The target has no equipped item that can be sacrificed.":sacrifice.apCost<requiredAp?"The highest-AP equipped item is "+sacrifice.itemRank+" rank and costs "+sacrifice.apCost+" AP; it needs at least "+requiredAp+" AP.":"The target can offer "+sacrifice.name+" ("+sacrifice.itemRank+" rank) as a sacrifice."};
     }
     if(race==="elf"){
-      const apPenalty=VASSAL_AP_CAPACITY_LOSS;
+      const cost=nextElfCovenantApCost(s);
       const skillCount=new Set([...(unit.skills||[]),...(unit.activeSkills||[]),...(unit.unlockedActiveSkillIds||[]),...(unit.unlockedPassiveSkillIds||[]),...(unit.unlockedUltimateSkillIds||[])].map(vassalSkillKey).filter(Boolean)).size;
-      return {allowed:true,method:"elven_covenant",apPenalty,skillsLost:Math.min(3,Math.ceil(skillCount/3)),reason:"The covenant permanently reduces maximum AP until this vassal dies or is released."};
+      return {allowed:true,method:"elven_covenant",apPenalty:cost.penalty,apPenaltyRate:cost.rate,apPenaltyFlat:cost.flat,apBase:cost.base,apPercentCap:VASSAL_ELF_AP_PERCENT_CAP,skillsLost:Math.min(3,Math.ceil(skillCount/3)),reason:cost.rate>0?"The covenant costs 2% of base maximum AP per Elf until the combined percentage reaches 60%; additional Elves then cost 200 maximum AP each.":"The 60% percentage threshold has been reached; this Elf adds a flat 200 maximum AP cost."};
     }
     if(race==="dwarf")return {allowed:false,method:"dwarven_drinking_bout",reason:"Complete the existing nine-round Drinking Bout."};
     if(race==="slime")return {allowed:true,method:"slime_absorption",needsChallenge:true,reason:"Complete the Absorption minigame to create a loyal clone."};
@@ -1960,9 +2100,14 @@
   }
   function syncVassalApCapacity(s){
     if(!s?.player)return 0;
-    const activePenalties=(s.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead").reduce((sum,v)=>sum+Math.max(0,Number(v.apCapacityPenalty)||0),0);
-    if(!Number.isFinite(Number(s.player.baseApMax)))s.player.baseApMax=Math.max(1,Number(s.player.apMax)||100)+activePenalties;
-    s.player.apMax=Math.max(1,Math.floor(Number(s.player.baseApMax)-activePenalties));
+    const totals=elfCovenantApTotals(s);
+    if(!Number.isFinite(Number(s.player.baseApMax))||Number(s.player.baseApMax)<=0)s.player.baseApMax=elfCovenantBaseAp(s);
+    const baseAp=Math.max(1,Number(s.player.baseApMax)||100),activePenalties=Math.ceil(baseAp*totals.rate)+totals.fixed;
+    for(const v of activeElfCovenants(s)){
+      if(v.apCapacityRate!==undefined&&v.apCapacityRate!==null)v.apCapacityPenalty=Math.ceil(baseAp*Math.max(0,Number(v.apCapacityRate)||0))+Math.max(0,Number(v.apCapacityFlat)||0);
+      else if(v.apCapacityFlat!==undefined&&v.apCapacityFlat!==null)v.apCapacityPenalty=Math.max(0,Number(v.apCapacityFlat)||0);
+    }
+    s.player.apMax=Math.max(1,Math.floor(baseAp-activePenalties));
     s.player.ap=Math.min(Math.max(0,Number(s.player.ap)||0),s.player.apMax);
     s.player.vassalApPenalty=activePenalties;
     return activePenalties;
@@ -2033,13 +2178,21 @@
     if(race==="oni"&&!status.allowed)throw new Error(status.reason);
     if(race==="fallen_angel"&&!status.allowed)throw new Error(status.reason);
     if(s.vassalChallenge?.status==="playing")throw new Error("Finish or cancel the current vassalization challenge first.");
-    const prompts=VASSAL_CHALLENGES[race].rounds,rankIndex=vassalRankIndex(target);
+    if(race==="dragon"){
+      const challenge={targetId:target.id,targetName:target.name||target.race||"Target",race,method,system:"domination",round:1,resolve:100,maxResolve:100,strain:0,maxStrain:100,momentum:0,weaknessRevealed:0,lastAction:null,repeatedActionCount:0,personality:dominationPersonality(target),status:"playing",history:[],startedTurn:s.meta.turn,title:"Domination"};
+      challenge.stance=dominationStanceFor(challenge,target);
+      s.vassalChallenge=challenge;
+      addEvent(s,"vassal","Domination began against "+(target.name||target.race||"the target")+".");
+      return getVassalChallengePrompt(s);
+    }
+    const rankIndex=vassalRankIndex(target);
     s.vassalChallenge={targetId:target.id,race,method,round:1,score:0,requiredScore:Math.min(9,6+Math.ceil(rankIndex/2)),status:"playing",history:[],startedTurn:s.meta.turn,title:VASSAL_CHALLENGES[race].title};
     addEvent(s,"vassal",VASSAL_CHALLENGES[race].title+" began for "+target.name+".");
     return getVassalChallengePrompt(s);
   }
   function getVassalChallengePrompt(s){
     const c=s?.vassalChallenge;if(!c)return null;
+    if(c.system==="domination")return dominationPrompt(s,c);
     const spec=VASSAL_CHALLENGES[c.race],round=spec?.rounds?.[(Number(c.round)||1)-1];
     return {title:spec?.title||c.title||"Vassalization Challenge",targetId:c.targetId,race:c.race,round:c.round,rounds:spec?.rounds?.length||5,score:c.score,requiredScore:c.requiredScore,status:c.status,history:clone(c.history||[]),prompt:round?.prompt||"",phase:round?.phase||"",choices:clone(round?.choices||[]),result:c.result||""};
   }
@@ -2062,12 +2215,7 @@
     if(method==="vampiric_bloodoath"&&bloodChaliceCount(s)<1)throw new Error("A Blood Chalice is required for the Bloodoath.");
     if(method==="fairy_trust"&&s.player.ap<status.apCost)throw new Error("Not enough AP for the Fairy Trust oath.");
     if(method==="fallen_angel_convert"&&s.player.ap<status.apCost)throw new Error("Not enough AP to convert this target.");
-    let baseAp=s.player.baseApMax;
-    if(method==="elven_covenant"){
-      const activePenalty=(s.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead").reduce((sum,v)=>sum+Math.max(0,Number(v.apCapacityPenalty)||0),0);
-      baseAp=Math.max(1,Number(baseAp)||((Number(s.player.apMax)||100)+activePenalty));
-      s.player.baseApMax=baseAp;
-    }
+    if(method==="elven_covenant")syncVassalApCapacity(s);
     const originalRace=String(target.race||target.unitKey||"human"),name=String(target.name||originalRace),definition=UNIT_CATALOG[target.unitKey]||{};
     const isFallen=method==="fallen_angel_convert";
     let sacrificedItem=null;
@@ -2131,8 +2279,8 @@
       s.prisoners=(s.prisoners||[]).filter(prisoner=>prisoner.capturedFromId!==target.id);
     }
     if(method==="elven_covenant"){
-      const penalty=VASSAL_AP_CAPACITY_LOSS;
-      v.apCapacityPenalty=penalty;
+      const cost=nextElfCovenantApCost(s);
+      v.apCapacityRate=cost.rate;v.apCapacityFlat=cost.flat;v.apCapacityPenalty=cost.penalty;
       v.covenantCreatedTurn=s.meta.turn;v.lostSkills=removeRandomVassalSkills(v);
       syncVassalApCapacity(s);
     }
@@ -2156,6 +2304,7 @@
   function advanceVassalChallenge(s,targetId,choice){
     const c=s.vassalChallenge;if(!c||c.status!=="playing"||c.targetId!==targetId)throw new Error("There is no matching active vassalization challenge.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("The challenge target is no longer available.");
+    if(c.system==="domination")return advanceDragonDomination(s,c,target,choice);
     const round=VASSAL_CHALLENGES[c.race]?.rounds?.[c.round-1];if(!round)throw new Error("The challenge has no remaining rounds.");
     const selected=round.choices.find(option=>option[0]===choice);if(!selected)throw new Error("Choose one of the displayed responses.");
     const success=choice===round.correct,points=success?2:0;c.score+=points;
