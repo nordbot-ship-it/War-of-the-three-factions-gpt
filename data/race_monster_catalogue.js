@@ -21821,11 +21821,12 @@
   function assignCreaturePersonality(unit) {
     const stage=Math.max(0,Math.min(3,Math.floor(Number(unit.evolution)||0)));
     const rootId=String(unit.evolutionRootId||unit.id).replace(/_evo[123]$/,"");
+    const isSlime=rootId==="slime"||String(unit.race||"").toLowerCase()==="slime"||String(unit.raceSummonRequirement||"").toLowerCase()==="slime";
     const base=unit.playstyle||roleTemplates[unit.playstyleTemplate]||roleTemplates[unit.role==="support"?"slime":unit.role==="mage"?"bat":unit.role==="ranged"?"bat":"rat"];
     unit.playstyle=evolveCreaturePlaystyle(base,unit.id,stage);
     const role=String(unit.role||"melee").toLowerCase(),choices=ROLE_PERSONALITIES[role]||PERSONALITY_ARCHETYPES;
-    unit.personality=rootId==="slime"?"uncaring":choices[creatureHash(unit.id+":personality")%choices.length];
-    if(rootId==="slime"){
+    unit.personality=isSlime?"uncaring":choices[creatureHash(unit.id+":personality")%choices.length];
+    if(isSlime){
       // Slimes have no fear, social instincts, tactical caution, or protective drive.
       // In combat they simply drift toward the nearest potential prey.
       Object.assign(unit.playstyle.formation,{frontline:100,midline:15+stage*3,backline:0,flanker:0,backstab:0});
