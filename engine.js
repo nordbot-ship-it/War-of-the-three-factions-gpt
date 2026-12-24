@@ -2832,10 +2832,10 @@
           const currentRoster=skillCatalogue?.classes?.[enemy.classProgression?.currentClassId];
           const unlockedSkills=currentRoster?[...currentRoster.active,...Object.values(skillCatalogue.ultimates||{}).flat()].filter(skill=>unlockedSkillIds.includes(skill.id)):[];
           const doctrine=party.leaderDoctrine||{};
-          const relation=raidLeader&&enemy.id!==raidLeader.id?getRelationship(s,enemy.id,raidLeader.id):{trust:100,bond:100};
+          const relation=raidLeader&&enemy.id!==raidLeader.id?getRelationship(s,enemy.id,raidLeader.id):{trust:0,bond:0};
           const trustFactor=clamp((Number(relation.trust)-20)/65,0,1),bondFactor=clamp((Number(relation.bond)-15)/65,0,1);
           const authority=clamp(.65+(Number(doctrine.raidLeadership??50)/300),.65,.98);
-          const leaderInfluence=enemy.id===raidLeader?.id?1:Math.min(.95,Math.sqrt(trustFactor*bondFactor)*authority);
+          const leaderInfluence=!raidLeader?0:enemy.id===raidLeader.id?1:Math.min(.95,Math.sqrt(trustFactor*bondFactor)*authority);
           const aggression=Number(doctrine.aggressiveness??50),caution=Number(doctrine.caution??50),intelligence=Number(doctrine.tacticalIntelligence??50);
           const leaderBpReserve=clamp(2+Math.round((caution-50)/25)+Math.round((intelligence-50)/50)-Math.round((aggression-50)/35),1,5);
           const bpReserve=Math.round(2*(1-leaderInfluence)+leaderBpReserve*leaderInfluence);
