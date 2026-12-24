@@ -1234,7 +1234,7 @@
       guardian.position&&target.position&&guardian.position.x===target.position.x&&guardian.position.y===target.position.y&&isDedicatedGuardian(guardian));
     if(guardians.length){
       const costs={dodge:Math.max(10,maxStamina*.1),block:Math.max(6,maxStamina*.06),parry:Math.max(3,maxStamina*.03)};
-      const candidates=[];
+      const candidates=[{type:"accept",defender:target,mitigation:0,utility:0,cost:0}];
       const addCandidate=(type,defender,preference,mitigation,cost,maxResource,resource)=>{
         if(resource<cost||mitigation<=0)return;
         const preferenceFactor=.9+clamp(Number(preference)||50,0,100)*.002;
@@ -1266,7 +1266,7 @@
       }
       candidates.sort((a,b)=>b.utility-a.utility||a.cost-b.cost||(a.type==="guardian_block"?1:0));
       const selected=candidates[0];
-      if(!selected)return {reaction:"none",damageMultiplier:1,durabilityDamageBase:null};
+      if(!selected||selected.type==="accept")return {reaction:"none",damageMultiplier:1,durabilityDamageBase:null};
       if(selected.type==="guardian_block"){
         const guardian=selected.defender,guardianMax=Number(guardian.maxStamina)||effectiveMaxStamina(guardian)||100;
         const guardianStats=combatAttributes(guardian),guardianWeapon=defensiveWeaponProfile(guardian);
