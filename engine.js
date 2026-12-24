@@ -1961,25 +1961,52 @@
     const index=CHARACTER_STAT_RANKS.indexOf(rank);
     return {rank:index>=0?rank:"F",index:index>=0?index:0};
   }
+  function dominationPlayerStatRank(player,stat){
+    const source=player?.statRanks||player?.stats||{},read=key=>{
+      const raw=source?.[key]??player?.[key.toLowerCase()+"Rank"]??null;
+      const rank=String(raw||"").toUpperCase(),index=CHARACTER_STAT_RANKS.indexOf(rank);
+      return index>=0?{rank,index}:null;
+    };
+    const groups={Power:["Power","Body"],Body:["Body"],Magic:["Magic","Mana"],Mana:["Mana","Magic"],Knowledge:["Knowledge"]};
+    const ranks=(groups[stat]||[stat]).map(read).filter(Boolean);
+    if(!ranks.length)return {rank:"F",index:0};
+    const index=(stat==="Power"||stat==="Magic")?Math.min(CHARACTER_STAT_RANKS.length-1,ranks.reduce((sum,item)=>sum+item.index,0)):ranks[0].index;
+    return {rank:CHARACTER_STAT_RANKS[index],index};
+  }
   const DOMINATION_RANK_PRESSURE=Object.freeze([4,6,8,10,13,16,22,30,42,58,70,82,92]);
+  function dominationRankPressure(gap){return DOMINATION_RANK_PRESSURE[clamp(Math.round(gap),-6,6)+6];}
+  function dominationAdvantageTier(gap){
+    if(gap<=-4)return "PATHETIC";
+    if(gap<=-2)return "INFERIOR";
+    if(gap<=1)return "EQUALS";
+    if(gap<=3)return "SUPERIOR";
+    return "DOMINATING";
+  }
   const DOMINATION_STANCES=Object.freeze({
-    challenge:{title:"Open Challenge",prompt:"The target squares up and dares you to prove that your strength is greater than theirs.",weakTo:["physical_overwhelm","feint"],resists:["overawe"],pressure:18},
-    guard:{title:"Defensive Guard",prompt:"The target closes off obvious openings and waits for you to waste your strength against their defense.",weakTo:["expose_weakness"],resists:["physical_overwhelm","feint"],pressure:16},
-    feint:{title:"False Opening",prompt:"The target presents a tempting opening, watching to see whether you will commit carelessly.",weakTo:["expose_weakness","endure"],resists:["feint"],pressure:18},
-    defiance:{title:"Defiant Authority",prompt:"The target tries to turn the contest into a battle of wills, refusing to acknowledge your authority.",weakTo:["overawe","physical_overwhelm"],resists:["expose_weakness"],pressure:18},
-    withdraw:{title:"Measured Withdrawal",prompt:"The target gives ground and tries to make you chase their terms instead of imposing your own.",weakTo:["physical_overwhelm","overawe"],resists:["feint"],pressure:14},
-    counter:{title:"Adaptive Counter",prompt:"The target has started reading your habits and is preparing for the tactic you relied on most recently.",weakTo:["expose_weakness","feint"],resists:[],counterLastAction:true,pressure:21},
-    desperation:{title:"Desperate Resistance",prompt:"Their resolve is nearly broken. They abandon their careful approach and make one desperate attempt to resist.",weakTo:["physical_overwhelm","exploit","final_submission"],resists:["overawe"],pressure:20}
+    challenge:{title:"Open Challenge",prompt:"The target squares up and dares you to prove that your strength is greater than theirs.",testStat:"Power",weakTo:["physical_overwhelm"],resists:["overawe"],pressure:18},
+    guard:{title:"Defensive Guard",prompt:"The target closes off obvious openings and waits for you to waste your strength against their defense.",testStat:"Body",weakTo:["body_guard"],resists:["physical_overwhelm","mana_surge"],pressure:16},
+    feint:{title:"False Opening",prompt:"The target presents a tempting opening, watching to see whether you will commit carelessly.",testStat:"Knowledge",weakTo:["expose_weakness"],resists:["overawe"],pressure:18},
+    defiance:{title:"Defiant Authority",prompt:"The target tries to turn the contest into a battle of wills, refusing to acknowledge your authority.",testStat:"Magic",weakTo:["overawe"],resists:["expose_weakness"],pressure:18},
+    withdraw:{title:"Measured Withdrawal",prompt:"The target gives ground and tries to make you chase their terms instead of imposing your own.",testStat:"Mana",weakTo:["mana_surge"],resists:["body_guard"],pressure:14},
+    counter:{title:"Adaptive Counter",prompt:"The target has started reading your habits and is preparing for the tactic you relied on most recently.",testStat:"Last",weakTo:["expose_weakness"],resists:[],counterLastAction:true,pressure:21},
+    desperation:{title:"Desperate Resistance",prompt:"Their resolve is nearly broken. They abandon their careful approach and make one desperate attempt to resist.",testStat:"Power",weakTo:["physical_overwhelm"],resists:["mana_surge"],pressure:20}
   });
   const DOMINATION_ACTIONS=Object.freeze([
-    {id:"physical_overwhelm",name:"Physical Overwhelm",stat:"Power",description:"Meet resistance physically and prove that your strength is beyond theirs. Power-rank gaps cause sharply increased Resolve damage."},
-    {id:"overawe",name:"Overawe",stat:"Magic",description:"Press the target with magical presence. Effective against direct defiance, but less decisive than a massive Power advantage."},
-    {id:"expose_weakness",name:"Expose Weakness",stat:"Knowledge",description:"Read the target's stance, identify an opening, and expose it for your next action."},
-    {id:"feint",name:"Feint",stat:"Power / Knowledge",description:"Bait a reaction and punish an overcommitment. Particularly effective against an open challenge."},
-    {id:"endure",name:"Endure",stat:"Composure",description:"Refuse to be moved or baited. Deals little Resolve damage but reduces Strain and builds Momentum."},
-    {id:"exploit",name:"Exploit Weakness",stat:"Knowledge",description:"Turn a revealed weakness into a decisive tactical advantage. Much stronger after Expose Weakness."}
+    {id:"physical_overwhelm",name:"Physical Overwhelm",stat:"Power"},
+    {id:"body_guard",name:"Endure",stat:"Body"},
+    {id:"overawe",name:"Overawe",stat:"Magic"},
+    {id:"mana_surge",name:"Mana Surge",stat:"Mana"},
+    {id:"expose_weakness",name:"Expose Weakness",stat:"Knowledge"},
+    {id:"random",name:"Unpredictable",stat:"Random"}
   ]);
-  function dominationRankPressure(gap){return DOMINATION_RANK_PRESSURE[clamp(Math.round(gap),-6,6)+6];}
+  function prepareDominationRound(c,target){
+    c.stance=dominationStanceFor(c,target);
+    const stance=DOMINATION_STANCES[c.stance]||DOMINATION_STANCES.challenge;
+    const guaranteed=stance.weakTo[0]||"physical_overwhelm";
+    const options=DOMINATION_ACTIONS.filter(action=>action.id!==guaranteed&&action.stat!=="Random");
+    c.guaranteedCounter=guaranteed;
+    c.randomCounter=options[Math.floor(Math.random()*options.length)]?.id||"body_guard";
+  }
   function dominationPersonality(target){
     const values=[target?.personality,target?.personalityType,target?.disposition,target?.temperament,target?.behavior,...(Array.isArray(target?.personalityTraits)?target.personalityTraits:[]),...(Array.isArray(target?.traits)?target.traits:[])];
     const known=new Set(["proud","brave","aggressive","bloodthirsty","cowardly","cautious","smart","cunning","greedy","loyal","protective","disciplined","ambitious"]);
@@ -2011,10 +2038,11 @@
   }
   function dominationPrompt(s,c){
     const target=vassalTargetById(s,c.targetId),stance=DOMINATION_STANCES[c.stance]||DOMINATION_STANCES.challenge;
-    const p=dominationStatRank(s.player,"Power"),tp=dominationStatRank(target,"Power"),powerGap=p.index-tp.index;
-    const actions=DOMINATION_ACTIONS.map(action=>({...action,available:true,rankGap:action.stat==="Power"?powerGap:action.stat==="Magic"?dominationStatRank(s.player,"Magic").index-dominationStatRank(target,"Magic").index:action.stat==="Knowledge"?dominationStatRank(s.player,"Knowledge").index-dominationStatRank(target,"Knowledge").index:null}));
-    if(Number(c.resolve)<=20)actions.push({id:"final_submission",name:"Final Submission",stat:"Finisher",description:"Their Resolve is low enough. Make the final claim and end the contest.",available:true});
-    return {system:"domination",title:"Domination",targetId:c.targetId,race:c.race,targetName:target?.name||c.targetName||"Target",targetRace:target?.race||"unknown",targetRank:target?.rank||"F",personality:c.personality,round:c.round,rounds:5,status:c.status,resolve:c.resolve,maxResolve:c.maxResolve,strain:c.strain,maxStrain:c.maxStrain,momentum:c.momentum,prompt:stance.prompt,phase:stance.title,stance:{id:c.stance,title:stance.title,prompt:stance.prompt,weakTo:[...stance.weakTo]},playerPowerRank:p.rank,targetPowerRank:tp.rank,powerGap,history:clone(c.history||[]),actions,result:c.result||""};
+    const testStat=stance.testStat==="Last"?(c.lastResolvedStat||"Power"):stance.testStat||"Power";
+    const playerTest=dominationPlayerStatRank(s.player,testStat),targetTest=dominationStatRank(target,testStat),statGap=playerTest.index-targetTest.index;
+    const actions=DOMINATION_ACTIONS.map(action=>({...action,available:true,playerRank:action.stat==="Random"?"RANDOM":dominationPlayerStatRank(s.player,action.stat).rank}));
+    if(Number(c.resolve)<=20)actions.push({id:"final_submission",name:"Final Submission",stat:"Finisher",playerRank:"FINISHER",available:true});
+    return {system:"domination",title:"Domination",targetId:c.targetId,race:c.race,targetName:target?.name||c.targetName||"Target",targetRace:target?.race||"unknown",targetRank:target?.rank||"F",personality:c.personality,round:c.round,rounds:5,status:c.status,resolve:c.resolve,maxResolve:c.maxResolve,strain:c.strain,maxStrain:c.maxStrain,momentum:c.momentum,prompt:stance.prompt,phase:stance.title,testStat,targetTestRank:targetTest.rank,advantageTier:dominationAdvantageTier(statGap),statGap,worldTurnsPassed:Number(c.worldTurnsPassed)||0,history:clone(c.history||[]),actions,result:c.result||""};
   }
   function finishDominationChallenge(s,c,target,success,result){
     c.status=success?"won":"lost";c.result=result;
@@ -2029,47 +2057,50 @@
     const action=DOMINATION_ACTIONS.find(item=>item.id===choice),isFinisher=choice==="final_submission";
     if((!action&&!isFinisher)||(isFinisher&&Number(c.resolve)>20))throw new Error("Choose an available Domination action.");
     const stance=DOMINATION_STANCES[c.stance]||DOMINATION_STANCES.challenge;
-    const p=dominationStatRank(s.player,"Power"),tp=dominationStatRank(target,"Power"),m=dominationStatRank(s.player,"Magic"),tm=dominationStatRank(target,"Magic"),k=dominationStatRank(s.player,"Knowledge"),tk=dominationStatRank(target,"Knowledge");
-    const gaps={Power:p.index-tp.index,Magic:m.index-tm.index,Knowledge:k.index-tk.index};
-    const pressure={Power:dominationRankPressure(gaps.Power),Magic:dominationRankPressure(gaps.Magic),Knowledge:dominationRankPressure(gaps.Knowledge)};
+    const randomStats=["Power","Body","Magic","Mana","Knowledge"],resolvedStat=action?.stat==="Random"?randomStats[Math.floor(Math.random()*randomStats.length)]:action?.stat||"Power";
+    const playerStat=dominationPlayerStatRank(s.player,resolvedStat),targetStat=dominationStatRank(target,resolvedStat),gap=playerStat.index-targetStat.index,pressure=dominationRankPressure(gap);
     let damage=0;
     if(isFinisher)damage=Number(c.resolve)||0;
-    else if(choice==="physical_overwhelm")damage=pressure.Power;
-    else if(choice==="overawe")damage=Math.round(pressure.Magic*.72);
-    else if(choice==="expose_weakness")damage=Math.max(6,Math.round(7+Math.max(0,gaps.Knowledge)*3));
-    else if(choice==="feint")damage=Math.max(6,Math.round((pressure.Power+pressure.Knowledge)*.28));
-    else if(choice==="endure")damage=3;
-    else if(choice==="exploit")damage=Math.round(c.weaknessRevealed>0?18+pressure.Knowledge*.72:4+pressure.Knowledge*.18);
-    const weak=stance.weakTo.includes(choice),resisted=stance.resists.includes(choice)||(stance.counterLastAction&&choice===c.lastAction);
+    else if(choice==="physical_overwhelm")damage=pressure;
+    else if(choice==="body_guard")damage=Math.max(3,Math.round(pressure*.42));
+    else if(choice==="overawe")damage=Math.round(pressure*.72);
+    else if(choice==="mana_surge")damage=Math.round(pressure*.86);
+    else if(choice==="expose_weakness")damage=Math.max(6,Math.round(7+Math.max(0,gap)*3));
+    else if(choice==="random")damage=Math.max(3,Math.round(pressure*.82));
+    const weak=choice===c.guaranteedCounter||choice===c.randomCounter,resisted=stance.resists.includes(choice)||(stance.counterLastAction&&choice===c.lastAction);
     let matchup=weak?1.22:(resisted ? .68 : 1);
-    if(choice==="physical_overwhelm"&&gaps.Power>=3&&!weak)matchup=Math.max(matchup,.9);
+    if(choice==="physical_overwhelm"&&gap>=3&&!weak)matchup=Math.max(matchup,.9);
     const repeated=choice===c.lastAction?(Number(c.repeatedActionCount)||0)+1:0;
-    const repetitionBase=choice==="physical_overwhelm"&&gaps.Power>=3?.92:.82;
+    const repetitionBase=choice==="physical_overwhelm"&&gap>=3?.92:.82;
     const repetitionMultiplier=Math.max(.48,Math.pow(repetitionBase,repeated));
     const momentumMultiplier=1+Math.min(.18,(Number(c.momentum)||0)*.04);
     damage=isFinisher?damage:Math.max(0,Math.min(100,Math.round(damage*matchup*repetitionMultiplier*momentumMultiplier)));
-    if(choice==="exploit"&&c.weaknessRevealed<=0)damage=Math.min(damage,Math.max(3,Math.round(pressure.Knowledge*.22)));
     const previousResolve=Number(c.resolve)||0,previousStrain=Number(c.strain)||0;
     c.resolve=Math.max(0,previousResolve-damage);
     let strainChange=weak?Math.max(4,Math.round(stance.pressure*.25)):resisted?Math.round(stance.pressure*1.45):Math.round(stance.pressure*.78);
-    if(choice==="endure")strainChange-=22;
+    if(choice==="body_guard")strainChange-=22;
     if(choice==="expose_weakness")strainChange+=2;
     if(repeated>0)strainChange+=4*repeated;
     c.strain=clamp(previousStrain+strainChange,0,100);
     if(weak)c.momentum=Math.min(4,(Number(c.momentum)||0)+1);
     else if(resisted)c.momentum=Math.max(0,(Number(c.momentum)||0)-1);
-    else if(choice==="endure")c.momentum=Math.min(4,(Number(c.momentum)||0)+1);
+    else if(choice==="body_guard")c.momentum=Math.min(4,(Number(c.momentum)||0)+1);
     else c.momentum=Math.max(0,(Number(c.momentum)||0)-.5);
     if(choice==="expose_weakness")c.weaknessRevealed=2;
     else if(Number(c.weaknessRevealed)>0)c.weaknessRevealed--;
-    const message="Round "+c.round+" · "+stance.title+": "+(action?.name||"Final Submission")+" · Resolve −"+damage+" ("+Math.round(previousResolve)+" → "+Math.round(c.resolve)+") · Strain "+(strainChange<0?"−"+Math.abs(strainChange):"+"+strainChange)+" ("+Math.round(previousStrain)+" → "+Math.round(c.strain)+")."+(weak?" Strong counter.":resisted?" The target resisted this approach.":"");
-    c.history.push({round:c.round,phase:stance.title,choice,success:weak||c.resolve<=0,resolveDamage:damage,strainChange,message});
-    c.lastAction=choice;c.repeatedActionCount=repeated;
-    if(c.resolve<=0)return finishDominationChallenge(s,c,target,true,"You overwhelmed the target's resistance and established absolute dominance.");
-    if(c.strain>=100)return finishDominationChallenge(s,c,target,false,"Your Strain reached its limit. The target resisted and turned the contest against you.");
-    if(c.round>=5)return finishDominationChallenge(s,c,target,false,"Five rounds passed without breaking the target's Resolve. The target refused to submit.");
-    c.round++;
-    c.stance=dominationStanceFor(c,target);
+    const message="Round "+c.round+" · "+stance.title+": "+(action?.name||"Final Submission")+" · "+resolvedStat+" "+playerStat.rank+" vs "+targetStat.rank+" · Resolve −"+damage+" ("+Math.round(previousResolve)+" → "+Math.round(c.resolve)+") · Strain "+(strainChange<0?"−"+Math.abs(strainChange):"+"+strainChange)+" ("+Math.round(previousStrain)+" → "+Math.round(c.strain)+").";
+    c.history.push({round:c.round,phase:stance.title,choice,stat:resolvedStat,success:weak||c.resolve<=0,resolveDamage:damage,strainChange,message});
+    c.lastAction=choice;c.lastResolvedStat=resolvedStat;c.repeatedActionCount=repeated;
+    if(c.resolve<=0)finishDominationChallenge(s,c,target,true,"You overwhelmed the target's resistance and established absolute dominance.");
+    else if(c.strain>=100)finishDominationChallenge(s,c,target,false,"Your Strain reached its limit. The target resisted and turned the contest against you.");
+    else if(c.round>=5)finishDominationChallenge(s,c,target,false,"Five rounds passed without breaking the target's Resolve. The target refused to submit.");
+    else{
+      c.round++;
+      prepareDominationRound(c,target);
+    }
+    const worldTurn=endTurn(s);
+    c.worldTurnsPassed=(Number(c.worldTurnsPassed)||0)+1;
+    c.lastWorldTurn=worldTurn.turn;
     return getVassalChallengePrompt(s);
   }
   function vassalTargetById(s,id){return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||null;}
@@ -2131,7 +2162,10 @@
       const chalices=bloodChaliceCount(s);
       return {allowed:chalices>0,method:"vampiric_bloodoath",chalices,reason:chalices>0?"A Blood Chalice is ready for the oath.":"Create a Blood Chalice in Alchemy (F-rank Potions)."};
     }
-    if(race==="dragon")return {allowed:true,method:"dragon_domination",needsChallenge:true,reason:"The target must complete the Domination challenge, regardless of their original race."};
+    if(race==="dragon"){
+      const ap=Math.max(0,Number(s.player?.ap)||0),apMax=Math.max(0,Number(s.player?.apMax)||0),fullAp=apMax>0&&ap===apMax;
+      return {allowed:fullAp,method:"dragon_domination",needsChallenge:true,ap,apMax,reason:fullAp?"The target is ready for Domination.":"Domination requires full AP ("+ap+"/"+apMax+")."};
+    }
     if(race==="fallen_angel"){
       const knowledge=String(s.player?.stats?.Knowledge||"F").toUpperCase(),knowledgeIndex=CHARACTER_STAT_RANKS.indexOf(knowledge),apCost=vassalApRankCost(VASSAL_FALLEN_AP_RATE,s,unit,VASSAL_FALLEN_AP_MIN),apCostRate=VASSAL_FALLEN_AP_RATE[rank]||VASSAL_FALLEN_AP_RATE.F,apMax=Number(s.player.apMax)||100,trusted=relationship.trust>=70;
       const ready=knowledgeIndex>=CHARACTER_STAT_RANKS.indexOf("C")&&trusted&&Number(s.player.ap)>=apCost;
@@ -2218,10 +2252,14 @@
     const status=vassalRecruitmentStatus(s,target);
     if(race==="oni"&&!status.allowed)throw new Error(status.reason);
     if(race==="fallen_angel"&&!status.allowed)throw new Error(status.reason);
-    if(s.vassalChallenge?.status==="playing")throw new Error("Finish or cancel the current vassalization challenge first.");
+    if(race==="dragon"&&!status.allowed)throw new Error(status.reason);
+    if(s.vassalChallenge&&["playing","paused"].includes(s.vassalChallenge.status))throw new Error("Resume or exit the current vassalization challenge first.");
     if(race==="dragon"){
-      const challenge={targetId:target.id,targetName:target.name||target.race||"Target",race,method,system:"domination",round:1,resolve:100,maxResolve:100,strain:0,maxStrain:100,momentum:0,weaknessRevealed:0,lastAction:null,repeatedActionCount:0,personality:dominationPersonality(target),status:"playing",history:[],startedTurn:s.meta.turn,title:"Domination"};
-      challenge.stance=dominationStanceFor(challenge,target);
+      const apCost=Math.max(0,Number(s.player.apMax)||0);
+      if(!apCost||Number(s.player.ap)!==apCost)throw new Error("Dragon Domination can only begin at full AP.");
+      s.player.ap=0;
+      const challenge={targetId:target.id,targetName:target.name||target.race||"Target",race,method,system:"domination",round:1,resolve:100,maxResolve:100,strain:0,maxStrain:100,momentum:0,weaknessRevealed:0,lastAction:null,lastResolvedStat:null,repeatedActionCount:0,personality:dominationPersonality(target),status:"playing",history:[],startedTurn:s.meta.turn,title:"Domination",apPaid:apCost,worldTurnsPassed:0};
+      prepareDominationRound(challenge,target);
       s.vassalChallenge=challenge;
       addEvent(s,"vassal","Domination began against "+(target.name||target.race||"the target")+".");
       return getVassalChallengePrompt(s);
@@ -2364,7 +2402,23 @@
     }
     return getVassalChallengePrompt(s);
   }
-  function cancelVassalChallenge(s){if(!s.vassalChallenge)return false;if(s.vassalChallenge.status==="playing")s.vassalChallenge.status="cancelled";s.vassalChallenge=null;return true;}
+  function cancelVassalChallenge(s){
+    const challenge=s?.vassalChallenge;if(!challenge)return false;
+    if(challenge.system==="domination"&&challenge.status==="playing"){
+      challenge.status="paused";
+      addEvent(s,"vassal","Domination was paused at round "+challenge.round+".",{targetId:challenge.targetId,method:"dragon_domination"});
+      return true;
+    }
+    s.vassalChallenge=null;return true;
+  }
+  function resumeVassalChallenge(s){
+    const challenge=s?.vassalChallenge;
+    if(!challenge||challenge.system!=="domination"||challenge.status!=="paused")throw new Error("There is no paused Dragon Domination challenge to resume.");
+    if(!vassalTargetById(s,challenge.targetId))throw new Error("The Domination target is no longer available.");
+    challenge.status="playing";
+    addEvent(s,"vassal","Domination resumed at round "+challenge.round+".",{targetId:challenge.targetId,method:"dragon_domination"});
+    return getVassalChallengePrompt(s);
+  }
   function vassalCombatStats(v){
     const key=String(v?.race||"human").toLowerCase().trim().replace(/[ -]/g,"_"),base=v?.baseCombatProfile||VASSAL_RACE_BASELINES[key]||VASSAL_RACE_BASELINES.human;
     const level=Math.min(100,Math.max(1,Math.floor(Number(v?.level)||1))),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
@@ -5459,7 +5513,7 @@
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
