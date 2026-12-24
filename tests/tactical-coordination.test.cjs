@@ -31,6 +31,76 @@ test("combat threat accumulates by source and decays gradually across turns", ()
   assert.ok(Math.abs(E.combatThreatScore(actor, tank.id, 5) - 36.4) < .001);
 });
 
+test("opening combat threat scales sharply with opponent size and rank", () => {
+  const dragon = { id: "dragon", size: 12, totalSize: 12, rank: "S" };
+  const rat = { id: "rat", size: .1, totalSize: .1, rank: "F" };
+  assert.ok(E.combatInitialThreat(dragon) > E.combatInitialThreat(rat) * 8);
+
+  const player = { id: "player", rank: "E", size: 1, status: "active", hp: 100 };
+  const battle = { turn: 1, enemies: [dragon, rat] };
+  E.seedCombatThreatLedgers(battle, player, []);
+  assert.ok(E.combatThreatScore(player, dragon.id, 1) > E.combatThreatScore(player, rat.id, 1));
+});
+
+test("combat actions generate differentiated threat for healing, buffs, control, debuffs, and stealth", () => {
+  const healing = E.combatActionThreat("healing", 80);
+  const buff = E.combatActionThreat("buff", 15, 2);
+  const control = E.combatActionThreat("control", 10, 2);
+  const debuff = E.combatActionThreat("debuff", 10, 2);
+  const stealth = E.combatActionThreat("stealth", 2);
+  assert.ok(healing > buff);
+  assert.ok(control > debuff);
+  assert.ok(debuff > buff);
+  assert.ok(stealth > 40);
+});
+
+test("combat action threat is visible to the affected opponent and nearby witnesses", () => {
+  const player = { id: "player", position: { x: 0, y: 0 }, status: "active", hp: 100 };
+  const affected = { id: "affected", position: { x: 0, y: 1 }, status: "active", hp: 100 };
+  const witness = { id: "witness", position: { x: 1, y: 1 }, status: "active", hp: 100 };
+  const state = { player, units: [], combat: { turn: 1, enemies: [affected, witness] } };
+  E.recordCombatActionWitnessThreat(state, state.combat, player, affected, "control", 10, 2);
+  assert.equal(E.combatThreatScore(affected, "player", 1), E.combatActionThreat("control", 10, 2));
+  assert.equal(E.combatThreatScore(witness, "player", 1), E.combatActionThreat("control", 10, 2) * .6);
+});
+
+test("overmatched enemies only recognize a severe rank and level gap after two distinct combat turns", () => {
+  const observer = { id: "guard", rank: "E", level: 10, combatThreatByTarget: {} };
+  const boss = { id: "ancient-dragon", rank: "B", level: 50 };
+  const first = E.recordCombatDangerObservation(observer, boss, 1);
+  const repeated = E.recordCombatDangerObservation(observer, boss, 1);
+  assert.equal(first.recognized, false);
+  assert.equal(first.observedTurns, 1);
+  assert.equal(repeated.observedTurns, 1, "multiple actions in one turn cannot accelerate recognition");
+  assert.equal(repeated.newlyRecognized, false);
+
+  const second = E.recordCombatDangerObservation(observer, boss, 2);
+  assert.equal(second.recognized, true);
+  assert.equal(second.newlyRecognized, true);
+  assert.ok(E.combatThreatScore(observer, boss.id, 2) >= 1000);
+});
+
+test("moderate overmatch recognition waits for three turns", () => {
+  const observer = { id: "scout", rank: "E", level: 10, combatThreatByTarget: {} };
+  const target = { id: "veteran", rank: "C", level: 10 };
+  assert.equal(E.recordCombatDangerObservation(observer, target, 1).recognized, false);
+  assert.equal(E.recordCombatDangerObservation(observer, target, 2).recognized, false);
+  const third = E.recordCombatDangerObservation(observer, target, 3);
+  assert.equal(third.recognized, true);
+  assert.equal(third.newlyRecognized, true);
+});
+
+test("taunt locks an enemy to the taunter for exactly the configured number of rounds", () => {
+  const enemy = { id: "enemy", status: "active", hp: 100, statusEffects: [], combatThreatByTarget: {} };
+  const taunter = { id: "guardian" };
+  E.applyCombatTaunt(enemy, taunter, 3, 5);
+  assert.equal(E.combatTauntTargetId(enemy, 5), "guardian");
+  assert.equal(E.combatTauntTargetId(enemy, 6), "guardian");
+  assert.equal(E.combatTauntTargetId(enemy, 7), "guardian");
+  assert.equal(E.combatTauntTargetId(enemy, 8), null);
+  assert.equal(E.combatThreatScore(enemy, "guardian", 5), E.combatActionThreat("taunt", 0, 3));
+});
+
 test("damage dealt by a dedicated tank creates extra combat threat", () => {
   const state = combatState(4);
   const target = state.combat.enemies.find(member => member.role === "melee");
