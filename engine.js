@@ -2584,20 +2584,18 @@
   const ADVENTURER_ACTIVE_POPULATION_FRACTION=0.0005;
   const ADVENTURER_CLASS_RANK_WEIGHTS=Object.freeze({F:45,E:25,D:14,C:8,B:5,A:3});
   const ADVENTURER_CLASS_RANKS=Object.freeze(["F","E","D","C","B","A"]);
-  const ADVENTURER_OVERALL_RANKS=Object.freeze(["F","E","D","C","B","A","S","S+","SS","SSR"]);
+  const ADVENTURER_OVERALL_RANKS=Object.freeze(["F","E","D","C","B","A","S"]);
   const ADVENTURER_FIRST_NAME_FALLBACK=["Alden","Mira","Rowan","Elara","Cassian","Soren","Lyra","Bram","Iris","Darian"];
   const ADVENTURER_LAST_NAME_FALLBACK=["Ashford","Blackthorn","Duskwood","Emberfall","Frostmere","Greywatch","Ravenshade","Stormvale"];
   function adventurerRankIndex(rank){
     const key=String(rank||"F").toUpperCase();
-    if(["S","S+","SS","SSR"].includes(key))return 6;
-    return Math.max(0,["F","E","D","C","B","A"].indexOf(key));
+    return Math.max(0,["F","E","D","C","B","A","S"].indexOf(key));
   }
   function adventurerRankFromStats(character){
     if(!character)return "F";
     const ranks=Object.values(character.statRanks||{}).map(v=>adventurerRankIndex(v)).sort((a,b)=>b-a);
     if(!ranks.length)return String(character.overallRank||character.rank||"F").toUpperCase();
-    const two=ranks[1]??ranks[0]??0,sCount=ranks.filter(v=>v===6).length;
-    if(sCount>=5)return "SSR";if(sCount===4)return "SS";if(sCount===3)return "S+";
+    const two=ranks[1]??ranks[0]??0;
     return ["F","E","D","C","B","A","S"][two]||"F";
   }
   function rollAdventurerClassRank(){
@@ -3043,8 +3041,8 @@
     const rank=String(dungeonRank||"E").toUpperCase();
     if(!["F","E","D","C","B","A","S"].includes(rank))throw new Error("Invalid ORDER dungeon rank.");
     const threshold=ORDER_RAID_QUOTA[rank];
-    const eligible=(availableAdventurers||[]).filter(u=>u&&u.status!=="government"&&u.availableForAdventure!==false&&["F","E","D","C","B","A","S","S+","SS","SSR"].includes(String(u.overallRank||u.rank||"F").toUpperCase()));
-    const normalizedRank=u=>["S","S+","SS","SSR"].includes(String(u?.overallRank||u?.rank||"F").toUpperCase())?"S":String(u?.overallRank||u?.rank||"F").toUpperCase();
+    const eligible=(availableAdventurers||[]).filter(u=>u&&u.status!=="government"&&u.availableForAdventure!==false&&["F","E","D","C","B","A","S"].includes(String(u.overallRank||u.rank||"F").toUpperCase()));
+    const normalizedRank=u=>String(u?.overallRank||u?.rank||"F").toUpperCase();
     const groups=new Map();
     for(const member of eligible){const key=member.partyId||"unassigned";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(member);}
     const groupRanks=[...groups.values()].map(members=>members.reduce((best,u)=>adventurerRankIndex(normalizedRank(u))>adventurerRankIndex(best)?normalizedRank(u):best,"F"));
