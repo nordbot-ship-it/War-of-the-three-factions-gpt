@@ -3738,8 +3738,10 @@
         }
         const seesDemon=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player);
         const demonDistance=distance(enemy.position,b.playerPosition);
+        const tauntDrawsEnemyToAlly=hasStatus(enemy,"taunted")&&enemy.tauntTargetId&&enemy.tauntTargetId!=="demon-lord"&&
+          (visibleAlliesNow.some(member=>member.id===enemy.tauntTargetId)||sharedVisibleAllies.some(member=>member.id===enemy.tauntTargetId));
         if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnBP=0;continue;}
-        if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
+        if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&!tauntDrawsEnemyToAlly&&objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnBP<attackCost)break;
           enemy.turnBP-=attackCost;
