@@ -4654,7 +4654,7 @@
       const members=enemyOrder.filter(member=>groupState.memberIds?.includes(member.id));
       if(!members.length)continue;
       groupState.recentDeaths=Array.isArray(groupState.recentDeaths)?groupState.recentDeaths:[];
-      const previousGroupLeader=members.find(member=>member.id===groupState.leaderId)||null;
+      const previousGroupLeader=(b.enemies||[]).find(member=>member.id===groupState.leaderId)||null;
       if(!previousGroupLeader||previousGroupLeader.status!=="active"||Number(previousGroupLeader.hp)<=0){
         const successor=members.find(member=>member.status==="active"&&Number(member.hp)>0);
         if(successor&&successor.id!==groupState.leaderId){
@@ -4662,7 +4662,7 @@
           groupState.leaderId=successor.id;
           const persistentParty=persistentRegistry?.parties?.[partyId];
           if(persistentParty)persistentParty.leaderId=successor.id;
-          b.log.unshift(successor.name+" took command from "+previousGroupLeader.name+" as leader of "+(persistentParty?.name||"their party")+".");
+          b.log.unshift(successor.name+" took command"+(previousGroupLeader?" from "+previousGroupLeader.name:" after the previous leader became unavailable")+" as leader of "+(persistentParty?.name||"their party")+".");
           if(groupState.leaderDeaths>=3)groupState.retreatReason="Three party leaders were killed.";
         }else if(!successor)groupState.leaderId=null;
       }
