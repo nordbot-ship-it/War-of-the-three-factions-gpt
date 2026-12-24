@@ -55,8 +55,9 @@ test("a summoned slime can be converted into one vassal without consuming the re
 test("race selection is one-time and required before vassals unlock",()=>{
  const state=E.createInitialState({id:"race-lock-test",country:"Test",lat:0,lng:0});
  state.player.level=3;
+ assert.throws(()=>E.createVassal(state,{name:"Blocked",race:"elf",method:"recruitment"}),/race at level 3/i);
  E.changeDemonLordRace(state,"dwarf");
  assert.equal(state.player.raceChosen,true);
  assert.throws(()=>E.changeDemonLordRace(state,"elf"),/only be chosen once/i);
- assert.throws(()=>E.createVassal(state,{name:"Blocked",race:"elf",method:"recruitment"}),/race at level 3/i);
+ assert.doesNotThrow(()=>E.createVassal(state,{name:"Allowed",race:"elf",method:"recruitment"}));
 });
