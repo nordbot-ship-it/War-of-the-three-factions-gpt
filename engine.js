@@ -1075,10 +1075,10 @@
       const counterBase=Math.max(1,Number(target.damage)||Number(target.attackDamage)||8)*Math.max(1,Number(target.count)||1)*.5;
       const counterCategory=target.role==="mage"?"magic":category==="ranged"?"ranged":"melee";
       const counterRaw=rollDamage(counterBase*weaponDamageMultiplier(target,counterCategory));
-      const counterArmor=resolveArmorDamage(attacker,counterRaw,attackRatingFor(target,counterCategory,counterBase),counterCategory);
-      attacker.hp=Math.max(0,Number(attacker.hp??attacker.maxHp??1)-counterArmor.damage);
+      const counterArmor=resolveArmorDamage(attacker,counterRaw,attackRatingFor(target,counterCategory,counterBase),counterCategory),counterDamage=Math.max(1,Math.round(Number(counterArmor.damage)||0));
+      attacker.hp=Math.max(0,Number(attacker.hp??attacker.maxHp??1)-counterDamage);
       if(attacker.hp<=0){attacker.status="defeated";attacker.icon="💀";}
-      return {reaction,outcome:"parried",damageMultiplier:0,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.05,counterDamage:counterArmor.damage,counterArmor:counterArmor.armor};
+      return {reaction,outcome:"parried",damageMultiplier:0,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.05,counterDamage,counterArmor:counterArmor.armor};
     }
     return {reaction,outcome:"parry_failed",damageMultiplier:1.25,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*1.25,parryChance};
   }
