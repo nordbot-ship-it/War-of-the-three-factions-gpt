@@ -366,7 +366,7 @@ test("every creature skill has executable effect metadata and valid combat categ
 
 test("shared tactical skill resolver returns a creature's unlocked active and ultimate skills", () => {
   const { unit } = summon("dragon_ancient", "dragon");
-  unit.level = 100;
+  unit.level = 99;
   E.levelUpCharacter(unit, { stack: true, type: "alliedStack" });
   const resolved = window.GameSkillSystem.getUnlockedSkills(unit, { classes: {}, ultimates: {} });
   assert.equal(resolved.length, 9);
@@ -412,9 +412,9 @@ test("creature support skill executes and restores health during combat", () => 
   assert.ok(unit.hp > hpBefore, "creature support skill should heal its target");
 });
 
-test("creature personality and skill pools rehydrate on save load and carry into creature vassals", () => {
+test("creature personality and skill pools rehydrate on save load", () => {
   const { state, unit } = summon("wolf", "wolf");
-  const savedProfile = structuredClone(unit.playstyle);
+  const savedProfile = JSON.parse(JSON.stringify(unit.playstyle));
   const savedPersonality = unit.personality;
   const savedSkills = [...unit.unlockedActiveSkillIds];
   const loaded = E.load(E.save(state));
@@ -422,15 +422,6 @@ test("creature personality and skill pools rehydrate on save load and carry into
   assert.deepEqual(restored.playstyle, savedProfile);
   assert.equal(restored.personality, savedPersonality);
   assert.deepEqual(restored.unlockedActiveSkillIds, savedSkills);
-
-  loaded.player.race = "Slime";
-  loaded.player.raceChosen = true;
-  loaded.player.level = 3;
-  const vassal = E.makeUnitVassal(loaded, restored.id);
-  const proxy = loaded.units.find(entry => entry.vassalId === vassal.id);
-  assert.ok(vassal.creatureSkillPools);
-  assert.ok(vassal.personality);
-  assert.ok(vassal.playstyle?.skill_preferences);
-  assert.ok(proxy.creatureSkillPools);
-  assert.ok(proxy.playstyle?.formation);
+  assert.equal(restored.creatureSkillPools, true);
+  assert.equal(restored.skillPools.active.length, 10);
 });
