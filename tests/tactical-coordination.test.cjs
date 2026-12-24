@@ -515,3 +515,151 @@ test("a party in regroup mode checks in its active members before exploration re
   assert.equal(party.engagementId, null, "the previous engagement is closed after regroup");
   assert.ok(battle.log.some(line => line.includes("every active member checked in")));
 });
+
+
+test("cowardly self-preservationists with poor party trust bolt for the entrance and record abandonment", () => {
+  const state = combatState(4);
+  const party = state.combat.partyState;
+  const members = state.combat.enemies.filter(member => member.status === "active");
+  const coward = members[0];
+  coward.personality = "cowardly";
+  coward.playstyle = {
+    survival: { self_preservation: 100, risk_tolerance: 0, ally_preservation: 0 },
+    teamwork: { protect_allies: 0 },
+  };
+  coward.disloyalty = {
+    rotten: false,
+    permanent: { betrayal: 0, abandonment: 1, deception: 0 },
+    secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0,
+  };
+  party.leaderId = members[1].id;
+  for (const member of members.slice(1)) {
+    state.relationships[coward.id + "::" + member.id] = { trust: 0, bond: 0 };
+  }
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .01;
+    E.beginRaidPartyRetreat(party, members, "Test rout", 14, { x: 0, y: 0 }, state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.equal(coward.routBehavior, "bolt");
+  assert.ok(party.retreatPlan.bolterIds.includes(coward.id));
+  assert.equal(coward.disloyalty.abandonments, 1);
+  assert.ok(coward.disloyalty.secrets.some(secret => secret.type === "abandonment"));
+  assert.ok(members.slice(1).every(member => E.getRelationship(state, member.id, coward.id).trust < 50));
+});
+
+test("loyal protective allies hold together instead of bolting during a rout", () => {
+  const state = combatState(4);
+  const party = state.combat.partyState;
+  const members = state.combat.enemies.filter(member => member.status === "active");
+  const loyal = members[0];
+  loyal.personality = "loyal";
+  loyal.playstyle = {
+    survival: { self_preservation: 0, risk_tolerance: 100, ally_preservation: 100 },
+    teamwork: { protect_allies: 100 },
+  };
+  party.leaderId = members[1].id;
+  for (const member of members.slice(1)) {
+    state.relationships[loyal.id + "::" + member.id] = { trust: 90, bond: 80 };
+  }
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0;
+    E.beginRaidPartyRetreat(party, members, "Test rout", 15, { x: 0, y: 0 }, state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.equal(loyal.routBehavior, "cohesive");
+  assert.ok(!party.retreatPlan.bolterIds.includes(loyal.id));
+  assert.equal(loyal.disloyalty.abandonments, 0);
+});
+
+test("a malicious rotten ally can deliberately sacrifice a companion to break an escape lane", () => {
+  const state = combatState(4);
+  const party = state.combat.partyState;
+  const members = state.combat.enemies.filter(member => member.status === "active");
+  const betrayer = members[0];
+  const victim = members[1];
+  betrayer.damage = 20;
+  betrayer.personality = "bloodthirsty";
+  betrayer.disloyalty = {
+    rotten: true,
+    permanent: { betrayal: 1, abandonment: 0, deception: .5 },
+    secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0,
+  };
+  victim.hp = 5;
+  victim.maxHp = 100;
+  party.leaderId = betrayer.id;
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .99;
+    E.beginRaidPartyRetreat(party, members, "Test rout", 16, { x: 0, y: 0 }, state);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(betrayer.routBehavior, "ruthless");
+
+  let result;
+  try {
+    Math.random = () => 0;
+    result = E.resolveRaidRoutBetrayal(state, party, betrayer, victim, members, 16);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.ok(result?.success);
+  assert.equal(result.downed, true);
+  assert.equal(victim.status, "downed");
+  assert.equal(betrayer.disloyalty.betrayals, 1);
+  assert.ok(betrayer.disloyalty.secrets.some(secret => secret.type === "betrayal" && secret.style === "murderous_rout"));
+});
+
+test("low-trust and cowardly runners are more willing to shove through an ally than protective companions", () => {
+  const state = combatState(4);
+  const members = state.combat.enemies.filter(member => member.status === "active");
+  const mover = members[0];
+  const blocker = members[1];
+  mover.personality = "cowardly";
+  mover.routBehavior = "bolt";
+  mover.playstyle = { survival: { self_preservation: 100, ally_preservation: 0 } };
+  state.relationships[mover.id + "::" + blocker.id] = { trust: 0, bond: 0 };
+  const selfishChance = E.raidRoutShoveChance(state, mover, blocker, members, members[2].id);
+
+  mover.personality = "protective";
+  mover.routBehavior = "cohesive";
+  mover.playstyle = { survival: { self_preservation: 0, ally_preservation: 100 }, teamwork: { protect_allies: 100 } };
+  state.relationships[mover.id + "::" + blocker.id] = { trust: 100, bond: 100 };
+  const protectiveChance = E.raidRoutShoveChance(state, mover, blocker, members, members[2].id);
+  assert.ok(selfishChance > protectiveChance);
+  assert.ok(selfishChance <= .95);
+  assert.ok(protectiveChance >= .05);
+});
+
+test("the retreat plan persists individual bolt and ruthless behavior assignments", () => {
+  const state = combatState(4);
+  const party = state.combat.partyState;
+  const members = state.combat.enemies.filter(member => member.status === "active");
+  members[0].personality = "cowardly";
+  members[0].playstyle = { survival: { self_preservation: 100, ally_preservation: 0 } };
+  members[0].disloyalty = { permanent: { betrayal: 0, abandonment: 1, deception: 0 }, secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0 };
+  members[1].disloyalty = { permanent: { betrayal: 1, abandonment: 0, deception: 0 }, secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0 };
+  party.leaderId = members[2].id;
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .01;
+    E.beginRaidPartyRetreat(party, members, "Test rout persistence", 17, { x: 0, y: 0 }, state);
+  } finally {
+    Math.random = originalRandom;
+  }
+  const loaded = E.load(E.save(state));
+  assert.deepEqual(loaded.combat.partyState.retreatPlan.bolterIds, party.retreatPlan.bolterIds);
+  assert.deepEqual(loaded.combat.partyState.retreatPlan.ruthlessIds, party.retreatPlan.ruthlessIds);
+  assert.deepEqual(loaded.combat.partyState.retreatPlan.routBehaviors, party.retreatPlan.routBehaviors);
+});
