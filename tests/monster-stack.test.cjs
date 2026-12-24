@@ -92,6 +92,8 @@ test("surviving split fragments rejoin the original stack after combat when capa
 test("new unassigned vassals spawn in the Throne Room rather than with monsters", () => {
   const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
   state.player.level = 3;
+  state.player.race = "dwarf";
+  state.player.raceChosen = true;
   const vassal = E.createVassal(state, { name: "Test Vassal", race: "human", method: "recruitment", level: 1, rank: "E" });
   const proxy = state.units.find(unit => unit.vassalId === vassal.id);
   const throne = state.dungeon.rooms.find(room => room.template === "throne_room");
