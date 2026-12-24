@@ -2820,7 +2820,7 @@
             const effects=u.statusEffects||[];
             
             const vulnerability=effects.reduce((n,e)=>n+(["marked","weakened","disoriented","suppressed","cursed","rended"].includes(e.key)?5:0),0);
-            const controlPenalty=effects.some(e=>["stunned","rooted","silenced","frozen"].includes(e.key))?10:0;
+            const controlPenalty=effects.some(e=>["stunned","rooted","silenced","frozen","taunted"].includes(e.key))?10:0;
             return role+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty;
           };
           const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0);
@@ -2885,7 +2885,7 @@
               for(const target of hostileTargets){
                 const d=distance(enemy.position,target.position),range=Math.max(0,Number(skill.range)||0);
                 if(d>range||!hasClearShot(s,b,enemy.position,target.position))continue;
-                const effects=statusKeys(target),controlled=effects.some(key=>["stunned","rooted","silenced","frozen","slowed"].includes(key));
+                const effects=statusKeys(target),controlled=effects.some(key=>["stunned","rooted","silenced","frozen","slowed","taunted"].includes(key));
                 const controlSkill=skill.actionType==="control"||skill.tags?.includes("control");
                 if(controlSkill&&controlled&&(skill.statusEffects||[]).every(effect=>effects.includes(effect.key)))continue;
                 const targetRank=({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0);
