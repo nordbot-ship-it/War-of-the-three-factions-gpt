@@ -115,7 +115,34 @@ test("size-based Battle Points follow the creature size scale", () => {
   assert.equal(E.battlePointsForSize(10), 2);
 });
 
+test("Spy order detaches one scout from its stack and enters non-attacking Recon stealth", () => {
+  const { state, stack } = stateWithStack();
+  const originalCount = stack.count;
+  const spy = E.setUnitOrder(state, stack.id, "spy");
+  const scout = state.units.find(unit => unit.id === spy.id);
+  const parent = state.units.find(unit => unit.id === stack.id);
+  assert.ok(scout, "the detached scout remains in the unit list");
+  assert.equal(scout.count, 1);
+  assert.equal(parent.count, originalCount - 1);
+  assert.equal(scout.stackGroupId, scout.id);
+  assert.notEqual(scout.stackGroupId, parent.stackGroupId);
+  assert.equal(scout.orders, "spy");
+  assert.equal(scout.stealthSource, "recon");
+  assert.equal(scout.cannotAttackUntilStanceEnds, true);
+  assert.equal(scout.spyMission.homeStackId, parent.id);
+  assert.notEqual(parent.orders, "spy");
+});
+
 test("combat summoning spends BP, not the world AP pool", () => {
+  const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
+  state.player.ap = 0;
+  E.startCombat(state, "BP summon test", { partySize: 2 });
+  const beforeBP = state.combat.bp;
+  E.combatSummon(state, "slime", 1, { x: 1, y: 1 });
+  assert.equal(state.player.ap, 0);
+  assert.equal(state.combat.bp, beforeBP - E.battlePointsForSize(1));
+});
+
   const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
   state.player.ap = 0;
   E.startCombat(state, "BP summon test", { partySize: 2 });
