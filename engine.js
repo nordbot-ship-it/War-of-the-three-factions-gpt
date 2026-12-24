@@ -1979,6 +1979,7 @@
       if(!chalice)throw new Error("A Blood Chalice is required for the Bloodoath.");
       chalice.count=Math.max(0,Number(chalice.count)-1);if(!chalice.count)s.inventory.items=s.inventory.items.filter(item=>item!==chalice);
     }
+    const carriedEquipment=clone(target.equipment||{});
     const character={
       ...clone(target),
       name,
@@ -2001,7 +2002,6 @@
     // createVassal intentionally returns a defensive copy; post-creation ritual metadata
     // must be attached to the canonical record stored in s.vassals.
     const v=s.vassals.find(member=>member.id===createdVassal.id)||createdVassal;
-    const carriedEquipment=clone(target.equipment||{});
     v.sourceCharacterId=target.id;
     if(isFriendly&&target.unitKey){
       const count=Math.max(1,Number(target.count)||1),unitHp=Math.max(1,Number(target.unitMaxHp)||Number(target.maxHp)/count||1000000),ratio=Math.max(0,Math.min(1,(Number(target.hp)||0)/Math.max(1,Number(target.maxHp)||unitHp*count)));
