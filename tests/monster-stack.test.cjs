@@ -52,6 +52,7 @@ test("relationship Trust changes propagate to the whole monster stack group", ()
   const detached = E.splitUnitStack(state, stack.id, 1);
   E.adjustRelationship(state, detached.id, "player", { trust: -15 });
   assert.ok(state.units.filter(unit => unit.stackGroupId === stack.id).every(unit => unit.stackTrust === 35));
+  assert.ok(state.units.filter(unit => unit.stackGroupId === stack.id).every(unit => E.getRelationship(state, unit.id, "player").trust === 35));
 });
 
 test("individually summoned monsters spawn on the selected tile", () => {
@@ -84,4 +85,14 @@ test("surviving split fragments rejoin the original stack after combat when capa
   assert.equal(stack.count, 4);
   assert.equal(stack.stackTrust, child.stackTrust);
   assert.equal(stack.stackOrders, child.stackOrders);
+});
+
+test("new unassigned vassals spawn in the Throne Room rather than with monsters", () => {
+  const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
+  state.player.level = 3;
+  const vassal = E.createVassal(state, { name: "Test Vassal", race: "human", method: "recruitment", level: 1, rank: "E" });
+  const proxy = state.units.find(unit => unit.vassalId === vassal.id);
+  const throne = state.dungeon.rooms.find(room => room.template === "throne_room");
+  assert.deepEqual(proxy.position, { x: throne.x, y: throne.y });
+  assert.equal(vassal.deployment.mode, "throne");
 });
