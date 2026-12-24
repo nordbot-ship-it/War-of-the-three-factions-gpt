@@ -6,11 +6,12 @@
   const RANKS = ["F","E","D","C","B","A","S"];
   const DEMON_LORD_BP = 8;
   // Cumulative lifetime-XP thresholds calibrated against catalogue kill rewards
-  // for the 6-8 month (about 550-820 turn) progression targets:
+  // for the 6-8 month (about 550-820 turn) progression targets. Demon Lords
+  // use a deliberately slower curve; their level checks also require kill counts.
   // Demon Lord ~10; vassals ~20-30; ordinary adventurers ~20-40;
   // exceptional adventuring parties can reach ~50. Thresholds are cumulative.
   const XP_PROGRESSION_CURVES=Object.freeze({
-    demonLord:Object.freeze({scale:25,exponent:1.5}),
+    demonLord:Object.freeze({scale:500,exponent:1.5}),
     vassal:Object.freeze({scale:7,exponent:1.8}),
     adventurer:Object.freeze({scale:10,exponent:1.8}),
     alliedStack:Object.freeze({scale:14,exponent:1.8})
