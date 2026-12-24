@@ -2876,8 +2876,15 @@
       for(const id of participants){const c=registry.adventurers[id]||registry.governmentHeads[id];if(c){c.achievements=c.achievements||{};c.achievements.sRankDemonLordClear=true;}}
     }
     if(result.witnessed&&result.reported){
-      if(result.success){party.fame=clamp((Number(party.fame)||0)+Math.max(0,Number(result.fame)||.1),0,100);party.renown=clamp((Number(party.renown)||0)+Math.max(0,Number(result.renown)||.1),0,100);}
-      if(result.infamy)party.infamy=clamp((Number(party.infamy)||0)+Math.max(0,Number(result.infamy)||0),0,100);
+      const fameGain=Math.max(0,Number(result.fame)||.1),renownGain=Math.max(0,Number(result.renown)||.1),infamyGain=Math.max(0,Number(result.infamy)||0);
+      if(result.success){party.fame=clamp((Number(party.fame)||0)+fameGain,0,100);party.renown=clamp((Number(party.renown)||0)+renownGain,0,100);}
+      if(infamyGain)party.infamy=clamp((Number(party.infamy)||0)+infamyGain,0,100);
+      const credited=Array.isArray(result.participantIds)?result.participantIds:party.memberIds;
+      for(const id of credited){
+        const character=registry.adventurers[id]||registry.governmentHeads[id];if(!character)continue;
+        if(result.success){character.fame=clamp((Number(character.fame)||0)+fameGain,0,100);character.renown=clamp((Number(character.renown)||0)+renownGain,0,100);}
+        if(infamyGain)character.infamy=clamp((Number(character.infamy)||0)+infamyGain,0,100);
+      }
     }
     return clone(party);
   }
@@ -3747,10 +3754,16 @@
       const surviving=participantIds.filter(id=>registry.adventurers[id]&&!["dead","retired"].includes(registry.adventurers[id].status));
       const dead=participantIds.filter(id=>deadIds.includes(id));
       if(!b.defeat){
-        for(const id of participantIds){const c=registry.adventurers[id];if(c){c.records=c.records||{};c.records.raidsFailed=(Number(c.records.raidsFailed)||0)+1;}}
+        for(const id of participantIds){
+          const combatant=persistent.find(item=>item.character.id===id)?.enemy;
+          if(combatant){combatant.records=combatant.records||{};combatant.records.raidsFailed=(Number(combatant.records.raidsFailed)||0)+1;}
+        }
       }else{
         // Surviving members were credited by recordSuccessfulRaid; defeated participants also took part in the successful clear.
-        for(const id of dead){const c=registry.adventurers[id];if(c){c.records=c.records||{};c.records.raidsCompleted=(Number(c.records.raidsCompleted)||0)+1;}}
+        for(const id of dead){
+          const combatant=persistent.find(item=>item.character.id===id)?.enemy;
+          if(combatant){combatant.records=combatant.records||{};combatant.records.raidsCompleted=(Number(combatant.records.raidsCompleted)||0)+1;}
+        }
       }
       recordAdventurerRaidResult(s,partyId,{
         success:!!b.defeat,witnessed:surviving.length>0,reported:false,
