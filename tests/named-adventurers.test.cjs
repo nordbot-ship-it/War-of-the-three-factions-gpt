@@ -19,6 +19,8 @@ global.window = {
   }
 };
 
+require("../data/monster_catalogue.js");
+require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
 
