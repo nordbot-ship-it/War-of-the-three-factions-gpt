@@ -21807,8 +21807,7 @@
   }
   function evolveCreaturePlaystyle(source,id,stage) {
     const profile=normalizeCreaturePlaystyle(source);
-    if(stage<=0)return profile;
-    const intensity=stage===1?5:stage===2?8:11;
+    const intensity=stage===0?3:stage===1?5:stage===2?8:11;
     for(const [group,values] of Object.entries(profile)){
       for(const [key,value] of Object.entries(values)){
         const hash=creatureHash(id+":"+group+":"+key);
