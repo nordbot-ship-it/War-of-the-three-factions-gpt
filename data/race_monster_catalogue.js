@@ -1,6 +1,6 @@
 /* Race-locked summonable creature roster.
  * Loaded after data/monster_catalogue.js and before engine.js.
- * Creature XP and derived stats are first-pass placeholders for later balancing.
+ * Creature size, kill XP, affinity, and randomized skill pools are defined per entry.
  */
 (() => {
   "use strict";
