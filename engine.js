@@ -304,7 +304,23 @@
   function adjustRelationship(s,a,b,changes={},reason=""){if(!a||!b||a===b)throw new Error("Two different character IDs are required.");s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b),r=s.relationships[key]||relationshipDefault(s,a,b),actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;if(actor?.stackGroupId)r.trust=clamp(Number(actor.stackTrust??r.trust),0,100);const before=clone(r);r.trust=clamp(Math.round(((Number(r.trust)||0)+(Number(changes.trust)||0))*100)/100,0,100);r.bond=clamp(Math.round(((Number(r.bond)||0)+(Number(changes.bond)||0))*100)/100,0,100);s.relationships[key]=r;if(actor?.stackGroupId&&changes.trust){for(const member of s.units||[])if(!member.vassal&&member.stackGroupId===actor.stackGroupId){member.stackTrust=r.trust;s.relationships[relationshipKey(member.id,"player")]={...(s.relationships[relationshipKey(member.id,"player")]||relationshipDefault(s,member.id,"player")),trust:r.trust};}}if(reason&&(changes.trust||changes.bond))addEvent(s,"relationship",reason,{fromId:a,toId:b,trust:r.trust,bond:r.bond});return {before,after:clone(r)};}
   function recordCharacterRallied(s,id){const c=findCharacter(s,id);return adjustRelationship(s,id,"player",{trust:3},(c?.name||"An ally")+" gained trust after being rallied by the Demon Lord.");}
   function recordCharacterRevived(s,reviver,target){adjustRelationship(s,target,reviver,{trust:8,bond:5},(findCharacter(s,target)?.name||"A character")+" gained trust and bond after being revived by "+(findCharacter(s,reviver)?.name||"an ally")+".");adjustRelationship(s,reviver,target,{trust:3,bond:3});return getRelationship(s,target,reviver);}
-  function recordCharacterSavedFromCapture(s,rescuer,target){adjustRelationship(s,target,rescuer,{trust:10,bond:6},(findCharacter(s,target)?.name||"A character")+" was saved from capture by "+(findCharacter(s,rescuer)?.name||"an ally")+".");adjustRelationship(s,rescuer,target,{trust:4,bond:3});return getRelationship(s,target,rescuer);}
+  function recordCharacterSavedFromCapture(s,rescuer,target,options={}){
+    adjustRelationship(s,target,rescuer,{trust:10,bond:6},(findCharacter(s,target)?.name||"A character")+" was saved from capture by "+(findCharacter(s,rescuer)?.name||"an ally")+".");
+    adjustRelationship(s,rescuer,target,{trust:4,bond:3});
+    if(options.priorRaid){
+      const saver=findCharacter(s,rescuer);
+      if(saver?.isNamedAdventurer){
+        saver.records=saver.records||{};
+        saver.records.priorRaidCaptivesRescued=(Number(saver.records.priorRaidCaptivesRescued)||0)+1;
+        const partyId=saver.partyId;
+        if(partyId&&s.combat?.partyState){
+          s.combat.partyState.priorRaidCaptivesRescuedByParty=s.combat.partyState.priorRaidCaptivesRescuedByParty||{};
+          s.combat.partyState.priorRaidCaptivesRescuedByParty[partyId]=(Number(s.combat.partyState.priorRaidCaptivesRescuedByParty[partyId])||0)+1;
+        }
+      }
+    }
+    return getRelationship(s,target,rescuer);
+  }
   function recordSuccessfulRaid(s,ids){
     ids=[...new Set((ids||[]).filter(id=>findCharacter(s,id)))];
     const groups=new Map();
@@ -3768,7 +3784,8 @@
       recordAdventurerRaidResult(s,partyId,{
         success:!!b.defeat,witnessed:surviving.length>0,reported:false,
         sRankDemonLordClear:!!(b.defeat&&String(b.partyState?.dungeonRank||"").toUpperCase()==="S"),
-        participantIds,demonLordsDefeated:b.defeat?1:0
+        participantIds,demonLordsDefeated:b.defeat?1:0,
+        priorRaidCaptivesRescued:Number(b.partyState?.priorRaidCaptivesRescuedByParty?.[partyId])||0
       });
     }
     // Copy any raid-counter or morality changes made to active combat copies back to the saved character records.
@@ -5206,7 +5223,7 @@
             captiveUnit.retreating=false;
             delete captiveUnit.downedAtTurn;delete captiveUnit.downedAtRound;delete captiveUnit.downedHp;
             s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);
-            recordCharacterSavedFromCapture(s,rescuer.id,captiveUnit.id);
+            recordCharacterSavedFromCapture(s,rescuer.id,captiveUnit.id,{priorRaid:!!(captive.capturedInEngagementId&&captive.capturedInEngagementId!==party.engagementId)});
             b.log.unshift(rescuer.name+" reached "+captiveUnit.name+"'s tile and rescued them, spending all remaining "+bpSpent.toFixed(2)+" BP. They returned at 10% HP; injuries and status effects remain.");
           }
           if(!(s.prisoners||[]).some(p=>p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured")))party.mode="regroup";
@@ -5800,7 +5817,7 @@
           continue;
         }
         let goal=objective==="dungeon_snipe"?core.position:b.playerPosition;
-        if(!forcedTauntTarget&&objective==="rescue_captive"){const captive=(s.prisoners||[]).find(p=>p.id===party.rescueTargetId),rescuePos=captive?.position||party.rescueTargetPosition;if(rescuePos){goal={x:rescuePos.x,y:rescuePos.y};if(!party.rescueCompleted&&distance(enemy.position,goal)<=1){party.rescueCompleted=true;const rescued=captive||null;if(captive)s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);if(rescued?.capturedFromId)recordCharacterSavedFromCapture(s,enemy.id,rescued.capturedFromId);recordSuccessfulRaid(s,activeParty.map(member=>member.id));party.retreatReason="The party released "+(rescued?.name||"the captive")+" and is retreating to extract them. The party will avoid further combat.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);break;}}}
+        if(!forcedTauntTarget&&objective==="rescue_captive"){const captive=(s.prisoners||[]).find(p=>p.id===party.rescueTargetId),rescuePos=captive?.position||party.rescueTargetPosition;if(rescuePos){goal={x:rescuePos.x,y:rescuePos.y};if(!party.rescueCompleted&&distance(enemy.position,goal)<=1){party.rescueCompleted=true;const rescued=captive||null;if(captive)s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);if(rescued?.capturedFromId)recordCharacterSavedFromCapture(s,enemy.id,rescued.capturedFromId,{priorRaid:!!(rescued.capturedInEngagementId&&rescued.capturedInEngagementId!==party.engagementId)});recordSuccessfulRaid(s,activeParty.map(member=>member.id));party.retreatReason="The party released "+(rescued?.name||"the captive")+" and is retreating to extract them. The party will avoid further combat.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);break;}}}
         if(objective==="grinding"||objective==="vengeance"){const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)goal=mobs.sort((a,z)=>distance(enemy.position,a.position)-distance(enemy.position,z.position))[0].position;}
         if(objective==="questing"&&party.quest){const q=party.quest,type=q.targetType||"core";if(type==="core")goal=core.position;else if(type==="demon_lord")goal=b.playerPosition;else if(type==="mob"){const mob=(s.units||[]).find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId));if(mob)goal=mob.position;}else if(type==="room"){const room=rooms.find(r=>r.id===q.targetId||r.template===q.targetId||r.name===q.targetId);if(room)goal={x:room.x,y:room.y};}else if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0]||rooms.find(r=>r.template==="staircase");if(stair)goal=stair.position||{x:stair.x,y:stair.y};}}
         let visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
