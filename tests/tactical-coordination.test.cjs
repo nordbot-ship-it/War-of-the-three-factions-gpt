@@ -457,3 +457,61 @@ test("next battle turn preserves party-wide retreat mode while a stunned member 
   assert.deepEqual(party.retreatPlan.memberIds.sort(), members.map(member => member.id).sort());
   assert.notEqual(party.retreatPlan.phase, "complete", "the party cannot complete extraction while a member remains behind");
 });
+
+
+test("ambush, retreat, and regroup coordination state survive save/load without a format migration", () => {
+  const state = combatState(4);
+  const party = state.combat.partyState;
+  party.ambushState = {
+    status: "preparing", targetId: "target-1", startedTurn: 3,
+    memberIds: ["one", "two"], slots: { one: { x: 2, y: 2 }, two: { x: 3, y: 2 } },
+    readyMemberIds: ["one"], readyTurn: null,
+  };
+  party.retreatPlan = {
+    status: "rallying", phase: "rallying", startedTurn: 4, leaderId: "one",
+    rearGuardId: "two", entrance: { x: 0, y: 0 }, memberIds: ["one", "two"],
+    rallyStalledTurns: 1,
+  };
+  party.regroupState = {
+    engagementId: "engagement-save-test", phase: "forming", startedTurn: 5,
+    leaderId: "one", rallyPoint: { x: 5, y: 5 }, memberIds: ["one", "two"],
+    stalledTurns: 0, fallback: false,
+  };
+
+  const saved = JSON.parse(E.save(state));
+  const loaded = E.load(saved);
+  assert.equal(saved.formatVersion, 2, "coordination fields must not require a save-format bump");
+  assert.deepEqual(loaded.combat.partyState.ambushState, party.ambushState);
+  assert.deepEqual(loaded.combat.partyState.retreatPlan, party.retreatPlan);
+  assert.deepEqual(loaded.combat.partyState.regroupState, party.regroupState);
+});
+
+test("a party in regroup mode checks in its active members before exploration resumes", () => {
+  const state = combatState(4);
+  const battle = state.combat;
+  const party = battle.partyState;
+  battle.playerPosition = { x: battle.mapWidth - 1, y: battle.mapHeight - 1 };
+  state.player.position = { ...battle.playerPosition };
+  battle.coreUnit.position = { x: battle.mapWidth - 1, y: battle.mapHeight - 2 };
+  for (const unit of state.units) { unit.status = "defeated"; unit.hp = 0; }
+  const active = battle.enemies.filter(member => member.status === "active" && member.hp > 0);
+  party.leaderId = active[0].id;
+  party.engagementId = "regroup-flow-test";
+  party.mode = "regroup";
+  party.combatFormation = Object.fromEntries(active.map(member => [member.id, {
+    position: { ...member.position }, facing: member.facing || "S",
+  }]));
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .5;
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.equal(party.mode, "explore");
+  assert.equal(party.regroupState, null, "completed check-in clears the temporary rally state");
+  assert.equal(party.engagementId, null, "the previous engagement is closed after regroup");
+  assert.ok(battle.log.some(line => line.includes("every active member checked in")));
+});
