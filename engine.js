@@ -3499,7 +3499,26 @@
         while(Number(member.turnBP)>0&&guard++<Math.ceil(member.turnBPMax||movementProfile(member).bp||3)&&distance(member.position,slot)>0){
           const step=routeStep(member,slot);
           if(!step||step.x===member.position.x&&step.y===member.position.y){
-            state.slots[member.id]={...member.position};member.ambushSlot={...member.position};break;
+            const formation=formationKind(member),desiredRange=["backline","midline"].includes(formation)||["mage","ranged"].includes(String(member.role||"").toLowerCase())?2:1;
+            const blocked=point=>activeAmbushers.some(other=>other.id!==member.id&&other.position?.x===point.x&&other.position?.y===point.y)||
+              s.units.some(unit=>unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId&&unit.position?.x===point.x&&unit.position?.y===point.y)||
+              (b.playerPosition.x===point.x&&b.playerPosition.y===point.y);
+            const alternatives=walkableTiles.filter(point=>
+              distance(point,state.targetPosition)<=3&&distance(point,state.targetPosition)>0&&!blocked(point)&&
+              canHumanPartyOccupy(member,point.x,point.y)&&
+              (point.x===member.position.x&&point.y===member.position.y||routeStep(member,point)))
+              .sort((a,z)=>{
+                const score=point=>Math.abs(distance(point,state.targetPosition)-desiredRange)*10+distance(member.position,point);
+                return score(a)-score(z)||a.y-z.y||a.x-z.x;
+              });
+            const fallback=alternatives[0];
+            if(!fallback){state.status="compromised";state.compromisedTurn=b.turn;break;}
+            state.slots[member.id]={...fallback};member.ambushSlot={...fallback};
+            if(fallback.x===member.position.x&&fallback.y===member.position.y)break;
+            const fallbackStep=routeStep(member,fallback);
+            if(!fallbackStep||!spendUnitMovement(member,fallbackStep))break;
+            movementMade=true;
+            continue;
           }
           if(!spendUnitMovement(member,step))break;
           movementMade=true;
