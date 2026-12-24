@@ -1824,7 +1824,7 @@
       return {allowed:!!sacrifice&&sacrifice.apCost>=requiredAp,method:"hells_pact",sacrifice,requiredAp,reason:!sacrifice?"The target has no equipped item that can be sacrificed.":sacrifice.apCost<requiredAp?"The target's highest-AP equipped item is below the "+requiredAp+" AP sacrifice threshold.":"The target can offer "+sacrifice.name+" as a sacrifice."};
     }
     if(race==="elf"){
-      const apPenalty=Math.max(1,Math.ceil((Number(s.player.apMax)||100)*(VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F));
+      const apPenalty=Math.max(1,Math.ceil((Number(s.player.apMax)||100)*(VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F)));
       const skillCount=new Set([...(unit.skills||[]),...(unit.activeSkills||[]),...(unit.unlockedActiveSkillIds||[]),...(unit.unlockedPassiveSkillIds||[]),...(unit.unlockedUltimateSkillIds||[])].map(skill=>String(skill?.id||skill?.key||skill))).size;
       return {allowed:true,method:"elven_covenant",apPenalty,skillsLost:Math.min(3,Math.ceil(skillCount/3)),reason:"The covenant permanently reduces maximum AP until this vassal dies or is released."};
     }
