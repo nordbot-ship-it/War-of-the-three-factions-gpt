@@ -1033,6 +1033,14 @@
       parry:clamp(Number(a.parry??skills.parry??(agile?88:45)),0,100)
     };
   }
+  function blockResolutionForScore(score,incomingDamage=100){
+    const value=clamp(Number(score)||0,0,100),incoming=Math.max(1,Number(incomingDamage)||1);
+    if(value>=81)return {outcome:"perfect_block",damageMultiplier:0,durabilityDamageBase:incoming*.05};
+    if(value>=61)return {outcome:"blocked",damageMultiplier:.30,durabilityDamageBase:incoming*.30};
+    if(value>=41)return {outcome:"blocked",damageMultiplier:.50,durabilityDamageBase:incoming*.50};
+    if(value>=21)return {outcome:"blocked",damageMultiplier:.80,durabilityDamageBase:incoming*.80};
+    return {outcome:"block_failed",damageMultiplier:1,durabilityDamageBase:incoming*1.5};
+  }
   function resolveDefensiveReaction(attacker,target,options={}){
     const {category="melee",tracking=20,hitChance=50,projectileProfile={}}=options;
     const maxStamina=Number(target?.maxStamina)||effectiveMaxStamina(target)||100;
@@ -1059,11 +1067,7 @@
     }
     if(reaction==="block"){
       const score=clamp(18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08+Math.random()*34,0,100);
-      if(score>=81)return {reaction,outcome:"perfect_block",blockScore:score,damageMultiplier:0,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.05};
-      if(score>=61)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.30,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.30};
-      if(score>=41)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.50,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.50};
-      if(score>=21)return {reaction,outcome:"blocked",blockScore:score,damageMultiplier:.80,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.80};
-      return {reaction,outcome:"block_failed",blockScore:score,damageMultiplier:1,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*1.5};
+      return {reaction,...blockResolutionForScore(score,options.incomingDamage),blockScore:score};
     }
     const parryChance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12,5,90);
     if(Math.random()*100<parryChance){
@@ -3036,7 +3040,7 @@
                 const category=chosenSkill.actionType==="spell"?"magic":chosenSkill.actionType==="ranged"?"ranged":["control","debuff"].includes(chosenSkill.actionType)?"control":"melee";
                 const baseline=category==="magic"?80:category==="ranged"?90:category==="control"?70:100;
                 const check=resolveCombatAttackCheck(enemy,skillTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,skillTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false});
-                skillHit=check.outcome!=="dodged"&&check.outcome!=="critical_miss";
+                skillHit=check.damageMultiplier>0&&check.outcome!=="critical_miss";
                 if(skillHit){
                   const raw=["spell","control","debuff"].includes(chosenSkill.actionType)?Number(values.damage)||0:Math.max(1,Number(enemy.damage)||1)*(Number(chosenSkill.damageMultiplier)||1)*weaponDamageMultiplier(enemy,category);
                   skillDamage=rollDamage(raw*check.damageMultiplier*(hasStatus(enemy,"inspired")?1.15:1));
@@ -3299,7 +3303,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    normalizePlaystyle,attachClassPlaystyles,resolveDefensiveReaction,defensiveWeaponProfile,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+    normalizePlaystyle,attachClassPlaystyles,resolveDefensiveReaction,defensiveWeaponProfile,blockResolutionForScore,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     createInitialState,assertState,addEvent,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
