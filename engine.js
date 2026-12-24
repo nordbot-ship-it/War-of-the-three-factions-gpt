@@ -42,7 +42,7 @@
   const SIZE_RULES = Object.freeze({min:0.1,max:10,minStack:1,maxStack:10,minBP:2,maxBP:8});
   const unitSize = u => clamp(Number(u?.size)||1,SIZE_RULES.min,SIZE_RULES.max);
   const maxStackForSize = size => {const value=clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max);if(value>=8)return 1;if(value>=5)return 2;if(value>=3)return 3;if(value>=0.8)return 4;return clamp(Math.min(10,Math.ceil(4+Math.round((0.8-value)*10))),1,10);};
-  const battlePointsForSize = size => Math.round(SIZE_RULES.maxBP-(clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max)-SIZE_RULES.min)*(SIZE_RULES.maxBP-SIZE_RULES.minBP)/(SIZE_RULES.max-SIZE_RULES.min));
+  const battlePointsForSize = size => Math.ceil(SIZE_RULES.maxBP-(clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max)-SIZE_RULES.min)*(SIZE_RULES.maxBP-SIZE_RULES.minBP)/(SIZE_RULES.max-SIZE_RULES.min));
   const stackSizeFor = u => unitSize(u)*Math.max(1,Number(u?.count)||1);
   // Future combat data only: these multipliers are intentionally not applied to damage yet.
   // Affinity-to-attack alignment is separate from attack-element effectiveness against a target.
