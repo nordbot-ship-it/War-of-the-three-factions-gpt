@@ -5,7 +5,7 @@
     schemaVersion: 1,
     defaultRaceRequirement: "always",
     notes: {
-      baseXP: "Temporary starting value; creature-specific XP will be balanced after the roster is complete.",
+      baseXP: "Kill XP awarded by this creature; F-rank monsters award 10 XP and other values are creature-specific.",
       creationRankRequirement: "Preserves the existing Creation-rank summon gate; this is separate from raceSummonRequirement.",
       playstyle: "Uses the same 0-100 preference groups as class combat profiles."
     },
