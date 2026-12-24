@@ -3742,11 +3742,122 @@
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
       if(stealthEffectiveTier(ally)>0){revealStealthAttack(s,b,ally,target);ally.stealthActive=false;ally.stealthSource=null;ally.stealthEffectiveTier=0;ally.orders="wait";}
-      const damage=base===0||formation.damage===0?0:rollDamage(base*weaponDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(ally,"inspired")?1.15:1)*consumeAttackPreparation(ally,category));
+      const damage=base===0||formation.damage===0?0:rollDamage(base*weaponDamageMultiplier(ally,category)*creaturePassiveDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(ally,"inspired")?1.15:1)*consumeAttackPreparation(ally,category));
       const priorStatus=target.status;if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category,category,attackRatingFor(ally,category,base),check.durabilityDamageBase,ally,s);if(damage>0){ally.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,ally,damage,b,false);}}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="perfect_block"?target.name+" perfectly blocked "+ally.name+"'s attack.":check.outcome==="blocked"?target.name+" partially blocked "+ally.name+"'s attack.":check.outcome==="block_failed"?target.name+" failed to block "+ally.name+"'s attack.":check.outcome==="parried"?target.name+" parried "+ally.name+"'s attack and countered.":check.outcome==="parry_failed"?target.name+" failed to parry "+ally.name+"'s attack.":check.outcome==="dodge_failed"?target.name+" attempted to dodge "+ally.name+"'s attack but failed.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":formation.face==="backstab"?ally.name+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
       if(target.status==="defeated"&&priorStatus!=="defeated"){s.player.kills.players++;awardCombatKillXP(s,b,target,ally);}
+    };
+    const performCreatureSkill=(actor,defaultTarget)=>{
+      const system=window.GameSkillSystem;
+      if(!actor?.creatureSkillPools||!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
+      const skills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{});
+      if(!skills.length)return 0;
+      const preferences=actor.playstyle?.skill_preferences||{},actionPreferences=actor.playstyle?.action_preferences||{};
+      const useChance=clamp(Number(actionPreferences.use_skill??50),0,100);
+      if(useChance<=0||Math.random()*100>useChance)return 0;
+      initializeStamina(actor);initializeMana(actor);
+      const passives=creaturePassiveModifiers(actor),friends=livingAllies().filter(unit=>unit.status==="active"&&unit.hp>0);
+      const hostiles=livingEnemies(),actions=[];
+      const negativeStatuses=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended","hexed"];
+      for(const skill of skills){
+        const actionType=skill.actionType||"physical",support=actionType==="support",bpCost=Math.max(1,Math.ceil(Number(skill.bpCost)||2));
+        if(Number(actor.turnBP||0)<bpCost)continue;
+        const resourceKey=["physical","ranged"].includes(actionType)?"stamina":"mana";
+        const baseCost=resourceKey==="stamina"?Number(skill.staminaCost)||0:Number(skill.manaCost)||0;
+        const costMultiplier=resourceKey==="stamina"?passives.staminaCostMultiplier:passives.manaCostMultiplier;
+        const resourceCost=Math.max(0,Math.ceil(baseCost*costMultiplier));
+        if(Number(actor[resourceKey]||0)<resourceCost)continue;
+        if(support){
+          for(const target of friends){
+            const d=distance(actor.position||b.playerPosition,target.position||b.playerPosition),range=Math.max(1,Number(skill.range)||3);
+            if(target.id!==actor.id&&d>range)continue;
+            const hpRatio=clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1);
+            const targetStatuses=(target.statusEffects||[]).map(effect=>effect.key);
+            const negative=targetStatuses.filter(key=>negativeStatuses.includes(key));
+            const statusEffects=skill.statusEffects||[];
+            const missingBuffs=statusEffects.map(effect=>effect.key).filter(key=>key!=="cleansed"&&!targetStatuses.includes(key));
+            const cleanse=statusEffects.some(effect=>effect.key==="cleansed");
+            const nearbyThreats=hostiles.filter(enemy=>distance(enemy.position,target.position||actor.position)<=3);
+            const recentlyDamaged=Number.isFinite(target.lastDamagedTurn)&&b.turn-target.lastDamagedTurn<=1;
+            const incomingThreat=nearbyThreats.reduce((sum,enemy)=>sum+Math.max(1,Number(enemy.damage)||1),0);
+            actions.push({skill,target,situation:{
+              canUse:true,distance:d,bp:Number(actor.turnBP)||0,stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,targetPresent:true,targetStatuses,
+              allyHpRatio:hpRatio,allyNeedsHealing:Number(skill.baseHealing)>0&&hpRatio<.92,allyRecentlyDamaged:recentlyDamaged,
+              allyCritical:hpRatio<=.3,allyTriagePriority:(1-hpRatio)*100+(Number(actor.playstyle?.teamwork?.heal_ally)||50)*.12,
+              healingWasteRatio:0,allyThreatened:nearbyThreats.length>0||recentlyDamaged,allyAlreadyShielded:Number(target.skillShield||0)>0,
+              incomingThreat,allyHasNegativeStatus:negative.length>0,allyHasDangerousNegativeStatus:negative.some(key=>["bleeding","poisoned","burning","stunned","frozen"].includes(key)),
+              hasUsefulBuffTarget:missingBuffs.length>0||cleanse&&negative.length>0,allyNeedsBuff:missingBuffs.length>0||cleanse&&negative.length>0,
+              targetPriority:target.id===actor.id?0:5
+            }});
+          }
+        }else{
+          const range=Math.max(1,Number(skill.range)||1);
+          for(const target of hostiles){
+            const d=distance(actor.position||b.playerPosition,target.position);
+            if(d>range||!hasClearShot(s,b,actor.position||b.playerPosition,target.position))continue;
+            const targetStatuses=(target.statusEffects||[]).map(effect=>effect.key),targetRole=String(target.role||target.className||"").toLowerCase();
+            const rolePriority=targetRole==="healer"?18:targetRole==="mage"?14:targetRole==="ranged"?10:targetRole==="support"?8:0;
+            const targetRank=Math.max(0,["F","E","D","C","B","A","S","S+","SS","SSR","SSS"].indexOf(String(target.rank||"E").toUpperCase()));
+            actions.push({skill,target,situation:{
+              canUse:true,distance:d,bp:Number(actor.turnBP)||0,stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,targetPresent:true,targetStatuses,
+              targetHealthRatio:clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1),targetMaxHp:Number(target.maxHp)||100,
+              targetDangerous:rolePriority>=14,targetControlled:targetStatuses.some(key=>["stunned","rooted","frozen","slowed"].includes(key)),
+              targetPriority:rolePriority+Math.max(-5,Math.min(12,combatThreatScore(actor,target.id,b.turn)/10)),targetRankScore:targetRank*1.5,
+              weaponDamage:Math.max(1,Number(actor.damage)||1)*Math.max(1,Number(actor.count)||1)*weaponDamageMultiplier(actor,actionType==="spell"?"magic":actionType==="control"?"control":actionType==="ranged"?"ranged":"melee"),
+              baseDamage:Math.max(1,Number(actor.damage)||1)*Math.max(1,Number(actor.count)||1),
+              staffRating:100*weaponDamageMultiplier(actor,"magic")
+            }});
+          }
+        }
+      }
+      if(!actions.length)return 0;
+      const selected=system.chooseTacticalAction(actions,preferences,actor.playstyle?.party_leadership||{},.12,system.hashSeed(actor.id+":"+b.turn+":"+String(defaultTarget?.id||"")));
+      if(!selected?.skill||!selected.target)return 0;
+      const skill=selected.skill,target=selected.target,actionType=skill.actionType||"physical";
+      const bpCost=Math.max(1,Math.ceil(Number(skill.bpCost)||2)),resourceKey=["physical","ranged"].includes(actionType)?"stamina":"mana";
+      const costMultiplier=resourceKey==="stamina"?passives.staminaCostMultiplier:passives.manaCostMultiplier;
+      const resourceCost=Math.max(0,Math.ceil((resourceKey==="stamina"?Number(skill.staminaCost)||0:Number(skill.manaCost)||0)*costMultiplier));
+      if(Number(actor.turnBP||0)<bpCost||Number(actor[resourceKey]||0)<resourceCost)return 0;
+      if(resourceKey==="stamina")actor.stamina=Math.max(0,Number(actor.stamina||0)-resourceCost);else drainMana(actor,resourceCost);
+      const resolved=system.resolveValues(skill,100*weaponDamageMultiplier(actor,"magic"));
+      const applyEffects=recipient=>{
+        for(const effect of skill.statusEffects||[]){
+          if(Math.random()>(Number(effect.chance??1)))continue;
+          if(Math.random()<creaturePassiveModifiers(recipient).statusResistance)continue;
+          try{applyStatusEffect(recipient,effect.key,{amount:effect.amount,duration:effect.duration,source:skill.id,turn:b.turn,element:skill.affinity||actor.attackElement||null});}catch(error){}
+        }
+      };
+      if(actionType==="support"){
+        const targetPassives=creaturePassiveModifiers(target);
+        const healing=Math.min(Math.max(0,Number(target.maxHp||0)-Number(target.hp||0)),Math.max(0,Math.round((Number(resolved.healing)||0)*Math.max(1,Number(actor.count)||1)*passives.healingMultiplier*targetPassives.healingReceivedMultiplier)));
+        const shield=Math.max(0,Math.round((Number(resolved.shield)||0)*Math.max(1,Number(actor.count)||1)*passives.healingMultiplier));
+        if(healing>0){target.hp=Math.min(Number(target.maxHp)||target.hp+healing,(Number(target.hp)||0)+healing);target.lastHealedTurn=b.turn;}
+        if(shield>0){target.skillShield=Math.max(0,Number(target.skillShield)||0)+shield;target.lastShieldedTurn=b.turn;}
+        applyEffects(target);
+        const effects=(skill.statusEffects||[]).map(effect=>effect.key).join(", ");
+        b.log.unshift(actor.name+" used "+skill.name+" on "+target.name+(healing?" and restored "+healing+" HP":"")+(shield?" and granted "+shield+" shield":"")+(effects?" ("+effects+")":"")+".");
+        if(healing>0||shield>0||effects)recordCombatActionWitnessThreat(s,b,actor,target,"support",Math.max(4,healing+shield),2,{excludeAffected:true});
+        return bpCost;
+      }
+      const category=actionType==="spell"?"magic":actionType==="control"?"control":actionType==="ranged"?"ranged":"melee";
+      const physical=category==="melee"||category==="ranged",ranged=category!=="melee";
+      const check=resolveCombatAttackCheck(actor,target,{category,distance:distance(actor.position||b.playerPosition,target.position),range:Math.max(1,Number(skill.range)||1),clearShot:hasClearShot(s,b,actor.position||b.playerPosition,target.position),light:ambientLightAt(s,actor.position||b.playerPosition),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
+      const formation=formationDamage(actor,target,actor.position||b.playerPosition,{ranged,protectors:livingEnemies()});
+      const stealthStrike=stealthEffectiveTier(actor)>0&&!stealthAware(target,actor);
+      if(stealthEffectiveTier(actor)>0){revealStealthAttack(s,b,actor,target);actor.stealthActive=false;actor.stealthSource=null;actor.stealthEffectiveTier=0;actor.orders="wait";}
+      const base=physical?Math.max(0,Number(actor.damage)||0)*Math.max(1,Number(actor.count)||1)*Math.max(1,Number(resolved.weaponDamageMultiplier)||1)*weaponDamageMultiplier(actor,category):Math.max(0,Number(resolved.damage)||0)*Math.max(1,Number(actor.count)||1);
+      const damage=base===0||formation.damage===0?0:rollDamage(base*creaturePassiveDamageMultiplier(actor,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(actor).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(actor,"inspired")?1.15:1)*consumeAttackPreparation(actor,category));
+      const priorStatus=target.status;
+      if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,actor,damage,b,false);}}
+      const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
+      if(landed)applyEffects(target);
+      if(damage>0&&Number(skill.lifestealPercent)>0){const restored=Math.min(Math.max(0,Number(actor.maxHp||0)-Number(actor.hp||0)),Math.ceil(damage*Number(skill.lifestealPercent)*passives.healingMultiplier));if(restored>0)actor.hp+=restored;}
+      b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+actor.name+"'s "+skill.name+".":check.outcome==="perfect_block"?target.name+" perfectly blocked "+actor.name+"'s "+skill.name+".":check.outcome==="critical_miss"?actor.name+"'s "+skill.name+" critically missed "+target.name+".":actor.name+" used "+skill.name+" on "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit)"+(landed&&(skill.statusEffects||[]).length?" and applied its status effects":"")+".");
+      if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
+      if(target.status==="defeated"&&priorStatus!=="defeated"){s.player.kills.players++;awardCombatKillXP(s,b,target,actor);}
+      if(damage>0)recordCombatActionWitnessThreat(s,b,actor,target,"damage",damage*.55,1,{excludeAffected:true});
+      return bpCost;
     };
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
     for(const ally of orderedAllies){
@@ -3754,6 +3865,8 @@
       ally.turnBP=Number(ally.turnBP??movementProfile(ally).bp);
       if(hasStatus(ally,"stunned")){ally.turnBP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
       if(disloyaltyAction(ally,livingAllies(),"allied")==="abandonment"){ally.turnBP=0;continue;}
+      const survivalStyle=ally.playstyle?.survival||{},allyHpRatio=Number(ally.hp||0)/Math.max(1,Number(ally.maxHp)||1),retreatThreshold=clamp(.08+(Number(survivalStyle.critical_health_retreat)||50)/100*.22-(Number(survivalStyle.risk_tolerance)||50)/100*.1,.05,.35);
+      if(!ally.retreating&&ally.playstyle&&allyHpRatio<=retreatThreshold&&(Number(survivalStyle.self_preservation)||50)>=55&&(Number(survivalStyle.fight_to_death)||50)<85){ally.retreating=true;b.log.unshift(ally.name+" withdrew at critical health in line with its survival instincts.");}
       if(ally.retreating){
         const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room")||{x:b.playerPosition.x,y:b.playerPosition.y};
         if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnBP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
@@ -3772,7 +3885,7 @@
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const commandStack=ally.vassal&&(ally.stackUnitId||ally.stackGroupId)?(livingAllies().find(unit=>unit.id===ally.stackUnitId)||livingAllies().find(unit=>!unit.vassal&&(unit.stackGroupId||unit.id)===ally.stackGroupId)):null;
       if(commandStack&&ally.position&&commandStack.position&&(ally.position.x!==commandStack.position.x||ally.position.y!==commandStack.position.y)){const follow=stepToward(ally.position,commandStack.position,ally);if(follow&&spendUnitMovement(ally,follow)){ally.turnBP=0;b.log.unshift(ally.name+" regrouped with its assigned monster stack.");continue;}}
-      let order=commandStack?.stackOrders||commandStack?.orders||ally.stackOrders||ally.orders||"guard";const sharedStackTrust=ally.vassal?getRelationship(s,ally.id,"player").trust:clamp(Number(ally.stackTrust??getRelationship(s,ally.id,"player").trust),0,100);if(!ally.vassal&&sharedStackTrust<25){if(ally.hp/Math.max(1,ally.maxHp)<.35)ally.retreating=true;else if(["chase","ambush","recon"].includes(order))order="guard";}const reach=ownReach(commandStack||ally),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
+      let order=commandStack?.stackOrders||commandStack?.orders||ally.stackOrders||ally.orders||"guard";const movementStyle=ally.playstyle?.movement||{};if(order==="guard"&&Number(movementStyle.close_distance)>=78&&Number(movementStyle.pursue)>=70)order="chase";const sharedStackTrust=ally.vassal?getRelationship(s,ally.id,"player").trust:clamp(Number(ally.stackTrust??getRelationship(s,ally.id,"player").trust),0,100);if(!ally.vassal&&sharedStackTrust<25){if(ally.hp/Math.max(1,ally.maxHp)<.35)ally.retreating=true;else if(["chase","ambush","recon"].includes(order))order="guard";}const creatureSkills=ally.creatureSkillPools&&window.GameSkillSystem?.getUnlockedSkills?window.GameSkillSystem.getUnlockedSkills(ally,window.GameSkillCatalogue||{}):[];const creatureSkillReach=creatureSkills.filter(skill=>skill.actionType!=="support").reduce((max,skill)=>Math.max(max,Number(skill.range)||0),0);const reach=Math.max(ownReach(commandStack||ally),creatureSkillReach),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
       const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1)||(commandStack&&((Number.isFinite(commandStack.lastDamagedTurn)&&b.turn-commandStack.lastDamagedTurn<=1)||(Number.isFinite(commandStack.lastDamageDealtTurn)&&b.turn-commandStack.lastDamageDealtTurn<=1)));
       const inOwnEngagementRange=livingEnemies().some(enemy=>distance(engagementPosition,enemy.position)<=reach&&hasClearShot(s,b,engagementPosition,enemy.position));
       const canProtectivelyTaunt=isDedicatedGuardian(ally)&&order==="guard"&&livingEnemies().some(enemy=>
@@ -3803,10 +3916,33 @@
       let actions=0;
       while(ally.turnBP>0&&actions++<Math.ceil(ally.turnBPMax||movementProfile(ally).bp||3)&&livingEnemies().length){
         const here=ally.position;
+        const targetPreferences=ally.playstyle?.target_preferences||{};
+        const targetPreferenceScore=target=>{
+          const targetDistance=distance(here,target.position),hpRatio=Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),role=String(target.role||target.className||"").toLowerCase();
+          const threat=combatThreatScore(ally,target.id,b.turn),isolated=livingEnemies().filter(other=>other.id!==target.id&&distance(other.position,target.position)<=1).length===0;
+          const leader=!!target.isLeader||!!target.partyLeader||target.id===b.partyState?.leaderId;
+          const attacking=Number.isFinite(target.lastDamageDealtTurn)&&b.turn-target.lastDamageDealtTurn<=1;
+          return (Number(targetPreferences.nearest_enemy??50)-50)/(targetDistance+1)*.65
+            +(Number(targetPreferences.lowest_health??50)-50)*(1-hpRatio)*.32
+            +(Number(targetPreferences.highest_threat??50)-50)*threat*.012
+            +(Number(targetPreferences.enemy_healer??50)-50)*(role==="healer"?1:0)*.25
+            +(Number(targetPreferences.enemy_mage??50)-50)*(role==="mage"?1:0)*.25
+            +(Number(targetPreferences.enemy_ranged??50)-50)*(role==="ranged"?1:0)*.22
+            +(Number(targetPreferences.enemy_support??50)-50)*(["support","healer"].includes(role)?1:0)*.22
+            +(Number(targetPreferences.enemy_leader??50)-50)*(leader?1:0)*.25
+            +(Number(targetPreferences.isolated_enemy??50)-50)*(isolated?1:0)*.2
+            +(Number(targetPreferences.attacking_ally??50)-50)*(attacking?1:0)*.22
+            +(Number(targetPreferences.vulnerable_enemy??50)-50)*(hpRatio<=.35?1:0)*.25;
+        };
         const target=livingEnemies().sort((a,c)=>{
           if(sharedStackTrust<25)return (a.hp/Math.max(1,a.maxHp))-(c.hp/Math.max(1,c.maxHp)||0)||distance(here,a.position)-distance(here,c.position);
+          const preferenceDifference=targetPreferenceScore(c)-targetPreferenceScore(a);
+          if(Math.abs(preferenceDifference)>4)return preferenceDifference;
           const threatDifference=combatThreatScore(ally,c.id,b.turn)-combatThreatScore(ally,a.id,b.turn);
-          return Math.abs(threatDifference)>1?threatDifference:distance(here,a.position)-distance(here,c.position)||a.hp-c.hp;
+          if(Math.abs(threatDifference)>1)return threatDifference;
+          if(ally.personality==="bloodthirsty")return a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp);
+          if(ally.personality==="smart"){const priority=unit=>({healer:0,support:1,mage:2,ranged:3}[String(unit.role||"").toLowerCase()]??4);if(priority(a)!==priority(c))return priority(a)-priority(c);}
+          return distance(here,a.position)-distance(here,c.position)||a.hp-c.hp;
         })[0];
         if(!target)break;
         ally.facing=cardinalFacing(here,target.position);
@@ -3857,7 +3993,9 @@
           if(next&&spendUnitMovement(ally,next)){b.log.unshift(`${ally.name} chased ${target.name}.`);continue;}
         }
         if(d<=reach&&order!=="spy"&&ambushReady&&!ally.holdFire){
-          if(ally.turnBP<2)break;
+          const skillBP=performCreatureSkill(ally,target);
+          if(skillBP>0){ally.turnBP=Math.max(0,ally.turnBP-skillBP);continue;}
+          if(d>ownReach(commandStack||ally)||ally.turnBP<2)break;
           hitEnemy(ally,target);ally.turnBP-=2;continue;
         }
         break;
