@@ -14,3 +14,29 @@ test("race establishes vassal baselines and level/rank increase derived stats",(
 test("vassal assignment and leadership persist through save/load",()=>{const {state,stack,vassal}=setup();E.deployVassal(state,vassal.id,{unitId:stack.id,lead:true});const loaded=E.load(E.save(state)),v=loaded.vassals.find(x=>x.id===vassal.id),proxy=loaded.units.find(x=>x.vassalId===vassal.id),s=loaded.units.find(x=>x.id===stack.id);assert.equal(v.stackUnitId,stack.id);assert.equal(v.stackGroupId,stack.stackGroupId);assert.equal(v.leadsStack,true);assert.equal(proxy.stackLeader,true);assert.ok(s.vassalIds.includes(v.id));});
 test("releasing a vassal clears stack membership and leader designation",()=>{const {state,stack,vassal}=setup();E.deployVassal(state,vassal.id,{unitId:stack.id,lead:true});E.releaseVassal(state,vassal.id);assert.ok(!stack.vassalIds?.includes(vassal.id));assert.equal(stack.vassalLeaderId,undefined);assert.equal(state.units.some(u=>u.vassalId===vassal.id),false);});
 test("assigning a new vassal leader replaces the previous stack leader",()=>{const {state,stack,vassal}=setup(),second=E.createVassal(state,{name:"Second Leader",race:"dwarf",method:"recruitment",level:2,rank:"E"});E.deployVassal(state,vassal.id,{unitId:stack.id,lead:true});E.deployVassal(state,second.id,{unitId:stack.id,lead:true});assert.equal(state.vassals.find(v=>v.id===vassal.id).leadsStack,false);assert.equal(state.units.find(u=>u.vassalId===vassal.id).stackLeader,false);assert.equal(state.vassals.find(v=>v.id===second.id).leadsStack,true);assert.equal(stack.vassalLeaderId,second.id);});
+
+test("vassal leadership and assignment survive a split, combat, regroup, and save/load cycle",()=>{
+ const {state,stack,vassal}=setup();
+ E.setUnitOrder(state,stack.id,"chase");
+ E.deployVassal(state,vassal.id,{unitId:stack.id,lead:true});
+ E.startCombat(state,"Vassal regroup integration",{partySize:2});
+ const split=E.splitUnitStack(state,stack.id,1);
+ const child=state.units.find(u=>u.id===split.id);
+ const proxy=state.units.find(u=>u.vassalId===vassal.id);
+ E.setUnitOrder(state,proxy.id,"ambush");
+ assert.equal(child.stackOrders,"ambush");
+ assert.equal(stack.stackOrders,"ambush");
+ state.combat.enemies.forEach(enemy=>{enemy.status="defeated";enemy.hp=0;});
+ E.endBattle(state);
+ assert.equal(child.status,"combined");
+ assert.equal(stack.count,4);
+ const loaded=E.load(E.save(state));
+ const savedVassal=loaded.vassals.find(v=>v.id===vassal.id);
+ const savedProxy=loaded.units.find(u=>u.vassalId===vassal.id);
+ const savedStack=loaded.units.find(u=>u.id===stack.id);
+ assert.equal(savedVassal.stackUnitId,stack.id);
+ assert.equal(savedVassal.stackGroupId,stack.stackGroupId);
+ assert.equal(savedVassal.leadsStack,true);
+ assert.equal(savedProxy.orders,"ambush");
+ assert.equal(savedStack.stackOrders,"ambush");
+});
