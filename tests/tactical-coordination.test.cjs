@@ -115,6 +115,8 @@ test("a party recognizes a vastly overranked Demon Lord after two combat turns a
   enemy.rank = "F";
   enemy.level = 1;
   enemy.damage = 1;
+  enemy.hp = 100000;
+  enemy.maxHp = 100000;
   enemy.position = { x: battle.playerPosition.x, y: battle.playerPosition.y - 1 };
   enemy.range = 1;
   enemy.personality = "brave";
