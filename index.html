@@ -115,15 +115,15 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
  .world-map-info p{margin:0;font-size:11px;line-height:1.25}
  body.in-game>main>#game.active>.world-territory-panel{
   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;
-  align-content:center;align-items:center;gap:4px 8px;padding:7px 8px;overflow:hidden
+  align-content:center;align-items:center;gap:4px 8px;padding:9px 12px 5px;overflow:hidden
  }
  .world-territory-heading{
-  grid-column:1/-1;grid-row:1;display:flex;align-items:baseline;justify-content:space-between;
-  gap:4px 10px;min-width:0
+  grid-column:1/-1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;
+  justify-content:flex-start;gap:2px;min-width:0;padding:2px 0 0 4px
  }
  .world-territory-heading h2{margin:0;font-size:15px;line-height:1.2;white-space:nowrap}
- .world-territory-heading p{margin:0;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .world-territory-panel>.stats{grid-column:1;grid-row:2;min-width:0;gap:5px}
+ .world-territory-heading p{margin:0;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .world-territory-panel>.stats{grid-column:1;grid-row:2;min-width:0;gap:5px;margin-top:4px;align-self:center}
  .world-territory-panel .stat{min-width:0;padding:5px 6px}
  .world-territory-panel .stat .small{font-size:10px;white-space:nowrap}
  .world-territory-panel .stat b{font-size:16px;line-height:1.2;white-space:nowrap}
