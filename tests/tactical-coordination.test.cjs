@@ -404,3 +404,53 @@ test("an out-of-stack Spy is recalled separately and does not hold the main ambu
   assert.equal(ready.ready, true);
   assert.deepEqual(ready.readyMemberIds.sort(), ["front", "support"]);
 });
+
+
+test("next battle turn keeps a staged party in ambush mode and skips normal exploration", () => {
+  const state = combatState(4);
+  const battle = state.combat;
+  const party = battle.partyState;
+  const members = battle.enemies.filter(member => member.status === "active");
+  const target = { id: "ambush-mode-target", name: "Ambush Test Target", position: { x: Math.floor(battle.mapWidth / 2), y: Math.floor(battle.mapHeight / 2) } };
+  E.createRaidPartyAmbushPlan(party, members, target, battle.turn);
+  const originalPositions = Object.fromEntries(members.map(member => [member.id, { ...member.position }]));
+  for (const member of members) {
+    party.ambushState.slots[member.id] = { ...member.position };
+    member.ambushSlot = { ...member.position };
+  }
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .5;
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.equal(party.mode, "ambushing", "the exploration phase must not overwrite a coordinated ambush order");
+  assert.equal(party.ambushState.status, "release_pending");
+  for (const member of members) assert.deepEqual(member.position, originalPositions[member.id], "staged members should not resume exploration movement");
+  assert.ok(battle.log.some(line => line.includes("synchronized release")));
+});
+
+test("next battle turn preserves party-wide retreat mode and creates one shared extraction plan", () => {
+  const state = combatState(4);
+  const battle = state.combat;
+  const party = battle.partyState;
+  party.retreatReason = "Integration test retreat";
+  const members = battle.enemies.filter(member => ["active", "downed"].includes(member.status));
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .5;
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.ok(party.retreatPlan, "the retreat decision should create a persistent party plan");
+  assert.ok(["retreating", "retreated"].includes(party.mode), "normal exploration must not overwrite extraction mode");
+  assert.deepEqual(party.retreatPlan.memberIds.sort(), members.map(member => member.id).sort());
+  assert.ok(members.every(member => member.retreating), "the shared retreat order must reach active and downed members");
+  assert.ok(["rallying", "withdrawing", "complete"].includes(party.retreatPlan.phase));
+});
