@@ -2677,12 +2677,13 @@
       const population=Math.max(0,Math.floor(Number(source.startingAdventurerPopulation??source.adventurerPopulation??source.population?.adventurers)||0));
       if(!population)continue;
       const country={id:String(source.id||source.name||"country-"+Object.keys(registry.countries).length),name:String(source.name||source.displayName||source.id||"Unknown Country"),origin:source.origin||null};
-      const targetActive=Math.min(population,Math.max(population>=3?3:1,Math.floor(population*ADVENTURER_ACTIVE_POPULATION_FRACTION)));
-      let fieldCount=Math.max(0,targetActive-1);
-      if(fieldCount<2)fieldCount=0;
+      // The 0.05% setting applies to the field roster, not the government head.
+      // Tiny countries may have no deployable party until their pool is large enough.
+      let fieldCount=Math.floor(population*ADVENTURER_ACTIVE_POPULATION_FRACTION);
       if(fieldCount%2===1)fieldCount--;
+      fieldCount=Math.max(0,Math.min(Math.max(0,population-1),fieldCount));
       const record={id:country.id,name:country.name,origin:country.origin,startingPopulation:population,currentPopulation:population,
-        activePopulation:fieldCount+1,activeAdventurerCount:fieldCount,reservePopulation:population-fieldCount-1,
+        activePopulation:fieldCount+1,activeAdventurerCount:fieldCount,reservePopulation:Math.max(0,population-fieldCount-1),
         governmentHeadId:null,adventurerIds:[],partyIds:[],deaths:0,initializedTurn:s.meta?.turn||1};
       registry.countries[country.id]=record;
       const head=makePersistentAdventurer(s,registry,country,"S",{governmentHead:true});
