@@ -2702,7 +2702,11 @@
       let actions=0;
       while(ally.turnBP>0&&actions++<Math.ceil(ally.turnBPMax||movementProfile(ally).bp||3)&&livingEnemies().length){
         const here=ally.position;
-        const target=livingEnemies().sort((a,c)=>sharedStackTrust<25?(a.hp/Math.max(1,a.maxHp))-(c.hp/Math.max(1,c.maxHp)||0)||distance(here,a.position)-distance(here,c.position):distance(here,a.position)-distance(here,c.position)||a.hp-c.hp)[0];
+        const target=livingEnemies().sort((a,c)=>{
+          if(sharedStackTrust<25)return (a.hp/Math.max(1,a.maxHp))-(c.hp/Math.max(1,c.maxHp)||0)||distance(here,a.position)-distance(here,c.position);
+          const threatDifference=combatThreatScore(ally,c.id,b.turn)-combatThreatScore(ally,a.id,b.turn);
+          return Math.abs(threatDifference)>1?threatDifference:distance(here,a.position)-distance(here,c.position)||a.hp-c.hp;
+        })[0];
         if(!target)break;
         ally.facing=cardinalFacing(here,target.position);
         const d=distance(here,target.position);
@@ -2921,6 +2925,10 @@
     }
     party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
     const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
+    const dutyRefresh=refreshRaidPartyDuties(party,enemyOrder,b.turn);
+    for(const change of dutyRefresh.changes)b.log.unshift(change.toId
+      ?"Party reassigned "+change.duty+" duty from "+change.fromName+" to "+change.toName+"."
+      :"Party lost its "+change.duty+" duty after "+change.fromName+" became unavailable.");
     const raidLeader=enemyOrder.find(e=>e.id===party.leaderId&&e.status==="active")||null;
     const leaderGoal=party.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue"}[objective]||objective);
     party.leaderGoal=leaderGoal;
@@ -3516,7 +3524,8 @@
             
             const vulnerability=effects.reduce((n,e)=>n+(["marked","weakened","disoriented","suppressed","cursed","rended"].includes(e.key)?5:0),0);
             const controlPenalty=effects.some(e=>["stunned","rooted","silenced","frozen","taunted"].includes(e.key))?10:0;
-            return role+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty;
+            const threat=Math.min(36,combatThreatScore(enemy,u.id,b.turn)*.4);
+            return role+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty+threat;
           };
           const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0);
           const supportFriends=b.enemies.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=4);
@@ -3563,6 +3572,7 @@
                 const emergency=(friend.hp/Math.max(1,friend.maxHp)<=.25&&needsHealing)||(dangerousNegativeKeys.some(key=>friendStatuses.includes(key))&&cleansable);
                 const situation={
                   distance:d,targetPresent:false,allyNeedsHealing:needsHealing,allyHpRatio:friend.hp/Math.max(1,friend.maxHp),
+                  allyTriagePriority:combatHealerPriorityScore(friend,incoming,b.turn),
                   allyRecentlyDamaged:recent,allyCritical:friend.hp/Math.max(1,friend.maxHp)<=.25,
                   healingWasteRatio:healValue>0?Math.max(0,healValue-missingHp)/healValue:0,
                   allyThreatened:needsShield,allyAlreadyShielded:!needsShield&&Number(friend.skillShield)>0,
@@ -3629,6 +3639,7 @@
                   const amount=Math.max(0,Math.round(Number(values.healing)||0)),before=skillTarget.hp;
                   skillTarget.hp=Math.min(skillTarget.maxHp,skillTarget.hp+amount);
                   const restored=skillTarget.hp-before;
+                  if(restored>0)for(const hostile of livingAllies())if(distance(hostile.position,enemy.position)<=4||distance(hostile.position,skillTarget.position)<=4)recordCombatThreat(hostile,enemy,restored*.45,"healing",b.turn);
                   b.log.unshift(enemy.name+" used "+chosenSkill.name+" on "+skillTarget.name+" and restored "+restored+" HP · "+actionCost+" BP.");
                 }
                 if(shield>0){
@@ -3744,7 +3755,14 @@
           break;
         }
         if(!enemy.cannotAttackUntilStanceEnds&&visibleAllies.length){
-          visibleAllies.sort((a,c)=>(enemy.tauntTargetId===a.id?-1:enemy.tauntTargetId===c.id?1:0)||distance(enemy.position,a.position)-distance(enemy.position,c.position));
+          visibleAllies.sort((a,c)=>{
+            const tauntId=hasStatus(enemy,"taunted")?enemy.tauntTargetId:null;
+            if(tauntId&&a.id===tauntId&&c.id!==tauntId)return -1;
+            if(tauntId&&c.id===tauntId&&a.id!==tauntId)return 1;
+            const threatA=combatThreatScore(enemy,a.id,b.turn)+(isDedicatedGuardian(a)&&allAllies().some(member=>member.id!==a.id&&distance(member.position,a.position)<=2)?12:0);
+            const threatC=combatThreatScore(enemy,c.id,b.turn)+(isDedicatedGuardian(c)&&allAllies().some(member=>member.id!==c.id&&distance(member.position,c.position)<=2)?12:0);
+            return Math.abs(threatA-threatC)>1?threatC-threatA:distance(enemy.position,a.position)-distance(enemy.position,c.position);
+          });
           const targetAlly=visibleAllies[0],face=CARDINALS[targetAlly.facing]||CARDINALS.N;
           if(formation==="backline"){
             // Backliners split only after a nearby frontline has established
@@ -3782,11 +3800,18 @@
         }
         if(visibleAllies.length){
           visibleAllies.sort((a,c)=>{
+            const tauntId=hasStatus(enemy,"taunted")?enemy.tauntTargetId:null;
+            if(tauntId&&a.id===tauntId&&c.id!==tauntId)return -1;
+            if(tauntId&&c.id===tauntId&&a.id!==tauntId)return 1;
             if(formation==="backstab"){
               const priority=u=>({healer:0,support:1,mage:2,ranged:3,rogue:4,melee:5,tank:6}[String(u.role||u.className||"").toLowerCase()]??7);
               if(priority(a)!==priority(c))return priority(a)-priority(c);
               const health=(u)=>Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
               if(Math.abs(health(a)-health(c))>.08)return health(a)-health(c);
+            }else{
+              const threatA=combatThreatScore(enemy,a.id,b.turn)+(isDedicatedGuardian(a)&&allAllies().some(member=>member.id!==a.id&&distance(member.position,a.position)<=2)?12:0);
+              const threatC=combatThreatScore(enemy,c.id,b.turn)+(isDedicatedGuardian(c)&&allAllies().some(member=>member.id!==c.id&&distance(member.position,c.position)<=2)?12:0);
+              if(Math.abs(threatA-threatC)>1)return threatC-threatA;
             }
             if(objective==="grinding"){
               const rankOrder=["F","E","D","C","B","A","S","SS","SSS"],value=u=>Math.max(0,rankOrder.indexOf(String(u.rank||"E").toUpperCase()))*100+Math.max(Number(u.size)||0,Number(u.totalSize)||0)*20+(Number(u.maxHp)||10)*.1;
