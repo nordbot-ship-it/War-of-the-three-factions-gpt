@@ -364,6 +364,19 @@ test("every creature skill has executable effect metadata and valid combat categ
   }
 });
 
+test("every status effect granted by creature skills exists in the combat status catalogue", () => {
+  const keys = new Set(Object.values(E.catalogs.units).flatMap(form =>
+    ["active","ultimate"].flatMap(kind => form.skillPools[kind].flatMap(skill =>
+      (skill.statusEffects || []).map(effect => effect.key)
+    ))
+  ));
+  for (const key of keys) {
+    const target = { id: "status-test", hp: 100, maxHp: 100, statusEffects: [] };
+    assert.doesNotThrow(() => E.applyStatusEffect(target, key, { amount: 20, duration: 2 }), key);
+    assert.ok(target.statusEffects.some(effect => effect.key === key), key + " should be attached");
+  }
+});
+
 test("shared tactical skill resolver returns a creature's unlocked active and ultimate skills", () => {
   const { unit } = summon("dragon_ancient", "dragon");
   unit.level = 99;
