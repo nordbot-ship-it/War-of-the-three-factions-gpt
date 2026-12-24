@@ -4,7 +4,7 @@ global.window = { GameItemCatalog: { get: () => null, list: () => [], register: 
 require("../data/monster_catalogue.js");
 require("../engine.js");
 const E = window.GameEngine;
-function setup(){const state=E.createInitialState({id:"vassal-test",country:"Test",lat:0,lng:0});state.player.level=3;state.player.raceChosen=true;state.player.race="dwarf";const [key]=Object.entries(E.catalogs.units).find(([,u])=>["F","E"].includes(u.rank)&&Number(u.size||1)<=1);const summoned=E.summonUnit(state,key,4,{x:1,y:1},true);const vassal=E.createVassal(state,{name:"Stack Vassal",race:"elf",method:"recruitment",level:4,rank:"D"});return {state,stack:state.units.find(u=>u.id===summoned.id),vassal};}
+function setup(){const state=E.createInitialState({id:"vassal-test",country:"Test",lat:0,lng:0});state.player.level=3;state.player.raceChosen=true;state.player.race="elf";const [key]=Object.entries(E.catalogs.units).find(([,u])=>["F","E"].includes(u.rank)&&Number(u.size||1)<=1);const summoned=E.summonUnit(state,key,4,{x:1,y:1},true);const vassal=E.createVassal(state,{name:"Stack Vassal",race:"elf",method:"recruitment",level:4,rank:"D"});return {state,stack:state.units.find(u=>u.id===summoned.id),vassal};}
 test("unassigned vassals spawn in the Throne Room and remain independent",()=>{const {state,vassal}=setup(),proxy=state.units.find(u=>u.vassalId===vassal.id),throne=state.dungeon.rooms.find(r=>r.template==="throne_room");assert.deepEqual(proxy.position,{x:throne.x,y:throne.y});assert.equal(proxy.stackUnitId,null);assert.equal(vassal.stackUnitId,null);});
 test("assigned vassals join a monster stack and inherit its standing order",()=>{const {state,stack,vassal}=setup();E.setUnitOrder(state,stack.id,"chase");E.deployVassal(state,vassal.id,{unitId:stack.id});const proxy=state.units.find(u=>u.vassalId===vassal.id);const savedVassal=state.vassals.find(v=>v.id===vassal.id);assert.equal(savedVassal.stackUnitId,stack.id);assert.equal(savedVassal.stackGroupId,stack.stackGroupId);assert.equal(proxy.orders,"chase");assert.deepEqual(proxy.position,stack.position);assert.ok(stack.vassalIds.includes(vassal.id));});
 test("orders issued to a monster stack propagate to attached vassals",()=>{const {state,stack,vassal}=setup();E.deployVassal(state,vassal.id,{unitId:stack.id});E.setUnitOrder(state,stack.id,"ambush");assert.equal(state.units.find(u=>u.vassalId===vassal.id).orders,"ambush");assert.equal(state.vassals.find(v=>v.id===vassal.id).orders,"ambush");});
@@ -43,7 +43,7 @@ test("vassal leadership and assignment survive a split, combat, regroup, and sav
 
 test("a summoned slime can be converted into one vassal without consuming the rest of its stack",()=>{
  const state=E.createInitialState({id:"slime-vassal-test",country:"Test",lat:0,lng:0});
- state.player.level=3;state.player.race="dwarf";state.player.raceChosen=true;
+ state.player.level=3;state.player.race="elf";state.player.raceChosen=true;
  const stack=E.summonUnit(state,"slime",3,{x:1,y:1},true);
  const v=E.makeSlimeVassal(state,stack.id);
  assert.equal(v.race,"slime");
@@ -64,7 +64,7 @@ test("race selection is one-time and required before vassals unlock",()=>{
 
 test("any active friendly summoned unit can be converted into a vassal",()=>{
  const state=E.createInitialState({id:"friendly-unit-vassal-test",country:"Test",lat:0,lng:0});
- state.player.level=3;E.changeDemonLordRace(state,"dwarf");
+ state.player.level=3;E.changeDemonLordRace(state,"elf");
  const stack=E.summonUnit(state,"slime",3,{x:1,y:1},true);
  const v=E.makeUnitVassal(state,stack.id);
  assert.equal(v.race,"slime");
@@ -74,7 +74,7 @@ test("any active friendly summoned unit can be converted into a vassal",()=>{
 });
 test("non-summoned or inactive units cannot be recruited as vassals",()=>{
  const state=E.createInitialState({id:"invalid-unit-vassal-test",country:"Test",lat:0,lng:0});
- state.player.level=3;E.changeDemonLordRace(state,"dwarf");
+ state.player.level=3;E.changeDemonLordRace(state,"elf");
  assert.throws(()=>E.makeUnitVassal(state,"missing-unit"),/active friendly summoned unit stack/i);
 });
 test("Demon Lord is not a qualifying race for vassalage",()=>{
