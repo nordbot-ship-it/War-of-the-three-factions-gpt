@@ -1092,4 +1092,12 @@
   }
 }
   });
+
+  // Every default creature begins an explicit evolution chain.
+  for (const unit of Object.values(window.GameMonsterCatalog.units)) {
+    unit.evolution = 0;
+    unit.evolvesFrom = null;
+    unit.evolvesTo = null;
+    unit.evolutionRootId = unit.id;
+  }
 })();
