@@ -753,3 +753,29 @@ test("a retreating member can shove a fellow invader out of the route to the ent
   assert.deepEqual(mover.position, { x: 0, y: 1 }, "the mover continues through the cleared lane to the entrance");
   assert.deepEqual(blocker.position, { x: 2, y: 1 }, "the blocker is displaced into the mover's vacated tile");
 });
+
+
+test("a member joining an ongoing retreat receives one rout disposition without rerolling existing members", () => {
+  const state = combatState(4);
+  const party = state.combat.partyState;
+  const members = state.combat.enemies.filter(member => member.status === "active");
+  const first = members[0];
+  const late = members[1];
+  first.disloyalty = { rotten: false, permanent: { betrayal: 0, abandonment: 0, deception: 0 }, secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0 };
+  late.disloyalty = { rotten: true, permanent: { betrayal: 1, abandonment: 0, deception: 0 }, secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0 };
+  party.leaderId = first.id;
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .99;
+    E.beginRaidPartyRetreat(party, [first], "Ongoing retreat", 18, { x: 0, y: 0 }, state);
+    const originalBehavior = first.routBehavior;
+    E.beginRaidPartyRetreat(party, [first, late], "Ongoing retreat", 19, { x: 0, y: 0 }, state);
+    assert.equal(first.routBehavior, originalBehavior);
+    assert.equal(late.routBehavior, "ruthless");
+    assert.ok(party.retreatPlan.memberIds.includes(late.id));
+    assert.equal(party.retreatPlan.startedTurn, 18);
+  } finally {
+    Math.random = originalRandom;
+  }
+});
