@@ -138,6 +138,65 @@ test("tactical duty assignments and threat ledgers survive a combat save/load cy
   assert.equal(E.combatThreatScore(savedHostile, tank.id, loaded.combat.turn), 15);
 });
 
+test("a guarding tank automatically taunts an enemy attacking an ally and pulls it off the Demon Lord", () => {
+  const state = combatState(4);
+  const battle = state.combat;
+  const enemy = battle.enemies[0];
+  for (const member of battle.enemies.slice(1)) {
+    member.status = "defeated";
+    member.hp = 0;
+  }
+  const x = battle.mapWidth - 3;
+  const y = battle.mapHeight - 3;
+  battle.playerPosition = { x: x + 1, y: y + 1 };
+  state.player.position = { ...battle.playerPosition };
+  enemy.position = { x, y };
+  enemy.name = "Provoker";
+  enemy.role = "melee";
+  enemy.className = "Melee Fighter";
+  enemy.rank = "E";
+  enemy.damage = 2;
+  enemy.range = 1;
+  enemy.status = "active";
+  enemy.hp = 100;
+  enemy.maxHp = 100;
+  battle.partyState.leaderId = enemy.id;
+
+  const tank = {
+    id: "auto-guardian", name: "Auto Guardian", role: "tank", className: "Tank",
+    status: "active", hp: 100, maxHp: 100, count: 1, size: 1, totalSize: 1,
+    maxStack: 1, poise: 10, battlePoints: 4, damage: 2, range: 1,
+    stamina: 0, maxStamina: 100, mana: 100, maxMana: 100,
+    floorId: battle.floorId, position: { x, y: y + 1 }, guardPosition: { x, y: y + 1 },
+    orders: "guard", facing: "N", equipment: {}, behaviors: ["frontline", "defensive"],
+  };
+  const healer = {
+    id: "threatened-healer", name: "Threatened Healer", role: "healer", className: "Healer",
+    status: "active", hp: 100, maxHp: 100, count: 1, size: 1, totalSize: 1,
+    maxStack: 1, poise: 10, battlePoints: 4, damage: 1, range: 1,
+    stamina: 50, maxStamina: 100, mana: 100, maxMana: 100,
+    floorId: battle.floorId, position: { x: x - 1, y: y + 1 }, guardPosition: { x: x - 1, y: y + 1 },
+    orders: "guard", facing: "N", equipment: {}, behaviors: ["backline", "healer"],
+    lastDamagedById: enemy.id, lastDamagedTurn: battle.turn,
+  };
+  state.units.push(tank, healer);
+
+  const originalRandom = Math.random;
+  Math.random = () => .5;
+  try {
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.equal(enemy.tauntTargetId, tank.id);
+  assert.equal(E.statusEffectTier(enemy, "taunted") > 0, true);
+  assert.ok(E.combatThreatScore(enemy, tank.id, battle.turn) >= 12);
+  assert.ok(battle.log.some(line => line.includes("drew Provoker's attention")));
+  assert.ok(battle.log.some(line => line.includes("Provoker attacked Auto Guardian")),
+    "the invader should attack the taunting guardian rather than the visible Demon Lord");
+});
+
 test("support skill scoring includes the healer triage urgency", () => {
   const skill = {
     id: "test-restorative-pulse", kind: "active", actionType: "support",
