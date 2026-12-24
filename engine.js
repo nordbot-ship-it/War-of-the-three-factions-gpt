@@ -1949,7 +1949,7 @@
     if(["oni_submission","slime_absorption","beast_sympathy","fallen_angel_convert"].includes(method)){
       const challenge=s.vassalChallenge;
       if(options.challengeComplete!==true||challenge?.status!=="won"||challenge.targetId!==targetId||challenge.method!==method)throw new Error("Complete the matching vassalization minigame first.");
-    }else if(!status.allowed)throw new Error(status.reason||"The target does not meet this race's vassal requirements.");
+    }else if(!status.allowed&&method!=="dwarven_drinking_bout")throw new Error(status.reason||"The target does not meet this race's vassal requirements.");
     if(s.vassals.length>=5+Math.floor((s.player.level-3)/5)*5)throw new Error("Vassal capacity reached.");
     const sacrifice=method==="hells_pact"?highestVassalSacrificeItem(target):null;
     if(method==="hells_pact"&&(!sacrifice||sacrifice.apCost<(status.requiredAp||VASSAL_SACRIFICE_AP_MIN[String(target.rank||"F").toUpperCase()]||10)))throw new Error("The target no longer has an eligible sacrifice item.");
@@ -2021,7 +2021,7 @@
       proxy.statRanks=clone(v.statRanks);proxy.statInvestment=clone(v.statInvestment);proxy.statProgress=clone(v.statProgress);
       proxy.skills=clone(v.skills||[]);proxy.activeSkills=clone(v.activeSkills||[]);proxy.unlockedActiveSkillIds=clone(v.unlockedActiveSkillIds||[]);
       proxy.unlockedPassiveSkillIds=clone(v.unlockedPassiveSkillIds||[]);proxy.unlockedUltimateSkillIds=clone(v.unlockedUltimateSkillIds||[]);
-      if(method==="beast_sympathy"){proxy.maxHp=Math.max(1,Math.floor(proxy.maxHp*.85));proxy.unitMaxHp=proxy.maxHp;proxy.hp=Math.min(proxy.hp,proxy.maxHp);v.maxHp=proxy.maxHp;v.hp=proxy.hp;}
+      if(method==="beast_sympathy"){v.maxHpSacrifice=.15;v.maxHp=proxy.maxHp;v.hp=proxy.hp;}
     }
     if(isFallen){v.originalRace=originalRace;v.elementalAffinity="light";if(proxy)proxy.elementalAffinity="light";}
     if(sacrificedItem)v.sacrificedItem=sacrificedItem;
@@ -2061,7 +2061,7 @@
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
     const throne=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9},p=position||v.deployment?.position||throne;
-    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,battlePoints:battlePointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],sp:v.sp||0,statRanks:clone(v.statRanks||{}),statInvestment:clone(v.statInvestment||{}),statProgress:clone(v.statProgress||{}),evolution:clone(v.evolution||{}),vassal:true};
+    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,battlePoints:battlePointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:v.elementalAffinity||RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",skills:v.skills||[],activeSkills:v.activeSkills||[],unlockedActiveSkillIds:v.unlockedActiveSkillIds||[],unlockedPassiveSkillIds:v.unlockedPassiveSkillIds||[],unlockedUltimateSkillIds:v.unlockedUltimateSkillIds||[],orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],sp:v.sp||0,statRanks:clone(v.statRanks||{}),statInvestment:clone(v.statInvestment||{}),statProgress:clone(v.statProgress||{}),evolution:clone(v.evolution||{}),vassal:true};
   }
   function detachVassalFromStack(s,v,unit=s.units.find(x=>x.vassalId===v.id)){const oldId=unit?.stackUnitId||v.stackUnitId,oldGroup=unit?.stackGroupId||v.stackGroupId;for(const stack of s.units||[])if(!stack.vassal&&(stack.id===oldId||(oldGroup&&(stack.stackGroupId||stack.id)===oldGroup))){stack.vassalIds=(stack.vassalIds||[]).filter(vassalId=>vassalId!==v.id);if(stack.vassalLeaderId===v.id)delete stack.vassalLeaderId;}v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;if(unit){unit.stackUnitId=null;unit.stackGroupId=null;unit.stackLeader=false;}}
   function syncVassalUnit(s,v){
