@@ -308,8 +308,8 @@
     adjustRelationship(s,target,rescuer,{trust:10,bond:6},(findCharacter(s,target)?.name||"A character")+" was saved from capture by "+(findCharacter(s,rescuer)?.name||"an ally")+".");
     adjustRelationship(s,rescuer,target,{trust:4,bond:3});
     if(options.priorRaid){
-      const saver=findCharacter(s,rescuer);
-      if(saver?.isNamedAdventurer){
+      const saver=findCharacter(s,rescuer),saved=findCharacter(s,target);
+      if(saver?.isNamedAdventurer&&saved?.isNamedAdventurer){
         saver.records=saver.records||{};
         saver.records.priorRaidCaptivesRescued=(Number(saver.records.priorRaidCaptivesRescued)||0)+1;
         const partyId=saver.partyId;
@@ -3765,6 +3765,12 @@
       else {character.status=enemy.status||"active";character.lastDeployedTurn=s.meta?.turn||1;}
     }
     const deathResult=deadIds.length?recordAdventurerDeaths(s,deadIds,{dungeonId:b.partyState?.dungeonId,witnessedByPartyMembers:persistent.some(p=>!["defeated","dead"].includes(p.enemy.status))}):{deaths:0,replacements:0,wipedParties:[]};
+    if(b.defeat&&adventurerRankIndex(b.partyState?.dungeonRank||"F")>=6){
+      for(const {character} of persistent){
+        character.achievements=character.achievements||{};
+        character.achievements.sRankDemonLordClear=true;
+      }
+    }
     const vassalDefeatsByParty={};
     const initialVassalIds=new Set(b.partyState?.initialLivingVassalIds||[]);
     for(const vassal of s.vassals||[]){
