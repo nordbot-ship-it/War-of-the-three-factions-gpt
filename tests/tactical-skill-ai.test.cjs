@@ -57,6 +57,12 @@ test("mana reserves are checked before selecting a spell", () => {
   assert.equal(S.tacticalSkillScore(spell, healer.skillPreferences, situation), -Infinity);
 });
 
+test("stamina reserves are checked before selecting physical skills", () => {
+  const physical = { ...strike, staminaCost: 20, manaCost: 0, bpCost: 1 };
+  const situation = { distance: 1, targetPresent: true, targetMaxHp: 100, weaponDamage: 20, mana: 100, stamina: 30, staminaReserve: 15, bp: 8, bpReserve: 1 };
+  assert.equal(S.tacticalSkillScore(physical, fighter.skillPreferences, situation), -Infinity);
+});
+
 test("leader caution and aggression influence tactical action selection", () => {
   const supportSituation = {
     distance: 1, allyNeedsHealing: true, allyHpRatio: 0.7, allyCritical: false,
