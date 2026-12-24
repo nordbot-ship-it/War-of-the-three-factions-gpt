@@ -13,6 +13,7 @@ global.window = {
 
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
+require("../skill-system.js");
 require("../engine.js");
 
 const E = window.GameEngine;
@@ -282,4 +283,158 @@ test("all catalogue evolution chains contain exactly stages 0 through 3", () => 
       previousId = form.id;
     }
   }
+});
+
+
+const PERSONALITIES = new Set([
+  "brave","cowardly","greedy","smart","dumb","graceful","clumsy","loyal",
+  "bloodthirsty","cautious","protective","proud","curious","explosive",
+  "reservist","simple"
+]);
+const RESOURCE_PERSONALITIES = new Set(["balanced","explosive","reservist"]);
+const PLAYSTYLE_GROUPS = {
+  formation:["frontline","midline","backline","flanker","backstab"],
+  movement:["close_distance","maintain_distance","create_distance","split_from_stack","flank","backstab","pursue","disengage","return_to_formation","protect_position"],
+  action_preferences:["attack","use_skill","use_spell","dodge","block","parry","counterattack","shove","charge","guard","intercept","retreat","recover"],
+  target_preferences:["nearest_enemy","lowest_health","highest_threat","enemy_healer","enemy_mage","enemy_ranged","enemy_leader","enemy_support","isolated_enemy","attacking_ally","vulnerable_enemy"],
+  survival:["risk_tolerance","self_preservation","ally_preservation","resource_conservation","critical_health_retreat","fight_to_death","protect_leader","protect_healer"],
+  teamwork:["stay_with_stack","assist_ally","protect_allies","heal_ally","revive_ally","follow_leader","coordinate_attacks","surround_enemy","avoid_friendly_fire"],
+  tactical:["stealth_preference","ambush_preference","enemy_formation_disruption","prisoner_protection_no_capture","prisoner_rescue","objective_priority","reinforcement_preference"],
+  skill_preferences:["tank","physical_fighter","ranged_fighter","physical","ranged","spell","support","offensive","defensive","control","healing","shielding","buff"],
+  party_leadership:["raid_leadership","aggressiveness","caution","tactical_intelligence","recklessness","formation_adaptation","stealth_preference","ambush_preference","enemy_formation_disruption","prisoner_protection_no_capture","prisoner_rescue","objective_priority","reinforcement_preference"]
+};
+
+test("every base creature and evolution has a complete playstyle and personality profile", () => {
+  const units = Object.values(E.catalogs.units);
+  assert.equal(units.length, 560);
+
+  for (const form of units) {
+    assert.ok(PERSONALITIES.has(form.personality), form.id + " personality archetype");
+    assert.ok(RESOURCE_PERSONALITIES.has(form.resourcePersonality), form.id + " resource personality");
+    assert.equal(form.personalityProfileVersion, 1, form.id + " profile version");
+    for (const [group, keys] of Object.entries(PLAYSTYLE_GROUPS)) {
+      const values = form.playstyle?.[group];
+      assert.ok(values, form.id + " missing " + group);
+      for (const key of keys) {
+        assert.ok(Number.isFinite(values[key]), form.id + " missing " + group + "." + key);
+        assert.ok(values[key] >= 0 && values[key] <= 100, form.id + " invalid " + group + "." + key);
+      }
+    }
+  }
+
+  for (const root of units.filter(unit => unit.evolution === 0)) {
+    const form1 = units.find(unit => unit.id === root.id + "_evo1");
+    const form2 = units.find(unit => unit.id === root.id + "_evo2");
+    const form3 = units.find(unit => unit.id === root.id + "_evo3");
+    assert.notDeepEqual(form1.playstyle, root.playstyle, root.id + " E1 personality profile should develop");
+    assert.notDeepEqual(form2.playstyle, form1.playstyle, root.id + " E2 personality profile should develop");
+    assert.notDeepEqual(form3.playstyle, form2.playstyle, root.id + " E3 personality profile should develop");
+  }
+});
+
+test("every creature skill has executable effect metadata and valid combat categories", () => {
+  const validActions = new Set(["physical","ranged","spell","control","support"]);
+  for (const form of Object.values(E.catalogs.units)) {
+    for (const skill of form.skillPools.active) {
+      assert.equal(skill.kind, "active", form.id + " active kind");
+      assert.equal(skill.effectSchemaVersion, 1, skill.id + " effect schema");
+      assert.ok(validActions.has(skill.actionType), skill.id + " action type");
+      assert.ok(skill.range >= 1 && skill.range <= 4, skill.id + " range");
+      assert.ok(skill.bpCost >= 1, skill.id + " BP cost");
+      if (skill.actionType === "support") {
+        assert.ok(skill.baseHealing > 0 || skill.baseShield > 0 || skill.statusEffects.length > 0, skill.id + " support effect");
+      } else {
+        assert.ok(skill.damageMultiplier > 0 || skill.baseDamage > 0, skill.id + " damage effect");
+      }
+      for (const effect of skill.statusEffects) {
+        assert.ok(typeof effect.key === "string" && effect.key.length > 0, skill.id + " status key");
+        assert.ok(effect.chance >= 0 && effect.chance <= 1, skill.id + " status chance");
+      }
+    }
+    for (const skill of form.skillPools.passive) {
+      assert.equal(skill.kind, "passive", skill.id + " passive kind");
+      assert.equal(skill.effectSchemaVersion, 1, skill.id + " passive schema");
+      assert.ok(skill.modifiers && Object.values(skill.modifiers).some(value => Number(value) !== 0), skill.id + " passive modifiers");
+    }
+    for (const skill of form.skillPools.ultimate) {
+      assert.equal(skill.kind, "ultimate", skill.id + " ultimate kind");
+      assert.equal(skill.effectSchemaVersion, 1, skill.id + " ultimate schema");
+      assert.ok(skill.actionType && skill.range >= 1, skill.id + " ultimate combat metadata");
+    }
+  }
+});
+
+test("every status effect granted by creature skills exists in the combat status catalogue", () => {
+  const keys = new Set(Object.values(E.catalogs.units).flatMap(form =>
+    ["active","ultimate"].flatMap(kind => form.skillPools[kind].flatMap(skill =>
+      (skill.statusEffects || []).map(effect => effect.key)
+    ))
+  ));
+  for (const key of keys) {
+    const target = { id: "status-test", hp: 100, maxHp: 100, statusEffects: [] };
+    assert.doesNotThrow(() => E.applyStatusEffect(target, key, { amount: 20, duration: 2 }), key);
+    assert.ok(target.statusEffects.some(effect => effect.key === key), key + " should be attached");
+  }
+});
+
+test("shared tactical skill resolver returns a creature's unlocked active and ultimate skills", () => {
+  const { unit } = summon("dragon_ancient", "dragon");
+  unit.level = 99;
+  E.levelUpCharacter(unit, { stack: true, type: "alliedStack" });
+  const resolved = window.GameSkillSystem.getUnlockedSkills(unit, { classes: {}, ultimates: {} });
+  assert.equal(resolved.length, 9);
+  assert.ok(resolved.every(skill => ["active","ultimate"].includes(skill.kind)));
+  assert.ok(resolved.some(skill => skill.kind === "ultimate"));
+  assert.ok(resolved.every(skill => unit.unlockedActiveSkillIds.includes(skill.id) || unit.unlockedUltimateSkillIds.includes(skill.id)));
+});
+
+test("creature active skill executes in combat and applies damage", () => {
+  const { state, unit } = summon("rat", "rat");
+  const skill = unit.skillPools.active.find(entry => entry.actionType === "physical");
+  unit.unlockedActiveSkillIds = [skill.id];
+  unit.playstyle.action_preferences.use_skill = 100;
+  unit.playstyle.skill_preferences.physical = 100;
+  unit.stamina = 100;
+  unit.mana = 100;
+
+  E.startCombat(state, "Creature Skill Test", { partySize: 2 });
+  const enemies = state.combat.enemies;
+  const hpBefore = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
+  E.nextBattleTurn(state);
+  const hpAfter = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
+
+  assert.ok(state.combat.log.some(line => line.includes("used " + skill.name)), "creature should execute its unlocked skill");
+  assert.ok(hpAfter < hpBefore, "creature skill should damage an invader");
+});
+
+test("creature support skill executes and restores health during combat", () => {
+  const { state, unit } = summon("slime", "slime");
+  const skill = unit.skillPools.active.find(entry => entry.name === "Regenerate");
+  assert.ok(skill);
+  unit.unlockedActiveSkillIds = [skill.id];
+  unit.playstyle.action_preferences.use_skill = 100;
+  unit.hp = Math.floor(unit.maxHp * .5);
+  unit.stamina = 100;
+  unit.mana = 100;
+  const hpBefore = unit.hp;
+
+  E.startCombat(state, "Creature Support Test", { partySize: 2 });
+  E.nextBattleTurn(state);
+
+  assert.ok(state.combat.log.some(line => line.includes("used " + skill.name)), "creature should execute its unlocked support skill");
+  assert.ok(unit.hp > hpBefore, "creature support skill should heal its target");
+});
+
+test("creature personality and skill pools rehydrate on save load", () => {
+  const { state, unit } = summon("wolf", "wolf");
+  const savedProfile = JSON.parse(JSON.stringify(unit.playstyle));
+  const savedPersonality = unit.personality;
+  const savedSkills = [...unit.unlockedActiveSkillIds];
+  const loaded = E.load(E.save(state));
+  const restored = loaded.units.find(entry => entry.id === unit.id);
+  assert.deepEqual(restored.playstyle, savedProfile);
+  assert.equal(restored.personality, savedPersonality);
+  assert.deepEqual(restored.unlockedActiveSkillIds, savedSkills);
+  assert.equal(restored.creatureSkillPools, true);
+  assert.equal(restored.skillPools.active.length, 10);
 });

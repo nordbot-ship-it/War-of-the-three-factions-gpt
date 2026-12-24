@@ -196,6 +196,7 @@
     return weights[weights.length-1].skill;
   }
   function chooseCharacterTacticalSkill(unit,catalogue,situation={},seed=1){
+    if(unit?.creatureSkillPools){const pool=getUnlockedSkills(unit,catalogue),preferences={...(unit.playstyle?.skill_preferences||{})};return chooseTacticalSkill(pool,preferences,situation,seed);}
     const progression=unit?.classProgression;if(!progression||!catalogue)return null;
     const roster=catalogue.classes?.[progression.currentClassId];if(!roster)return null;
     const ids=[...(progression.unlockedSkills||[]),...(progression.unlockedUltimates||[])];
@@ -262,7 +263,17 @@
     return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.filter(id=>!beforeSkills.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.filter(id=>!beforePassives.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.filter(id=>!beforeUltimates.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean)};
   }
   function findSkill(catalogue,id){for(const r of Object.values(catalogue.classes||{})){const found=[...r.active,...r.passive].find(s=>s.id===id);if(found)return found;}for(const pool of Object.values(catalogue.ultimates||{})){const found=pool.find(s=>s.id===id);if(found)return found;}return null;}
-  function getUnlockedSkills(character,catalogue){const p=character?.classProgression||{},ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])];return ids.map(id=>findSkill(catalogue,id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));}
+  function getUnlockedSkills(character,catalogue){
+    if(character?.creatureSkillPools){
+      const active=Array.isArray(character.skillPools?.active)?character.skillPools.active:[];
+      const ultimate=Array.isArray(character.skillPools?.ultimate)?character.skillPools.ultimate:[];
+      const ids=[...new Set([...(character.unlockedActiveSkillIds||[]),...(character.unlockedUltimateSkillIds||[])])];
+      const pool=[...active,...ultimate],byId=new Map(pool.map(skill=>[skill.id,skill]));
+      return ids.map(id=>byId.get(id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
+    }
+    const p=character?.classProgression||{},ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])];
+    return ids.map(id=>findSkill(catalogue,id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
+  }
   function specialize(unit,newClass,catalogue,totalLevel=50) {
     const p=ensureCharacter(unit),old=catalogue.classes[p.currentClassId];if(!old)throw new Error("Current class is unavailable.");
     if(old.rank==="S")throw new Error("S-rank classes cannot specialize.");
