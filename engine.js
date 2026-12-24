@@ -334,8 +334,8 @@
     if(vassal){const proxy=(s.units||[]).find(unit=>unit.vassalId===vassal.id);if(proxy){proxy.xp=recipient.xp;proxy.totalXP=recipient.totalXP;proxy.xpNext=recipient.xpNext;proxy.xpProgressionType=recipient.xpProgressionType;proxy.level=recipient.level;proxy.sp=recipient.sp;proxy.statRanks=clone(recipient.statRanks);proxy.statInvestment=clone(recipient.statInvestment);proxy.statProgress=clone(recipient.statProgress);proxy.evolution=clone(recipient.evolution);}addXP(s,reward*.02,"vassal contribution: "+(vassal.name||"vassal"));}else if(!isEnemyAdventurer)addXP(s,reward*.01,"allied stack contribution: "+(killer.name||"allied stack"));addEvent(s,"experience",(recipient.name||killer.name||"Allied unit")+" gained "+Math.floor(reward)+" XP for defeating "+(target.name||"an enemy")+".");return reward;}
   function checkLevelRequirements(s) {
     const targetLevel=s.player.level+1;
-    const requirement={2:{players:0,monsters:10},3:{players:0,monsters:25},4:{players:5,monsters:40},5:{players:50,monsters:50}};
-    const r=requirement[targetLevel]||{players:targetLevel*20,monsters:targetLevel*25};
+    const requirement={4:{players:5,monsters:40},5:{players:50,monsters:50}};
+    const r=targetLevel<=3?{players:0,monsters:0}:(requirement[targetLevel]||{players:targetLevel*20,monsters:targetLevel*25});
     const playerKills=s.player.kills.players,monsterKills=s.player.kills.monsters;
     return {canLevel:s.player.xp>=s.player.xpNext&&playerKills>=r.players&&monsterKills>=r.monsters,
       reason:`To reach level ${targetLevel}: requires ${s.player.xpNext} XP, ${r.players} player kills and ${r.monsters} monster kills.`,
