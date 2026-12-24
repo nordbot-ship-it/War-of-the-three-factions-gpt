@@ -2550,6 +2550,9 @@
     diplomatic_agreement:3, order_monster_threat_defeated:4
   });
   const ORDER_RANK_SCORE = Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6});
+  const ADVENTURER_ACTIVE_POPULATION_FRACTION=0.0005;
+  const ADVENTURER_CLASS_RANK_WEIGHTS=Object.freeze({F:45,E:25,D:14,C:8,B:5,A:3});
+  const ADVENTURER_CLASS_RANKS=Object.freeze(["F","E","D","C","B","A"]);
   function ensureOrderSystems(s) {
     s.world=s.world||{};
     const w=s.world;
@@ -2558,6 +2561,8 @@
     o.threat=o.threat||{value:0,momentum:0,lastChangeTurn:s.meta?.turn||1,history:[],weights:{...ORDER_THREAT_ACTIONS},calmWeights:{...ORDER_CALM_ACTIONS},passiveDecay:0.04,momentumDecay:0.08};
     o.threat.history=Array.isArray(o.threat.history)?o.threat.history:[];
     o.countries=o.countries||{};
+    o.namedAdventurers=o.namedAdventurers||{version:1,initialized:false,activePopulationFraction:ADVENTURER_ACTIVE_POPULATION_FRACTION,classRankWeights:{...ADVENTURER_CLASS_RANK_WEIGHTS},countries:{},adventurers:{},governmentHeads:{},parties:{},totalPopulation:0,totalActive:0,totalReserves:0,totalDeaths:0,nextNameIndex:1};
+    o.namedAdventurers.countries=o.namedAdventurers.countries||{};o.namedAdventurers.adventurers=o.namedAdventurers.adventurers||{};o.namedAdventurers.governmentHeads=o.namedAdventurers.governmentHeads||{};o.namedAdventurers.parties=o.namedAdventurers.parties||{};
     for(const name of ORDER_COUNTRIES){
       if(!o.countries[name])o.countries[name]={name,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},relationships:{},territoryIds:[]};
     }
