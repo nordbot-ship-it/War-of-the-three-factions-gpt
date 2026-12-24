@@ -16,7 +16,7 @@
 
   const STAT_NAMES = ["Body","Magic","Knowledge","Creation","Alchemy"];
   const ELEMENTS = ["water","fire","earth","air","light","dark"];
-  const RACE_ELEMENTAL_AFFINITIES = Object.freeze({fairy:"air",dragon:"fire",vampire:"dark",fallen_angel:"light",fallenangel:"light"});
+  const RACE_ELEMENTAL_AFFINITIES = Object.freeze({human:"earth",oni:"fire",demonic:"dark",demon:"dark",elf:"air",dwarf:"earth",slime:"water",beast:"earth",fairy:"air",vampire:"dark",vampiric:"dark",dragon:"fire",fallen_angel:"light",fallenangel:"light"});
   const SIZE_RULES = Object.freeze({min:0.1,max:10,minStack:50,maxStack:1,minAP:8,maxAP:2});
   const unitSize = u => clamp(Number(u?.size)||1,SIZE_RULES.min,SIZE_RULES.max);
   const maxStackForSize = size => clamp(Math.floor(5/clamp(Number(size)||1,SIZE_RULES.min,SIZE_RULES.max)),SIZE_RULES.maxStack,SIZE_RULES.minStack);
