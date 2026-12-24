@@ -241,7 +241,7 @@ function unitNameForCeremony(unitId){return state?.units?.find(u=>u.id===unitId)
  if(c.steadiness<=0)c.overindulged=true;
  c.history.push("Round "+c.round+": "+action.label+" · "+action.beer+" Beer · +"+action.points+" marks"+(action.cost?" · -"+action.cost+" steadiness":""));
  c.history.push("World turn passed: Day "+worldTurn.day+", global turn "+worldTurn.turn+".");
- if(c.score>=c.requiredMarks||c.round>=9){c.status=c.score>=c.requiredMarks&&!c.overindulged?"won":"lost";c.result=c.status==="won"?"The drinking bout is complete. "+(unitNameForCeremony(c.unitId)||"The recruit")+" has earned your vassal oath.":"The recruit did not meet the required marks. The vassal recruitment attempt has failed.";if(vassalCeremonyCloseTimer)clearTimeout(vassalCeremonyCloseTimer);vassalCeremonyCloseTimer=setTimeout(finishDwarvenVassalCeremony,3000);}else c.round++;
+ if(c.score>=c.requiredMarks||c.steadiness<1||c.round>=9){c.status=c.score>=c.requiredMarks&&c.steadiness>=1&&!c.overindulged?"won":"lost";c.result=c.status==="won"?"The drinking bout is complete. "+(unitNameForCeremony(c.unitId)||"The recruit")+" has earned your vassal oath.":"The recruit did not meet the required marks. The vassal recruitment attempt has failed.";if(vassalCeremonyCloseTimer)clearTimeout(vassalCeremonyCloseTimer);vassalCeremonyCloseTimer=setTimeout(finishDwarvenVassalCeremony,3000);}else c.round++;
 }
 function vassalCeremonyMarkup(){
  const c=vassalCeremony,unit=state?.units?.find(u=>u.id===c.unitId),beerAvailable=ceremonyBeerCount();
