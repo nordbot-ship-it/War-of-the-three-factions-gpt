@@ -37,6 +37,15 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 .country-info-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.86);display:grid;place-items:center;padding:14px;overflow-y:auto}
 .country-info-panel{width:min(560px,100%);max-height:min(92vh,900px);overflow:auto;background:#1b1b1b;border:1px solid #a58a52;border-radius:16px;padding:20px;box-shadow:0 20px 80px rgba(0,0,0,.8)}
 .country-info-panel h2{margin:8px 0 4px;font-size:25px;color:#e7d29b}
+.country-info-title-row{display:flex;align-items:center;gap:12px;padding-bottom:8px;border-bottom:1px solid #45413a;margin-bottom:10px}
+.country-info-title-row h2{margin:0 0 3px}
+.country-info-emblem{flex:0 0 46px;width:46px;height:52px;filter:drop-shadow(0 2px 4px #0008)}
+.country-info-emblem svg{display:block;width:100%;height:100%}
+.country-polity-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d5bd83}
+.country-named-locations{padding:9px 10px;background:#111;border:1px solid #3d3d3d;border-radius:9px;margin:8px 0}
+.country-named-locations b{display:block;margin-bottom:4px;color:#e7d29b}
+.country-named-locations span{font-size:13px;color:#d0d5d6;line-height:1.8}
+
 .country-info-panel h3{margin:18px 0 8px;color:#e7d29b;font-size:16px}
 .country-population-bar{display:flex;width:100%;height:18px;overflow:hidden;border-radius:999px;background:#111;border:1px solid #69747b;margin:12px 0;isolation:isolate}
 .country-population-segment{height:100%;min-width:0;display:flex;align-items:center;justify-content:center;overflow:visible;transition:width .2s ease;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -86,6 +95,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 </main>
 <script src="territories.js"></script>
 <script src="terrain_data.js"></script>
+<script src="country-naming.js"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -200,7 +210,9 @@ function assignCountryStatistics(world){
  }
  if(assignedPopulation!==Number(population.total))throw new Error('Country population totals do not match world population ('+assignedPopulation+'/'+population.total+').');
  population.byFaction={...population.byFaction,...factionTotals};
- atlas.statisticsVersion=1;
+ if(window.GameCountryNaming)window.GameCountryNaming.assignPoliticalTitles(atlas.countries,population.total,tiles.length);
+ for(const country of atlas.countries)assignCountrySettlementNames(country,world,state?.seed||1);
+ atlas.statisticsVersion=2;
  return atlas;
 }
 function worldTileDistance(startId,targetIds,maxDistance=Infinity){
@@ -483,45 +495,47 @@ function generateWorldTileSets(seed){
 function assignCountryNames(countries,seed){
  const data=window.GameCountryNameData;
  if(!data)throw new Error('Country name data has not finished loading.');
- const origins=Object.keys(data).sort();
- const used=new Map();
+ const origins=Object.keys(data).sort(),usedByOrigin=new Map(),orderedByOrigin=new Map();
  for(let index=0;index<countries.length;index++){
   const country=countries[index];
-  if(country.origin&&country.name&&!/^Country \d+$/.test(country.name))continue;
-  const origin=origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
-  const names=[...new Set(data[origin]||[])];
-  if(!names.length)throw new Error('No country names are available for '+origin+'.');
-  const combinationsBySize={1:[],2:[]};
-  const addCombinations=(size,start=0,parts=[])=>{
-   if(parts.length===size){combinationsBySize[size].push(parts.map(i=>names[i]));return}
-   for(let i=start;i<names.length;i++)addCombinations(size,i+1,[...parts,i]);
-  };
-  // Most countries keep a single traditional name; hybrids are occasional.
-  // Country names are never composed of more than two source names.
-  addCombinations(1);
-  addCombinations(2);
-  const preferredRoll=hash((seed||1)+61007,index+1);
-  const preferredSize=preferredRoll<.85?1:2;
-  const salt=61013+index*37;
-  const combinationScore=parts=>hash((seed||1)+salt,parts.join('|').length+Array.from(parts.join('|')).reduce((v,ch)=>v+ch.charCodeAt(0),0));
-  let chosen=null;
-  for(const size of [preferredSize,preferredSize===1?2:1]){
-   combinationsBySize[size].sort((a,b)=>combinationScore(a)-combinationScore(b));
-   for(const parts of combinationsBySize[size]){
-    const name=parts.join('–'),key=origin+'|'+name.toLowerCase();
-    if(!used.has(key)){chosen={name,key};break}
-   }
-   if(chosen)break;
-  }
-  if(!chosen){
-   const fallback=names[Math.floor(hash((seed||1)+salt,1)*names.length)];
-   chosen={name:fallback+' '+(index+1),key:origin+'|fallback-'+index};
-  }
-  used.set(chosen.key,true);
+  const origin=origins.includes(country.origin)?country.origin:origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
+  const pool=data[origin]?.country||[];
+  if(!pool.length)throw new Error('No fantasy country names are available for '+origin+'.');
+  if(!orderedByOrigin.has(origin))orderedByOrigin.set(origin,window.GameCountryNaming.selectNames(pool,pool.length,String(seed||1)+'|'+origin+'|countries'));
+  const ordered=orderedByOrigin.get(origin),used=usedByOrigin.get(origin)||0,base=ordered[used%ordered.length];
   country.origin=origin;
-  country.name=chosen.name;
-  country.nameParts=chosen.name.split('–');
+  country.name=used<ordered.length?base:base+' '+(Math.floor(used/ordered.length)+1);
+  country.nameParts=[country.name];
+  country.nameVersion=2;
+  usedByOrigin.set(origin,used+1);
  }
+}
+function assignCountrySettlementNames(country,world,seed){
+ const pools=window.GameCountryNameData?.[country.origin];if(!pools)return;
+ const groups={cities:[],ports:[],towns:[],villages:[],castles:[]};
+ for(const id of country.territoryIds||[]){
+  const type=world.tileSets?.[id];
+  if(type==='city')groups.cities.push(id);
+  else if(type==='port')groups.ports.push(id);
+  else if(type==='town')groups.towns.push(id);
+  else if(type==='village')groups.villages.push(id);
+  else if(type==='castle')groups.castles.push(id);
+ }
+ const namesByTerritory={},settlementNames={cities:[],ports:[],towns:[],villages:[],castles:[]};
+ const configs=[['cities','city'],['ports','city'],['towns','town'],['villages','town'],['castles','castle']];
+ for(const [group,poolKey] of configs){
+  const ids=groups[group].sort((a,b)=>String(a).localeCompare(String(b))),pool=pools[poolKey]||[];
+  if(!pool.length)continue;
+  const selected=window.GameCountryNaming.selectNames(pool,Math.min(pool.length,ids.length),String(seed||1)+'|'+country.id+'|'+group);
+  for(let index=0;index<ids.length;index++){
+   const name=selected[index]||pool[index%pool.length]+' '+(Math.floor(index/pool.length)+1);
+   namesByTerritory[ids[index]]=name;settlementNames[group].push(name);
+  }
+ }
+ country.settlementNames=settlementNames;
+ country.settlementNamesByTerritory=namesByTerritory;
+ country.capitalName=namesByTerritory[country.capitalId]||settlementNames.cities[0]||'—';
+ country.settlementNameVersion=1;
 }
 async function loadCountryNameData(){
  const response=await fetch('data/character_names.json',{cache:'no-cache'});
@@ -531,11 +545,12 @@ async function loadCountryNameData(){
   const shardResponse=await fetch(path,{cache:'no-cache'});
   if(!shardResponse.ok)throw new Error('Country name data failed to load for '+origin+'.');
   const shard=await shardResponse.json();
-  return [origin,[...new Set((shard.entries||[]).filter(entry=>entry.type==='country_name'&&entry.origin===origin&&typeof entry.name==='string'&&entry.name.trim()).map(entry=>entry.name.trim()))]];
+  const names=type=>[...new Set((shard.entries||[]).filter(entry=>entry.type===type&&entry.origin===origin&&typeof entry.name==='string'&&entry.name.trim()).map(entry=>entry.name.trim()))];
+  return [origin,{country:names('country_name'),city:names('city_name'),town:names('town_name'),castle:names('castle_name')}];
  }));
  const data=Object.fromEntries(entries);
- if(!Object.values(data).some(names=>names.length))throw new Error('The country name list contains no usable names.');
- window.GameCountryNameData=Object.freeze(data);
+ if(!Object.values(data).some(pools=>pools.country.length&&pools.city.length&&pools.town.length&&pools.castle.length))throw new Error('The fantasy country and settlement name pools did not load.');
+ window.GameCountryNameData=data;
  return data;
 }
 function generateCountries(seed,tileSets){
@@ -1023,7 +1038,18 @@ function tileAt(x,y){
  }
  return null;
 }
-function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \d+$/.test(c.name))){assignCountryNames(state.world.countries.countries,state.seed||1)}if(state.world.population?.version!==2)state.world.population=assignWorldPopulation(state.world);if(state.world.countries?.statisticsVersion!==1)assignCountryStatistics(state.world);if(!countryBorderPath)buildCountryBorderPath();return state.world}
+function ensureWorld(){
+ if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};
+ state.world.owners=state.world.owners||{};
+ if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}
+ if(!state.world.countries?.territoryCountry)state.world.countries=generateCountries(state.seed||1,state.world.tileSets);
+ else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \d+$/.test(c.name)||c.nameVersion!==2))assignCountryNames(state.world.countries.countries,state.seed||1);
+ if(state.world.population?.version!==2)state.world.population=assignWorldPopulation(state.world);
+ if(state.world.countries?.statisticsVersion!==2)assignCountryStatistics(state.world);
+ if(!countryBorderPath)buildCountryBorderPath();
+ return state.world;
+}
+
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;assignCountryStatistics(world);return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
@@ -1223,6 +1249,19 @@ function drawMap(which){
 }
 function countryForTerritory(id){const atlas=state?.world?.countries,countryId=atlas?.territoryCountry?.[id];return atlas?.countries?.find(country=>country.id===countryId)||null}
 function countryInfoNumber(value){return Math.max(0,Math.floor(Number(value)||0)).toLocaleString()}
+function countryEmblemSvg(country){
+ const tier=Math.max(0,Math.min(7,Math.floor(Number(country?.polityTier)||0))),palette=window.GameCountryNaming.emblemPalette(tier);
+ const symbol=tier<=1
+  ?'<path d="M17 49V29h8v6h5v-6h6v6h5v-6h8v20Z" fill="'+palette.inner+'" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M25 49V40h7v9m5 0V40h7v9" fill="none" stroke="#f7efff" stroke-width="1.8"/>'
+  :tier<=4
+   ?'<path d="m17 25 10 9 7-15 7 15 10-9-3 23H20Z" fill="'+palette.inner+'" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M22 42h24" stroke="#f7efff" stroke-width="2"/>'
+   :'<path d="m15 29 10 7 9-18 9 18 10-7-4 22H19Z" fill="'+palette.inner+'" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="m34 7 2.5 5.2 5.7.8-4.1 4 .9 5.7-5-2.7-5 2.7.9-5.7-4.1-4 5.7-.8Z" fill="#f3df9b" stroke="#fff" stroke-width="1"/>'
+ return '<svg viewBox="0 0 68 76" role="img" aria-label="'+String(country?.polityTitle||'Realm')+' emblem"><path d="M34 3C16.9 3 3 16.2 3 32.6c0 15.8 12.7 28.6 28.5 29.3L27 73l16-11.7C55.8 57.8 65 46.3 65 32.6 65 16.2 51.1 3 34 3Z" fill="'+palette.fill+'" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>'+symbol+'</svg>';
+}
+function countryLocationMarkup(label,names,htmlSafe){
+ const list=Array.isArray(names)?names:[];
+ return '<div class="country-named-locations"><b>'+label+' ('+countryInfoNumber(list.length)+')</b><span>'+(list.length?list.map(htmlSafe).join(' · '):'—')+'</span></div>';
+}
 function openCountryInfo(){
  if(!state?.started||!selectedTileId)return;
  const country=countryForTerritory(selectedTileId);
@@ -1240,7 +1279,8 @@ function openCountryInfo(){
  const displayOrderPct=displayWidths.order,displayNeutralPct=displayWidths.neutral,displayChaosPct=displayWidths.chaos;
  const htmlSafe=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const populationBar='<div class="country-population-bar" role="img" aria-label="Country population: Order '+countryInfoNumber(order)+' ('+orderPct.toFixed(1)+' percent), Neutral '+countryInfoNumber(neutral)+' ('+neutralPct.toFixed(1)+' percent), Chaos '+countryInfoNumber(chaos)+' ('+chaosPct.toFixed(1)+' percent). Visual minimum widths when present: Order 10 percent, Neutral 10 percent, Chaos 5 percent."><div class="country-population-segment order" style="width:'+displayOrderPct+'%" title="Order: '+countryInfoNumber(order)+' · '+orderPct.toFixed(1)+'%"><span>'+countryInfoNumber(order)+'</span></div><div class="country-population-segment neutral" style="width:'+displayNeutralPct+'%" title="Neutral: '+countryInfoNumber(neutral)+' · '+neutralPct.toFixed(1)+'%"><span>'+countryInfoNumber(neutral)+'</span></div><div class="country-population-segment chaos" style="width:'+displayChaosPct+'%" title="Chaos: '+countryInfoNumber(chaos)+' · '+chaosPct.toFixed(1)+'%"><span>'+countryInfoNumber(chaos)+'</span></div></div>';
- $('countryInfoContent').innerHTML='<h2 id="countryInfoTitle">'+htmlSafe(country.name||'Unnamed Country')+'</h2><p><b>Country origin:</b> '+htmlSafe(country.origin||'—')+' · <b>Capital:</b> X</p><h3>Total country population</h3>'+populationBar+'<p><b>Total Adventurers:</b> '+countryInfoNumber(p.adventurers??((Number(p.order)||0)+(Number(p.neutral)||0)))+'</p><h3>Settlements</h3><div class="country-structure-lines">Cities: '+countryInfoNumber(s.cities)+' · Ports: '+countryInfoNumber(s.ports)+' · Towns: '+countryInfoNumber(s.towns)+' · Villages: '+countryInfoNumber(s.villages)+'</div><h3>Fortifications</h3><div class="country-structure-lines">Castles: '+countryInfoNumber(s.castles)+' · Forts: '+countryInfoNumber(s.forts)+' · Watchtowers: '+countryInfoNumber(s.watchTowers)+'</div>';
+ const settlement=country.settlementNames||{},title=country.polityTitle||'Realm',displayName=window.GameCountryNaming.formatCountryName(country),capital=country.capitalName||'—';
+ $('countryInfoContent').innerHTML='<div class="country-info-title-row"><div class="country-info-emblem">'+countryEmblemSvg(country)+'</div><div><h2 id="countryInfoTitle">'+htmlSafe(displayName)+'</h2><div class="country-polity-label">'+htmlSafe(title)+' · '+countryInfoNumber(country.territoryIds?.length||0)+' territories</div></div></div><p><b>Origin:</b> '+htmlSafe(country.origin||'—')+' · <b>Capital:</b> '+htmlSafe(capital)+'</p><h3>Total country population</h3>'+populationBar+'<p><b>Total Adventurers:</b> '+countryInfoNumber(p.adventurers??((Number(p.order)||0)+(Number(p.neutral)||0)))+'</p><h3>Settlements</h3><div class="country-structure-lines">Cities: '+countryInfoNumber(s.cities)+' · Ports: '+countryInfoNumber(s.ports)+' · Towns: '+countryInfoNumber(s.towns)+' · Villages: '+countryInfoNumber(s.villages)+'</div>'+countryLocationMarkup('Cities',settlement.cities,htmlSafe)+countryLocationMarkup('Towns',settlement.towns,htmlSafe)+'<h3>Fortifications</h3><div class="country-structure-lines">Castles: '+countryInfoNumber(s.castles)+' · Forts: '+countryInfoNumber(s.forts)+' · Watchtowers: '+countryInfoNumber(s.watchTowers)+'</div>'+countryLocationMarkup('Castles',settlement.castles,htmlSafe);
  $('countryInfoModal').classList.remove('hidden');
  $('countryInfoClose').focus();
 }
@@ -1260,6 +1300,11 @@ function updateClaimMarker(which){
  const country=selected?countryForTerritory(selected.id):null;
  if(!selected||!country){marker.hidden=true;return}
  const view=mapViews.game,px=canvas.offsetLeft+(selected.cx*view.scale+view.ox)/MAP_W*canvas.clientWidth,py=canvas.offsetTop+(selected.cy*view.scale+view.oy)/MAP_H*canvas.clientHeight;
+ const displayName=window.GameCountryNaming.formatCountryName(country);
+ marker.innerHTML=countryEmblemSvg(country);
+ marker.title=displayName+' · Open country information';
+ marker.setAttribute('aria-label','Open country information for '+displayName);
+ marker.dataset.polityTier=String(country.polityTier??0);
  marker.style.left=px+'px';marker.style.top=py+'px';marker.hidden=false;
 }
 function changeMapZoom(which,action){const v=mapViews[which];if(action==='reset'){v.scale=1;v.ox=0;v.oy=0}else{const next=Math.max(1,Math.min(20,v.scale*(action==='in'?1.35:1/1.35))),cx=MAP_W/2,cy=MAP_H/2,wx=(cx-v.ox)/v.scale,wy=(cy-v.oy)/v.scale;v.scale=next;v.ox=cx-wx*next;v.oy=cy-wy*next}drawMap(which)}
@@ -1294,9 +1339,20 @@ function attachMapControls(){
   canvas.onpointercancel=()=>{drag=null;canvas.style.transform='';canvas.classList.remove('dragging')};
   canvas.onwheel=e=>{e.preventDefault();const which=activeMap(),rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],worldX=(cx-v.ox)/v.scale,worldY=(cy-v.oy)/v.scale,next=Math.max(1,Math.min(20,v.scale*(e.deltaY<0?1.18:.85)));v.scale=next;v.ox=cx-worldX*next;v.oy=cy-worldY*next;drawMap(which)};
 }
-function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('claimTerritoryBtn').hidden=true;drawMap(which)}else{selectedTileId=null;drawMap(which)}return}
- if(which==='setup'){pendingStart=tile;}
- else{selectedTileId=tile.id;const country=countryForTerritory(tile.id),feature=getWorldTileSet(tile),population=state?.world?.population,pop=population?.populationByTile?.[tile.id]||0,isDemonLord=population?.demonLordAssignments?.includes(tile.id);$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(feature?.name||'No Building Feature')+' · Population: '+pop.toLocaleString()+(isDemonLord?' · Demon Lord assigned':'')+' · '+tile.neighbors.length+' bordering territories'+(country?' · * '+country.name+(country.origin?' · Origin: '+country.origin:''):'')}
+function selectTileAt(x,y,which){
+ if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;
+ const tile=tileAt(x,y);
+ if(!tile){
+  if(which==='setup'){pendingStart=null;$('claimTerritoryBtn').hidden=true;drawMap(which)}
+  else{selectedTileId=null;drawMap(which)}
+  return;
+ }
+ if(which==='setup')pendingStart=tile;
+ else{
+  selectedTileId=tile.id;
+  const country=countryForTerritory(tile.id),feature=getWorldTileSet(tile),population=state?.world?.population,pop=population?.populationByTile?.[tile.id]||0,isDemonLord=population?.demonLordAssignments?.includes(tile.id),settlementName=country?.settlementNamesByTerritory?.[tile.id];
+  $('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(feature?.name||'No Building Feature')+(settlementName?' · '+settlementName:'')+' · Population: '+pop.toLocaleString()+(isDemonLord?' · Demon Lord assigned':'')+' · '+tile.neighbors.length+' bordering territories'+(country?' · * '+window.GameCountryNaming.formatCountryName(country)+(country.origin?' · Origin: '+country.origin:''):'');
+ }
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.saveFormat==='three-factions-world-state'&&s.saveFormatVersion>=2&&s.version>=7&&s.world?.mapId===MAP_ID)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return {...s,saveFormat:'three-factions-world-state',saveFormatVersion:1};const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
