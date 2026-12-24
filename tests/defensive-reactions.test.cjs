@@ -92,6 +92,48 @@ test("a guardian on another tile cannot spend stamina to protect this target", (
   assert.equal(guardian.stamina, 100);
 });
 
+test("an exhausted guardian cannot block or spend stamina for a teammate", () => {
+  const target = { id: "protected", role: "healer", position: { x: 2, y: 2 }, hp: 100, maxHp: 100, stamina: 0, maxStamina: 100 };
+  const guardian = {
+    id: "guardian", role: "tank", status: "active", position: { x: 2, y: 2 },
+    hp: 100, maxHp: 100, stamina: 5, maxStamina: 100,
+    equipment: { weapon: { weaponType: "Sword and Shield", blockValue: 100 } },
+  };
+  const result = E.resolveDefensiveReaction({ id: "attacker", damage: 10, hp: 100, maxHp: 100 }, target, {
+    incomingDamage: 40, guardians: [guardian],
+  });
+  assert.equal(result.reaction, "none");
+  assert.equal(target.stamina, 0);
+  assert.equal(guardian.stamina, 5);
+});
+
+test("the target keeps its own more favorable evade instead of using a weak guardian block", () => {
+  const target = {
+    id: "protected", className: "Rogue", role: "rogue",
+    position: { x: 2, y: 2 }, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100,
+    stats: { speed: 40, evasion: 100 },
+    playstyle: { action_preferences: { dodge: 100, block: 0, parry: 0 } },
+    equipment: { weapon: { weaponType: "Sword and Shield", blockValue: 0, parryAgility: 0 } },
+  };
+  const guardian = {
+    id: "guardian", role: "melee", defensiveRole: true, status: "active",
+    position: { x: 2, y: 2 }, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100,
+    stats: { speed: 0, evasion: 0 },
+    playstyle: { action_preferences: { block: 0 } },
+    equipment: { weapon: { weaponType: "Dagger", blockValue: 0, parryAgility: 0 } },
+  };
+  const original = Math.random;
+  Math.random = () => 0;
+  try {
+    const result = E.resolveDefensiveReaction({ id: "attacker", damage: 10, hp: 100, maxHp: 100 }, target, {
+      incomingDamage: 40, hitChance: 70, tracking: 20, projectileProfile: { speed: 20 }, guardians: [guardian],
+    });
+    assert.equal(result.reaction, "dodge");
+    assert.equal(target.stamina, 90);
+    assert.equal(guardian.stamina, 100);
+  } finally { Math.random = original; }
+});
+
 test("an assigned frontline defensive role qualifies for guardian defense", () => {
   const state = E.createInitialState({ id: "guardian-role", country: "Test", lat: 0, lng: 0 });
   const unit = { id: "frontliner", status: "active", role: "melee", formation: "frontline", behaviors: [] };
