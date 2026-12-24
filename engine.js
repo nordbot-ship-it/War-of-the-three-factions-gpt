@@ -3905,8 +3905,13 @@
         }
       }
       useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");
-      const sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
-      if(Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally)))){
+      let sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
+      const resourceNeedsRetreat=()=>Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally)));
+      if(resourceNeedsRetreat()&&ally.creatureSkillPools){
+        const emergencySkillBP=performCreatureSkill(ally,null);
+        if(emergencySkillBP>0){ally.turnBP=Math.max(0,ally.turnBP-emergencySkillBP);sr=resourceRatio(ally,"stamina");mr=resourceRatio(ally,"mana");}
+      }
+      if(resourceNeedsRetreat()){
         const safe=s.dungeon.rooms.filter(r=>r.floorId===b.floorId&&r.template==="safe_room").sort((a,z)=>distance(ally.position,a)-distance(ally.position,z))[0];
         const goal=safe||ally.guardPosition||b.playerPosition;
         const next=stepToward(ally.position,goal,ally);
