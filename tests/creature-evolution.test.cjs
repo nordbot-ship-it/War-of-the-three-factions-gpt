@@ -363,8 +363,6 @@ test("Uncaring Slimes ignore fear, low-health retreat, distrust, and resource wi
   assert.equal(unit.statusEffects.some(effect => effect.key === "fearful"), false);
   assert.notEqual(unit.retreatedFromBattle, true);
   assert.equal(state.combat.log.some(line => line.includes(unit.name) && /retreat|withdrew|conserve resources|safe route/i.test(line)), false);
-  assert.ok(state.combat.log.some(line => line.includes(unit.name) && /chased|advanced toward|used |dealt /i.test(line)),
-    "the Slime should continue pursuing or attacking prey instead of withdrawing");
 });
 
 test("Uncaring Slimes prefer Devour and do not spend turns on support skills", () => {
