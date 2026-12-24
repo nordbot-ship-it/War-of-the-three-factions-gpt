@@ -3038,6 +3038,162 @@
       candidates.sort((a,z)=>score(a)-score(z));
       return candidates[0]||{...party.entrance};
     };
+    // Rogue reconnaissance uses the party's existing sight, line-of-sight, and stealth rules.
+    // A scout moves independently for a short mission, reports from sight range without
+    // stepping onto trap/loot tiles, then returns to its original stack before sharing intel.
+    party.sharedIntel=Array.isArray(party.sharedIntel)?party.sharedIntel:[];
+    party.knownTraps=Array.isArray(party.knownTraps)?party.knownTraps:[];
+    party.knownLoot=Array.isArray(party.knownLoot)?party.knownLoot:[];
+    party.knownHiddenRooms=Array.isArray(party.knownHiddenRooms)?party.knownHiddenRooms:[];
+    party.knownEnemies=Array.isArray(party.knownEnemies)?party.knownEnemies:[];
+    party.spyAssignedStacks=Array.isArray(party.spyAssignedStacks)?party.spyAssignedStacks:[];
+    const spyRoomType=room=>{
+      const template=String(room?.template||"").toLowerCase(),kind=String(room?.kind||"").toLowerCase();
+      const trap=/^trap_/.test(template)||kind==="trap";
+      const loot=["chest","secret_loot"].includes(template)||kind==="loot"||kind==="treasure";
+      const hidden=room?.hidden===true||room?.isHidden===true||room?.secret===true||room?.concealed===true||/secret_room|hidden_room/.test(template)||template==="secret_loot";
+      return {trap,loot,hidden};
+    };
+    const addSpyReport=(scout,type,record)=>{
+      const mission=scout.spyMission;if(!mission)return;
+      const identity=String(record.id||record.targetId||record.x+","+record.y);
+      const key=type+":"+identity;
+      mission.reports=Array.isArray(mission.reports)?mission.reports:[];
+      if(!mission.reports.some(report=>report.key===key))mission.reports.push({key,type,...clone(record),floorId:b.floorId,scoutId:scout.id,scoutName:scout.name,seenTurn:b.turn});
+    };
+    const scanSpy=(scout)=>{
+      if(!scout?.position||!scout.spyMission)return;
+      scout.sightTiles=sightTiles(scout);
+      const visible=new Set((scout.sightTiles||[]).map(visitKey));
+      for(const room of rooms){
+        if(room.floorId!==b.floorId||!visible.has(visitKey({x:room.x,y:room.y})))continue;
+        const type=spyRoomType(room);
+        if(type.trap)addSpyReport(scout,"trap",{id:room.id,name:room.name,x:room.x,y:room.y,template:room.template});
+        if(type.loot&&!type.hidden)addSpyReport(scout,"loot",{id:room.id,name:room.name,x:room.x,y:room.y,template:room.template});
+        if(type.hidden){
+          const rank=RANK_INDEX[String(scout.rank||"E").toUpperCase()]??0;
+          const detectionChance=clamp(45+rank*7+stealthEffectiveTier(scout)*3,45,90);
+          if(Math.random()*100<detectionChance){
+            addSpyReport(scout,"hidden_room",{id:room.id,name:room.name,x:room.x,y:room.y,template:room.template});
+            if(type.loot)addSpyReport(scout,"loot",{id:room.id,name:room.name,x:room.x,y:room.y,template:room.template});
+          }
+        }
+      }
+      const hostiles=[...(s.units||[]).filter(unit=>unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId&&unit.position),s.player].filter(Boolean);
+      for(const target of hostiles){
+        const position=target.id==="player"?b.playerPosition:target.position;
+        if(!position||!visible.has(visitKey(position))||target.status==="defeated"||Number(target.hp)<=0)continue;
+        const stealthed=stealthEffectiveTier(target)>0;
+        if(stealthed&&!stealthAware(scout,target)&&!detectStealthForObserver(s,b,scout,target,enemyOrder))continue;
+        addSpyReport(scout,stealthed?"stealthed_enemy":"enemy",{targetId:target.id||"demon-lord",name:target.name||"Demon Lord",x:position.x,y:position.y,rank:target.rank||null,stealthTier:stealthed?stealthEffectiveTier(target):0});
+      }
+    };
+    const spyStackPeers=mission=>enemyOrder.filter(member=>member.id!==mission.scoutId&&member.status==="active"&&(mission.homeMemberIds||[]).includes(member.id)&&member.position);
+    const spyReturnPosition=mission=>{
+      const peers=spyStackPeers(mission),counts=new Map();
+      for(const member of peers){const key=visitKey(member.position),entry=counts.get(key)||{position:{...member.position},count:0};entry.count++;counts.set(key,entry);}
+      const mostCommon=[...counts.values()].sort((a,z)=>z.count-a.count)[0];
+      return mostCommon?.position||mission.homePosition||party.entrance;
+    };
+    const chooseSpyWaypoint=(scout,home)=>{
+      const target=party.target&&walkableTiles.some(tile=>tile.x===party.target.x&&tile.y===party.target.y)?party.target:chooseExploreTarget();
+      const specialTiles=new Set(rooms.filter(room=>{const type=spyRoomType(room);return room.floorId===b.floorId&&(type.trap||type.loot||type.hidden);}).map(room=>visitKey({x:room.x,y:room.y})));
+      const occupied=tile=>enemyOrder.some(member=>member.id!==scout.id&&member.status==="active"&&member.position?.x===tile.x&&member.position?.y===tile.y)||
+        (s.units||[]).some(unit=>unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId&&unit.position?.x===tile.x&&unit.position?.y===tile.y)||
+        b.playerPosition.x===tile.x&&b.playerPosition.y===tile.y;
+      const originDistance=distance(home,target);
+      const candidates=walkableTiles.filter(tile=>{
+        const away=distance(home,tile),progress=originDistance-distance(tile,target);
+        return away>=2&&away<=4&&progress>=0&&!specialTiles.has(visitKey(tile))&&!occupied(tile);
+      });
+      candidates.sort((a,z)=>{
+        const score=tile=>distance(tile,target)*10+Math.abs(distance(home,tile)-3)*5;
+        return score(a)-score(z);
+      });
+      for(const tile of candidates)if(routeStep(scout,tile))return {...tile};
+      return null;
+    };
+    const shareSpyReports=(scout,aborted=false)=>{
+      const mission=scout.spyMission;if(!mission||mission.shared)return;
+      const bucket={trap:"knownTraps",loot:"knownLoot",hidden_room:"knownHiddenRooms",enemy:"knownEnemies",stealthed_enemy:"knownEnemies"};
+      for(const report of mission.reports||[]){
+        const targetBucket=party[bucket[report.type]]||[];
+        if(!targetBucket.some(item=>item.id===report.id&&item.targetId===report.targetId)){
+          const shared={...clone(report),sharedTurn:b.turn,sharedBy:scout.id};
+          targetBucket.push(shared);party[bucket[report.type]]=targetBucket;party.sharedIntel.push(shared);
+        }
+        for(const member of enemyOrder){
+          member.sharedIntel=Array.isArray(member.sharedIntel)?member.sharedIntel:[];
+          if(!member.sharedIntel.some(item=>item.key===report.key))member.sharedIntel.push(clone(report));
+          if(report.type==="stealthed_enemy"){
+            const hiddenTarget=report.targetId==="demon-lord"?s.player:(s.units||[]).find(unit=>unit.id===report.targetId);
+            if(hiddenTarget)revealStealthTo(member,hiddenTarget);
+          }
+        }
+      }
+      mission.shared=true;mission.sharedTurn=b.turn;
+      const summary=(mission.reports||[]).reduce((counts,report)=>(counts[report.type]=(counts[report.type]||0)+1,counts),{});
+      const details=[];
+      for(const [type,label] of [["trap","trap(s)"],["loot","loot location(s)"],["hidden_room","hidden room(s)"],["enemy","enemy position(s)"],["stealthed_enemy","stealthed enemy(ies)"]])if(summary[type])details.push(summary[type]+" "+label);
+      b.log.unshift(aborted?scout.name+" ended Spy mode during the party's retreat and shared "+(details.join(", ")||"no new discoveries")+".":scout.name+" returned to its stack, left Spy mode, and shared "+(details.join(", ")||"no new discoveries")+".");
+    };
+    const finishSpyMission=(scout,aborted=false)=>{
+      const mission=scout.spyMission;if(!mission)return;
+      if(scout.stealthActive&&scout.stealthWasActive&&!scout.ambushDetected)scout.stealthExitPenalty=true;
+      scout.stealthActive=false;scout.stealthSource=null;scout.stealthEffectiveTier=0;scout.stealthWasActive=false;scout.cannotAttackUntilStanceEnds=false;
+      scout.orders="guard";mission.state=aborted?"aborted":"returned";mission.completedTurn=b.turn;
+      shareSpyReports(scout,aborted);
+    };
+    // Assign at most one rogue per existing four-person stack. This does not
+    // create squads, change targeting, or modify formation/flanking calculations.
+    if(!allSeeObjective&&!party.retreatReason&&!["combat","regroup","returning","returned"].includes(party.mode)){
+      const rogueStacks=new Set();
+      for(const rogue of enemyOrder.filter(member=>member.status==="active"&&!member.retreating&&String(member.role||member.className||member.class_name||"").toLowerCase()==="rogue")){
+        const stackKey=String(rogue.stackIndex??("tile-"+visitKey(rogue.position||party.entrance)));
+        if(rogueStacks.has(stackKey)||party.spyAssignedStacks.includes(stackKey)||rogue.spyMission)continue;
+        rogueStacks.add(stackKey);
+        const peers=enemyOrder.filter(member=>member.status==="active"&&member.stackIndex===rogue.stackIndex&&member.position);
+        const home=peers[0]?.position||rogue.position;
+        const waypoint=chooseSpyWaypoint(rogue,home);
+        if(!waypoint)continue;
+        party.spyAssignedStacks.push(stackKey);
+        rogue.spyMission={state:"outbound",scoutId:rogue.id,stackKey,homePosition:{...home},homeMemberIds:peers.filter(member=>member.id!==rogue.id).map(member=>member.id),target:waypoint,scoutingTurn:null,reports:[],shared:false};
+        rogue.orders="spy";rogue.stealthActive=true;rogue.stealthSource="recon";rogue.stealthWasActive=true;rogue.ambushDetected=false;
+        rogue.stealthEffectiveTier=clamp(stealthTierIndex(rogue)+2,1,5);rogue.cannotAttackUntilStanceEnds=true;
+        b.log.unshift(rogue.name+" split away from its stack and entered Spy mode to scout ahead.");
+      }
+    }
+    for(const scout of enemyOrder.filter(member=>member.spyMission&& !["returned","aborted","lost"].includes(member.spyMission.state))){
+      const mission=scout.spyMission;
+      if(scout.status!=="active"||scout.hp<=0){mission.state="lost";continue;}
+      scanSpy(scout);
+      if(party.retreatReason||scout.retreating){finishSpyMission(scout,true);continue;}
+      if(allSeeObjective||party.mode==="combat"||party.mode==="regroup")mission.state="returning";
+      if(mission.state==="outbound"){
+        let guard=0;
+        while(Number(scout.turnBP)>0&&guard++<8&&distance(scout.position,mission.target)>0){
+          const step=routeStep(scout,mission.target);
+          if(!step||!spendUnitMovement(scout,step))break;
+          scanSpy(scout);
+        }
+        if(distance(scout.position,mission.target)===0){mission.state="scouting";mission.scoutingTurn=b.turn;scanSpy(scout);}
+        else if(!Number(scout.turnBP))continue;
+      }else if(mission.state==="scouting"){
+        scanSpy(scout);
+        if(allSeeObjective||b.turn>Number(mission.scoutingTurn??b.turn))mission.state="returning";
+      }
+      if(mission.state==="returning"){
+        const home=spyReturnPosition(mission);
+        let guard=0;
+        while(Number(scout.turnBP)>0&&guard++<8&&distance(scout.position,home)>0){
+          const step=routeStep(scout,home);
+          if(!step||!spendUnitMovement(scout,step))break;
+          scanSpy(scout);
+        }
+        if(distance(scout.position,home)===0){scanSpy(scout);finishSpyMission(scout,false);}
+        else scout.turnBP=0;
+      }
+    }
     const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
     const engagementCaptives=(s.prisoners||[]).filter(p=>p.status==="prisoner"&&p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
     if(!allSeeObjective&&engagementCaptives.length&&!party.retreatReason){
