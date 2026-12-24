@@ -559,6 +559,13 @@ test("loyal protective allies hold together instead of bolting during a rout", (
   const party = state.combat.partyState;
   const members = state.combat.enemies.filter(member => member.status === "active");
   const loyal = members[0];
+  for (const member of members) {
+    member.disloyalty = {
+      rotten: false,
+      permanent: { betrayal: 0, abandonment: 0, deception: 0 },
+      secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0,
+    };
+  }
   loyal.personality = "loyal";
   loyal.playstyle = {
     survival: { self_preservation: 0, risk_tolerance: 100, ally_preservation: 100 },
