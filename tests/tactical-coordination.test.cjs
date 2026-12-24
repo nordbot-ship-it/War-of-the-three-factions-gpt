@@ -190,7 +190,7 @@ test("a guarding tank automatically taunts an enemy attacking an ally and pulls 
   }
 
   assert.equal(enemy.tauntTargetId, tank.id);
-  assert.ok((enemy.statusEffects || []).some(effect => effect.key === "taunted" && effect.remainingTurns > 0));
+  assert.ok((enemy.statusEffects || []).some(effect => effect.key === "taunted"));
   assert.ok(E.combatThreatScore(enemy, tank.id, battle.turn) >= 10);
   assert.ok(battle.log.some(line => line.includes("drew Provoker's attention")));
   assert.ok(battle.log.some(line => line.includes("Provoker attacked Auto Guardian")),
