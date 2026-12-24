@@ -455,7 +455,7 @@
   },
   {
     "id": "human_archon",
-    "name": "Human Archon",
+    "name": "Ancient Human Archon",
     "rank": "S",
     "role": "support",
     "race": "ancient_human",
@@ -469,7 +469,7 @@
     "icon": "✨",
     "elementalAffinity": "light",
     "attackElement": null,
-    "description": "S-rank human archon bound to the human lineage.",
+    "description": "S-rank ancient human archon bound to the Human Demon Lord lineage.",
     "baseStats": {
       "hp": 140,
       "damage": 27,
