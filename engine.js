@@ -5,13 +5,15 @@
 
   const RANKS = ["F","E","D","C","B","A","S"];
   const DEMON_LORD_BP = 8;
-  // Cumulative lifetime-XP thresholds. Tuned for a 10-year / 10,950-turn campaign:
-  // Demon Lord 10 ~= human adventurer 50; vassals progress faster; stacks slower.
+  // Cumulative lifetime-XP thresholds calibrated against catalogue kill rewards
+  // for the 6-8 month (about 550-820 turn) progression targets:
+  // Demon Lord ~10; vassals ~20-30; ordinary adventurers ~20-40;
+  // exceptional adventuring parties can reach ~50. Thresholds are cumulative.
   const XP_PROGRESSION_CURVES=Object.freeze({
-    demonLord:Object.freeze({scale:10,exponent:1.5}),
-    vassal:Object.freeze({scale:1.5,exponent:1.5}),
-    adventurer:Object.freeze({scale:1.25,exponent:1.5}),
-    alliedStack:Object.freeze({scale:4.5,exponent:1.5})
+    demonLord:Object.freeze({scale:25,exponent:1.5}),
+    vassal:Object.freeze({scale:7,exponent:1.8}),
+    adventurer:Object.freeze({scale:10,exponent:1.8}),
+    alliedStack:Object.freeze({scale:14,exponent:1.8})
   });
   function xpProgressionType(character,explicitType=""){
     if(explicitType&&XP_PROGRESSION_CURVES[explicitType])return explicitType;
@@ -285,13 +287,20 @@
   const KILL_XP_RANK_MULTIPLIER=Object.freeze({
     F:0.5,E:0.75,D:1,C:1.25,B:1.5,A:2,S:3,"S+":4,SS:5,SSR:6
   });
+  const DEMON_LORD_KILL_BASE_XP=3000;
+  function isDemonLordXPTarget(target={}) {
+    return target.isDemonLord===true||
+      String(target.race||"").toLowerCase().replace(/[ -]/g,"_")==="demon_lord"||
+      String(target.unitKey||"").toLowerCase()==="demon_lord";
+  }
   function calculateKillXP(target={}) {
     const isHumanAdventurer=target.isAdventurer===true||target.adventurer===true||
       (String(target.race||"").toLowerCase().replace(/[ _-]/g,"")==="human"&&
        /adventurer/i.test(String(target.unitKey||target.type||target.role||"")));
     const listedBaseXP=Number(target.baseXP);
-    const baseXP=isHumanAdventurer?50:
-      (target.baseXP!==undefined&&target.baseXP!==null&&target.baseXP!==""&&Number.isFinite(listedBaseXP)&&listedBaseXP>=0?listedBaseXP:10);
+    const hasListedBaseXP=target.baseXP!==undefined&&target.baseXP!==null&&target.baseXP!==""&&Number.isFinite(listedBaseXP)&&listedBaseXP>=0;
+    const baseXP=isDemonLordXPTarget(target)?DEMON_LORD_KILL_BASE_XP:
+      isHumanAdventurer?50:(hasListedBaseXP?listedBaseXP:10);
     const creatureKilledTotalXP=Math.max(0,Number(target.totalXP??target.totalXp??target.lifetimeXP??target.cumulativeXP)||0);
     const totalRank=String(target.overallRank??target.rank??"F").trim().toUpperCase();
     const rankMultiplier=KILL_XP_RANK_MULTIPLIER[totalRank]??KILL_XP_RANK_MULTIPLIER.F;
@@ -319,7 +328,7 @@
     return {xpGained:amount,totalXP:character.totalXP,level:character.level,xpNext:character.xpNext,levelsGained:levels.length,levels};
   }
   function addXP(s,amount,source="") {if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");ensureXPProgression(s.player,"demonLord");s.player.xp+=amount;s.player.totalXP+=amount;addEvent(s,"experience",`Gained ${Math.floor(amount)} XP${source?` (${source})`:""}.`);return s.player.xp;}
-  function awardCombatKillXP(s,b,target,attacker=null){if(!target||target.xpAwardedForDeath||target.status!=="defeated")return 0;const killer=attacker||[s.player,...(s.units||[]),...(b?.enemies||[])].find(unit=>unit.id===target.lastDamagedById)||null;if(!killer)return 0;const isDemonLordTarget=target.isDemonLord===true||String(target.race||"").toLowerCase().replace(/[ -]/g,"_")==="demon_lord"||String(target.unitKey||"").toLowerCase()==="demon_lord";const demonLordKillBonus=killer.id==="player"&&isDemonLordTarget?10:1,reward=calculateKillXP(target)*demonLordKillBonus;if(!(reward>0))return 0;target.xpAwardedForDeath=true;if(killer.id==="player"){addXP(s,reward,isDemonLordTarget?"personal Demon Lord kill (10x XP)":"personal kill: "+(target.name||"enemy"));return reward;}const attachedStack=killer.stackUnitId?(s.units||[]).find(unit=>unit.id===killer.stackUnitId):null,attachedVassalIds=Array.isArray(killer.vassalIds)?killer.vassalIds:Array.isArray(attachedStack?.vassalIds)?attachedStack.vassalIds:[],vassalId=killer.vassalId||killer.vassalLeaderId||attachedStack?.vassalLeaderId||(attachedVassalIds.length===1?attachedVassalIds[0]:null),vassal=vassalId?(s.vassals||[]).find(v=>v.id===vassalId):null,stackRoot=killer.stackRootId||killer.stackGroupId||killer.id,stackRecipient=(s.units||[]).find(unit=>!unit.vassal&&(unit.id===stackRoot||unit.stackRootId===stackRoot))||killer,recipient=vassal||stackRecipient;const isEnemyAdventurer=(b?.enemies||[]).some(enemy=>enemy.id===killer.id)||killer.isAdventurer===true||killer.adventurer===true||["order","neutral"].includes(String(killer.faction||"").toLowerCase());const progressionType=vassal?"vassal":(isEnemyAdventurer||String(killer.unitKey||"").toLowerCase().includes("adventurer")?"adventurer":"alliedStack");
+  function awardCombatKillXP(s,b,target,attacker=null){if(!target||target.xpAwardedForDeath||target.status!=="defeated")return 0;const killer=attacker||[s.player,...(s.units||[]),...(b?.enemies||[])].find(unit=>unit.id===target.lastDamagedById)||null;if(!killer)return 0;const isDemonLordTarget=isDemonLordXPTarget(target);const demonLordKillBonus=killer.id==="player"&&isDemonLordTarget?10:1,reward=calculateKillXP(target)*demonLordKillBonus;if(!(reward>0))return 0;target.xpAwardedForDeath=true;if(killer.id==="player"){addXP(s,reward,isDemonLordTarget?"personal Demon Lord kill (10x XP)":"personal kill: "+(target.name||"enemy"));return reward;}const attachedStack=killer.stackUnitId?(s.units||[]).find(unit=>unit.id===killer.stackUnitId):null,attachedVassalIds=Array.isArray(killer.vassalIds)?killer.vassalIds:Array.isArray(attachedStack?.vassalIds)?attachedStack.vassalIds:[],vassalId=killer.vassalId||killer.vassalLeaderId||attachedStack?.vassalLeaderId||(attachedVassalIds.length===1?attachedVassalIds[0]:null),vassal=vassalId?(s.vassals||[]).find(v=>v.id===vassalId):null,stackRoot=killer.stackRootId||killer.stackGroupId||killer.id,stackRecipient=(s.units||[]).find(unit=>!unit.vassal&&(unit.id===stackRoot||unit.stackRootId===stackRoot))||killer,recipient=vassal||stackRecipient;const isEnemyAdventurer=(b?.enemies||[]).some(enemy=>enemy.id===killer.id)||killer.isAdventurer===true||killer.adventurer===true||["order","neutral"].includes(String(killer.faction||"").toLowerCase());const progressionType=vassal?"vassal":(isEnemyAdventurer||String(killer.unitKey||"").toLowerCase().includes("adventurer")?"adventurer":"alliedStack");
     grantCharacterXP(recipient,reward,{type:progressionType,stack:!vassal});
     if(vassal){const proxy=(s.units||[]).find(unit=>unit.vassalId===vassal.id);if(proxy){proxy.xp=recipient.xp;proxy.totalXP=recipient.totalXP;proxy.xpNext=recipient.xpNext;proxy.xpProgressionType=recipient.xpProgressionType;proxy.level=recipient.level;proxy.sp=recipient.sp;proxy.statRanks=clone(recipient.statRanks);proxy.statInvestment=clone(recipient.statInvestment);proxy.statProgress=clone(recipient.statProgress);proxy.evolution=clone(recipient.evolution);}addXP(s,reward*.02,"vassal contribution: "+(vassal.name||"vassal"));}else if(!isEnemyAdventurer)addXP(s,reward*.01,"allied stack contribution: "+(killer.name||"allied stack"));addEvent(s,"experience",(recipient.name||killer.name||"Allied unit")+" gained "+Math.floor(reward)+" XP for defeating "+(target.name||"an enemy")+".");return reward;}
   function checkLevelRequirements(s) {
@@ -3488,7 +3497,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
