@@ -3704,7 +3704,37 @@
       b.log.unshift(enemy.name+" shoved past "+blocker.name+" · "+Math.round(shoveChance*100)+"% success chance · "+Math.round((2+movementCost)*100)/100+" BP.");
       return 1;
     };
-    for(const enemy of b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating)){
+    const retreaters=b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating);
+    const retreatPlan=party.retreatPlan;
+    const retreatLeader=retreaters.find(member=>member.id===retreatPlan?.leaderId&&member.status==="active")||retreaters.find(member=>member.status==="active")||null;
+    if(retreatPlan&&retreatLeader)retreatPlan.leaderId=retreatLeader.id;
+    const retreatStragglers=retreatLeader?retreaters.filter(member=>member.status==="active"&&distance(member.position,retreatLeader.position)>2):[];
+    const needsRally=retreatStragglers.length>0&&Number(retreatPlan?.rallyStalledTurns||0)<3;
+    if(needsRally){
+      let rallyProgress=false,hadMovementBP=false;
+      for(const member of retreatStragglers.sort((a,c)=>distance(c.position,retreatLeader.position)-distance(a.position,retreatLeader.position))){
+        let guard=0;if(Number(member.turnBP)>0)hadMovementBP=true;
+        while(member.turnBP>0&&guard++<Math.ceil(member.turnBPMax||movementProfile(member).bp||3)&&distance(member.position,retreatLeader.position)>0){
+          const step=routeStep(member,retreatLeader.position);
+          if(!step||!shoveAndAdvance(member,step))break;
+          rallyProgress=true;
+        }
+        member.turnBP=0;
+      }
+      for(const member of retreaters)if(!retreatStragglers.includes(member))member.turnBP=0;
+      if(retreatPlan){
+        retreatPlan.phase="rallying";retreatPlan.lastRallyTurn=b.turn;
+        if(rallyProgress)retreatPlan.rallyStalledTurns=0;
+        else if(hadMovementBP)retreatPlan.rallyStalledTurns=(Number(retreatPlan.rallyStalledTurns)||0)+1;
+      }
+      b.log.unshift("The human party is rallying separated members before continuing its retreat.");
+    }else{
+      if(retreatPlan)retreatPlan.phase="withdrawing";
+      for(const enemy of retreaters.sort((a,c)=>{
+        if(a.id===retreatPlan?.leaderId)return -1;if(c.id===retreatPlan?.leaderId)return 1;
+        if(a.id===retreatPlan?.rearGuardId)return 1;if(c.id===retreatPlan?.rearGuardId)return -1;
+        return distance(c.position,entrance)-distance(a.position,entrance);
+      })){
       
       if(hasStatus(enemy,"stunned")){enemy.turnBP=0;continue;}
       let guard=0;
@@ -3728,6 +3758,7 @@
       if(enemy.status==="active"&&enemy.position.x===entrance.x&&enemy.position.y===entrance.y){
         enemy.status="escaped";party.escapedIds.push(enemy.id);
         b.log.unshift(enemy.name+" escaped through the dungeon entrance.");
+      }
       }
     }
     if(party.retreatReason&&activeParty.every(e=>e.status==="escaped"||e.status==="defeated"||e.status==="captured")){
