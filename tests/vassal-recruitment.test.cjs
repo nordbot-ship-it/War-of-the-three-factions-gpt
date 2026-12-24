@@ -123,6 +123,6 @@ test("Dwarven completion still uses its existing ceremony flag and leaves the dr
 test("Elven AP penalty capacity restores when the bonded vassal dies",()=>{
  const state=stateFor("elf"),target=allied(state,{rank:"A"}),v=E.completeVassalRecruitment(state,target.id);
  assert.ok(state.player.apMax<100);
- v.status="dead";E.syncVassalApCapacity(state);
+ state.vassals.find(record=>record.id===v.id).status="dead";E.syncVassalApCapacity(state);
  assert.equal(state.player.apMax,100);
 });
