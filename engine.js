@@ -1827,7 +1827,7 @@
     if(race==="human")return {allowed:relationship.bond>=80,method:"human_bond",bond:relationship.bond,requiredBond:80,reason:relationship.bond>=80?"The personal bond is strong enough.":"Build the personal bond to 80 (Soul Bound) before recruitment."};
     if(race==="oni"){
       const personallyDowned=captured&&unit.demonLordDownedById==="player";
-      return {allowed:personallyDowned,method:"oni_submission",personallyDowned,requiresCapture:true,reason:!personallyDowned?"The Demon Lord must personally down this target in combat, then capture them.":"The captured target is eligible for the Submission minigame."};
+      return {allowed:personallyDowned,method:"oni_submission",personallyDowned,requiresCapture:true,reason:!personallyDowned?"The target must be personally downed by the Demon Lord in combat, then captured.":"The captured target is eligible for the Submission minigame."};
     }
     if(race==="demonic"){
       const sacrifice=highestVassalSacrificeItem(unit),requiredAp=VASSAL_SACRIFICE_AP_MIN[rank]||VASSAL_SACRIFICE_AP_MIN.F;
@@ -1964,7 +1964,6 @@
     }
     const originalRace=String(target.race||target.unitKey||"human"),name=String(target.name||originalRace),definition=UNIT_CATALOG[target.unitKey]||{};
     const isFallen=method==="fallen_angel_convert";
-    const carriedEquipment=clone(target.equipment||{});
     let sacrificedItem=null;
     if(sacrifice){
       const current=target.equipment?.[sacrifice.slot];
@@ -1998,7 +1997,11 @@
       maxHpMultiplier:method==="beast_sympathy"?Math.max(.1,Number(target.maxHpMultiplier)||1)*.85:(Number(target.maxHpMultiplier)||1),
       elementalAffinity:isFallen?"light":target.elementalAffinity
     };
-    const v=createVassal(s,character);
+    const createdVassal=createVassal(s,character);
+    // createVassal intentionally returns a defensive copy; post-creation ritual metadata
+    // must be attached to the canonical record stored in s.vassals.
+    const v=s.vassals.find(member=>member.id===createdVassal.id)||createdVassal;
+    const carriedEquipment=clone(target.equipment||{});
     v.sourceCharacterId=target.id;
     if(isFriendly&&target.unitKey){
       const count=Math.max(1,Number(target.count)||1),unitHp=Math.max(1,Number(target.unitMaxHp)||Number(target.maxHp)/count||1000000),ratio=Math.max(0,Math.min(1,(Number(target.hp)||0)/Math.max(1,Number(target.maxHp)||unitHp*count)));
@@ -3020,7 +3023,11 @@
     if(s.player.hp<=0){s.player.status="dead";b.log.unshift("The Demon Lord died from a status effect.");}
     if(s.player.downedShock){s.player.downedShockTurns=(Number(s.player.downedShockTurns)||0)+1;if(s.player.downedShockTurns>=5&&s.player.pain>=80){s.player.downedShock=false;s.player.status="active";s.player.downedShockTurns=0;b.log.unshift("The Demon Lord recovered from down shock.");}}regenerateStamina(s.player,.05);applyLowHealthStaminaPenalty(s.player,b.turn);regenerateMana(s.player,.05);s.player.currentTurn=b.turn;
     for(const enemy of b.enemies){if(["active","downed"].includes(enemy.status)){for(const message of processStatusTurn(enemy))b.log.unshift(enemy.name+": "+message);applyExtremeLightEffects(s,b,enemy);if(enemy.hp<=0){enemy.status="defeated";enemy.icon="💀";if(!enemy.xpAwardedForDeath)s.player.kills.players=(s.player.kills.players||0)+1;awardCombatKillXP(s,b,enemy);b.log.unshift(enemy.name+" died from a status effect.");continue;}if(enemy.downedShock){enemy.downedShockTurns=(Number(enemy.downedShockTurns)||0)+1;if(enemy.downedShockTurns>=5&&enemy.pain>=80){enemy.downedShock=false;enemy.status="active";enemy.downedShockTurns=0;b.log.unshift(enemy.name+" recovered from down shock.");}}const resting=enemy.resourceResting&&s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.template==="safe_room"&&r.x===enemy.position?.x&&r.y===enemy.position?.y);regenerateStamina(enemy,resting?.1:.05);applyLowHealthStaminaPenalty(enemy,b.turn);regenerateMana(enemy,resting?.1:.05);enemy.currentTurn=b.turn;if(enemy.manaDowned&&enemy.mana>=Math.ceil((enemy.baseMaxMana||maxManaFor(enemy))*.1)){enemy.manaDowned=false;enemy.status="active";enemy.hp=Math.max(1,Number(enemy.downedHp)||1);enemy.icon="👤";b.log.unshift(enemy.name+" recovered enough mana to stand back up.");}}}
-    for(const ally of s.units||[]){if(["active","downed"].includes(ally.status)){for(const message of processStatusTurn(ally))b.log.unshift(ally.name+": "+message);applyExtremeLightEffects(s,b,ally);if(ally.hp<=0){ally.status="dead";continue;}const resting=ally.resourceResting&&s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.template==="safe_room"&&r.x===ally.position?.x&&r.y===ally.position?.y);regenerateStamina(ally,resting?.1:.05);applyLowHealthStaminaPenalty(ally,b.turn);regenerateMana(ally,resting?.1:.05);ally.currentTurn=b.turn;if(ally.manaDowned&&ally.mana>=Math.ceil((ally.baseMaxMana||maxManaFor(ally))*.1)){ally.manaDowned=false;ally.status="active";ally.hp=Math.max(1,Number(ally.downedHp)||1);}}}
+    for(const ally of s.units||[]){if(["active","downed"].includes(ally.status)){for(const message of processStatusTurn(ally))b.log.unshift(ally.name+": "+message);applyExtremeLightEffects(s,b,ally);if(ally.hp<=0){ally.status="dead";continue;}const resting=ally.resourceResting&&s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.template==="safe_room"&&r.x===ally.position?.x&&r.y===ally.position?.y);regenerateStamina(ally,resting?.1:.05);applyLowHealthStaminaPenalty(ally,b.turn);regenerateMana(ally,.05);ally.currentTurn=b.turn;if(ally.manaDowned&&ally.mana>=Math.ceil((ally.baseMaxMana||maxManaFor(ally))*.1)){ally.manaDowned=false;ally.status="active";ally.hp=Math.max(1,Number(ally.downedHp)||1);}}}
+    // Covenant capacity is tied to the vassal's living status, so restore it the
+    // same turn their vassal proxy dies rather than waiting for combat to finish.
+    for(const vassal of s.vassals||[])syncVassalUnit(s,vassal);
+    syncVassalApCapacity(s);
     if(!b.active)finishCombat(s,b);
     return {turn:b.turn,bp:b.bp,active:b.active,globalTurn:s.meta.turn};
   }
