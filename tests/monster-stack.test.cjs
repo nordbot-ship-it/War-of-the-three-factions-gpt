@@ -98,6 +98,7 @@ test("new unassigned vassals spawn in the Throne Room rather than with monsters"
   const proxy = state.units.find(unit => unit.vassalId === vassal.id);
   const throne = state.dungeon.rooms.find(room => room.template === "throne_room");
   assert.deepEqual(proxy.position, { x: throne.x, y: throne.y });
+  assert.equal(proxy.battlePoints, E.battlePointsForSize(proxy.size));
   assert.equal(vassal.deployment.mode, "throne");
 });
 
