@@ -2833,7 +2833,6 @@
           const negativeKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","stunned","silenced","frozen","fracture","pain","rended","wither","hexed"];
           const dangerousNegativeKeys=["stunned","silenced","frozen","poisoned","bleeding","burning","fracture","rended","wither"];
           const statusKeys=u=>(u.statusEffects||[]).map(effect=>effect.key);
-          const skillSystem=window.GameSkillSystem,skillCatalogue=window.GameSkillCatalogue;
           const unlockedSkillIds=[...(enemy.classProgression?.unlockedSkills||[]),...(enemy.classProgression?.unlockedUltimates||[])];
           const currentRoster=skillCatalogue?.classes?.[enemy.classProgression?.currentClassId];
           const unlockedSkills=currentRoster?[...currentRoster.active,...Object.values(skillCatalogue.ultimates||{}).flat()].filter(skill=>unlockedSkillIds.includes(skill.id)):[];
@@ -2867,7 +2866,8 @@
                 const threatened=incoming>0||recent;
                 const needsHealing=healValue>0&&friend.hp<friend.maxHp*.92&&missingHp>=Math.max(5,healValue*.2);
                 const needsShield=shieldValue>0&&threatened&&(Number(friend.skillShield)||0)<Math.max(1,shieldValue*.75);
-                const cleansable=effects.includes("cleansed")&&friendStatuses.some(key=>negativeKeys.includes(key));
+                const canCleanse=(skill.statusEffects||[]).some(effect=>effect.key==="cleansed");
+                const cleansable=canCleanse&&friendStatuses.some(key=>negativeKeys.includes(key));
                 const missingBuff=effects.length>0&&effects.some(key=>!friendStatuses.includes(key));
                 if(!(needsHealing||needsShield||cleansable||missingBuff))continue;
                 const emergency=(friend.hp/Math.max(1,friend.maxHp)<=.25&&needsHealing)||(dangerousNegativeKeys.some(key=>friendStatuses.includes(key))&&cleansable);
