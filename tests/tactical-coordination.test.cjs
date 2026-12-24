@@ -117,6 +117,10 @@ test("a party recognizes a vastly overranked Demon Lord after two combat turns a
   enemy.damage = 1;
   enemy.hp = 100000;
   enemy.maxHp = 100000;
+  enemy.stamina = 1000;
+  enemy.maxStamina = 1000;
+  enemy.mana = 1000;
+  enemy.maxMana = 1000;
   enemy.position = { x: battle.playerPosition.x, y: battle.playerPosition.y - 1 };
   enemy.range = 1;
   enemy.personality = "brave";
@@ -125,6 +129,8 @@ test("a party recognizes a vastly overranked Demon Lord after two combat turns a
   battle.partyState.leaderId = enemy.id;
   battle.partyState.retreatReason = null;
   battle.partyState.recentDeaths = [];
+  battle.partyState.objective = "vengeance";
+  battle.partyState.resourceWithdrawing = false;
 
   const originalRandom = Math.random;
   try {
