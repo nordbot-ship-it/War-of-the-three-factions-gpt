@@ -1960,6 +1960,7 @@
     if(method==="elven_covenant"){
       const activePenalty=(s.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead").reduce((sum,v)=>sum+Math.max(0,Number(v.apCapacityPenalty)||0),0);
       baseAp=Math.max(1,Number(baseAp)||((Number(s.player.apMax)||100)+activePenalty));
+      s.player.baseApMax=baseAp;
     }
     const originalRace=String(target.race||target.unitKey||"human"),name=String(target.name||originalRace),definition=UNIT_CATALOG[target.unitKey]||{};
     const isFallen=method==="fallen_angel_convert";
