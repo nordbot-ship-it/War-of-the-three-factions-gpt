@@ -3640,7 +3640,6 @@
       if(["defeated","dead"].includes(enemy.status))deadIds.push(character.id);
       else {character.status=enemy.status||"active";character.lastDeployedTurn=s.meta?.turn||1;}
     }
-    if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)&&registry.adventurers?.[e.id]).map(e=>e.id));
     const deathResult=deadIds.length?recordAdventurerDeaths(s,deadIds,{dungeonId:b.partyState?.dungeonId,witnessedByPartyMembers:persistent.some(p=>!["defeated","dead"].includes(p.enemy.status))}):{deaths:0,replacements:0,wipedParties:[]};
     for(const [partyId,participantIds] of participants){
       const party=registry.parties[partyId];if(!party)continue;
