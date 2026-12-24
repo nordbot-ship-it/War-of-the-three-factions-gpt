@@ -3085,7 +3085,7 @@
     const groups=new Map();
     for(const member of roster||[]){
       const rank=normalizedAdventurerRank(member?.overallRank||member?.rank||"F");
-      if(ORDER_RANK_SCORE[rank]===undefined)continue;
+      if(ORDER_RANK_SCORE[rank]===undefined||["government","captured","dead","defeated","downed","retired","missing"].includes(String(member.status||"active"))||member.availableForAdventure===false)continue;
       const key=member.partyId||"legacy-snipe-roster";
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(member);
@@ -3109,7 +3109,7 @@
     const rank=String(dungeonRank||"E").toUpperCase();
     if(!["F","E","D","C","B","A","S"].includes(rank))throw new Error("Invalid ORDER dungeon rank.");
     const threshold=ORDER_RAID_QUOTA[rank];
-    const eligible=(availableAdventurers||[]).filter(u=>u&&u.status!=="government"&&u.availableForAdventure!==false&&["F","E","D","C","B","A","S","S+","SS","SSR"].includes(String(u.overallRank||u.rank||"F").toUpperCase()));
+    const eligible=(availableAdventurers||[]).filter(u=>u&&!["government","captured","dead","defeated","downed","retired","missing"].includes(String(u.status||"active"))&&u.availableForAdventure!==false&&["F","E","D","C","B","A","S","S+","SS","SSR"].includes(String(u.overallRank||u.rank||"F").toUpperCase()));
     const normalizedRank=u=>normalizedAdventurerRank(u?.overallRank||u?.rank||"F");
     const groups=new Map();
     for(const member of eligible){const key=member.partyId||"unassigned";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(member);}
@@ -3129,7 +3129,7 @@
     const preferred=target+(Number(threat)>=80?1:0),groups=new Map();
     for(const member of available||[]){
       const memberRank=normalizedAdventurerRank(member?.overallRank||member?.rank||"F");
-      if(!member||ORDER_RANK_SCORE[memberRank]===undefined||member.status==="government"||member.availableForAdventure===false)continue;
+      if(!member||ORDER_RANK_SCORE[memberRank]===undefined||["government","captured","dead","defeated","downed","retired","missing"].includes(String(member.status||"active"))||member.availableForAdventure===false)continue;
       const key=member.partyId||"legacy-deployment";
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(member);
@@ -3762,7 +3762,7 @@
       }
       ensureMorality(character);
       if(["defeated","dead"].includes(enemy.status))deadIds.push(character.id);
-      else {character.status=enemy.status||"active";character.lastDeployedTurn=s.meta?.turn||1;}
+      else {character.status=enemy.status==="escaped"?"active":(enemy.status||"active");character.lastDeployedTurn=s.meta?.turn||1;}
     }
     const deathResult=deadIds.length?recordAdventurerDeaths(s,deadIds,{dungeonId:b.partyState?.dungeonId,witnessedByPartyMembers:persistent.some(p=>!["defeated","dead"].includes(p.enemy.status))}):{deaths:0,replacements:0,wipedParties:[]};
     if(b.defeat&&adventurerRankIndex(b.partyState?.dungeonRank||"F")>=6){
