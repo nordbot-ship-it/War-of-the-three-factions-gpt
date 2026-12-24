@@ -609,13 +609,29 @@
   function stealthRankIndex(target){const effective=stealthEffectiveTier(target);if(effective<=0)return 0;if(effective===5&&stealthTierIndex(target)===5)return Math.max(RANK_INDEX.A,RANK_INDEX[String(target?.rank??target?.overallRank??"A").toUpperCase()]??RANK_INDEX.A);const tier=STEALTH_TIERS[effective];return RANK_INDEX[STEALTH_DETECTION_RANK[tier]]??RANK_INDEX.D;}
   function stealthEffectiveTier(unit){const base=stealthTierIndex(unit);if(!unit?.stealthActive)return 0;const bonus=unit.stealthSource==="recon"||unit.orders==="recon"||unit.orders==="spy"?2:unit.stealthSource==="ambush"||unit.orders==="ambush"?1:0;return clamp(base+bonus,0,5);}
   function stealthAware(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");return Array.isArray(observer.stealthAwareIds)&&observer.stealthAwareIds.includes(id);}
-  function revealStealthTo(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");observer.stealthAwareIds=Array.isArray(observer.stealthAwareIds)?observer.stealthAwareIds:[];if(!observer.stealthAwareIds.includes(id))observer.stealthAwareIds.push(id);return true;}function revealStealthAttack(s,b,attacker,target){revealStealthTo(target,attacker);const observers=[s.player,...(s.units||[]),...(b.enemies||[])].filter(v=>v&&v.id!==attacker.id&&v.id!==target.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,b,observer.position,attacker.position,3))stealthShareAwareness(observer,attacker,observers);}
+  function revealStealthTo(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");observer.stealthAwareIds=Array.isArray(observer.stealthAwareIds)?observer.stealthAwareIds:[];if(!observer.stealthAwareIds.includes(id))observer.stealthAwareIds.push(id);return true;}function announceCombatStealth(s,b,attacker,target=null){
+    if(!s||!b||!attacker?.id)return 0;
+    const tier=stealthEffectiveTier(attacker);if(tier<=0)return 0;
+    const attackerIsInvader=(b.enemies||[]).some(unit=>unit.id===attacker.id);
+    const observers=(attackerIsInvader?[s.player,...(s.units||[])]:[...(b.enemies||[])]).filter(unit=>unit&&unit.id!==attacker.id&&unit.status!=="dead"&&unit.status!=="defeated");
+    const attackerPosition=attacker===s.player?b.playerPosition:attacker.position;
+    const amount=combatActionThreat("stealth",tier,0);let revealed=0;
+    if(target?.id)revealStealthTo(target,attacker);
+    for(const observer of observers){
+      const observerPosition=observer===s.player?b.playerPosition:observer.position;
+      const inSight=observer.id===target?.id||(observerPosition&&attackerPosition&&stealthLineOfSight(s,b,observerPosition,attackerPosition,3));
+      if(!inSight)continue;
+      stealthShareAwareness(observer,attacker,observers);
+      recordCombatThreat(observer,attacker,amount,"stealth_reveal",Number(b.turn)||1);revealed++;
+    }
+    return revealed;
+  }function revealStealthAttack(s,b,attacker,target){return announceCombatStealth(s,b,attacker,target);}
   function stealthTargetHidden(observer,target){return stealthEffectiveTier(target)>0&&!stealthAware(observer,target);}
   function stealthCanDetect(observer,target){if(stealthEffectiveTier(target)<=0)return true;const overallRank=RANK_INDEX[String(observer?.rank??observer?.overallRank??"F").toUpperCase()]??0;if(overallRank<RANK_INDEX.D)return false;const required=stealthRankIndex(target),manaRank=Math.max(RANK_INDEX[combatStatRank(observer,"mana")]??0,RANK_INDEX[combatStatRank(observer,"magic")]??0),bodyRank=RANK_INDEX[combatStatRank(observer,"body")]??0;return Math.max(manaRank,bodyRank)>=required;}
   function stealthLineOfSight(s,b,from,to,maxRange=5){if(!from||!to)return false;const dx=to.x-from.x,dy=to.y-from.y,dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist>Math.min(maxRange,visibilityRangeAt(s,from,b.floorId)))return false;const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===b.floorId);for(let i=1;i<dist;i++){const x=Math.round(from.x+dx*i/dist),y=Math.round(from.y+dy*i/dist);if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))return false;}return true;}
   function stealthDetectionChance(s,position){const level=lightLevelAt(s,position);return level<=2?1:level>=5?10:5;}
   function stealthShareAwareness(observer,target,observers){revealStealthTo(observer,target);const role=String(observer.role||"").toLowerCase(),behaviors=observer.behaviors||[];if(["mage","healer","support","buffer","debuffer","control"].includes(role)||behaviors.some(v=>["healer","buffer","debuffer","control","detection","scout"].includes(v))){for(const ally of observers||[])if(ally.id!==observer.id)revealStealthTo(ally,target);}}
-  function detectStealthForObserver(s,b,observer,target,observers=[]){if(stealthEffectiveTier(target)<=0||stealthAware(observer,target)||!stealthCanDetect(observer,target))return false;if(!stealthLineOfSight(s,b,observer.position,target.position,5))return false;if(observer.stealthDetectionTurn!==b.turn){observer.stealthDetectionTurn=b.turn;observer.stealthDetectionRolls={};}observer.stealthDetectionRolls=observer.stealthDetectionRolls||{};const rollKey=String(target.id||"demon-lord");if(observer.stealthDetectionRolls[rollKey])return false;observer.stealthDetectionRolls[rollKey]=true;const chance=stealthDetectionChance(s,target.position),count=Math.max(1,Number(observer.count)||1),combined=100*(1-Math.pow(1-chance/100,count));if(Math.random()*100>=combined)return false;stealthShareAwareness(observer,target,observers);if(target.stealthSource==="ambush"||target.orders==="ambush"){target.orders="wait";target.stealthSource=null;target.stealthActive=stealthTierIndex(target)>0;target.ambushDetected=true;}b.log?.unshift(observer.name+" detected "+(target.name||"a hidden enemy")+".");return true;}
+  function detectStealthForObserver(s,b,observer,target,observers=[]){if(stealthEffectiveTier(target)<=0||stealthAware(observer,target)||!stealthCanDetect(observer,target))return false;if(!stealthLineOfSight(s,b,observer.position,target.position,5))return false;if(observer.stealthDetectionTurn!==b.turn){observer.stealthDetectionTurn=b.turn;observer.stealthDetectionRolls={};}observer.stealthDetectionRolls=observer.stealthDetectionRolls||{};const rollKey=String(target.id||"demon-lord");if(observer.stealthDetectionRolls[rollKey])return false;observer.stealthDetectionRolls[rollKey]=true;const chance=stealthDetectionChance(s,target.position),count=Math.max(1,Number(observer.count)||1),combined=100*(1-Math.pow(1-chance/100,count));if(Math.random()*100>=combined)return false;stealthShareAwareness(observer,target,observers);const revealThreat=combatActionThreat("stealth",stealthEffectiveTier(target),0);for(const known of [observer,...(observers||[]).filter(member=>stealthAware(member,target))])recordCombatThreat(known,target,revealThreat,"stealth_detected",Number(b.turn)||1);if(target.stealthSource==="ambush"||target.orders==="ambush"){target.orders="wait";target.stealthSource=null;target.stealthActive=stealthTierIndex(target)>0;target.ambushDetected=true;}b.log?.unshift(observer.name+" detected "+(target.name||"a hidden enemy")+".");return true;}
   function setUnitOrder(s,id,order){
     const normalized=order,allowed=["wait","guard","chase","ambush","recon","spy"];
     if(!allowed.includes(normalized))throw new Error("Invalid unit order.");
@@ -674,6 +690,7 @@
     if(key<0)throw new Error("Choose a valid stealth tier.");
     const unitRank=RANK_INDEX[String(unit.rank??unit.overallRank??"F").toUpperCase()]??0;if(key>0&&unitRank<RANK_INDEX.D)throw new Error("Stealth skills and spells require D rank or higher.");if(key===5&&unitRank<RANK_INDEX.A)throw new Error("Invisible requires A rank or higher.");
     if(key===0){
+      if(unit.stealthActive)announceCombatStealth(s,b,unit,null);
       if(unit.stealthActive&&!unit.ambushDetected){unit.stealthExitPenalty=true;if(unitId==="demon-lord")b.bp=Math.floor((b.bp||0)/2);}
       unit.stealthActive=false;unit.stealthSource=null;unit.stealthEffectiveTier=0;unit.cannotAttackUntilStanceEnds=false;unit.stealthWasActive=false;return clone(unit);
     }
@@ -1260,6 +1277,122 @@
     actor.combatThreatByTarget[id]={value:next,lastTurn:Number(turn)||1,source:String(source||"action")};
     return next;
   }
+  const COMBAT_THREAT_ACTION_PROFILE=Object.freeze({
+    damage:{weight:1,flat:0,duration:0},
+    healing:{weight:.55,flat:8,duration:0},
+    buff:{weight:.4,flat:12,duration:5},
+    shield:{weight:.4,flat:8,duration:2},
+    control:{weight:.3,flat:24,duration:12},
+    debuff:{weight:.35,flat:16,duration:8},
+    stealth:{weight:0,flat:58,duration:0},
+    taunt:{weight:0,flat:36,duration:18}
+  });
+  function combatActionThreat(source,magnitude=0,duration=0){
+    const key=String(source||"action").toLowerCase(),profile=COMBAT_THREAT_ACTION_PROFILE[key]||COMBAT_THREAT_ACTION_PROFILE.damage;
+    const value=Math.max(0,Number(magnitude)||0),rounds=Math.max(0,Number(duration)||0);
+    return Math.max(0,Math.round((profile.flat+value*profile.weight+rounds*profile.duration)*100)/100);
+  }
+  function combatUnitRankIndex(unit){
+    const rank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
+    return RANK_INDEX[rank]??({"S+":6,SS:7,SSS:8}[rank]??RANK_INDEX.E);
+  }
+  function combatUnitLevel(unit){
+    return Math.max(1,Math.floor(Number(unit?.level??unit?.characterLevel??unit?.classProgression?.currentClassLevel??unit?.currentClassLevel)||1));
+  }
+  function combatInitialThreat(target){
+    if(!target)return 0;
+    const size=Math.max(.1,Number(target.totalSize)||0,Number(target.size)||0,Number(target.count)||0);
+    const rankMultiplier=1+combatUnitRankIndex(target)*.28;
+    return Math.max(1,Math.round((8+18*Math.sqrt(size))*rankMultiplier));
+  }
+  function seedCombatThreatLedgers(b,player,allies=[]){
+    if(!b)return 0;
+    const defenders=[player,...(allies||[])].filter(unit=>unit&&unit.id&&unit.status!=="dead"&&unit.status!=="defeated");
+    const invaders=(b.enemies||[]).filter(unit=>unit&&unit.id&&unit.status==="active"&&Number(unit.hp)>0);
+    let seeded=0;
+    for(const observer of [...defenders,...invaders]){
+      const opponents=invaders.includes(observer)?defenders:invaders;
+      for(const target of opponents){
+        if(!target||target.id===observer.id||stealthEffectiveTier(target)>0)continue;
+        recordCombatThreat(observer,target,combatInitialThreat(target),"opening_presence",Number(b.turn)||1);
+        seeded++;
+      }
+    }
+    return seeded;
+  }
+  function combatDangerAssessment(observer,target){
+    if(!observer||!target)return {overmatched:false,rankGap:0,levelGap:0,levelRatio:1,severe:false,recognitionDelay:3};
+    const rankGap=combatUnitRankIndex(target)-combatUnitRankIndex(observer);
+    const observerLevel=combatUnitLevel(observer),targetLevel=combatUnitLevel(target);
+    const levelGap=targetLevel-observerLevel,levelRatio=targetLevel/Math.max(1,observerLevel);
+    const overranked=rankGap>=2;
+    const overlevelled=levelGap>=10&&levelRatio>=2;
+    const overmatched=overranked||overlevelled;
+    const severe=rankGap>=3||(levelGap>=12&&levelRatio>=3);
+    return {overmatched,overranked,overlevelled,rankGap,levelGap,levelRatio,severe,recognitionDelay:severe?2:3};
+  }
+  function recordCombatDangerObservation(observer,target,turn=1){
+    const assessment=combatDangerAssessment(observer,target);
+    if(!assessment.overmatched||!observer?.id||!target?.id)return {...assessment,recognized:false,newlyRecognized:false,observedTurns:0};
+    observer.combatDangerIntel=observer.combatDangerIntel&&typeof observer.combatDangerIntel==="object"?observer.combatDangerIntel:{};
+    const key=String(target.id),entry=observer.combatDangerIntel[key]||(observer.combatDangerIntel[key]={
+      firstSeenTurn:Number(turn)||1,lastObservedTurn:null,observedTurns:0,recognitionDelay:assessment.recognitionDelay,recognized:false
+    });
+    entry.recognitionDelay=Math.max(2,Math.min(3,Number(entry.recognitionDelay)||assessment.recognitionDelay));
+    if(Number(entry.lastObservedTurn)!==Number(turn)){
+      entry.observedTurns=(Number(entry.observedTurns)||0)+1;
+      entry.lastObservedTurn=Number(turn)||1;
+    }
+    let newlyRecognized=false;
+    if(!entry.recognized&&entry.observedTurns>=entry.recognitionDelay){
+      entry.recognized=true;entry.recognizedTurn=Number(turn)||1;newlyRecognized=true;
+      const bonus=500+Math.max(0,assessment.rankGap)*180+Math.max(0,assessment.levelRatio-1)*180;
+      recordCombatThreat(observer,target,bonus,"overmatched_danger",turn);
+    }
+    return {...assessment,recognized:!!entry.recognized,newlyRecognized,observedTurns:entry.observedTurns,recognitionDelay:entry.recognitionDelay};
+  }
+  function applyCombatTaunt(target,taunter,duration=1,turn=1){
+    if(!target||!taunter?.id)return null;
+    const rounds=Math.max(1,Math.floor(Number(duration)||1));
+    const taunterId=taunter.id==="player"||taunter.isDemonLord===true?"demon-lord":String(taunter.id);
+    applyStatusEffect(target,"taunted",{duration:rounds,source:taunterId,turn});
+    target.tauntTargetId=taunterId;target.tauntExpiresTurn=(Number(turn)||1)+rounds-1;
+    recordCombatThreat(target,taunter,combatActionThreat("taunt",0,rounds),"taunt",turn);
+    return {targetId:target.id,taunterId,duration:rounds,expiresTurn:target.tauntExpiresTurn};
+  }
+  function combatTauntTargetId(unit,turn=1){
+    if(!unit||!hasStatus(unit,"taunted"))return null;
+    const id=unit.tauntTargetId||statusEffect(unit,"taunted")?.source||null;
+    if(!id)return null;
+    if(Number.isFinite(Number(unit.tauntExpiresTurn))&&Number(turn)>Number(unit.tauntExpiresTurn)){
+      removeStatusEffect(unit,"taunted");unit.tauntTargetId=null;unit.tauntExpiresTurn=null;
+      return null;
+    }
+    return String(id);
+  }
+  function recordCombatActionWitnessThreat(s,b,actor,affected,source,magnitude=0,duration=0,options={}){
+    if(!s||!b||!actor?.id)return 0;
+    const actorIsInvader=(b.enemies||[]).some(unit=>unit.id===actor.id);
+    const observers=actorIsInvader?[s.player,...(s.units||[])]:[...(b.enemies||[])];
+    const actorPosition=actor===s.player?b.playerPosition:actor.position;
+    const affectedPosition=affected===s.player?b.playerPosition:affected?.position;
+    const fullValue=combatActionThreat(source,magnitude,duration);
+    if(fullValue<=0)return 0;
+    let recorded=0;
+    for(const observer of observers){
+      if(!observer?.id||observer.id===actor.id||observer.status==="dead"||observer.status==="defeated"||Number(observer.hp)===0)continue;
+      const isAffected=!!affected&&observer.id===affected.id;
+      if(isAffected&&options.excludeAffected)continue;
+      const observerPosition=observer===s.player?b.playerPosition:observer.position;
+      const distanceToActor=observerPosition&&actorPosition?Math.max(Math.abs(observerPosition.x-actorPosition.x),Math.abs(observerPosition.y-actorPosition.y)):Infinity;
+      const distanceToAffected=observerPosition&&affectedPosition?Math.max(Math.abs(observerPosition.x-affectedPosition.x),Math.abs(observerPosition.y-affectedPosition.y)):Infinity;
+      if(!isAffected&&Math.min(distanceToActor,distanceToAffected)>4)continue;
+      const scale=isAffected?1:Math.max(0,Number(options.witnessScale??.6));
+      if(scale<=0)continue;
+      recordCombatThreat(observer,actor,fullValue*scale,source,Number(b.turn)||1);recorded++;
+    }
+    return recorded;
+  }
   function combatHealerPriorityScore(member,incomingThreat=0,turn=1){
     if(!member||member.status!=="active"||Number(member.hp)<=0)return -Infinity;
     const maxHp=Math.max(1,Number(member.maxHp)||1),hp=Math.max(0,Number(member.hp)||0),missing=maxHp-hp,ratio=hp/maxHp;
@@ -1618,7 +1751,7 @@
       }
     }
     const actualHpLoss=Math.max(0,hpBeforeDamage-(Number(target.hp)||0));
-    if(actualHpLoss>0&&attacker?.id)recordCombatThreat(target,attacker,actualHpLoss*(isDedicatedGuardian(attacker)?1.45:1),"damage",Number(b.turn)||1);
+    if(actualHpLoss>0&&attacker?.id){recordCombatThreat(target,attacker,actualHpLoss*(isDedicatedGuardian(attacker)?1.45:1),"damage",Number(b.turn)||1);if(gameState?.combat)recordCombatActionWitnessThreat(gameState,b,attacker,target,"damage",actualHpLoss*.55,0,{excludeAffected:true});}
     return target.status;
   }
 
@@ -2345,7 +2478,7 @@
         playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
-    s.player.position={...s.combat.playerPosition};for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
+    s.player.position={...s.combat.playerPosition};seedCombatThreatLedgers(s.combat,s.player,s.units.filter(u=>u.status==="active"&&u.floorId===f.id));for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
     addEvent(s,"combat",`Dungeon defense started on ${f.name}. Twelve human intruders entered the dungeon.`);
     return clone(s.combat);
   }
@@ -2617,7 +2750,8 @@
     }else if(type==="enemy_taunt"){
       const provokeTarget=String(args.provokeTargetId||"demon-lord");
       if(provokeTarget!=="demon-lord"&&!(s.units||[]).some(u=>u.id===provokeTarget&&u.status==="active"))throw new Error("The taunt target must be the Demon Lord or a living allied unit.");
-      for(const u of targets){applyStatusEffect(u,"taunted",{duration:3,source:"demon_lord_dialogue",turn:b.turn});u.tauntTargetId=provokeTarget;}
+      const taunter=provokeTarget==="demon-lord"?s.player:(s.units||[]).find(unit=>unit.id===provokeTarget&&unit.status==="active");
+      for(const u of targets)applyCombatTaunt(u,taunter,3,b.turn);
       log("The Demon Lord taunted "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="enemy_surrender"){
       for(const u of targets){
@@ -2669,8 +2803,9 @@
     const ally=s.units.find(u=>u.id===allyId&&u.status==="active");if(!ally)throw new Error("Choose a living allied stack.");
     const distance=Math.abs((ally.position?.x??b.playerPosition.x)-b.playerPosition.x)+Math.abs((ally.position?.y??b.playerPosition.y)-b.playerPosition.y);
     if(distance>2)throw new Error("Support and healing can only reach allies up to two tiles away.");
-    normalizeUnitStack(ally);b.bp-=1;const restored=Math.max(1,Math.floor(ally.maxHp*.2));ally.hp=Math.min(ally.maxHp,ally.hp+restored);normalizeUnitStack(ally);
-    b.log.unshift(`Support restored ${restored} HP to ${ally.name}.`);return {restored,ally:clone(ally)};
+    normalizeUnitStack(ally);b.bp-=1;const restored=Math.max(1,Math.floor(ally.maxHp*.2)),before=Number(ally.hp)||0;ally.hp=Math.min(ally.maxHp,ally.hp+restored);const actualRestored=ally.hp-before;normalizeUnitStack(ally);
+    if(actualRestored>0)recordCombatActionWitnessThreat(s,b,s.player,ally,"healing",actualRestored);
+    b.log.unshift(`Support restored ${actualRestored} HP to ${ally.name}.`);return {restored:actualRestored,ally:clone(ally)};
   }
   function combatSummon(s,key,count=1,position=null) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
@@ -2935,11 +3070,9 @@
           !stealthTargetHidden(ally,enemy)&&livingAllies().some(member=>member.id!==ally.id&&member.lastDamagedById===enemy.id&&b.turn-Number(member.lastDamagedTurn||0)<=1));
         tauntTargets.sort((a,c)=>livingAllies().reduce((sum,member)=>sum+combatThreatScore(member,a.id,b.turn),0)-livingAllies().reduce((sum,member)=>sum+combatThreatScore(member,c.id,b.turn),0));
         const tauntTarget=tauntTargets[0];
-        if(tauntTarget&&!(hasStatus(tauntTarget,"taunted")&&tauntTarget.tauntTargetId===ally.id)){
+        if(tauntTarget&&combatTauntTargetId(tauntTarget,b.turn)!==ally.id){
           ally.turnBP--;ally.lastAutoTauntTurn=b.turn;
-          applyStatusEffect(tauntTarget,"taunted",{duration:2,source:ally.id,turn:b.turn});
-          tauntTarget.tauntTargetId=ally.id;
-          recordCombatThreat(tauntTarget,ally,12,"guardian_taunt",b.turn);
+          applyCombatTaunt(tauntTarget,ally,2,b.turn);
           b.log.unshift(ally.name+" drew "+tauntTarget.name+"'s attention away from the threatened party member.");
         }
       }
