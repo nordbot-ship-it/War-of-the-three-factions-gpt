@@ -153,7 +153,7 @@
     leech:{name:"Leech",description:"Restores mana based on damage dealt."}
   });
   function statusEffectTier(key,value){const def=STATUS_EFFECT_CATALOG[key];if(!def||def.kind!=="scaling")return null;const tiers=def.thresholds||STATUS_SCALING_TIERS.map(t=>({min:t.min,max:t.max}));for(let i=0;i<tiers.length;i++)if(value>=tiers[i].min&&value<=tiers[i].max)return def.tiers[i];return null;}
-  function applyStatusEffect(unit,key,options={}){const def=STATUS_EFFECT_CATALOG[key];if(!def)throw new Error("Unknown status effect: "+key);unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const amount=clamp(Number(options.amount??options.value??(def.kind==="scaling"?1:0))||0,0,100),duration=Math.max(0,Math.floor(Number(options.duration)||0)),existing=unit.statusEffects.find(x=>x.key===key);if(def.kind==="scaling"){if(existing)existing.amount=clamp((Number(existing.amount)||0)+amount,0,100);else unit.statusEffects.push({id:uid("status"),key,amount,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});}else if(existing){existing.remainingTurns=duration||existing.remainingTurns||0;existing.source=options.source||existing.source||null;existing.stacks=Math.max(1,Number(existing.stacks)||1);}else unit.statusEffects.push({id:uid("status"),key,remainingTurns:duration,stage:0,turns:0,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});const applied=unit.statusEffects.find(x=>x.key===key);if(key==="stunned"&&unit.id==="player")unit.ap=0;if(key==="rallied"){unit.retreating=false;unit.stamina=Math.min(effectiveMaxStamina(unit),(Number(unit.stamina)||0)+Math.ceil(effectiveMaxStamina(unit)*.2));unit.mana=Math.min(effectiveMaxMana(unit),(Number(unit.mana)||0)+Math.ceil(effectiveMaxMana(unit)*.2));}if(key==="cleansed"){unit.statusEffects=unit.statusEffects.filter(x=>!["bleeding","poisoned","burning","fracture","disoriented","suppressed","weakened","crippled","mana_sickness","cursed","magic_fatigue","hexed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended"].includes(x.key));unit.statusEffects.push({id:uid("status"),key:"cleansed",remainingTurns:1,turns:0});}return applied;}
+  function applyStatusEffect(unit,key,options={}){const def=STATUS_EFFECT_CATALOG[key];if(!def)throw new Error("Unknown status effect: "+key);if(key==="fearful"&&unit?.personality==="uncaring")return {id:null,key,remainingTurns:0,ignored:true};unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const amount=clamp(Number(options.amount??options.value??(def.kind==="scaling"?1:0))||0,0,100),duration=Math.max(0,Math.floor(Number(options.duration)||0)),existing=unit.statusEffects.find(x=>x.key===key);if(def.kind==="scaling"){if(existing)existing.amount=clamp((Number(existing.amount)||0)+amount,0,100);else unit.statusEffects.push({id:uid("status"),key,amount,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});}else if(existing){existing.remainingTurns=duration||existing.remainingTurns||0;existing.source=options.source||existing.source||null;existing.stacks=Math.max(1,Number(existing.stacks)||1);}else unit.statusEffects.push({id:uid("status"),key,remainingTurns:duration,stage:0,turns:0,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});const applied=unit.statusEffects.find(x=>x.key===key);if(key==="stunned"&&unit.id==="player")unit.ap=0;if(key==="rallied"){unit.retreating=false;unit.stamina=Math.min(effectiveMaxStamina(unit),(Number(unit.stamina)||0)+Math.ceil(effectiveMaxStamina(unit)*.2));unit.mana=Math.min(effectiveMaxMana(unit),(Number(unit.mana)||0)+Math.ceil(effectiveMaxMana(unit)*.2));}if(key==="cleansed"){unit.statusEffects=unit.statusEffects.filter(x=>!["bleeding","poisoned","burning","fracture","disoriented","suppressed","weakened","crippled","mana_sickness","cursed","magic_fatigue","hexed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended"].includes(x.key));unit.statusEffects.push({id:uid("status"),key:"cleansed",remainingTurns:1,turns:0});}return applied;}
   function removeStatusEffect(unit,key){unit.statusEffects=(unit.statusEffects||[]).filter(x=>x.key!==key);return unit.statusEffects.length;}
   function tickStatusEffects(unit){unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const expired=[];for(const effect of unit.statusEffects){if(Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0){effect.remainingTurns--;if(effect.remainingTurns<=0)expired.push(effect.key);}effect.turns=(Number(effect.turns)||0)+1;}unit.statusEffects=unit.statusEffects.filter(x=>!expired.includes(x.key));return expired;}
   function statusEffect(unit,key){return (unit?.statusEffects||[]).find(effect=>effect.key===key)||null;}
@@ -1428,7 +1428,7 @@
   function removeCandle(s,id){const i=(s.dungeon.lights||[]).findIndex(v=>v.id===id);if(i<0)throw new Error("Light source not found.");const [light]=s.dungeon.lights.splice(i,1);addEvent(s,"dungeon","Candle removed from ("+(light.x+1)+", "+(light.y+1)+").");return clone(light);}
   function applyExtremeLightEffects(s,b,unit){
     if(!unit?.position)return null;const level=lightLevelAt(s,unit.position,b.floorId);unit.currentLightLevel=level;
-    if(level===0){const effect=statusEffect(unit,"fearful");if(effect)effect.amount=Math.max(Number(effect.amount)||0,25);else applyStatusEffect(unit,"fearful",{amount:25,source:"pitch darkness"});return "fearful";}
+    if(level===0){if(unit.personality==="uncaring"){removeStatusEffect(unit,"fearful");return null;}const effect=statusEffect(unit,"fearful");if(effect)effect.amount=Math.max(Number(effect.amount)||0,25);else applyStatusEffect(unit,"fearful",{amount:25,source:"pitch darkness"});return "fearful";}
     if(level===7){applyStatusEffect(unit,"stunned",{duration:2,source:"blinding light"});return "stunned";}
     return null;
   }
@@ -3511,11 +3511,13 @@
       for(const u of targets){u.retreating=true;u.holdFire=true;}
       log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to retreat toward the throne room.");
     }else if(type==="enemy_flee"){
-      for(const u of targets)u.retreating=true;
-      log("The Demon Lord's words caused "+targets.map(u=>u.name).join(", ")+" to begin fleeing.");
+      const affected=targets.filter(u=>u.personality!=="uncaring");
+      for(const u of affected)u.retreating=true;
+      log(affected.length?"The Demon Lord's words caused "+affected.map(u=>u.name).join(", ")+" to begin fleeing.":"The words failed to frighten the uncaring creature.");
     }else if(type==="enemy_fear"){
-      for(const u of targets){applyStatusEffect(u,"fearful",{duration:3,source:"demon_lord_dialogue",turn:b.turn});u.retreating=true;recordCombatActionWitnessThreat(s,b,s.player,u,"control",80,3);}
-      log("The Demon Lord inspired fear in "+targets.map(u=>u.name).join(", ")+".");
+      const affected=targets.filter(u=>u.personality!=="uncaring");
+      for(const u of affected){applyStatusEffect(u,"fearful",{duration:3,source:"demon_lord_dialogue",turn:b.turn});u.retreating=true;recordCombatActionWitnessThreat(s,b,s.player,u,"control",80,3);}
+      log(affected.length?"The Demon Lord inspired fear in "+affected.map(u=>u.name).join(", ")+".":"The uncaring creature felt no fear.");
     }else if(type==="enemy_taunt"){
       const provokeTarget=String(args.provokeTargetId||"demon-lord");
       if(provokeTarget!=="demon-lord"&&!(s.units||[]).some(u=>u.id===provokeTarget&&u.status==="active"))throw new Error("The taunt target must be the Demon Lord or a living allied unit.");
@@ -3648,7 +3650,7 @@
     const livingAllies=()=>s.units.filter(u=>u.status==="active"&&u.count>0&&u.hp>0&&u.floorId===b.floorId);
     const livingEnemies=()=>b.enemies.filter(e=>e.status==="active"&&e.hp>0);
     const disloyaltyAction=(actor,party,side)=>{
-      if(!actor||actor.status!=="active"||actor.hp<=0)return null;
+      if(!actor||actor.status!=="active"||actor.hp<=0||actor.personality==="uncaring")return null;
       const targets=party.filter(t=>t.id!==actor.id&&t.status==="active"&&t.hp>0);
       const abandoned=party.filter(t=>t.id!==actor.id&&["active","downed"].includes(t.status));
       if(!targets.length&&!abandoned.length)return null;
@@ -3807,7 +3809,8 @@
       const system=window.GameSkillSystem;
       if(!actor?.creatureSkillPools||!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
       const unlockedSkills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{});
-      const skills=supportOnly?unlockedSkills.filter(skill=>skill.actionType==="support"):unlockedSkills;
+      if(actor.personality==="uncaring"&&supportOnly)return 0;
+      const skills=unlockedSkills.filter(skill=>actor.personality==="uncaring"?skill.actionType!=="support":!supportOnly||skill.actionType==="support");
       if(!skills.length)return 0;
       const preferences=actor.playstyle?.skill_preferences||{},actionPreferences=actor.playstyle?.action_preferences||{};
       const useChance=clamp(Number(actionPreferences.use_skill??50),0,100);
@@ -3868,6 +3871,7 @@
         }
       }
       if(!actions.length)return 0;
+      if(actor.personality==="uncaring"&&actions.some(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""))){const feedingActions=actions.filter(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""));actions.splice(0,actions.length,...feedingActions);}
       const selected=system.chooseTacticalAction(actions,preferences,actor.playstyle?.party_leadership||{},.12,system.hashSeed(actor.id+":"+b.turn+":"+String(defaultTarget?.id||"")));
       if(!selected?.skill||!selected.target)return 0;
       const skill=selected.skill,target=selected.target,actionType=skill.actionType||"physical";
@@ -3918,11 +3922,13 @@
     const orderedAllies=[...allies].sort((a,c)=>distance(a.position||b.playerPosition,b.playerPosition)-distance(c.position||b.playerPosition,b.playerPosition));
     for(const ally of orderedAllies){
       if(ally.status!=="active"||!livingEnemies().length)continue;
+      const uncaring=ally.personality==="uncaring";
+      if(uncaring){ally.retreating=false;ally.disloyaltyRetreat=false;removeStatusEffect(ally,"fearful");}
       ally.turnBP=Number(ally.turnBP??movementProfile(ally).bp);
       if(hasStatus(ally,"stunned")){ally.turnBP=0;b.log.unshift(ally.name+" is stunned by blinding light and loses its turn.");continue;}
       if(disloyaltyAction(ally,livingAllies(),"allied")==="abandonment"){ally.turnBP=0;continue;}
       const survivalStyle=ally.playstyle?.survival||{},allyHpRatio=Number(ally.hp||0)/Math.max(1,Number(ally.maxHp)||1),retreatThreshold=clamp(.08+(Number(survivalStyle.critical_health_retreat)||50)/100*.22-(Number(survivalStyle.risk_tolerance)||50)/100*.1,.05,.35);
-      if(!ally.retreating&&ally.playstyle&&allyHpRatio<=retreatThreshold&&(Number(survivalStyle.self_preservation)||50)>=55&&(Number(survivalStyle.fight_to_death)||50)<85){ally.retreating=true;b.log.unshift(ally.name+" withdrew at critical health in line with its survival instincts.");}
+      if(!uncaring&&!ally.retreating&&ally.playstyle&&allyHpRatio<=retreatThreshold&&(Number(survivalStyle.self_preservation)||50)>=55&&(Number(survivalStyle.fight_to_death)||50)<85){ally.retreating=true;b.log.unshift(ally.name+" withdrew at critical health in line with its survival instincts.");}
       if(ally.retreating){
         const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room")||{x:b.playerPosition.x,y:b.playerPosition.y};
         if(ally.position?.x===throne.x&&ally.position?.y===throne.y){ally.retreatedFromBattle=true;ally.turnBP=0;b.log.unshift(ally.name+" reached the throne room and withdrew from the battle.");continue;}
@@ -3941,10 +3947,10 @@
       if(!ally.guardPosition)ally.guardPosition={...ally.position};
       const commandStack=ally.vassal&&(ally.stackUnitId||ally.stackGroupId)?(livingAllies().find(unit=>unit.id===ally.stackUnitId)||livingAllies().find(unit=>!unit.vassal&&(unit.stackGroupId||unit.id)===ally.stackGroupId)):null;
       if(commandStack&&ally.position&&commandStack.position&&(ally.position.x!==commandStack.position.x||ally.position.y!==commandStack.position.y)){const follow=stepToward(ally.position,commandStack.position,ally);if(follow&&spendUnitMovement(ally,follow)){ally.turnBP=0;b.log.unshift(ally.name+" regrouped with its assigned monster stack.");continue;}}
-      let order=commandStack?.stackOrders||commandStack?.orders||ally.stackOrders||ally.orders||"guard";const movementStyle=ally.playstyle?.movement||{};if(order==="guard"&&Number(movementStyle.close_distance)>=78&&Number(movementStyle.pursue)>=70)order="chase";const sharedStackTrust=ally.vassal?getRelationship(s,ally.id,"player").trust:clamp(Number(ally.stackTrust??getRelationship(s,ally.id,"player").trust),0,100);if(!ally.vassal&&sharedStackTrust<25){if(ally.hp/Math.max(1,ally.maxHp)<.35)ally.retreating=true;else if(["chase","ambush","recon"].includes(order))order="guard";}const creatureSkills=ally.creatureSkillPools&&window.GameSkillSystem?.getUnlockedSkills?window.GameSkillSystem.getUnlockedSkills(ally,window.GameSkillCatalogue||{}):[];const creatureSkillReach=creatureSkills.filter(skill=>skill.actionType!=="support").reduce((max,skill)=>Math.max(max,Number(skill.range)||0),0);const reach=Math.max(ownReach(commandStack||ally),creatureSkillReach),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
+      let order=commandStack?.stackOrders||commandStack?.orders||ally.stackOrders||ally.orders||"guard";const movementStyle=ally.playstyle?.movement||{};if(uncaring)order="chase";else if(order==="guard"&&Number(movementStyle.close_distance)>=78&&Number(movementStyle.pursue)>=70)order="chase";const sharedStackTrust=ally.vassal?getRelationship(s,ally.id,"player").trust:clamp(Number(ally.stackTrust??getRelationship(s,ally.id,"player").trust),0,100);if(!uncaring&&!ally.vassal&&sharedStackTrust<25){if(ally.hp/Math.max(1,ally.maxHp)<.35)ally.retreating=true;else if(["chase","ambush","recon"].includes(order))order="guard";}const creatureSkills=ally.creatureSkillPools&&window.GameSkillSystem?.getUnlockedSkills?window.GameSkillSystem.getUnlockedSkills(ally,window.GameSkillCatalogue||{}):[];const creatureSkillReach=creatureSkills.filter(skill=>skill.actionType!=="support").reduce((max,skill)=>Math.max(max,Number(skill.range)||0),0);const reach=Math.max(ownReach(commandStack||ally),creatureSkillReach),engagementActor=commandStack||ally,engagementPosition=engagementActor.position||ally.position||b.playerPosition;
       const recentDamage=(Number.isFinite(ally.lastDamagedTurn)&&b.turn-ally.lastDamagedTurn<=1)||(Number.isFinite(ally.lastDamageDealtTurn)&&b.turn-ally.lastDamageDealtTurn<=1)||(commandStack&&((Number.isFinite(commandStack.lastDamagedTurn)&&b.turn-commandStack.lastDamagedTurn<=1)||(Number.isFinite(commandStack.lastDamageDealtTurn)&&b.turn-commandStack.lastDamageDealtTurn<=1)));
       const inOwnEngagementRange=livingEnemies().some(enemy=>distance(engagementPosition,enemy.position)<=reach&&hasClearShot(s,b,engagementPosition,enemy.position));
-      const canProtectivelyTaunt=isDedicatedGuardian(ally)&&order==="guard"&&livingEnemies().some(enemy=>
+      const canProtectivelyTaunt=!uncaring&&isDedicatedGuardian(ally)&&order==="guard"&&livingEnemies().some(enemy=>
         distance(ally.position,enemy.position)<=3&&hasClearShot(s,b,ally.position,enemy.position)&&
         livingAllies().some(member=>member.id!==ally.id&&member.lastDamagedById===enemy.id&&b.turn-Number(member.lastDamagedTurn||0)<=1));
       ally.engaged=recentDamage||inOwnEngagementRange||canProtectivelyTaunt;
@@ -3960,9 +3966,9 @@
           b.log.unshift(ally.name+" drew "+tauntTarget.name+"'s attention away from the threatened party member.");
         }
       }
-      useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");
+      if(!uncaring){useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");}
       let sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
-      const resourceNeedsRetreat=()=>Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally)));
+      const resourceNeedsRetreat=()=>!uncaring&&(Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally))));
       if(resourceNeedsRetreat()&&ally.creatureSkillPools){
         const emergencySkillBP=performCreatureSkill(ally,null);
         if(emergencySkillBP>0){ally.turnBP=Math.max(0,ally.turnBP-emergencySkillBP);sr=resourceRatio(ally,"stamina");mr=resourceRatio(ally,"mana");}
@@ -3996,6 +4002,7 @@
             +(Number(targetPreferences.vulnerable_enemy??50)-50)*(hpRatio<=.35?1:0)*.25;
         };
         const target=livingEnemies().sort((a,c)=>{
+          if(ally.personality==="uncaring")return distance(here,a.position)-distance(here,c.position)||a.hp-c.hp;
           if(sharedStackTrust<25)return (a.hp/Math.max(1,a.maxHp))-(c.hp/Math.max(1,c.maxHp)||0)||distance(here,a.position)-distance(here,c.position);
           const preferenceDifference=targetPreferenceScore(c)-targetPreferenceScore(a);
           if(Math.abs(preferenceDifference)>4)return preferenceDifference;
