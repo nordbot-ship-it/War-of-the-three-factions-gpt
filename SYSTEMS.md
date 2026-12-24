@@ -215,3 +215,14 @@ When an attack passes its hit check, the defender's AI chooses whether to attemp
 - Damage that remains after a reaction continues through the existing armor damage formula. Armor durability receives the explicit reaction-scaled amount for block outcomes, while ordinary hits retain the established armor penetration durability rules.
 
 Short Sword catalogue entries are now displayed and typed as Sword and Shield. Stable item IDs remain unchanged so existing saves continue to resolve their equipment.
+
+
+## Invading-party prisoner capture and rescue
+
+Only the Demon Lord can capture an invading human, and the target must be downed. Allied defenders do not capture invaders automatically; invading parties do not attempt to capture defenders.
+
+- Each invading-party engagement receives its own identity. A successful player capture records that identity on the prisoner, so only party members captured during that exact engagement are eligible for rescue.
+- Rescue becomes available when the invading party is no longer engaged with any defender. It is not gated by the raid ending, the combat instance ending, or unrelated enemies remaining elsewhere on the map.
+- A surviving, non-retreating party member must move onto the captive's exact tile. Reaching that tile consumes all of that member's remaining Battle Points for the turn.
+- The rescued member returns to the active party at 10% of maximum HP. Their wounds, injuries, and status effects are preserved.
+- Once the party regroups and begins a later engagement, captives from the previous engagement are no longer eligible. They remain prisoners unless separately recovered through another system.
