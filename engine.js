@@ -2988,9 +2988,15 @@
       return party.visibleTiles;
     };
     refreshPartyVision();
-    if(!party.leaderId||!b.enemies.some(e=>e.id===party.leaderId&&!["defeated","captured","escaped"].includes(e.status))){
-      const nextLeader=enemyOrder.find(e=>e.status==="active");
-      if(nextLeader)party.leaderId=nextLeader.id;
+    const previousLeader=party.leaderId?b.enemies.find(member=>member.id===party.leaderId)||null:null;
+    if(!party.leaderId||!b.enemies.some(member=>member.id===party.leaderId&&member.status==="active"&&Number(member.hp)>0)){
+      const nextLeader=enemyOrder.find(member=>member.status==="active"&&Number(member.hp)>0);
+      party.leaderId=nextLeader?.id||null;
+      if(nextLeader&&previousLeader&&previousLeader.id!==nextLeader.id){
+        b.log.unshift(previousLeader.status==="downed"
+          ?nextLeader.name+" took command after "+previousLeader.name+" was incapacitated."
+          :nextLeader.name+" assumed command after "+previousLeader.name+" became unavailable.");
+      }
     }
     party.recentDeaths=party.recentDeaths.filter(d=>b.turn-d.turn<=2);
     const activeParty=b.enemies.filter(e=>e.status==="active"||e.status==="downed");
