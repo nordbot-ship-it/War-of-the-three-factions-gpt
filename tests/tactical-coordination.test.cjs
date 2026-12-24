@@ -138,6 +138,47 @@ test("tactical duty assignments and threat ledgers survive a combat save/load cy
   assert.equal(E.combatThreatScore(savedHostile, tank.id, loaded.combat.turn), 15);
 });
 
+test("the commander assigns distinct tasks to separate four-person stacks", () => {
+  const party = {};
+  const leader = { id: "commander" };
+  const vanguard = { id: "vanguard", stackIndex: 0, role: "tank", status: "active", hp: 100 };
+  const healer = { id: "support-healer", stackIndex: 1, role: "healer", status: "active", hp: 100 };
+  const flank = { id: "flank", stackIndex: 2, role: "melee", status: "active", hp: 100 };
+  const result = E.assignRaidSquadOrders(party, [vanguard, healer, flank], leader, { formation: "balanced" }, "dungeon_clear", 4);
+  assert.equal(result.orders["0"].task, "vanguard");
+  assert.equal(result.orders["1"].task, "support");
+  assert.equal(result.orders["2"].task, "rear_guard");
+  assert.equal(vanguard.squadTask, "vanguard");
+  assert.equal(healer.squadTask, "support");
+  assert.equal(flank.squadTask, "rear_guard");
+  assert.equal(party.squadOrderLeaderId, leader.id);
+});
+
+test("looting squad orders preserve separate looter and distraction assignments", () => {
+  const party = { lootTeamIds: ["looter-a", "looter-b"] };
+  const members = [
+    { id: "looter-a", stackIndex: 0, status: "active", hp: 10 },
+    { id: "looter-b", stackIndex: 0, status: "active", hp: 10 },
+    { id: "distraction-a", stackIndex: 1, status: "active", hp: 10 },
+  ];
+  const result = E.assignRaidSquadOrders(party, members, { id: "leader" }, { formation: "balanced" }, "looting", 2);
+  assert.equal(result.orders["0"].task, "loot");
+  assert.equal(result.orders["1"].task, "distraction");
+  assert.equal(members[0].squadTask, "loot");
+  assert.equal(members[2].squadTask, "distraction");
+});
+
+test("squad task assignments persist through a combat save/load cycle", () => {
+  const state = combatState(7);
+  const party = state.combat.partyState;
+  const leader = state.combat.enemies[0];
+  E.assignRaidSquadOrders(party, state.combat.enemies, leader, { formation: "balanced" }, "dungeon_clear", state.combat.turn);
+  const expected = structuredClone(party.squadOrders);
+  const loaded = E.load(E.save(state));
+  assert.deepEqual(loaded.combat.partyState.squadOrders, expected);
+  assert.equal(loaded.combat.partyState.squadOrderLeaderId, leader.id);
+});
+
 test("a guarding tank automatically taunts an enemy attacking an ally and pulls it off the Demon Lord", () => {
   const state = combatState(4);
   const battle = state.combat;
