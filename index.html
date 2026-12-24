@@ -126,6 +126,77 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
+const SAVE_DB_NAME='three-factions-saves',SAVE_DB_VERSION=1,SAVE_DB_STORE='saveRecords';
+let saveDbPromise=null,saveStorageReady=null,saveStorageMode='IndexedDB',autosaveInFlight=false;
+function openSaveDatabase(){
+ if(!window.indexedDB)return Promise.reject(new Error('IndexedDB is unavailable in this browser.'));
+ if(saveDbPromise)return saveDbPromise;
+ saveDbPromise=new Promise((resolve,reject)=>{
+  const request=window.indexedDB.open(SAVE_DB_NAME,SAVE_DB_VERSION);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(SAVE_DB_STORE))db.createObjectStore(SAVE_DB_STORE,{keyPath:'id'});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('Could not open the save database.'));
+  request.onblocked=()=>reject(new Error('Save database upgrade is blocked by another game tab.'));
+ });
+ return saveDbPromise;
+}
+function saveDbGet(db,id){
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(SAVE_DB_STORE,'readonly').objectStore(SAVE_DB_STORE).get(id);
+  request.onsuccess=()=>resolve(request.result?.value??null);
+  request.onerror=()=>reject(request.error||new Error('Could not read a save record.'));
+ });
+}
+function saveDbPut(db,id,value){
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction(SAVE_DB_STORE,'readwrite');
+  transaction.objectStore(SAVE_DB_STORE).put({id,value});
+  transaction.oncomplete=()=>resolve(true);
+  transaction.onerror=()=>reject(transaction.error||new Error('Could not write a save record.'));
+  transaction.onabort=()=>reject(transaction.error||new Error('Save write was aborted.'));
+ });
+}
+async function ensureSaveStorage(){
+ if(!saveStorageReady)saveStorageReady=(async()=>{
+  try{
+   const db=await openSaveDatabase();
+   // Copy the legacy slots into IndexedDB but keep localStorage backups intact.
+   for(let slot=1;slot<=3;slot++){
+    for(const key of ['threefactions_save_'+slot,'threefactions_autosave_'+slot]){
+     let raw=null;try{raw=localStorage.getItem(key)}catch(error){}
+     if(!raw)continue;
+     try{const existing=await saveDbGet(db,key);if(existing===null)await saveDbPut(db,key,JSON.parse(raw));}
+     catch(error){console.warn('Legacy save migration skipped for '+key,error);}
+    }
+   }
+   saveStorageMode='IndexedDB';
+  }catch(error){
+   saveStorageMode='localStorage';
+   console.warn('IndexedDB save storage is unavailable; using browser storage fallback.',error);
+  }
+ })();
+ await saveStorageReady;
+ return saveStorageMode;
+}
+async function readSaveByKey(key){
+ await ensureSaveStorage();
+ if(saveStorageMode==='IndexedDB'){
+  try{return await saveDbGet(await openSaveDatabase(),key);}
+  catch(error){saveStorageMode='localStorage';console.warn('Save database read failed; switching to localStorage fallback.',error);}
+ }
+ const raw=localStorage.getItem(key);
+ return raw?JSON.parse(raw):null;
+}
+async function writeSaveByKey(key,value){
+ await ensureSaveStorage();
+ if(saveStorageMode==='IndexedDB'){
+  try{await saveDbPut(await openSaveDatabase(),key,value);return 'IndexedDB';}
+  catch(error){saveStorageMode='localStorage';console.warn('Save database write failed; switching to localStorage fallback.',error);}
+ }
+ localStorage.setItem(key,JSON.stringify(value));
+ return 'localStorage';
+}
+
 const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@6118cce9fd0163b81d7760ebf8c07a692555407d/world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
@@ -918,10 +989,17 @@ function sendDungeonInit(){
  if(!state?.started)return;
  if(!dungeonFrameReady){requestDungeonReady();return;}
  const start=tileById.get(state.startTerritoryId);
+ const countryId=state.world?.countries?.territoryCountry?.[state.startTerritoryId]||'';
+ const country=state.world?.countries?.countries?.find(item=>item.id===countryId)||null;
+ const adventurerCountries=(state.world?.countries?.countries||[]).map(item=>({
+  id:item.id,name:item.displayName||item.name||item.id,origin:item.origin||null,
+  startingAdventurerPopulation:Math.max(0,Math.floor(Number(item.population?.adventurers)||0))
+ }));
  $('dungeonFrame').contentWindow.postMessage({
   type:'dungeon-init',engineState:state.dungeonState||null,
   day:state.day||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),
-  start:{id:state.startTerritoryId||'world-start',country:start?.region||'Unknown Region',lat:0,lng:0}
+  start:{id:state.startTerritoryId||'world-start',country:country?.displayName||country?.name||start?.region||'Unknown Region',countryId,lat:0,lng:0},
+  adventurerCountries
  },'*');
 }
 function requestDungeonReady(){
