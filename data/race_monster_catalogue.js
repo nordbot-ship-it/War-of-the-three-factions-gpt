@@ -21833,14 +21833,14 @@
   function creatureStatusEffect(name,unit,kind) {
     const value=String(name||"").toLowerCase(),effects=[];
     const add=(key,options={})=>effects.push({key,chance:options.chance??0.55,...options});
-    if(/poison|venom|plague|toxin|blight/.test(value))add("poisoned",{amount:24,duration:2,chance:0.62});
+    if(/poison|venom|plague|toxin|blight|disease/.test(value))add("poisoned",{amount:24,duration:2,chance:0.62});
     if(/burn|flame|fire|ember|magma|inferno|scorch/.test(value))add("burning",{amount:22,duration:2,chance:0.58});
     if(/bleed|rend|rending|slash|gash|wound/.test(value))add("bleeding",{amount:20,duration:2,chance:0.5});
     if(/root|bind|snare|entangle|trap|pinning|pin /.test(value))add("rooted",{duration:2,chance:0.68});
     if(/freeze|frost|ice|glacial/.test(value))add("frozen",{duration:1,chance:0.48});
     if(/stun|shock|thunder|crush|slam|impact/.test(value))add("stunned",{duration:1,chance:0.34});
     if(/slow|chill|cripple/.test(value))add("slowed",{duration:2,chance:0.58});
-    if(/weaken|curse|hex|shadow|void|dread/.test(value))add("weakened",{amount:22,duration:2,chance:0.52});
+    if(/weaken|curse|hex|shadow|void|dread|acid|corrosive/.test(value))add("weakened",{amount:22,duration:2,chance:0.52});
     if(/mark|expose|reveal|focused aim/.test(value))add("marked",{amount:24,duration:2,chance:0.7});
     if(/taunt|provok|challenge/.test(value))add("taunted",{duration:2,chance:0.78});
     if(/cleanse|purif|dispel/.test(value))add("cleansed",{duration:1,chance:1});
@@ -21868,12 +21868,12 @@
       skill.description=skill.description||name+" improves the creature's combat performance while unlocked.";
       return skill;
     }
-    const heal=/heal|mend|restore|renew|regenerat|rejuvenat/.test(value);
-    const shield=/ward|barrier|shield|protect|guard|aegis|fortif/.test(value);
-    const buff=/rally|inspir|bless|war cry|battle hymn|command|howl|sanctuary|cleanse|purif|dispel|scout/.test(value);
+    const heal=/heal|mend|restore|renew|regenerat|rejuvenat|absorb/.test(value);
+    const shield=/ward|barrier|shield|protect|guard|aegis|fortif|bulwark|stance|mimic/.test(value)&&!/shield bash|guard break/.test(value);
+    const buff=/rally|inspir|bless|war cry|battle hymn|command|howl|sanctuary|cleanse|purif|dispel|scout|stance|bulwark|mimic/.test(value);
     const support=heal||shield||buff||String(unit.role)==="support"&&/pulse|song|chorus|hymn/.test(value);
-    const control=/root|bind|snare|entangle|trap|pinning|stun|freeze|frost|slow|cripple|suppress|fear|taunt|mark|weaken|curse|hex|disorient|silence/.test(value);
-    const spell=/bolt|blast|arcane|magic|elemental|fire|flame|frost|ice|lightning|storm|void|shadow|nova|meteor|spirit|soul|curse|hex|breath|beam|wave|eruption/.test(value)||unit.role==="mage";
+    const control=/root|bind|snare|entangle|trap|pinning|stun|freeze|frost|slow|cripple|suppress|fear|taunt|mark|weaken|curse|hex|disorient|silence|suffocate|challenge/.test(value);
+    const spell=/bolt|blast|arcane|magic|elemental|fire|flame|frost|ice|lightning|storm|void|shadow|nova|meteor|spirit|soul|curse|hex|breath|beam|wave|eruption|acid|spit|venom|corrosive/.test(value)||unit.role==="mage";
     const ranged=!support&&!spell&&(unit.role==="ranged"||/shot|arrow|volley|bow|spear throw|scattershot|projectile/.test(value));
     const actionType=support?"support":control&&!spell&&!ranged?"control":spell?"spell":ranged?"ranged":"physical";
     const basePower=Math.max(8,Number(unit.damage)||Number(unit.baseStats?.magic)||12);
@@ -21903,11 +21903,12 @@
       if(heal)skill.baseHealing=Math.max(1,Math.round((Number(unit.hp)||basePower*5)*(0.14+(stage*0.025))*(ultimate?1.8:1)));
       if(shield)skill.baseShield=Math.max(1,Math.round((Number(unit.hp)||basePower*5)*(0.11+(stage*0.02))*(ultimate?1.7:1)));
       if(!skill.statusEffects.length){
-        const status=/cleanse|purif|dispel/.test(value)?"cleansed":/ward|barrier|shield|protect|guard|aegis|fortif/.test(value)?"resistant":/scout/.test(value)?"marked":/howl|command|rally/.test(value)?"rallied":"inspired";
+        const status=/cleanse|purif|dispel/.test(value)?"cleansed":/ward|barrier|shield|protect|guard|aegis|fortif|bulwark|stance|mimic/.test(value)?"resistant":/scout/.test(value)?"marked":/howl|command|rally/.test(value)?"rallied":"inspired";
         skill.statusEffects=[{key:status,chance:1,amount:status==="resistant"?20:undefined,duration:2}];
       }
       if(skill.baseHealing>0)skill.tags.push("healing");
       if(skill.baseShield>0)skill.tags.push("shielding");
+      skill.tags=[...new Set(skill.tags)];
     }
     if(/drain|devour|vampir|siphon|lifesteal/.test(value))skill.lifestealPercent=ultimate?0.3:0.16;
     skill.description=skill.description||name+" deals "+(actionType==="support"?"supporting effects":actionType==="physical"||actionType==="ranged"?"a focused physical strike":"elemental or control damage")+" and applies its listed status effects when successful.";
