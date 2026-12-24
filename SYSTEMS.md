@@ -203,3 +203,15 @@ A monster stack is a single collective unit, not a collection of individually th
 Vassals are independent characters when not assigned to a monster stack. Newly created vassals are stationed in the Throne Room; deploying one to a selected tile leaves it independent. Assigning a vassal to a monster stack places the vassal on that stack's tile, records the assignment on both sides, and makes the vassal inherit the stack's standing order. Assigned vassals follow the stack during dungeon movement and regroup with it during combat. A designated vassal stack leader can issue an order through its own command interface; that order is propagated to every fragment of the monster stack and its attached vassals. Removing a vassal from a stack clears the assignment and restores independent behavior.
 
 Vassal race determines the base HP, damage, speed, range, size, and role profile. Character level and rank multiply the race baseline; those derived values are refreshed when a save is loaded. The vassal roster and its combat proxy retain the same assignment, leader designation, position, wounds, and status effects across save/load and combat completion.
+
+
+## Defensive reactions
+
+When an attack passes its hit check, the defender's AI chooses whether to attempt a dodge, block, parry, or take the hit. Defensive selection weighs class playstyle action preferences, class role, stamina, speed/evasion, weapon handling, and shield/fortification effects. Class-catalogue skill preferences are merged into the unit playstyle so they can influence this decision.
+
+- Dodge spends 10% maximum stamina on every attempt, including failed attempts. A failed dodge continues into damage resolution.
+- Block spends 6% maximum stamina. Weapon block values are available for every weapon; Sword and Shield has the highest block value (100), while daggers and ranged weapons have low values. Block score bands: 0–20 = failed (100% incoming damage and 150% durability damage); 21–40 = 80% incoming damage and 80% durability damage; 41–60 = 50% / 50%; 61–80 = 30% / 30%; 81–100 = perfect (0% HP damage and 5% durability damage).
+- Parry spends 3% maximum stamina when attempted. A successful parry spends an additional 7% (same total cost as dodge), negates the incoming hit, and counters the attacker. A failed parry deals 125% incoming damage.
+- Damage that remains after a reaction continues through the existing armor damage formula. Armor durability receives the explicit reaction-scaled amount for block outcomes, while ordinary hits retain the established armor penetration durability rules.
+
+Short Sword catalogue entries are now displayed and typed as Sword and Shield. Stable item IDs remain unchanged so existing saves continue to resolve their equipment.
