@@ -1199,6 +1199,30 @@
     if(value>=21)return {outcome:"blocked",damageMultiplier:.80,durabilityDamageBase:incoming*.80};
     return {outcome:"block_failed",damageMultiplier:1,durabilityDamageBase:incoming*1.5};
   }
+  function isDedicatedGuardian(unit){
+    if(!unit||unit.guardianDefense===false||unit.defensiveRole===false)return false;
+    if(unit.guardianDefense===true||unit.defensiveRole===true)return true;
+    const identity=String(unit.role||"")+" "+String(unit.className||unit.class_name||unit.class||"");
+    if(/\b(tank|guardian|knight|paladin|warden|defender)\b/i.test(identity))return true;
+    const behaviors=Array.isArray(unit.behaviors)?unit.behaviors:[];
+    const action=unit.playstyle?.action_preferences||{},teamwork=unit.playstyle?.teamwork||{};
+    const explicitlyDefensive=behaviors.includes("defensive")||behaviors.includes("guardian")||
+      Number(action.guard)>=65||Number(action.intercept)>=65||Number(teamwork.protect_allies)>=65;
+    return formationKind(unit)==="frontline"&&explicitlyDefensive;
+  }
+  function setUnitDefensiveRole(s,id,enabled=true){
+    const unit=id==="demon-lord"?s.player:(s.units||[]).find(v=>v.id===id)||(s.combat?.enemies||[]).find(v=>v.id===id);
+    if(!unit)throw new Error("Choose an existing character to assign a defensive role.");
+    unit.defensiveRole=!!enabled;
+    return clone(unit);
+  }
+  function expectedBlockDamageMultiplier(defender){
+    const stats=combatAttributes(defender),weapon=defensiveWeaponProfile(defender);
+    const base=18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08;
+    let total=0;
+    for(let roll=0;roll<=34;roll++)total+=blockResolutionForScore(clamp(base+roll,0,100)).damageMultiplier;
+    return total/35;
+  }
   function resolveDefensiveReaction(attacker,target,options={}){
     const {category="melee",tracking=20,hitChance=50,projectileProfile={}}=options;
     const maxStamina=Number(target?.maxStamina)||effectiveMaxStamina(target)||100;
@@ -1206,6 +1230,74 @@
     if(!Number.isFinite(target.stamina))target.stamina=maxStamina;
     const stamina=Number(target.stamina),stats=combatAttributes(target),prefs=defensiveReactionPreferences(target),weapon=defensiveWeaponProfile(target);
     const shielded=Number(target.skillShield)>0||hasStatus(target,"fortified");
+    const guardians=(options.guardians||[]).filter(guardian=>guardian&&guardian.id!==target.id&&guardian.status==="active"&&Number(guardian.hp??1)>0&&
+      guardian.position&&target.position&&guardian.position.x===target.position.x&&guardian.position.y===target.position.y&&isDedicatedGuardian(guardian));
+    if(guardians.length){
+      const costs={dodge:Math.max(10,maxStamina*.1),block:Math.max(6,maxStamina*.06),parry:Math.max(3,maxStamina*.03)};
+      const candidates=[];
+      const addCandidate=(type,defender,preference,mitigation,cost,maxResource,resource)=>{
+        if(resource<cost||mitigation<=0)return;
+        const preferenceFactor=.9+clamp(Number(preference)||50,0,100)*.002;
+        const reservePenalty=(cost/Math.max(1,maxResource))*.12+(cost/Math.max(1,resource))*.04;
+        candidates.push({type,defender,mitigation,utility:mitigation*preferenceFactor-reservePenalty,cost});
+      };
+      const canDodge=stamina>=costs.dodge,canBlock=stamina>=costs.block,canParry=stamina>=costs.parry;
+      const dodgeChance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05),0,85);
+      if(canDodge)addCandidate("dodge",target,prefs.dodge,dodgeChance/100,costs.dodge,maxStamina,stamina);
+      if(canBlock){
+        const blockBase=18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08+(shielded?22:0);
+        let expected=0;for(let roll=0;roll<=34;roll++)expected+=blockResolutionForScore(clamp(blockBase+roll,0,100)).damageMultiplier;
+        addCandidate("block",target,prefs.block,1-expected/35,costs.block,maxStamina,stamina);
+      }
+      if(canParry){
+        const chance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12,5,90);
+        addCandidate("parry",target,prefs.parry,1-(1-chance/100)*1.25,costs.parry,maxStamina,stamina);
+      }
+      for(const guardian of guardians){
+        const guardianMax=Number(guardian.maxStamina)||effectiveMaxStamina(guardian)||100;
+        if(!Number.isFinite(guardian.stamina))guardian.stamina=guardianMax;
+        const guardianStamina=Number(guardian.stamina),guardianCost=Math.max(6,guardianMax*.06);
+        if(guardianStamina<guardianCost)continue;
+        const guardianStats=combatAttributes(guardian),guardianPrefs=defensiveReactionPreferences(guardian),guardianWeapon=defensiveWeaponProfile(guardian);
+        const guardianShielded=Number(guardian.skillShield)>0||hasStatus(guardian,"fortified");
+        const blockBase=18+guardianWeapon.blockValue*.52+guardianStats.speed*.12+guardianStats.evasion*.08+(guardianShielded?22:0);
+        let expected=0;for(let roll=0;roll<=34;roll++)expected+=blockResolutionForScore(clamp(blockBase+roll,0,100)).damageMultiplier;
+        addCandidate("guardian_block",guardian,guardianPrefs.block,1-expected/35,guardianCost,guardianMax,guardianStamina);
+      }
+      candidates.sort((a,b)=>b.utility-a.utility||a.cost-b.cost||(a.type==="guardian_block"?1:0));
+      const selected=candidates[0];
+      if(!selected)return {reaction:"none",damageMultiplier:1,durabilityDamageBase:null};
+      if(selected.type==="guardian_block"){
+        const guardian=selected.defender,guardianMax=Number(guardian.maxStamina)||effectiveMaxStamina(guardian)||100;
+        const guardianStats=combatAttributes(guardian),guardianWeapon=defensiveWeaponProfile(guardian);
+        guardian.stamina=Math.max(0,Number(guardian.stamina)-selected.cost);
+        const score=clamp(18+guardianWeapon.blockValue*.52+guardianStats.speed*.12+guardianStats.evasion*.08+(Number(guardian.skillShield)>0||hasStatus(guardian,"fortified")?22:0)+Math.random()*34,0,100);
+        return {reaction:"guardian_block",guardianBlock:true,guardianId:guardian.id,guardianName:guardian.name||guardian.className||"Guardian",staminaSpent:selected.cost,...blockResolutionForScore(score,options.incomingDamage),blockScore:score,guardianStamina:guardian.stamina,guardianMaxStamina:guardianMax};
+      }
+      if(selected.type==="dodge"){
+        target.stamina=Math.max(0,stamina-selected.cost);
+        if(Math.random()*100<dodgeChance)return {reaction:"dodge",outcome:"dodged",damageMultiplier:0,dodgeChance,durabilityDamageBase:0};
+        return {reaction:"dodge",outcome:"dodge_failed",damageMultiplier:1,dodgeChance,durabilityDamageBase:null};
+      }
+      if(selected.type==="block"){
+        target.stamina=Math.max(0,stamina-selected.cost);
+        const score=clamp(18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08+(shielded?22:0)+Math.random()*34,0,100);
+        return {reaction:"block",...blockResolutionForScore(score,options.incomingDamage),blockScore:score};
+      }
+      target.stamina=Math.max(0,stamina-selected.cost);
+      const parryChance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12,5,90);
+      if(Math.random()*100<parryChance){
+        target.stamina=Math.max(0,Number(target.stamina)-Math.max(0,costs.dodge-costs.parry));
+        const counterBase=Math.max(1,Number(target.damage)||Number(target.attackDamage)||8)*Math.max(1,Number(target.count)||1)*.5;
+        const counterCategory=target.role==="mage"?"magic":category==="ranged"?"ranged":"melee";
+        const counterRaw=rollDamage(counterBase*weaponDamageMultiplier(target,counterCategory));
+        const counterArmor=resolveArmorDamage(attacker,counterRaw,attackRatingFor(target,counterCategory,counterBase),counterCategory),counterDamage=Math.max(1,Math.round(Number(counterArmor.damage)||0));
+        attacker.hp=Math.max(0,Number(attacker.hp??attacker.maxHp??1)-counterDamage);
+        if(attacker.hp<=0){attacker.status="defeated";attacker.icon="💀";}
+        return {reaction:"parry",outcome:"parried",damageMultiplier:0,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.05,counterDamage,counterArmor:counterArmor.armor};
+      }
+      return {reaction:"parry",outcome:"parry_failed",damageMultiplier:1.25,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*1.25,parryChance};
+
     const canDodge=stamina>=Math.max(10,maxStamina*.1),canBlock=stamina>=Math.max(6,maxStamina*.06),canParry=stamina>=Math.max(3,maxStamina*.03);
     const weights={
       dodge:canDodge?Math.max(0,18+prefs.dodge*.55+stats.evasion*.18-stats.speed*.05):0,
@@ -2062,7 +2154,7 @@
     if(!b.infiniteBP)b.bp-=bpCost;
     if(!physical){drainMana(s.player,manaCost);const manaRatio=s.player.mana/Math.max(1,s.player.baseMaxMana||maxManaFor(s.player));if(manaRatio<.25){const strain=Math.ceil(attack.damage*(.25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}}
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:s.player.stats?.Body},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
-    const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition),incomingDamage:attack.damage*weaponDamageMultiplier(s.player,category)});
+    const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition),incomingDamage:attack.damage*weaponDamageMultiplier(s.player,category),guardians:b.enemies.filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
     if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
     const stealthStrike=stealthEffectiveTier(s.player)>0&&!stealthAware(target,s.player);
     if(stealthEffectiveTier(s.player)>0){revealStealthAttack(s,b,s.player,target);s.player.stealthActive=false;s.player.stealthSource=null;s.player.stealthExitPenalty=true;if(!b.infiniteBP)b.bp=Math.floor((b.bp||0)/2);}
@@ -2428,7 +2520,7 @@
       const physical=category==="melee"||category==="ranged";
       if(physical){initializeStamina(ally);if(ally.stamina<2){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=2;}
       else{initializeMana(ally);const cost=manaCostForSpell(ally,{strength:Math.max(1,base),duration:0});if(ally.mana<=effectiveMaxMana(ally)*.05||ally.mana<cost||resourcePersonality(ally)!=="explosive"&&resourceRatio(ally,"mana")<resourceLimit(ally)){b.log.unshift(ally.name+" held back a spell to conserve mana.");return;}drainMana(ally,cost);}
-      const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position),incomingDamage:base*weaponDamageMultiplier(ally,category)});
+      const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position),incomingDamage:base*weaponDamageMultiplier(ally,category),guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
       if(stealthEffectiveTier(ally)>0){revealStealthAttack(s,b,ally,target);ally.stealthActive=false;ally.stealthSource=null;ally.stealthEffectiveTier=0;ally.orders="wait";}
@@ -3256,7 +3348,7 @@
               }else if(skillTarget){
                 const category=chosenSkill.actionType==="spell"?"magic":chosenSkill.actionType==="ranged"?"ranged":["control","debuff"].includes(chosenSkill.actionType)?"control":"melee";
                 const baseline=category==="magic"?80:category==="ranged"?90:category==="control"?70:100;
-                const check=resolveCombatAttackCheck(enemy,skillTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,skillTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false});
+                const check=resolveCombatAttackCheck(enemy,skillTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,skillTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false,guardians:livingAllies().filter(g=>g.id!==skillTarget.id&&g.position?.x===skillTarget.position?.x&&g.position?.y===skillTarget.position?.y)});
                 skillHit=check.damageMultiplier>0&&check.outcome!=="critical_miss";
                 if(skillHit){
                   const raw=["spell","control","debuff"].includes(chosenSkill.actionType)?Number(values.damage)||0:Math.max(1,Number(enemy.damage)||1)*(Number(chosenSkill.damageMultiplier)||1)*weaponDamageMultiplier(enemy,category);
@@ -3331,7 +3423,7 @@
           const physical=category==="melee"||category==="ranged";
           if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
           else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
-          const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position),incomingDamage:base*weaponDamageMultiplier(enemy,category)});
+          const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position),incomingDamage:base*weaponDamageMultiplier(enemy,category),guardians:livingAllies().filter(g=>g.position?.x===b.playerPosition.x&&g.position?.y===b.playerPosition.y)});
           const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(player,enemy);
           if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,player);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
           const rawDamage=rollDamage(base*weaponDamageMultiplier(enemy,category)*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1)*(stealthStrike?1.25:1));
@@ -3424,7 +3516,7 @@
             const physical=category==="melee"||category==="ranged";
             if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
             else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
-            const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position)});
+            const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position),guardians:livingAllies().filter(g=>g.id!==targetAlly.id&&g.position?.x===targetAlly.position?.x&&g.position?.y===targetAlly.position?.y)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(targetAlly,enemy);
             if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,targetAlly);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
@@ -3523,7 +3615,7 @@
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
