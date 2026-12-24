@@ -178,13 +178,16 @@ function assignCountryStatistics(world){
  }
  if(assignedTerritories!==tiles.length)throw new Error('Country population assignment covered '+assignedTerritories+' of '+tiles.length+' territories.');
  let assignedPopulation=0;
+ const factionTotals={order:0,neutral:0,demonLord:0};
  for(const country of atlas.countries){
   const p=country.population;
   p.total=p.order+p.neutral+p.chaos;
   p.adventurers=p.order+p.neutral;
   assignedPopulation+=p.total;
+  factionTotals.order+=p.order;factionTotals.neutral+=p.neutral;factionTotals.demonLord+=p.chaos;
  }
  if(assignedPopulation!==Number(population.total))throw new Error('Country population totals do not match world population ('+assignedPopulation+'/'+population.total+').');
+ population.byFaction={...population.byFaction,...factionTotals};
  atlas.statisticsVersion=1;
  return atlas;
 }
@@ -1010,10 +1013,10 @@ function tileAt(x,y){
 }
 function ensureWorld(){if(!state.world||state.world.schemaVersion!==2||state.world.mapId!==MAP_ID)state.world={schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{}};state.world.owners=state.world.owners||{};if(!state.world.tileSets||state.world.tileSetVersion!==2){state.world.tileSets=generateWorldTileSets(state.seed||1);state.world.tileSetVersion=2}if(!state.world.countries?.territoryCountry){state.world.countries=generateCountries(state.seed||1,state.world.tileSets)}else if(state.world.countries.countries?.some(c=>!c.origin||!c.name||/^Country \d+$/.test(c.name))){assignCountryNames(state.world.countries.countries,state.seed||1)}if(state.world.population?.version!==2)state.world.population=assignWorldPopulation(state.world);if(state.world.countries?.statisticsVersion!==1)assignCountryStatistics(state.world);if(!countryBorderPath)buildCountryBorderPath();return state.world}
 function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return state.world.owners[tile.id]|| (tile.id===state.startTerritoryId?'you':'neutral')}
-function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;return true}
+function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;assignCountryStatistics(world);return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
 window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,getPopulation:id=>state?.world?.population?.populationByTile?.[id]||0,getDemonLordCount:id=>state?.world?.population?.demonLordAssignments?.filter(territoryId=>territoryId===id).length||0,getPopulationSummary:()=>state?.world?.population||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,worldTileSetTypes:WORLD_TILE_SET_TYPES,worldTileSetIds:WORLD_TILE_SET_IDS,normalizeWorldTileSetId,getWorldTileSet,setTileTerrain,getTileTerrain,getTerrainCounts:()=>({...window.FantasyWorldTerrainCounts})};
-function beginSetup(){if(!mapReady)return;state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;mapViews.setup={scale:1,ox:0,oy:0};$('claimTerritoryBtn').hidden=true;show('setup');drawMap('setup')}
+function beginSetup(){if(!mapReady)return;state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;selectedTileId=null;mapViews.setup={scale:1,ox:0,oy:0};$('claimTerritoryBtn').hidden=true;show('setup');drawMap('setup')}
 function buildTestOwnership(startId,seed){
  const sizes=[300,350,400,450,500,550,600,450,400,350,300,350];
  const rand=(()=>{let x=(seed>>>0)||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}})();
@@ -1210,7 +1213,7 @@ function countryForTerritory(id){const atlas=state?.world?.countries,countryId=a
 function countryInfoNumber(value){return Math.max(0,Math.floor(Number(value)||0)).toLocaleString()}
 function openCountryInfo(){
  if(!state?.started||!selectedTileId)return;
- const world=ensureWorld(),country=countryForTerritory(selectedTileId);
+ const country=countryForTerritory(selectedTileId);
  if(!country)return;
  const p=country.population||{},s=country.structures||{};
  const htmlSafe=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -1268,7 +1271,7 @@ function attachMapControls(){
   canvas.onpointercancel=()=>{drag=null;canvas.style.transform='';canvas.classList.remove('dragging')};
   canvas.onwheel=e=>{e.preventDefault();const which=activeMap(),rect=canvas.getBoundingClientRect(),cx=(e.clientX-rect.left)*MAP_W/rect.width,cy=(e.clientY-rect.top)*MAP_H/rect.height,v=mapViews[which],worldX=(cx-v.ox)/v.scale,worldY=(cy-v.oy)/v.scale,next=Math.max(1,Math.min(20,v.scale*(e.deltaY<0?1.18:.85)));v.scale=next;v.ox=cx-worldX*next;v.oy=cy-worldY*next;drawMap(which)};
 }
-function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('claimTerritoryBtn').hidden=true;drawMap(which)}return}
+function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const tile=tileAt(x,y);if(!tile){if(which==='setup'){pendingStart=null;$('claimTerritoryBtn').hidden=true;drawMap(which)}else{selectedTileId=null;drawMap(which)}return}
  if(which==='setup'){pendingStart=tile;}
  else{selectedTileId=tile.id;const country=countryForTerritory(tile.id),feature=getWorldTileSet(tile),population=state?.world?.population,pop=population?.populationByTile?.[tile.id]||0,isDemonLord=population?.demonLordAssignments?.includes(tile.id);$('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(feature?.name||'No Building Feature')+' · Population: '+pop.toLocaleString()+(isDemonLord?' · Demon Lord assigned':'')+' · '+tile.neighbors.length+' bordering territories'+(country?' · * '+country.name+(country.origin?' · Origin: '+country.origin:''):'')}
  drawMap(which);
@@ -1319,7 +1322,7 @@ function autoSaveGame(){
  }catch(error){console.error('Autosave failed:',error)}
 }
 function loadSaveData(saved){
- state=migrateSave(saved);state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
+ state=migrateSave(saved);selectedTileId=null;state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
 }
 function renderSaves(){
  const autoList=$('autoSaveList');autoList.innerHTML='';
