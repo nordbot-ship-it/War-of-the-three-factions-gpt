@@ -52,7 +52,9 @@ body.in-game>main{width:100%;max-width:none;flex:1;min-height:0;height:auto;marg
 body.in-game>main>.screen{height:100%;min-height:0}
 body.in-game>main>#game.active{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,360px);grid-template-rows:minmax(0,1fr) auto;gap:10px;overflow:hidden;padding:10px clamp(12px,2vw,28px)}
 body.in-game>main>#game.active>.panel:first-child{grid-column:1/-1;grid-row:1;min-height:0;margin:0;padding:10px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
-body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:0 0 auto;width:min(100%,1280px,calc((100dvh - 430px)*1.7778));max-width:100%;height:auto;aspect-ratio:1672 / 941;margin:0 auto}
+body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:0 0 auto;width:min(100%,1280px,calc((100dvh - 460px)*1.7778));max-width:100%;height:auto;aspect-ratio:1672 / 941;margin:0 auto}
+body.in-game>main>#game.active>.panel:first-child .mapmodes{margin:5px 0 2px}
+body.in-game>main>#game.active>.panel:first-child>p{margin:3px 0;line-height:1.25}
 body.in-game>main>#game.active>.panel:nth-child(2){grid-column:1;grid-row:2;min-width:0;margin:0}
 body.in-game>main>#game.active>.panel:nth-child(3){grid-column:2;grid-row:2;min-width:0;margin:0}
 body.in-game>main>#dungeon.active{overflow:hidden}
