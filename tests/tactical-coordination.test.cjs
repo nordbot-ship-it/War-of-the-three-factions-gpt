@@ -386,3 +386,21 @@ test("regroup state preserves the engagement rally point and updates only active
   assert.equal(second.engagementId, "engagement-7");
   assert.deepEqual(second.rallyPoint, { x: 4, y: 4 });
 });
+
+
+test("an out-of-stack Spy is recalled separately and does not hold the main ambush readiness gate", () => {
+  const party = {};
+  const members = [
+    { id: "front", status: "active", hp: 100, position: { x: 0, y: 0 }, stealthTier: 0 },
+    { id: "support", status: "active", hp: 100, position: { x: 0, y: 1 }, stealthTier: 0 },
+    { id: "spy", status: "active", hp: 100, position: { x: 0, y: 2 }, stealthTier: 2, spyMission: { state: "returning" } },
+  ];
+  const plan = E.createRaidPartyAmbushPlan(party, members, { id: "target", position: { x: 3, y: 3 } }, 1);
+  assert.deepEqual(plan.memberIds.sort(), ["front", "support"]);
+  assert.equal(plan.slots.spy, undefined);
+  members[0].position = { ...plan.slots.front };
+  members[1].position = { ...plan.slots.support };
+  const ready = E.updateRaidPartyAmbushReadiness(party, members, 2);
+  assert.equal(ready.ready, true);
+  assert.deepEqual(ready.readyMemberIds.sort(), ["front", "support"]);
+});
