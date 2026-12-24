@@ -2705,10 +2705,10 @@
     if(isAlly&&targets.some(u=>u.floorId&&u.floorId!==b.floorId))throw new Error("That ally is not participating on this battle floor.");
     if(isAlly&&targets.some(u=>targetDistance(u)>3))throw new Error("Your ally is too far away to hear and receive that order.");
     if(type==="ally_rally"){
-      for(const u of targets){applyStatusEffect(u,"rallied",{duration:2,source:"demon_lord_dialogue",turn:b.turn});recordCharacterRallied(s,u.id);}
+      for(const u of targets){applyStatusEffect(u,"rallied",{duration:2,source:"demon_lord_dialogue",turn:b.turn});recordCharacterRallied(s,u.id);recordCombatActionWitnessThreat(s,b,s.player,u,"buff",20,2);}
       log("The Demon Lord rallied "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="ally_inspire"){
-      for(const u of targets)applyStatusEffect(u,"inspired",{duration:2,source:"demon_lord_dialogue",turn:b.turn});
+      for(const u of targets){applyStatusEffect(u,"inspired",{duration:2,source:"demon_lord_dialogue",turn:b.turn});recordCombatActionWitnessThreat(s,b,s.player,u,"buff",15,2);}
       log("The Demon Lord inspired "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="ally_hold_fire"){
       for(const u of targets){const group=!u.vassal&&u.stackGroupId?s.units.filter(member=>member.stackGroupId===u.stackGroupId):[u];for(const member of group)member.holdFire=true;}
@@ -2723,7 +2723,7 @@
       for(const u of targets){setUnitOrder(s,u.id,order);const group=!u.vassal&&u.stackGroupId?s.units.filter(member=>member.stackGroupId===u.stackGroupId):[u];for(const member of group){member.holdFire=order==="wait";member.moveGoal={x:destination.x,y:destination.y};if(!member.vassal)member.stackGoal={type:"move",destination:{x:destination.x,y:destination.y}};}}
       log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to move toward tile ("+(destination.x+1)+", "+(destination.y+1)+").");
     }else if(type==="ally_defend"){
-      for(const u of targets){setUnitOrder(s,u.id,"guard");const group=!u.vassal&&u.stackGroupId?s.units.filter(member=>member.stackGroupId===u.stackGroupId):[u];for(const member of group){member.guardPosition={...(u.position||playerPos)};member.holdFire=false;if(!member.vassal)member.stackGoal={type:"guard",position:{...(u.position||playerPos)}};}}
+      for(const u of targets){setUnitOrder(s,u.id,"guard");recordCombatActionWitnessThreat(s,b,s.player,u,"buff",10,2);const group=!u.vassal&&u.stackGroupId?s.units.filter(member=>member.stackGroupId===u.stackGroupId):[u];for(const member of group){member.guardPosition={...(u.position||playerPos)};member.holdFire=false;if(!member.vassal)member.stackGoal={type:"guard",position:{...(u.position||playerPos)}};}}
       log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to defend their positions.");
     }else if(type==="ally_heal"){
       const healerId=String(args.healerId||""),targetId=String(args.healTargetId||args.targetId||"");
@@ -4104,6 +4104,7 @@
       // The whole party takes one shared movement step during exploration.
     }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
+      if(party.fearRetreatTriggered&&party.fearRetreatTurn===b.turn){enemy.turnBP=0;continue;}
       if(enemy.spyMission&&!["returned","aborted","lost"].includes(enemy.spyMission.state)){enemy.turnBP=0;continue;}
       useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
       if(party.resourceWithdrawing){enemy.turnBP=0;continue;}
@@ -4126,14 +4127,38 @@
         // Recheck vision after every action and at the start of every turn.
         enemy.sightTiles=sightTiles(enemy);
         const seesCoreNow=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
-        const seesDemonNow=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player);
+        const activeTauntId=combatTauntTargetId(enemy,b.turn);
+        const seesDemonNow=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player)||activeTauntId==="demon-lord"||activeTauntId===player.id;
         for(const hiddenTarget of allAllies())detectStealthForObserver(s,b,enemy,hiddenTarget,enemyOrder);
         const visibleAlliesNow=allAllies().filter(u=>enemy.sightTiles.some(p=>p.x===u.position.x&&p.y===u.position.y)&&!stealthTargetHidden(enemy,u));
         const sharedVisibleAllies=allAllies().filter(u=>stealthAware(enemy,u));
+        const forcedTauntTarget=activeTauntId?(activeTauntId==="demon-lord"||activeTauntId===player.id?player:allAllies().find(member=>member.id===activeTauntId&&member.status==="active"&&Number(member.hp)>0)||null):null;
+        if(activeTauntId&&!forcedTauntTarget){removeStatusEffect(enemy,"taunted");enemy.tauntTargetId=null;enemy.tauntExpiresTurn=null;}
+        if(forcedTauntTarget&&forcedTauntTarget!==player){
+          if(!visibleAlliesNow.some(member=>member.id===forcedTauntTarget.id))visibleAlliesNow.push(forcedTauntTarget);
+          if(!sharedVisibleAllies.some(member=>member.id===forcedTauntTarget.id))sharedVisibleAllies.push(forcedTauntTarget);
+        }
+        let recognizedDanger=null;
+        const dangerTargets=[...visibleAlliesNow,...(seesDemonNow?[player]:[])];
+        for(const dangerTarget of dangerTargets){
+          if(!dangerTarget?.id||dangerTarget.status==="dead"||dangerTarget.status==="defeated"||Number(dangerTarget.hp)<=0)continue;
+          const danger=recordCombatDangerObservation(enemy,dangerTarget,b.turn);
+          if(danger.newlyRecognized){recognizedDanger={target:dangerTarget,assessment:danger};break;}
+        }
+        if(recognizedDanger&&!party.fearRetreatTriggered&&!party.retreatReason){
+          party.fearRetreatTriggered=true;party.fearRetreatTurn=b.turn;party.fearRetreatTargetId=recognizedDanger.target.id;
+          party.retreatReason="The party recognized "+recognizedDanger.target.name+" as overwhelmingly powerful and panicked into a retreat.";
+          for(const member of enemyOrder.filter(unit=>unit.status==="active"&&Number(unit.hp)>0)){
+            const effect=applyStatusEffect(member,"fearful",{amount:80,source:"overmatched_enemy",turn:b.turn});
+            effect.remainingTurns=Math.max(3,Number(effect.remainingTurns)||0);
+          }
+          b.log.unshift(party.retreatReason);
+          enemy.turnBP=0;break;
+        }
         // Use unlocked class skills as real combat actions before falling back
         // to the party's basic attack and support behaviors.
         const skillSystem=window.GameSkillSystem,skillCatalogue=window.GameSkillCatalogue;
-        if(skillSystem?.chooseTacticalAction&&skillCatalogue&&!enemy.cannotAttackUntilStanceEnds){
+        if(skillSystem?.chooseTacticalAction&&skillCatalogue&&!enemy.cannotAttackUntilStanceEnds&&!forcedTauntTarget){
           const targetPriority=u=>{
             const role={healer:48,support:42,mage:36,ranged:30,rogue:24,melee:18,tank:10}[String(u.role||u.className||"").toLowerCase()]||0;
             const hpRatio=Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
@@ -4256,12 +4281,13 @@
                   const amount=Math.max(0,Math.round(Number(values.healing)||0)),before=skillTarget.hp;
                   skillTarget.hp=Math.min(skillTarget.maxHp,skillTarget.hp+amount);
                   const restored=skillTarget.hp-before;
-                  if(restored>0)for(const hostile of livingAllies())if(distance(hostile.position,enemy.position)<=4||distance(hostile.position,skillTarget.position)<=4)recordCombatThreat(hostile,enemy,restored*.45,"healing",b.turn);
+                  if(restored>0)recordCombatActionWitnessThreat(s,b,enemy,skillTarget,"healing",restored);
                   b.log.unshift(enemy.name+" used "+chosenSkill.name+" on "+skillTarget.name+" and restored "+restored+" HP · "+actionCost+" BP.");
                 }
                 if(shield>0){
                   const amount=Math.max(0,Math.round(Number(values.shield)||0));
                   skillTarget.skillShield=(Number(skillTarget.skillShield)||0)+amount;
+                  recordCombatActionWitnessThreat(s,b,enemy,skillTarget,"shield",amount,2);
                   b.log.unshift(enemy.name+" used "+chosenSkill.name+" to shield "+skillTarget.name+" for "+amount+" · "+actionCost+" BP.");
                 }
               }else if(skillTarget){
@@ -4281,7 +4307,15 @@
                 const effectTarget=skillTarget;
                 for(const effect of chosenSkill.statusEffects||[]){
                   if(effectTarget&&Math.random()<=clamp(Number(effect.chance??1),0,1)){
-                    try{applyStatusEffect(effectTarget,effect.key,{amount:effect.amount,duration:effect.duration,source:enemy.id,element:chosenSkill.affinity,turn:b.turn});}catch{}
+                    try{
+                      const applied=effect.key==="taunted"?applyCombatTaunt(effectTarget,enemy,effect.duration,b.turn):applyStatusEffect(effectTarget,effect.key,{amount:effect.amount,duration:effect.duration,source:enemy.id,element:chosenSkill.affinity,turn:b.turn});
+                      if(applied){
+                        const controlKeys=["stunned","rooted","silenced","frozen","petrified","resting"];
+                        const debuffKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","fracture","rended","wither","hexed","marked"];
+                        const kind=effect.key==="taunted"||chosenSkill.actionType==="control"||controlKeys.includes(effect.key)?"control":chosenSkill.actionType==="debuff"||debuffKeys.includes(effect.key)?"debuff":"buff";
+                        if(effect.key!=="taunted")recordCombatActionWitnessThreat(s,b,enemy,effectTarget,kind,Number(effect.amount)||10,Number(effect.duration)||1);
+                      }
+                    }catch{}
                   }
                 }
               }
@@ -4316,13 +4350,13 @@
             if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
               drainMana(enemy,manaCost);
               const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnBP-=2;
-              if(healed>0)for(const hostile of livingAllies())if(distance(hostile.position,enemy.position)<=4||distance(hostile.position,wounded.position)<=4)recordCombatThreat(hostile,enemy,healed*.45,"healing",b.turn);
+              if(healed>0)recordCombatActionWitnessThreat(s,b,enemy,wounded,"healing",healed);
               b.log.unshift(enemy.name+" spent "+manaCost+" mana to heal "+wounded.name+" for "+healed+" HP · 2 BP.");continue;
             }
           }
           if(wounded&&behaviors.includes("buffer")&&distance(enemy.position,wounded.position)<=2&&enemy.turnBP>=1){
             const shield=Math.max(1,Math.ceil(wounded.maxHp*.05));wounded.skillShield=(Number(wounded.skillShield)||0)+shield;
-            for(const hostile of livingAllies())if(distance(hostile.position,enemy.position)<=4)recordCombatThreat(hostile,enemy,shield*.25,"protective_support",b.turn);
+            recordCombatActionWitnessThreat(s,b,enemy,wounded,"buff",shield,2);
             enemy.turnBP--;b.log.unshift(enemy.name+" reinforced "+wounded.name+" with a defensive buff.");continue;
           }
         }
@@ -4338,8 +4372,7 @@
         }
         const seesDemon=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player);
         const demonDistance=distance(enemy.position,b.playerPosition);
-        const tauntDrawsEnemyToAlly=hasStatus(enemy,"taunted")&&enemy.tauntTargetId&&enemy.tauntTargetId!=="demon-lord"&&
-          (visibleAlliesNow.some(member=>member.id===enemy.tauntTargetId)||sharedVisibleAllies.some(member=>member.id===enemy.tauntTargetId));
+        const tauntDrawsEnemyToAlly=!!(forcedTauntTarget&&forcedTauntTarget!==player);
         if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnBP=0;continue;}
         if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&!tauntDrawsEnemyToAlly&&objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
@@ -4358,7 +4391,7 @@
           const rawDamage=rollDamage(base*weaponDamageMultiplier(enemy,category)*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1)*(stealthStrike?1.25:1));
           const bodyParts=initializeBodyParts(player),bodyPartKeys=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),hitPart=bodyPartKeys[Math.floor(Math.random()*bodyPartKeys.length)]||"torso",armorHit=resolveArmorDamage(player,rawDamage,attackRatingFor(enemy,category,base),category,hitPart,null,check.durabilityDamageBase);
           let damage=Math.max(0,Math.round(armorHit.damage*statusIncomingDamageMultiplier(player,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?"physical":"physical")));
-          const survival=applySpecialSurvival(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0){b.playerLastDamagedTurn=b.turn;enemy.lastDamageDealtTurn=b.turn;}staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift("Your "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");
+          const survival=applySpecialSurvival(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0){b.playerLastDamagedTurn=b.turn;enemy.lastDamageDealtTurn=b.turn;recordCombatThreat(player,enemy,damage,"damage",b.turn);recordCombatActionWitnessThreat(s,b,enemy,player,"damage",damage*.55,0,{excludeAffected:true});}staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift("Your "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");
           b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="perfect_block"?"You perfectly blocked "+enemy.name+"'s attack.":check.outcome==="blocked"?"You partially blocked "+enemy.name+"'s attack.":check.outcome==="block_failed"?"You failed to block "+enemy.name+"'s attack.":check.outcome==="parried"?"You parried "+enemy.name+"'s attack and countered.":check.outcome==="parry_failed"?"You failed to parry "+enemy.name+"'s attack.":check.outcome==="dodge_failed"?"You attempted to dodge "+enemy.name+"'s attack but failed.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" BP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
           if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for the Demon Lord; the Demon Lord spent no stamina.");
           if(player.hp<=0){if(objective==="questing"&&party.quest?.targetType==="demon_lord")party.questCompleted=true;b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
@@ -4373,6 +4406,8 @@
         if(objective==="rescue_captive")visibleAllies=[];
         if(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow){visibleAllies=[];goal=party.explorationTarget||chooseExploreTarget();}
         if(objective==="looting"&&party.lootTeamIds?.includes(enemy.id)){visibleAllies=[];const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));if(chests.length){const chest=chests.sort((a,z)=>distance(enemy.position,a)-distance(enemy.position,z))[0];goal={x:chest.x,y:chest.y};}}
+        if(forcedTauntTarget===player){visibleAllies=[];goal={...b.playerPosition};}
+        else if(forcedTauntTarget){visibleAllies=[forcedTauntTarget];goal={...forcedTauntTarget.position};}
         if(!seesCoreNow&&!seesDemonNow&&!visibleAllies.length&&remembered.length){
           const last=remembered.sort((a,c)=>distance(enemy.position,a.position)-distance(enemy.position,c.position))[0];
           goal={...last.position};
@@ -4466,7 +4501,7 @@
             if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,targetAlly);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
             const rawDamage=formationResult.damage===0?0:rollDamage(base*weaponDamageMultiplier(enemy,category)*formationResult.damage*check.damageMultiplier*(physical?.75:1)*(stealthStrike?1.25:1));
             const bodyParts=initializeBodyParts(targetAlly),bodyPartKeys=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),hitPart=bodyPartKeys[Math.floor(Math.random()*bodyPartKeys.length)]||"torso",armorHit=resolveArmorDamage(targetAlly,rawDamage,attackRatingFor(enemy,category,base),category,hitPart,null,check.durabilityDamageBase),damage=armorHit.damage;
-            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);if(damage>0){enemy.lastDamageDealtTurn=b.turn;targetAlly.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;}staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift(targetAlly.name+"'s "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");normalizeUnitStack(targetAlly);
+            targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);if(damage>0){enemy.lastDamageDealtTurn=b.turn;targetAlly.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;recordCombatThreat(targetAlly,enemy,damage,"damage",b.turn);recordCombatActionWitnessThreat(s,b,enemy,targetAlly,"damage",damage*.55,0,{excludeAffected:true});}staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift(targetAlly.name+"'s "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");normalizeUnitStack(targetAlly);
             if(objective==="questing"&&party.quest?.targetType==="mob"&&!party.questCompleted&&targetAlly.status==="defeated"&&(!party.quest.targetId||party.quest.targetId===targetAlly.id||party.quest.targetId===targetAlly.unitKey)){party.questCompleted=true;b.log.unshift("Quest objective completed: target monster defeated.");}
             const killed=Math.max(0,before-(targetAlly.count||0));
             party.enemyKills=(party.enemyKills||0)+killed;
