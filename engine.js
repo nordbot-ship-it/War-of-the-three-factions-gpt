@@ -630,11 +630,87 @@
     for(const field of aliases[key]||[])if(Number.isFinite(Number(unit?.[field])))return Math.max(0,Number(unit[field]));
     return 0;
   }
+  const CHARACTER_STAT_NAMES=Object.freeze(["Magic","Mana","Body","Power","Knowledge"]);
+  const CHARACTER_STAT_RANKS=Object.freeze(["F","E","D","C","B","A","S"]);
+  const CHARACTER_STAT_ADVANCE_COST=Object.freeze({F:1,E:2,D:5,C:10,B:50,A:100});
+  const CHARACTER_STAT_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
+  function ensureCharacterStats(character){
+    if(!character||typeof character!=="object")throw new Error("A character is required.");
+    character.statRanks=character.statRanks&&typeof character.statRanks==="object"?character.statRanks:{};
+    character.statInvestment=character.statInvestment&&typeof character.statInvestment==="object"?character.statInvestment:{};
+    character.statProgress=character.statProgress&&typeof character.statProgress==="object"?character.statProgress:{};
+    const fallback=CHARACTER_STAT_RANKS.includes(String(character.rank||"").toUpperCase())?String(character.rank).toUpperCase():"E";
+    for(const stat of CHARACTER_STAT_NAMES){
+      const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
+      character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
+      character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
+      character.statProgress[stat]=Math.max(0,Number(character.statProgress[stat])||0);
+    }
+    character.sp=Math.max(0,Number(character.sp)||0);return character;
+  }
+  function characterStatRank(character,stat){
+    ensureCharacterStats(character);const key=CHARACTER_STAT_NAMES.find(x=>x.toLowerCase()===String(stat).toLowerCase());
+    if(!key)throw new Error("Unknown character stat: "+stat);return character.statRanks[key];
+  }
+  function calculateCharacterOverallRank(character){
+    ensureCharacterStats(character);
+    const ranks=CHARACTER_STAT_NAMES.map(stat=>CHARACTER_STAT_RANKS.indexOf(character.statRanks[stat])).sort((a,b)=>b-a);
+    const sCount=ranks.filter(rank=>rank===6).length;
+    if(sCount>=5)return "SSR";if(sCount>=4)return "SS";if(sCount>=3)return "S+";
+    return CHARACTER_STAT_RANKS[ranks[1]??0]||"F";
+  }
+  function syncCharacterOverallRank(character){const rank=calculateCharacterOverallRank(character);character.rank=rank;character.overallRank=rank;return rank;}
+  function investCharacterStat(character,stat,amount=1){
+    ensureCharacterStats(character);const key=CHARACTER_STAT_NAMES.find(x=>x.toLowerCase()===String(stat).toLowerCase()),points=Math.floor(Number(amount));
+    if(!key)throw new Error("Unknown character stat: "+stat);
+    if(!Number.isInteger(points)||points<1)throw new Error("SP investment must be a positive whole number.");
+    if(character.sp<points)throw new Error("Not enough SP. "+points+" required; have "+character.sp+".");
+    character.sp-=points;character.statInvestment[key]+=points;character.statProgress[key]+=points;
+    const advancements=[];let rank=character.statRanks[key];
+    while(rank!=="S"){
+      const cost=CHARACTER_STAT_ADVANCE_COST[rank];if(!cost||character.statProgress[key]<cost)break;
+      character.statProgress[key]-=cost;const next=CHARACTER_STAT_RANKS[CHARACTER_STAT_RANKS.indexOf(rank)+1];
+      advancements.push({from:rank,to:next,cost});rank=next;character.statRanks[key]=rank;
+    }
+    const overallRank=syncCharacterOverallRank(character);
+    return {stat:key,spent:points,remainingSP:character.sp,investment:character.statInvestment[key],statProgress:character.statProgress[key],statRank:rank,advancements,overallRank};
+  }
+  function characterStatPriority(character){
+    const identity=String(character?.className||character?.class||character?.role||character?.classProgression?.currentClassId||"").toLowerCase();
+    if(/mage|magic|wizard|sorcer|warlock|spell/.test(identity))return ["Magic","Mana","Knowledge","Power","Body"];
+    if(/healer|priest|cleric/.test(identity))return ["Magic","Knowledge","Mana","Body","Power"];
+    if(/support|buffer|debuffer|leader|scholar/.test(identity))return ["Knowledge","Magic","Mana","Body","Power"];
+    if(/tank|guardian|defender|warrior/.test(identity))return ["Body","Power","Knowledge","Mana","Magic"];
+    if(/rogue|assassin|ranger|archer|scout|fighter/.test(identity))return ["Power","Body","Knowledge","Mana","Magic"];
+    return ["Power","Body","Knowledge","Magic","Mana"];
+  }
+  function autoInvestCharacterSP(character,amount=1,{stack=false}={}){
+    ensureCharacterStats(character);const points=Math.min(character.sp,Math.max(0,Math.floor(Number(amount)||0))),invested=[];
+    for(let i=0;i<points;i++){
+      const stat=stack?CHARACTER_STAT_NAMES.slice().sort((a,b)=>combatStatValue(character,b,10).value-combatStatValue(character,a,10).value||CHARACTER_STAT_NAMES.indexOf(a)-CHARACTER_STAT_NAMES.indexOf(b))[0]:(characterStatPriority(character).find(name=>character.statRanks[name]!=="S")||"Power");
+      const result=investCharacterStat(character,stat,1);invested.push({stat,advancements:result.advancements});
+    }
+    return {spent:points,remainingSP:character.sp,invested,overallRank:syncCharacterOverallRank(character)};
+  }
+  function recordEvolutionMilestones(character){
+    character.evolution=character.evolution&&typeof character.evolution==="object"?character.evolution:{};
+    character.evolution.unlockedMilestones=Array.isArray(character.evolution.unlockedMilestones)?character.evolution.unlockedMilestones:[];
+    for(const level of [30,60,100])if(Number(character.level)>=level&&!character.evolution.unlockedMilestones.includes(level))character.evolution.unlockedMilestones.push(level);
+    character.evolution.unlockedMilestones.sort((a,b)=>a-b);return character.evolution.unlockedMilestones.slice();
+  }
+  function levelUpCharacter(character,{stack=false}={}){
+    ensureCharacterStats(character);if(Number(character.level)>=100)throw new Error("Characters cannot exceed level 100.");
+    character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=1;
+    const investment=autoInvestCharacterSP(character,1,{stack}),evolutionMilestones=recordEvolutionMilestones(character);
+    if(window.GameSkillSystem&&window.GameSkillCatalogue&&character.classProgression)window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
+    return {level:character.level,spGained:1,investment,evolutionMilestones,overallRank:syncCharacterOverallRank(character)};
+  }
   function combatStatValue(unit,stat,baseValue=10) {
     const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
-    const multiplier=rankFactor(statRank)*rankFactor(overallRank);
-    const points=combatStatPoints(unit,stat);
-    return {value:clamp((baseValue+points*1.5)*multiplier,1,100),points,statRank,overallRank,multiplier};
+    const points=combatStatPoints(unit,stat),statMultiplier=CHARACTER_STAT_RANK_MULTIPLIER[statRank]??rankFactor(statRank);
+    const overallMultiplier=CHARACTER_STAT_RANK_MULTIPLIER[overallRank]??rankFactor(overallRank),pointMultiplier=1+points*.005;
+    const multiplier=statMultiplier*overallMultiplier*pointMultiplier;
+    return {value:clamp(baseValue*multiplier,1,100),points,statRank,overallRank,multiplier};
   }
   const RACE_STAMINA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:1.2,dragon:1.35,giant:1.4,fairy:.8,elf:.95,dark_elf:.95,vampire:1.05,fallen_angel:1.1,angel:1.05,slime:.9,rat:.7,bat:.75,wolf:1.05,goblin:.9,kobold:.85});
   const RACE_MANA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:.85,dragon:1.35,giant:.8,fairy:1.2,elf:1.15,dark_elf:1.15,vampire:1.05,fallen_angel:1.1,angel:1.1,slime:.9,rat:.6,bat:.7,wolf:.75,goblin:.8,kobold:.8});
@@ -1139,14 +1215,14 @@
   const VASSAL_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
   function vassalCombatStats(v){
     const key=String(v?.race||"human").toLowerCase().trim().replace(/[ -]/g,"_"),base=VASSAL_RACE_BASELINES[key]||VASSAL_RACE_BASELINES.human;
-    const level=Math.max(1,Math.floor(Number(v?.level)||1)),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
+    const level=Math.min(100,Math.max(1,Math.floor(Number(v?.level)||1))),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
     const levelScale=1+(level-1)*.06,rankScale=VASSAL_RANK_MULTIPLIER[rank]||1;
     return {hp:Math.max(1,Math.round(base.hp*levelScale*rankScale)),damage:Math.max(1,Math.round(base.damage*levelScale*rankScale)),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
   }
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
     const throne=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9},p=position||v.deployment?.position||throne;
-    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,actionPoints:actionPointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],vassal:true};
+    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,actionPoints:actionPointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],sp:v.sp||0,statRanks:clone(v.statRanks||{}),statInvestment:clone(v.statInvestment||{}),statProgress:clone(v.statProgress||{}),evolution:clone(v.evolution||{}),vassal:true};
   }
   function detachVassalFromStack(s,v,unit=s.units.find(x=>x.vassalId===v.id)){const oldId=unit?.stackUnitId||v.stackUnitId,oldGroup=unit?.stackGroupId||v.stackGroupId;for(const stack of s.units||[])if(!stack.vassal&&(stack.id===oldId||(oldGroup&&(stack.stackGroupId||stack.id)===oldGroup))){stack.vassalIds=(stack.vassalIds||[]).filter(vassalId=>vassalId!==v.id);if(stack.vassalLeaderId===v.id)delete stack.vassalLeaderId;}v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;if(unit){unit.stackUnitId=null;unit.stackGroupId=null;unit.stackLeader=false;}}
   function syncVassalUnit(s,v){
@@ -1173,7 +1249,9 @@
     if(s.player.level<3)throw new Error("Vassals unlock at Demon Lord level 3.");
     const cap=5+Math.floor((s.player.level-3)/5)*5;if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
     if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
-    const v={id:uid("vassal"),name:character.name,race:character.race,level:Math.max(1,Math.floor(Number(character.level)||1)),rank:String(character.rank||"F").toUpperCase(),method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),skills:clone(character.skills||[]),xp:0,stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
+    const initialRank=CHARACTER_STAT_RANKS.includes(String(character.rank||"").toUpperCase())?String(character.rank).toUpperCase():"E";
+    const v={id:uid("vassal"),name:character.name,race:character.race,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),skills:clone(character.skills||[]),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
+    ensureCharacterStats(v);recordEvolutionMilestones(v);
     const stats=vassalCombatStats(v),f=floor(s,"floor-1"),throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9};
     v.hp=stats.hp;v.maxHp=stats.hp;v.damage=stats.damage;v.speed=stats.speed;v.deployment.position={x:throne.x,y:throne.y};
     s.vassals.push(v);s.units.push(vassalUnitFor(s,v,v.deployment.position));s.player.vassalIds.push(v.id);ensureRelationships(s);
@@ -3304,7 +3382,7 @@
 
   window.GameEngine = Object.freeze({
     normalizePlaystyle,attachClassPlaystyles,resolveDefensiveReaction,defensiveWeaponProfile,blockResolutionForScore,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
-    createInitialState,assertState,addEvent,spendAP,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES}
