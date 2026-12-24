@@ -220,40 +220,63 @@
     character.morality=clamp(Number.isFinite(Number(character.morality))?Number(character.morality):50,0,100);
     character.conduct=character.conduct&&typeof character.conduct==="object"?character.conduct:{};
     for(const key of ["betrayals","abandonments","brokenPromises","stolenLoot"])character.conduct[key]=Math.max(0,Math.floor(Number(character.conduct[key])||0));
-    delete character.disloyalty;
+    if(character.isNamedAdventurer)delete character.disloyalty;
     return character.conduct;
   }
-  // Compatibility entry point: permanent-rotten profiles are no longer used.
-  function ensureDisloyaltyProfile(character){return ensureMorality(character);}
+  // New named adventurers use morality and persistent Trust/Bond only. Legacy combat actors
+  // retain a neutral, non-random compatibility record for older combat interactions.
+  function ensureDisloyaltyProfile(character){
+    if(!character||!character.id)return null;
+    if(character.isNamedAdventurer)return ensureMorality(character);
+    if(!character.disloyalty||typeof character.disloyalty!=="object")character.disloyalty={rotten:false,permanent:{betrayal:0,abandonment:0,deception:0},secrets:[],betrayals:0,abandonments:0,brokenPromises:0,stolenLoot:0};
+    const profile=character.disloyalty;profile.permanent=profile.permanent||{betrayal:0,abandonment:0,deception:0};profile.secrets=Array.isArray(profile.secrets)?profile.secrets:[];
+    for(const key of ["betrayals","abandonments","brokenPromises","stolenLoot"])profile[key]=Math.max(0,Math.floor(Number(profile[key])||0));
+    return profile;
+  }
   function disloyaltyChance(s,actorId,targetId,kind="betrayal"){
     const actor=findCharacter(s,actorId),target=findCharacter(s,targetId);if(!actor||!target||actorId===targetId)return 0;
-    ensureMorality(actor);const r=getRelationship(s,actorId,targetId);
-    const moralPressure=clamp((50-actor.morality)*.008,0,.4);
-    const trustPressure=clamp((55-r.trust)*.006,0,.33);
-    const bondPressure=clamp((35-r.bond)*.003,0,.105);
-    return clamp(moralPressure+trustPressure+bondPressure,0,.85);
+    const r=getRelationship(s,actorId,targetId);
+    if(actor.isNamedAdventurer){
+      ensureMorality(actor);
+      const moralPressure=clamp((50-actor.morality)*.008,0,.4);
+      const trustPressure=clamp((55-r.trust)*.006,0,.33);
+      const bondPressure=clamp((35-r.bond)*.003,0,.105);
+      return clamp(moralPressure+trustPressure+bondPressure,0,.85);
+    }
+    const legacy=ensureDisloyaltyProfile(actor),base=Number(legacy.permanent?.[kind])||0;
+    const pressure=clamp((55-r.trust)*.006+(35-r.bond)*.003,0,.55);
+    return clamp(base+(1-base)*pressure,0,.98);
   }
   function recordBetrayal(s,actorId,targetId,style="self_serving"){
     const actor=findCharacter(s,actorId),target=findCharacter(s,targetId);if(!actor||!target)throw new Error("Betrayal requires two existing characters.");
-    const d=ensureMorality(actor);d.betrayals++;actor.morality=clamp(actor.morality-8,0,100);
+    const d=actor.isNamedAdventurer?ensureMorality(actor):ensureDisloyaltyProfile(actor);
+    d.betrayals++;
+    if(actor.isNamedAdventurer)actor.morality=clamp(actor.morality-8,0,100);
+    else d.secrets.push({type:"betrayal",targetId,style,turn:s.meta?.turn||0});
     adjustRelationship(s,targetId,actorId,{trust:-18,bond:-8});
     return {recorded:true,style,count:d.betrayals,morality:actor.morality};
   }
   function recordAbandonment(s,actorId,targetIds=[]){
     const actor=findCharacter(s,actorId);if(!actor)throw new Error("Abandonment requires an existing character.");
-    const d=ensureMorality(actor);d.abandonments++;actor.morality=clamp(actor.morality-5,0,100);
+    const d=actor.isNamedAdventurer?ensureMorality(actor):ensureDisloyaltyProfile(actor);
+    d.abandonments++;if(actor.isNamedAdventurer)actor.morality=clamp(actor.morality-5,0,100);
+    else for(const targetId of targetIds)d.secrets.push({type:"abandonment",targetId,turn:s.meta?.turn||0});
     for(const targetId of targetIds)if(findCharacter(s,targetId))adjustRelationship(s,targetId,actorId,{trust:-12,bond:-5});
     return {recorded:true,count:d.abandonments,morality:actor.morality};
   }
   function recordBrokenPromise(s,actorId,victimIds=[],kind="deception"){
     const actor=findCharacter(s,actorId);if(!actor)throw new Error("A broken promise requires an existing character.");
-    const d=ensureMorality(actor);d.brokenPromises++;actor.morality=clamp(actor.morality-3,0,100);
+    const d=actor.isNamedAdventurer?ensureMorality(actor):ensureDisloyaltyProfile(actor);
+    d.brokenPromises++;if(actor.isNamedAdventurer)actor.morality=clamp(actor.morality-3,0,100);
+    else d.secrets.push({type:"broken_promise",kind,victimIds:[...victimIds],turn:s.meta?.turn||0});
     for(const victimId of victimIds)if(findCharacter(s,victimId))adjustRelationship(s,victimId,actorId,{trust:-10,bond:-3});
     return {recorded:true,kind,count:d.brokenPromises,morality:actor.morality};
   }
   function recordLootTheft(s,actorId,victimIds=[],amount=1){
     const actor=findCharacter(s,actorId);if(!actor)throw new Error("A character is required to record loot theft.");
-    const d=ensureMorality(actor);d.stolenLoot+=Math.max(1,Math.floor(Number(amount)||1));actor.morality=clamp(actor.morality-4,0,100);
+    const d=actor.isNamedAdventurer?ensureMorality(actor):ensureDisloyaltyProfile(actor);
+    d.stolenLoot+=Math.max(1,Math.floor(Number(amount)||1));
+    if(actor.isNamedAdventurer)actor.morality=clamp(actor.morality-4,0,100);
     return recordBrokenPromise(s,actorId,victimIds,"loot_theft");
   }
   function demonLordOfferAcceptanceChance(s,actorId,baseChance=25){
@@ -2625,7 +2648,7 @@
     const character={
       id,name:name.name,firstName:name.firstName,lastName:name.lastName,sex:Math.random()<.5?"Female":"Male",age:18+Math.floor(Math.random()*35),
       country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
-      isAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
+      isAdventurer:true,isNamedAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
       classId,className,role:cls?.category||"Physical Fighter",classRank:String(classRank).toUpperCase(),
       level:1,characterLevel:1,statRanks,rank:"F",overallRank:"F",morality:50,partyId:null,
       renown:0,fame:0,infamy:0,achievements:{sRankDemonLordClear:false},
@@ -4639,7 +4662,7 @@
           groupState.leaderId=successor.id;
           const persistentParty=persistentRegistry?.parties?.[partyId];
           if(persistentParty)persistentParty.leaderId=successor.id;
-          b.log.unshift(successor.name+" assumed command of "+(persistentParty?.name||"their party")+" after its leader became unavailable.");
+          b.log.unshift(successor.name+" took command from "+previousGroupLeader.name+" as leader of "+(persistentParty?.name||"their party")+".");
           if(groupState.leaderDeaths>=3)groupState.retreatReason="Three party leaders were killed.";
         }else if(!successor)groupState.leaderId=null;
       }
@@ -4667,6 +4690,13 @@
     party.recentDeaths=party.recentDeaths.filter(death=>b.turn-Number(death.turn||0)<=2);
     const primaryGroup=party.partyLeaderStates[party.primaryPartyId]||Object.values(party.partyLeaderStates)[0]||null;
     if(primaryGroup?.leaderId)party.leaderId=primaryGroup.leaderId;
+    if(primaryGroup){
+      party.squadOrderLeaderId=primaryGroup.squadOrderLeaderId||primaryGroup.leaderId||null;
+      party.squadOrders=clone(primaryGroup.squadOrders||{});
+      party.squadOrderSignature=primaryGroup.squadOrderSignature||null;
+      party.commandedFormationByMember=clone(primaryGroup.commandedFormationByMember||{});
+      party.dutyAssignments=clone(primaryGroup.dutyAssignments||party.dutyAssignments||{});
+    }
     party.leaderDeaths=Object.values(party.partyLeaderStates).reduce((total,group)=>total+(Number(group.leaderDeaths)||0),0);
     if(party.leaderDeaths>=3)party.retreatReason=party.retreatReason||"Three party leaders were killed.";
     const raidLeader=enemyOrder.find(member=>member.id===primaryGroup?.leaderId&&member.status==="active")||null;
