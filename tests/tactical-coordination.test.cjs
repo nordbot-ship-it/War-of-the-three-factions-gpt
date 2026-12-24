@@ -128,12 +128,11 @@ test("tactical duty assignments and threat ledgers survive a combat save/load cy
   const party = state.combat.partyState;
   const tank = state.combat.enemies.find(member => member.role === "tank");
   E.refreshRaidPartyDuties(party, state.combat.enemies, state.combat.turn, Skills, window.GameSkillCatalogue);
-  const hostile = state.units[0] || { id: "hostile-test" };
+  const hostile = state.combat.enemies.find(member => member.id !== tank.id);
   E.recordCombatThreat(hostile, tank, 15, "guardian_intercept", state.combat.turn);
-  if (!state.units.length) state.units.push(hostile);
   const loaded = E.load(E.save(state));
   const savedParty = loaded.combat.partyState;
-  const savedHostile = loaded.units.find(unit => unit.id === hostile.id);
+  const savedHostile = loaded.combat.enemies.find(unit => unit.id === hostile.id);
   assert.equal(savedParty.dutyAssignments.tankId, tank.id);
   assert.equal(savedParty.dutyAssignments.healerId, state.combat.enemies.find(member => member.role === "healer").id);
   assert.equal(E.combatThreatScore(savedHostile, tank.id, loaded.combat.turn), 15);
