@@ -289,7 +289,7 @@ test("all catalogue evolution chains contain exactly stages 0 through 3", () => 
 const PERSONALITIES = new Set([
   "brave","cowardly","greedy","smart","dumb","graceful","clumsy","loyal",
   "bloodthirsty","cautious","protective","proud","curious","explosive",
-  "reservist","simple"
+  "reservist","simple","uncaring"
 ]);
 const RESOURCE_PERSONALITIES = new Set(["balanced","explosive","reservist"]);
 const PLAYSTYLE_GROUPS = {
@@ -330,6 +330,67 @@ test("every base creature and evolution has a complete playstyle and personality
     assert.notDeepEqual(form2.playstyle, form1.playstyle, root.id + " E2 personality profile should develop");
     assert.notDeepEqual(form3.playstyle, form2.playstyle, root.id + " E3 personality profile should develop");
   }
+});
+
+test("the Slime evolution family is consistently uncaring and food-seeking", () => {
+  const slimeForms = Object.values(E.catalogs.units).filter(form => form.evolutionRootId === "slime");
+  assert.equal(slimeForms.length, 4);
+  assert.ok(slimeForms.every(form => form.personality === "uncaring"));
+  const slime = E.catalogs.units.slime;
+  assert.equal(slime.playstyle.movement.pursue, 100);
+  assert.equal(slime.playstyle.movement.disengage, 0);
+  assert.equal(slime.playstyle.target_preferences.nearest_enemy, 100);
+  assert.equal(slime.playstyle.survival.risk_tolerance, 100);
+  assert.equal(slime.playstyle.survival.critical_health_retreat, 0);
+  assert.equal(slime.playstyle.survival.fight_to_death, 100);
+  assert.equal(slime.playstyle.teamwork.protect_allies, 0);
+  assert.equal(slime.playstyle.skill_preferences.support, 0);
+});
+
+test("Uncaring Slimes ignore fear, low-health retreat, distrust, and resource withdrawal", () => {
+  const { state, unit } = summon("slime", "slime");
+  E.startCombat(state, "Uncaring Slime Test", { partySize: 2 });
+  unit.hp = Math.max(1, Math.floor(unit.maxHp * 0.1));
+  unit.stackTrust = 0;
+  unit.stamina = 0;
+  unit.mana = 0;
+  unit.retreating = true;
+  E.applyStatusEffect(unit, "fearful", { duration: 3, source: "test" });
+
+  E.nextBattleTurn(state);
+
+  assert.equal(unit.retreating, false);
+  assert.equal(unit.statusEffects.some(effect => effect.key === "fearful"), false);
+  assert.equal(unit.retreatedFromBattle, false);
+  assert.equal(state.combat.log.some(line => line.includes(unit.name) && /retreat|withdrew|conserve resources|safe route/i.test(line)), false);
+  assert.ok(state.combat.log.some(line => line.includes(unit.name) && /chased|advanced toward|used |dealt /i.test(line)),
+    "the Slime should continue pursuing or attacking prey instead of withdrawing");
+});
+
+test("Uncaring Slimes prefer Devour and do not spend turns on support skills", () => {
+  const { state, unit } = summon("slime", "slime");
+  const devour = unit.skillPools.active.find(skill => skill.name === "Devour");
+  const regenerate = unit.skillPools.active.find(skill => skill.name === "Regenerate");
+  assert.ok(devour);
+  assert.ok(regenerate);
+  unit.unlockedActiveSkillIds = [devour.id, regenerate.id];
+  unit.playstyle.action_preferences.use_skill = 100;
+  unit.playstyle.skill_preferences.physical = 100;
+  unit.playstyle.skill_preferences.offensive = 100;
+  unit.playstyle.skill_preferences.support = 0;
+  unit.stamina = 100;
+  unit.mana = 100;
+
+  E.startCombat(state, "Slime Devour Preference Test", { partySize: 2 });
+  const target = state.combat.enemies[0];
+  target.position = { x: unit.position.x + 1, y: unit.position.y };
+  const hpBefore = target.hp;
+  E.nextBattleTurn(state);
+
+  assert.ok(state.combat.log.some(line => line.includes(unit.name + " used Devour")),
+    "Devour should be selected when unlocked and prey is in range");
+  assert.equal(state.combat.log.some(line => line.includes(unit.name + " used Regenerate")), false);
+  assert.ok(target.hp < hpBefore, "Devour should damage the prey");
 });
 
 test("every creature skill has executable effect metadata and valid combat categories", () => {
