@@ -2813,7 +2813,7 @@
         // Use unlocked class skills as real combat actions before falling back
         // to the party's basic attack and support behaviors.
         const skillSystem=window.GameSkillSystem,skillCatalogue=window.GameSkillCatalogue;
-        if(skillSystem?.chooseCharacterTacticalSkill&&skillCatalogue&&!enemy.cannotAttackUntilStanceEnds){
+        if(skillSystem?.chooseTacticalAction&&skillCatalogue&&!enemy.cannotAttackUntilStanceEnds){
           const targetPriority=u=>{
             const role={healer:48,support:42,mage:36,ranged:30,rogue:24,melee:18,tank:10}[String(u.role||u.className||"").toLowerCase()]||0;
             const hpRatio=Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
@@ -2892,7 +2892,7 @@
                 const situation={
                   distance:d,targetPresent:true,targetMaxHp:target.maxHp||100,targetDangerous,targetControlled:controlled,
                   targetStatuses:effects,targetAffinity:target.elementalAffinity||null,
-                  targetHealthRatio:target.hp/Math.max(1,target.maxHp),targetPriority:targetPriority(target)/5,
+                  targetHealthRatio:target.hp/Math.max(1,target.maxHp),targetPriority:targetPriority(target)/5,targetRankScore:({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0)*2,
                   mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),manaReserve,staminaReserve,
                   bp:Number(enemy.turnBP||0),bpReserve,weaponDamage:Math.max(1,Number(enemy.damage)||1),
                   staffRating:weaponDamageMultiplier(enemy,"magic")*100,
