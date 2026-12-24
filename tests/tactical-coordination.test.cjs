@@ -100,6 +100,42 @@ test("overmatched enemies only recognize a severe rank and level gap after two d
   assert.ok(E.combatThreatScore(observer, boss.id, 2) >= 1000);
 });
 
+
+test("a party recognizes a vastly overranked Demon Lord after two combat turns and orders a fear retreat", () => {
+  const state = combatState(2);
+  const battle = state.combat;
+  const enemy = battle.enemies.find(member => member.status === "active");
+  for (const member of battle.enemies) {
+    if (member.id !== enemy.id) { member.status = "defeated"; member.hp = 0; }
+  }
+  state.player.rank = "S";
+  state.player.level = 100;
+  state.player.hp = 10000;
+  state.player.maxHp = 10000;
+  enemy.rank = "F";
+  enemy.level = 1;
+  enemy.damage = 1;
+  enemy.position = { x: battle.playerPosition.x, y: battle.playerPosition.y - 1 };
+  enemy.range = 1;
+  battle.partyState.leaderId = enemy.id;
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .5;
+    E.nextBattleTurn(state);
+    assert.equal(battle.partyState.fearRetreatTriggered, undefined);
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.equal(battle.partyState.fearRetreatTriggered, true);
+  assert.match(battle.partyState.retreatReason, /overwhelmingly powerful/);
+  assert.ok((enemy.statusEffects || []).some(effect => effect.key === "fearful"));
+  assert.ok(enemy.combatDangerIntel?.[state.player.id]?.observedTurns >= 2);
+  assert.ok(E.combatThreatScore(enemy, state.player.id, battle.turn) >= 1000);
+});
+
 test("moderate overmatch recognition waits for three turns", () => {
   const observer = { id: "scout", rank: "E", level: 10, combatThreatByTarget: {} };
   const target = { id: "veteran", rank: "C", level: 10 };
