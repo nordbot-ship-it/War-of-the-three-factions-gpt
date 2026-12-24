@@ -1465,9 +1465,11 @@
     for(const other of s.vassals)if(other.id!==v.id){adjustRelationship(s,v.id,other.id,{trust:5,bond:3});adjustRelationship(s,other.id,v.id,{trust:5,bond:3});}
     addEvent(s,"vassal",v.name+" has become your vassal and is stationed in the Throne Room.",{vassalId:v.id});return clone(v);
   }
-  function makeUnitVassal(s,unitId) {
+  function makeUnitVassal(s,unitId,options={}) {
     if(s.combat?.active)throw new Error("A friendly unit cannot be made a vassal during combat.");
     if(s.player.level<3||!s.player.raceChosen||String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")==="demon_lord")throw new Error("Choose a qualifying Demon Lord race at level 3 before recruiting vassals.");
+    const demonLordRace=String(s.player.race||"").trim().toLowerCase().replace(/[ -]/g,"_");
+    if(demonLordRace==="dwarf"&&options.dwarvenCeremonyComplete!==true)throw new Error("A Dwarf Demon Lord must win the drinking bout and swear the vassal oath before recruiting.");
     const unit=s.units.find(u=>u.id===unitId&&!u.vassal&&!u.vassalId&&u.status==="active"&&u.unitKey);
     if(!unit)throw new Error("Choose an active friendly summoned unit stack.");
     const count=Math.max(1,Number(unit.count)||1),unitHp=Math.max(1,Number(unit.unitMaxHp)||Number(unit.maxHp)/count||1000000),ratio=Math.max(0,Math.min(1,(Number(unit.hp)||0)/Math.max(1,Number(unit.maxHp)||unitHp*count)));
