@@ -1,7 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-global.window = { GameItemCatalog: { get: () => null, list: () => [], register: () => null, createInstance: () => null } };
+global.window = {};
+require("../items.js");
 require("../engine.js");
 const E = window.GameEngine;
 
@@ -82,14 +83,11 @@ test("a successful dagger parry counters and pays the dodge-equivalent stamina c
 });
 
 test("weapon catalogue renames short swords to sword and shield and exposes block values", () => {
-  global.window.GameItemCatalog = {
-    get: id => ({ id, kind: "weapon", weaponType: "Sword and Shield" }),
-    list: () => [{ id: "test", kind: "weapon", weaponType: "Sword and Shield" }],
-    register: () => null, createInstance: () => null,
-  };
-  const sword = E.defensiveWeaponProfile({ equipment: { weapon: { weaponType: "Sword and Shield" } } });
-  const dagger = E.defensiveWeaponProfile({ equipment: { weapon: { weaponType: "Dagger" } } });
-  assert.equal(sword.blockValue, 100);
-  assert.ok(sword.blockValue > dagger.blockValue);
-  assert.ok(dagger.agility > sword.agility);
+  const swordItem = window.GameItemCatalog.get("f-bronze-short-sword");
+  const daggerItem = window.GameItemCatalog.get("f-bronze-dagger");
+  assert.equal(swordItem.name, "Bronze Sword and Shield");
+  assert.equal(swordItem.weaponType, "Sword and Shield");
+  assert.equal(swordItem.blockValue, 100);
+  assert.ok(swordItem.blockValue > daggerItem.blockValue);
+  assert.ok(daggerItem.parryAgility > swordItem.parryAgility);
 });
