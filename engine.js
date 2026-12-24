@@ -1987,7 +1987,7 @@
     if(b.globalTurnFinalized)return;
     const completed=Math.max(0,(b.turn||1)-1);
     if(completed%8!==0&&!b.worldTurnSimulation)advanceGlobalTurn(s);
-    s.player.ap=s.player.apMax;
+    // Combat BP is separate from the world AP pool; do not refill world AP here.
     // Restore original positions, then reunite detached groups with their source stack.
     for(const unit of s.units||[]){
       const home=b.allyStartPositions?.[unit.id];
@@ -2216,7 +2216,7 @@
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
-    const bpCost=Number(def.bp??def.ap??1)*count,firstSummon=b.summonPaidTurn!==b.turn,firstSummonFee=firstSummon?4:0,totalBPCost=bpCost+firstSummonFee;
+    const bpCost=Number(def.bp??1)*count,firstSummon=b.summonPaidTurn!==b.turn,firstSummonFee=firstSummon?4:0,totalBPCost=bpCost+firstSummonFee;
     if(!b.infiniteBP&&b.bp<totalBPCost)throw new Error(`Not enough BP. Summoning ${count} ${def.name} requires ${totalBPCost} BP; have ${b.bp}.`);
     const unit=summonUnit(s,key,count,position,true);
     spendCombatBP(s,totalBPCost);
