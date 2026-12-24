@@ -21580,9 +21580,11 @@
   for (const baseId of baseCreatureIds) {
     const base = catalog.units[baseId];
     const names = evolutionNames[baseId];
+    const baseRankIndex = Math.max(0, rankProgression.indexOf(base.rank));
     base.evolution = 0;
     base.evolvesFrom = null;
     base.evolutionRootId = baseId;
+    base.evolutionSStatCount = baseRankIndex === 6 ? 2 : 0;
     base.evolvesTo = `${baseId}_evo1`;
     let previousId = baseId;
 
@@ -21591,11 +21593,21 @@
       if (catalog.units[id]) throw new Error("Duplicate evolution unit id: " + id);
       const evolved = JSON.parse(JSON.stringify(base));
       const multiplier = stageMultipliers[stage];
-      const baseRankIndex = Math.max(0, rankProgression.indexOf(base.rank));
+      const targetRankIndex = Math.min(rankProgression.length - 1, baseRankIndex + stage);
+      const firstStageAtS = rankProgression.length - 1 - baseRankIndex;
+      const requiredSStatCount = targetRankIndex === rankProgression.length - 1
+        ? Math.min(5, 2 + stage - firstStageAtS)
+        : 0;
+      const evolvedRank = targetRankIndex < rankProgression.length - 1
+        ? rankProgression[targetRankIndex]
+        : requiredSStatCount >= 5 ? "SSR"
+          : requiredSStatCount === 4 ? "SS"
+            : requiredSStatCount === 3 ? "S+" : "S";
       evolved.id = id;
       evolved.name = names[stage - 1];
-      evolved.rank = rankProgression[Math.min(rankProgression.length - 1, baseRankIndex + stage)];
-      evolved.creationRankRequirement = evolved.rank;
+      evolved.rank = evolvedRank;
+      evolved.creationRankRequirement = targetRankIndex === rankProgression.length - 1 ? "S" : evolvedRank;
+      evolved.evolutionSStatCount = requiredSStatCount;
       evolved.evolution = stage;
       evolved.evolvesFrom = previousId;
       evolved.evolvesTo = stage < 3 ? `${baseId}_evo${stage + 1}` : null;
