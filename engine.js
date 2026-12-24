@@ -201,57 +201,81 @@
   }
   const RELATIONSHIP_TIERS=Object.freeze({trust:[{min:0,max:9,name:"Hostile"},{min:10,max:24,name:"Disobedient"},{min:25,max:39,name:"Unreliable"},{min:40,max:54,name:"Neutral"},{min:55,max:69,name:"Reliable"},{min:70,max:84,name:"Loyal"},{min:85,max:100,name:"Devoted"}],bond:[{min:0,max:19,name:"Acquaintance"},{min:20,max:39,name:"Familiar"},{min:40,max:59,name:"Friendly"},{min:60,max:79,name:"Close"},{min:80,max:100,name:"Soul Bound"}]});
   function relationshipKey(a,b){return String(a)+"::"+String(b);}
-  function findCharacter(s,id){return id==="player"?s.player:[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].find(v=>v.id===id)||null;}
-  function relationshipDefault(s,a,b){const from=[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].find(v=>v.id===a);if(b==="player")return from&&s.vassals?.some(v=>v.id===a)?{trust:60,bond:15}:{trust:50,bond:10};if(s.combat?.enemies?.some(v=>v.id===a)&&s.combat?.enemies?.some(v=>v.id===b))return {trust:50,bond:20};return {trust:50,bond:10};}
-  // Disloyalty profiles are hidden from ordinary character UI. Ten percent of generated characters
-  // receive permanent rotten traits; everyone else can still develop disloyal behaviour through relationships.
-  function ensureDisloyaltyProfile(character){
-    if(!character||!character.id)return null;
-    if(!character.disloyalty||typeof character.disloyalty!=="object"){
-      const rotten=Math.random()<.10;
-      character.disloyalty={rotten,permanent:rotten?{betrayal:.75+Math.random()*.25,abandonment:.75+Math.random()*.25,deception:.75+Math.random()*.25}:{betrayal:0,abandonment:0,deception:0},secrets:[],betrayals:0,abandonments:0,brokenPromises:0,stolenLoot:0};
-    }
-    const d=character.disloyalty;d.permanent=d.permanent||{betrayal:0,abandonment:0,deception:0};d.secrets=Array.isArray(d.secrets)?d.secrets:[];for(const k of ["betrayals","abandonments","brokenPromises","stolenLoot"])d[k]=Math.max(0,Number(d[k])||0);
-    return d;
+  function findCharacter(s,id){
+    if(id==="player")return s.player||null;
+    const local=[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].find(v=>v?.id===id);
+    if(local)return local;
+    const registry=s.world?.order?.namedAdventurers;
+    return registry?.adventurers?.[id]||registry?.governmentHeads?.[id]||null;
   }
+  function relationshipDefault(s,a,b){
+    const from=findCharacter(s,a),to=findCharacter(s,b);
+    if(b==="player")return from&&s.vassals?.some(v=>v.id===a)?{trust:60,bond:15}:{trust:50,bond:10};
+    if(from?.partyId&&to?.partyId&&from.partyId===to.partyId)return {trust:50,bond:20};
+    if(s.combat?.enemies?.some(v=>v.id===a)&&s.combat?.enemies?.some(v=>v.id===b))return {trust:50,bond:20};
+    return {trust:50,bond:10};
+  }
+  function ensureMorality(character){
+    if(!character||!character.id)return null;
+    character.morality=clamp(Number.isFinite(Number(character.morality))?Number(character.morality):50,0,100);
+    character.conduct=character.conduct&&typeof character.conduct==="object"?character.conduct:{};
+    for(const key of ["betrayals","abandonments","brokenPromises","stolenLoot"])character.conduct[key]=Math.max(0,Math.floor(Number(character.conduct[key])||0));
+    delete character.disloyalty;
+    return character.conduct;
+  }
+  // Compatibility entry point: permanent-rotten profiles are no longer used.
+  function ensureDisloyaltyProfile(character){return ensureMorality(character);}
   function disloyaltyChance(s,actorId,targetId,kind="betrayal"){
     const actor=findCharacter(s,actorId),target=findCharacter(s,targetId);if(!actor||!target||actorId===targetId)return 0;
-    const d=ensureDisloyaltyProfile(actor),r=getRelationship(s,actorId,targetId),base=Number(d.permanent?.[kind])||0;
-    const relationshipPressure=clamp((55-r.trust)*.006+(35-r.bond)*.003,0,.55);
-    const dynamic=clamp(relationshipPressure,0,.55);
-    return clamp(base+(1-base)*dynamic,0,.98);
+    ensureMorality(actor);const r=getRelationship(s,actorId,targetId);
+    const moralPressure=clamp((50-actor.morality)*.008,0,.4);
+    const trustPressure=clamp((55-r.trust)*.006,0,.33);
+    const bondPressure=clamp((35-r.bond)*.003,0,.105);
+    return clamp(moralPressure+trustPressure+bondPressure,0,.85);
   }
   function recordBetrayal(s,actorId,targetId,style="self_serving"){
     const actor=findCharacter(s,actorId),target=findCharacter(s,targetId);if(!actor||!target)throw new Error("Betrayal requires two existing characters.");
-    const d=ensureDisloyaltyProfile(actor);d.betrayals++;d.secrets.push({type:"betrayal",targetId,style,turn:s.meta?.turn||0});
+    const d=ensureMorality(actor);d.betrayals++;actor.morality=clamp(actor.morality-8,0,100);
     adjustRelationship(s,targetId,actorId,{trust:-18,bond:-8});
-    return {recorded:true,style,count:d.betrayals};
+    return {recorded:true,style,count:d.betrayals,morality:actor.morality};
   }
   function recordAbandonment(s,actorId,targetIds=[]){
     const actor=findCharacter(s,actorId);if(!actor)throw new Error("Abandonment requires an existing character.");
-    const d=ensureDisloyaltyProfile(actor);d.abandonments++;for(const targetId of targetIds)if(findCharacter(s,targetId)){d.secrets.push({type:"abandonment",targetId,turn:s.meta?.turn||0});adjustRelationship(s,targetId,actorId,{trust:-12,bond:-5});}
-    return {recorded:true,count:d.abandonments};
+    const d=ensureMorality(actor);d.abandonments++;actor.morality=clamp(actor.morality-5,0,100);
+    for(const targetId of targetIds)if(findCharacter(s,targetId))adjustRelationship(s,targetId,actorId,{trust:-12,bond:-5});
+    return {recorded:true,count:d.abandonments,morality:actor.morality};
   }
   function recordBrokenPromise(s,actorId,victimIds=[],kind="deception"){
     const actor=findCharacter(s,actorId);if(!actor)throw new Error("A broken promise requires an existing character.");
-    const d=ensureDisloyaltyProfile(actor);d.brokenPromises++;d.secrets.push({type:"broken_promise",kind,victimIds:[...victimIds],turn:s.meta?.turn||0});
+    const d=ensureMorality(actor);d.brokenPromises++;actor.morality=clamp(actor.morality-3,0,100);
     for(const victimId of victimIds)if(findCharacter(s,victimId))adjustRelationship(s,victimId,actorId,{trust:-10,bond:-3});
-    return {recorded:true,kind,count:d.brokenPromises};
+    return {recorded:true,kind,count:d.brokenPromises,morality:actor.morality};
   }
   function recordLootTheft(s,actorId,victimIds=[],amount=1){
-    const actor=findCharacter(s,actorId);if(!actor)throw new Error("Loot theft requires an existing character.");
-    const d=ensureDisloyaltyProfile(actor);d.stolenLoot+=Math.max(1,Math.floor(Number(amount)||1));return recordBrokenPromise(s,actorId,victimIds,"loot_theft");
+    const actor=findCharacter(s,actorId);if(!actor)throw new Error("A character is required to record loot theft.");
+    const d=ensureMorality(actor);d.stolenLoot+=Math.max(1,Math.floor(Number(amount)||1));actor.morality=clamp(actor.morality-4,0,100);
+    return recordBrokenPromise(s,actorId,victimIds,"loot_theft");
   }
   function demonLordOfferAcceptanceChance(s,actorId,baseChance=25){
     const actor=findCharacter(s,actorId);if(!actor)return clamp(Number(baseChance)||0,0,100);
-    const d=ensureDisloyaltyProfile(actor),worst=Math.max(Number(d.permanent?.betrayal)||0,Number(d.permanent?.abandonment)||0,Number(d.permanent?.deception)||0);
-    const relationships=[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(v=>v.id!==actorId).map(v=>getRelationship(s,actorId,v.id));
+    const d=ensureMorality(actor),registry=s.world?.order?.namedAdventurers,party=registry&&actor.partyId?registry.parties?.[actor.partyId]:null;
+    const relatedIds=party?.memberIds?.filter(id=>id!==actorId)||[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(v=>v.id!==actorId).map(v=>v.id);
+    const relationships=relatedIds.map(id=>getRelationship(s,actorId,id));
     const avgTrust=relationships.length?relationships.reduce((n,r)=>n+r.trust,0)/relationships.length:50;
     const avgBond=relationships.length?relationships.reduce((n,r)=>n+r.bond,0)/relationships.length:20;
     const broken=d.brokenPromises*4+d.betrayals*6+d.abandonments*3;
-    return clamp((Number(baseChance)||0)+worst*35+(50-avgTrust)*.35+(25-avgBond)*.2+broken,0,100);
+    return clamp((Number(baseChance)||0)+(50-actor.morality)*.45+(50-avgTrust)*.35+(25-avgBond)*.2+broken,0,100);
   }
-  function ensureRelationships(s){s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const people=[s.player,...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(v=>v?.id);for(const p of people)ensureDisloyaltyProfile(p);for(const a of people)for(const b of people)if(a.id!==b.id){const key=relationshipKey(a.id,b.id),base=relationshipDefault(s,a.id,b.id),old=s.relationships[key];s.relationships[key]=old?{trust:clamp(Number(old.trust??base.trust),0,100),bond:clamp(Number(old.bond??base.bond),0,100)}:{trust:base.trust,bond:base.bond};}return s.relationships;}
+  function ensureRelationships(s){
+    s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};
+    const people=[s.player,...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(v=>v?.id);
+    for(const p of people)ensureMorality(p);
+    for(const [key,old] of Object.entries(s.relationships)){
+      if(!old||typeof old!=="object"||!key.includes("::")){delete s.relationships[key];continue;}
+      s.relationships[key]={trust:clamp(Number(old.trust??50),0,100),bond:clamp(Number(old.bond??10),0,100)};
+    }
+    return s.relationships;
+  }
   function getRelationship(s,a,b){if(!a||!b||a===b)return {trust:100,bond:100};s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b);if(!s.relationships[key])s.relationships[key]=relationshipDefault(s,a,b);const relationship=s.relationships[key],actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;return clone(actor?.stackGroupId?{...relationship,trust:clamp(Number(actor.stackTrust??relationship.trust),0,100)}:relationship);}
   function relationshipTier(value,type="trust"){const n=clamp(Number(value)||0,0,100),tiers=RELATIONSHIP_TIERS[type]||RELATIONSHIP_TIERS.trust;return tiers.find(v=>n>=v.min&&n<=v.max)?.name||tiers[tiers.length-1].name;}
   function adjustRelationship(s,a,b,changes={},reason=""){if(!a||!b||a===b)throw new Error("Two different character IDs are required.");s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b),r=s.relationships[key]||relationshipDefault(s,a,b),actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;if(actor?.stackGroupId)r.trust=clamp(Number(actor.stackTrust??r.trust),0,100);const before=clone(r);r.trust=clamp(Math.round(((Number(r.trust)||0)+(Number(changes.trust)||0))*100)/100,0,100);r.bond=clamp(Math.round(((Number(r.bond)||0)+(Number(changes.bond)||0))*100)/100,0,100);s.relationships[key]=r;if(actor?.stackGroupId&&changes.trust){for(const member of s.units||[])if(!member.vassal&&member.stackGroupId===actor.stackGroupId){member.stackTrust=r.trust;s.relationships[relationshipKey(member.id,"player")]={...(s.relationships[relationshipKey(member.id,"player")]||relationshipDefault(s,member.id,"player")),trust:r.trust};}}if(reason&&(changes.trust||changes.bond))addEvent(s,"relationship",reason,{fromId:a,toId:b,trust:r.trust,bond:r.bond});return {before,after:clone(r)};}
