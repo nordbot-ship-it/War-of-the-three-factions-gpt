@@ -140,6 +140,7 @@
         if(!situation.allyNeedsHealing||allyHpRatio>=.92)return -Infinity;
         const missingRatio=1-allyHpRatio;
         utility+=missingRatio*78+(situation.allyRecentlyDamaged?10:0);
+        utility+=Math.min(24,Math.max(0,Number(situation.allyTriagePriority)||0)*.16);
         if(situation.allyCritical)utility+=28;
         utility-=Math.max(0,Number(situation.healingWasteRatio)||0)*18;
       }
@@ -213,7 +214,7 @@
       const actionType=skill.actionType||"physical",support=actionType==="support",control=actionType==="control"||skill.tags?.includes("control");
       const targetValue=Math.max(0,Number(situation.targetPriority)||0);
       const rankValue=Math.max(0,Number(situation.targetRankScore)||0);
-      const supportUrgency=(situation.allyCritical?24:0)+(situation.allyHasDangerousNegativeStatus?18:0)+Math.min(18,Math.max(0,Number(situation.incomingThreat)||0)*.25);
+      const supportUrgency=(situation.allyCritical?24:0)+(situation.allyHasDangerousNegativeStatus?18:0)+Math.min(18,Math.max(0,Number(situation.incomingThreat)||0)*.25)+Math.min(16,Math.max(0,Number(situation.allyTriagePriority)||0)*.1);
       const leaderScore=support
         ?36+caution*.42+objectivePriority*.08+supportUrgency*(.35+caution/200)
         :control
