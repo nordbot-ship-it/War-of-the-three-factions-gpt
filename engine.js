@@ -2883,10 +2883,8 @@
     party.records=party.records||{};party.achievements=party.achievements||{sRankDemonLordClear:false};
     if(result.success)party.records.raidsCompleted=(Number(party.records.raidsCompleted)||0)+1;
     else party.records.raidsFailed=(Number(party.records.raidsFailed)||0)+1;
-    const credited=Array.isArray(result.participantIds)?result.participantIds:party.memberIds;
     for(const field of ["demonLordsDefeated","vassalsDefeated","priorRaidCaptivesRescued"]){
       const amount=Math.max(0,Math.floor(Number(result[field])||0));party.records[field]=(Number(party.records[field])||0)+amount;
-      if(amount)for(const id of credited){const character=registry.adventurers[id]||registry.governmentHeads[id];if(character){character.records=character.records||{};character.records[field]=(Number(character.records[field])||0)+amount;}}
     }
     if(result.sRankDemonLordClear&&result.success){
       party.achievements.sRankDemonLordClear=true;
@@ -3777,28 +3775,19 @@
       if(partyId)vassalDefeatsByParty[partyId]=(Number(vassalDefeatsByParty[partyId])||0)+1;
     }
     for(const [partyId,participantIds] of participants){
-      const party=registry.parties[partyId];if(!party)continue;
-      const surviving=participantIds.filter(id=>registry.adventurers[id]&&!["dead","retired"].includes(registry.adventurers[id].status));
-      const dead=participantIds.filter(id=>deadIds.includes(id));
-      if(!b.defeat){
-        for(const id of participantIds){
-          const combatant=persistent.find(item=>item.character.id===id)?.enemy;
-          if(combatant){combatant.records=combatant.records||{};combatant.records.raidsFailed=(Number(combatant.records.raidsFailed)||0)+1;}
-        }
-      }else{
-        // Surviving members were credited by recordSuccessfulRaid; defeated participants also took part in the successful clear.
-        for(const id of dead){
-          const combatant=persistent.find(item=>item.character.id===id)?.enemy;
-          if(combatant){combatant.records=combatant.records||{};combatant.records.raidsCompleted=(Number(combatant.records.raidsCompleted)||0)+1;}
-        }
+      if(!registry.parties[partyId])continue;
+      for(const id of participantIds){
+        const combatant=persistent.find(item=>item.character.id===id)?.enemy;
+        if(!combatant)continue;
+        combatant.records=combatant.records||{};
+        if(!b.defeat)combatant.records.raidsFailed=(Number(combatant.records.raidsFailed)||0)+1;
+        else if(deadIds.includes(id))combatant.records.raidsCompleted=(Number(combatant.records.raidsCompleted)||0)+1;
+        if(b.defeat)combatant.records.demonLordsDefeated=(Number(combatant.records.demonLordsDefeated)||0)+1;
+        const vassalCount=Number(vassalDefeatsByParty[partyId])||0;
+        if(vassalCount)combatant.records.vassalsDefeated=(Number(combatant.records.vassalsDefeated)||0)+vassalCount;
+        const rescued=Number(b.partyState?.priorRaidCaptivesRescuedByParty?.[partyId])||0;
+        if(rescued)combatant.records.priorRaidCaptivesRescued=(Number(combatant.records.priorRaidCaptivesRescued)||0)+rescued;
       }
-      recordAdventurerRaidResult(s,partyId,{
-        success:!!b.defeat,witnessed:surviving.length>0,reported:false,
-        sRankDemonLordClear:!!(b.defeat&&String(b.partyState?.dungeonRank||"").toUpperCase()==="S"),
-        participantIds,demonLordsDefeated:b.defeat?1:0,
-        vassalsDefeated:Number(vassalDefeatsByParty[partyId])||0,
-        priorRaidCaptivesRescued:Number(b.partyState?.priorRaidCaptivesRescuedByParty?.[partyId])||0
-      });
     }
     // Copy any raid-counter or morality changes made to active combat copies back to the saved character records.
     for(const {enemy,character} of persistent){
@@ -3806,6 +3795,17 @@
       if(enemy.morality!==undefined)character.morality=clamp(Number(enemy.morality)||0,0,100);
       if(enemy.conduct)character.conduct=clone(enemy.conduct);
       if(deadIds.includes(character.id))character.status="dead";
+    }
+    for(const [partyId,participantIds] of participants){
+      if(!registry.parties[partyId])continue;
+      const surviving=participantIds.filter(id=>registry.adventurers[id]&&!["dead","retired"].includes(registry.adventurers[id].status));
+      recordAdventurerRaidResult(s,partyId,{
+        success:!!b.defeat,witnessed:surviving.length>0,reported:false,
+        sRankDemonLordClear:!!(b.defeat&&String(b.partyState?.dungeonRank||"").toUpperCase()==="S"),
+        participantIds,demonLordsDefeated:b.defeat?1:0,
+        vassalsDefeated:Number(vassalDefeatsByParty[partyId])||0,
+        priorRaidCaptivesRescued:Number(b.partyState?.priorRaidCaptivesRescuedByParty?.[partyId])||0
+      });
     }
     return {tracked:persistent.length,deaths:deadIds.length,wipedParties:deathResult.wipedParties};
   }
