@@ -1984,10 +1984,10 @@
   const DOMINATION_STANCES=Object.freeze({
     challenge:{title:"Open Challenge",prompt:"The target squares up and dares you to prove that your strength is greater than theirs.",testStat:"Power",weakTo:["physical_overwhelm"],resists:["overawe"],pressure:18},
     guard:{title:"Defensive Guard",prompt:"The target closes off obvious openings and waits for you to waste your strength against their defense.",testStat:"Body",weakTo:["body_guard"],resists:["physical_overwhelm","mana_surge"],pressure:16},
-    feint:{title:"False Opening",prompt:"The target presents a tempting opening, watching to see whether you will commit carelessly.",testStat:"Knowledge",weakTo:["expose_weakness"],resists:["overawe"],pressure:18},
-    defiance:{title:"Defiant Authority",prompt:"The target tries to turn the contest into a battle of wills, refusing to acknowledge your authority.",testStat:"Magic",weakTo:["overawe"],resists:["expose_weakness"],pressure:18},
+    feint:{title:"False Opening",prompt:"The target presents a tempting opening, watching to see whether you will commit carelessly.",testStat:"Knowledge",weakTo:["body_guard"],resists:["overawe"],pressure:18},
+    defiance:{title:"Defiant Authority",prompt:"The target tries to turn the contest into a battle of wills, refusing to acknowledge your authority.",testStat:"Magic",weakTo:["overawe"],resists:["feint"],pressure:18},
     withdraw:{title:"Measured Withdrawal",prompt:"The target gives ground and tries to make you chase their terms instead of imposing your own.",testStat:"Mana",weakTo:["mana_surge"],resists:["body_guard"],pressure:14},
-    counter:{title:"Adaptive Counter",prompt:"The target has started reading your habits and is preparing for the tactic you relied on most recently.",testStat:"Last",weakTo:["expose_weakness"],resists:[],counterLastAction:true,pressure:21},
+    counter:{title:"Adaptive Counter",prompt:"The target has started reading your habits and is preparing for the tactic you relied on most recently.",testStat:"Last",weakTo:["feint"],resists:[],counterLastAction:true,pressure:21},
     desperation:{title:"Desperate Resistance",prompt:"Their resolve is nearly broken. They abandon their careful approach and make one desperate attempt to resist.",testStat:"Power",weakTo:["physical_overwhelm"],resists:["mana_surge"],pressure:20}
   });
   const DOMINATION_ACTIONS=Object.freeze([
@@ -1995,7 +1995,7 @@
     {id:"body_guard",name:"Endure",stat:"Body"},
     {id:"overawe",name:"Overawe",stat:"Magic"},
     {id:"mana_surge",name:"Mana Surge",stat:"Mana"},
-    {id:"expose_weakness",name:"Expose Weakness",stat:"Knowledge"},
+    {id:"feint",name:"Feint",stat:"Knowledge"},
     {id:"random",name:"Unpredictable",stat:"Random"}
   ]);
   function prepareDominationRound(c,target){
@@ -2052,6 +2052,7 @@
     return getVassalChallengePrompt(s);
   }
   function advanceDragonDomination(s,c,target,choice){
+    if(!c.guaranteedCounter||!c.randomCounter)prepareDominationRound(c,target);
     const action=DOMINATION_ACTIONS.find(item=>item.id===choice),isFinisher=choice==="final_submission";
     if((!action&&!isFinisher)||(isFinisher&&Number(c.resolve)>20))throw new Error("Choose an available Domination action.");
     const stance=DOMINATION_STANCES[c.stance]||DOMINATION_STANCES.challenge;
@@ -2063,7 +2064,7 @@
     else if(choice==="body_guard")damage=Math.max(3,Math.round(pressure*.42));
     else if(choice==="overawe")damage=Math.round(pressure*.72);
     else if(choice==="mana_surge")damage=Math.round(pressure*.86);
-    else if(choice==="expose_weakness")damage=Math.max(6,Math.round(7+Math.max(0,gap)*3));
+    else if(choice==="feint")damage=Math.max(6,Math.round(pressure*.68));
     else if(choice==="random")damage=Math.max(3,Math.round(pressure*.82));
     const weak=choice===c.guaranteedCounter||choice===c.randomCounter,resisted=stance.resists.includes(choice)||(stance.counterLastAction&&choice===c.lastAction);
     let matchup=weak?1.22:(resisted ? .68 : 1);
@@ -2077,15 +2078,12 @@
     c.resolve=Math.max(0,previousResolve-damage);
     let strainChange=weak?Math.max(4,Math.round(stance.pressure*.25)):resisted?Math.round(stance.pressure*1.45):Math.round(stance.pressure*.78);
     if(choice==="body_guard")strainChange-=22;
-    if(choice==="expose_weakness")strainChange+=2;
     if(repeated>0)strainChange+=4*repeated;
     c.strain=clamp(previousStrain+strainChange,0,100);
     if(weak)c.momentum=Math.min(4,(Number(c.momentum)||0)+1);
     else if(resisted)c.momentum=Math.max(0,(Number(c.momentum)||0)-1);
     else if(choice==="body_guard")c.momentum=Math.min(4,(Number(c.momentum)||0)+1);
     else c.momentum=Math.max(0,(Number(c.momentum)||0)-.5);
-    if(choice==="expose_weakness")c.weaknessRevealed=2;
-    else if(Number(c.weaknessRevealed)>0)c.weaknessRevealed--;
     const message="Round "+c.round+" · "+stance.title+": "+(action?.name||"Final Submission")+" · "+resolvedStat+" "+playerStat.rank+" vs "+targetStat.rank+" · Resolve −"+damage+" ("+Math.round(previousResolve)+" → "+Math.round(c.resolve)+") · Strain "+(strainChange<0?"−"+Math.abs(strainChange):"+"+strainChange)+" ("+Math.round(previousStrain)+" → "+Math.round(c.strain)+").";
     c.history.push({round:c.round,phase:stance.title,choice,stat:resolvedStat,success:weak||c.resolve<=0,resolveDamage:damage,strainChange,message});
     c.lastAction=choice;c.lastResolvedStat=resolvedStat;c.repeatedActionCount=repeated;
