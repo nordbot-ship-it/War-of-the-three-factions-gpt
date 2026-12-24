@@ -353,7 +353,7 @@
     const check=checkLevelRequirements(s);if(!check.canLevel)throw new Error(check.reason);
     const old=s.player.level;s.player.level++;s.player.sp+=5;
     s.player.xpProgressionType="demonLord";s.player.xpNext=xpThresholdForLevel(s.player.level+1,"demonLord");
-    s.player.apMax+=100;s.player.dpCapacity+=2;
+    s.player.apMax+=100;if(Number.isFinite(Number(s.player.baseApMax))){s.player.baseApMax+=100;syncVassalApCapacity(s);}s.player.dpCapacity+=2;
     const floors=s.dungeon.floors.length;
     addEvent(s,"leveling",`Demon Lord level increased to ${s.player.level}. AP capacity increased by 100.`,{from:old,to:s.player.level});
     return {level:s.player.level,spGained:5,apMax:s.player.apMax,dpCapacity:s.player.dpCapacity,unlockedFloor:s.player.level>floors};
@@ -1792,24 +1792,28 @@
   const VASSAL_FAIRY_AP_COST=Object.freeze({F:20,E:30,D:45,C:65,B:90,A:125,S:160});
   const VASSAL_FALLEN_AP_COST=Object.freeze({F:15,E:20,D:30,C:45,B:60,A:80,S:100});
   const VASSAL_SACRIFICE_AP_MIN=Object.freeze({F:10,E:15,D:20,C:30,B:40,A:50,S:60});
+  const VASSAL_CHALLENGE_METHODS=Object.freeze({oni:"oni_submission",slime:"slime_absorption",beast:"beast_sympathy",fallen_angel:"fallen_angel_convert"});
   function vassalRankIndex(unit){const rank=String(unit?.rank||"F").toUpperCase();return Math.max(0,CHARACTER_STAT_RANKS.indexOf(rank));}
   function vassalApRankCost(table,unit){return Number(table[String(unit?.rank||"F").toUpperCase()]||table.F);}
+  function vassalTargetById(s,id){return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||null;}
+  function isCapturedVassalTarget(s,target){return !!target&&(s.combat?.enemies||[]).some(member=>member.id===target.id)&&target.status==="captured"&&!s.combat?.active;}
   function equippedItemDefinition(item){
     if(!item)return null;
-    if(typeof item==="string")return window.GameItemCatalog?.get?.(item)||window.GameItemCatalog?.list?.({kind:"weapon"}).find(def=>def.name===item)||null;
+    if(typeof item==="string")return window.GameItemCatalog?.get?.(item)||window.GameItemCatalog?.list?.({}).find(def=>def.name===item)||null;
     return window.GameItemCatalog?.get?.(item.catalogId||item.key||item.id)||item;
   }
   function highestVassalSacrificeItem(unit){
     const candidates=[];
     for(const [slot,value] of Object.entries(unit?.equipment||{})){
-      for(const equipped of (Array.isArray(value)?value:[value])){
-        if(!equipped)continue;
+      const items=Array.isArray(value)?value:[value];
+      for(let itemIndex=0;itemIndex<items.length;itemIndex++){
+        const equipped=items[itemIndex];if(!equipped)continue;
         const definition=equippedItemDefinition(equipped);
         const apCost=Math.max(0,Number(equipped?.apCost??equipped?.apValue??equipped?.ap??definition?.apCost??definition?.apValue)||0);
-        if(apCost>0)candidates.push({slot,item:clone(equipped),definition:definition?clone(definition):null,apCost,name:equipped?.name||definition?.name||String(equipped)});
+        if(apCost>0)candidates.push({slot,itemIndex,item:clone(equipped),definition:definition?clone(definition):null,apCost,name:equipped?.name||definition?.name||String(equipped)});
       }
     }
-    candidates.sort((a,b)=>b.apCost-a.apCost||a.slot.localeCompare(b.slot));
+    candidates.sort((a,b)=>b.apCost-a.apCost||a.slot.localeCompare(b.slot)||a.itemIndex-b.itemIndex);
     return candidates[0]||null;
   }
   function bloodChaliceCount(s){
@@ -1817,35 +1821,40 @@
   }
   function vassalRelationship(s,targetId){return getRelationship(s,targetId,"player");}
   function vassalRecruitmentStatus(s,unitOrId){
-    const unit=typeof unitOrId==="string"?(s.units||[]).find(member=>member.id===unitOrId):unitOrId;
+    const unit=typeof unitOrId==="string"?vassalTargetById(s,unitOrId):unitOrId;
     if(!unit)return {allowed:false,reason:"The target is no longer available."};
-    const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),rank=String(unit.rank||"F").toUpperCase(),relationship=vassalRelationship(s,unit.id);
+    const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),rank=String(unit.rank||"F").toUpperCase(),relationship=vassalRelationship(s,unit.id),captured=isCapturedVassalTarget(s,unit);
     if(race==="human")return {allowed:relationship.bond>=80,method:"human_bond",bond:relationship.bond,requiredBond:80,reason:relationship.bond>=80?"The personal bond is strong enough.":"Build the personal bond to 80 (Soul Bound) before recruitment."};
-    if(race==="oni")return {allowed:false,method:"oni_submission",reason:"Oni Submission requires the target to be downed personally by the Demon Lord, captured, and then taken through Submission."};
+    if(race==="oni"){
+      const personallyDowned=captured&&unit.demonLordDownedById==="player";
+      return {allowed:personallyDowned,method:"oni_submission",personallyDowned,requiresCapture:true,reason:!personallyDowned?"The Demon Lord must personally down this target in combat, then capture them.":"The captured target is eligible for the Submission minigame."};
+    }
     if(race==="demonic"){
       const sacrifice=highestVassalSacrificeItem(unit),requiredAp=VASSAL_SACRIFICE_AP_MIN[rank]||VASSAL_SACRIFICE_AP_MIN.F;
       return {allowed:!!sacrifice&&sacrifice.apCost>=requiredAp,method:"hells_pact",sacrifice,requiredAp,reason:!sacrifice?"The target has no equipped item that can be sacrificed.":sacrifice.apCost<requiredAp?"The target's highest-AP equipped item is below the "+requiredAp+" AP sacrifice threshold.":"The target can offer "+sacrifice.name+" as a sacrifice."};
     }
     if(race==="elf"){
-      const apPenalty=Math.max(1,Math.ceil((Number(s.player.apMax)||100)*(VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F)));
+      const activePenalty=(s.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead").reduce((sum,v)=>sum+Math.max(0,Number(v.apCapacityPenalty)||0),0);
+      const baseAp=Number(s.player.baseApMax)||((Number(s.player.apMax)||100)+activePenalty),apPenalty=Math.max(1,Math.ceil(baseAp*(VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F)));
       const skillCount=new Set([...(unit.skills||[]),...(unit.activeSkills||[]),...(unit.unlockedActiveSkillIds||[]),...(unit.unlockedPassiveSkillIds||[]),...(unit.unlockedUltimateSkillIds||[])].map(skill=>String(skill?.id||skill?.key||skill))).size;
       return {allowed:true,method:"elven_covenant",apPenalty,skillsLost:Math.min(3,Math.ceil(skillCount/3)),reason:"The covenant permanently reduces maximum AP until this vassal dies or is released."};
     }
     if(race==="dwarf")return {allowed:false,method:"dwarven_drinking_bout",reason:"Complete the existing nine-round Drinking Bout."};
-    if(race==="slime")return {allowed:false,method:"slime_absorption",reason:"Complete the four-round Absorption minigame."};
-    if(race==="beast")return {allowed:false,method:"beast_sympathy",reason:"Complete the four-round Sympathy minigame."};
+    if(race==="slime")return {allowed:true,method:"slime_absorption",needsChallenge:true,reason:"Complete the Absorption minigame to create a loyal clone."};
+    if(race==="beast")return {allowed:true,method:"beast_sympathy",needsChallenge:true,hpSacrifice:.15,reason:"Complete the Sympathy minigame; the vassal permanently sacrifices 15% of maximum HP."};
     if(race==="fairy"){
-      const apCost=vassalApRankCost(VASSAL_FAIRY_AP_COST,unit);
-      return {allowed:relationship.trust>=85&&Number(s.player.ap)>=apCost,method:"fairy_trust",trust:relationship.trust,requiredTrust:85,apCost,reason:relationship.trust<85?"Build mutual Trust to 85 (Devoted) before the oath.":Number(s.player.ap)<apCost?"The Fairy Trust oath requires "+apCost+" AP.":"The target trusts you enough to swear the oath."};
+      const apCost=vassalApRankCost(VASSAL_FAIRY_AP_COST,unit),ready=relationship.trust>=85&&Number(s.player.ap)>=apCost;
+      return {allowed:ready,method:"fairy_trust",trust:relationship.trust,requiredTrust:85,apCost,reason:relationship.trust<85?"Build mutual Trust to 85 (Devoted) before the oath.":Number(s.player.ap)<apCost?"The Fairy Trust oath requires "+apCost+" AP.":"The target trusts you enough to swear the oath."};
     }
     if(race==="vampiric"){
       const chalices=bloodChaliceCount(s);
       return {allowed:chalices>0,method:"vampiric_bloodoath",chalices,reason:chalices>0?"A Blood Chalice is ready for the oath.":"Create a Blood Chalice in Alchemy (F-rank Potions)."};
     }
-    if(race==="dragon")return {allowed:false,method:"dragon_domination",reason:"Dragon Domination is awaiting its minigame design."};
+    if(race==="dragon")return {allowed:false,method:"dragon_domination",reason:"Dragon Domination is awaiting a selected minigame design."};
     if(race==="fallen_angel"){
       const knowledge=String(s.player?.stats?.Knowledge||"F").toUpperCase(),knowledgeIndex=CHARACTER_STAT_RANKS.indexOf(knowledge),apCost=vassalApRankCost(VASSAL_FALLEN_AP_COST,unit),trusted=relationship.trust>=70;
-      return {allowed:knowledgeIndex>=CHARACTER_STAT_RANKS.indexOf("C")&&trusted&&Number(s.player.ap)>=apCost,method:"fallen_angel_convert",trust:relationship.trust,requiredTrust:70,knowledge,requiredKnowledge:"C",apCost,reason:knowledgeIndex<CHARACTER_STAT_RANKS.indexOf("C")?"Knowledge must be C rank or higher.":!trusted?"The target must have at least 70 Trust in the Demon Lord.":Number(s.player.ap)<apCost?"Conversion requires "+apCost+" AP.":"The target is ready for conversion."};
+      const ready=knowledgeIndex>=CHARACTER_STAT_RANKS.indexOf("C")&&trusted&&Number(s.player.ap)>=apCost;
+      return {allowed:ready,method:"fallen_angel_convert",needsChallenge:true,trust:relationship.trust,requiredTrust:70,knowledge,requiredKnowledge:"C",apCost,reason:knowledgeIndex<CHARACTER_STAT_RANKS.indexOf("C")?"Knowledge must be C rank or higher.":!trusted?"The target must have at least 70 Trust in the Demon Lord.":Number(s.player.ap)<apCost?"Conversion requires "+apCost+" AP.":"The target is ready for conversion."};
     }
     return {allowed:true,method:"recruitment",reason:"Ready for recruitment."};
   }
@@ -1878,11 +1887,176 @@
     character.lostSkills=[...(character.lostSkills||[]),...lost];
     return lost;
   }
+  const VASSAL_CHALLENGES=Object.freeze({
+    oni:{title:"Oni Submission",rounds:[
+      {prompt:"The target keeps their guard high and watches your hands.",phase:"Guarded stance",correct:"feint",choices:[["feint","Draw out an opening"],["force","Drive straight through the guard"],["wait","Give them time to recover"]]},
+      {prompt:"They strain against your hold and try to break free.",phase:"Struggling against the hold",correct:"overpower",choices:[["overpower","Use controlled strength to pin them"],["taunt","Waste time mocking them"],["release","Loosen the hold"]]},
+      {prompt:"They begin to anticipate your next movement.",phase:"Reading your movement",correct:"restrain",choices:[["restrain","Change grip and restrain their movement"],["repeat","Repeat the same hold"],["retreat","Give them space"]]},
+      {prompt:"Their resistance is slowing, but they are looking for one last opening.",phase:"Resistance weakening",correct:"pressure",choices:[["pressure","Maintain steady pressure"],["rush","Make a reckless final charge"],["pause","Stop the contest"]]},
+      {prompt:"They make one final attempt to rise.",phase:"Final submission",correct:"disarm",choices:[["disarm","Remove their leverage and secure the pin"],["strike","Punish them with another blow"],["release","Let them stand"]]}
+    ]},
+    slime:{title:"Slime Absorption",rounds:[
+      {prompt:"The target's outer form resists the first contact.",phase:"Outer surface",correct:"envelop",choices:[["envelop","Spread around the outer form"],["pierce","Force a narrow entry"],["compress","Crush the surface inward"]]},
+      {prompt:"The target's limbs keep pulling free of the forming clone.",phase:"Separating the limbs",correct:"separate",choices:[["separate","Isolate each limb before drawing it in"],["swallow","Engulf everything at once"],["stretch","Pull the form apart"]]},
+      {prompt:"A dense core keeps the target's identity anchored.",phase:"Core assimilation",correct:"isolate",choices:[["isolate","Surround the core without damaging it"],["crush","Break the core"],["ignore","Leave the core untouched"]]},
+      {prompt:"Fragments of memory and instinct ripple through the slime.",phase:"Memory imprint",correct:"mimic",choices:[["mimic","Mirror the target's pattern"],["erase","Discard the pattern"],["overwrite","Force an unrelated pattern"]]},
+      {prompt:"The new body is taking shape but still wavers.",phase:"Clone stabilization",correct:"anchor",choices:[["anchor","Anchor the copied form"],["split","Create another unstable split"],["release","Let the clone dissolve"]]}
+    ]},
+    beast:{title:"Beast Sympathy",rounds:[
+      {prompt:"The target is frightened and unsure whether you are safe.",phase:"Fear",correct:"listen",choices:[["listen","Give them room to speak"],["command","Demand immediate obedience"],["dismiss","Tell them there is nothing to fear"]]},
+      {prompt:"Their words turn sharp as old anger surfaces.",phase:"Anger",correct:"validate",choices:[["validate","Acknowledge why they are angry"],["argue","Tell them they are wrong"],["threaten","Warn them to control themselves"]]},
+      {prompt:"They fall quiet as they remember a loss.",phase:"Grief",correct:"share",choices:[["share","Share a sincere part of your own burden"],["fix","Offer an immediate solution"],["ignore","Change the subject"]]},
+      {prompt:"They are proud and wary of being treated as weak.",phase:"Pride",correct:"respect",choices:[["respect","Recognize their strength without belittling them"],["flatter","Offer empty praise"],["dominate","Try to break their pride"]]},
+      {prompt:"They admit that they do not want to face the future alone.",phase:"Loneliness",correct:"reassure",choices:[["reassure","Offer a genuine place beside you"],["promise","Make a promise you cannot guarantee"],["withdraw","End the conversation"]]}
+    ]},
+    fallen_angel:{title:"Fallen Angel Conversion",rounds:[
+      {prompt:"The target repeats the oath that once defined their identity.",phase:"The old oath",correct:"question",choices:[["question","Ask what the oath truly cost them"],["mock","Ridicule the oath"],["erase","Demand they forget it"]]},
+      {prompt:"They admit that the oath left them with guilt.",phase:"Guilt",correct:"acknowledge",choices:[["acknowledge","Recognize the guilt without excusing it"],["condemn","Tell them they deserve it"],["deny","Claim nothing happened"]]},
+      {prompt:"They doubt that a different path can have meaning.",phase:"Doubt",correct:"reframe",choices:[["reframe","Show how their choices can have new meaning"],["command","Demand faith in you"],["ignore","Move on without answering"]]},
+      {prompt:"They ask what purpose remains after abandoning their former allegiance.",phase:"Purpose",correct:"offer_choice",choices:[["offer_choice","Offer a purpose they may freely accept"],["enslave","Replace one unquestioned master with another"],["deceive","Promise them anything"]]},
+      {prompt:"They must decide whether this change is truly their own.",phase:"Self-determination",correct:"accept",choices:[["accept","Let them choose the new path"],["force","Take away their choice"],["reject","Refuse their decision"]]}
+    ]}
+  });
+  function startVassalChallenge(s,targetId){
+    if(s.combat?.active)throw new Error("A vassalization challenge cannot begin during active combat.");
+    const target=vassalTargetById(s,targetId);if(!target)throw new Error("Choose a valid vassalization target.");
+    const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),method=VASSAL_CHALLENGE_METHODS[race];
+    if(!method)throw new Error("This Demon Lord race does not use a vassalization minigame.");
+    const status=vassalRecruitmentStatus(s,target);
+    if(race==="oni"&&!status.allowed)throw new Error(status.reason);
+    if(race==="fallen_angel"&&!status.allowed)throw new Error(status.reason);
+    if(s.vassalChallenge?.status==="playing")throw new Error("Finish or cancel the current vassalization challenge first.");
+    const prompts=VASSAL_CHALLENGES[race].rounds,rankIndex=vassalRankIndex(target);
+    s.vassalChallenge={targetId:target.id,race,method,round:1,score:0,requiredScore:Math.min(9,6+Math.ceil(rankIndex/2)),status:"playing",history:[],startedTurn:s.meta.turn,title:VASSAL_CHALLENGES[race].title};
+    addEvent(s,"vassal",VASSAL_CHALLENGES[race].title+" began for "+target.name+".");
+    return getVassalChallengePrompt(s);
+  }
+  function getVassalChallengePrompt(s){
+    const c=s?.vassalChallenge;if(!c)return null;
+    const spec=VASSAL_CHALLENGES[c.race],round=spec?.rounds?.[(Number(c.round)||1)-1];
+    return {title:spec?.title||c.title||"Vassalization Challenge",targetId:c.targetId,race:c.race,round:c.round,rounds:spec?.rounds?.length||5,score:c.score,requiredScore:c.requiredScore,status:c.status,history:clone(c.history||[]),prompt:round?.prompt||"",phase:round?.phase||"",choices:clone(round?.choices||[]),result:c.result||""};
+  }
+  function completeVassalRecruitment(s,targetId,options={}){
+    if(s.combat?.active)throw new Error("Vassalization can only be completed after combat ends.");
+    const target=vassalTargetById(s,targetId);if(!target)throw new Error("The vassalization target is no longer available.");
+    const isEnemy=(s.combat?.enemies||[]).some(member=>member.id===target.id),isFriendly=(s.units||[]).some(member=>member.id===target.id&&!member.vassal&&!member.vassalId);
+    if(!isEnemy&&!isFriendly)throw new Error("Choose a valid friendly unit or captured enemy.");
+    if(isEnemy&&!isCapturedVassalTarget(s,target))throw new Error("An enemy must be captured before vassalization.");
+    if(isFriendly&&target.status!=="active")throw new Error("Only an active allied unit can become a vassal.");
+    const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),status=vassalRecruitmentStatus(s,target),method=status.method||"recruitment";
+    if(race==="dwarf"&&options.dwarvenCeremonyComplete!==true)throw new Error("A Dwarf Demon Lord must win the existing Drinking Bout.");
+    if(race==="dragon")throw new Error("Dragon Domination has not been selected for implementation yet.");
+    if(["oni_submission","slime_absorption","beast_sympathy","fallen_angel_convert"].includes(method)){
+      const challenge=s.vassalChallenge;
+      if(options.challengeComplete!==true||challenge?.status!=="won"||challenge.targetId!==targetId||challenge.method!==method)throw new Error("Complete the matching vassalization minigame first.");
+    }else if(!status.allowed)throw new Error(status.reason||"The target does not meet this race's vassal requirements.");
+    if(s.vassals.length>=5+Math.floor((s.player.level-3)/5)*5)throw new Error("Vassal capacity reached.");
+    const sacrifice=method==="hells_pact"?highestVassalSacrificeItem(target):null;
+    if(method==="hells_pact"&&(!sacrifice||sacrifice.apCost<(status.requiredAp||VASSAL_SACRIFICE_AP_MIN[String(target.rank||"F").toUpperCase()]||10)))throw new Error("The target no longer has an eligible sacrifice item.");
+    if(method==="vampiric_bloodoath"&&bloodChaliceCount(s)<1)throw new Error("A Blood Chalice is required for the Bloodoath.");
+    if(method==="fairy_trust"&&s.player.ap<status.apCost)throw new Error("Not enough AP for the Fairy Trust oath.");
+    if(method==="fallen_angel_convert"&&s.player.ap<status.apCost)throw new Error("Not enough AP to convert this target.");
+    let baseAp=s.player.baseApMax;
+    if(method==="elven_covenant"){
+      const activePenalty=(s.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead").reduce((sum,v)=>sum+Math.max(0,Number(v.apCapacityPenalty)||0),0);
+      baseAp=Math.max(1,Number(baseAp)||((Number(s.player.apMax)||100)+activePenalty));
+    }
+    const originalRace=String(target.race||target.unitKey||"human"),name=String(target.name||originalRace),definition=UNIT_CATALOG[target.unitKey]||{};
+    const isFallen=method==="fallen_angel_convert";
+    const carriedEquipment=clone(target.equipment||{});
+    let sacrificedItem=null;
+    if(sacrifice){
+      const current=target.equipment?.[sacrifice.slot];
+      if(Array.isArray(current)){current.splice(sacrifice.itemIndex,1);if(!current.length)delete target.equipment[sacrifice.slot];}
+      else delete target.equipment[sacrifice.slot];
+      sacrificedItem=clone(sacrifice.item);
+      const inventoryItem=typeof sacrificedItem==="string"?{key:sacrificedItem,catalogId:sacrificedItem,name:sacrifice.name,kind:sacrifice.definition?.kind||"misc",rank:sacrifice.definition?.rank||target.rank,count:1}:({...sacrificedItem,key:sacrificedItem.key||sacrificedItem.catalogId||sacrifice.definition?.id||sacrificedItem.id,catalogId:sacrificedItem.catalogId||sacrifice.definition?.id||undefined,count:1});
+      s.inventory.items=s.inventory.items||[];s.inventory.items.push(inventoryItem);
+    }
+    if(method==="fairy_trust"||method==="fallen_angel_convert")spendAP(s,status.apCost);
+    if(method==="vampiric_bloodoath"){
+      const chalice=(s.inventory.items||[]).find(item=>[item.key,item.catalogId,item.id].some(value=>String(value||"").toLowerCase()==="blood_chalice")&&Number(item.count)>0);
+      if(!chalice)throw new Error("A Blood Chalice is required for the Bloodoath.");
+      chalice.count=Math.max(0,Number(chalice.count)-1);if(!chalice.count)s.inventory.items=s.inventory.items.filter(item=>item!==chalice);
+    }
+    const character={
+      ...clone(target),
+      name,
+      race:isFallen?"fallen_angel":originalRace,
+      method,
+      level:target.level||1,
+      rank:target.rank||definition.rank||"F",
+      equipment:carriedEquipment,
+      skills:clone(target.skills||[]),
+      activeSkills:clone(target.activeSkills||[]),
+      unlockedActiveSkillIds:clone(target.unlockedActiveSkillIds||[]),
+      unlockedPassiveSkillIds:clone(target.unlockedPassiveSkillIds||[]),
+      unlockedUltimateSkillIds:clone(target.unlockedUltimateSkillIds||[]),
+      sp:target.sp||0,
+      statRanks:clone(target.statRanks||target.stats||{}),
+      maxHpMultiplier:method==="beast_sympathy"?Math.max(.1,Number(target.maxHpMultiplier)||1)*.85:(Number(target.maxHpMultiplier)||1),
+      elementalAffinity:isFallen?"light":target.elementalAffinity
+    };
+    const v=createVassal(s,character);
+    v.sourceCharacterId=target.id;
+    if(isFriendly&&target.unitKey){
+      const count=Math.max(1,Number(target.count)||1),unitHp=Math.max(1,Number(target.unitMaxHp)||Number(target.maxHp)/count||1000000),ratio=Math.max(0,Math.min(1,(Number(target.hp)||0)/Math.max(1,Number(target.maxHp)||unitHp*count)));
+      v.sourceUnitKey=target.unitKey;
+      if(count===1)s.units=s.units.filter(unit=>unit.id!==target.id);
+      else {target.count=count-1;target.maxHp=Math.max(1,(Number(target.maxHp)||unitHp*count)-unitHp);target.hp=Math.max(0,(Number(target.hp)||0)-unitHp*ratio);target.totalSize=stackSizeFor(target);target.poise=target.totalSize*10;}
+    }else if(isEnemy){
+      target.status="vassaled";target.vassalizedById=v.id;
+      s.prisoners=(s.prisoners||[]).filter(prisoner=>prisoner.capturedFromId!==target.id);
+    }
+    if(method==="elven_covenant"){
+      const rank=String(target.rank||"F").toUpperCase(),penalty=Math.max(1,Math.ceil(baseAp*(VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F)));
+      v.apCapacityPenalty=penalty;v.apCapacityPenaltyRate=VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F;
+      v.covenantCreatedTurn=s.meta.turn;v.lostSkills=removeRandomVassalSkills(v);
+      syncVassalApCapacity(s);
+    }
+    if(method==="beast_sympathy")v.maxHpSacrifice=.15;
+    const upgradedStat=isFallen?"Knowledge":"Power",statIncrease=increaseCharacterStatRank(v,upgradedStat);
+    const proxy=s.units.find(unit=>unit.vassalId===v.id);
+    if(proxy){
+      proxy.statRanks=clone(v.statRanks);proxy.statInvestment=clone(v.statInvestment);proxy.statProgress=clone(v.statProgress);
+      proxy.skills=clone(v.skills||[]);proxy.activeSkills=clone(v.activeSkills||[]);proxy.unlockedActiveSkillIds=clone(v.unlockedActiveSkillIds||[]);
+      proxy.unlockedPassiveSkillIds=clone(v.unlockedPassiveSkillIds||[]);proxy.unlockedUltimateSkillIds=clone(v.unlockedUltimateSkillIds||[]);
+      if(method==="beast_sympathy"){proxy.maxHp=Math.max(1,Math.floor(proxy.maxHp*.85));proxy.unitMaxHp=proxy.maxHp;proxy.hp=Math.min(proxy.hp,proxy.maxHp);v.maxHp=proxy.maxHp;v.hp=proxy.hp;}
+    }
+    if(isFallen){v.originalRace=originalRace;v.elementalAffinity="light";if(proxy)proxy.elementalAffinity="light";}
+    if(sacrificedItem)v.sacrificedItem=sacrificedItem;
+    if(options.challengeComplete)s.vassalChallenge={...s.vassalChallenge,status:"won",vassalId:v.id};
+    addEvent(s,"vassal",name+" became a "+(isFallen?"Fallen Angel ":"")+ "vassal through "+method.replace(/_/g," ")+".",{vassalId:v.id,sourceCharacterId:target.id,originalRace,statIncrease,apCapacityPenalty:v.apCapacityPenalty||0,skillsLost:v.lostSkills||[],sacrificedItem});
+    if(isEnemy&&s.combat?.enemies)updateBattleClearState(s.combat);
+    return clone(v);
+  }
+  function advanceVassalChallenge(s,targetId,choice){
+    const c=s.vassalChallenge;if(!c||c.status!=="playing"||c.targetId!==targetId)throw new Error("There is no matching active vassalization challenge.");
+    const target=vassalTargetById(s,targetId);if(!target)throw new Error("The challenge target is no longer available.");
+    const round=VASSAL_CHALLENGES[c.race]?.rounds?.[c.round-1];if(!round)throw new Error("The challenge has no remaining rounds.");
+    const selected=round.choices.find(option=>option[0]===choice);if(!selected)throw new Error("Choose one of the displayed responses.");
+    const success=choice===round.correct,points=success?2:0;c.score+=points;
+    const message="Round "+c.round+" — "+round.phase+": "+selected[1]+(success?" · Good read (+2).":" · The approach did not work.");
+    c.history.push({round:c.round,phase:round.phase,choice,success,points,message});
+    if(c.race==="beast")adjustRelationship(s,target.id,"player",success?{trust:2,bond:3}:{trust:-1,bond:0},success?"A sincere response strengthened the mutual bond.":"The attempted response did not build trust.");
+    c.round++;
+    const total=VASSAL_CHALLENGES[c.race].rounds.length;
+    if(c.round>total){
+      if(c.score>=c.requiredScore){
+        c.status="won";
+        try{const v=completeVassalRecruitment(s,targetId,{challengeComplete:true});c.vassalId=v.id;c.result=c.race==="slime"?"The target's pattern was absorbed and rebuilt in a stable clone.":c.race==="beast"?"The target accepted the mutual bond and sacrificed 15% of maximum HP.":c.race==="fallen_angel"?"The old oath was relinquished. The target was reborn as a Fallen Angel.":"The target submitted to the Oni Demon Lord."; }
+        catch(error){c.status="lost";c.result=error?.message||String(error);}
+      }else{c.status="lost";c.result="The challenge failed. The target resisted the vassal oath.";}
+      addEvent(s,"vassal",c.result,{targetId});
+    }
+    return getVassalChallengePrompt(s);
+  }
+  function cancelVassalChallenge(s){if(!s.vassalChallenge)return false;if(s.vassalChallenge.status==="playing")s.vassalChallenge.status="cancelled";s.vassalChallenge=null;return true;}
   function vassalCombatStats(v){
     const key=String(v?.race||"human").toLowerCase().trim().replace(/[ -]/g,"_"),base=VASSAL_RACE_BASELINES[key]||VASSAL_RACE_BASELINES.human;
     const level=Math.min(100,Math.max(1,Math.floor(Number(v?.level)||1))),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
     const levelScale=1+(level-1)*.06,rankScale=VASSAL_RANK_MULTIPLIER[rank]||1;
-    return {hp:Math.max(1,Math.round(base.hp*levelScale*rankScale)),damage:Math.max(1,Math.round(base.damage*levelScale*rankScale)),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
+    return {hp:Math.max(1,Math.round(base.hp*levelScale*rankScale*Math.max(.1,Number(v?.maxHpMultiplier)||1))),damage:Math.max(1,Math.round(base.damage*levelScale*rankScale)),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
   }
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
@@ -1915,7 +2089,7 @@
     const cap=5+Math.floor((s.player.level-3)/5)*5;if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
     if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
     const initialRank=CHARACTER_STAT_RANKS.includes(String(character.rank||"").toUpperCase())?String(character.rank).toUpperCase():"E";
-    const v={id:uid("vassal"),name:character.name,race:character.race,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),skills:clone(character.skills||[]),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
+    const v={id:uid("vassal"),name:character.name,race:character.race,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),skills:clone(character.skills||[]),activeSkills:clone(character.activeSkills||[]),unlockedActiveSkillIds:clone(character.unlockedActiveSkillIds||[]),unlockedPassiveSkillIds:clone(character.unlockedPassiveSkillIds||[]),unlockedUltimateSkillIds:clone(character.unlockedUltimateSkillIds||[]),maxHpMultiplier:Math.max(.1,Number(character.maxHpMultiplier)||1),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
     ensureCharacterStats(v);recordEvolutionMilestones(v);
     const stats=vassalCombatStats(v),f=floor(s,"floor-1"),throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9};
     v.hp=stats.hp;v.maxHp=stats.hp;v.damage=stats.damage;v.speed=stats.speed;v.deployment.position={x:throne.x,y:throne.y};
@@ -1923,26 +2097,14 @@
     for(const other of s.vassals)if(other.id!==v.id){adjustRelationship(s,v.id,other.id,{trust:5,bond:3});adjustRelationship(s,other.id,v.id,{trust:5,bond:3});}
     addEvent(s,"vassal",v.name+" has become your vassal and is stationed in the Throne Room.",{vassalId:v.id});return clone(v);
   }
-  function makeUnitVassal(s,unitId,options={}) {
+  function makeUnitVassal(s,unitId,options={}){
     if(s.combat?.active)throw new Error("A friendly unit cannot be made a vassal during combat.");
-    if(s.player.level<3||!s.player.raceChosen||String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")==="demon_lord")throw new Error("Choose a qualifying Demon Lord race at level 3 before recruiting vassals.");
-    const demonLordRace=String(s.player.race||"").trim().toLowerCase().replace(/[ -]/g,"_");
-    if(demonLordRace==="dwarf"&&options.dwarvenCeremonyComplete!==true)throw new Error("A Dwarf Demon Lord must win the drinking bout and swear the vassal oath before recruiting.");
-    const unit=s.units.find(u=>u.id===unitId&&!u.vassal&&!u.vassalId&&u.status==="active"&&u.unitKey);
-    if(!unit)throw new Error("Choose an active friendly summoned unit stack.");
-    const count=Math.max(1,Number(unit.count)||1),unitHp=Math.max(1,Number(unit.unitMaxHp)||Number(unit.maxHp)/count||1000000),ratio=Math.max(0,Math.min(1,(Number(unit.hp)||0)/Math.max(1,Number(unit.maxHp)||unitHp*count)));
-    const def=UNIT_CATALOG[unit.unitKey]||{},race=String(unit.race||def.race||unit.unitKey),baseName=String(unit.name||def.name||unit.unitKey),existing=s.vassals.filter(v=>v.sourceUnitKey===unit.unitKey).length,name=baseName+(existing?" "+(existing+1):"");
-    const v=createVassal(s,{name,race,method:"monster_conversion",level:unit.level||1,rank:unit.rank||def.rank||"F",skills:clone(unit.skills||[]),sp:unit.sp||0,statRanks:clone(unit.statRanks||{})});
-    v.sourceUnitKey=unit.unitKey;
-    if(count===1)s.units=s.units.filter(u=>u.id!==unit.id);
-    else {unit.count=count-1;unit.maxHp=Math.max(1,(Number(unit.maxHp)||unitHp*count)-unitHp);unit.hp=Math.max(0,(Number(unit.hp)||0)-unitHp*ratio);unit.totalSize=stackSizeFor(unit);unit.poise=unit.totalSize*10;}
-    addEvent(s,"vassal",name+" was recruited from a friendly summoned "+baseName+".",{vassalId:v.id,sourceUnitId:unit.id,unitKey:unit.unitKey});
-    return clone(v);
+    return completeVassalRecruitment(s,unitId,options);
   }
   function makeSlimeVassal(s,unitId) {const unit=s.units.find(u=>u.id===unitId);if(!unit||unit.unitKey!=="slime")throw new Error("Choose an active summoned slime stack.");return makeUnitVassal(s,unitId);}
   function releaseVassal(s,id) {
     const i=s.vassals.findIndex(v=>v.id===id);if(i<0)throw new Error("Vassal not found.");
-    const v=s.vassals[i];detachVassalFromStack(s,v);s.vassals.splice(i,1);s.units=s.units.filter(u=>u.vassalId!==id);s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);
+    const v=s.vassals[i];detachVassalFromStack(s,v);s.vassals.splice(i,1);s.units=s.units.filter(u=>u.vassalId!==id);s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);syncVassalApCapacity(s);
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
@@ -1957,7 +2119,7 @@
       if(target.deathCause==="pain shock"){
         target.status="defeated";target.icon="💀";b.log.unshift(target.name+" died from pain shock.");
       }else if(Math.random()<.20){
-        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.icon="✚";addInjury(target,"Critical injury");
+        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.demonLordDownedById=attacker?.id==="player"?"player":null;target.icon="✚";addInjury(target,"Critical injury");
         b.log.unshift(target.name+" was critically injured and is downed.");
       }else{
         target.status="defeated";target.icon="💀";
@@ -1978,7 +2140,7 @@
     }else{
       const chance=target.hp/Math.max(1,target.maxHp)<=.33?.10:.03;
       if(Math.random()<chance){
-        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.downedHp=target.hp;target.hp=0;target.icon="✚";addInjury(target,"Combat injury");
+        target.status="downed";target.downedAtTurn=b.turn;target.downedAtRound=b.round;target.downedHp=target.hp;target.demonLordDownedById=attacker?.id==="player"?"player":null;target.hp=0;target.icon="✚";addInjury(target,"Combat injury");
         b.log.unshift(target.name+" was knocked down by the hit.");
       }
     }
@@ -2824,6 +2986,7 @@
       addEvent(s,"unit",detached.name+" rejoined its original stack after combat. Shared Trust, orders, and objective were retained.");
     }
     for(const v of s.vassals||[])syncVassalUnit(s,v);
+    syncVassalApCapacity(s);
     if(b.partyState){
       const isVengeance=b.partyState.objective==="vengeance";
       for(const enemy of b.enemies||[]){
@@ -4812,7 +4975,7 @@
   }
   function save(s) {
     assertState(s);
-    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","combat","gameOver"];
+    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","combat","gameOver","vassalChallenge"];
     const out={format:"three-factions-dungeon-state",formatVersion:2,state:{}};
     for(const key of allowed)if(s[key]!==undefined)out.state[key]=clone(s[key]);
     // Unit identity and progression persist; their balance and presentation values
@@ -4828,7 +4991,7 @@
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
