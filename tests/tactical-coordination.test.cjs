@@ -534,6 +534,8 @@ test("cowardly self-preservationists with poor party trust bolt for the entrance
   };
   party.leaderId = members[1].id;
   for (const member of members.slice(1)) {
+    member.personality = "loyal";
+    member.playstyle = { survival: { self_preservation: 0, risk_tolerance: 100, ally_preservation: 100 }, teamwork: { protect_allies: 100 } };
     state.relationships[coward.id + "::" + member.id] = { trust: 0, bond: 0 };
   }
 
@@ -662,4 +664,77 @@ test("the retreat plan persists individual bolt and ruthless behavior assignment
   assert.deepEqual(loaded.combat.partyState.retreatPlan.bolterIds, party.retreatPlan.bolterIds);
   assert.deepEqual(loaded.combat.partyState.retreatPlan.ruthlessIds, party.retreatPlan.ruthlessIds);
   assert.deepEqual(loaded.combat.partyState.retreatPlan.routBehaviors, party.retreatPlan.routBehaviors);
+});
+
+
+test("a self-preserving member breaks away during the rally phase instead of waiting for the group", () => {
+  const state = combatState(4);
+  const battle = state.combat;
+  const party = battle.partyState;
+  const members = battle.enemies.filter(member => member.status === "active");
+  const runner = members[0];
+  const anchor = members[1];
+  for (const member of members.slice(2)) { member.status = "defeated"; member.hp = 0; }
+  party.leaderId = anchor.id;
+  party.entrance = { x: 0, y: 2 };
+  party.retreatReason = "Test rout with a straggler";
+  anchor.personality = "loyal";
+  anchor.playstyle = { survival: { self_preservation: 0, risk_tolerance: 100, ally_preservation: 100 }, teamwork: { protect_allies: 100 } };
+  runner.personality = "cowardly";
+  runner.playstyle = { survival: { self_preservation: 100, risk_tolerance: 0, ally_preservation: 0 }, teamwork: { protect_allies: 0 } };
+  runner.disloyalty = { permanent: { betrayal: 0, abandonment: 1, deception: 0 }, secrets: [], betrayals: 0, abandonments: 0, brokenPromises: 0, stolenLoot: 0 };
+  anchor.position = { x: 2, y: 2 };
+  runner.position = { x: 6, y: 2 };
+  runner.turnBP = 5;
+  anchor.turnBP = 5;
+  state.relationships[runner.id + "::" + anchor.id] = { trust: 0, bond: 0 };
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .01;
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.ok(party.retreatPlan.bolterIds.includes(runner.id));
+  assert.equal(party.mode, "retreating");
+  assert.ok(runner.position.x < 6, "the bolter advances toward the entrance during the group's rally phase");
+  assert.equal(anchor.position.x, 2, "the cohesive party member holds the rally point instead of chasing the bolter");
+  assert.equal(runner.status, "active");
+});
+
+test("a retreating member can shove a fellow invader out of the route to the entrance", () => {
+  const state = combatState(4);
+  const battle = state.combat;
+  const party = battle.partyState;
+  const members = battle.enemies.filter(member => member.status === "active");
+  const mover = members[0];
+  const blocker = members[1];
+  for (const member of members.slice(2)) { member.status = "defeated"; member.hp = 0; }
+  party.leaderId = mover.id;
+  party.entrance = { x: 0, y: 1 };
+  party.retreatReason = "Test rout with a blocked exit";
+  mover.personality = "brave";
+  mover.playstyle = { survival: { self_preservation: 100, risk_tolerance: 20, ally_preservation: 0 } };
+  blocker.personality = "protective";
+  blocker.playstyle = { survival: { self_preservation: 0, risk_tolerance: 100, ally_preservation: 100 }, teamwork: { protect_allies: 100 } };
+  mover.position = { x: 2, y: 1 };
+  blocker.position = { x: 1, y: 1 };
+  mover.turnBP = 6;
+  blocker.turnBP = 0;
+  blocker.statusEffects = [...(blocker.statusEffects || []), { id: "rout-test-stun", key: "stunned", remainingTurns: 2, amount: 1 }];
+  state.relationships[mover.id + "::" + blocker.id] = { trust: 50, bond: 20 };
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => .5;
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
+
+  assert.ok(battle.log.some(line => line.includes(mover.name + " shoved past " + blocker.name)), battle.log.slice(0, 10).join(" | "));
+  assert.deepEqual(mover.position, { x: 1, y: 1 });
+  assert.deepEqual(blocker.position, { x: 2, y: 1 });
 });
