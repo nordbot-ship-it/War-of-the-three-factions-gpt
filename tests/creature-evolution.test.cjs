@@ -484,6 +484,20 @@ test("Uncaring Slimes ignore unlocked self-support skills", () => {
     "an uncaring Slime should ignore support skills, even when only one is unlocked");
 });
 
+test("legacy Slime saves migrate to the uncaring personality and prey-seeking profile", () => {
+  const { state, unit } = summon("slime", "slime");
+  unit.personality = "cautious";
+  unit.playstyle.survival.self_preservation = 95;
+  unit.playstyle.movement.disengage = 95;
+
+  const loaded = E.load(E.save(state));
+  const restored = loaded.units.find(entry => entry.id === unit.id);
+  assert.equal(restored.personality, "uncaring");
+  assert.equal(restored.playstyle.survival.self_preservation, 0);
+  assert.equal(restored.playstyle.movement.disengage, 0);
+  assert.equal(restored.playstyle.movement.pursue, 100);
+});
+
 test("creature personality and skill pools rehydrate on save load", () => {
   const { state, unit } = summon("wolf", "wolf");
   const savedProfile = JSON.parse(JSON.stringify(unit.playstyle));
