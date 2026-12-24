@@ -1956,8 +1956,7 @@
     return {rate:0,flat:VASSAL_ELF_AP_OVERFLOW_COST,base,penalty:VASSAL_ELF_AP_OVERFLOW_COST,currentRate:totals.rate};
   }
   function dominationStatRank(character,stat){
-    const stats=character?.statRanks||character?.stats||{};
-    const rank=String(stats?.[stat]||character?.[stat.toLowerCase()+"Rank"]||character?.rank||"F").toUpperCase();
+    const rank=String(character?.statRanks?.[stat]??character?.stats?.[stat]??character?.[stat.toLowerCase()+"Rank"]??character?.rank??"F").toUpperCase();
     const index=CHARACTER_STAT_RANKS.indexOf(rank);
     return {rank:index>=0?rank:"F",index:index>=0?index:0};
   }
