@@ -10,10 +10,11 @@ const classes=[
  {id:"spellblade",name:"Spellblade",rank:"A",category:"Mage"},
  {id:"worldbreaker",name:"Worldbreaker",rank:"S",category:"Mage"},
  {id:"ranger",name:"Ranger",rank:"D",category:"Ranged Fighter"},
- {id:"healer",name:"Healer",rank:"B",category:"Healer"}
+ {id:"healer",name:"Healer",rank:"B",category:"Healer"},
+ {id:"support",name:"Support",rank:"C",category:"Support"}
 ];
 const cat=S.build({classes});
-assert.equal(Object.keys(cat.classes).length,6);
+assert.equal(Object.keys(cat.classes).length,7);
 for(const roster of Object.values(cat.classes)){assert.equal(roster.active.length,10);assert.equal(roster.passive.length,10);}
 for(const category of S.CATEGORIES)assert.equal(cat.ultimates[category].length,20);
 assert.ok(cat.ultimates.Mage.every(skill=>skill.actionType==="spell"));
@@ -26,6 +27,13 @@ assert.ok(cat.classes.ranger.active.every(skill=>skill.actionType==="ranged"));
 assert.ok(cat.classes.ranger.active.every(skill=>skill.accuracy>=45&&skill.accuracy<=100));
 assert.ok(cat.classes.healer.active.some(skill=>skill.actionType==="support"&&skill.baseHealing>0));
 assert.ok(cat.classes.healer.skillPreferences.healing>90);
+assert.ok(cat.classes.healer.active.find(skill=>skill.name==="Healing Wave").baseHealing>0,"Healing Wave should restore HP rather than create a shield");
+assert.ok(cat.classes.healer.active.find(skill=>skill.name==="Sanctuary").baseShield>0,"Sanctuary should provide a real shield");
+assert.ok(!cat.classes.support.active.some(skill=>skill.baseHealing>0),"support specialists should focus on buffs, cleansing, and shielding rather than healer-only spells");
+const purgeSkill=cat.classes.support.active.find(skill=>skill.name==="Purge");
+assert.ok(purgeSkill.statusEffects.some(effect=>effect.key==="cleansed"),"Purge should target negative status effects");
+const hasteSkill=cat.classes.support.active.find(skill=>skill.name==="Haste");
+assert.ok(hasteSkill.statusEffects.some(effect=>effect.key==="hastened"),"Haste should apply a speed buff");
 assert.ok(!mage.active.some(skill=>skill.name.startsWith("Worldbreaker ")),
   "active skill names should not repeat their class name");
 assert.ok(!mage.passive.some(skill=>skill.name.startsWith("Worldbreaker ")),
@@ -44,6 +52,13 @@ assert.ok(tankShieldPool.length>=1,"tank classes should have real defensive supp
 const tankShieldSituation={distance:0,allyThreatened:true,allyAlreadyShielded:false,hasUsefulBuffTarget:true,allyNeedsBuff:true,mana:100,stamina:100,bp:8};
 assert.ok(S.chooseTacticalSkill(tankShieldPool,tank.skillPreferences,tankShieldSituation,91),"tank AI should choose a shield skill when an ally is threatened");
 assert.equal(S.chooseTacticalSkill(tankShieldPool,tank.skillPreferences,{...tankShieldSituation,allyThreatened:false},91),null,"tank AI should not waste a shield skill when nobody is threatened");
+const supportCleansePool=cat.classes.support.active.filter(skill=>skill.statusEffects.some(effect=>effect.key==="cleansed"));
+assert.ok(S.chooseTacticalSkill(supportCleansePool,cat.classes.support.skillPreferences,{distance:0,allyHasNegativeStatus:true,allyHasDangerousNegativeStatus:true,mana:100,stamina:100,bp:8},92),"support AI should cleanse allies with negative status effects");
+assert.equal(S.chooseTacticalSkill(supportCleansePool,cat.classes.support.skillPreferences,{distance:0,allyHasNegativeStatus:false,mana:100,stamina:100,bp:8},92),null,"support AI should not waste cleansing actions when no ally needs cleansing");
+const hasteOnly=cat.classes.support.active.filter(skill=>skill.statusEffects.some(effect=>effect.key==="hastened"));
+const hasteSituation={distance:0,hasUsefulBuffTarget:true,allyNeedsBuff:true,supportMissingEffectKeys:["hastened"],mana:100,stamina:100,bp:8};
+assert.ok(S.chooseTacticalSkill(hasteOnly,cat.classes.support.skillPreferences,hasteSituation,93),"support AI should use Haste when an ally lacks the effect");
+assert.equal(S.chooseTacticalSkill(hasteOnly,cat.classes.support.skillPreferences,{...hasteSituation,supportMissingEffectKeys:[]},93),null,"support AI should avoid repeating a buff already present on every eligible ally");
 const tauntSkill=tank.active.find(skill=>skill.actionType==="control");
 assert.ok(tauntSkill&&tauntSkill.statusEffects.some(effect=>effect.key==="taunted"),"tank control skills should apply taunt");
 assert.ok(S.preferenceScore(tankShieldPool[0],tank.skillPreferences)>S.preferenceScore(tank.active.find(skill=>skill.actionType==="physical"),tank.skillPreferences),"tank preferences should favor defensive skills over ordinary physical skills");
