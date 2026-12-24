@@ -5293,4 +5293,69 @@
     "magicalResistance": 0.26,
     "crafting": 0.25
   }
-]
+];
+  for (const entry of entries) {
+    const {playstyleTemplate,...unit} = entry;
+    unit.playstyle = JSON.parse(JSON.stringify(roleTemplates[playstyleTemplate] || roleTemplates.rat));
+    const p = unit.playstyle;
+    const add = (group, values) => {
+      if (!p[group]) return;
+      for (const [key, value] of Object.entries(values)) {
+        if (key in p[group]) p[group][key] = Math.max(0, Math.min(100, p[group][key] + value));
+      }
+    };
+    const lineage = unit.raceSummonRequirement;
+    if (lineage === "fairy") {
+      add("movement",{close_distance:20,pursue:25,flank:30,disengage:-25});
+      add("formation",{flanker:30,backstab:25,frontline:-20});
+      add("action_preferences",{attack:10,charge:20,retreat:-20,use_skill:10});
+      add("teamwork",{coordinate_attacks:25,surround_enemy:35,stay_with_stack:15});
+      add("survival",{risk_tolerance:25,fight_to_death:20,critical_health_retreat:-20});
+      add("party_leadership",{aggressiveness:20,recklessness:20});
+    } else if (lineage === "demonic" || lineage === "fallen_angel") {
+      add("action_preferences",{use_spell:35,use_skill:20,attack:-10});
+      add("skill_preferences",{spell:45,offensive:20,control:15,physical_fighter:-20});
+      add("target_preferences",{enemy_mage:20,enemy_support:20,highest_threat:10});
+      add("party_leadership",{tactical_intelligence:15});
+    } else if (lineage === "elf") {
+      add("formation",{backline:20,midline:10,frontline:-25});
+      add("action_preferences",{use_spell:30,use_skill:20});
+      add("skill_preferences",{spell:30,ranged:35,ranged_fighter:25,physical_fighter:-20});
+      add("target_preferences",{enemy_mage:20,enemy_ranged:20,enemy_healer:15});
+    } else if (lineage === "dwarf") {
+      add("formation",{frontline:20,backline:-15});
+      add("action_preferences",{block:25,guard:25,counterattack:20,attack:10});
+      add("skill_preferences",{tank:25,physical_fighter:20,physical:15,defensive:20});
+      add("survival",{self_preservation:15,protect_allies:10});
+    } else if (lineage === "oni") {
+      add("formation",{frontline:20,backline:-20});
+      add("movement",{close_distance:20,pursue:20});
+      add("action_preferences",{attack:25,charge:25,counterattack:15,use_spell:-20});
+      add("skill_preferences",{physical_fighter:30,physical:30,offensive:20,spell:-25});
+      add("survival",{risk_tolerance:15,fight_to_death:15});
+    } else if (lineage === "slime") {
+      add("action_preferences",{use_skill:25,use_spell:15,guard:10});
+      add("skill_preferences",{support:40,healing:35,shielding:35,buff:30,defensive:20});
+      add("teamwork",{heal_ally:35,revive_ally:20,protect_allies:25,assist_ally:20});
+      add("survival",{ally_preservation:25,self_preservation:15});
+    } else if (lineage === "beast") {
+      add("movement",{close_distance:20,pursue:30,flank:20,disengage:10});
+      add("action_preferences",{charge:30,attack:20,dodge:10});
+      add("skill_preferences",{physical_fighter:25,physical:25,offensive:20});
+      add("survival",{risk_tolerance:15});
+    } else if (lineage === "dragon") {
+      add("formation",{frontline:20,backline:-10});
+      add("action_preferences",{guard:20,block:20,use_spell:20,charge:10});
+      add("skill_preferences",{tank:25,physical:15,spell:20,defensive:20});
+      add("survival",{self_preservation:15,fight_to_death:10});
+    } else if (lineage === "vampiric") {
+      add("skill_preferences",{physical:5,spell:5,support:5});
+    }
+    catalog.units[unit.id] = unit;
+  }
+  window.GameRaceMonsterCatalog = Object.freeze({
+    races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
+    creatureIds:Object.freeze(entries.map(entry => entry.id)),
+    count:entries.length
+  });
+})();
