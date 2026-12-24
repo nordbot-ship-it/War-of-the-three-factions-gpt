@@ -3171,7 +3171,7 @@
       const mission=scout.spyMission;
       if(scout.status!=="active"||scout.hp<=0){mission.state="lost";continue;}
       scanSpy(scout);
-      if(party.retreatReason||scout.retreating){finishSpyMission(scout,true);continue;}
+      if(party.retreatReason||scout.retreating)mission.state="returning";
       if(allSeeObjective||party.mode==="combat"||party.mode==="regroup")mission.state="returning";
       if(mission.state==="outbound"){
         let guard=0;
@@ -3195,7 +3195,7 @@
           if(!step||!spendUnitMovement(scout,step))break;
           scanSpy(scout);
         }
-        if(distance(scout.position,home)===0){scanSpy(scout);finishSpyMission(scout,false);}
+        if(distance(scout.position,home)===0){scanSpy(scout);finishSpyMission(scout,!!party.retreatReason||!!scout.retreating);}
         else scout.turnBP=0;
       }
     }
