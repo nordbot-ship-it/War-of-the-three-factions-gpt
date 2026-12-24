@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = { GameItemCatalog: { get: () => null, list: () => [], register: () => null, createInstance: () => null } };
+require("../data/monster_catalogue.js");
 require("../engine.js");
 const E = window.GameEngine;
 function setup(){const state=E.createInitialState({id:"vassal-test",country:"Test",lat:0,lng:0});state.player.level=3;const [key]=Object.entries(E.catalogs.units).find(([,u])=>["F","E"].includes(u.rank)&&Number(u.size||1)<=1);const summoned=E.summonUnit(state,key,4,{x:1,y:1},true);const vassal=E.createVassal(state,{name:"Stack Vassal",race:"elf",method:"recruitment",level:4,rank:"D"});return {state,stack:state.units.find(u=>u.id===summoned.id),vassal};}
