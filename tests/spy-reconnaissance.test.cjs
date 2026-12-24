@@ -88,7 +88,7 @@ test("a Spy can detect a stealthed enemy using the existing rank and stat detect
   scout.statRanks = { Body: "D", Mana: "D", Magic: "D" };
   const hidden = {
     id: "spy-hidden-enemy", name: "Hidden Enemy", role: "melee", className: "Rogue",
-    status: "active", hp: 20, maxHp: 20, count: 1, size: 1, totalSize: 1,
+    status: "active", hp: 20, maxHp: 20, count: 0, size: 1, totalSize: 1,
     floorId: battle.floorId, position: { ...scout.position },
     rank: "D", stealthTier: 1, stealthActive: true, stealthSource: "skill",
     statRanks: { Body: "D", Mana: "D", Magic: "D" },
