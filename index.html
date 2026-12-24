@@ -36,28 +36,46 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 .world-map-info p{margin:2px 0;line-height:1.4;overflow-wrap:anywhere}
 .world-action-buttons{display:flex;justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-top:5px}
 .world-action-buttons button{flex:0 0 auto;min-width:140px}.claim-marker{position:absolute;z-index:20;pointer-events:auto;width:68px;height:76px;padding:0;border:0;background:transparent;box-shadow:none;transform:translate(-50%,-100%);cursor:pointer;filter:drop-shadow(0 3px 7px #000b);animation:claimPulse 1.6s ease-in-out infinite}.claim-marker svg{display:block;width:100%;height:100%;overflow:visible}.claim-marker:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:50%}@keyframes claimPulse{0%,100%{filter:drop-shadow(0 3px 7px #000b)}50%{filter:drop-shadow(0 0 12px #d7b8ff)}}
-.country-info-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.86);display:grid;place-items:center;padding:14px;overflow-y:auto}
-.country-info-panel{width:min(560px,100%);max-height:min(92vh,900px);overflow:auto;background:#1b1b1b;border:1px solid #a58a52;border-radius:16px;padding:20px;box-shadow:0 20px 80px rgba(0,0,0,.8)}
+.country-info-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.86);display:grid;place-items:center;padding:2vh 2vw;overflow-y:auto}
+.country-info-panel{width:min(1160px,96vw);max-height:min(92vh,960px);overflow:auto;background:#1b1b1b;border:1px solid #a58a52;border-radius:16px;padding:20px 24px;box-shadow:0 20px 80px rgba(0,0,0,.8)}
 .country-info-panel h2{margin:8px 0 4px;font-size:25px;color:#e7d29b}
-.country-info-title-row{display:flex;align-items:center;gap:12px;padding-bottom:8px;border-bottom:1px solid #45413a;margin-bottom:10px}
+.country-info-title-row{display:flex;align-items:center;gap:12px;padding-bottom:8px;border-bottom:1px solid #45413a;margin-bottom:12px}
 .country-info-title-row h2{margin:0 0 3px}
 .country-info-emblem{flex:0 0 46px;width:46px;height:52px;filter:drop-shadow(0 2px 4px #0008)}
 .country-info-emblem svg{display:block;width:100%;height:100%}
 .country-polity-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d5bd83}
-.country-named-locations{padding:9px 10px;background:#111;border:1px solid #3d3d3d;border-radius:9px;margin:8px 0}
-.country-named-locations b{display:block;margin-bottom:4px;color:#e7d29b}
-.country-named-locations span{font-size:13px;color:#d0d5d6;line-height:1.8}
-
+.country-info-summary{margin:0 0 12px}
+.country-info-grid{display:grid;grid-template-columns:minmax(270px,.82fr) minmax(0,1.18fr);gap:16px;align-items:start}
+.country-info-column{min-width:0}
+.country-info-block{background:#171717;border:1px solid #393939;border-radius:11px;padding:12px 14px;margin:0 0 12px}
+.country-info-block h3{margin:0 0 9px;color:#e7d29b;font-size:15px}
+.country-info-block p{margin:6px 0}
+.country-named-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.country-named-locations{min-width:0;padding:8px 10px;background:#111;border:1px solid #3d3d3d;border-radius:9px;margin:0}
+.country-named-locations b{display:block;margin-bottom:4px;color:#e7d29b;font-size:12px}
+.country-named-locations span{display:block;font-size:12px;color:#d0d5d6;line-height:1.6;overflow-wrap:anywhere}
 .country-info-panel h3{margin:18px 0 8px;color:#e7d29b;font-size:16px}
-.country-population-bar{display:flex;width:100%;height:18px;overflow:hidden;border-radius:999px;background:#111;border:1px solid #69747b;margin:12px 0;isolation:isolate}
+.country-population-bar{display:flex;width:100%;height:18px;overflow:hidden;border-radius:999px;background:#111;border:1px solid #69747b;margin:9px 0;isolation:isolate}
 .country-population-segment{height:100%;min-width:0;display:flex;align-items:center;justify-content:center;overflow:visible;transition:width .2s ease;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .country-population-segment.order{background:#f3f2ed;color:#17212b}
 .country-population-segment.neutral{background:#347fe5;color:#fff}
 .country-population-segment.chaos{background:#8652c5;color:#fff}
 .country-population-segment span{display:block;max-width:100%;padding:0 3px;overflow:hidden;text-overflow:clip}
-.country-structure-lines{padding:10px;background:#111;border:1px solid #3d3d3d;border-radius:9px;margin:10px 0;line-height:1.8}
+.country-structure-lines{padding:9px 10px;background:#111;border:1px solid #3d3d3d;border-radius:9px;margin:8px 0 0;line-height:1.65;font-size:13px}
 .country-info-backdrop.hidden{display:none!important}
-@media(max-width:480px){.country-info-panel{padding:15px}.country-population-bar{height:16px}.country-population-segment{font-size:9px}.country-population-segment span{padding:0 2px}}
+@media(max-width:760px){
+ .country-info-backdrop{padding:10px}
+ .country-info-panel{width:100%;max-height:94vh;padding:16px}
+ .country-info-grid{grid-template-columns:1fr;gap:10px}
+ .country-named-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px){
+ .country-info-panel{padding:13px}
+ .country-named-grid{grid-template-columns:1fr}
+ .country-population-bar{height:16px}
+ .country-population-segment{font-size:9px}
+ .country-population-segment span{padding:0 2px}
+}
 #worldMap{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;cursor:grab}#worldMap.dragging{cursor:grabbing}.maphud{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}.maphud span{background:#101820d9;border:1px solid #71818a;border-radius:6px;padding:5px 8px;font-size:11px;color:#e7e6dc}.mapcontrols{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:3}.mapcontrols button{width:42px;height:42px;padding:0;font-size:22px;font-weight:700;background:#101820eF;border:1px solid #a5b1b4;color:#fff;box-shadow:0 2px 8px #0008}.mapcontrols button.reset{width:auto;padding:0 12px;font-size:12px}.sectionnav{display:flex;gap:8px;margin:0 0 14px}.sectionnav button{flex:1;background:#202b31;border:1px solid #62727a;color:#d8e0df;border-radius:9px;padding:10px 12px;font-weight:700}.sectionnav button.active{background:#52656b;border-color:#e0c77b;color:#fff}.sectionnav .menu-icon{flex:0 0 42px;width:42px;padding:8px 0;font-size:19px;line-height:1}#dungeonFrame{display:block;width:100%;height:100%;min-height:0;border:0;background:transparent}
 body.in-game{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 body.in-game>header{height:54px;min-height:54px;flex:0 0 54px;padding:8px 18px}
@@ -1280,7 +1298,7 @@ function openCountryInfo(){
  const htmlSafe=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const populationBar='<div class="country-population-bar" role="img" aria-label="Country population: Order '+countryInfoNumber(order)+' ('+orderPct.toFixed(1)+' percent), Neutral '+countryInfoNumber(neutral)+' ('+neutralPct.toFixed(1)+' percent), Chaos '+countryInfoNumber(chaos)+' ('+chaosPct.toFixed(1)+' percent). Visual minimum widths when present: Order 10 percent, Neutral 10 percent, Chaos 5 percent."><div class="country-population-segment order" style="width:'+displayOrderPct+'%" title="Order: '+countryInfoNumber(order)+' · '+orderPct.toFixed(1)+'%"><span>'+countryInfoNumber(order)+'</span></div><div class="country-population-segment neutral" style="width:'+displayNeutralPct+'%" title="Neutral: '+countryInfoNumber(neutral)+' · '+neutralPct.toFixed(1)+'%"><span>'+countryInfoNumber(neutral)+'</span></div><div class="country-population-segment chaos" style="width:'+displayChaosPct+'%" title="Chaos: '+countryInfoNumber(chaos)+' · '+chaosPct.toFixed(1)+'%"><span>'+countryInfoNumber(chaos)+'</span></div></div>';
  const settlement=country.settlementNames||{},title=country.polityTitle||'Realm',displayName=window.GameCountryNaming.formatCountryName(country),capital=country.capitalName||'—';
- $('countryInfoContent').innerHTML='<div class="country-info-title-row"><div class="country-info-emblem">'+countryEmblemSvg(country)+'</div><div><h2 id="countryInfoTitle">'+htmlSafe(displayName)+'</h2><div class="country-polity-label">'+htmlSafe(title)+' · '+countryInfoNumber(country.territoryIds?.length||0)+' territories</div></div></div><p><b>Origin:</b> '+htmlSafe(country.origin||'—')+' · <b>Capital:</b> '+htmlSafe(capital)+'</p><h3>Total country population</h3>'+populationBar+'<p><b>Total Adventurers:</b> '+countryInfoNumber(p.adventurers??((Number(p.order)||0)+(Number(p.neutral)||0)))+'</p><h3>Settlements</h3><div class="country-structure-lines">Cities: '+countryInfoNumber(s.cities)+' · Ports: '+countryInfoNumber(s.ports)+' · Towns: '+countryInfoNumber(s.towns)+' · Villages: '+countryInfoNumber(s.villages)+'</div>'+countryLocationMarkup('Cities',settlement.cities,htmlSafe)+countryLocationMarkup('Towns',settlement.towns,htmlSafe)+'<h3>Fortifications</h3><div class="country-structure-lines">Castles: '+countryInfoNumber(s.castles)+' · Forts: '+countryInfoNumber(s.forts)+' · Watchtowers: '+countryInfoNumber(s.watchTowers)+'</div>'+countryLocationMarkup('Castles',settlement.castles,htmlSafe);
+ $('countryInfoContent').innerHTML='<div class="country-info-title-row"><div class="country-info-emblem">'+countryEmblemSvg(country)+'</div><div><h2 id="countryInfoTitle">'+htmlSafe(displayName)+'</h2><div class="country-polity-label">'+htmlSafe(title)+' · '+countryInfoNumber(country.territoryIds?.length||0)+' territories</div></div></div><p class="country-info-summary"><b>Origin:</b> '+htmlSafe(country.origin||'—')+' · <b>Capital:</b> '+htmlSafe(capital)+'</p><div class="country-info-grid"><div class="country-info-column"><section class="country-info-block"><h3>Population</h3>'+populationBar+'<p><b>Total population:</b> '+countryInfoNumber(total)+' · <b>Adventurers:</b> '+countryInfoNumber(p.adventurers??((Number(p.order)||0)+(Number(p.neutral)||0)))+'</p></section><section class="country-info-block"><h3>Settlement & Fortification Counts</h3><div class="country-structure-lines">Cities: '+countryInfoNumber(s.cities)+' · Ports: '+countryInfoNumber(s.ports)+' · Towns: '+countryInfoNumber(s.towns)+' · Villages: '+countryInfoNumber(s.villages)+'</div><div class="country-structure-lines">Castles: '+countryInfoNumber(s.castles)+' · Forts: '+countryInfoNumber(s.forts)+' · Watchtowers: '+countryInfoNumber(s.watchTowers)+'</div></section></div><div class="country-info-column"><section class="country-info-block"><h3>Named Settlements</h3><div class="country-named-grid">'+countryLocationMarkup('Cities',settlement.cities,htmlSafe)+countryLocationMarkup('Towns',settlement.towns,htmlSafe)+countryLocationMarkup('Ports',settlement.ports,htmlSafe)+countryLocationMarkup('Villages',settlement.villages,htmlSafe)+'</div></section><section class="country-info-block"><h3>Castles</h3><div class="country-named-grid">'+countryLocationMarkup('Castles',settlement.castles,htmlSafe)+'</div></section></div></div>';
  $('countryInfoModal').classList.remove('hidden');
  $('countryInfoClose').focus();
 }
