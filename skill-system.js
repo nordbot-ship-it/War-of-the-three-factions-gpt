@@ -162,6 +162,8 @@
       const power=action==="spell"?Number(skill.baseDamage||0)*Math.max(0,Number(situation.staffRating??100))/100:(Number(situation.weaponDamage)||Number(situation.baseDamage)||1)*(Number(skill.damageMultiplier)||1);
       utility+=Math.min(55,power/Math.max(1,Number(situation.targetMaxHp)||100)*100);
       if(skill.tags?.includes("control")&&situation.targetDangerous&&!situation.targetControlled)utility+=22;
+      if((action==="control"||skill.tags?.includes("control"))&&situation.targetControlled)utility-=30;
+      if(situation.targetRankScore!==undefined)utility+=Math.max(-8,Math.min(18,Number(situation.targetRankScore)||0));
       if(skill.affinity&&situation.targetAffinity&&skill.affinity!==situation.targetAffinity)utility+=3;
       const repeatedEffects=(skill.statusEffects||[]).filter(effect=>situation.targetStatuses?.includes(effect.key)).length;
       utility-=repeatedEffects*18;
