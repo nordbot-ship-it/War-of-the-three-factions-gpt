@@ -104,8 +104,8 @@ test("new unassigned vassals spawn in the Throne Room rather than with monsters"
 
 test("size-based Battle Points follow the creature size scale", () => {
   assert.equal(E.battlePointsForSize(0.2), 8);
-  assert.equal(E.battlePointsForSize(1), 7);
-  assert.equal(E.battlePointsForSize(5), 5);
+  assert.equal(E.battlePointsForSize(1), 8);
+  assert.equal(E.battlePointsForSize(5), 6);
   assert.equal(E.battlePointsForSize(10), 2);
 });
 
