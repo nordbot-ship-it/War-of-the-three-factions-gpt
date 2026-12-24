@@ -146,7 +146,7 @@ test("Fallen Angel uses Knowledge as the reward stat only when the target's Magi
 });
 test("Dragon Domination consumes full AP and shows six choices using Demon Lord stat mappings",()=>{
  const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"A",name:"Human Champion",statRanks:{Power:"F",Body:"E",Magic:"F",Mana:"F",Knowledge:"F"}});
- state.player.statRanks={Power:"C",Body:"D",Magic:"D",Mana:"C",Knowledge:"B"};
+ state.player.stats={Body:"S",Magic:"A",Knowledge:"B",Creation:"E",Alchemy:"E"};delete state.player.statRanks;
  const status=E.vassalRecruitmentStatus(state,target);
  assert.equal(status.allowed,true);assert.equal(status.method,"dragon_domination");
  const prompt=E.startVassalChallenge(state,target.id);
@@ -155,7 +155,7 @@ test("Dragon Domination consumes full AP and shows six choices using Demon Lord 
  assert.equal(prompt.resolve,100);assert.equal(prompt.strain,0);
  assert.equal(prompt.testStat,"Power");assert.equal(prompt.targetTestRank,"F");assert.equal(prompt.advantageTier,"DOMINATING");
  assert.deepEqual(prompt.actions.map(action=>action.id),["physical_overwhelm","body_guard","overawe","mana_surge","feint","random"]);
- assert.deepEqual(prompt.actions.map(action=>action.playerRank),["A","D","A","C","B","RANDOM"]);
+ assert.deepEqual(prompt.actions.map(action=>action.playerRank),["S","S","A","A","B","RANDOM"]);
  assert.equal(state.vassalChallenge.guaranteedCounter,"physical_overwhelm");
  assert.notEqual(state.vassalChallenge.guaranteedCounter,state.vassalChallenge.randomCounter);
  assert.ok(prompt.actions.some(action=>action.id===state.vassalChallenge.randomCounter));
