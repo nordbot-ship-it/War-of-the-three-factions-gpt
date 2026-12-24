@@ -3436,7 +3436,7 @@
     };
     // Assign at most one rogue per existing four-person stack. This does not
     // create squads, change targeting, or modify formation/flanking calculations.
-    if(!allSeeObjective&&!party.retreatReason&&!["combat","regroup","returning","returned"].includes(party.mode)){
+    if(!allSeeObjective&&!party.retreatReason&&!["combat","regroup","returning","returned","ambushing"].includes(party.mode)){
       const rogueStacks=new Set();
       for(const rogue of enemyOrder.filter(member=>member.status==="active"&&!member.retreating&&(String(member.role||member.className||member.class_name||"").toLowerCase()==="rogue"||member.id===party.dutyAssignments?.scoutId||member.tacticalDuty==="scout"))){
         const stackKey=String(rogue.stackIndex??("tile-"+visitKey(rogue.position||party.entrance)));
