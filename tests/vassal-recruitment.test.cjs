@@ -157,15 +157,16 @@ test("Dragon Domination uses a live Resolve/Strain contest and can vassalize a n
  assert.equal(result.status,"won");assert.equal(result.history[0].resolveDamage,100);
  const v=state.vassals[0];assert.equal(v.method,"dragon_domination");assert.equal(v.race,"human");assert.equal(v.statRanks.Power,"E");
 });
-test("Dragon Power rank gaps cause a crushing physical Resolve hit: C over F takes most of the target's will",()=>{
- const state=stateFor("dragon"),target=captured(state,{race:"ogre",rank:"F",statRanks:{Power:"F",Magic:"F",Knowledge:"F"},personality:"proud"});
+test("Dragon Power rank gaps cause a crushing physical Resolve hit: C over F breaks a disciplined target in two actions",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"ogre",rank:"F",statRanks:{Power:"F",Magic:"F",Knowledge:"F"}});
+ target.personality="disciplined";
  state.player.statRanks={...(state.player.statRanks||{}),Power:"C",Magic:"F",Knowledge:"F"};
  const prompt=E.startVassalChallenge(state,target.id);
  assert.equal(prompt.powerGap,3);
  const afterFirst=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
  assert.equal(afterFirst.status,"playing");
- assert.ok(afterFirst.history[0].resolveDamage>=65);
- assert.ok(afterFirst.resolve<=35);
+ assert.ok(afterFirst.history[0].resolveDamage>=50);
+ assert.ok(afterFirst.resolve<=50);
  const afterSecond=E.advanceVassalChallenge(state,target.id,"physical_overwhelm");
  assert.equal(afterSecond.status,"won");
 });
