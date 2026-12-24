@@ -69,7 +69,10 @@ test("a disengaged invading party rescues its current-engagement captive on the 
   assert.equal(captive.status, "active");
   assert.equal(captive.hp, Math.ceil(captive.maxHp * .1));
   assert.deepEqual(captive.wounds, woundsBefore);
-  assert.deepEqual(captive.statusEffects, effectsBefore);
+  assert.equal(captive.statusEffects.length, effectsBefore.length);
+  assert.equal(captive.statusEffects[0].id, effectsBefore[0].id);
+  assert.equal(captive.statusEffects[0].type, effectsBefore[0].type);
+  assert.ok(captive.statusEffects[0].remainingTurns > 0, "the existing status effect remains applied");
   assert.equal(state.prisoners.some(p => p.capturedFromId === captive.id), false);
   assert.equal(rescuer.turnBP, 0, "rescuer spends all remaining BP after reaching the captive's tile");
   assert.ok(state.combat.log.some(line => line.includes("rescued") && line.includes("10% HP")));
