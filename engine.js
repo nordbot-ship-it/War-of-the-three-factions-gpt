@@ -3073,16 +3073,16 @@
       const wanted=category(mover);
       return wanted==="midline"||occupants.filter(v=>category(v)===wanted).length<2;
     };
-    const canEnemyStep=(enemy,fromX,fromY,x,y)=>{
+    const canEnemyStep=(enemy,fromX,fromY,x,y,allowPartyBlockers=false)=>{
       if(x<0||y<0||x>=width||y>=height||
         rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))||
-        !canHumanPartyOccupy(enemy,x,y))return false;
+        (!allowPartyBlockers&&!canHumanPartyOccupy(enemy,x,y)))return false;
       const from={x:fromX,y:fromY},dx=x-fromX,dy=y-fromY;
       if(Math.abs(dx)+Math.abs(dy)!==1)return false;
       try{movementTileRule(s,b,from,{x,y},dx,dy);}catch{return false;}
       return true;
     };
-    const routeStep=(enemy,goal)=>{
+    const routeStep=(enemy,goal,allowPartyBlockers=false)=>{
       const key=(x,y)=>x+","+y,dist=new Map(),first=new Map(),open=[{x:enemy.position.x,y:enemy.position.y,cost:0}];
       dist.set(key(enemy.position.x,enemy.position.y),0);
       // Dungeon movement is orthogonal. Diagonal steps would let a party
@@ -3100,7 +3100,7 @@
         if(node.x===goal.x&&node.y===goal.y){bestKey=nk;break;}
         for(const [dx,dy] of dirs){
           const x=node.x+dx,y=node.y+dy,k=key(x,y);
-          if(!canEnemyStep(enemy,node.x,node.y,x,y))continue;
+          if(!canEnemyStep(enemy,node.x,node.y,x,y,allowPartyBlockers))continue;
           const nc=node.cost+1;
           if(nc<(dist.get(k)??Infinity)){dist.set(k,nc);first.set(k,first.get(nk)||{x,y});open.push({x,y,cost:nc});}
         }
@@ -3291,7 +3291,7 @@
         b.log.unshift(party.retreatReason+" Party health: "+Math.round(partyHpPct)+"%; flee chance: "+Math.round(fleeChance(leader,true))+"%.");
       }
     }
-    if(party.retreatReason)beginRaidPartyRetreat(party,activeParty,party.retreatReason,b.turn,entrance);
+    if(party.retreatReason)beginRaidPartyRetreat(party,activeParty,party.retreatReason,b.turn,entrance,s);
     for(const e of activeParty){
       if(party.resourceWithdrawing&&!e.retreating&&e.status==="active"){
         const goal=party.resourceWithdrawTarget||party.entrance;
