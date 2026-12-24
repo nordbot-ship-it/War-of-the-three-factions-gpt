@@ -72,3 +72,16 @@ test("legacy saves receive stable stack identity and shared command defaults", (
   assert.equal(migrated.stackTrust, 50);
   assert.equal(migrated.stackOrders, "guard");
 });
+
+test("surviving split fragments rejoin the original stack after combat when capacity allows", () => {
+  const { state, stack } = stateWithStack();
+  E.startCombat(state, "Stack regroup test", { partySize: 2 });
+  const detached = E.splitUnitStack(state, stack.id, 1);
+  const child = state.units.find(unit => unit.id === detached.id);
+  state.combat.enemies.forEach(enemy => { enemy.status = "defeated"; enemy.hp = 0; });
+  E.endBattle(state);
+  assert.equal(child.status, "combined");
+  assert.equal(stack.count, 4);
+  assert.equal(stack.stackTrust, child.stackTrust);
+  assert.equal(stack.stackOrders, child.stackOrders);
+});
