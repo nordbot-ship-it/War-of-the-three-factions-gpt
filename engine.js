@@ -1984,17 +1984,17 @@
         task="support";
       }else if(doctrine?.formation==="disruptive"||doctrine?.formation==="aggressive"){
         task="flank";
-      }else if(index===ordered.length-1){
-        task="rear_guard";
       }else if(doctrine?.formation==="stealth_ambush"&&hasRogue){
         task="recon";
+      }else if(index===ordered.length-1){
+        task="rear_guard";
       }else{
         task="flank";
       }
       const previous=prior[key]?.task||null;
       orders[key]={stackIndex:group.stackIndex,task,memberIds:ids,leaderId:leader?.id||null,objective,assignedTurn:Number(turn)||1};
       for(const member of group.members){member.squadTask=task;member.squadOrderLeaderId=leader?.id||null;}
-      if(previous&&previous!==task)changes.push({stackIndex:group.stackIndex,from:previous,to:task,memberIds:ids});
+      if(previous!==task)changes.push({stackIndex:group.stackIndex,from:previous,to:task,memberIds:ids});
     }
     party.squadOrders=orders;
     party.squadOrderSignature=signature;
@@ -3008,7 +3008,9 @@
     if(raidLeader&&party.doctrineLeaderId!==raidLeader.id){applyRaidLeaderOrders(s,party,activeParty,raidLeader,raidDoctrine);party.doctrineLeaderId=raidLeader.id;}
     party.leaderDoctrine=clone(raidDoctrine);
     const squadAssignment=assignRaidSquadOrders(party,enemyOrder,raidLeader,raidDoctrine,objective,b.turn);
-    for(const change of squadAssignment.changes)b.log.unshift("Party leader reassigned Stack "+(change.stackIndex+1)+" from "+change.from+" to "+change.to+".");
+    for(const change of squadAssignment.changes)b.log.unshift(change.from
+      ?"Party leader reassigned Stack "+(change.stackIndex+1)+" from "+change.from+" to "+change.to+"."
+      :"Party leader assigned Stack "+(change.stackIndex+1)+" to "+change.to+".");
 
     const partyMaxHp=b.enemies.reduce((n,e)=>n+(e.maxHp||0),0);
     const partyCurrentHp=b.enemies.reduce((n,e)=>n+(e.status==="active"?Math.max(0,e.hp||0):e.status==="downed"?Math.max(0,Number(e.downedHp)||0):0),0);
@@ -3451,6 +3453,8 @@
             if(chests.length){const chest=chests.sort((a,z)=>distance(e.position,a)-distance(e.position,z))[0];movementTarget={x:chest.x,y:chest.y};}
           }else if(squadTask==="distraction"&&party.distractionTarget){
             movementTarget=party.distractionTarget;
+          }else if(squadTask==="distraction"&&objective==="dungeon_snipe"){
+            movementTarget={...b.playerPosition};
           }else if(squadTask==="flank"){
             const dx=party.target.x-partyCenter.x,dy=party.target.y-partyCenter.y,side=(Number(e.stackIndex)||0)%2===0?-1:1;
             const flankGoal=Math.abs(dx)>=Math.abs(dy)?{x:party.target.x,y:party.target.y+side*2}:{x:party.target.x+side*2,y:party.target.y};
