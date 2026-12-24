@@ -2818,69 +2818,105 @@
           const currentRoster=skillCatalogue.classes?.[enemy.classProgression?.currentClassId];
           const unlockedSkillRange=currentRoster?[...currentRoster.active,...Object.values(skillCatalogue.ultimates||{}).flat()].filter(skill=>unlockedSkillIds.includes(skill.id)).reduce((max,skill)=>Math.max(max,Number(skill.range)||0),0):0;
           const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=Math.max(1,Number(enemy.range)||reach,unlockedSkillRange));
+
           const targetPriority=u=>{
             const role={healer:48,support:42,mage:36,ranged:30,rogue:24,melee:18,tank:10}[String(u.role||u.className||"").toLowerCase()]||0;
             const hpRatio=Number(u.hp||0)/Math.max(1,Number(u.maxHp)||1);
             const effects=u.statusEffects||[];
-            const vulnerability=effects.some(effect=>["marked","weakened","disoriented","suppressed","cursed"].includes(effect.key))?10:0;
-            const controlPenalty=effects.some(effect=>["stunned","rooted","silenced","frozen"].includes(effect.key))?8:0;
-            return role+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty;
+            const rank={F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(u.rank||"F").toUpperCase()]||0;
+            const vulnerability=effects.reduce((n,e)=>n+(["marked","weakened","disoriented","suppressed","cursed","rended"].includes(e.key)?5:0),0);
+            const controlPenalty=effects.some(e=>["stunned","rooted","silenced","frozen"].includes(e.key))?10:0;
+            return role+rank*4+(1-hpRatio)*22+Math.min(12,(Number(u.damage)||0)*1.5)+vulnerability-controlPenalty;
           };
-          const hostileTarget=hostileTargets.slice().sort((a,c)=>targetPriority(c)-targetPriority(a)||distance(enemy.position,a.position)-distance(enemy.position,c.position))[0]||null;
-          const supportFriends=b.enemies.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=3);
-          const negativeKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","stunned","silenced","frozen"];
-          const dangerousNegativeKeys=["stunned","silenced","frozen","poisoned","bleeding","burning"];
-          const positiveKeys=["inspired","rallied","regenerating","encouraged","powered_up","hastened","fortified"];
+          const hostileTargets=visibleAlliesNow.filter(u=>u.status==="active"&&u.hp>0);
+          const supportFriends=b.enemies.filter(u=>u.status==="active"&&u.hp>0&&distance(enemy.position,u.position)<=4);
+          const negativeKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","stunned","silenced","frozen","fracture","pain","rended","wither","hexed"];
+          const dangerousNegativeKeys=["stunned","silenced","frozen","poisoned","bleeding","burning","fracture","rended","wither"];
           const statusKeys=u=>(u.statusEffects||[]).map(effect=>effect.key);
-          const woundedFriend=supportFriends.filter(u=>u.hp<u.maxHp*.92).sort((a,c)=>{
-            const aRatio=a.hp/Math.max(1,a.maxHp),cRatio=c.hp/Math.max(1,c.maxHp);
-            const aRecent=Number(a.lastDamagedTurn)>=b.turn-1?.08:0,cRecent=Number(c.lastDamagedTurn)>=b.turn-1?.08:0;
-            return (aRatio-aRecent)-(cRatio-cRecent);
-          })[0]||null;
-          const cleansableFriend=supportFriends.filter(u=>statusKeys(u).some(key=>negativeKeys.includes(key))).sort((a,c)=>{
-            const score=u=>statusKeys(u).reduce((n,key)=>n+(dangerousNegativeKeys.includes(key)?3:negativeKeys.includes(key)?1:0),0);
-            return score(c)-score(a);
-          })[0]||null;
-          const threatenedFriend=supportFriends.filter(u=>hostileTargets.some(target=>distance(target.position,u.position)<=Math.max(1,Number(target.range)||1))||Number(u.lastDamagedTurn)>=b.turn-1)
-            .sort((a,c)=>(Number(c.lastDamagedTurn)>=b.turn-1?1:0)-(Number(a.lastDamagedTurn)>=b.turn-1?1:0)||a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp))[0]||null;
-          const buffFriend=supportFriends.filter(u=>positiveKeys.some(key=>!statusKeys(u).includes(key))).sort((a,c)=>statusKeys(a).filter(key=>positiveKeys.includes(key)).length-statusKeys(c).filter(key=>positiveKeys.includes(key)).length)[0]||null;
-          const hostileStatusKeys=hostileTarget?statusKeys(hostileTarget):[];
-          const targetDangerous=!!hostileTarget&&((Number(hostileTarget.damage)||0)>=Math.max(4,Number(enemy.damage)||1)||["healer","support","mage","ranged"].includes(String(hostileTarget.role||"").toLowerCase()));
-          const targetPriorityValue=hostileTarget?targetPriority(hostileTarget):0;
-          const staminaReservePressure=resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy);
-          const manaReservePressure=resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy);
-          const situation={
-            distance:hostileTarget?distance(enemy.position,hostileTarget.position):0,
-            targetPresent:!!hostileTarget,targetMaxHp:hostileTarget?.maxHp||100,targetDangerous,
-            targetControlled:hostileStatusKeys.some(key=>["stunned","rooted","silenced","frozen","slowed"].includes(key)),
-            targetStatuses:hostileStatusKeys,targetAffinity:hostileTarget?.elementalAffinity||null,
-            targetHealthRatio:hostileTarget?hostileTarget.hp/Math.max(1,hostileTarget.maxHp):1,targetPriority:targetPriorityValue/5,
-            allyNeedsHealing:!!woundedFriend,allyHpRatio:woundedFriend?woundedFriend.hp/Math.max(1,woundedFriend.maxHp):1,
-            allyRecentlyDamaged:!!woundedFriend&&Number(woundedFriend.lastDamagedTurn)>=b.turn-1,
-            allyThreatened:!!threatenedFriend,allyAlreadyShielded:!!threatenedFriend&&Number(threatenedFriend.skillShield)>0,
-            allyHasNegativeStatus:!!cleansableFriend,allyHasDangerousNegativeStatus:!!cleansableFriend&&statusKeys(cleansableFriend).some(key=>dangerousNegativeKeys.includes(key)),
-            hasUsefulBuffTarget:!!buffFriend,allyNeedsBuff:!!buffFriend,
-            supportMissingEffectKeys:[...new Set(supportFriends.flatMap(friend=>["inspired","rallied","regenerating","encouraged","powered_up","hastened","fortified"].filter(key=>!statusKeys(friend).includes(key))))],
-            mana:Number(enemy.mana??effectiveMaxMana(enemy)),stamina:Number(enemy.stamina??effectiveMaxStamina(enemy)),
-            bp:Number(enemy.turnBP||0),bpReserve:hostileTarget?2:0,weaponDamage:Math.max(1,Number(enemy.damage)||1),
-            staffRating:weaponDamageMultiplier(enemy,"magic")*100,
-            resourceConservation:resourcePersonality(enemy)!=="explosive",staminaReservePressure,manaReservePressure,
-            saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding",
-            canUse:!!(hostileTarget||woundedFriend||threatenedFriend||cleansableFriend||buffFriend)
-          };
-          const chosenSkill=skillSystem.chooseCharacterTacticalSkill(enemy,skillCatalogue,situation,skillSystem.hashSeed(String(enemy.id)+":"+b.turn+":"+enemy.turnBP));
+          const skillSystem=window.GameSkillSystem,skillCatalogue=window.GameSkillCatalogue;
+          const unlockedSkillIds=[...(enemy.classProgression?.unlockedSkills||[]),...(enemy.classProgression?.unlockedUltimates||[])];
+          const currentRoster=skillCatalogue?.classes?.[enemy.classProgression?.currentClassId];
+          const unlockedSkills=currentRoster?[...currentRoster.active,...Object.values(skillCatalogue.ultimates||{}).flat()].filter(skill=>unlockedSkillIds.includes(skill.id)):[];
+          const doctrine=party.leaderDoctrine||{};
+          const relation=raidLeader&&enemy.id!==raidLeader.id?getRelationship(s,enemy.id,raidLeader.id):{trust:100,bond:100};
+          const trustFactor=clamp((Number(relation.trust)-20)/65,0,1),bondFactor=clamp((Number(relation.bond)-15)/65,0,1);
+          const authority=clamp(.65+(Number(doctrine.raidLeadership??50)/300),.65,.98);
+          const leaderInfluence=enemy.id===raidLeader?.id?1:Math.min(.95,Math.sqrt(trustFactor*bondFactor)*authority);
+          const aggression=Number(doctrine.aggressiveness??50),caution=Number(doctrine.caution??50),intelligence=Number(doctrine.tacticalIntelligence??50);
+          const leaderBpReserve=clamp(2+Math.round((caution-50)/25)+Math.round((intelligence-50)/50)-Math.round((aggression-50)/35),1,5);
+          const bpReserve=Math.round(2*(1-leaderInfluence)+leaderBpReserve*leaderInfluence);
+          const ownResourceFloor=resourceLimit(enemy);
+          const leaderResourceFloor=clamp(.10+caution*.002+intelligence*.0005,.12,.5);
+          const resourceFloor=ownResourceFloor*(1-leaderInfluence)+leaderResourceFloor*leaderInfluence;
+          const staminaCap=effectiveMaxStamina(enemy),manaCap=effectiveMaxMana(enemy);
+          const staminaReserve=staminaCap*resourceFloor,manaReserve=manaCap*resourceFloor;
+          const staminaReservePressure=resourceRatio(enemy,"stamina")<resourceFloor;
+          const manaReservePressure=resourceRatio(enemy,"mana")<resourceFloor;
+          const hostileThreat=friend=>Math.max(0,...hostileTargets.filter(h=>distance(h.position,friend.position)<=Math.max(1,Number(h.range)||1)).map(h=>Number(h.damage)||0));
+          const skillActions=[];
+          for(const skill of unlockedSkills){
+            const isSupport=skill.actionType==="support";
+            if(isSupport){
+              const effects=(skill.statusEffects||[]).map(effect=>effect.key).filter(key=>key!=="cleansed");
+              for(const friend of supportFriends){
+                const d=distance(enemy.position,friend.position);if(d>Math.max(0,Number(skill.range)||0))continue;
+                const friendStatuses=statusKeys(friend),missingHp=Math.max(0,Number(friend.maxHp)-Number(friend.hp));
+                const projected=skillSystem.resolveValues(skill,weaponDamageMultiplier(enemy,"magic")*100);
+                const healValue=Math.max(0,Number(projected.healing)||0),shieldValue=Math.max(0,Number(projected.shield)||0);
+                const recent=Number(friend.lastDamagedTurn)>=b.turn-1,incoming=hostileThreat(friend);
+                const threatened=incoming>0||recent;
+                const needsHealing=healValue>0&&friend.hp<friend.maxHp*.92&&missingHp>=Math.max(5,healValue*.2);
+                const needsShield=shieldValue>0&&threatened&&(Number(friend.skillShield)||0)<Math.max(1,shieldValue*.75);
+                const cleansable=effects.includes("cleansed")&&friendStatuses.some(key=>negativeKeys.includes(key));
+                const missingBuff=effects.length>0&&effects.some(key=>!friendStatuses.includes(key));
+                if(!(needsHealing||needsShield||cleansable||missingBuff))continue;
+                const emergency=(friend.hp/Math.max(1,friend.maxHp)<=.25&&needsHealing)||(dangerousNegativeKeys.some(key=>friendStatuses.includes(key))&&cleansable);
+                const situation={
+                  distance:d,targetPresent:false,allyNeedsHealing:needsHealing,allyHpRatio:friend.hp/Math.max(1,friend.maxHp),
+                  allyRecentlyDamaged:recent,allyCritical:friend.hp/Math.max(1,friend.maxHp)<=.25,
+                  healingWasteRatio:healValue>0?Math.max(0,healValue-missingHp)/healValue:0,
+                  allyThreatened:needsShield,allyAlreadyShielded:!needsShield&&Number(friend.skillShield)>0,
+                  incomingThreat:incoming,allyHasNegativeStatus:cleansable,
+                  allyHasDangerousNegativeStatus:cleansable&&friendStatuses.some(key=>dangerousNegativeKeys.includes(key)),
+                  hasUsefulBuffTarget:missingBuff,allyNeedsBuff:missingBuff,targetStatuses:friendStatuses,
+                  emergencySupport:!!emergency,mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),
+                  manaReserve,staminaReserve,bp:Number(enemy.turnBP||0),bpReserve,
+                  resourceConservation:resourcePersonality(enemy)!=="explosive",
+                  staminaReservePressure,manaReservePressure,saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding"
+                };
+                skillActions.push({skill,target:friend,situation});
+              }
+            }else{
+              for(const target of hostileTargets){
+                const d=distance(enemy.position,target.position),range=Math.max(0,Number(skill.range)||0);
+                if(d>range||!hasClearShot(s,b,enemy.position,target.position))continue;
+                const effects=statusKeys(target),controlled=effects.some(key=>["stunned","rooted","silenced","frozen","slowed"].includes(key));
+                const controlSkill=skill.actionType==="control"||skill.tags?.includes("control");
+                if(controlSkill&&controlled&&(skill.statusEffects||[]).every(effect=>effects.includes(effect.key)))continue;
+                const targetDangerous=(Number(target.damage)||0)>=Math.max(4,Number(enemy.damage)||1)||["healer","support","mage","ranged"].includes(String(target.role||"").toLowerCase());
+                const situation={
+                  distance:d,targetPresent:true,targetMaxHp:target.maxHp||100,targetDangerous,targetControlled:controlled,
+                  targetStatuses:effects,targetAffinity:target.elementalAffinity||null,
+                  targetHealthRatio:target.hp/Math.max(1,target.maxHp),targetPriority:targetPriority(target)/5,
+                  mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),manaReserve,staminaReserve,
+                  bp:Number(enemy.turnBP||0),bpReserve,weaponDamage:Math.max(1,Number(enemy.damage)||1),
+                  staffRating:weaponDamageMultiplier(enemy,"magic")*100,
+                  resourceConservation:resourcePersonality(enemy)!=="explosive",staminaReservePressure,manaReservePressure,
+                  saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding"
+                };
+                skillActions.push({skill,target,situation});
+              }
+            }
+          }
+          const chosenAction=skillSystem?.chooseTacticalAction&&skillActions.length
+            ?skillSystem.chooseTacticalAction(skillActions,{...(currentRoster?.skillPreferences||{}),...(enemy.playstyle?.skill_preferences||{})},doctrine,leaderInfluence,skillSystem.hashSeed(String(enemy.id)+":"+b.turn+":"+enemy.turnBP))
+            :null;
+          const chosenSkill=chosenAction?.skill||null;
           if(chosenSkill){
             const isSupport=chosenSkill.actionType==="support";
             const healing=Number(chosenSkill.baseHealing)||0,shield=Number(chosenSkill.baseShield)||0;
             const effectKeys=(chosenSkill.statusEffects||[]).map(effect=>effect.key);
-            let skillTarget=hostileTarget;
-            if(isSupport){
-              if(healing>0)skillTarget=woundedFriend;
-              else if(shield>0)skillTarget=threatenedFriend;
-              else if(effectKeys.includes("cleansed"))skillTarget=cleansableFriend;
-              else if(effectKeys.length)skillTarget=supportFriends.find(u=>effectKeys.some(key=>!statusKeys(u).includes(key)))||buffFriend;
-              else skillTarget=buffFriend;
-            }
+            const skillTarget=chosenAction.target;
             const skillRange=Math.max(0,Number(chosenSkill.range)||0);
             const skillDistance=skillTarget?.position?distance(enemy.position,skillTarget.position):0;
             const actionCost=Math.max(1,Math.ceil(Number(chosenSkill.bpCost)||attackCost));
@@ -2889,7 +2925,7 @@
             const resourceKey=physicalSkill?"stamina":"mana";
             const resourceAvailable=resourceKey==="stamina"?Number(enemy.stamina??effectiveMaxStamina(enemy)):Number(enemy.mana??effectiveMaxMana(enemy));
             const resourceCap=resourceKey==="stamina"?effectiveMaxStamina(enemy):effectiveMaxMana(enemy);
-            const resourceReserveOk=resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,resourceKey)>=resourceLimit(enemy);
+            const resourceReserveOk=true;
             if(skillTarget&&skillDistance<=skillRange&&enemy.turnBP>=actionCost&&resourceAvailable>=resourceCost&&resourceReserveOk){
               enemy.turnBP-=actionCost;
               if(resourceKey==="stamina")enemy.stamina=Math.max(0,resourceAvailable-resourceCost);
@@ -2909,20 +2945,20 @@
                   skillTarget.skillShield=(Number(skillTarget.skillShield)||0)+amount;
                   b.log.unshift(enemy.name+" used "+chosenSkill.name+" to shield "+skillTarget.name+" for "+amount+" · "+actionCost+" BP.");
                 }
-              }else if(hostileTarget){
+              }else if(skillTarget){
                 const category=chosenSkill.actionType==="spell"?"magic":chosenSkill.actionType==="ranged"?"ranged":["control","debuff"].includes(chosenSkill.actionType)?"control":"melee";
                 const baseline=category==="magic"?80:category==="ranged"?90:category==="control"?70:100;
-                const check=resolveCombatAttackCheck(enemy,hostileTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,hostileTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false});
+                const check=resolveCombatAttackCheck(enemy,skillTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,skillTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false});
                 skillHit=check.outcome!=="dodged"&&check.outcome!=="critical_miss";
                 if(skillHit){
                   const raw=["spell","control","debuff"].includes(chosenSkill.actionType)?Number(values.damage)||0:Math.max(1,Number(enemy.damage)||1)*(Number(chosenSkill.damageMultiplier)||1)*weaponDamageMultiplier(enemy,category);
                   skillDamage=rollDamage(raw*check.damageMultiplier*(hasStatus(enemy,"inspired")?1.15:1));
-                  if(skillDamage>0){resolveHumanDamage(b,hostileTarget,skillDamage,chosenSkill.affinity||enemy.attackElement||category,category,attackRatingFor(enemy,category,raw));enemy.lastDamageDealtTurn=b.turn;hostileTarget.lastDamagedTurn=b.turn;}
-                  b.log.unshift(enemy.name+" used "+chosenSkill.name+" on "+hostileTarget.name+" for "+skillDamage+" damage ("+Math.round(check.hitChance)+"% hit chance) · "+actionCost+" BP.");
-                }else b.log.unshift(enemy.name+" used "+chosenSkill.name+" but missed "+hostileTarget.name+" · "+actionCost+" BP.");
+                  if(skillDamage>0){resolveHumanDamage(b,skillTarget,skillDamage,chosenSkill.affinity||enemy.attackElement||category,category,attackRatingFor(enemy,category,raw));enemy.lastDamageDealtTurn=b.turn;skillTarget.lastDamagedTurn=b.turn;}
+                  b.log.unshift(enemy.name+" used "+chosenSkill.name+" on "+skillTarget.name+" for "+skillDamage+" damage ("+Math.round(check.hitChance)+"% hit chance) · "+actionCost+" BP.");
+                }else b.log.unshift(enemy.name+" used "+chosenSkill.name+" but missed "+skillTarget.name+" · "+actionCost+" BP.");
               }
               if(skillHit){
-                const effectTarget=isSupport?skillTarget:hostileTarget;
+                const effectTarget=skillTarget;
                 for(const effect of chosenSkill.statusEffects||[]){
                   if(effectTarget&&Math.random()<=clamp(Number(effect.chance??1),0,1)){
                     try{applyStatusEffect(effectTarget,effect.key,{amount:effect.amount,duration:effect.duration,source:enemy.id,element:chosenSkill.affinity,turn:b.turn});}catch{}
