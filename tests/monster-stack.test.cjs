@@ -6,7 +6,7 @@ require("../engine.js");
 const E = window.GameEngine;
 
 function stateWithStack() {
-  const state = E.createInitialState();
+  const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
   const entry = Object.entries(E.catalogs.units).find(([, unit]) => ["F", "E"].includes(unit.rank));
   assert.ok(entry, "a summonable low-rank monster exists in the unit catalogue");
   const [key] = entry;
