@@ -9,14 +9,14 @@ function stateFor(race){
  const state=E.createInitialState({id:"vassal-recruitment-test",country:"Test",lat:0,lng:0});
  state.player.level=3;E.changeDemonLordRace(state,race);return state;
 }
-function allied(state,{rank="F",count=1,skills=[],equipment={},statRanks={Power:"F",Knowledge:"F"}}={}){
+function allied(state,{rank="F",count=1,skills=[],equipment={},statRanks={Power:"F",Magic:"F",Knowledge:"F"}}={}){
  const stack=E.summonUnit(state,"slime",count,{x:1,y:1},true);
  const unit=state.units.find(u=>u.id===stack.id);
  unit.rank=rank;unit.skills=[...skills];unit.equipment={...equipment};unit.statRanks={...statRanks};
  return unit;
 }
-function captured(state,{race="human",rank="F",name="Captured Target",equipment={},statRanks={Power:"F",Knowledge:"F"},downedBy=null}={}){
- const target={id:"captured-target",name,race,rank,level:12,status:"captured",hp:0,maxHp:100,unitMaxHp:100,position:{x:1,y:1},equipment:{...equipment},skills:[],statRanks:{...statRanks},demonLordDownedById:downedBy};
+function captured(state,{race="human",rank="F",name="Captured Target",equipment={},statRanks={Power:"F",Magic:"F",Knowledge:"F"},downedBy=null,unitMaxHp=100,damage=8,speed=25,range=1,size=1,role="melee"}={}){
+ const target={id:"captured-target",name,race,rank,level:12,status:"captured",hp:0,maxHp:unitMaxHp,unitMaxHp,damage,speed,range,size,role,position:{x:1,y:1},equipment:{...equipment},skills:[],statRanks:{...statRanks},demonLordDownedById:downedBy};
  state.combat={active:false,enemies:[target],log:[],infiniteBP:true,turn:1,round:1};
  state.prisoners=[{id:"prisoner-target",capturedFromId:target.id,name,rank,status:"prisoner"}];
  return target;
@@ -34,21 +34,42 @@ test("Human Bonds uses the live Bond relationship and grants a permanent Power-r
  const v=E.completeVassalRecruitment(state,target.id);
  assert.equal(v.method,"human_bond");assert.equal(v.race,"slime");assert.equal(v.statRanks.Power,"E");
 });
-test("Demonic Hell's Pact sacrifices the highest-AP equipped item only when its rank threshold is met",()=>{
- const state=stateFor("demonic"),target=allied(state,{rank:"D",equipment:{Weapon:{id:"best-blade",name:"Best Blade",apCost:35},Helmet:{id:"cap",name:"Cap",apCost:11}}});
- const status=E.vassalRecruitmentStatus(state,target);
- assert.equal(status.sacrifice.name,"Best Blade");assert.equal(status.requiredAp,20);
- const v=E.completeVassalRecruitment(state,target.id);
- assert.equal(v.method,"hells_pact");assert.equal(v.race,"slime");assert.equal(v.equipment.Weapon,undefined);
- assert.ok(state.inventory.items.some(item=>item.name==="Best Blade"&&item.count===1));
+test("Hell's Pact uses the sacrificed item's own rank threshold, not the target's rank",()=>{
+ const thresholds={F:20,E:40,D:80,C:200,B:500,A:1200,S:3000};
+ for(const [itemRank,requiredAp] of Object.entries(thresholds)){
+  const state=stateFor("demonic"),target=allied(state,{rank:"S",equipment:{Weapon:{id:"rank-item-"+itemRank,name:itemRank+" Relic",rank:itemRank,apCost:requiredAp}}});
+  const status=E.vassalRecruitmentStatus(state,target);
+  assert.equal(status.allowed,true,itemRank+" rank item should qualify");
+  assert.equal(status.itemRank,itemRank);assert.equal(status.requiredAp,requiredAp);
+  const v=E.completeVassalRecruitment(state,target.id);
+  assert.equal(v.sacrificedItem.rank,itemRank);
+  assert.ok(state.inventory.items.some(item=>item.name===itemRank+" Relic"&&item.rank===itemRank));
+  assert.equal(v.equipment.Weapon,undefined);
+ }
 });
-test("Elf Covenant applies rank-scaled AP capacity loss, removes three of eight skills, and restores AP on release",()=>{
+test("Hell's Pact always selects the highest-AP item and fails if that item's own rank threshold is missed",()=>{
+ const state=stateFor("demonic"),target=allied(state,{rank:"F",equipment:{
+  Weapon:{id:"s-relic",name:"S Relic",rank:"S",apCost:2999},
+  Helmet:{id:"f-relic",name:"F Relic",rank:"F",apCost:100}
+ }});
+ const status=E.vassalRecruitmentStatus(state,target);
+ assert.equal(status.sacrifice.name,"S Relic");assert.equal(status.requiredAp,3000);
+ assert.equal(status.allowed,false);
+ assert.throws(()=>E.completeVassalRecruitment(state,target.id),/highest-AP equipped item/i);
+});
+test("Hell's Pact fails when the target has no equipped items",()=>{
+ const state=stateFor("demonic"),target=allied(state);
+ const status=E.vassalRecruitmentStatus(state,target);
+ assert.equal(status.allowed,false);assert.equal(status.sacrifice,null);
+ assert.match(status.reason,/no equipped item/i);
+});
+test("Elf Covenant removes a flat 50 AP regardless of rank, removes three of eight skills, and restores AP on release",()=>{
  const state=stateFor("elf"),skills=Array.from({length:8},(_,i)=>"skill-"+i),target=allied(state,{rank:"S",skills});
  const v=E.completeVassalRecruitment(state,target.id);
- assert.equal(v.apCapacityPenalty,40);assert.equal(state.player.baseApMax,100);assert.equal(state.player.apMax,60);
+ assert.equal(v.apCapacityPenalty,50);assert.equal(state.player.baseApMax,100);assert.equal(state.player.apMax,50);
  assert.equal(v.lostSkills.length,3);assert.equal(v.skills.length,5);assert.equal(v.statRanks.Power,"E");
  E.releaseVassal(state,v.id);
- assert.equal(state.player.apMax,100);assert.equal(state.player.ap,60);
+ assert.equal(state.player.apMax,100);assert.equal(state.player.ap,50);
 });
 test("Slime Absorption challenge creates a provenance-tracked clone retaining the target race",()=>{
  const state=stateFor("slime"),target=allied(state,{rank:"C"});
@@ -78,12 +99,14 @@ test("Oni Submission only starts for a captured target personally downed by the 
  assert.equal(result.status,"won");
  const v=state.vassals[0];assert.equal(v.method,"oni_submission");assert.equal(target.status,"captured");assert.equal(target.vassalizedById,v.id);
 });
-test("Fairy Trust requires Devoted trust and spends AP according to target rank",()=>{
+test("Fairy Trust scales its rank cost against total maximum AP and still requires 85 Trust",()=>{
  const state=stateFor("fairy"),target=allied(state,{rank:"B"});
+ state.player.apMax=32000;state.player.ap=32000;
  E.adjustRelationship(state,target.id,"player",{trust:35});
- const status=E.vassalRecruitmentStatus(state,target);assert.equal(status.trust,85);assert.equal(status.apCost,90);
+ const status=E.vassalRecruitmentStatus(state,target);
+ assert.equal(status.trust,85);assert.equal(status.apCostRate,.04);assert.equal(status.apMax,32000);assert.equal(status.apCost,1280);
  const v=E.completeVassalRecruitment(state,target.id);
- assert.equal(state.player.ap,10);assert.equal(v.method,"fairy_trust");assert.equal(v.statRanks.Power,"E");
+ assert.equal(state.player.ap,30720);assert.equal(v.method,"fairy_trust");assert.equal(v.statRanks.Power,"E");
 });
 test("Vampiric Bloodoath consumes one stored Blood Chalice per vassal",()=>{
  const state=stateFor("vampiric"),target=allied(state);
@@ -94,17 +117,46 @@ test("Vampiric Bloodoath consumes one stored Blood Chalice per vassal",()=>{
  const recipe=window.GameItemCatalog.get("blood_chalice");
  assert.equal(recipe.rank,"F");assert.equal(recipe.category,"Potion");
 });
-test("Fallen Angel conversion requires Knowledge, Trust, AP, and converts affinity to Light",()=>{
- const state=stateFor("fallen_angel");state.player.stats.Knowledge="C";
- const target=captured(state,{race:"human",rank:"A",statRanks:{Power:"F",Knowledge:"F"}});
+test("Fallen Angel converts a Dragon into a Light-affinity hybrid while preserving its combat profile and upgrading Magic",()=>{
+ const state=stateFor("fallen_angel");state.player.stats.Knowledge="C";state.player.apMax=32000;state.player.ap=32000;
+ const target=captured(state,{race:"dragon",rank:"A",unitMaxHp:190,damage:15,speed:35,range:2,size:2,role:"mage",statRanks:{Power:"F",Magic:"C",Knowledge:"F"}});
  E.adjustRelationship(state,target.id,"player",{trust:20});
- assert.equal(E.vassalRecruitmentStatus(state,target).allowed,true);
+ const status=E.vassalRecruitmentStatus(state,target);
+ assert.equal(status.allowed,true);assert.equal(status.apCostRate,.06);assert.equal(status.apCost,1920);
  E.startVassalChallenge(state,target.id);
  const result=playChallenge(state,target.id,["question","acknowledge","reframe","offer_choice","accept"]);
  assert.equal(result.status,"won");
- const v=state.vassals[0],proxy=state.units.find(unit=>unit.vassalId===v.id);
- assert.equal(v.race,"fallen_angel");assert.equal(v.originalRace,"human");assert.equal(v.elementalAffinity,"light");
- assert.equal(proxy.elementalAffinity,"light");assert.equal(v.statRanks.Knowledge,"E");assert.equal(state.player.ap,20);
+ const v=state.vassals[0],proxy=state.units.find(unit=>unit.vassalId===v.id),stats=E.vassalCombatStats(v);
+ assert.equal(v.race,"fallen_angel");assert.equal(v.originalRace,"dragon");
+ assert.equal(v.hybridBaseRace,"dragon");assert.equal(v.hybridDisplayName,"Fallen Angel × Dragon");
+ assert.equal(v.elementalAffinity,"light");assert.equal(proxy.elementalAffinity,"light");
+ assert.equal(v.baseCombatProfile.hp,190);assert.equal(v.baseCombatProfile.damage,15);assert.equal(stats.size,2);assert.equal(stats.damage,Math.round(15*(1+(v.level-1)*.06)*2.8));
+ assert.equal(v.statRanks.Magic,"B");assert.equal(v.fallenAngelRewardStat,"Magic");assert.equal(state.player.ap,30080);
+});
+test("Fallen Angel uses Knowledge as the reward stat only when the target's Magic is already S",()=>{
+ const state=stateFor("fallen_angel");state.player.stats.Knowledge="C";state.player.apMax=32000;state.player.ap=32000;
+ const target=captured(state,{race:"human",rank:"B",statRanks:{Power:"F",Magic:"S",Knowledge:"F"}});
+ E.adjustRelationship(state,target.id,"player",{trust:20});
+ E.startVassalChallenge(state,target.id);
+ const result=playChallenge(state,target.id,["question","acknowledge","reframe","offer_choice","accept"]);
+ assert.equal(result.status,"won");
+ const v=state.vassals[0];assert.equal(v.statRanks.Magic,"S");assert.equal(v.statRanks.Knowledge,"E");assert.equal(v.fallenAngelRewardStat,"Knowledge");
+});
+test("Dragon Domination minigame can vassalize a non-dragon target",()=>{
+ const state=stateFor("dragon"),target=captured(state,{race:"human",rank:"A",name:"Human Champion"});
+ const status=E.vassalRecruitmentStatus(state,target);
+ assert.equal(status.allowed,true);assert.equal(status.method,"dragon_domination");
+ const prompt=E.startVassalChallenge(state,target.id);
+ assert.equal(prompt.title,"Domination");assert.equal(prompt.race,"dragon");
+ const result=playChallenge(state,target.id,["command","hold","declare","anticipate","claim"]);
+ assert.equal(result.status,"won");
+ const v=state.vassals[0];assert.equal(v.method,"dragon_domination");assert.equal(v.race,"human");assert.equal(v.statRanks.Power,"E");
+});
+test("Vassal capacity grants five slots every two levels after level three",()=>{
+ assert.equal(E.vassalCapacityForLevel(3),5);
+ assert.equal(E.vassalCapacityForLevel(4),5);
+ assert.equal(E.vassalCapacityForLevel(5),10);
+ assert.equal(E.vassalCapacityForLevel(20),45);
 });
 test("vassal challenge state persists in existing version-2 saves",()=>{
  const state=stateFor("slime"),target=allied(state);
@@ -122,7 +174,7 @@ test("Dwarven completion still uses its existing ceremony flag and leaves the dr
 });
 test("Elven AP penalty capacity restores when the bonded vassal dies",()=>{
  const state=stateFor("elf"),target=allied(state,{rank:"A"}),v=E.completeVassalRecruitment(state,target.id);
- assert.ok(state.player.apMax<100);
+ assert.equal(v.apCapacityPenalty,50);assert.ok(state.player.apMax<100);
  state.vassals.find(record=>record.id===v.id).status="dead";E.syncVassalApCapacity(state);
  assert.equal(state.player.apMax,100);
 });
