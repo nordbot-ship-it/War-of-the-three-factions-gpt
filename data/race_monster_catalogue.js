@@ -983,24 +983,24 @@
     "creationRankRequirement": "E",
     "baseXP": 20,
     "ap": 5,
-    "hp": 31,
-    "damage": 10,
+    "hp": 37,
+    "damage": 11,
     "size": 0.89,
     "icon": "⚔️",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "E-rank imp, a fast lesser demon bound to the Demonic lineage.",
     "baseStats": {
-      "hp": 31,
-      "damage": 10,
-      "defense": 6,
-      "magic": 3,
+      "hp": 37,
+      "damage": 11,
+      "defense": 7,
+      "magic": 4,
       "speed": 59,
       "accuracy": 70,
       "evasion": 55,
       "size": 0.89,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.2,
+      "magicalResistance": 0.12,
       "crafting": 0.15
     },
     "skills": [],
@@ -1009,9 +1009,15 @@
       "Skulk"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.2,
+    "magicalResistance": 0.12,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.15,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_hellhound",
@@ -1023,24 +1029,24 @@
     "creationRankRequirement": "D",
     "baseXP": 40,
     "ap": 20,
-    "hp": 39,
-    "damage": 12,
+    "hp": 47,
+    "damage": 13,
     "size": 1,
     "icon": "⚔️",
     "elementalAffinity": "fire",
     "attackElement": null,
     "description": "D-rank three-headed hound of the Demonic lineage, a brutal close-range guardian.",
     "baseStats": {
-      "hp": 39,
-      "damage": 12,
-      "defense": 7,
-      "magic": 3,
+      "hp": 47,
+      "damage": 13,
+      "defense": 8,
+      "magic": 4,
       "speed": 60,
       "accuracy": 70,
       "evasion": 55,
       "size": 1,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.22,
+      "magicalResistance": 0.13,
       "crafting": 0.15
     },
     "skills": [],
@@ -1049,9 +1055,15 @@
       "Blood Scent"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.22,
+    "magicalResistance": 0.13,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.22,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_screecher",
@@ -1063,24 +1075,24 @@
     "creationRankRequirement": "D",
     "baseXP": 40,
     "ap": 60,
-    "hp": 28,
-    "damage": 14,
+    "hp": 34,
+    "damage": 15,
     "size": 0.8,
     "icon": "🏹",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "D-rank abyss screecher bound to the demonic lineage.",
     "baseStats": {
-      "hp": 28,
-      "damage": 14,
-      "defense": 4,
-      "magic": 10,
+      "hp": 34,
+      "damage": 15,
+      "defense": 5,
+      "magic": 13,
       "speed": 68,
       "accuracy": 82,
       "evasion": 62,
       "size": 0.8,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.22,
+      "magicalResistance": 0.13,
       "crafting": 0.15
     },
     "skills": [],
@@ -1089,9 +1101,15 @@
       "Shadow Spit"
     ],
     "playstyleTemplate": "bat",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.22,
+    "magicalResistance": 0.13,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.22,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_succubus",
@@ -1103,24 +1121,24 @@
     "creationRankRequirement": "C",
     "baseXP": 80,
     "ap": 100,
-    "hp": 48,
-    "damage": 10,
+    "hp": 58,
+    "damage": 11,
     "size": 0.98,
     "icon": "✨",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "C-rank succubus bound to the demonic lineage.",
     "baseStats": {
-      "hp": 48,
-      "damage": 10,
-      "defense": 8,
-      "magic": 30,
+      "hp": 58,
+      "damage": 11,
+      "defense": 10,
+      "magic": 41,
       "speed": 49,
       "accuracy": 77,
       "evasion": 43,
       "size": 0.98,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.24,
+      "magicalResistance": 0.14,
       "crafting": 0.15
     },
     "skills": [],
@@ -1129,9 +1147,15 @@
       "Siphon"
     ],
     "playstyleTemplate": "slime",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.24,
+    "magicalResistance": 0.14,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.29,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_hellknight",
@@ -1143,24 +1167,24 @@
     "creationRankRequirement": "C",
     "baseXP": 80,
     "ap": 120,
-    "hp": 89,
-    "damage": 15,
+    "hp": 107,
+    "damage": 16,
     "size": 1.96,
     "icon": "🛡️",
     "elementalAffinity": "fire",
     "attackElement": null,
     "description": "C-rank hellknight bound to the demonic lineage.",
     "baseStats": {
-      "hp": 89,
-      "damage": 15,
-      "defense": 24,
-      "magic": 7,
+      "hp": 107,
+      "damage": 16,
+      "defense": 29,
+      "magic": 10,
       "speed": 37,
       "accuracy": 63,
       "evasion": 29,
       "size": 1.96,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.24,
+      "magicalResistance": 0.14,
       "crafting": 0.15
     },
     "skills": [],
@@ -1169,9 +1193,15 @@
       "Hellfire Slash"
     ],
     "playstyleTemplate": "orc",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.24,
+    "magicalResistance": 0.14,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.29,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_dreadstalker",
@@ -1183,24 +1213,24 @@
     "creationRankRequirement": "C",
     "baseXP": 80,
     "ap": 160,
-    "hp": 58,
-    "damage": 18,
+    "hp": 70,
+    "damage": 19,
     "size": 1.22,
     "icon": "⚔️",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "C-rank dreadstalker bound to the demonic lineage.",
     "baseStats": {
-      "hp": 58,
-      "damage": 18,
-      "defense": 11,
-      "magic": 4,
+      "hp": 70,
+      "damage": 19,
+      "defense": 13,
+      "magic": 5,
       "speed": 62,
       "accuracy": 71,
       "evasion": 56,
       "size": 1.22,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.24,
+      "magicalResistance": 0.14,
       "crafting": 0.15
     },
     "skills": [],
@@ -1209,9 +1239,15 @@
       "Fear Mark"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.24,
+    "magicalResistance": 0.14,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.29,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_abomination",
@@ -1223,35 +1259,42 @@
     "creationRankRequirement": "B",
     "baseXP": 160,
     "ap": 240,
-    "hp": 131,
-    "damage": 22,
+    "hp": 157,
+    "damage": 24,
     "size": 2.37,
     "icon": "🛡️",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "B-rank abyssal abomination bound to the demonic lineage.",
     "baseStats": {
-      "hp": 131,
-      "damage": 22,
-      "defense": 34,
-      "magic": 10,
+      "hp": 157,
+      "damage": 24,
+      "defense": 41,
+      "magic": 14,
       "speed": 39,
       "accuracy": 64,
       "evasion": 30,
       "size": 2.37,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.26,
+      "magicalResistance": 0.16,
       "crafting": 0.15
     },
     "skills": [],
     "skillList": [
       "Ruinous Slam",
-      "Unnatural Regeneration"
+      "Unnatural Regeneration",
+      "Abyssal Rupture"
     ],
     "playstyleTemplate": "orc",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.26,
+    "magicalResistance": 0.16,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.36,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_doomcaster",
@@ -1263,35 +1306,42 @@
     "creationRankRequirement": "B",
     "baseXP": 160,
     "ap": 280,
-    "hp": 60,
-    "damage": 31,
+    "hp": 72,
+    "damage": 33,
     "size": 1.19,
     "icon": "🏹",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "B-rank doomcaster bound to the demonic lineage.",
     "baseStats": {
-      "hp": 60,
-      "damage": 31,
-      "defense": 8,
-      "magic": 22,
+      "hp": 72,
+      "damage": 33,
+      "defense": 10,
+      "magic": 31,
       "speed": 72,
       "accuracy": 84,
       "evasion": 64,
       "size": 1.19,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.26,
+      "magicalResistance": 0.16,
       "crafting": 0.15
     },
     "skills": [],
     "skillList": [
       "Doom Bolt",
-      "Soul Flare"
+      "Soul Flare",
+      "Abyssal Rupture"
     ],
     "playstyleTemplate": "bat",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.26,
+    "magicalResistance": 0.16,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.36,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_overlord",
@@ -1303,35 +1353,42 @@
     "creationRankRequirement": "A",
     "baseXP": 320,
     "ap": 400,
-    "hp": 190,
-    "damage": 31,
+    "hp": 228,
+    "damage": 33,
     "size": 2.86,
     "icon": "🛡️",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "A-rank dread overlord bound to the demonic lineage.",
     "baseStats": {
-      "hp": 190,
-      "damage": 31,
-      "defense": 50,
-      "magic": 15,
+      "hp": 228,
+      "damage": 33,
+      "defense": 60,
+      "magic": 22,
       "speed": 42,
       "accuracy": 66,
       "evasion": 32,
       "size": 2.86,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.28,
+      "magicalResistance": 0.17,
       "crafting": 0.15
     },
     "skills": [],
     "skillList": [
       "Command the Damned",
-      "Void Bastion"
+      "Void Bastion",
+      "Abyssal Rupture"
     ],
     "playstyleTemplate": "orc",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.28,
+    "magicalResistance": 0.17,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.43,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_soulreaper",
@@ -1343,35 +1400,42 @@
     "creationRankRequirement": "A",
     "baseXP": 320,
     "ap": 480,
-    "hp": 124,
-    "damage": 38,
+    "hp": 149,
+    "damage": 41,
     "size": 1.79,
     "icon": "⚔️",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "A-rank soul reaper bound to the demonic lineage.",
     "baseStats": {
-      "hp": 124,
-      "damage": 38,
-      "defense": 24,
-      "magic": 9,
+      "hp": 149,
+      "damage": 41,
+      "defense": 29,
+      "magic": 13,
       "speed": 67,
       "accuracy": 74,
       "evasion": 59,
       "size": 1.79,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.28,
+      "magicalResistance": 0.17,
       "crafting": 0.15
     },
     "skills": [],
     "skillList": [
       "Soul Rend",
-      "Harvest"
+      "Harvest",
+      "Abyssal Rupture"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.28,
+    "magicalResistance": 0.17,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.43,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_archfiend",
@@ -1383,24 +1447,24 @@
     "creationRankRequirement": "S",
     "baseXP": 640,
     "ap": 700,
-    "hp": 174,
-    "damage": 54,
+    "hp": 209,
+    "damage": 58,
     "size": 2.12,
     "icon": "⚔️",
     "elementalAffinity": "dark",
     "attackElement": null,
     "description": "S-rank archfiend bound to the demonic lineage.",
     "baseStats": {
-      "hp": 174,
-      "damage": 54,
-      "defense": 33,
-      "magic": 13,
+      "hp": 209,
+      "damage": 58,
+      "defense": 40,
+      "magic": 20,
       "speed": 71,
       "accuracy": 77,
       "evasion": 62,
       "size": 2.12,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.3,
+      "magicalResistance": 0.18,
       "crafting": 0.15
     },
     "skills": [],
@@ -1409,9 +1473,15 @@
       "Devour Soul"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.3,
+    "magicalResistance": 0.18,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.5,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "demonic_pitlord",
@@ -1423,35 +1493,42 @@
     "creationRankRequirement": "S",
     "baseXP": 640,
     "ap": 850,
-    "hp": 266,
-    "damage": 44,
+    "hp": 319,
+    "damage": 48,
     "size": 3.39,
     "icon": "🛡️",
     "elementalAffinity": "fire",
     "attackElement": null,
     "description": "S-rank pit lord bound to the demonic lineage.",
     "baseStats": {
-      "hp": 266,
-      "damage": 44,
-      "defense": 71,
-      "magic": 21,
+      "hp": 319,
+      "damage": 48,
+      "defense": 85,
+      "magic": 32,
       "speed": 46,
       "accuracy": 69,
       "evasion": 35,
       "size": 3.39,
-      "physicalResistance": 0.1,
-      "magicalResistance": 0.24,
+      "physicalResistance": 0.3,
+      "magicalResistance": 0.18,
       "crafting": 0.15
     },
     "skills": [],
     "skillList": [
       "Infernal Dominion",
-      "Apocalypse"
+      "Apocalypse",
+      "Abyssal Rupture"
     ],
     "playstyleTemplate": "orc",
-    "physicalResistance": 0.1,
-    "magicalResistance": 0.24,
-    "crafting": 0.15
+    "physicalResistance": 0.3,
+    "magicalResistance": 0.18,
+    "crafting": 0.15,
+    "magicAttackMultiplier": 1.5,
+    "racialCombatTraits": [
+      "high_health",
+      "high_physical_defense",
+      "powerful_magic_attacks"
+    ]
   },
   {
     "id": "elf_glimmer",
@@ -4126,12 +4203,23 @@
     "skills": [],
     "skillList": [
       "Bloodline Strike",
-      "Sanguine Recovery"
+      "Sanguine Recovery",
+      "Blood Drain"
     ],
     "playstyleTemplate": "rat",
     "physicalResistance": 0.12,
     "magicalResistance": 0.12,
-    "crafting": 0.25
+    "crafting": 0.25,
+    "lifestealPercent": 8,
+    "attackEffects": [
+      {
+        "type": "lifesteal",
+        "percent": 8
+      }
+    ],
+    "racialCombatTraits": [
+      "lifesteal"
+    ]
   },
   {
     "id": "vampiric_bloodknight",
@@ -4166,12 +4254,23 @@
     "skills": [],
     "skillList": [
       "Crimson Aegis",
-      "Hemorrhage"
+      "Hemorrhage",
+      "Blood Drain"
     ],
     "playstyleTemplate": "orc",
     "physicalResistance": 0.12,
     "magicalResistance": 0.12,
-    "crafting": 0.25
+    "crafting": 0.25,
+    "lifestealPercent": 8,
+    "attackEffects": [
+      {
+        "type": "lifesteal",
+        "percent": 8
+      }
+    ],
+    "racialCombatTraits": [
+      "lifesteal"
+    ]
   },
   {
     "id": "vampiric_nosferatu",
@@ -4206,12 +4305,23 @@
     "skills": [],
     "skillList": [
       "Night Lance",
-      "Mist Form"
+      "Mist Form",
+      "Sanguine Devour"
     ],
     "playstyleTemplate": "bat",
     "physicalResistance": 0.12,
     "magicalResistance": 0.12,
-    "crafting": 0.25
+    "crafting": 0.25,
+    "lifestealPercent": 12,
+    "attackEffects": [
+      {
+        "type": "lifesteal",
+        "percent": 12
+      }
+    ],
+    "racialCombatTraits": [
+      "lifesteal"
+    ]
   },
   {
     "id": "vampiric_bloodlord",
@@ -4246,12 +4356,23 @@
     "skills": [],
     "skillList": [
       "Royal Blood",
-      "Mass Siphon"
+      "Mass Siphon",
+      "Sanguine Devour"
     ],
     "playstyleTemplate": "slime",
     "physicalResistance": 0.12,
     "magicalResistance": 0.12,
-    "crafting": 0.25
+    "crafting": 0.25,
+    "lifestealPercent": 12,
+    "attackEffects": [
+      {
+        "type": "lifesteal",
+        "percent": 12
+      }
+    ],
+    "racialCombatTraits": [
+      "lifesteal"
+    ]
   },
   {
     "id": "vampiric_ancient",
@@ -4286,12 +4407,23 @@
     "skills": [],
     "skillList": [
       "Eternal Thirst",
-      "Bat Swarm"
+      "Bat Swarm",
+      "Progenitor's Feast"
     ],
     "playstyleTemplate": "rat",
     "physicalResistance": 0.12,
     "magicalResistance": 0.12,
-    "crafting": 0.25
+    "crafting": 0.25,
+    "lifestealPercent": 16,
+    "attackEffects": [
+      {
+        "type": "lifesteal",
+        "percent": 16
+      }
+    ],
+    "racialCombatTraits": [
+      "lifesteal"
+    ]
   },
   {
     "id": "vampiric_firstborn",
@@ -4326,12 +4458,23 @@
     "skills": [],
     "skillList": [
       "Blood Moon",
-      "Sovereign Dominion"
+      "Sovereign Dominion",
+      "Progenitor's Feast"
     ],
     "playstyleTemplate": "slime",
     "physicalResistance": 0.12,
     "magicalResistance": 0.12,
-    "crafting": 0.25
+    "crafting": 0.25,
+    "lifestealPercent": 16,
+    "attackEffects": [
+      {
+        "type": "lifesteal",
+        "percent": 16
+      }
+    ],
+    "racialCombatTraits": [
+      "lifesteal"
+    ]
   },
   {
     "id": "dragon_glider",
@@ -4834,13 +4977,13 @@
       "hp": 22,
       "damage": 10,
       "defense": 3,
-      "magic": 9,
+      "magic": 11,
       "speed": 66,
       "accuracy": 82,
       "evasion": 62,
       "size": 0.72,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.1,
+      "magicalResistance": 0.24,
       "crafting": 0.25
     },
     "skills": [],
@@ -4849,9 +4992,14 @@
       "Wing Step"
     ],
     "playstyleTemplate": "bat",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.1,
+    "magicalResistance": 0.24,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.2,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_penitent",
@@ -4874,13 +5022,13 @@
       "hp": 37,
       "damage": 11,
       "defense": 7,
-      "magic": 3,
+      "magic": 4,
       "speed": 59,
       "accuracy": 70,
       "evasion": 55,
       "size": 1,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.11,
+      "magicalResistance": 0.27,
       "crafting": 0.25
     },
     "skills": [],
@@ -4889,9 +5037,14 @@
       "Last Prayer"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.11,
+    "magicalResistance": 0.27,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.3,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_cherub",
@@ -4914,13 +5067,13 @@
       "hp": 30,
       "damage": 6,
       "defense": 5,
-      "magic": 20,
+      "magic": 26,
       "speed": 47,
       "accuracy": 76,
       "evasion": 42,
       "size": 0.8,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.11,
+      "magicalResistance": 0.27,
       "crafting": 0.25
     },
     "skills": [],
@@ -4929,9 +5082,14 @@
       "Wing Shield"
     ],
     "playstyleTemplate": "slime",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.11,
+    "magicalResistance": 0.27,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.3,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_justicar",
@@ -4953,14 +5111,14 @@
     "baseStats": {
       "hp": 85,
       "damage": 14,
-      "defense": 23,
-      "magic": 8,
+      "defense": 24,
+      "magic": 11,
       "speed": 37,
       "accuracy": 63,
       "evasion": 29,
       "size": 1.96,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.12,
+      "magicalResistance": 0.3,
       "crafting": 0.25
     },
     "skills": [],
@@ -4969,9 +5127,14 @@
       "Radiant Spear"
     ],
     "playstyleTemplate": "orc",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.12,
+    "magicalResistance": 0.3,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.4,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_oracle",
@@ -4994,13 +5157,13 @@
       "hp": 46,
       "damage": 9,
       "defense": 8,
-      "magic": 30,
+      "magic": 41,
       "speed": 49,
       "accuracy": 77,
       "evasion": 43,
       "size": 0.98,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.12,
+      "magicalResistance": 0.3,
       "crafting": 0.25
     },
     "skills": [],
@@ -5009,9 +5172,14 @@
       "Prophecy"
     ],
     "playstyleTemplate": "slime",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.12,
+    "magicalResistance": 0.3,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.4,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_serapharcher",
@@ -5034,13 +5202,13 @@
       "hp": 40,
       "damage": 20,
       "defense": 5,
-      "magic": 17,
+      "magic": 23,
       "speed": 69,
       "accuracy": 83,
       "evasion": 63,
       "size": 0.98,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.12,
+      "magicalResistance": 0.3,
       "crafting": 0.25
     },
     "skills": [],
@@ -5049,9 +5217,14 @@
       "Sevenfold Shot"
     ],
     "playstyleTemplate": "bat",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.12,
+    "magicalResistance": 0.3,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.4,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_vengeance",
@@ -5073,25 +5246,31 @@
     "baseStats": {
       "hp": 82,
       "damage": 24,
-      "defense": 16,
-      "magic": 6,
+      "defense": 17,
+      "magic": 9,
       "speed": 63,
       "accuracy": 72,
       "evasion": 57,
       "size": 1.48,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.14,
+      "magicalResistance": 0.34,
       "crafting": 0.25
     },
     "skills": [],
     "skillList": [
       "Retribution",
-      "Winged Charge"
+      "Winged Charge",
+      "Cataclysmic Smite"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.14,
+    "magicalResistance": 0.34,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.5,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_reaper",
@@ -5113,25 +5292,31 @@
     "baseStats": {
       "hp": 82,
       "damage": 24,
-      "defense": 16,
-      "magic": 6,
+      "defense": 17,
+      "magic": 9,
       "speed": 63,
       "accuracy": 72,
       "evasion": 57,
       "size": 1.48,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.14,
+      "magicalResistance": 0.34,
       "crafting": 0.25
     },
     "skills": [],
     "skillList": [
       "Black Halo",
-      "Soul Sever"
+      "Soul Sever",
+      "Cataclysmic Smite"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.14,
+    "magicalResistance": 0.34,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.5,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_inquisitor",
@@ -5153,25 +5338,31 @@
     "baseStats": {
       "hp": 182,
       "damage": 28,
-      "defense": 49,
-      "magic": 15,
+      "defense": 51,
+      "magic": 23,
       "speed": 42,
       "accuracy": 66,
       "evasion": 32,
       "size": 2.86,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.15,
+      "magicalResistance": 0.37,
       "crafting": 0.25
     },
     "skills": [],
     "skillList": [
       "Edict of Silence",
-      "Sanctified Chains"
+      "Sanctified Chains",
+      "Cataclysmic Smite"
     ],
     "playstyleTemplate": "orc",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.15,
+    "magicalResistance": 0.37,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.6,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_harbinger",
@@ -5193,25 +5384,31 @@
     "baseStats": {
       "hp": 84,
       "damage": 41,
-      "defense": 12,
-      "magic": 33,
+      "defense": 13,
+      "magic": 51,
       "speed": 74,
       "accuracy": 86,
       "evasion": 66,
       "size": 1.43,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.15,
+      "magicalResistance": 0.37,
       "crafting": 0.25
     },
     "skills": [],
     "skillList": [
       "Fallen Star",
-      "Dread Decree"
+      "Dread Decree",
+      "Cataclysmic Smite"
     ],
     "playstyleTemplate": "bat",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.15,
+    "magicalResistance": 0.37,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.6,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_archseraph",
@@ -5233,25 +5430,31 @@
     "baseStats": {
       "hp": 137,
       "damage": 26,
-      "defense": 24,
-      "magic": 90,
+      "defense": 25,
+      "magic": 149,
       "speed": 58,
       "accuracy": 83,
       "evasion": 49,
       "size": 1.7,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.16,
+      "magicalResistance": 0.4,
       "crafting": 0.25
     },
     "skills": [],
     "skillList": [
       "Broken Heaven",
-      "Last Benediction"
+      "Last Benediction",
+      "Cataclysmic Smite"
     ],
     "playstyleTemplate": "slime",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.16,
+    "magicalResistance": 0.4,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.7,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   },
   {
     "id": "fallen_angel_abyssal",
@@ -5273,25 +5476,31 @@
     "baseStats": {
       "hp": 168,
       "damage": 49,
-      "defense": 32,
-      "magic": 14,
+      "defense": 34,
+      "magic": 23,
       "speed": 70,
       "accuracy": 77,
       "evasion": 62,
       "size": 2.12,
-      "physicalResistance": 0.08,
-      "magicalResistance": 0.26,
+      "physicalResistance": 0.16,
+      "magicalResistance": 0.4,
       "crafting": 0.25
     },
     "skills": [],
     "skillList": [
       "Eclipse Wings",
-      "Heavenfall"
+      "Heavenfall",
+      "Cataclysmic Smite"
     ],
     "playstyleTemplate": "rat",
-    "physicalResistance": 0.08,
-    "magicalResistance": 0.26,
-    "crafting": 0.25
+    "physicalResistance": 0.16,
+    "magicalResistance": 0.4,
+    "crafting": 0.25,
+    "magicAttackMultiplier": 1.7,
+    "racialCombatTraits": [
+      "exceptional_magic_attacks",
+      "high_magical_defense"
+    ]
   }
 ];
   for (const entry of entries) {
@@ -5305,6 +5514,9 @@
       }
     };
     const lineage = unit.raceSummonRequirement;
+    // Race-specific combat identity metadata. These values are stored on the
+    // catalogue unit; lifesteal and resistance multipliers still need combat
+    // resolution hooks before they become active combat effects.
     if (lineage === "fairy") {
       add("movement",{close_distance:20,pursue:25,flank:30,disengage:-25});
       add("formation",{flanker:30,backstab:25,frontline:-20});
