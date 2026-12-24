@@ -6,7 +6,7 @@
   const ELEMENTS = ["water","fire","earth","air","light","dark"];
   const CATEGORIES = ["Tank","Physical Fighter","Ranged Fighter","Mage","Healer","Support"];
   const RANKS = ["F","E","D","C","B","A","S"];
-  const STATUS = ["bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened","disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed","marked","inspired","rallied","cleansed"];
+  const STATUS = ["bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened","disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed","marked","inspired","rallied","cleansed","taunted","fortified","encouraged","powered_up","hastened"];
   const ACTIVE_FORMS = [
     ["Strike","A focused attack that exploits an opening.", "physical",1.15,0,0,1],
     ["Cleave","A forceful sweeping weapon technique.", "physical",1.35,0,0,2],
@@ -75,18 +75,19 @@
   function makeClassRoster(c) {
     const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
     const active=ACTIVE_FORMS.map((form,i)=>{
-      const actionType=category==="Mage"?"spell":category==="Healer"?(i<3?"spell":"support"):category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
+      const actionType=category==="Tank"?(i===2?"control":[3,6,7,8,9].includes(i)?"support":"physical"):category==="Mage"?"spell":category==="Healer"?(i<3?"spell":"support"):category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
       const physical=actionType==="physical"||actionType==="ranged",spell=actionType==="spell",support=actionType==="support";
-      const statusEffects=support?(i===2?[{key:"rallied",chance:0.45,duration:2}]:i===5?[{key:"regenerating",chance:0.8,amount:20}]:i===8?[{key:"cleansed",chance:1,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[];
+      const statusEffects=category==="Tank"?(i===1?[{key:"weakened",chance:0.35,amount:15}]:i===2?[{key:"taunted",chance:0.85,duration:2}]:i===3?[{key:"encouraged",chance:1,duration:2}]:i===5?[{key:"slowed",chance:0.35,duration:2}]:i===6?[{key:"rallied",chance:1,duration:2}]:i===7?[{key:"encouraged",chance:1,duration:2}]:i===8?[{key:"powered_up",chance:1,duration:2}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):category==="Healer"?(i===5?[{key:"regenerating",chance:0.8,amount:20}]:i===8?[{key:"cleansed",chance:1,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):category==="Support"?(i===0?[{key:"rallied",chance:1,duration:2}]:i===2?[{key:"inspired",chance:1,duration:2}]:i===3?[{key:"encouraged",chance:1,duration:2}]:i===5?[{key:"regenerating",chance:0.8,amount:20}]:i===6?[{key:"cleansed",chance:1,duration:1}]:i===8?[{key:"hastened",chance:1,duration:2}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[];
+      const baseHealing=support&&category==="Healer"&&[3,4,5,7,9].includes(i)?25+i*8:0,baseShield=support&&(category==="Tank"||category==="Healer"&&i===6||category==="Support"&&[1,4,7].includes(i))?30+i*7:0;
       return {
-        id:id+".active."+String(i+1).padStart(2,"0"),name:name+" "+(CATEGORY_SKILL_NAMES[category]?.[i]||form[0]),description:form[1],classId:id,className:name,category,
+        id:id+".active."+String(i+1).padStart(2,"0"),name:(CATEGORY_SKILL_NAMES[category]?.[i]||form[0]),description:form[1],classId:id,className:name,category,
         kind:"active",actionType,damageMultiplier:physical?1.15+i*.08:null,baseDamage:spell?18+i*5:0,
-        baseHealing:support&&i%3===0?25+i*8:0,baseShield:support&&i%3===1?30+i*7:0,
+        baseHealing,baseShield,
         accuracy:Math.max(45,Math.min(100,(actionType==="physical"?100:actionType==="ranged"?90:spell?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
         affinity:elementFor(i,hashSeed(id)%6),resource:physical?"stamina":"mana",
         staminaCost:physical?12+i*3:0,manaCost:physical?0:10+i*4,bpCost:Math.min(8,1+Math.floor(i/2)),
-        range:actionType==="physical"?1:actionType==="ranged"?5:spell?4:3,statusEffects,
-        tags:[category.toLowerCase().replace(/ /g,"_"),actionType,form[0].toLowerCase().replace(/ /g,"_"),"offensive",...(support?(i%3===0?["healing"]:i%3===1?["shielding"]:["buff"]):[]),...(statusEffects.some(e=>["stunned","slowed","weakened","rooted","silenced","frozen","fearful","petrified","crippled","disoriented"].includes(e.key))?["control"]:[])]
+        range:actionType==="physical"?1:actionType==="ranged"?5:spell?4:actionType==="control"?3:3,statusEffects,
+        tags:[category.toLowerCase().replace(/ /g,"_"),actionType,form[0].toLowerCase().replace(/ /g,"_"),...(support?["defensive",...(baseHealing>0?["healing"]:[]),...(baseShield>0?["shielding"]:[]),...(statusEffects.length?["buff"]:[])]:["offensive"]),...(statusEffects.some(e=>["stunned","slowed","weakened","rooted","silenced","frozen","fearful","petrified","crippled","disoriented","taunted"].includes(e.key))?["control"]:[])]
       };
     });
     const passiveMods=[
@@ -94,7 +95,7 @@
       {affinityDamageMultiplier:1.08},{damageMultiplier:1.03},{damageReduction:.03},{manaCostMultiplier:.95},
       {damageMultiplier:1.04},{healingMultiplier:1.05}
     ];
-    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:name+" "+form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
+    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
     return {classId:id,className:name,category,rank,active,passive,skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
   }
   function build(catalogue) {
@@ -124,6 +125,110 @@
     const total=weighted.reduce((sum,item)=>sum+item.weight,0),roll=rng(seed)()*total;
     let cursor=0;for(const item of weighted){cursor+=item.weight;if(roll<cursor)return item.skill;}
     return weighted[weighted.length-1].skill;
+  }
+  function tacticalSkillScore(skill,preferences={},situation={}){
+    if(!skill)return -Infinity;
+    const distance=Math.max(0,Number(situation.distance)||0),range=Math.max(0,Number(skill.range)||0);
+    const action=skill.actionType||"physical",allyHpRatio=situation.allyHpRatio??1;
+    if(situation.canUse===false||(action!=="support"&&distance>range))return -Infinity;
+    const mana=Number(situation.mana??Infinity),stamina=Number(situation.stamina??Infinity),bp=Number(situation.bp??Infinity);
+    if((Number(skill.manaCost)||0)>mana||(Number(skill.staminaCost)||0)>stamina||(Number(skill.bpCost)||0)>bp)return -Infinity;
+    const pref=preferenceScore(skill,preferences);
+    let utility=20+(pref-50)*.42;
+    if(action==="support"){
+      if((Number(skill.baseHealing)||0)>0){
+        if(!situation.allyNeedsHealing||allyHpRatio>=.92)return -Infinity;
+        const missingRatio=1-allyHpRatio;
+        utility+=missingRatio*78+(situation.allyRecentlyDamaged?10:0);
+        utility+=Math.min(24,Math.max(0,Number(situation.allyTriagePriority)||0)*.16);
+        if(situation.allyCritical)utility+=28;
+        utility-=Math.max(0,Number(situation.healingWasteRatio)||0)*18;
+      }
+      if((Number(skill.baseShield)||0)>0){
+        if(!situation.allyThreatened||situation.allyAlreadyShielded)return -Infinity;
+        utility+=Math.max(0,Number(situation.incomingThreat)||0)*.45+(situation.allyRecentlyDamaged?14:0);
+        if(situation.allyCritical)utility+=18;
+      }
+      const cleanse=skill.statusEffects?.some(effect=>effect.key==="cleansed");
+      if(cleanse&&!situation.allyHasNegativeStatus)return -Infinity;
+      if(!(skill.baseHealing>0||skill.baseShield>0)&&!cleanse){
+        const buffEffects=(skill.statusEffects||[]).map(effect=>effect.key).filter(key=>key!=="cleansed");
+        const exactMissing=buffEffects.filter(key=>!(situation.targetStatuses||[]).includes(key));
+        if(!buffEffects.length||!situation.hasUsefulBuffTarget||!situation.allyNeedsBuff||!exactMissing.length)return -Infinity;
+        utility+=24+Math.min(18,exactMissing.length*6);
+      }
+      if(cleanse)utility+=situation.allyHasDangerousNegativeStatus?38:20;
+    }else{
+      if(!situation.targetPresent)return -Infinity;
+      const power=action==="spell"?Number(skill.baseDamage||0)*Math.max(0,Number(situation.staffRating??100))/100:action==="control"?0:(Number(situation.weaponDamage)||Number(situation.baseDamage)||1)*(Number(skill.damageMultiplier)||1);
+      utility+=Math.min(55,power/Math.max(1,Number(situation.targetMaxHp)||100)*100);
+      if(skill.tags?.includes("control")&&situation.targetDangerous&&!situation.targetControlled)utility+=22;
+      if((action==="control"||skill.tags?.includes("control"))&&situation.targetControlled)utility-=30;
+      if(situation.targetRankScore!==undefined)utility+=Math.max(-8,Math.min(18,Number(situation.targetRankScore)||0));
+      const repeatedEffects=(skill.statusEffects||[]).filter(effect=>situation.targetStatuses?.includes(effect.key)).length;
+      utility-=repeatedEffects*18;
+      const freshEffects=(skill.statusEffects||[]).filter(effect=>!situation.targetStatuses?.includes(effect.key)).length;
+      utility+=Math.min(18,freshEffects*6);
+      if(situation.targetHealthRatio!==undefined&&situation.targetHealthRatio<=.3)utility+=12;
+      if(situation.targetPriority!==undefined)utility+=Math.max(-10,Math.min(20,Number(situation.targetPriority)||0));
+    }
+    const bpCost=Math.max(0,Number(skill.bpCost)||0);
+    const totalCost=(Number(skill.manaCost)||0)+(Number(skill.staminaCost)||0)+bpCost*3;
+    utility-=totalCost*.12*(situation.resourceConservation?1.8:1);
+    const bpReserve=Math.max(0,Number(situation.bpReserve)||0);
+    if(bpReserve&&bp-bpCost<bpReserve&&!situation.emergencySupport)return -Infinity;
+    const manaAfter=mana-(Number(skill.manaCost)||0),staminaAfter=stamina-(Number(skill.staminaCost)||0);
+    if(Number.isFinite(Number(situation.manaReserve))&&manaAfter<Number(situation.manaReserve)&&!situation.emergencySupport)return -Infinity;
+    if(Number.isFinite(Number(situation.staminaReserve))&&staminaAfter<Number(situation.staminaReserve)&&!situation.emergencySupport)return -Infinity;
+    if(action==="physical"||action==="ranged"){if(situation.staminaReservePressure)utility-=12;}
+    else if(situation.manaReservePressure)utility-=12;
+    if(skill.kind==="ultimate"&&situation.saveUltimate)utility-=35;
+    if(situation.objectivePriority!==undefined)utility+=(pref-50)*Math.max(0,Number(situation.objectivePriority)-50)*.002;
+    return utility;
+  }
+  function chooseTacticalSkill(pool,preferences={},situation={},seed=1){
+    const ranked=(pool||[]).map(skill=>({skill,score:tacticalSkillScore(skill,preferences,situation)})).filter(item=>Number.isFinite(item.score));
+    if(!ranked.length)return null;
+    const best=Math.max(...ranked.map(item=>item.score));
+    const weights=ranked.map(item=>({skill:item.skill,weight:Math.exp(Math.max(-20,Math.min(20,(item.score-best)/18)))}));
+    const total=weights.reduce((sum,item)=>sum+item.weight,0),roll=rng(seed)()*total;let cursor=0;
+    for(const item of weights){cursor+=item.weight;if(roll<cursor)return item.skill;}
+    return weights[weights.length-1].skill;
+  }
+  function chooseCharacterTacticalSkill(unit,catalogue,situation={},seed=1){
+    const progression=unit?.classProgression;if(!progression||!catalogue)return null;
+    const roster=catalogue.classes?.[progression.currentClassId];if(!roster)return null;
+    const ids=[...(progression.unlockedSkills||[]),...(progression.unlockedUltimates||[])];
+    const pool=[...new Set(ids)].map(id=>findSkill(catalogue,id)).filter(skill=>skill&&skill.kind!=="passive");
+    const preferences={...(roster.skillPreferences||{}),...(unit.playstyle?.skill_preferences||{})};
+    return chooseTacticalSkill(pool,preferences,situation,seed);
+  }
+  function chooseTacticalAction(actions,preferences={},leaderOrders={},orderInfluence=0,seed=1){
+    const influence=Math.max(0,Math.min(.95,Number(orderInfluence)||0));
+    const leadership=key=>Math.max(0,Math.min(100,Number(leaderOrders[key]??50)||0));
+    const aggression=leadership("aggressiveness"),caution=leadership("caution"),intelligence=leadership("tacticalIntelligence"),disruption=leadership("disruption"),objectivePriority=leadership("objectivePriority");
+    const ranked=(actions||[]).map(action=>{
+      const skill=action?.skill,situation=action?.situation||{};
+      const personal=tacticalSkillScore(skill,preferences,situation);
+      if(!Number.isFinite(personal))return null;
+      const actionType=skill.actionType||"physical",support=actionType==="support",control=actionType==="control"||skill.tags?.includes("control");
+      const targetValue=Math.max(0,Number(situation.targetPriority)||0);
+      const rankValue=Math.max(0,Number(situation.targetRankScore)||0);
+      const supportUrgency=(situation.allyCritical?24:0)+(situation.allyHasDangerousNegativeStatus?18:0)+Math.min(18,Math.max(0,Number(situation.incomingThreat)||0)*.25)+Math.min(16,Math.max(0,Number(situation.allyTriagePriority)||0)*.1);
+      const leaderScore=support
+        ?36+caution*.42+objectivePriority*.08+supportUrgency*(.35+caution/200)
+        :control
+          ?34+disruption*.38+intelligence*.28+aggression*.08+targetValue*intelligence*.08+rankValue*intelligence*.12
+          :32+aggression*.48+intelligence*.16-caution*.12+targetValue*(intelligence*.06+aggression*.04)+rankValue*intelligence*.08+(situation.targetDangerous?aggression*.08:0);
+      const score=personal*(1-influence)+leaderScore*influence;
+      return {...action,score};
+    }).filter(Boolean);
+    if(!ranked.length)return null;
+    const best=Math.max(...ranked.map(action=>action.score));
+    const weighted=ranked.map(action=>({action,weight:Math.exp(Math.max(-20,Math.min(20,(action.score-best)/15)))}));
+    const total=weighted.reduce((sum,item)=>sum+item.weight,0),roll=rng(seed)()*total;let cursor=0;
+    for(const item of weighted){cursor+=item.weight;if(roll<cursor)return item.action;}
+    return weighted[weighted.length-1].action;
   }
   function ensureCharacter(unit,initialClass) {
     unit.classProgression=unit.classProgression&&typeof unit.classProgression==="object"?unit.classProgression:{};
@@ -157,6 +262,7 @@
     return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.filter(id=>!beforeSkills.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.filter(id=>!beforePassives.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.filter(id=>!beforeUltimates.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean)};
   }
   function findSkill(catalogue,id){for(const r of Object.values(catalogue.classes||{})){const found=[...r.active,...r.passive].find(s=>s.id===id);if(found)return found;}for(const pool of Object.values(catalogue.ultimates||{})){const found=pool.find(s=>s.id===id);if(found)return found;}return null;}
+  function getUnlockedSkills(character,catalogue){const p=character?.classProgression||{},ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])];return ids.map(id=>findSkill(catalogue,id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));}
   function specialize(unit,newClass,catalogue,totalLevel=50) {
     const p=ensureCharacter(unit),old=catalogue.classes[p.currentClassId];if(!old)throw new Error("Current class is unavailable.");
     if(old.rank==="S")throw new Error("S-rank classes cannot specialize.");
@@ -174,5 +280,5 @@
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function scaledValue(base,staffRating=100){return Math.max(0,Number(base)||0)*Math.max(0,Number(staffRating)||0)/100;}
   function resolveValues(skill,weaponRating=100){const staff=skill.actionType==="spell"||skill.actionType==="support";return {damage:skill.damageMultiplier?null:scaledValue(skill.baseDamage,staff?weaponRating:100),weaponDamageMultiplier:skill.damageMultiplier||null,healing:scaledValue(skill.baseHealing,staff?weaponRating:100),shield:scaledValue(skill.baseShield,staff?weaponRating:100),staffMultiplier:staff?Math.max(0,Number(weaponRating)||0)/100:1};}
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,resolveValues,preferenceScore,choosePreferredSkill,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,resolveValues,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
 })();

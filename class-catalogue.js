@@ -15,6 +15,7 @@
         throw new Error("The class catalogue is incomplete or has an unexpected class count.");
       }
       window.GameClassCatalog = catalogue;
+      window.GameSkillCatalogue = window.GameSkillSystem ? window.GameSkillSystem.build(catalogue) : null;
       window.GameClassCatalogLoaded = true;
       return catalogue;
     } catch (error) {
