@@ -100,3 +100,20 @@ test("new unassigned vassals spawn in the Throne Room rather than with monsters"
   assert.deepEqual(proxy.position, { x: throne.x, y: throne.y });
   assert.equal(vassal.deployment.mode, "throne");
 });
+
+test("size-based Battle Points follow the creature size scale", () => {
+  assert.equal(E.battlePointsForSize(0.2), 8);
+  assert.equal(E.battlePointsForSize(1), 7);
+  assert.equal(E.battlePointsForSize(5), 5);
+  assert.equal(E.battlePointsForSize(10), 2);
+});
+
+test("combat summoning spends BP, not the world AP pool", () => {
+  const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
+  state.player.ap = 0;
+  E.startCombat(state, "BP summon test", { partySize: 2 });
+  const beforeBP = state.combat.bp;
+  E.combatSummon(state, "slime", 1, { x: 1, y: 1 });
+  assert.equal(state.player.ap, 0);
+  assert.equal(state.combat.bp, beforeBP - 5);
+});
