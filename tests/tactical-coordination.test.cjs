@@ -449,7 +449,7 @@ test("next battle turn preserves party-wide retreat mode and creates one shared 
   }
 
   assert.ok(party.retreatPlan, "the retreat decision should create a persistent party plan");
-  assert.ok(["retreating", "retreated"].includes(party.mode), "normal exploration must not overwrite extraction mode");
+  assert.ok(["retreating", "retreated"].includes(party.mode), "normal exploration must not overwrite extraction mode; mode="+party.mode+" reason="+party.retreatReason+" plan="+JSON.stringify(party.retreatPlan)+" logs="+battle.log.slice(0,10).join(" | "));
   assert.deepEqual(party.retreatPlan.memberIds.sort(), members.map(member => member.id).sort());
   assert.ok(members.every(member => member.retreating), "the shared retreat order must reach active and downed members");
   assert.ok(["rallying", "withdrawing", "complete"].includes(party.retreatPlan.phase));
