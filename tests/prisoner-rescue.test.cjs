@@ -38,7 +38,12 @@ function disengageParty(state, captive) {
   b.coreUnit.position = { x: b.mapWidth - 1, y: b.mapHeight - 2 };
   for (const unit of state.units) unit.status = "defeated";
   const rescuer = b.enemies.find(e => e.status === "active");
-  rescuer.position = { ...captive.position };
+  rescuer.position = { x: captive.position.x - 1, y: captive.position.y };
+  let offset = 0;
+  for (const member of b.enemies.filter(e => e.status === "active" && e.id !== rescuer.id)) {
+    member.position = { x: 4 + (offset % 2), y: 4 + Math.floor(offset / 2) % 2 };
+    offset++;
+  }
   return rescuer;
 }
 
