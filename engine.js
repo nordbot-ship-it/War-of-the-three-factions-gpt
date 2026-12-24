@@ -5,6 +5,10 @@
 
   const RANKS = ["F","E","D","C","B","A","S"];
   const DEMON_LORD_BP = 8;
+  // Adjustable baseline XP added to a defeated target accumulated XP.
+  const BASE_XP = 10;
+  const KILL_XP_RATE = 0.10;
+  const KILL_XP_RANK_MULTIPLIER = Object.freeze({F:0.5,E:0.75,D:1,C:1.25,B:1.5,A:2,S:3,"S+":4,SS:5,SSR:6});
   const LIGHT_LEVELS=Object.freeze({pitch_darkness:0,darkness:1,blackness:2,faint:3,illuminated:4,bright:5,radiating:6,blinding:7});
   const LIGHT_NAMES=Object.freeze(["Pitch Darkness","Darkness","Blackness","Faint","Illuminated","Bright","Radiating","Blinding"]);
   const DL_RANKS = ["E","D","C","B","A","S"];
@@ -269,6 +273,12 @@
     s.player.sp-=cost;s.player.stats[stat]=DL_RANKS[i+1];
     addEvent(s,"leveling",`${stat} increased from ${current} to ${DL_RANKS[i+1]}.`,{stat,from:current,to:DL_RANKS[i+1],spCost:cost});
     return {stat,from:current,to:DL_RANKS[i+1],cost};
+  }
+  function calculateKillXP(target={}) {
+    const rank=String(target.rank??target.overallRank??"F").toUpperCase();
+    const rankMultiplier=KILL_XP_RANK_MULTIPLIER[rank]??KILL_XP_RANK_MULTIPLIER.F;
+    const accumulatedXP=Math.max(0,Number(target.totalXP??target.totalXp??target.xp)||0);
+    return (BASE_XP+accumulatedXP)*KILL_XP_RATE*rankMultiplier;
   }
   function addXP(s,amount,source="") {
     if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");
@@ -3384,7 +3394,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    normalizePlaystyle,attachClassPlaystyles,resolveDefensiveReaction,defensiveWeaponProfile,blockResolutionForScore,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+    BASE_XP,KILL_XP_RATE,KILL_XP_RANK_MULTIPLIER,calculateKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
