@@ -936,7 +936,7 @@
       character.unitMaxHp=nextUnitMaxHp;
       character.baseMaxHp=nextBaseMaxHp;
       character.maxHp=Math.max(1,Math.floor(nextBaseMaxHp*(1-woundTotals(character).healthPct)));
-      character.hp=Math.min(character.maxHp,Math.max(1,Math.round(character.maxHp*hpRatio)));
+      character.hp=hpRatio>0?Math.min(character.maxHp,Math.max(1,Math.round(character.maxHp*hpRatio))):0;
       character.statRanks=character.statRanks&&typeof character.statRanks==="object"?character.statRanks:{};
       applyCreatureEvolutionStatRanks(character,nextDef);
       const calculatedRank=calculateCharacterOverallRank(character);
