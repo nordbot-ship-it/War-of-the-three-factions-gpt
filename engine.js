@@ -6,7 +6,7 @@
   const RANKS = ["F","E","D","C","B","A","S"];
   const DEMON_LORD_BP = 8;
   // Adjustable baseline XP added to a defeated target accumulated XP.
-  const BASE_EXP = 50;
+  const BASE_EXP = 10;
   const KILL_XP_RATE = 0.10;
   const KILL_XP_RANK_MULTIPLIER = Object.freeze({F:0.5,E:0.75,D:1,C:1.25,B:1.5,A:2,S:3,"S+":4,SS:5,SSR:6});
   // Cumulative lifetime-XP thresholds. Tuned for a 10-year / 10,950-turn campaign:
@@ -294,7 +294,8 @@
     if(!isAdventurer&&rank==="F")return 10;
     const rankMultiplier=KILL_XP_RANK_MULTIPLIER[rank]??KILL_XP_RANK_MULTIPLIER.F;
     const accumulatedXP=Math.max(0,Number(target.totalXP)||0,Number(target.totalXp)||0,Number(target.xp)||0);
-    return (BASE_EXP+accumulatedXP)*KILL_XP_RATE*rankMultiplier;
+    const baseExp=isAdventurer?50:BASE_EXP;
+    return (baseExp+accumulatedXP)*KILL_XP_RATE*rankMultiplier;
   }
   function ensureXPProgression(character,type=""){
     if(!character||typeof character!=="object")return character;
