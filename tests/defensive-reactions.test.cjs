@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 
 global.window = {};
 require("../items.js");
+require("../data/monster_catalogue.js");
 require("../engine.js");
 const E = window.GameEngine;
 
