@@ -837,7 +837,10 @@ setInterval(()=>{
   else requestDungeonReady();
  }
 },500);
-if($('dungeonFrame').contentDocument?.readyState==='complete')requestDungeonReady();
+// Do not inspect iframe.contentDocument here: the game may be hosted across
+// origins, where that read throws a SecurityError and prevents the message
+// listener below from ever being installed. The iframe load event and ready
+// handshake are sufficient.
 window.addEventListener('message',event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
  const data=event.data;
@@ -853,8 +856,14 @@ window.addEventListener('message',event=>{
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
   state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
   renderGame();drawMap('game');if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame();
+ }else if(data.type==='dungeon-init-failed'){
+  dungeonInitializedForFrame=false;
+  console.error('Dungeon initialization failed:',data.error);
  }
 });
+// Also initiate the handshake after the listener is installed. This covers an
+// iframe that finished loading before the load listener was attached.
+requestDungeonReady();
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(b.dataset.mainView==='world'?'game':'dungeon'));
 document.querySelectorAll('[data-map-mode]').forEach(b=>b.onclick=()=>setGameMapMode(b.dataset.mapMode));
