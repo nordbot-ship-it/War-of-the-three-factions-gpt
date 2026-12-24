@@ -2888,7 +2888,8 @@
                 const effects=statusKeys(target),controlled=effects.some(key=>["stunned","rooted","silenced","frozen","slowed"].includes(key));
                 const controlSkill=skill.actionType==="control"||skill.tags?.includes("control");
                 if(controlSkill&&controlled&&(skill.statusEffects||[]).every(effect=>effects.includes(effect.key)))continue;
-                const targetDangerous=(Number(target.damage)||0)>=Math.max(4,Number(enemy.damage)||1)||["healer","support","mage","ranged"].includes(String(target.role||"").toLowerCase());
+                const targetRank=({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0);
+                const targetDangerous=(Number(target.damage)||0)>=Math.max(4,Number(enemy.damage)||1)||targetRank>=5||["healer","support","mage","ranged"].includes(String(target.role||"").toLowerCase());
                 const situation={
                   distance:d,targetPresent:true,targetMaxHp:target.maxHp||100,targetDangerous,targetControlled:controlled,
                   targetStatuses:effects,targetAffinity:target.elementalAffinity||null,
