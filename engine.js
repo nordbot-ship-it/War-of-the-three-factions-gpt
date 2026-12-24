@@ -568,6 +568,7 @@
   function unlockCreatureUltimate(character){if(!character?.creatureSkillPools||Number(character.level)<100)return null;character.unlockedUltimateSkillIds=Array.isArray(character.unlockedUltimateSkillIds)?character.unlockedUltimateSkillIds:[];if(character.unlockedUltimateSkillIds.length)return character.unlockedUltimateSkillIds[0];const pool=character.skillPools?.ultimate||[];if(!pool.length)return null;const selected=pool[Math.floor(Math.random()*pool.length)];character.unlockedUltimateSkillIds.push(selected.id);character.selectedUltimateSkillId=selected.id;return selected.id;}
   function summonUnit(s,key,count=1,position=null,skipAP=false) {
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
+    if(Number(def.evolution||0)>0){const previous=UNIT_CATALOG[def.evolvesFrom];throw new Error(`${def.name} can only be obtained by evolving ${previous?.name||"its previous form"}.`);}
     const raceRequirement=def.raceSummonRequirement??"always";
     if(raceRequirement!=="always"){const allowed=(Array.isArray(raceRequirement)?raceRequirement:[raceRequirement]).map(value=>String(value).toLowerCase().replace(/[ -]/g,"_"));let currentRace=String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_");if(currentRace==="vampire")currentRace="vampiric";if(!allowed.includes(currentRace))throw new Error(`${def.name} requires Demon Lord race ${allowed.join(" or ")}.`);}
     const rankOrder=["F","E","D","C","B","A","S"],creationRank=s.player.stats.Creation||"E";
