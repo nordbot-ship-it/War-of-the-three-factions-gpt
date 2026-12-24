@@ -1795,7 +1795,7 @@
       if(!options?.orderRaid&&!options?.adventurers)initializeInvaderTestProgression(enemies);
     s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
     s.player.position={...s.combat.playerPosition};for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
@@ -2094,8 +2094,8 @@
   function combatCapture(s,enemyId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
-    const target=b.enemies.find(e=>e.id===enemyId&&["active","downed"].includes(e.status));
-    if(!target)throw new Error("That enemy cannot be captured.");
+    const target=b.enemies.find(e=>e.id===enemyId&&e.status==="downed");
+    if(!target)throw new Error("Only a downed invading party member can be captured.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>1)throw new Error("You must be on the same tile or an adjacent tile to capture an enemy.");
     spendAP(s,8);
@@ -2105,7 +2105,10 @@
     if(success){
       target.status="captured";target.icon="⛓️";target.hp=0;
       if(!Array.isArray(s.prisoners))s.prisoners=[];
-      s.prisoners.push({id:uid("prisoner"),capturedFromId:target.id,name:target.name,role:target.role,color:target.color,rank:target.rank,status:"prisoner",capturedAtTurn:s.meta.turn,floorId:b.floorId,position:{...target.position}});
+      const party=b.partyState||(b.partyState={});
+      party.engagementId=party.engagementId||uid("engagement");
+      party.mode="combat";
+      s.prisoners.push({id:uid("prisoner"),capturedFromId:target.id,capturedInEngagementId:party.engagementId,name:target.name,role:target.role,color:target.color,rank:target.rank,status:"prisoner",capturedAtTurn:s.meta.turn,floorId:b.floorId,position:{...target.position}});
       b.log.unshift("Capture successful: "+target.name+" is now your prisoner · "+Math.round(captureChance)+"% chance · 8 AP spent.");
     }else{
       b.log.unshift("Capture failed: "+target.name+" resisted · "+Math.round(captureChance)+"% chance · 8 AP spent.");
@@ -2826,7 +2829,43 @@
       return candidates[0]||{...party.entrance};
     };
     const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
-    if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
+    const engagementCaptives=(s.prisoners||[]).filter(p=>p.status==="prisoner"&&p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
+    if(!allSeeObjective&&engagementCaptives.length&&!party.retreatReason){
+      party.mode="rescuing";
+      const captive=engagementCaptives.sort((a,c)=>distance(partyCenter,a.position)-distance(partyCenter,c.position))[0];
+      const captiveUnit=b.enemies.find(e=>e.id===captive.capturedFromId&&e.status==="captured");
+      const rescuers=enemyOrder.filter(e=>e.status==="active"&&!e.retreating&&Number(e.turnBP)>0).sort((a,c)=>distance(a.position,captive.position)-distance(c.position,captive.position));
+      let rescuer=null;
+      for(const candidate of rescuers){
+        if(candidate.position.x===captive.position.x&&candidate.position.y===captive.position.y){rescuer=candidate;break;}
+        const step=routeStep(candidate,captive.position);
+        if(step){rescuer=candidate;break;}
+      }
+      if(rescuer){
+        let movementGuard=0;
+        while(rescuer.turnBP>0&&movementGuard++<Math.ceil(rescuer.turnBPMax||movementProfile(rescuer).bp||3)&&!(rescuer.position.x===captive.position.x&&rescuer.position.y===captive.position.y)){
+          const step=routeStep(rescuer,captive.position);
+          if(!step||step.x===rescuer.position.x&&step.y===rescuer.position.y||!spendUnitMovement(rescuer,step))break;
+        }
+        if(rescuer.position.x===captive.position.x&&rescuer.position.y===captive.position.y&&rescuer.turnBP>0){
+          const bpSpent=Number(rescuer.turnBP)||0;
+          rescuer.turnBP=0;
+          if(captiveUnit){
+            captiveUnit.status="active";
+            captiveUnit.hp=Math.max(1,Math.ceil((Number(captiveUnit.maxHp)||1)*.1));
+            captiveUnit.icon=null;
+            captiveUnit.retreating=false;
+            delete captiveUnit.downedAtTurn;delete captiveUnit.downedAtRound;delete captiveUnit.downedHp;
+            s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);
+            recordCharacterSavedFromCapture(s,rescuer.id,captiveUnit.id);
+            b.log.unshift(rescuer.name+" reached "+captiveUnit.name+"'s tile and rescued them, spending all remaining "+bpSpent.toFixed(2)+" BP. They returned at 10% HP; injuries and status effects remain.");
+          }
+          if(!(s.prisoners||[]).some(p=>p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured")))party.mode="regroup";
+        }else{
+          b.log.unshift(rescuer.name+" is moving toward the captured party member at "+captive.position.x+", "+captive.position.y+" to attempt a rescue.");
+        }
+      }
+    }else if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
     if(!allSeeObjective&&party.mode==="regroup"){
       let regrouped=true;
       for(const e of enemyOrder.filter(member=>member.status==="active"&&!member.retreating)){
@@ -2838,7 +2877,7 @@
         const step=routeStep(e,goal);
         if(step)spendUnitMovement(e,step);
       }
-      if(regrouped){party.mode="explore";party.target=null;party.stuckTurns=0;party.combatFormation=null;b.log.unshift("The human party regrouped into its pre-combat formation and resumed exploration.");}
+      if(regrouped){party.mode="explore";party.target=null;party.stuckTurns=0;party.combatFormation=null;party.engagementId=null;b.log.unshift("The human party regrouped into its pre-combat formation and resumed exploration.");}
       else b.log.unshift("The human party is returning to its pre-combat formation.");
     }else if(!allSeeObjective){
       if(party.mode!=="returning"&&party.mode!=="returned")party.mode="explore";
@@ -2885,6 +2924,7 @@
       // Capture the party's current positions exactly once when engagement
       // begins. These are the positions members must return to after combat.
       if(party.mode!=="combat"&&party.mode!=="regroup"){
+        party.engagementId=uid("engagement");
         party.combatFormation=Object.fromEntries(enemyOrder.filter(e=>e.status==="active"&&!e.retreating&&e.position).map(e=>[e.id,{position:{...e.position},facing:e.facing||"S"}]));
         party.combatStartedTurn=b.turn;
       }
