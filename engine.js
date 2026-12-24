@@ -2680,7 +2680,7 @@
       // The 0.05% setting applies to the field roster, not the government head.
       // Tiny countries may have no deployable party until their pool is large enough.
       let fieldCount=Math.floor(population*ADVENTURER_ACTIVE_POPULATION_FRACTION);
-      if(fieldCount%2===1)fieldCount--;
+      if(fieldCount===1)fieldCount=0;
       fieldCount=Math.max(0,Math.min(Math.max(0,population-1),fieldCount));
       const record={id:country.id,name:country.name,origin:country.origin,startingPopulation:population,currentPopulation:population,
         activePopulation:fieldCount+1,activeAdventurerCount:fieldCount,reservePopulation:Math.max(0,population-fieldCount-1),
