@@ -212,7 +212,14 @@
       const personal=tacticalSkillScore(skill,preferences,situation);
       if(!Number.isFinite(personal))return null;
       const actionType=skill.actionType||"physical",support=actionType==="support",control=actionType==="control"||skill.tags?.includes("control");
-      const leaderScore=support?36+caution*.42+objectivePriority*.08:control?34+disruption*.38+intelligence*.28+aggression*.08:32+aggression*.48+intelligence*.16-caution*.12;
+      const targetValue=Math.max(0,Number(situation.targetPriority)||0);
+      const rankValue=Math.max(0,Number(situation.targetRankScore)||0);
+      const supportUrgency=(situation.allyCritical?24:0)+(situation.allyHasDangerousNegativeStatus?18:0)+Math.min(18,Math.max(0,Number(situation.incomingThreat)||0)*.25);
+      const leaderScore=support
+        ?36+caution*.42+objectivePriority*.08+supportUrgency*(.35+caution/200)
+        :control
+          ?34+disruption*.38+intelligence*.28+aggression*.08+targetValue*intelligence*.08+rankValue*intelligence*.12
+          :32+aggression*.48+intelligence*.16-caution*.12+targetValue*(intelligence*.06+aggression*.04)+rankValue*intelligence*.08+(situation.targetDangerous?aggression*.08:0);
       const score=personal*(1-influence)+leaderScore*influence;
       return {...action,score};
     }).filter(Boolean);
