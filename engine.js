@@ -4,8 +4,7 @@
   "use strict";
 
   const RANKS = ["F","E","D","C","B","A","S"];
-  const DEMON_LORD_BASE_BP = 8;
-  // Cumulative lifetime-XP thresholds calibrated against catalogue kill rewards
+    // Cumulative lifetime-XP thresholds calibrated against catalogue kill rewards
   // for the 6-8 month (about 550-820 turn) progression targets. Demon Lords
   // use a deliberately slower curve; their level checks also require kill counts.
   // Demon Lord ~10; vassals ~20-30; ordinary adventurers ~20-40;
@@ -2222,7 +2221,7 @@
     const unit=summonUnit(s,key,count,position,true);
     spendCombatBP(s,totalBPCost);
     if(firstSummon)b.summonPaidTurn=b.turn;
-    b.log.unshift((firstSummon?"First":"Additional")+" summon this combat turn · "+bpCost+" BP"+(firstSummon?" plus 4 BP first-summon fee."."));
+    b.log.unshift((firstSummon?"First":"Additional")+" summon this combat turn · "+bpCost+" BP"+(firstSummon?" plus 4 BP first-summon fee.":"."));
     return unit;
   }
   function combatUseItem(s,itemId) {
