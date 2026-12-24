@@ -3191,6 +3191,7 @@
         b.log.unshift(party.retreatReason+" Party health: "+Math.round(partyHpPct)+"%; flee chance: "+Math.round(fleeChance(leader,true))+"%.");
       }
     }
+    if(party.retreatReason)beginRaidPartyRetreat(party,activeParty,party.retreatReason,b.turn,entrance);
     for(const e of activeParty){
       if(party.resourceWithdrawing&&!e.retreating&&e.status==="active"){
         const goal=party.resourceWithdrawTarget||party.entrance;
@@ -3480,7 +3481,39 @@
     }
     const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
     const engagementCaptives=(s.prisoners||[]).filter(p=>p.status==="prisoner"&&p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
-    if(!allSeeObjective&&engagementCaptives.length&&!party.retreatReason){
+    if(!allSeeObjective&&!party.retreatReason&&party.ambushState?.status==="preparing"){
+      const state=party.ambushState;
+      let movementMade=false;
+      const activeAmbushers=enemyOrder.filter(member=>member.status==="active"&&Number(member.hp??1)>0);
+      for(const member of activeAmbushers){
+        if(member.spyMission&&!["returned","aborted","lost"].includes(member.spyMission.state)){member.turnBP=0;continue;}
+        const slot=state.slots?.[member.id]||member.position;
+        if(!slot){member.turnBP=0;continue;}
+        let guard=0;
+        while(Number(member.turnBP)>0&&guard++<Math.ceil(member.turnBPMax||movementProfile(member).bp||3)&&distance(member.position,slot)>0){
+          const step=routeStep(member,slot);
+          if(!step||step.x===member.position.x&&step.y===member.position.y){
+            state.slots[member.id]={...member.position};member.ambushSlot={...member.position};break;
+          }
+          if(!spendUnitMovement(member,step))break;
+          movementMade=true;
+        }
+        member.turnBP=0;
+      }
+      const readiness=updateRaidPartyAmbushReadiness(party,enemyOrder,b.turn);
+      state.preparingTurns=(Number(state.preparingTurns)||0)+1;
+      if(readiness.status==="compromised"||state.preparingTurns>=5){
+        state.status="release_pending";state.readyTurn=b.turn;state.compromised=true;
+        b.log.unshift(readiness.status==="compromised"
+          ?"The coordinated ambush was compromised; the party will attack together on its next turn."
+          :"The party could not complete every ambush position in time and is releasing the coordinated attack.");
+      }else if(readiness.ready){
+        b.log.unshift("The human party reached all assigned ambush positions and is holding for a synchronized release.");
+      }else if(movementMade){
+        b.log.unshift("The human party is closing into its assigned ambush positions; no member will attack before the group is ready.");
+      }
+      party.mode="ambushing";
+    }else if(!allSeeObjective&&engagementCaptives.length&&!party.retreatReason){
       party.mode="rescuing";
       const captive=engagementCaptives.sort((a,c)=>distance(partyCenter,a.position)-distance(partyCenter,c.position))[0];
       const captiveUnit=b.enemies.find(e=>e.id===captive.capturedFromId&&e.status==="captured");
