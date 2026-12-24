@@ -121,7 +121,7 @@ test("a party recognizes a vastly overranked Demon Lord after two combat turns a
   enemy.maxStamina = 1000;
   enemy.mana = 1000;
   enemy.maxMana = 1000;
-  enemy.position = { x: battle.playerPosition.x, y: battle.playerPosition.y - 1 };
+  enemy.position = { x: battle.playerPosition.x - 1, y: battle.playerPosition.y };
   enemy.range = 1;
   enemy.personality = "brave";
   enemy.playstyle = { survival: { self_preservation: 0, risk_tolerance: 100, ally_preservation: 0 } };
