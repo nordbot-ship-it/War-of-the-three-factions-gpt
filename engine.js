@@ -1374,7 +1374,7 @@
   function recordCombatActionWitnessThreat(s,b,actor,affected,source,magnitude=0,duration=0,options={}){
     if(!s||!b||!actor?.id)return 0;
     const actorIsInvader=(b.enemies||[]).some(unit=>unit.id===actor.id);
-    const observers=actorIsInvader?[s.player,...(s.units||[])]:[...(b.enemies||[])];
+    const observers=actorIsInvader?[s.player,...(s.units||[]).filter(unit=>unit.floorId===b.floorId)]:[...(b.enemies||[])];
     const actorPosition=actor===s.player?b.playerPosition:actor.position;
     const affectedPosition=affected===s.player?b.playerPosition:affected?.position;
     const fullValue=combatActionThreat(source,magnitude,duration);
@@ -4487,7 +4487,7 @@
             if(enemy.personality==="bloodthirsty")return a.hp/Math.max(1,a.maxHp)-c.hp/Math.max(1,c.maxHp);
             return distance(enemy.position,a.position)-distance(enemy.position,c.position);
           });
-          if(objective==="questing"&&party.quest?.targetType==="mob"){const wanted=party.quest.targetId?visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId):visibleAllies[0];if(!wanted){enemy.turnBP=0;break;}visibleAllies=[wanted];if(party.quest.action!=="destroy"&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the target monster was located.");enemy.turnBP=0;break;}}
+          if(!forcedTauntTarget&&objective==="questing"&&party.quest?.targetType==="mob"){const wanted=party.quest.targetId?visibleAllies.find(u=>u.id===party.quest.targetId||u.unitKey===party.quest.targetId):visibleAllies[0];if(!wanted){enemy.turnBP=0;break;}visibleAllies=[wanted];if(party.quest.action!=="destroy"&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the target monster was located.");enemy.turnBP=0;break;}}
           const targetAlly=visibleAllies[0],allyDistance=distance(enemy.position,targetAlly.position);
           enemy.facing=cardinalFacing(enemy.position,targetAlly.position);
           if(allyDistance<=reach&&enemy.turnBP>=attackCost){
