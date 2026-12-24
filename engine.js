@@ -2003,6 +2003,56 @@
     return {orders:clone(orders),changes};
   }
   function beginRaidPartyRetreat(party,members,reason,turn=1,entrance={x:0,y:0}){if(!party)return null;const active=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);party.retreatReason=party.retreatReason||String(reason||"The party leader ordered a retreat.");party.retreatPlan=party.retreatPlan||{status:"rallying",startedTurn:Number(turn)||1,leaderId:party.leaderId||active[0]?.id||null,entrance:{...entrance},memberIds:active.map(member=>member.id),rallyStalledTurns:0};for(const member of members||[])if(member&&["active","downed"].includes(member.status))member.retreating=true;party.ambushState=null;party.regroupState=null;party.mode="retreating";return clone(party.retreatPlan);}
+
+  function createRaidPartyAmbushPlan(party,members,target,turn=1,walkableTiles=[]){
+    if(!party||!target?.position)return null;
+    const active=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);
+    if(active.length<2)return null;
+    const pos={x:Number(target.position.x),y:Number(target.position.y)},vectors={N:{x:0,y:-1},E:{x:1,y:0},S:{x:0,y:1},W:{x:-1,y:0}};
+    const face=vectors[String(target.facing||"N").toUpperCase()]||vectors.N,behind={x:pos.x-face.x,y:pos.y-face.y};
+    const left={x:pos.x-face.y,y:pos.y+face.x},right={x:pos.x+face.y,y:pos.y-face.x},front={x:pos.x+face.x,y:pos.y+face.y};
+    const dist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)),candidateMap=new Map();
+    for(let radius=1;radius<=3;radius++)for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++)if(Math.max(Math.abs(x),Math.abs(y))===radius){const p={x:pos.x+x,y:pos.y+y};candidateMap.set(p.x+","+p.y,p);}
+    const walkableSet=Array.isArray(walkableTiles)&&walkableTiles.length?new Set(walkableTiles.map(p=>p.x+","+p.y)):null;
+    const candidates=[...candidateMap.values()].filter(p=>(p.x!==pos.x||p.y!==pos.y)&&(!walkableSet||walkableSet.has(p.x+","+p.y)));
+    const formationOf=m=>String(m.formation||m.commandedFormation||(m.behaviors||[]).find(v=>["backstab","flanker","frontline","head_on","midline","backline"].includes(v))||"midline");
+    const rank=f=>f==="backstab"?0:f==="flanker"?1:["frontline","head_on"].includes(f)?2:f==="midline"?3:4;
+    const assigned=new Set(),slots={};
+    const ordered=active.slice().sort((a,b)=>rank(formationOf(a))-rank(formationOf(b))||String(a.id).localeCompare(String(b.id)));
+    for(const member of ordered){
+      const formation=formationOf(member),ranged=["backline","midline"].includes(formation)||["mage","ranged"].includes(String(member.role||"").toLowerCase()),range=ranged?2:1;
+      const preferred=formation==="backstab"?[behind,left,right]:formation==="flanker"?[left,right,behind]:[front,left,right,behind];
+      const preferredSet=new Set(preferred.map(p=>p.x+","+p.y));
+      const score=p=>Math.abs(dist(p,pos)-range)*12+dist(member.position||pos,p)*2+(preferredSet.has(p.x+","+p.y)?-14:0);
+      const choice=candidates.filter(p=>!assigned.has(p.x+","+p.y)).sort((a,b)=>score(a)-score(b)||a.y-b.y||a.x-b.x)[0]||{...(member.position||pos)};
+      assigned.add(choice.x+","+choice.y);slots[member.id]={...choice};member.ambushSlot={...choice};member.ambushReady=false;
+      if(stealthTierIndex(member)>0&&(!member.spyMission||["returned","aborted","lost"].includes(member.spyMission.state))){
+        member.stealthActive=true;member.stealthSource="ambush";member.stealthWasActive=true;member.stealthEffectiveTier=clamp(stealthTierIndex(member)+1,1,5);member.ambushDetected=false;
+      }
+    }
+    party.ambushState={status:"preparing",targetId:String(target.id||"unknown"),targetName:target.name||"the target",targetPosition:pos,startedTurn:Number(turn)||1,preparingTurns:0,memberIds:active.map(m=>m.id),slots,readyMemberIds:[],readyTurn:null};
+    party.mode="ambushing";return clone(party.ambushState);
+  }
+  function updateRaidPartyAmbushReadiness(party,members,turn=1){
+    const state=party?.ambushState;if(!state||state.status!=="preparing")return {ready:false,status:state?.status||"idle",readyMemberIds:[]};
+    const active=(members||[]).filter(m=>m&&m.status==="active"&&Number(m.hp??1)>0);
+    if(active.length<2||active.some(m=>m.ambushDetected)){state.status="compromised";state.compromisedTurn=Number(turn)||1;return {ready:false,status:state.status,readyMemberIds:[]};}
+    state.memberIds=active.map(m=>m.id);const ready=[];
+    for(const member of active){const slot=state.slots?.[member.id]||member.position,at=!!slot&&!!member.position&&member.position.x===slot.x&&member.position.y===slot.y;member.ambushReady=at;if(at)ready.push(member.id);}
+    state.readyMemberIds=ready;
+    if(ready.length===active.length){state.status="release_pending";state.readyTurn=Number(turn)||1;return {ready:true,status:state.status,readyMemberIds:ready};}
+    return {ready:false,status:state.status,readyMemberIds:ready};
+  }
+  function activateRaidPartyAmbush(party,members,turn=1){
+    const state=party?.ambushState;if(!state||state.status!=="release_pending"||Number(turn)<=Number(state.readyTurn))return false;
+    state.status="released";state.releaseTurn=Number(turn)||1;party.mode="combat";
+    for(const member of members||[])if(state.memberIds?.includes(member.id)&&member.status==="active"&&Number(member.hp??1)>0){
+      member.ambushReady=true;member.cannotAttackUntilStanceEnds=false;
+      if(stealthTierIndex(member)>0&&!member.ambushDetected){member.stealthActive=true;member.stealthSource="ambush";member.stealthWasActive=true;member.stealthEffectiveTier=clamp(stealthTierIndex(member)+1,1,5);}
+    }
+    return true;
+  }
+
   const INVADER_OBJECTIVES=Object.freeze({
     dungeon_clear:{name:"Dungeon Clear",trapChance:.35,loot:1,combat:1},
     grinding:{name:"Grinding",trapChance:.35,loot:1.25,combat:1.2},
