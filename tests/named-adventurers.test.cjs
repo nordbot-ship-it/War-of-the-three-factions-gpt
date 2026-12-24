@@ -184,6 +184,38 @@ test("government S-rank heads join a field party only on day 366", () => {
   assert.equal(E.partyOverallRank(state, head.partyId), "S");
 });
 
+test("raid selection keeps complete parties intact and only selects S parties for S dungeons", () => {
+  const state = createState();
+  const available = [
+    { id: "a1", partyId: "party-a", rank: "F", overallRank: "F", status: "active" },
+    { id: "a2", partyId: "party-a", rank: "F", overallRank: "F", status: "active" },
+    { id: "a3", partyId: "party-a", rank: "F", overallRank: "F", status: "active" },
+    { id: "b1", partyId: "party-b", rank: "A", overallRank: "A", status: "active" },
+    { id: "b2", partyId: "party-b", rank: "F", overallRank: "F", status: "active" },
+    { id: "s1", partyId: "party-s", rank: "S", overallRank: "S", status: "active" },
+    { id: "s2", partyId: "party-s", rank: "F", overallRank: "F", status: "active" }
+  ];
+
+  const rankA = E.orderRaidRoster(available.slice(0, 5), "A", 4, 0);
+  assert.deepEqual(new Set(rankA.map(member => member.partyId)), new Set(["party-b"]));
+  assert.equal(rankA.length, 2, "the selector must not split a three-member party to fill the remaining capacity");
+
+  const rankS = E.orderRaidRoster(available, "S", 100, 0);
+  assert.equal(rankS.length, 2);
+  assert.ok(rankS.every(member => member.partyId === "party-s"));
+  assert.equal(E.evaluateOrderRaidQuota("S", rankS).allowed, true);
+
+  const limited = E.evaluateOrderRaidSelection(state, {
+    dungeonRank: "S",
+    availableAdventurers: available,
+    specialConditions: [{ key: "invader_limit_12" }]
+  });
+  assert.equal(limited.maximumPartySize, 12);
+  assert.equal(limited.allowed, true);
+  assert.ok(limited.partySize <= 12);
+  assert.ok(limited.roster.every(member => member.partyId === "party-s"));
+});
+
 test("a deployment containing multiple persistent parties preserves separate combat groups", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, [
