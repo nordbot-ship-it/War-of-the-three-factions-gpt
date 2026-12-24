@@ -1297,6 +1297,7 @@
         return {reaction:"parry",outcome:"parried",damageMultiplier:0,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*.05,counterDamage,counterArmor:counterArmor.armor};
       }
       return {reaction:"parry",outcome:"parry_failed",damageMultiplier:1.25,durabilityDamageBase:Math.max(1,Number(options.incomingDamage)||1)*1.25,parryChance};
+    }
 
     const canDodge=stamina>=Math.max(10,maxStamina*.1),canBlock=stamina>=Math.max(6,maxStamina*.06),canParry=stamina>=Math.max(3,maxStamina*.03);
     const weights={
