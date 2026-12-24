@@ -1819,6 +1819,10 @@
   function bloodChaliceCount(s){
     return (s?.inventory?.items||[]).reduce((sum,item)=>sum+([item.key,item.catalogId,item.id].some(value=>String(value||"").toLowerCase()==="blood_chalice")?Math.max(0,Number(item.count)||0):0),0);
   }
+  function vassalSkillKey(skill){
+    if(skill&&typeof skill==="object")return String(skill.id||skill.skillId||skill.key||skill.name||skill.code||JSON.stringify(skill));
+    return String(skill??"");
+  }
   function vassalRelationship(s,targetId){return getRelationship(s,targetId,"player");}
   function vassalRecruitmentStatus(s,unitOrId){
     const unit=typeof unitOrId==="string"?vassalTargetById(s,unitOrId):unitOrId;
@@ -1878,12 +1882,12 @@
     if(!character)return [];
     const fields=["skills","activeSkills","unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds"],all=new Map();
     for(const field of fields)if(Array.isArray(character[field]))for(const skill of character[field]){
-      const key=String(skill?.id||skill?.key||skill);if(key&&key!=="undefined")all.set(key,skill);
+      const key=vassalSkillKey(skill);if(key&&key!=="undefined")all.set(key,skill);
     }
     const keys=[...all.keys()],lossCount=Math.min(3,Math.ceil(keys.length/3));
     for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]];}
     const lost=keys.slice(0,lossCount);
-    for(const field of fields)if(Array.isArray(character[field]))character[field]=character[field].filter(skill=>!lost.includes(String(skill?.id||skill?.key||skill)));
+    for(const field of fields)if(Array.isArray(character[field]))character[field]=character[field].filter(skill=>!lost.includes(vassalSkillKey(skill)));
     character.lostSkills=[...(character.lostSkills||[]),...lost];
     return lost;
   }
