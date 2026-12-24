@@ -59,6 +59,8 @@ test("country rosters use the 0.05% field-population test setting and one year-o
   assert.equal(head.level, 1);
   assert.equal(head.status, "government");
   assert.equal(head.partyId, null);
+  assert.equal(Object.values(head.statRanks).filter(rank => rank === "S").length, 2);
+  assert.equal(E.calculateCharacterOverallRank(head), "S");
 
   const small = registry.countries["small-country"];
   assert.equal(small.activeAdventurerCount, 0, "the roster must not exceed 0.05% just to force a party");
@@ -122,6 +124,16 @@ test("Trust and Bond remain saved across repeated interactions without an all-pa
   assert.equal(Object.keys(state.relationships).length, 1);
 });
 
+test("overall ranks at or above S qualify as S-strength", () => {
+  const state = createState();
+  const roster = [
+    { id: "splus-1", partyId: "splus-party", overallRank: "S+", rank: "S+", status: "active" },
+    { id: "splus-2", partyId: "splus-party", overallRank: "A", rank: "A", status: "active" }
+  ];
+  assert.equal(E.evaluateOrderRaidQuota("S", roster).allowed, true);
+  assert.equal(E.orderRaidRoster(roster, "S", 20).length, 2);
+});
+
 test("death promotes a random F–A reserve member and preserves party-size and population invariants", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 20000 }]);
@@ -163,6 +175,10 @@ test("fully wiped parties are deleted and not kept as legacy entities", () => {
   assert.deepEqual(result.wipedParties, [partyId]);
   assert.equal(registry.parties[partyId], undefined);
   assert.ok(!registry.countries["test-country"].partyIds.includes(partyId));
+  assert.equal(result.replacements, 2, "each death should recruit a reserve member into a newly formed replacement party when possible");
+  const replacements = E.getAdventurerParties(state, "test-country");
+  assert.ok(replacements.length > 0);
+  assert.ok(replacements.every(item => item.id !== partyId && item.memberIds.length >= 2));
   assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "D");
   assert.equal(state.world.order.dungeons["test-dungeon"].intelligence, 15);
 });
@@ -183,6 +199,7 @@ test("government S-rank heads join a field party only on day 366", () => {
   assert.equal(head.status, "active");
   assert.ok(head.partyId);
   assert.equal(registry.governmentHeads[headId], undefined);
+  assert.equal(country.activeAdventurerCount, 3);
   assert.equal(E.partyOverallRank(state, head.partyId), "S");
 });
 
