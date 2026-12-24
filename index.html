@@ -1347,6 +1347,17 @@ function openCountryInfo(){
  $('countryInfoClose').focus();
 }
 function closeCountryInfo(){$('countryInfoModal')?.classList.add('hidden')}
+const territoryMarkerImageCache=new Map();
+function territoryMarkerImageSource(type){
+ const cached=territoryMarkerImageCache.get(type);
+ if(cached)return cached.src;
+ const src='assets/world/markers/map_'+type+'.png?v=territory-markers-20261224-2';
+ const image=new Image();
+ image.decoding='async';
+ image.src=src;
+ territoryMarkerImageCache.set(type,{src,image});
+ return src;
+}
 function updateClaimMarker(which){
  const canvas=$('worldMap');if(!canvas)return;
  const claim=$('claimTerritoryBtn');
@@ -1365,7 +1376,19 @@ function updateClaimMarker(which){
  const displayName=window.GameCountryNaming.formatCountryName(country);
  const tier=Math.max(0,Math.min(7,Math.floor(Number(country.polityTier)||0)));
  const markerType=tier>=6?'empire':tier===5?'kingdom':tier===4?'dukedom':tier===3?'county':'barony';
- marker.innerHTML='<img src="assets/world/markers/map_'+markerType+'.png" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:contain;pointer-events:none">';
+ let markerImage=marker.querySelector('img[data-country-marker]');
+ if(!markerImage){
+  markerImage=document.createElement('img');
+  markerImage.dataset.countryMarker='true';
+  markerImage.alt='';
+  markerImage.draggable=false;
+  markerImage.style.cssText='display:block;width:100%;height:100%;object-fit:contain;pointer-events:none';
+  marker.appendChild(markerImage);
+ }
+ if(markerImage.dataset.markerType!==markerType){
+  markerImage.src=territoryMarkerImageSource(markerType);
+  markerImage.dataset.markerType=markerType;
+ }
  marker.dataset.markerType=markerType;
  marker.title=displayName+' · Open country information';
  marker.setAttribute('aria-label','Open country information for '+displayName);
