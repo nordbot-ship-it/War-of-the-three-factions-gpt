@@ -3879,22 +3879,37 @@
     const retreaters=b.enemies.filter(e=>(e.status==="active"||e.status==="downed")&&e.retreating);
     const retreatersForRout=()=>retreaters.filter(member=>["active","downed"].includes(member.status));
     const retreatPlan=party.retreatPlan;
-    const retreatLeader=retreaters.find(member=>member.id===retreatPlan?.leaderId&&member.status==="active")||retreaters.find(member=>member.status==="active")||null;
+    const retreatLeader=retreaters.find(member=>member.id===retreatPlan?.leaderId&&member.status==="active"&&member.routBehavior!=="bolt")||
+      retreaters.find(member=>member.status==="active"&&member.routBehavior!=="bolt")||
+      retreaters.find(member=>member.status==="active")||null;
     if(retreatPlan&&retreatLeader)retreatPlan.leaderId=retreatLeader.id;
-    const retreatStragglers=retreatLeader?retreaters.filter(member=>member.status==="active"&&distance(member.position,retreatLeader.position)>2):[];
+    const retreatStragglers=retreatLeader?retreaters.filter(member=>member.status==="active"&&member.routBehavior!=="bolt"&&distance(member.position,retreatLeader.position)>2):[];
     const needsRally=retreatStragglers.length>0&&Number(retreatPlan?.rallyStalledTurns||0)<3;
     if(needsRally){
       let rallyProgress=false,hadMovementBP=false;
       for(const member of retreatStragglers.sort((a,c)=>distance(c.position,retreatLeader.position)-distance(a.position,retreatLeader.position))){
         let guard=0;if(Number(member.turnBP)>0)hadMovementBP=true;
         while(member.turnBP>0&&guard++<Math.ceil(member.turnBPMax||movementProfile(member).bp||3)&&distance(member.position,retreatLeader.position)>0){
-          const step=routeStep(member,retreatLeader.position);
+          const step=routeStep(member,retreatLeader.position,true);
           if(!step||!shoveAndAdvance(member,step))break;
           rallyProgress=true;
         }
         member.turnBP=0;
       }
-      for(const member of retreaters)if(!retreatStragglers.includes(member))member.turnBP=0;
+      const bolters=retreaters.filter(member=>member.status==="active"&&member.routBehavior==="bolt");
+      for(const member of bolters){
+        let guard=0;
+        while(member.turnBP>0&&guard++<Math.ceil(member.turnBPMax||movementProfile(member).bp||3)){
+          if(member.position.x===entrance.x&&member.position.y===entrance.y){member.status="escaped";party.escapedIds.push(member.id);break;}
+          const step=routeStep(member,entrance,true);
+          if(!step||!shoveAndAdvance(member,step))break;
+        }
+        if(member.status==="active"&&member.position.x===entrance.x&&member.position.y===entrance.y){
+          member.status="escaped";party.escapedIds.push(member.id);
+          b.log.unshift(member.name+" abandoned the party and escaped alone during the rout.");
+        }
+      }
+      for(const member of retreaters)if(!retreatStragglers.includes(member)&&!bolters.includes(member))member.turnBP=0;
       if(retreatPlan){
         retreatPlan.phase="rallying";retreatPlan.lastRallyTurn=b.turn;
         if(rallyProgress)retreatPlan.rallyStalledTurns=0;
@@ -3904,6 +3919,8 @@
     }else{
       if(retreatPlan)retreatPlan.phase="withdrawing";
       for(const enemy of retreaters.sort((a,c)=>{
+        if(a.routBehavior==="bolt"&&c.routBehavior!=="bolt")return -1;
+        if(c.routBehavior==="bolt"&&a.routBehavior!=="bolt")return 1;
         if(a.id===retreatPlan?.leaderId)return -1;if(c.id===retreatPlan?.leaderId)return 1;
         if(a.id===retreatPlan?.rearGuardId)return 1;if(c.id===retreatPlan?.rearGuardId)return -1;
         return distance(c.position,entrance)-distance(a.position,entrance);
@@ -3917,7 +3934,7 @@
           b.log.unshift(enemy.name+" escaped through the dungeon entrance with the party's loot.");
           break;
         }
-        let step=routeStep(enemy,entrance);
+        let step=routeStep(enemy,entrance,true);
         if(!step||step.x===enemy.position.x&&step.y===enemy.position.y){
           const alternatives=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>({x:enemy.position.x+dx,y:enemy.position.y+dy}))
             .filter(p=>canEnemyStep(enemy,enemy.position.x,enemy.position.y,p.x,p.y))
