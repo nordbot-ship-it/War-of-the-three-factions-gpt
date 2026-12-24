@@ -3016,9 +3016,25 @@
     return {failed:!!failed,hostCountry:v.hostCountry,reason};
   }
   function orderSnipeRoster(roster,maximumSize) {
-    const eligible=(roster||[]).filter(u=>{const rank=String(u.rank||"F").toUpperCase();return rank==="S"||(rank==="A"&&["healer","support"].includes(String(u.role||u.className||"").toLowerCase()));});
-    eligible.sort((a,b)=>(ORDER_RANK_SCORE[String(b.rank||"F").toUpperCase()]||0)-(ORDER_RANK_SCORE[String(a.rank||"F").toUpperCase()]||0));
-    return eligible.slice(0,Math.max(0,Math.floor(maximumSize)));
+    const groups=new Map();
+    for(const member of roster||[]){
+      const rank=String(member?.overallRank||member?.rank||"F").toUpperCase();
+      if(ORDER_RANK_SCORE[rank]===undefined)continue;
+      const key=member.partyId||"legacy-snipe-roster";
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(member);
+    }
+    const eligible=[...groups.values()].filter(members=>members.length>=2&&(
+      members.some(member=>String(member.overallRank||member.rank||"F").toUpperCase()==="S")||
+      members.some(member=>String(member.overallRank||member.rank||"F").toUpperCase()==="A"&&["healer","support"].includes(String(member.role||member.className||"").toLowerCase()))
+    ));
+    eligible.sort((a,b)=>{
+      const rankOf=members=>Math.max(...members.map(member=>ORDER_RANK_SCORE[String(member.overallRank||member.rank||"F").toUpperCase()]||0));
+      return rankOf(b)-rankOf(a);
+    });
+    const selected=[],limit=Math.max(0,Math.floor(maximumSize));
+    for(const members of eligible)if(selected.length+members.length<=limit)selected.push(...members);
+    return selected;
   }
 
   const ORDER_RAID_QUOTA=Object.freeze({F:2,E:4,D:8,C:16,B:24,A:32});
@@ -3043,25 +3059,39 @@
     return {allowed:points>=minimum,reason:points>=minimum?"Available local adventurers meet ORDER's authorization quota.":"Insufficient available local adventurer strength.",dungeonRank:rank,partyRank:actualPartyRank,points,threshold:minimum,availableCount:eligible.length,rankCounts:counts};
   }
   function orderRaidRoster(available,dungeonRank="E",maximum=100,threat=0) {
-    const target=ORDER_RANK_SCORE[String(dungeonRank||"E").toUpperCase()]??1;
-    const preferred=target+(Number(threat)>=80?1:0);
-    return (available||[]).filter(u=>u&&ORDER_RANK_SCORE[String(u.rank||"F").toUpperCase()]!==undefined)
-      .slice().sort((a,b)=>{
-        const ar=ORDER_RANK_SCORE[String(a.rank||"F").toUpperCase()],br=ORDER_RANK_SCORE[String(b.rank||"F").toUpperCase()];
-        return Math.abs(ar-preferred)-Math.abs(br-preferred)||br-ar;
-      }).slice(0,Math.max(0,Math.floor(maximum)));
+    const rank=String(dungeonRank||"E").toUpperCase(),target=ORDER_RANK_SCORE[rank]??1;
+    const preferred=target+(Number(threat)>=80?1:0),groups=new Map();
+    for(const member of available||[]){
+      const memberRank=String(member?.overallRank||member?.rank||"F").toUpperCase();
+      if(!member||ORDER_RANK_SCORE[memberRank]===undefined||member.status==="government"||member.availableForAdventure===false)continue;
+      const key=member.partyId||"legacy-deployment";
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(member);
+    }
+    const parties=[...groups.entries()].map(([id,members])=>({
+      id,members,rank:members.reduce((best,member)=>ORDER_RANK_SCORE[String(member.overallRank||member.rank||"F").toUpperCase()]>ORDER_RANK_SCORE[best]?String(member.overallRank||member.rank||"F").toUpperCase():best,"F")
+    })).filter(group=>group.members.length>=2&&group.members.length<=20);
+    const candidates=rank==="S"?parties.filter(group=>group.rank==="S"):parties;
+    candidates.sort((a,b)=>{
+      const ar=ORDER_RANK_SCORE[a.rank],br=ORDER_RANK_SCORE[b.rank];
+      return Math.abs(ar-preferred)-Math.abs(br-preferred)||br-ar||a.members.length-b.members.length;
+    });
+    const selected=[],limit=Math.max(0,Math.floor(maximum));
+    for(const group of candidates)if(selected.length+group.members.length<=limit)selected.push(...group.members);
+    return selected;
   }
   function evaluateOrderRaidSelection(s,options={}) {
     const rank=String(options.dungeonRank||"E").toUpperCase(),objective=options.objective||"dungeon_clear",available=Array.isArray(options.availableAdventurers)?options.availableAdventurers:[];
-    const partyRank=String(options.partyRank||available.reduce((best,u)=>adventurerRankIndex(u?.overallRank||u?.rank)>adventurerRankIndex(best)?String(u.overallRank||u.rank):best,"F")).toUpperCase();
-    const quota=evaluateOrderRaidQuota(rank,available,{objective,partyRank});
     const distance=evaluateOrderRaidTravel(Number(options.distance)||0,rank,ensureOrderSystems(s).threat.value);
     const hasTwelve=(options.specialConditions||s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");
     const maximum=hasTwelve?12:100,requested=Math.floor(Number(options.partySize)||maximum),partySize=clamp(requested,2,maximum);
-    const snipe=objective==="dungeon_snipe",roster=snipe?orderSnipeRoster(available,partySize):orderRaidRoster(available,rank,partySize,ensureOrderSystems(s).threat.value);
+    const snipe=objective==="dungeon_snipe";
+    const roster=snipe?orderSnipeRoster(available,partySize):orderRaidRoster(available,rank,partySize,ensureOrderSystems(s).threat.value);
+    const partyRank=roster.reduce((best,member)=>adventurerRankIndex(member?.overallRank||member?.rank)>adventurerRankIndex(best)?String(member.overallRank||member.rank):best,"F");
+    const quota=evaluateOrderRaidQuota(rank,roster,{objective,partyRank});
     const threat=ensureOrderSystems(s).threat.value;
     const behavior={raidFrequencyMultiplier:1+threat/100,rankEscalationChance:threat*.0075,upperPartySizeBias:threat/100,specializedCounterTeamChance:clamp((threat-50)/50,0,1),renownedAdventurerChance:clamp((threat-60)/40,0,1)*.25};
-    return {allowed:quota.allowed&&distance.allowed&&(!snipe||roster.length>0),quota,distance,partySize:Math.min(partySize,roster.length||partySize),maximumPartySize:maximum,roster,threat,behavior};
+    return {allowed:quota.allowed&&distance.allowed&&roster.length>=2,quota,distance,partySize:roster.length,maximumPartySize:maximum,roster,threat,behavior};
   }
 
   const PLAYSTYLE_GROUPS={formation:["frontline","midline","backline","flanker","backstab"],movement:["close_distance","maintain_distance","create_distance","split_from_stack","flank","backstab","pursue","disengage","return_to_formation","protect_position"],action_preferences:["attack","use_skill","use_spell","dodge","block","parry","counterattack","shove","charge","guard","intercept","retreat","recover"],target_preferences:["nearest_enemy","lowest_health","highest_threat","enemy_healer","enemy_mage","enemy_ranged","enemy_leader","enemy_support","isolated_enemy","attacking_ally","vulnerable_enemy"],survival:["risk_tolerance","self_preservation","ally_preservation","resource_conservation","critical_health_retreat","fight_to_death","protect_leader","protect_healer"],teamwork:["stay_with_stack","assist_ally","protect_allies","heal_ally","revive_ally","follow_leader","coordinate_attacks","surround_enemy","avoid_friendly_fire"],tactical:["stealth_preference","ambush_preference","enemy_formation_disruption","prisoner_protection_no_capture","prisoner_rescue","objective_priority","reinforcement_preference"]};
