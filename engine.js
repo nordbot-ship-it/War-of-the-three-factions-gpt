@@ -295,7 +295,7 @@
   function levelUp(s) {
     const check=checkLevelRequirements(s);if(!check.canLevel)throw new Error(check.reason);
     const old=s.player.level;s.player.level++;s.player.sp+=5;
-    s.player.xpNext+=Math.floor(s.player.xpNext*1.65+2500);
+    s.player.xpNext=Math.floor(s.player.xpNext*1.65+2500);
     s.player.apMax+=100;s.player.dpCapacity+=2;
     const floors=s.dungeon.floors.length;
     addEvent(s,"leveling",`Demon Lord level increased to ${s.player.level}. AP capacity increased by 100.`,{from:old,to:s.player.level});
