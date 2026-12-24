@@ -282,11 +282,20 @@
     addEvent(s,"leveling",`${stat} increased from ${current} to ${DL_RANKS[i+1]}.`,{stat,from:current,to:DL_RANKS[i+1],spCost:cost});
     return {stat,from:current,to:DL_RANKS[i+1],cost};
   }
+  const KILL_XP_RANK_MULTIPLIER=Object.freeze({
+    F:0.5,E:0.75,D:1,C:1.25,B:1.5,A:2,S:3,"S+":4,SS:5,SSR:6
+  });
   function calculateKillXP(target={}) {
-    if(target.isAdventurer===true||target.adventurer===true)return 50;
-    const creatureBaseXP=Number(target.baseXP);
-    if(Number.isFinite(creatureBaseXP)&&creatureBaseXP>=0)return creatureBaseXP;
-    return 0;
+    const isHumanAdventurer=target.isAdventurer===true||target.adventurer===true||
+      (String(target.race||"").toLowerCase().replace(/[ _-]/g,"")==="human"&&
+       /adventurer/i.test(String(target.unitKey||target.type||target.role||"")));
+    const listedBaseXP=Number(target.baseXP);
+    const baseXP=isHumanAdventurer?50:
+      (target.baseXP!==undefined&&target.baseXP!==null&&target.baseXP!==""&&Number.isFinite(listedBaseXP)&&listedBaseXP>=0?listedBaseXP:10);
+    const creatureKilledTotalXP=Math.max(0,Number(target.totalXP??target.totalXp??target.lifetimeXP??target.cumulativeXP)||0);
+    const totalRank=String(target.overallRank??target.rank??"F").trim().toUpperCase();
+    const rankMultiplier=KILL_XP_RANK_MULTIPLIER[totalRank]??KILL_XP_RANK_MULTIPLIER.F;
+    return (baseXP+creatureKilledTotalXP)*0.10*rankMultiplier;
   }
   function ensureXPProgression(character,type=""){
     if(!character||typeof character!=="object")return character;
