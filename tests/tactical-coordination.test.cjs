@@ -138,6 +138,26 @@ test("tactical duty assignments and threat ledgers survive a combat save/load cy
   assert.equal(E.combatThreatScore(savedHostile, tank.id, loaded.combat.turn), 15);
 });
 
+test("a downed party leader immediately hands command and squad orders to an active successor", () => {
+  const state = combatState(4);
+  const battle = state.combat;
+  const party = battle.partyState;
+  const formerLeader = battle.enemies[0];
+  const successor = battle.enemies[1];
+  party.leaderId = formerLeader.id;
+  formerLeader.status = "downed";
+  formerLeader.hp = 0;
+  formerLeader.downedHp = 1;
+  formerLeader.downedAtTurn = battle.turn;
+  formerLeader.downedAtRound = battle.round;
+
+  E.nextBattleTurn(state);
+
+  assert.equal(party.leaderId, successor.id);
+  assert.equal(party.squadOrderLeaderId, successor.id);
+  assert.ok(battle.log.some(line => line.includes(successor.name+" took command") && line.includes(formerLeader.name)));
+});
+
 test("the commander assigns distinct tasks to separate four-person stacks", () => {
   const party = {};
   const leader = { id: "commander" };
