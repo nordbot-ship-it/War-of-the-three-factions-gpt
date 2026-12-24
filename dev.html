@@ -80,9 +80,9 @@
 <nav class="tabs hidden" id="tabs"><button type="button" data-tab="dungeon" class="active">Dungeon</button><button type="button" data-tab="units">Units</button><button type="button" data-tab="conditions">Conditions</button><button type="button" data-tab="alchemy">Alchemy</button><button type="button" data-tab="stats">Stats</button><button type="button" data-tab="vassals">Vassals</button><button type="button" data-tab="combat">Combat</button><button type="button" data-tab="events">Events</button><button type="button" data-tab="test">TEST</button></nav>
 <script src="items.js?v=4"></script>
 <script src="condition-panel.js?v=2"></script>
-<script src="skill-system.js?v=tactical-skill-ai-7"></script>
+<script src="skill-system.js?v=tactical-skill-ai-8"></script>
 <script src="class-catalogue.js?v=raid-leadership-2"></script>
-<script src="engine.js?v=world-state-save-5-tactical-skill-ai-6"></script>
+<script src="engine.js?v=world-state-save-6-tactical-skill-ai-8"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='slash',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Resource',itemPiece='Zenny',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function humanIcon(e){
