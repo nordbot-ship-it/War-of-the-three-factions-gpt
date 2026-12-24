@@ -2824,9 +2824,10 @@
     }
     if(result.sRankDemonLordClear&&result.success){
       party.achievements.sRankDemonLordClear=true;
-      for(const id of party.memberIds){const c=registry.adventurers[id];if(c){c.achievements=c.achievements||{};c.achievements.sRankDemonLordClear=true;}}
+      const participants=Array.isArray(result.participantIds)?result.participantIds:party.memberIds;
+      for(const id of participants){const c=registry.adventurers[id]||registry.governmentHeads[id];if(c){c.achievements=c.achievements||{};c.achievements.sRankDemonLordClear=true;}}
     }
-    if(result.witnessed){
+    if(result.witnessed&&result.reported){
       if(result.success){party.fame=clamp((Number(party.fame)||0)+Math.max(0,Number(result.fame)||.1),0,100);party.renown=clamp((Number(party.renown)||0)+Math.max(0,Number(result.renown)||.1),0,100);}
       if(result.infamy)party.infamy=clamp((Number(party.infamy)||0)+Math.max(0,Number(result.infamy)||0),0,100);
     }
@@ -3522,7 +3523,7 @@
       if(!options?.orderRaid&&!options?.adventurers)initializeInvaderTestProgression(enemies);
     s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
     s.player.position={...s.combat.playerPosition};seedCombatThreatLedgers(s.combat,s.player,s.units.filter(u=>u.status==="active"&&u.floorId===f.id));for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
@@ -3622,6 +3623,50 @@
     updateBattleClearState(b);
   }
   function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);}
+  function syncPersistentRaidOutcome(s,b){
+    const registry=s.world?.order?.namedAdventurers;
+    if(!registry?.initialized)return {tracked:0,deaths:0,wipedParties:[]};
+    const participants=new Map(),deadIds=[],persistent=[];
+    for(const enemy of b.enemies||[]){
+      const character=registry.adventurers?.[enemy.id]||registry.governmentHeads?.[enemy.id];
+      if(!character)continue;
+      persistent.push({enemy,character});
+      const partyId=character.partyId||enemy.partyId;
+      if(partyId){if(!participants.has(partyId))participants.set(partyId,[]);participants.get(partyId).push(character.id);}
+      for(const key of ["level","characterLevel","rank","overallRank","statRanks","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured"]){
+        if(enemy[key]!==undefined)character[key]=clone(enemy[key]);
+      }
+      ensureMorality(character);
+      if(["defeated","dead"].includes(enemy.status))deadIds.push(character.id);
+      else {character.status=enemy.status||"active";character.lastDeployedTurn=s.meta?.turn||1;}
+    }
+    if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)&&registry.adventurers?.[e.id]).map(e=>e.id));
+    const deathResult=deadIds.length?recordAdventurerDeaths(s,deadIds,{dungeonId:b.partyState?.dungeonId,witnessedByPartyMembers:persistent.some(p=>!["defeated","dead"].includes(p.enemy.status))}):{deaths:0,replacements:0,wipedParties:[]};
+    for(const [partyId,participantIds] of participants){
+      const party=registry.parties[partyId];if(!party)continue;
+      const surviving=participantIds.filter(id=>registry.adventurers[id]&&!["dead","retired"].includes(registry.adventurers[id].status));
+      const dead=participantIds.filter(id=>deadIds.includes(id));
+      if(!b.defeat){
+        for(const id of participantIds){const c=registry.adventurers[id];if(c){c.records=c.records||{};c.records.raidsFailed=(Number(c.records.raidsFailed)||0)+1;}}
+      }else{
+        // Surviving members were credited by recordSuccessfulRaid; defeated participants also took part in the successful clear.
+        for(const id of dead){const c=registry.adventurers[id];if(c){c.records=c.records||{};c.records.raidsCompleted=(Number(c.records.raidsCompleted)||0)+1;}}
+      }
+      recordAdventurerRaidResult(s,partyId,{
+        success:!!b.defeat,witnessed:surviving.length>0,reported:false,
+        sRankDemonLordClear:!!(b.defeat&&String(b.partyState?.dungeonRank||"").toUpperCase()==="S"),
+        participantIds,demonLordsDefeated:b.defeat?1:0
+      });
+    }
+    // Copy any raid-counter or morality changes made to active combat copies back to the saved character records.
+    for(const {enemy,character} of persistent){
+      if(enemy.records)character.records=clone(enemy.records);
+      if(enemy.morality!==undefined)character.morality=clamp(Number(enemy.morality)||0,0,100);
+      if(enemy.conduct)character.conduct=clone(enemy.conduct);
+      if(deadIds.includes(character.id))character.status="dead";
+    }
+    return {tracked:persistent.length,deaths:deadIds.length,wipedParties:deathResult.wipedParties};
+  }
   function finishCombat(s,b) {
     if(b.globalTurnFinalized)return;
     const completed=Math.max(0,(b.turn||1)-1);
@@ -3654,6 +3699,7 @@
         }
       }
       if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
+      syncPersistentRaidOutcome(s,b);
       if(isVengeance&&ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);
       b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};
     }
