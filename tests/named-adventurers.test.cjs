@@ -179,8 +179,27 @@ test("fully wiped parties are deleted and not kept as legacy entities", () => {
   const replacements = E.getAdventurerParties(state, "test-country");
   assert.ok(replacements.length > 0);
   assert.ok(replacements.every(item => item.id !== partyId && item.memberIds.length >= 2));
-  assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "D");
+  assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "S", "losing the country’s only/top party makes the dungeon S-rank even if the party was low-rank");
   assert.equal(state.world.order.dungeons["test-dungeon"].intelligence, 15);
+});
+
+test("important adventurer deaths increase dungeon danger even when their party survives", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 4000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const party = E.getAdventurerParties(state, "test-country")[0];
+  const importantId = party.leaderId;
+  const important = registry.adventurers[importantId];
+  important.rank = "A";
+  important.overallRank = "A";
+  state.world.order.dungeons["test-dungeon"] = { estimatedRank: "E", intelligence: 0, knownFacts: [], lastUpdatedTurn: 1 };
+
+  const result = E.recordAdventurerDeath(state, importantId, { dungeonId: "test-dungeon" });
+  assert.equal(result.deaths, 1);
+  assert.equal(result.wipedParties.length, 0);
+  assert.equal(registry.parties[party.id].memberIds.length, 2, "a reserve should replace the deceased member");
+  assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "D");
+  assert.equal(state.world.order.dungeons["test-dungeon"].intelligence, 10);
 });
 
 test("government S-rank heads join a field party only on day 366", () => {
