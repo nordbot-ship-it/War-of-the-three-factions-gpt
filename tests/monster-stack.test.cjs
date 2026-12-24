@@ -1,0 +1,74 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = { GameItemCatalog: { get: () => null, list: () => [], register: () => null, createInstance: () => null } };
+require("../engine.js");
+const E = window.GameEngine;
+
+function stateWithStack() {
+  const state = E.createInitialState();
+  const entry = Object.entries(E.catalogs.units).find(([, unit]) => ["F", "E"].includes(unit.rank));
+  assert.ok(entry, "a summonable low-rank monster exists in the unit catalogue");
+  const [key] = entry;
+  const stack = E.summonUnit(state, key, 4, { x: 1, y: 1 }, true);
+  return { state, stack };
+}
+
+test("a summoned monster stack has one shared identity, Trust, and order record", () => {
+  const { state, stack } = stateWithStack();
+  assert.equal(stack.stackRootId, stack.id);
+  assert.equal(stack.stackGroupId, stack.id);
+  assert.equal(stack.stackTrust, 50);
+  E.setUnitOrder(state, stack.id, "chase");
+  assert.equal(state.units[0].stackOrders, "chase");
+});
+
+test("splitting preserves the original stack identity, Trust, orders, and goal", () => {
+  const { state, stack } = stateWithStack();
+  E.setUnitOrder(state, stack.id, "chase");
+  stack.stackGoal = { type: "defend", targetId: "throne" };
+  E.adjustRelationship(state, stack.id, "player", { trust: -32 });
+  const detached = E.splitUnitStack(state, stack.id, 1);
+  const child = state.units.find(unit => unit.id === detached.id);
+  assert.equal(child.stackRootId, stack.id);
+  assert.equal(child.stackGroupId, stack.id);
+  assert.equal(child.stackTrust, 18);
+  assert.equal(child.stackOrders, "chase");
+  assert.deepEqual(child.stackGoal, { type: "defend", targetId: "throne" });
+  assert.equal(stack.stackTrust, 18);
+});
+
+test("changing stack orders updates every detached fragment as one command group", () => {
+  const { state, stack } = stateWithStack();
+  const detached = E.splitUnitStack(state, stack.id, 1);
+  E.setUnitOrder(state, detached.id, "ambush");
+  const members = state.units.filter(unit => unit.stackGroupId === stack.id);
+  assert.equal(members.length, 2);
+  assert.ok(members.every(unit => unit.orders === "ambush" && unit.stackOrders === "ambush"));
+});
+
+test("relationship Trust changes propagate to the whole monster stack group", () => {
+  const { state, stack } = stateWithStack();
+  const detached = E.splitUnitStack(state, stack.id, 1);
+  E.adjustRelationship(state, detached.id, "player", { trust: -15 });
+  assert.ok(state.units.filter(unit => unit.stackGroupId === stack.id).every(unit => unit.stackTrust === 35));
+});
+
+test("individually summoned monsters spawn on the selected tile", () => {
+  const { stack } = stateWithStack();
+  assert.deepEqual(stack.position, { x: 1, y: 1 });
+});
+
+test("legacy saves receive stable stack identity and shared command defaults", () => {
+  const { state, stack } = stateWithStack();
+  delete stack.stackRootId;
+  delete stack.stackGroupId;
+  delete stack.stackTrust;
+  delete stack.stackOrders;
+  const loaded = E.load(state);
+  const migrated = loaded.units.find(unit => unit.id === stack.id);
+  assert.equal(migrated.stackRootId, migrated.id);
+  assert.equal(migrated.stackGroupId, migrated.id);
+  assert.equal(migrated.stackTrust, 50);
+  assert.equal(migrated.stackOrders, "guard");
+});
