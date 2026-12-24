@@ -77,11 +77,15 @@ test("leader caution and aggression influence tactical action selection", () => 
     { skill: healingWave, target: { id: "wounded" }, situation: supportSituation },
     { skill: strike, target: { id: "threat" }, situation: attackSituation },
   ];
-  const cautious = S.chooseTacticalAction(actions, fighter.skillPreferences,
+  const individualPreferences = { physical_fighter: 100, physical: 100, offensive: 100, support: 0, defensive: 0, healing: 0 };
+  const attackScore = S.tacticalSkillScore(strike, individualPreferences, attackSituation);
+  const healScore = S.tacticalSkillScore(healingWave, individualPreferences, supportSituation);
+  assert.ok(attackScore > healScore, "the member's own physical-fighter preferences should favor attacking in this non-emergency situation");
+  const cautious = S.chooseTacticalAction(actions, individualPreferences,
     { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0.95, 7);
-  const aggressive = S.chooseTacticalAction(actions, fighter.skillPreferences,
+  const aggressive = S.chooseTacticalAction(actions, individualPreferences,
     { aggressiveness: 100, caution: 0, tacticalIntelligence: 100, objectivePriority: 50 }, 0.95, 7);
-  const independent = S.chooseTacticalAction(actions, fighter.skillPreferences,
+  const independent = S.chooseTacticalAction(actions, individualPreferences,
     { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0, 7);
   assert.equal(cautious?.skill.id, healingWave.id);
   assert.equal(aggressive?.skill.id, strike.id);
