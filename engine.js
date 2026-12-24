@@ -2002,6 +2002,7 @@
     party.squadOrderObjective=objective;
     return {orders:clone(orders),changes};
   }
+  function beginRaidPartyRetreat(party,members,reason,turn=1,entrance={x:0,y:0}){if(!party)return null;const active=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);party.retreatReason=party.retreatReason||String(reason||"The party leader ordered a retreat.");party.retreatPlan=party.retreatPlan||{status:"rallying",startedTurn:Number(turn)||1,leaderId:party.leaderId||active[0]?.id||null,entrance:{...entrance},memberIds:active.map(member=>member.id),rallyStalledTurns:0};for(const member of members||[])if(member&&["active","downed"].includes(member.status))member.retreating=true;party.ambushState=null;party.regroupState=null;party.mode="retreating";return clone(party.retreatPlan);}
   const INVADER_OBJECTIVES=Object.freeze({
     dungeon_clear:{name:"Dungeon Clear",trapChance:.35,loot:1,combat:1},
     grinding:{name:"Grinding",trapChance:.35,loot:1.25,combat:1.2},
