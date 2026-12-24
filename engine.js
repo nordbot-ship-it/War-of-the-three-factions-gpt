@@ -62,16 +62,8 @@
     affinityAttackMultipliers:ELEMENTAL_AFFINITY_DAMAGE_MULTIPLIERS,
     attackVsAffinity:ELEMENTAL_TYPE_CHART
   });
-  const UNIT_CATALOG = {
-    slime:{name:"Slime",icon:"🟢",rank:"F",role:"support",size:0.3,ap:1,hp:1000000,damage:0,elementalAffinity:"water",attackElement:null,description:"A weak but adaptable general unit."},
-    rat:{name:"Rat",icon:"🐀",rank:"F",role:"melee",size:0.2,ap:2,hp:12,damage:4,elementalAffinity:"earth",attackElement:null,description:"Small, quick, and inexpensive."},
-    bat:{name:"Bat",icon:"🦇",rank:"E",role:"ranged",size:0.2,ap:3,hp:10,damage:5,elementalAffinity:"air",attackElement:null,description:"A fragile flying scout."},
-    wolf:{name:"Wolf",icon:"🐺",rank:"E",role:"melee",size:0.8,ap:3,hp:24,damage:7,elementalAffinity:"earth",attackElement:null,description:"A fast hunting unit."},
-    goblin:{name:"Goblin",icon:"👺",rank:"E",role:"melee",size:0.8,ap:5,hp:34,damage:8,elementalAffinity:"fire",attackElement:null,description:"A versatile basic soldier."},
-    kobold:{name:"Kobold",icon:"🦎",rank:"D",role:"ranged",size:0.5,ap:10,hp:42,damage:13,elementalAffinity:"earth",attackElement:null,description:"A disciplined skirmisher."},
-    orc:{name:"Orc",icon:"👹",rank:"D",role:"tank",size:1.8,ap:20,hp:105,damage:12,elementalAffinity:"fire",attackElement:null,description:"A durable frontline fighter."},
-    dark_elf:{name:"Dark Elf",icon:"🧝",rank:"C",role:"ranged",size:1,ap:50,hp:78,damage:28,elementalAffinity:"dark",attackElement:null,description:"An elite ranged combatant."}
-  };
+  const UNIT_CATALOG = window.GameMonsterCatalog?.units;
+  if(!UNIT_CATALOG || typeof UNIT_CATALOG!=="object") throw new Error("Monster catalogue failed to load before the game engine.");
   const ROOM_CATALOG = {
     corridor_horizontal:{name:"Horizontal Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"horizontal"},
     corridor_vertical:{name:"Vertical Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"vertical"},
