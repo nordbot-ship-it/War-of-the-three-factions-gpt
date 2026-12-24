@@ -1648,6 +1648,96 @@
     fallen_angel:{hp:125,damage:12,speed:32,range:2,size:1,role:"mage"}
   });
   const VASSAL_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
+  const VASSAL_AP_CAPACITY_LOSS=Object.freeze({F:.05,E:.08,D:.12,C:.16,B:.22,A:.30,S:.40});
+  const VASSAL_FAIRY_AP_COST=Object.freeze({F:20,E:30,D:45,C:65,B:90,A:125,S:160});
+  const VASSAL_FALLEN_AP_COST=Object.freeze({F:15,E:20,D:30,C:45,B:60,A:80,S:100});
+  const VASSAL_SACRIFICE_AP_MIN=Object.freeze({F:10,E:15,D:20,C:30,B:40,A:50,S:60});
+  function vassalRankIndex(unit){const rank=String(unit?.rank||"F").toUpperCase();return Math.max(0,CHARACTER_STAT_RANKS.indexOf(rank));}
+  function vassalApRankCost(table,unit){return Number(table[String(unit?.rank||"F").toUpperCase()]||table.F);}
+  function equippedItemDefinition(item){
+    if(!item)return null;
+    if(typeof item==="string")return window.GameItemCatalog?.get?.(item)||window.GameItemCatalog?.list?.({kind:"weapon"}).find(def=>def.name===item)||null;
+    return window.GameItemCatalog?.get?.(item.catalogId||item.key||item.id)||item;
+  }
+  function highestVassalSacrificeItem(unit){
+    const candidates=[];
+    for(const [slot,value] of Object.entries(unit?.equipment||{})){
+      for(const equipped of (Array.isArray(value)?value:[value])){
+        if(!equipped)continue;
+        const definition=equippedItemDefinition(equipped);
+        const apCost=Math.max(0,Number(equipped?.apCost??equipped?.apValue??equipped?.ap??definition?.apCost??definition?.apValue)||0);
+        if(apCost>0)candidates.push({slot,item:clone(equipped),definition:definition?clone(definition):null,apCost,name:equipped?.name||definition?.name||String(equipped)});
+      }
+    }
+    candidates.sort((a,b)=>b.apCost-a.apCost||a.slot.localeCompare(b.slot));
+    return candidates[0]||null;
+  }
+  function bloodChaliceCount(s){
+    return (s?.inventory?.items||[]).reduce((sum,item)=>sum+([item.key,item.catalogId,item.id].some(value=>String(value||"").toLowerCase()==="blood_chalice")?Math.max(0,Number(item.count)||0):0),0);
+  }
+  function vassalRelationship(s,targetId){return getRelationship(s,targetId,"player");}
+  function vassalRecruitmentStatus(s,unitOrId){
+    const unit=typeof unitOrId==="string"?(s.units||[]).find(member=>member.id===unitOrId):unitOrId;
+    if(!unit)return {allowed:false,reason:"The target is no longer available."};
+    const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),rank=String(unit.rank||"F").toUpperCase(),relationship=vassalRelationship(s,unit.id);
+    if(race==="human")return {allowed:relationship.bond>=80,method:"human_bond",bond:relationship.bond,requiredBond:80,reason:relationship.bond>=80?"The personal bond is strong enough.":"Build the personal bond to 80 (Soul Bound) before recruitment."};
+    if(race==="oni")return {allowed:false,method:"oni_submission",reason:"Oni Submission requires the target to be downed personally by the Demon Lord, captured, and then taken through Submission."};
+    if(race==="demonic"){
+      const sacrifice=highestVassalSacrificeItem(unit),requiredAp=VASSAL_SACRIFICE_AP_MIN[rank]||VASSAL_SACRIFICE_AP_MIN.F;
+      return {allowed:!!sacrifice&&sacrifice.apCost>=requiredAp,method:"hells_pact",sacrifice,requiredAp,reason:!sacrifice?"The target has no equipped item that can be sacrificed.":sacrifice.apCost<requiredAp?"The target's highest-AP equipped item is below the "+requiredAp+" AP sacrifice threshold.":"The target can offer "+sacrifice.name+" as a sacrifice."};
+    }
+    if(race==="elf"){
+      const apPenalty=Math.max(1,Math.ceil((Number(s.player.apMax)||100)*(VASSAL_AP_CAPACITY_LOSS[rank]||VASSAL_AP_CAPACITY_LOSS.F));
+      const skillCount=new Set([...(unit.skills||[]),...(unit.activeSkills||[]),...(unit.unlockedActiveSkillIds||[]),...(unit.unlockedPassiveSkillIds||[]),...(unit.unlockedUltimateSkillIds||[])].map(skill=>String(skill?.id||skill?.key||skill))).size;
+      return {allowed:true,method:"elven_covenant",apPenalty,skillsLost:Math.min(3,Math.ceil(skillCount/3)),reason:"The covenant permanently reduces maximum AP until this vassal dies or is released."};
+    }
+    if(race==="dwarf")return {allowed:false,method:"dwarven_drinking_bout",reason:"Complete the existing nine-round Drinking Bout."};
+    if(race==="slime")return {allowed:false,method:"slime_absorption",reason:"Complete the four-round Absorption minigame."};
+    if(race==="beast")return {allowed:false,method:"beast_sympathy",reason:"Complete the four-round Sympathy minigame."};
+    if(race==="fairy"){
+      const apCost=vassalApRankCost(VASSAL_FAIRY_AP_COST,unit);
+      return {allowed:relationship.trust>=85&&Number(s.player.ap)>=apCost,method:"fairy_trust",trust:relationship.trust,requiredTrust:85,apCost,reason:relationship.trust<85?"Build mutual Trust to 85 (Devoted) before the oath.":Number(s.player.ap)<apCost?"The Fairy Trust oath requires "+apCost+" AP.":"The target trusts you enough to swear the oath."};
+    }
+    if(race==="vampiric"){
+      const chalices=bloodChaliceCount(s);
+      return {allowed:chalices>0,method:"vampiric_bloodoath",chalices,reason:chalices>0?"A Blood Chalice is ready for the oath.":"Create a Blood Chalice in Alchemy (F-rank Potions)."};
+    }
+    if(race==="dragon")return {allowed:false,method:"dragon_domination",reason:"Dragon Domination is awaiting its minigame design."};
+    if(race==="fallen_angel"){
+      const knowledge=String(s.player?.stats?.Knowledge||"F").toUpperCase(),knowledgeIndex=CHARACTER_STAT_RANKS.indexOf(knowledge),apCost=vassalApRankCost(VASSAL_FALLEN_AP_COST,unit),trusted=relationship.trust>=70;
+      return {allowed:knowledgeIndex>=CHARACTER_STAT_RANKS.indexOf("C")&&trusted&&Number(s.player.ap)>=apCost,method:"fallen_angel_convert",trust:relationship.trust,requiredTrust:70,knowledge,requiredKnowledge:"C",apCost,reason:knowledgeIndex<CHARACTER_STAT_RANKS.indexOf("C")?"Knowledge must be C rank or higher.":!trusted?"The target must have at least 70 Trust in the Demon Lord.":Number(s.player.ap)<apCost?"Conversion requires "+apCost+" AP.":"The target is ready for conversion."};
+    }
+    return {allowed:true,method:"recruitment",reason:"Ready for recruitment."};
+  }
+  function syncVassalApCapacity(s){
+    if(!s?.player)return 0;
+    const activePenalties=(s.vassals||[]).filter(v=>v.method==="elven_covenant"&&v.status!=="dead").reduce((sum,v)=>sum+Math.max(0,Number(v.apCapacityPenalty)||0),0);
+    if(!Number.isFinite(Number(s.player.baseApMax)))s.player.baseApMax=Math.max(1,Number(s.player.apMax)||100)+activePenalties;
+    s.player.apMax=Math.max(1,Math.floor(Number(s.player.baseApMax)-activePenalties));
+    s.player.ap=Math.min(Math.max(0,Number(s.player.ap)||0),s.player.apMax);
+    s.player.vassalApPenalty=activePenalties;
+    return activePenalties;
+  }
+  function increaseCharacterStatRank(character,stat){
+    ensureCharacterStats(character);
+    const current=String(character.statRanks[stat]||"F").toUpperCase(),index=CHARACTER_STAT_RANKS.indexOf(current);
+    if(index<0||index>=CHARACTER_STAT_RANKS.length-1)return {from:current,to:current,changed:false};
+    const next=CHARACTER_STAT_RANKS[index+1];character.statRanks[stat]=next;character.statProgress[stat]=0;character.statInvestment[stat]=0;syncCharacterOverallRank(character);
+    return {from:current,to:next,changed:true};
+  }
+  function removeRandomVassalSkills(character){
+    if(!character)return [];
+    const fields=["skills","activeSkills","unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds"],all=new Map();
+    for(const field of fields)if(Array.isArray(character[field]))for(const skill of character[field]){
+      const key=String(skill?.id||skill?.key||skill);if(key&&key!=="undefined")all.set(key,skill);
+    }
+    const keys=[...all.keys()],lossCount=Math.min(3,Math.ceil(keys.length/3));
+    for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]];}
+    const lost=keys.slice(0,lossCount);
+    for(const field of fields)if(Array.isArray(character[field]))character[field]=character[field].filter(skill=>!lost.includes(String(skill?.id||skill?.key||skill)));
+    character.lostSkills=[...(character.lostSkills||[]),...lost];
+    return lost;
+  }
   function vassalCombatStats(v){
     const key=String(v?.race||"human").toLowerCase().trim().replace(/[ -]/g,"_"),base=VASSAL_RACE_BASELINES[key]||VASSAL_RACE_BASELINES.human;
     const level=Math.min(100,Math.max(1,Math.floor(Number(v?.level)||1))),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
