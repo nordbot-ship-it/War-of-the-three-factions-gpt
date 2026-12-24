@@ -4105,11 +4105,11 @@
     }else if(!allSeeObjective){
       // The whole party takes one shared movement step during exploration.
     }else for(const enemy of enemyOrder){
-      if(enemy.status!=="active"||enemy.retreating||!b.active)continue;
+      if(enemy.status!=="active"||(enemy.retreating&&!combatTauntTargetId(enemy,b.turn))||!b.active)continue;
       if(party.fearRetreatTriggered&&party.fearRetreatTurn===b.turn){enemy.turnBP=0;continue;}
-      if(enemy.spyMission&&!["returned","aborted","lost"].includes(enemy.spyMission.state)){enemy.turnBP=0;continue;}
+      if(enemy.spyMission&&!["returned","aborted","lost"].includes(enemy.spyMission.state)&&!combatTauntTargetId(enemy,b.turn)){enemy.turnBP=0;continue;}
       useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
-      if(party.resourceWithdrawing){enemy.turnBP=0;continue;}
+      if(party.resourceWithdrawing&&!combatTauntTargetId(enemy,b.turn)){enemy.turnBP=0;continue;}
       
       if(hasStatus(enemy,"stunned")){enemy.turnBP=0;b.log.unshift(enemy.name+" is stunned by blinding light and loses its turn.");continue;}
       const behaviors=enemy.behaviors||[];
@@ -4339,11 +4339,11 @@
           // Ordinary members without a sighting return to formation; objective teams keep navigating toward their strategic target.
           break;
         }
-        if(disloyaltyAction(enemy,b.enemies.filter(e=>e.status==="active"&&e.hp>0),"invading")==="abandonment")break;
-        if(enemy.retreating)break;
-        if(objective==="questing"&&party.questCompleted&&party.quest?.action!=="destroy"){enemy.turnBP=0;break;}
+        if(!forcedTauntTarget&&disloyaltyAction(enemy,b.enemies.filter(e=>e.status==="active"&&e.hp>0),"invading")==="abandonment")break;
+        if(enemy.retreating&&!forcedTauntTarget)break;
+        if(!forcedTauntTarget&&objective==="questing"&&party.questCompleted&&party.quest?.action!=="destroy"){enemy.turnBP=0;break;}
         const healerDuty=enemy.role==="healer"||enemy.id===party.dutyAssignments?.healerId||enemy.tacticalDuty==="healer"||behaviors.includes("healer");
-        if(healerDuty||["buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v))){
+        if(!forcedTauntTarget&&(healerDuty||["buffer","debuffer","control","guardian"].some(v=>behaviors.includes(v)))){
           const incomingThreatForPatient=patient=>livingAllies().filter(hostile=>hostile.position&&patient.position&&distance(hostile.position,patient.position)<=hostileReach(hostile)&&hasClearShot(s,b,hostile.position,patient.position))
             .reduce((sum,hostile)=>sum+Math.max(1,Number(hostile.damage)||1),0);
           const wounded=chooseCombatHealerTarget(b.enemies.filter(member=>member.status==="active"),incomingThreatForPatient,b.turn);
@@ -4364,8 +4364,8 @@
         }
         const coreDistance=distance(enemy.position,core.position);
         const seesCore=core.status==="active"&&core.hp>0&&enemy.sightTiles.some(p=>p.x===core.position.x&&p.y===core.position.y);
-        if(objective==="questing"&&party.quest?.targetType==="core"&&party.quest.action!=="destroy"&&seesCore&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the core was researched or gathered.");enemy.turnBP=0;continue;}
-        if(!enemy.cannotAttackUntilStanceEnds&&seesCore&&coreDistance<=reach&&objective!=="rescue_captive"&&(objective!=="vengeance"&&objective!=="looting"&&objective!=="exploration"&&objective!=="questing"||enemy.id===party.coreSaboteurId||objective==="grinding"||objective==="dungeon_snipe")){
+        if(!forcedTauntTarget&&objective==="questing"&&party.quest?.targetType==="core"&&party.quest.action!=="destroy"&&seesCore&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the core was researched or gathered.");enemy.turnBP=0;continue;}
+        if(!forcedTauntTarget&&!enemy.cannotAttackUntilStanceEnds&&seesCore&&coreDistance<=reach&&objective!=="rescue_captive"&&(objective!=="vengeance"&&objective!=="looting"&&objective!=="exploration"&&objective!=="questing"||enemy.id===party.coreSaboteurId||objective==="grinding"||objective==="dungeon_snipe")){
           if(enemy.turnBP<attackCost)break;
           enemy.turnBP-=attackCost;core.hp=Math.max(0,core.hp-Math.max(1,enemy.coreDamage||1));
           b.log.unshift(enemy.name+" struck the visible Dungeon Core · "+attackCost+" BP.");
@@ -4375,8 +4375,8 @@
         const seesDemon=(enemy.sightTiles.some(p=>p.x===b.playerPosition.x&&p.y===b.playerPosition.y)&&!stealthTargetHidden(enemy,player))||stealthAware(enemy,player)||activeTauntId==="demon-lord"||activeTauntId===player.id;
         const demonDistance=distance(enemy.position,b.playerPosition);
         const tauntDrawsEnemyToAlly=!!(forcedTauntTarget&&forcedTauntTarget!==player);
-        if(objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnBP=0;continue;}
-        if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&!tauntDrawsEnemyToAlly&&objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))){
+        if(!forcedTauntTarget&&objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnBP=0;continue;}
+        if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&!tauntDrawsEnemyToAlly&&(forcedTauntTarget===player||(objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
           if(enemy.turnBP<attackCost)break;
           enemy.turnBP-=attackCost;
@@ -4400,7 +4400,7 @@
           continue;
         }
         let goal=objective==="dungeon_snipe"?core.position:b.playerPosition;
-        if(objective==="rescue_captive"){const captive=(s.prisoners||[]).find(p=>p.id===party.rescueTargetId),rescuePos=captive?.position||party.rescueTargetPosition;if(rescuePos){goal={x:rescuePos.x,y:rescuePos.y};if(!party.rescueCompleted&&distance(enemy.position,goal)<=1){party.rescueCompleted=true;const rescued=captive||null;if(captive)s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);if(rescued?.capturedFromId)recordCharacterSavedFromCapture(s,enemy.id,rescued.capturedFromId);recordSuccessfulRaid(s,activeParty.map(member=>member.id));party.retreatReason="The party released "+(rescued?.name||"the captive")+" and is retreating to extract them. The party will avoid further combat.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);break;}}}
+        if(!forcedTauntTarget&&objective==="rescue_captive"){const captive=(s.prisoners||[]).find(p=>p.id===party.rescueTargetId),rescuePos=captive?.position||party.rescueTargetPosition;if(rescuePos){goal={x:rescuePos.x,y:rescuePos.y};if(!party.rescueCompleted&&distance(enemy.position,goal)<=1){party.rescueCompleted=true;const rescued=captive||null;if(captive)s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);if(rescued?.capturedFromId)recordCharacterSavedFromCapture(s,enemy.id,rescued.capturedFromId);recordSuccessfulRaid(s,activeParty.map(member=>member.id));party.retreatReason="The party released "+(rescued?.name||"the captive")+" and is retreating to extract them. The party will avoid further combat.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);break;}}}
         if(objective==="grinding"||objective==="vengeance"){const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)goal=mobs.sort((a,z)=>distance(enemy.position,a.position)-distance(enemy.position,z.position))[0].position;}
         if(objective==="questing"&&party.quest){const q=party.quest,type=q.targetType||"core";if(type==="core")goal=core.position;else if(type==="demon_lord")goal=b.playerPosition;else if(type==="mob"){const mob=(s.units||[]).find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId));if(mob)goal=mob.position;}else if(type==="room"){const room=rooms.find(r=>r.id===q.targetId||r.template===q.targetId||r.name===q.targetId);if(room)goal={x:room.x,y:room.y};}else if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0]||rooms.find(r=>r.template==="staircase");if(stair)goal=stair.position||{x:stair.x,y:stair.y};}}
         let visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
