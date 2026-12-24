@@ -2006,7 +2006,7 @@
       if(count===1)s.units=s.units.filter(unit=>unit.id!==target.id);
       else {target.count=count-1;target.maxHp=Math.max(1,(Number(target.maxHp)||unitHp*count)-unitHp);target.hp=Math.max(0,(Number(target.hp)||0)-unitHp*ratio);target.totalSize=stackSizeFor(target);target.poise=target.totalSize*10;}
     }else if(isEnemy){
-      target.status="vassaled";target.vassalizedById=v.id;
+      target.status="captured";target.vassalizedById=v.id;
       s.prisoners=(s.prisoners||[]).filter(prisoner=>prisoner.capturedFromId!==target.id);
     }
     if(method==="elven_covenant"){
@@ -2016,6 +2016,7 @@
       syncVassalApCapacity(s);
     }
     if(method==="beast_sympathy")v.maxHpSacrifice=.15;
+    if(method==="slime_absorption")v.absorptionClone={sourceCharacterId:target.id,sourceRace:originalRace,createdTurn:s.meta.turn};
     const upgradedStat=isFallen?"Knowledge":"Power",statIncrease=increaseCharacterStatRank(v,upgradedStat);
     const proxy=s.units.find(unit=>unit.vassalId===v.id);
     if(proxy){
@@ -2100,6 +2101,8 @@
   }
   function makeUnitVassal(s,unitId,options={}){
     if(s.combat?.active)throw new Error("A friendly unit cannot be made a vassal during combat.");
+    const unit=(s.units||[]).find(member=>member.id===unitId&&!member.vassal&&!member.vassalId&&member.status==="active"&&member.unitKey);
+    if(!unit)throw new Error("Choose an active friendly summoned unit stack.");
     return completeVassalRecruitment(s,unitId,options);
   }
   function makeSlimeVassal(s,unitId) {const unit=s.units.find(u=>u.id===unitId);if(!unit||unit.unitKey!=="slime")throw new Error("Choose an active summoned slime stack.");return makeUnitVassal(s,unitId);}
