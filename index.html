@@ -847,7 +847,7 @@ window.addEventListener('message',event=>{
  }else if(data.type==='dungeon-initialized'){
   dungeonInitializedForFrame=true;
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
- }else if(data.type==='dungeon-save-request'&&state?.started){$('dungeonFrame').contentWindow.postMessage({type:'dungeon-save-snapshot-request'},'*');
+ }else if(data.type==='dungeon-save-request'&&state?.started){requestSaveGame();
   }else if(data.type==='dungeon-save-snapshot'&&state?.started){state.dungeonState=data.engineState;state.globalTurn=Number(data.globalTurn)||state.globalTurn;state.day=Number(data.day)||state.day;state.turn=((state.globalTurn-1)%3)+1;state.level=data.engineState?.player?.level??state.level;state.ap=data.engineState?.player?.ap??state.ap;state.apMax=data.engineState?.player?.apMax??state.apMax;const slot=pendingSaveSlot; if(slot)saveWorldAndDungeonToSlot(slot);
   }else if(data.type==='dungeon-state'&&state?.started){
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
