@@ -34,6 +34,7 @@
     "small_health_potion":{id:"small_health_potion",name:"Small Health Potion",kind:"consumable",category:"Potion",rank:"F",apCost:15,effect:{resource:"hp",amount:10},description:"Restores 10 HP."},
     "small_stamina_potion":{id:"small_stamina_potion",name:"Small Stamina Potion",kind:"consumable",category:"Potion",rank:"F",apCost:15,effect:{resource:"stamina",amount:10},description:"Restores 10 stamina."},
     "beer":{id:"beer",name:"Beer",kind:"consumable",category:"Food",rank:"E",apCost:1,description:"An E-rank drink used in Dwarven Drinking Bout vassal ceremonies."},
+    "blood_chalice":{id:"blood_chalice",name:"Blood Chalice",kind:"misc",category:"Potion",rank:"F",apCost:1,description:"A summoned ritual chalice. It consumes the Demon Lord's entire current AP reserve and can only be summoned at full AP. Store multiple chalices in the Vault for later Bloodoaths."},
     "health_potion":{id:"health_potion",name:"Health Potion",kind:"consumable",category:"Potion",rank:"E",apCost:25,effect:{resource:"hp",amount:25},description:"Restores 25 HP."},
     "mana_potion_e":{id:"mana_potion_e",name:"Mana Potion",kind:"consumable",category:"Potion",rank:"E",apCost:25,effect:{resource:"mana",amount:25},description:"Restores 25 mana."},
     "stamina_potion_e":{id:"stamina_potion_e",name:"Stamina Potion",kind:"consumable",category:"Potion",rank:"E",apCost:25,effect:{resource:"stamina",amount:25},description:"Restores 25 stamina."},
