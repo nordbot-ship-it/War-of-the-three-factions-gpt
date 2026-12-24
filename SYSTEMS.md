@@ -196,3 +196,10 @@ A monster stack is a single collective unit, not a collection of individually th
 - Splitting a stack preserves its root identity, shared Trust, current orders, and objective. It does not create a new loyalty relationship.
 - After combat, surviving fragments return toward their original stack and merge automatically when the original stack has room. If the size-based capacity is full, the fragment remains separate rather than exceeding the stack limit.
 - Individually summoned monsters appear on the tile selected by the player. Vassals are a separate system: newly recruited, unassigned vassals begin in the Throne Room; assigned vassals deploy with their chosen monster stack or selected tile.
+
+
+## Vassal deployment and stack integration
+
+Vassals are independent characters when not assigned to a monster stack. Newly created vassals are stationed in the Throne Room; deploying one to a selected tile leaves it independent. Assigning a vassal to a monster stack places the vassal on that stack's tile, records the assignment on both sides, and makes the vassal inherit the stack's standing order. Assigned vassals follow the stack during dungeon movement and regroup with it during combat. A designated vassal stack leader can issue an order through its own command interface; that order is propagated to every fragment of the monster stack and its attached vassals. Removing a vassal from a stack clears the assignment and restores independent behavior.
+
+Vassal race determines the base HP, damage, speed, range, size, and role profile. Character level and rank multiply the race baseline; those derived values are refreshed when a save is loaded. The vassal roster and its combat proxy retain the same assignment, leader designation, position, wounds, and status effects across save/load and combat completion.
