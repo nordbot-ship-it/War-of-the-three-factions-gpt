@@ -1962,8 +1962,8 @@
     return {rank:index>=0?rank:"F",index:index>=0?index:0};
   }
   function dominationPlayerStatRank(player,stat){
-    const source=player?.statRanks||player?.stats||{},read=key=>{
-      const raw=source?.[key]??player?.[key.toLowerCase()+"Rank"]??null;
+    const read=key=>{
+      const raw=player?.statRanks?.[key]??player?.stats?.[key]??player?.[key.toLowerCase()+"Rank"]??null;
       const rank=String(raw||"").toUpperCase(),index=CHARACTER_STAT_RANKS.indexOf(rank);
       return index>=0?{rank,index}:null;
     };
@@ -2041,7 +2041,6 @@
     const testStat=stance.testStat==="Last"?(c.lastResolvedStat||"Power"):stance.testStat||"Power";
     const playerTest=dominationPlayerStatRank(s.player,testStat),targetTest=dominationStatRank(target,testStat),statGap=playerTest.index-targetTest.index;
     const actions=DOMINATION_ACTIONS.map(action=>({...action,available:true,playerRank:action.stat==="Random"?"RANDOM":dominationPlayerStatRank(s.player,action.stat).rank}));
-    if(Number(c.resolve)<=20)actions.push({id:"final_submission",name:"Final Submission",stat:"Finisher",playerRank:"FINISHER",available:true});
     return {system:"domination",title:"Domination",targetId:c.targetId,race:c.race,targetName:target?.name||c.targetName||"Target",targetRace:target?.race||"unknown",targetRank:target?.rank||"F",personality:c.personality,round:c.round,rounds:5,status:c.status,resolve:c.resolve,maxResolve:c.maxResolve,strain:c.strain,maxStrain:c.maxStrain,momentum:c.momentum,prompt:stance.prompt,phase:stance.title,testStat,targetTestRank:targetTest.rank,advantageTier:dominationAdvantageTier(statGap),statGap,worldTurnsPassed:Number(c.worldTurnsPassed)||0,history:clone(c.history||[]),actions,result:c.result||""};
   }
   function finishDominationChallenge(s,c,target,success,result){
@@ -2375,7 +2374,7 @@
     }
     if(isFallen){v.originalRace=originalRace;v.hybridBaseRace=originalRace;v.hybridDisplayName="Fallen Angel × "+String(originalRace).replace(/_/g," ").replace(/(^| )([a-z])/g,(match,space,char)=>space+char.toUpperCase());v.fallenAngelRewardStat=upgradedStat;v.elementalAffinity="light";if(proxy)proxy.elementalAffinity="light";}
     if(sacrificedItem)v.sacrificedItem=sacrificedItem;
-    if(options.challengeComplete)s.vassalChallenge={...s.vassalChallenge,status:"won",vassalId:v.id};
+    if(options.challengeComplete&&s.vassalChallenge){s.vassalChallenge.status="won";s.vassalChallenge.vassalId=v.id;}
     addEvent(s,"vassal",name+" became a "+(isFallen?(v.hybridDisplayName+" "):"")+ "vassal through "+method.replace(/_/g," ")+".",{vassalId:v.id,sourceCharacterId:target.id,originalRace,statIncrease,apCapacityPenalty:v.apCapacityPenalty||0,skillsLost:v.lostSkills||[],sacrificedItem});
     if(isEnemy&&s.combat?.enemies)updateBattleClearState(s.combat);
     return clone(v);
