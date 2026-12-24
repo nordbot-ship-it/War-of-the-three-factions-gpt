@@ -89,7 +89,7 @@ test("a Spy can detect a stealthed enemy using the existing rank and stat detect
   state.units.push(hidden);
   const detectionRandom = Math.random;
   try {
-    Math.random = () => 0.01;
+    Math.random = () => 0;
     E.nextBattleTurn(state);
   } finally {
     Math.random = detectionRandom;
