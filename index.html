@@ -56,8 +56,8 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><div class="mapcontrols" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 <div class="panel"><h2>Current systems</h2><p>Three turns per day are active. Each turn lasts eight in-game hours. Action points are restored at the start of each new turn, up to your current maximum. World events and faction AI will be added in later systems.</p></div></section>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=world-state-save-3" title="Dungeon interfaces"></iframe></section>
-<section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><div id="saveList" class="stack"></div></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=autosave-every-7-turns-1" title="Dungeon interfaces"></iframe></section>
+<section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
 <script src="territories.js"></script>
@@ -1138,8 +1138,45 @@ function selectTileAt(x,y,which){if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;const ti
  drawMap(which);
 }
 function migrateSave(s){if(!s)return s;if(s.saveFormat==='three-factions-world-state'&&s.saveFormatVersion>=2&&s.version>=7&&s.world?.mapId===MAP_ID)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return {...s,saveFormat:'three-factions-world-state',saveFormatVersion:1};const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
-function saveGame(){if(!state?.started){alert('Start a game before saving.');return}const choice=prompt('Save to slot 1, 2, or 3?','1');if(!['1','2','3'].includes(choice))return;const frame=$('dungeonFrame'),engine=frame?.contentWindow?.GameEngine;let dungeonState=state.dungeonState||null;if(!dungeonState||!engine?.save){alert('The dungeon is still initializing. Please wait a moment, then save again.');return}try{dungeonState=JSON.parse(engine.save(dungeonState))}catch(error){console.error('Could not prepare dungeon world-state save:',error);alert('Save failed: '+error.message);return}const save={saveFormat:'three-factions-world-state',saveFormatVersion:2,version:7,faction:state.faction||'Chaos',seed:state.seed,started:true,day:state.day||1,turn:state.turn||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),level:state.level||1,ap:state.ap??100,apMax:state.apMax||100,territory:state.territory,startTerritoryId:state.startTerritoryId,created:state.created,gameOver:state.gameOver||null,world:state.world?JSON.parse(JSON.stringify(state.world)):null,dungeonState};localStorage.setItem('threefactions_save_'+choice,JSON.stringify(save));alert('Saved world progress to slot '+choice+' on this device.')}
-function renderSaves(){const list=$('saveList');list.innerHTML='';for(let i=1;i<=slots;i++){const raw=localStorage.getItem('threefactions_save_'+i),box=document.createElement('div');box.className='panel';if(raw){try{const s=migrateSave(JSON.parse(raw)),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+s.faction+' · Day '+s.day+' · Turn '+(s.turn||1)+' · Level '+s.level+(s.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>{state=migrateSave(s);state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game')};box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}else{box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>'}list.appendChild(box)}}
+function createSaveSnapshot(){
+ if(!state?.started)throw new Error('Start a game before saving.');
+ const frame=$('dungeonFrame'),engine=frame?.contentWindow?.GameEngine;
+ if(!state.dungeonState||!engine?.save)throw new Error('The dungeon is still initializing. Please wait a moment, then save again.');
+ const dungeonState=JSON.parse(engine.save(state.dungeonState));
+ return {saveFormat:'three-factions-world-state',saveFormatVersion:2,version:7,faction:state.faction||'Chaos',seed:state.seed,started:true,day:state.day||1,turn:state.turn||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),level:state.level||1,ap:state.ap??100,apMax:state.apMax||100,territory:state.territory,startTerritoryId:state.startTerritoryId,created:state.created,gameOver:state.gameOver||null,world:state.world?JSON.parse(JSON.stringify(state.world)):null,dungeonState};
+}
+function saveGame(){
+ if(!state?.started){alert('Start a game before saving.');return}
+ const choice=prompt('Save to slot 1, 2, or 3?','1');if(!['1','2','3'].includes(choice))return;
+ try{const save=createSaveSnapshot();localStorage.setItem('threefactions_save_'+choice,JSON.stringify(save));alert('Saved world progress to slot '+choice+' on this device.')}
+ catch(error){console.error('Could not save world state:',error);alert('Save failed: '+error.message)}
+}
+function autoSaveGame(){
+ try{
+  const globalTurn=Number(state?.globalTurn)||0;if(!globalTurn||globalTurn%7!==0)return;
+  const existing=[];for(let i=1;i<=3;i++){const raw=localStorage.getItem('threefactions_autosave_'+i);if(raw){try{existing.push({slot:i,save:JSON.parse(raw)})}catch{existing.push({slot:i,save:{autosaveAt:0}})}}}
+  if(existing.some(item=>Number(item.save.globalTurn)===globalTurn&&item.save.seed===state.seed))return;
+  const save=createSaveSnapshot(),now=new Date();save.autosaveAt=now.toISOString();save.autosaveLabel=now.toLocaleString();save.autosaveTurn=globalTurn;
+  let target=1;for(let i=1;i<=3;i++)if(!existing.some(item=>item.slot===i)){target=i;break}
+  if(existing.length>=3)target=existing.reduce((old,item)=>Number(item.save.autosaveAt?Date.parse(item.save.autosaveAt):0)<Number(old.save.autosaveAt?Date.parse(old.save.autosaveAt):0)?item:old).slot;
+  localStorage.setItem('threefactions_autosave_'+target,JSON.stringify(save));
+  console.info('Autosaved world progress at global turn '+globalTurn+' ('+save.autosaveLabel+').');
+ }catch(error){console.error('Autosave failed:',error)}
+}
+function loadSaveData(saved){
+ state=migrateSave(saved);state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
+}
+function renderSaves(){
+ const autoList=$('autoSaveList');autoList.innerHTML='';
+ for(let i=1;i<=3;i++){
+  const raw=localStorage.getItem('threefactions_autosave_'+i),box=document.createElement('div');box.className='panel';
+  if(raw){try{const saved=JSON.parse(raw),info=document.createElement('div');info.innerHTML='<b>Autosave '+i+'</b><div class="small">'+(saved.autosaveLabel||saved.autosaveAt||'Timestamp unavailable')+' · Day '+saved.day+' · Turn '+saved.turn+' · Level '+saved.level+'</div>';const load=document.createElement('button');load.textContent='Load Autosave';load.onclick=()=>loadSaveData(saved);box.append(info,load)}catch{box.textContent='Autosave '+i+' · Invalid save'}}
+  else box.innerHTML='<b>Autosave '+i+'</b><div class="small">Empty</div>';
+  autoList.appendChild(box);
+ }
+ const list=$('saveList');list.innerHTML='';
+ for(let i=1;i<=slots;i++){const raw=localStorage.getItem('threefactions_save_'+i),box=document.createElement('div');box.className='panel';if(raw){try{const saved=migrateSave(JSON.parse(raw)),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+saved.faction+' · Day '+saved.day+' · Turn '+(saved.turn||1)+' · Level '+saved.level+(saved.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>loadSaveData(saved);box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}else{box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>'}list.appendChild(box)}
+}
 async function boot(){
  $('atlasStatus').textContent='Loading the uploaded map…';
  try{
