@@ -541,6 +541,8 @@
     if(survivors===0){u.hp=0;u.status="defeated";}
     return u;
   }
+  function chooseCreatureSkillIds(def,type,count){const pool=Array.isArray(def?.skillPools?.[type])?def.skillPools[type]:[];const choices=[...pool];for(let i=choices.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[choices[i],choices[j]]=[choices[j],choices[i]];}return choices.slice(0,Math.max(0,count)).map(skill=>skill.id);}
+  function unlockCreatureUltimate(character){if(!character?.creatureSkillPools||Number(character.level)<100)return null;character.unlockedUltimateSkillIds=Array.isArray(character.unlockedUltimateSkillIds)?character.unlockedUltimateSkillIds:[];if(character.unlockedUltimateSkillIds.length)return character.unlockedUltimateSkillIds[0];const pool=character.skillPools?.ultimate||[];if(!pool.length)return null;const selected=pool[Math.floor(Math.random()*pool.length)];character.unlockedUltimateSkillIds.push(selected.id);character.selectedUltimateSkillId=selected.id;return selected.id;}
   function summonUnit(s,key,count=1,position=null,skipAP=false) {
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
     const raceRequirement=def.raceSummonRequirement??"always";
@@ -558,7 +560,7 @@
     const cost=def.ap*count;if(!skipAP)spendAP(s,cost);
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
     if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;stack.unitMaxHp=stack.unitMaxHp||def.hp;stack.size=size;stack.totalSize=stackSizeFor(stack);stack.maxStack=stackLimit;stack.poise=stack.totalSize*10;}
-    else {const id=uid("unit");stack={id,stackRootId:id,stackGroupId:id,stackTrust:50,stackOrders:"guard",stackGoal:null,unitKey:key,name:def.name,rank:def.rank,role:def.role,elementalAffinity:def.elementalAffinity,attackElement:null,elementalAttacks:[],size,totalSize:size*count,maxStack:stackLimit,poise:size*10,count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},guardPosition:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{}};s.units.push(stack);}
+    else {const id=uid("unit");stack={id,stackRootId:id,stackGroupId:id,stackTrust:50,stackOrders:"guard",stackGoal:null,unitKey:key,name:def.name,rank:def.rank,role:def.role,elementalAffinity:def.elementalAffinity,attackElement:def.attackElement||def.elementalAffinity||null,elementalAttacks:[],size,totalSize:size*count,maxStack:stackLimit,poise:size*10,count,hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:pos.x,y:pos.y},guardPosition:{x:pos.x,y:pos.y},kills:0,skills:[],equipment:{},creatureSkillPools:!!def.creatureSkillPools,skillPools:clone(def.skillPools||{}),unlockedPassiveSkillIds:chooseCreatureSkillIds(def,"passive",1),unlockedActiveSkillIds:chooseCreatureSkillIds(def,"active",4),unlockedUltimateSkillIds:[]};s.units.push(stack);}
     // Preserve race-specific combat profile data on the summoned stack for combat systems.
     stack.baseStats=clone(def.baseStats||stack.baseStats||{});
     for(const field of ["physicalResistance","magicalResistance","magicAttackMultiplier","lifestealPercent"])if(def[field]!==undefined)stack[field]=def[field];
@@ -749,11 +751,11 @@
   }
   function levelUpCharacter(character,{stack=false,type=""}={}){
     ensureCharacterStats(character);if(Number(character.level)>=100)throw new Error("Characters cannot exceed level 100.");
-    character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=1;
+    character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=1;const unlockedUltimateSkillId=unlockCreatureUltimate(character);
     character.xpProgressionType=xpProgressionType(character,type);character.xpNext=xpThresholdForLevel(character.level+1,character.xpProgressionType);
     const investment=autoInvestCharacterSP(character,1,{stack}),evolutionMilestones=recordEvolutionMilestones(character);
     if(window.GameSkillSystem&&window.GameSkillCatalogue&&character.classProgression)window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
-    return {level:character.level,spGained:1,investment,evolutionMilestones,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
+    return {level:character.level,spGained:1,investment,evolutionMilestones,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
   }
   function combatStatValue(unit,stat,baseValue=10) {
     const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
