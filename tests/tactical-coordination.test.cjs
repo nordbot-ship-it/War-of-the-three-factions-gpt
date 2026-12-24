@@ -117,11 +117,16 @@ test("a party recognizes a vastly overranked Demon Lord after two combat turns a
   enemy.damage = 1;
   enemy.position = { x: battle.playerPosition.x, y: battle.playerPosition.y - 1 };
   enemy.range = 1;
+  enemy.personality = "brave";
+  enemy.playstyle = { survival: { self_preservation: 0, risk_tolerance: 100, ally_preservation: 0 } };
+  enemy.retreating = false;
   battle.partyState.leaderId = enemy.id;
+  battle.partyState.retreatReason = null;
+  battle.partyState.recentDeaths = [];
 
   const originalRandom = Math.random;
   try {
-    Math.random = () => .5;
+    Math.random = () => .99;
     E.nextBattleTurn(state);
     assert.equal(battle.partyState.fearRetreatTriggered, undefined);
     E.nextBattleTurn(state);
