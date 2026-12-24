@@ -23,9 +23,9 @@ test("vassal leadership and assignment survive a split, combat, regroup, and sav
  const split=E.splitUnitStack(state,stack.id,1);
  const child=state.units.find(u=>u.id===split.id);
  const proxy=state.units.find(u=>u.vassalId===vassal.id);
- E.setUnitOrder(state,proxy.id,"ambush");
- assert.equal(child.stackOrders,"ambush");
- assert.equal(stack.stackOrders,"ambush");
+ E.setUnitOrder(state,proxy.id,"recon");
+ assert.equal(child.stackOrders,"recon");
+ assert.equal(stack.stackOrders,"recon");
  state.combat.enemies.forEach(enemy=>{enemy.status="defeated";enemy.hp=0;});
  E.endBattle(state);
  assert.equal(child.status,"combined");
@@ -37,6 +37,6 @@ test("vassal leadership and assignment survive a split, combat, regroup, and sav
  assert.equal(savedVassal.stackUnitId,stack.id);
  assert.equal(savedVassal.stackGroupId,stack.stackGroupId);
  assert.equal(savedVassal.leadsStack,true);
- assert.equal(savedProxy.orders,"ambush");
- assert.equal(savedStack.stackOrders,"ambush");
+ assert.equal(savedProxy.orders,"recon");
+ assert.equal(savedStack.stackOrders,"recon");
 });
