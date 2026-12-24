@@ -2808,13 +2808,23 @@
       const party=registry.parties[partyId]||null,country=registry.countries[casualties[0].countryId]||null;
       const partyRankBefore=party?partyOverallRank(s,party):"F";
       const otherRanks=country?.partyIds.map(id=>registry.parties[id]).filter(p=>p&&p.id!==partyId).map(p=>adventurerRankIndex(partyOverallRank(s,p)))||[];
-      const partyWasClearlyTop=!!party&&adventurerRankIndex(partyRankBefore)>Math.max(-1,...otherRanks);
+      const partyWasClearlyTop=!!party&&(!otherRanks.length||adventurerRankIndex(partyRankBefore)>=Math.max(...otherRanks));
       for(const character of casualties){
         character.status="dead";character.partyId=null;character.diedTurn=s.meta?.turn||1;
         registry.totalPopulation=Math.max(0,registry.totalPopulation-1);registry.totalActive=Math.max(0,registry.totalActive-1);registry.totalDeaths++;
         if(country){country.currentPopulation=Math.max(0,country.currentPopulation-1);country.activePopulation=Math.max(0,country.activePopulation-1);if(party)country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);country.deaths++;}
       }
       if(!party)continue;
+      if(options.dungeonId&&party.memberIds.length){
+        const important=casualties.filter(character=>adventurerRankIndex(character.overallRank||character.rank)>=5||Number(character.renown||0)>=60||character.famous||character.legendary);
+        if(important.length){
+          const current=s.world?.order?.dungeons?.[options.dungeonId]||{estimatedRank:"E",intelligence:0,knownFacts:[]};
+          const rankOrder=["F","E","D","C","B","A","S"],currentIndex=Math.max(0,rankOrder.indexOf(String(current.estimatedRank||"E").toUpperCase()));
+          const estimatedRank=rankOrder[Math.min(6,currentIndex+1)];
+          const knownFacts=[...(Array.isArray(current.knownFacts)?current.knownFacts:[]),{type:"important_adventurer_death",turn:s.meta?.turn||1,characterRank:important[0].overallRank||important[0].rank,partyRank:partyRankBefore,count:important.length}].slice(-12);
+          setDungeonOrderIntelligence(s,options.dungeonId,{estimatedRank,intelligence:clamp((Number(current.intelligence)||0)+10,0,100),knownFacts});
+        }
+      }
       const deadIds=new Set(casualties.map(c=>c.id)),leaderWasKilled=deadIds.has(party.leaderId);party.memberIds=party.memberIds.filter(id=>!deadIds.has(id));if(leaderWasKilled&&party.memberIds.length)party.leaderId=party.memberIds[0];
       party.records=party.records||{};party.records.memberLosses=(Number(party.records.memberLosses)||0)+casualties.length;
       if(!party.memberIds.length){
@@ -2824,7 +2834,7 @@
           const highEnd=adventurerRankIndex(partyRankBefore)>=5,highEndPartyLosses=(Number(current.highEndPartyLosses)||0)+(highEnd?1:0);
           const previousRank=["F","E","D","C","B","A","S"].indexOf(String(current.estimatedRank||"E").toUpperCase());
           const raisedRank=["F","E","D","C","B","A","S"][Math.min(6,Math.max(0,previousRank)+1)];
-          const estimatedRank=(highEnd&&((partyWasClearlyTop&&adventurerRankIndex(partyRankBefore)>=5)||highEndPartyLosses>=2))?"S":raisedRank;
+          const estimatedRank=(partyWasClearlyTop||(highEnd&&highEndPartyLosses>=2))?"S":raisedRank;
           const knownFacts=[...(Array.isArray(current.knownFacts)?current.knownFacts:[]),{type:"adventurer_party_wipe",turn:s.meta?.turn||1,partyRank:partyRankBefore,witnessed:!!options.witnessedByOtherParty}].slice(-12);
           setDungeonOrderIntelligence(s,options.dungeonId,{estimatedRank,intelligence:clamp((Number(current.intelligence)||0)+15,0,100),highEndPartyLosses,partyLosses:(Number(current.partyLosses)||0)+1,knownFacts});
         }
