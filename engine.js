@@ -1987,9 +1987,9 @@
     desperation:{title:"Desperate Resistance",prompt:"Their resolve is nearly broken. They abandon their careful approach and make one desperate attempt to resist.",testStat:"Power",weakTo:["physical_overwhelm"],resists:["mana_surge"],pressure:20}
   });
   const DOMINATION_ACTIONS=Object.freeze([
-    {id:"physical_overwhelm",name:"Physical Overwhelm",stat:"Power"},
+    {id:"physical_overwhelm",name:"Dominate",stat:"Power"},
     {id:"body_guard",name:"Endure",stat:"Body"},
-    {id:"overawe",name:"Overawe",stat:"Magic"},
+    {id:"overawe",name:"Overwhelm",stat:"Magic"},
     {id:"mana_surge",name:"Mana Surge",stat:"Mana"},
     {id:"feint",name:"Feint",stat:"Knowledge"},
     {id:"random",name:"Unpredictable",stat:"Random"}
