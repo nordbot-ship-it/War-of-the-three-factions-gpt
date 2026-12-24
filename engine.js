@@ -3107,8 +3107,8 @@
         b.playerPosition.x===tile.x&&b.playerPosition.y===tile.y;
       const originDistance=distance(home,target);
       const candidates=walkableTiles.filter(tile=>{
-        const away=distance(home,tile),progress=originDistance-distance(tile,target);
-        return away>=2&&away<=4&&progress>=0&&!specialTiles.has(visitKey(tile))&&!occupied(tile);
+        const away=distance(home,tile);
+        return away>=2&&away<=4&&!specialTiles.has(visitKey(tile))&&!occupied(tile);
       });
       candidates.sort((a,z)=>{
         const score=tile=>distance(tile,target)*10+Math.abs(distance(home,tile)-3)*5;
