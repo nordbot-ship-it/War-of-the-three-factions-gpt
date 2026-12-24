@@ -10,6 +10,7 @@ const E = window.GameEngine;
 function combatState() {
   const state = E.createInitialState({ lat: 34.5794, lng: -118.1165 });
   E.startCombat(state);
+  state.combat.bp = 100;
   state.player.ap = 100;
   return state;
 }
