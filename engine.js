@@ -544,7 +544,7 @@
   function summonUnit(s,key,count=1,position=null,skipAP=false) {
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
     const raceRequirement=def.raceSummonRequirement??"always";
-    if(raceRequirement!=="always"){const allowed=(Array.isArray(raceRequirement)?raceRequirement:[raceRequirement]).map(value=>String(value).toLowerCase().replace(/[ -]/g,"_"));const currentRace=String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_");if(!allowed.includes(currentRace))throw new Error(`${def.name} requires Demon Lord race ${allowed.join(" or ")}.`);}
+    if(raceRequirement!=="always"){const allowed=(Array.isArray(raceRequirement)?raceRequirement:[raceRequirement]).map(value=>String(value).toLowerCase().replace(/[ -]/g,"_"));let currentRace=String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_");if(currentRace==="vampire")currentRace="vampiric";if(!allowed.includes(currentRace))throw new Error(`${def.name} requires Demon Lord race ${allowed.join(" or ")}.`);}
     const rankOrder=["F","E","D","C","B","A","S"],creationRank=s.player.stats.Creation||"E";
     if(rankOrder.indexOf(def.rank)>rankOrder.indexOf(creationRank))throw new Error(`${def.name} requires Creation rank ${def.rank} or higher; your Creation rank is ${creationRank}.`);
     if(!Number.isInteger(count)||count<1||count>999)throw new Error("Choose a stack size between 1 and 999.");
