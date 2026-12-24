@@ -164,7 +164,7 @@
     }
     const state={
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
-      player:{id:"player",name:"Demon Lord",faction:"Chaos",race:"Demon Lord",rank:"E",size:1,totalSize:1,maxStack:5,poise:10,actionPoints:actionPointsForSize(1),level:1,xp:0,totalXP:0,hp:1000,maxHp:1000,stamina:58,maxStamina:58,baseMaxStamina:58,staminaPotionsUsed:0,mana:58,maxMana:58,baseMaxMana:58,manaPotionsUsed:0,xp:0,xpNext:10000,sp:10,
+      player:{id:"player",name:"Demon Lord",faction:"Chaos",race:"Demon Lord",rank:"E",size:1,totalSize:1,maxStack:5,poise:10,actionPoints:actionPointsForSize(1),level:1,xp:0,totalXP:0,hp:1000,maxHp:1000,stamina:58,maxStamina:58,baseMaxStamina:58,staminaPotionsUsed:0,mana:58,maxMana:58,baseMaxMana:58,manaPotionsUsed:0,xpNext:10000,sp:10,
         elementalAffinity:"dark",attackElement:null,elementalAttacks:[],
         stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,lat:start.lat,lng:start.lng},
