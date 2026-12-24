@@ -117,7 +117,7 @@ window.addEventListener('message',event=>{
  if(event.source!==window.parent||!event.data)return;
  const data=event.data;
  if(data.type==='dungeon-parent-ready'){window.parent.postMessage({type:'dungeon-ready'},'*');return;}
- if(data.type==='dungeon-save-snapshot-request'&&embeddedMode&&embeddedInitialized&&state){window.parent.postMessage({type:'dungeon-save-snapshot',engineState:state,day:state.meta.day,globalTurn:state.meta.turn},'*');return;}
+ if(data.type==='dungeon-save-snapshot-request'&&embeddedMode&&embeddedInitialized&&state){window.parent.postMessage({type:'dungeon-save-snapshot',engineState:state,day:state.meta.day,globalTurn:((Math.max(1,Number(state.meta.day)||1)-1)*3)+Math.max(1,Number(state.meta.turn)||1)},'*');return;}
  if(data.type==='dungeon-init'){
   embeddedMode=true;embeddedInitialized=true;
   if(data.engineState)state=E.load(data.engineState);
