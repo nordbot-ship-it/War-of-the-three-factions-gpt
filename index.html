@@ -151,7 +151,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <div class="panel world-territory-panel"><div class="world-territory-heading"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p></div><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=dragon-domination-map-fullwidth-20261224-2" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=icons-tabs-xp-20261224-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -1363,7 +1363,10 @@ function updateClaimMarker(which){
  if(!selected||!country){marker.hidden=true;return}
  const view=mapViews.game,px=canvas.offsetLeft+(selected.cx*view.scale+view.ox)/MAP_W*canvas.clientWidth,py=canvas.offsetTop+(selected.cy*view.scale+view.oy)/MAP_H*canvas.clientHeight;
  const displayName=window.GameCountryNaming.formatCountryName(country);
- marker.innerHTML=countryEmblemSvg(country);
+ const tier=Math.max(0,Math.min(7,Math.floor(Number(country.polityTier)||0)));
+ const markerType=tier>=6?'empire':tier===5?'kingdom':tier===4?'dukedom':tier===3?'county':'barony';
+ marker.innerHTML='<img src="assets/world/markers/map_'+markerType+'.png" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:contain;pointer-events:none">';
+ marker.dataset.markerType=markerType;
  marker.title=displayName+' · Open country information';
  marker.setAttribute('aria-label','Open country information for '+displayName);
  marker.dataset.polityTier=String(country.polityTier??0);
