@@ -143,11 +143,3 @@ test("combat summoning spends BP, not the world AP pool", () => {
   assert.equal(state.combat.bp, beforeBP - E.battlePointsForSize(1));
 });
 
-  const state = E.createInitialState({ id: "test-start", country: "Test", lat: 0, lng: 0 });
-  state.player.ap = 0;
-  E.startCombat(state, "BP summon test", { partySize: 2 });
-  const beforeBP = state.combat.bp;
-  E.combatSummon(state, "slime", 1, { x: 1, y: 1 });
-  assert.equal(state.player.ap, 0);
-  assert.equal(state.combat.bp, beforeBP - 5);
-});
