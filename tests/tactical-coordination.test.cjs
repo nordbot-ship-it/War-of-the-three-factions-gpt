@@ -433,12 +433,14 @@ test("next battle turn keeps a staged party in ambush mode and skips normal expl
   assert.ok(battle.log.some(line => line.includes("synchronized release")));
 });
 
-test("next battle turn preserves party-wide retreat mode and creates one shared extraction plan", () => {
+test("next battle turn preserves party-wide retreat mode while a stunned member holds the rear", () => {
   const state = combatState(4);
   const battle = state.combat;
   const party = battle.partyState;
   party.retreatReason = "Integration test retreat";
   const members = battle.enemies.filter(member => ["active", "downed"].includes(member.status));
+  const rearMember = members[members.length - 1];
+  rearMember.statusEffects = [...(rearMember.statusEffects || []), { id: "retreat-test-stun", key: "stunned", remainingTurns: 2, amount: 1 }];
 
   const originalRandom = Math.random;
   try {
@@ -449,8 +451,9 @@ test("next battle turn preserves party-wide retreat mode and creates one shared 
   }
 
   assert.ok(party.retreatPlan, "the retreat decision should create a persistent party plan");
-  assert.ok(["retreating", "retreated"].includes(party.mode), "normal exploration must not overwrite extraction mode; mode="+party.mode+" reason="+party.retreatReason+" plan="+JSON.stringify(party.retreatPlan)+" logs="+battle.log.slice(0,10).join(" | "));
+  assert.equal(party.mode, "retreating", "normal exploration must not overwrite an active extraction order; mode="+party.mode+" reason="+party.retreatReason+" plan="+JSON.stringify(party.retreatPlan)+" logs="+battle.log.slice(0,10).join(" | "));
+  assert.equal(rearMember.status, "active", "the delayed member remains part of the retreating party");
+  assert.ok(rearMember.retreating, "the delayed member retains the party-wide retreat order");
   assert.deepEqual(party.retreatPlan.memberIds.sort(), members.map(member => member.id).sort());
-  assert.ok(members.every(member => member.retreating), "the shared retreat order must reach active and downed members");
-  assert.ok(["rallying", "withdrawing", "complete"].includes(party.retreatPlan.phase));
+  assert.notEqual(party.retreatPlan.phase, "complete", "the party cannot complete extraction while a member remains behind");
 });
