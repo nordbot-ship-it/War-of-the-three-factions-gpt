@@ -59,7 +59,7 @@ test("mana reserves are checked before selecting a spell", () => {
 
 test("leader caution and aggression influence tactical action selection", () => {
   const supportSituation = {
-    distance: 1, allyNeedsHealing: true, allyHpRatio: 0.2, allyCritical: true,
+    distance: 1, allyNeedsHealing: true, allyHpRatio: 0.7, allyCritical: false,
     mana: 100, stamina: 100, bp: 8, bpReserve: 0,
   };
   const attackSituation = {
