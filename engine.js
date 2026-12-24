@@ -414,7 +414,7 @@
     if(s.units.some(v=>v.id!==unitId&&v.status==="active"&&v.floorId===u.floorId&&v.position?.x===x&&v.position?.y===y))throw new Error("Choose an empty tile with no allied units.");
     if(s.combat?.active&&s.combat.enemies.some(v=>v.status==="active"&&v.position.x===x&&v.position.y===y))throw new Error("Humans occupy that tile; choose another adjacent tile.");
     if(s.combat?.active&&s.combat.playerPosition.x===x&&s.combat.playerPosition.y===y)throw new Error("The Demon Lord occupies that tile.");
-    const detached=splitUnitStack(s,unitId,splitCount),created=s.units.find(v=>v.id===detached.id);created.position={x,y};created.guardPosition={x,y};created.turnBP=0;
+    const detached=splitUnitStack(s,unitId,splitCount),created=s.units.find(v=>v.id===detached.id);created.position={x,y};created.turnBP=0;
     addEvent(s,"unit",splitCount+" "+created.name+" detached to tile ("+(x+1)+", "+(y+1)+").");return clone(created);
   }
   function combineUnitStacks(s,firstId,secondId) {
@@ -1854,7 +1854,7 @@
       for(const u of targets)applyStatusEffect(u,"inspired",{duration:2,source:"demon_lord_dialogue",turn:b.turn});
       log("The Demon Lord inspired "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="ally_hold_fire"){
-      for(const u of targets)u.holdFire=true;
+      for(const u of targets){const group=!u.vassal&&u.stackGroupId?s.units.filter(member=>member.stackGroupId===u.stackGroupId):[u];for(const member of group)member.holdFire=true;}
       log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to hold fire.");
     }else if(type==="ally_move"){
       const order=String(args.order||"guard"),destination=args.destination;
@@ -1863,10 +1863,10 @@
       const destinationRoom=(s.dungeon.rooms||[]).find(r=>r.floorId===b.floorId&&r.x===destination.x&&r.y===destination.y);
       if(destinationRoom&&(destinationRoom.blocking||destinationRoom.template==="wall"))throw new Error("The destination is blocked by a wall.");
       if((b.enemies||[]).some(e=>e.status==="active"&&e.position?.x===destination.x&&e.position?.y===destination.y))throw new Error("The destination is occupied by an enemy.");
-      for(const u of targets){setUnitOrder(s,u.id,order);u.holdFire=order==="wait";u.moveGoal={x:destination.x,y:destination.y};}
+      for(const u of targets){setUnitOrder(s,u.id,order);const group=!u.vassal&&u.stackGroupId?s.units.filter(member=>member.stackGroupId===u.stackGroupId):[u];for(const member of group){member.holdFire=order==="wait";member.moveGoal={x:destination.x,y:destination.y};if(!member.vassal)member.stackGoal={type:"move",destination:{x:destination.x,y:destination.y}};}}
       log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to move toward tile ("+(destination.x+1)+", "+(destination.y+1)+").");
     }else if(type==="ally_defend"){
-      for(const u of targets){u.guardPosition={...(u.position||playerPos)};setUnitOrder(s,u.id,"guard");u.holdFire=false;}
+      for(const u of targets){setUnitOrder(s,u.id,"guard");const group=!u.vassal&&u.stackGroupId?s.units.filter(member=>member.stackGroupId===u.stackGroupId):[u];for(const member of group){member.guardPosition={...(u.position||playerPos)};member.holdFire=false;if(!member.vassal)member.stackGoal={type:"guard",position:{...(u.position||playerPos)}};}}
       log("The Demon Lord ordered "+targets.map(u=>u.name).join(", ")+" to defend their positions.");
     }else if(type==="ally_heal"){
       const healerId=String(args.healerId||""),targetId=String(args.healTargetId||args.targetId||"");
