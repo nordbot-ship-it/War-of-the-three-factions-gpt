@@ -103,5 +103,12 @@ test("a Spy can detect a stealthed enemy using the existing rank and stat detect
   } finally {
     Math.random = detectionRandom;
   }
-  assert.ok(scout.spyMission.reports.some(report => report.type === "stealthed_enemy" && report.targetId === hidden.id));
+  assert.ok(scout.spyMission.reports.some(report => report.type === "stealthed_enemy" && report.targetId === hidden.id),
+    "Spy scan did not report hidden target: "+JSON.stringify({
+      missionState:scout.spyMission.state,scoutStatus:scout.status,scoutPosition:scout.position,
+      hiddenPosition:hidden.position,targetStatus:hidden.status,targetFloor:hidden.floorId,battleFloor:battle.floorId,
+      effectiveTier:E.stealthEffectiveTier(hidden),canDetect:E.stealthCanDetect(scout,hidden),
+      sightContainsCurrent:(scout.sightTiles||[]).some(tile=>tile.x===hidden.position.x&&tile.y===hidden.position.y),
+      sightCount:(scout.sightTiles||[]).length,reports:scout.spyMission.reports
+    }));
 });
