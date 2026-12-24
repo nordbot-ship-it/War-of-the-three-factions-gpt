@@ -3551,18 +3551,42 @@
     }else if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
     if(!allSeeObjective&&party.mode==="rescuing"&&!engagementCaptives.length)party.mode="regroup";
     if(!allSeeObjective&&party.mode==="regroup"){
-      let regrouped=true;
-      for(const e of enemyOrder.filter(member=>member.status==="active"&&!member.retreating)){
+      const regroup=ensureRaidPartyRegroupState(party,enemyOrder,b.turn);
+      const regroupMembers=enemyOrder.filter(member=>member.status==="active"&&!member.retreating&&Number(member.hp??1)>0);
+      let movedAny=false,blocked=false;
+      for(const e of regroupMembers){
         const home=party.combatFormation?.[e.id]||party.formation?.slots?.[e.id]&&{position:{x:party.formation.origin.x+party.formation.slots[e.id].x,y:party.formation.origin.y+party.formation.slots[e.id].y}};
-        if(!home?.position)continue;
-        const goal=home.position;
-        if(e.position.x===goal.x&&e.position.y===goal.y)continue;
-        regrouped=false;
+        const goal=home?.position||e.position;
+        if(!goal||e.position.x===goal.x&&e.position.y===goal.y)continue;
         const step=routeStep(e,goal);
-        if(step)spendUnitMovement(e,step);
+        if(step&&spendUnitMovement(e,step))movedAny=true;
+        else if(Number(e.turnBP)>0)blocked=true;
       }
-      if(regrouped){party.mode="explore";party.target=null;party.stuckTurns=0;party.combatFormation=null;party.engagementId=null;b.log.unshift("The human party regrouped into its pre-combat formation and resumed exploration.");}
-      else b.log.unshift("The human party is returning to its pre-combat formation.");
+      let regrouped=regroupMembers.every(member=>{
+        const goal=party.combatFormation?.[member.id]?.position||party.formation?.slots?.[member.id]&&{x:party.formation.origin.x+party.formation.slots[member.id].x,y:party.formation.origin.y+party.formation.slots[member.id].y};
+        return !goal||member.position.x===goal.x&&member.position.y===goal.y;
+      });
+      if(regrouped){
+        party.mode="explore";party.target=null;party.stuckTurns=0;party.combatFormation=null;party.engagementId=null;party.regroupState=null;
+        b.log.unshift("The human party regrouped into formation; every active member checked in before exploration resumed.");
+      }else{
+        if(movedAny){regroup.stalledTurns=0;regroup.lastProgressTurn=b.turn;}
+        else if(blocked)regroup.stalledTurns=(Number(regroup.stalledTurns)||0)+1;
+        if(regroup.stalledTurns>=3){
+          const used=new Set();
+          party.combatFormation=party.combatFormation||{};
+          for(const member of regroupMembers){
+            const candidates=walkableTiles.filter(point=>distance(point,regroup.rallyPoint)<=2&&!used.has(point.x+","+point.y)&&
+              !regroupMembers.some(other=>other.id!==member.id&&other.position.x===point.x&&other.position.y===point.y))
+              .sort((a,z)=>distance(a,member.position)-distance(z,member.position)||distance(a,regroup.rallyPoint)-distance(z,regroup.rallyPoint));
+            const slot=candidates[0];
+            if(slot){used.add(slot.x+","+slot.y);party.combatFormation[member.id]={position:{...slot},facing:member.facing||"S"};}
+          }
+          regroup.stalledTurns=0;regroup.fallback=true;
+          b.log.unshift("The original formation lanes were blocked; the leader assigned nearby rally positions.");
+        }
+        b.log.unshift("The human party is regrouping at its rally point; it will not resume exploration until every active member checks in.");
+      }
     }else if(!allSeeObjective&&party.mode==="rescuing"){
       // Keep the party in its rescue maneuver; do not overwrite the rescuer's movement with exploration.
     }else if(!allSeeObjective){
