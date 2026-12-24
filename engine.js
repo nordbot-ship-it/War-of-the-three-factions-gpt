@@ -659,6 +659,7 @@
       u.stealthActive=true;u.stealthSource=normalized==="spy"?"recon":normalized;u.stealthWasActive=true;u.ambushDetected=false;u.stealthEffectiveTier=effective;u.cannotAttackUntilStanceEnds=normalized==="recon"||normalized==="spy";
       if(s.combat?.active){if(s.player&&s.combat?.active)s.player.position={...s.combat.playerPosition};const observers=[...(s.combat.enemies||[]),...(s.units||[]),s.player].filter(v=>v&&v.id!==u.id&&v.position);for(const observer of observers)if(stealthLineOfSight(s,s.combat,observer.position,u.position,3))revealStealthTo(observer,u);}
     }else{
+      if(u.stealthActive&&s.combat?.active)announceCombatStealth(s,s.combat,u,null);
       if(u.stealthActive&&s.combat?.active&&!u.ambushDetected)s.combat.log.unshift(u.name+" left stealth.");
       if(u.stealthActive&&u.stealthWasActive&&!u.ambushDetected){u.stealthExitPenalty=true;if(u===s.player&&s.combat?.active&&!s.combat.infiniteBP)s.combat.bp=Math.floor((s.combat.bp||0)/2);}
       u.stealthActive=false;u.stealthSource=null;u.stealthEffectiveTier=0;u.cannotAttackUntilStanceEnds=false;u.stealthWasActive=false;
@@ -2736,6 +2737,7 @@
       if(distance(healer.position,patientPos)>2)throw new Error("The healer is too far away; healing dialogue orders reach two tiles.");
       if(!patient.wounds?.length&&!Object.values(patient.bodyParts||{}).some(p=>p.obliterated))throw new Error("The selected ally has no wounds to heal.");
       const result=healWoundWithHealer(s,healerId,targetId);
+      recordCombatActionWitnessThreat(s,b,healer,patient,"healing",Number(result.restored)||15);
       log(healer.name+" obeyed the Demon Lord and healed "+(patient.name||"the Demon Lord")+".");
       return {accepted:true,applied:true,type,targetIds:ids,result,log:"Healing order completed."};
     }else if(type==="ally_retreat"){
@@ -2745,7 +2747,7 @@
       for(const u of targets)u.retreating=true;
       log("The Demon Lord's words caused "+targets.map(u=>u.name).join(", ")+" to begin fleeing.");
     }else if(type==="enemy_fear"){
-      for(const u of targets){applyStatusEffect(u,"fearful",{duration:3,source:"demon_lord_dialogue",turn:b.turn});u.retreating=true;}
+      for(const u of targets){applyStatusEffect(u,"fearful",{duration:3,source:"demon_lord_dialogue",turn:b.turn});u.retreating=true;recordCombatActionWitnessThreat(s,b,s.player,u,"control",80,3);}
       log("The Demon Lord inspired fear in "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="enemy_taunt"){
       const provokeTarget=String(args.provokeTargetId||"demon-lord");
