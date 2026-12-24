@@ -10,6 +10,10 @@ function spyCombat() {
   const state = E.createInitialState({ id: "spy-recon-test", country: "Test", lat: 0, lng: 0 });
   E.startCombat(state, "Rogue spy reconnaissance", { partySize: 4 });
   const battle = state.combat;
+  battle.playerPosition = { x: battle.mapWidth - 1, y: battle.mapHeight - 1 };
+  state.player.position = { ...battle.playerPosition };
+  battle.coreUnit.position = { x: battle.mapWidth - 1, y: battle.mapHeight - 2 };
+  battle.partyState.leaderId = null;
   const scout = battle.enemies.find(member => member.role === "rogue");
   assert.ok(scout, "the four-person invading stack contains a rogue");
   for (const unit of state.units) {
