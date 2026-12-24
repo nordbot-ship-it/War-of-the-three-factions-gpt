@@ -112,6 +112,7 @@ test("the target keeps its own more favorable evade instead of using a weak guar
     id: "protected", className: "Rogue", role: "rogue",
     position: { x: 2, y: 2 }, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100,
     stats: { speed: 40, evasion: 100 },
+    stealthTier: 1, stealthActive: true, stealthSource: "skill",
     playstyle: { action_preferences: { dodge: 100, block: 0, parry: 0 } },
     equipment: { weapon: { weaponType: "Sword and Shield", blockValue: 0, parryAgility: 0 } },
   };
@@ -126,7 +127,7 @@ test("the target keeps its own more favorable evade instead of using a weak guar
   Math.random = () => 0;
   try {
     const result = E.resolveDefensiveReaction({ id: "attacker", damage: 10, hp: 100, maxHp: 100 }, target, {
-      incomingDamage: 40, hitChance: 70, tracking: 20, projectileProfile: { speed: 20 }, guardians: [guardian],
+      incomingDamage: 40, hitChance: 70, tracking: 100, projectileProfile: { speed: 20 }, guardians: [guardian],
     });
     assert.equal(result.reaction, "dodge");
     assert.equal(target.stamina, 90);
