@@ -838,6 +838,9 @@
     if(!Number.isInteger(character.evolution)){
       if(legacyEvolution&&typeof legacyEvolution==="object"&&Array.isArray(legacyEvolution.unlockedMilestones)){
         character.evolutionMilestones=[...new Set([...(character.evolutionMilestones||[]),...legacyEvolution.unlockedMilestones])].sort((a,b)=>a-b);
+        const legacySBase=Number(def.evolution)===0&&String(def.rank).toUpperCase()==="S";
+        const hadFallbackAllS=CHARACTER_STAT_NAMES.every(stat=>String(character.statRanks?.[stat]||"").toUpperCase()==="S");
+        if(legacySBase&&hadFallbackAllS)character.statRanks=creatureStatRanksForDefinition(def);
       }
       character.evolution=def.evolution;
     }
