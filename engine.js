@@ -3437,7 +3437,12 @@
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
     const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=objective==="rescue_captive"?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(s.prisoners||[])[0]):null;if(objective==="rescue_captive"&&!rescuePrisoner)throw new Error("There are no captives to rescue.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
-    const stackCount=Math.ceil(partyLimit/4);
+    const deploymentRoster=(Array.isArray(options.adventurers)?options.adventurers:[]).slice(0,partyLimit);
+    const deploymentPartyCounts=new Map();
+    for(const member of deploymentRoster){const key=member.partyId||"legacy-deployment";deploymentPartyCounts.set(key,(deploymentPartyCounts.get(key)||0)+1);}
+    const stackCount=deploymentPartyCounts.size
+      ?[...deploymentPartyCounts.values()].reduce((total,count)=>total+Math.ceil(count/4),0)
+      :Math.ceil(partyLimit/4);
     const humanTiles=[];
     const blockedStart=p=>s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"));
     // Spawn four compact stacks instead of putting four backliners together
@@ -3479,7 +3484,7 @@
     }
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; only a final partial stack may have fewer than 4.
-    const organizeInvadingParty=members=>{
+    const organizeOneInvadingParty=(members,stackOffset=0)=>{
       const count=Math.ceil(members.length/4),groups=Array.from({length:count},()=>[]);
       const kind=u=>formationKind(u);
       const front=members.filter(u=>kind(u)==="frontline");
@@ -3495,10 +3500,8 @@
       };
       for(let i=0;i<count;i++){const unit=front.shift();if(unit)groups[i].push(unit);}
       takeBalanced(front,"frontline");
-      // Give every stack a backliner where available, then balance extras.
       for(let i=0;i<count;i++){const unit=back.shift();if(unit&&groups[i].length<4)groups[i].push(unit);}
       takeBalanced(back,"backline");
-      // Fill stacks in order so only the final stack can be partial.
       for(const group of groups)while(group.length<4&&middle.length)group.push(middle.shift());
       for(const group of groups){
         if(group.some(u=>kind(u)==="frontline"))continue;
@@ -3511,14 +3514,24 @@
         const middleUnits=group.filter(u=>!["frontline","backline"].includes(kind(u)));
         const frontSlots=[...frontUnits,...middleUnits].slice(0,2);
         const rearSlots=[...backUnits,...middleUnits.filter(u=>!frontSlots.includes(u)),...frontUnits.filter(u=>!frontSlots.includes(u))].slice(0,2);
-        [...frontSlots.map(u=>[u,"frontline"]),...rearSlots.map(u=>[u,"backline"])].forEach(([unit,slot])=>{unit.stackPosition=slot;unit.stackIndex=index;});
-        const tile=humanTiles[index]||humanTiles[humanTiles.length-1]||entrance;
+        [...frontSlots.map(u=>[u,"frontline"]),...rearSlots.map(u=>[u,"backline"])].forEach(([unit,slot])=>{unit.stackPosition=slot;unit.stackIndex=stackOffset+index;});
+        const tile=humanTiles[stackOffset+index]||humanTiles[humanTiles.length-1]||entrance;
         group.forEach(unit=>{unit.position={x:tile.x,y:tile.y};});
       });
       return groups;
     };
+    const organizeInvadingParty=members=>{
+      const byParty=new Map();
+      for(const member of members){const key=member.partyId||"legacy-deployment";if(!byParty.has(key))byParty.set(key,[]);byParty.get(key).push(member);}
+      const organized=[];let stackOffset=0;
+      for(const partyMembers of byParty.values()){
+        const groups=organizeOneInvadingParty(partyMembers,stackOffset);
+        organized.push(...groups);stackOffset+=groups.length;
+      }
+      return organized;
+    };
     const organizedStacks=organizeInvadingParty(enemies);
-    if(organizedStacks.some((group,index)=>group.length!==Math.min(4,enemies.length-index*4)))throw new Error("Invading party organization failed the four-member stack check.");
+    if(organizedStacks.some(group=>!group.length||group.length>4||group.some(member=>(member.partyId||"legacy-deployment")!==(group[0].partyId||"legacy-deployment"))))throw new Error("Invading party organization failed the independent party-stack check.");
     if(organizedStacks.some(group=>!group.some(u=>formationKind(u)==="frontline")))throw new Error("Invading party organization failed the frontline check.");
     bReset: {
       const coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,totalSize:10,maxStack:1,poise:100,battlePoints:battlePointsForSize(10),elementalAffinity:"dark",attackElement:null,elementalAttacks:[],hp:1,maxHp:1,status:"active",position:{x:core.x,y:core.y}};
