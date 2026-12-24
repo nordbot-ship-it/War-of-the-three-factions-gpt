@@ -2146,7 +2146,7 @@
       proxy.unlockedPassiveSkillIds=clone(v.unlockedPassiveSkillIds||[]);proxy.unlockedUltimateSkillIds=clone(v.unlockedUltimateSkillIds||[]);
       if(method==="beast_sympathy"){v.maxHpSacrifice=.15;v.maxHp=proxy.maxHp;v.hp=proxy.hp;}
     }
-    if(isFallen){v.originalRace=originalRace;v.hybridBaseRace=originalRace;v.hybridDisplayName="Fallen Angel × "+String(originalRace).replace(/_/g," ");v.elementalAffinity="light";if(proxy)proxy.elementalAffinity="light";}
+    if(isFallen){v.originalRace=originalRace;v.hybridBaseRace=originalRace;v.hybridDisplayName="Fallen Angel × "+String(originalRace).replace(/_/g," ").replace(/(^| )([a-z])/g,(match,space,char)=>space+char.toUpperCase());v.fallenAngelRewardStat=upgradedStat;v.elementalAffinity="light";if(proxy)proxy.elementalAffinity="light";}
     if(sacrificedItem)v.sacrificedItem=sacrificedItem;
     if(options.challengeComplete)s.vassalChallenge={...s.vassalChallenge,status:"won",vassalId:v.id};
     addEvent(s,"vassal",name+" became a "+(isFallen?(v.hybridDisplayName+" "):"")+ "vassal through "+method.replace(/_/g," ")+".",{vassalId:v.id,sourceCharacterId:target.id,originalRace,statIncrease,apCapacityPenalty:v.apCapacityPenalty||0,skillsLost:v.lostSkills||[],sacrificedItem});
