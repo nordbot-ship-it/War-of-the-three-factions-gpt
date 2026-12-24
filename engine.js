@@ -2812,6 +2812,26 @@
           const knownFacts=[...(Array.isArray(current.knownFacts)?current.knownFacts:[]),{type:"adventurer_party_wipe",turn:s.meta?.turn||1,partyRank:partyRankBefore,witnessed:!!options.witnessedByOtherParty}].slice(-12);
           setDungeonOrderIntelligence(s,options.dungeonId,{estimatedRank,intelligence:clamp((Number(current.intelligence)||0)+15,0,100),highEndPartyLosses,partyLosses:(Number(current.partyLosses)||0)+1,knownFacts});
         }
+        let slots=casualties.length;
+        const otherParties=country?.partyIds.map(id=>registry.parties[id]).filter(p=>p&&p.memberIds.length<20)||[];
+        for(const other of otherParties){
+          while(slots>0&&country.reservePopulation>0&&other.memberIds.length<20){
+            if(!promoteAdventurerReserve(s,registry,country,other))break;
+            result.replacements++;slots--;
+          }
+        }
+        // Form new parties from reserve recruits only in groups of at least two.
+        // The wiped party remains destroyed and is never re-created under its old identity.
+        if(slots>=2&&country?.reservePopulation>=2){
+          const count=Math.min(slots,country.reservePopulation),newMembers=[];
+          for(let i=0;i<count;i++){
+            country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
+            const replacement=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
+            country.activeAdventurerCount++;country.activePopulation++;registry.totalActive++;
+            newMembers.push(replacement);result.replacements++;
+          }
+          partitionPersistentAdventurers(s,registry,country,newMembers);
+        }
         continue;
       }
       if(options.witnessedByPartyMembers)party.infamy=clamp((Number(party.infamy)||0)+Math.min(5,casualties.length)*.1,0,100);
@@ -2829,12 +2849,13 @@
       if(!head||head.status==="dead"||head.partyId)continue;
       const party=country.partyIds.map(id=>registry.parties[id]).find(p=>p&&p.memberIds.length<20);
       if(party){
-        assignAdventurerToParty(registry,head,party);head.governmentHead=false;head.status="active";
+        assignAdventurerToParty(registry,head,party);country.activeAdventurerCount++;
+        head.governmentHead=false;head.status="active";
         country.governmentHeadId=null;delete registry.governmentHeads[head.id];activated++;
       }else if(country.reservePopulation>0){
         country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
         const newMember=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
-        country.activeAdventurerCount++;country.activePopulation++;registry.totalActive++;
+        country.activeAdventurerCount+=2;country.activePopulation++;registry.totalActive++;
         createPersistentParty(s,registry,country,[head,newMember],country.partyIds.length);
         head.governmentHead=false;head.status="active";country.governmentHeadId=null;delete registry.governmentHeads[head.id];activated++;
       }
@@ -3047,11 +3068,11 @@
       groups.get(key).push(member);
     }
     const eligible=[...groups.values()].filter(members=>members.length>=2&&(
-      members.some(member=>String(member.overallRank||member.rank||"F").toUpperCase()==="S")||
+      members.some(member=>adventurerRankIndex(member.overallRank||member.rank)>=6)||
       members.some(member=>String(member.overallRank||member.rank||"F").toUpperCase()==="A"&&["healer","support"].includes(String(member.role||member.className||"").toLowerCase()))
     ));
     eligible.sort((a,b)=>{
-      const rankOf=members=>Math.max(...members.map(member=>ORDER_RANK_SCORE[String(member.overallRank||member.rank||"F").toUpperCase()]||0));
+      const rankOf=members=>Math.max(...members.map(member=>ORDER_RANK_SCORE[normalizedAdventurerRank(member.overallRank||member.rank||"F")]||0));
       return rankOf(b)-rankOf(a);
     });
     const selected=[],limit=Math.max(0,Math.floor(maximumSize));
