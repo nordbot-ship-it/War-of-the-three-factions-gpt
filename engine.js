@@ -2216,8 +2216,8 @@
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
-    const bpCost=Number(def.bp??1)*count,firstSummon=b.summonPaidTurn!==b.turn,firstSummonFee=firstSummon?4:0,totalBPCost=(bpCost+firstSummonFee)*(hasStatus(s.player,"blinded")?2:1);
-    if(!b.infiniteBP&&b.bp<totalBPCost)throw new Error(`Not enough BP. Summoning ${count} ${def.name} requires ${totalBPCost} BP; have ${b.bp}.`);
+    const bpCost=Number(def.bp??1)*count,firstSummon=b.summonPaidTurn!==b.turn,firstSummonFee=firstSummon?4:0,totalBPCost=bpCost+firstSummonFee,requiredBPCost=totalBPCost*(hasStatus(s.player,"blinded")?2:1);
+    if(!b.infiniteBP&&b.bp<requiredBPCost)throw new Error(`Not enough BP. Summoning ${count} ${def.name} requires ${requiredBPCost} BP; have ${b.bp}.`);
     const unit=summonUnit(s,key,count,position,true);
     spendCombatBP(s,totalBPCost);
     if(firstSummon)b.summonPaidTurn=b.turn;
