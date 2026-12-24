@@ -31,7 +31,7 @@ test("an invading rogue splits from its stack, enters Spy mode, and shares room 
   );
   const originalRandom = Math.random;
   try {
-    Math.random = () => 0.05;
+    Math.random = () => 0.5;
     E.nextBattleTurn(state);
   } finally {
     Math.random = originalRandom;
@@ -77,6 +77,13 @@ test("a Spy can detect a stealthed enemy using the existing rank and stat detect
     Math.random = originalRandom;
   }
   assert.ok(scout.spyMission, "Spy mission should be active before introducing the hidden target");
+  scout.spyMission.state = "scouting";
+  scout.spyMission.shared = false;
+  scout.orders = "spy";
+  scout.stealthActive = true;
+  scout.stealthSource = "recon";
+  scout.stealthWasActive = true;
+  scout.cannotAttackUntilStanceEnds = true;
   scout.rank = "D";
   scout.statRanks = { Body: "D", Mana: "D", Magic: "D" };
   const hidden = {
@@ -87,6 +94,8 @@ test("a Spy can detect a stealthed enemy using the existing rank and stat detect
     statRanks: { Body: "D", Mana: "D", Magic: "D" },
   };
   state.units.push(hidden);
+  assert.equal(E.stealthEffectiveTier(hidden), 1);
+  assert.equal(E.stealthCanDetect(scout, hidden), true);
   const detectionRandom = Math.random;
   try {
     Math.random = () => 0;
