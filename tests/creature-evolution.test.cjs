@@ -333,8 +333,8 @@ test("every base creature and evolution has a complete playstyle and personality
 });
 
 test("the Slime evolution family is consistently uncaring and food-seeking", () => {
-  const slimeForms = Object.values(E.catalogs.units).filter(form => form.evolutionRootId === "slime");
-  assert.equal(slimeForms.length, 4);
+  const slimeForms = Object.values(E.catalogs.units).filter(form => form.race === "slime" || form.evolutionRootId === "slime");
+  assert.ok(slimeForms.length >= 40, "the full Slime race and its evolutions should be covered");
   assert.ok(slimeForms.every(form => form.personality === "uncaring"));
   const slime = E.catalogs.units.slime;
   assert.equal(slime.playstyle.movement.pursue, 100);
