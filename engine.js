@@ -9,6 +9,25 @@
   const BASE_XP = 10;
   const KILL_XP_RATE = 0.10;
   const KILL_XP_RANK_MULTIPLIER = Object.freeze({F:0.5,E:0.75,D:1,C:1.25,B:1.5,A:2,S:3,"S+":4,SS:5,SSR:6});
+  // Cumulative lifetime-XP thresholds. Tuned for a 10-year / 10,950-turn campaign:
+  // Demon Lord 10 ~= human adventurer 50; vassals progress faster; stacks slower.
+  const XP_PROGRESSION_CURVES=Object.freeze({
+    demonLord:Object.freeze({scale:10,exponent:1.5}),
+    vassal:Object.freeze({scale:1.5,exponent:1.5}),
+    adventurer:Object.freeze({scale:1.25,exponent:1.5}),
+    alliedStack:Object.freeze({scale:4.5,exponent:1.5})
+  });
+  function xpProgressionType(character,explicitType=""){
+    if(explicitType&&XP_PROGRESSION_CURVES[explicitType])return explicitType;
+    if(character?.id==="player")return "demonLord";
+    if(character?.vassal===true||character?.isVassal===true||character?.vassalId)return "vassal";
+    if(character?.isAdventurer===true||character?.adventurer===true||String(character?.unitKey||"").toLowerCase().includes("adventurer"))return "adventurer";
+    return "alliedStack";
+  }
+  function xpThresholdForLevel(level,type="adventurer"){
+    const curve=XP_PROGRESSION_CURVES[type]||XP_PROGRESSION_CURVES.adventurer;
+    return Math.ceil(curve.scale*Math.pow(Math.max(1,Number(level)||1),curve.exponent));
+  }
   const LIGHT_LEVELS=Object.freeze({pitch_darkness:0,darkness:1,blackness:2,faint:3,illuminated:4,bright:5,radiating:6,blinding:7});
   const LIGHT_NAMES=Object.freeze(["Pitch Darkness","Darkness","Blackness","Faint","Illuminated","Bright","Radiating","Blinding"]);
   const DL_RANKS = ["E","D","C","B","A","S"];
@@ -164,7 +183,7 @@
     }
     const state={
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
-      player:{id:"player",name:"Demon Lord",faction:"Chaos",race:"Demon Lord",rank:"E",size:1,totalSize:1,maxStack:5,poise:10,actionPoints:actionPointsForSize(1),level:1,xp:0,totalXP:0,hp:1000,maxHp:1000,stamina:58,maxStamina:58,baseMaxStamina:58,staminaPotionsUsed:0,mana:58,maxMana:58,baseMaxMana:58,manaPotionsUsed:0,xpNext:10000,sp:10,
+      player:{id:"player",name:"Demon Lord",faction:"Chaos",race:"Demon Lord",rank:"E",size:1,totalSize:1,maxStack:5,poise:10,actionPoints:actionPointsForSize(1),level:1,xp:0,totalXP:0,xpNext:29,xpProgressionType:"demonLord",hp:1000,maxHp:1000,stamina:58,maxStamina:58,baseMaxStamina:58,staminaPotionsUsed:0,mana:58,maxMana:58,baseMaxMana:58,manaPotionsUsed:0,xpNext:10000,sp:10,
         elementalAffinity:"dark",attackElement:null,elementalAttacks:[],
         stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,lat:start.lat,lng:start.lng},
@@ -280,9 +299,31 @@
     const accumulatedXP=Math.max(0,Number(target.totalXP)||0,Number(target.totalXp)||0,Number(target.xp)||0);
     return (BASE_XP+accumulatedXP)*KILL_XP_RATE*rankMultiplier;
   }
-  function ensureXPProgression(character){if(!character||typeof character!=="object")return character;const accumulated=Math.max(0,Number(character.xp)||0,Number(character.totalXP)||0,Number(character.totalXp)||0);character.xp=accumulated;character.totalXP=accumulated;return character;}
-  function addXP(s,amount,source="") {if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");ensureXPProgression(s.player);s.player.xp+=amount;s.player.totalXP+=amount;addEvent(s,"experience",`Gained ${Math.floor(amount)} XP${source?` (${source})`:""}.`);return s.player.xp;}
-  function awardCombatKillXP(s,b,target,attacker=null){if(!target||target.xpAwardedForDeath||target.status!=="defeated")return 0;const killer=attacker||[s.player,...(s.units||[])].find(unit=>unit.id===target.lastDamagedById)||null;if(!killer)return 0;const isDemonLordTarget=target.isDemonLord===true||String(target.race||"").toLowerCase().replace(/[ -]/g,"_")==="demon_lord"||String(target.unitKey||"").toLowerCase()==="demon_lord";const demonLordKillBonus=killer.id==="player"&&isDemonLordTarget?10:1,reward=calculateKillXP(target)*demonLordKillBonus;if(!(reward>0))return 0;target.xpAwardedForDeath=true;if(killer.id==="player"){addXP(s,reward,isDemonLordTarget?"personal Demon Lord kill (10x XP)":"personal kill: "+(target.name||"enemy"));return reward;}const attachedStack=killer.stackUnitId?(s.units||[]).find(unit=>unit.id===killer.stackUnitId):null,attachedVassalIds=Array.isArray(killer.vassalIds)?killer.vassalIds:Array.isArray(attachedStack?.vassalIds)?attachedStack.vassalIds:[],vassalId=killer.vassalId||killer.vassalLeaderId||attachedStack?.vassalLeaderId||(attachedVassalIds.length===1?attachedVassalIds[0]:null),vassal=vassalId?(s.vassals||[]).find(v=>v.id===vassalId):null,stackRoot=killer.stackRootId||killer.stackGroupId||killer.id,stackRecipient=(s.units||[]).find(unit=>!unit.vassal&&(unit.id===stackRoot||unit.stackRootId===stackRoot))||killer,recipient=vassal||stackRecipient;ensureXPProgression(recipient);recipient.xp+=reward;recipient.totalXP+=reward;if(vassal){const proxy=(s.units||[]).find(unit=>unit.vassalId===vassal.id);if(proxy){proxy.xp=recipient.xp;proxy.totalXP=recipient.totalXP;}addXP(s,reward*.02,"vassal contribution: "+(vassal.name||"vassal"));}else addXP(s,reward*.01,"allied stack contribution: "+(killer.name||"allied stack"));addEvent(s,"experience",(recipient.name||killer.name||"Allied unit")+" gained "+Math.floor(reward)+" XP for defeating "+(target.name||"an enemy")+".");return reward;}
+  function ensureXPProgression(character,type=""){
+    if(!character||typeof character!=="object")return character;
+    const accumulated=Math.max(0,Number(character.xp)||0,Number(character.totalXP)||0,Number(character.totalXp)||0);
+    character.xp=accumulated;character.totalXP=accumulated;
+    const progression=xpProgressionType(character,type);
+    character.level=Math.max(1,Math.floor(Number(character.level)||1));
+    character.xpProgressionType=progression;
+    character.xpNext=xpThresholdForLevel(character.level+1,progression);
+    return character;
+  }
+  function grantCharacterXP(character,amount,{type="",stack=false}={}){
+    if(!character||!Number.isFinite(amount)||amount<0)throw new Error("Character XP must be a non-negative number.");
+    ensureXPProgression(character,type);
+    character.xp+=amount;character.totalXP+=amount;
+    const levels=[];
+    while(character.level<100&&character.xp>=character.xpNext){
+      const result=levelUpCharacter(character,{stack,type:character.xpProgressionType});
+      levels.push(result);
+    }
+    return {xpGained:amount,totalXP:character.totalXP,level:character.level,xpNext:character.xpNext,levelsGained:levels.length,levels};
+  }
+  function addXP(s,amount,source="") {if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");ensureXPProgression(s.player,"demonLord");s.player.xp+=amount;s.player.totalXP+=amount;addEvent(s,"experience",`Gained ${Math.floor(amount)} XP${source?` (${source})`:""}.`);return s.player.xp;}
+  function awardCombatKillXP(s,b,target,attacker=null){if(!target||target.xpAwardedForDeath||target.status!=="defeated")return 0;const killer=attacker||[s.player,...(s.units||[])].find(unit=>unit.id===target.lastDamagedById)||null;if(!killer)return 0;const isDemonLordTarget=target.isDemonLord===true||String(target.race||"").toLowerCase().replace(/[ -]/g,"_")==="demon_lord"||String(target.unitKey||"").toLowerCase()==="demon_lord";const demonLordKillBonus=killer.id==="player"&&isDemonLordTarget?10:1,reward=calculateKillXP(target)*demonLordKillBonus;if(!(reward>0))return 0;target.xpAwardedForDeath=true;if(killer.id==="player"){addXP(s,reward,isDemonLordTarget?"personal Demon Lord kill (10x XP)":"personal kill: "+(target.name||"enemy"));return reward;}const attachedStack=killer.stackUnitId?(s.units||[]).find(unit=>unit.id===killer.stackUnitId):null,attachedVassalIds=Array.isArray(killer.vassalIds)?killer.vassalIds:Array.isArray(attachedStack?.vassalIds)?attachedStack.vassalIds:[],vassalId=killer.vassalId||killer.vassalLeaderId||attachedStack?.vassalLeaderId||(attachedVassalIds.length===1?attachedVassalIds[0]:null),vassal=vassalId?(s.vassals||[]).find(v=>v.id===vassalId):null,stackRoot=killer.stackRootId||killer.stackGroupId||killer.id,stackRecipient=(s.units||[]).find(unit=>!unit.vassal&&(unit.id===stackRoot||unit.stackRootId===stackRoot))||killer,recipient=vassal||stackRecipient;const progressionType=vassal?"vassal":(killer.isAdventurer||killer.adventurer||String(killer.unitKey||"").toLowerCase().includes("adventurer")?"adventurer":"alliedStack");
+    grantCharacterXP(recipient,reward,{type:progressionType,stack:!vassal});
+    if(vassal){const proxy=(s.units||[]).find(unit=>unit.vassalId===vassal.id);if(proxy){proxy.xp=recipient.xp;proxy.totalXP=recipient.totalXP;proxy.xpNext=recipient.xpNext;proxy.level=recipient.level;proxy.sp=recipient.sp;proxy.statRanks=clone(recipient.statRanks);proxy.statInvestment=clone(recipient.statInvestment);proxy.statProgress=clone(recipient.statProgress);proxy.evolution=clone(recipient.evolution);}addXP(s,reward*.02,"vassal contribution: "+(vassal.name||"vassal"));}else addXP(s,reward*.01,"allied stack contribution: "+(killer.name||"allied stack"));addEvent(s,"experience",(recipient.name||killer.name||"Allied unit")+" gained "+Math.floor(reward)+" XP for defeating "+(target.name||"an enemy")+".");return reward;}
   function checkLevelRequirements(s) {
     const targetLevel=s.player.level+1;
     const requirement={2:{players:0,monsters:10},3:{players:0,monsters:25},4:{players:5,monsters:40},5:{players:50,monsters:50}};
@@ -295,7 +336,7 @@
   function levelUp(s) {
     const check=checkLevelRequirements(s);if(!check.canLevel)throw new Error(check.reason);
     const old=s.player.level;s.player.level++;s.player.sp+=5;
-    s.player.xpNext=Math.floor(s.player.xpNext*1.65+2500);
+    s.player.xpProgressionType="demonLord";s.player.xpNext=xpThresholdForLevel(s.player.level+1,"demonLord");
     s.player.apMax+=100;s.player.dpCapacity+=2;
     const floors=s.dungeon.floors.length;
     addEvent(s,"leveling",`Demon Lord level increased to ${s.player.level}. AP capacity increased by 100.`,{from:old,to:s.player.level});
@@ -709,9 +750,10 @@
   function levelUpCharacter(character,{stack=false}={}){
     ensureCharacterStats(character);if(Number(character.level)>=100)throw new Error("Characters cannot exceed level 100.");
     character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=1;
+    character.xpProgressionType=xpProgressionType(character,arguments[1]?.type||"");character.xpNext=xpThresholdForLevel(character.level+1,character.xpProgressionType);
     const investment=autoInvestCharacterSP(character,1,{stack}),evolutionMilestones=recordEvolutionMilestones(character);
     if(window.GameSkillSystem&&window.GameSkillCatalogue&&character.classProgression)window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
-    return {level:character.level,spGained:1,investment,evolutionMilestones,overallRank:syncCharacterOverallRank(character)};
+    return {level:character.level,spGained:1,investment,evolutionMilestones,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
   }
   function combatStatValue(unit,stat,baseValue=10) {
     const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
@@ -3435,7 +3477,7 @@
     ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-    BASE_XP,KILL_XP_RATE,KILL_XP_RANK_MULTIPLIER,calculateKillXP,ensureXPProgression,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+    BASE_XP,KILL_XP_RATE,KILL_XP_RANK_MULTIPLIER,XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     createInitialState,assertState,addEvent,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,
