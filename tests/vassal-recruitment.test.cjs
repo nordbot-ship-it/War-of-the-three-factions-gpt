@@ -154,7 +154,7 @@ test("Dragon Domination consumes full AP and shows six choices using Demon Lord 
  assert.equal(state.player.ap,0);assert.equal(state.vassalChallenge.apPaid,state.player.apMax);
  assert.equal(prompt.resolve,100);assert.equal(prompt.strain,0);
  assert.equal(prompt.testStat,"Power");assert.equal(prompt.targetTestRank,"F");assert.equal(prompt.advantageTier,"DOMINATING");
- assert.deepEqual(prompt.actions.map(action=>action.id),["physical_overwhelm","body_guard","overawe","mana_surge","expose_weakness","random"]);
+ assert.deepEqual(prompt.actions.map(action=>action.id),["physical_overwhelm","body_guard","overawe","mana_surge","feint","random"]);
  assert.deepEqual(prompt.actions.map(action=>action.playerRank),["A","D","A","C","B","RANDOM"]);
  assert.equal(state.vassalChallenge.guaranteedCounter,"physical_overwhelm");
  assert.notEqual(state.vassalChallenge.guaranteedCounter,state.vassalChallenge.randomCounter);
