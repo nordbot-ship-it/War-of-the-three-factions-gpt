@@ -2866,6 +2866,7 @@
         }
       }
     }else if(!allSeeObjective&&party.mode==="combat")party.mode="regroup";
+    if(!allSeeObjective&&party.mode==="rescuing"&&!engagementCaptives.length)party.mode="regroup";
     if(!allSeeObjective&&party.mode==="regroup"){
       let regrouped=true;
       for(const e of enemyOrder.filter(member=>member.status==="active"&&!member.retreating)){
@@ -2879,6 +2880,8 @@
       }
       if(regrouped){party.mode="explore";party.target=null;party.stuckTurns=0;party.combatFormation=null;party.engagementId=null;b.log.unshift("The human party regrouped into its pre-combat formation and resumed exploration.");}
       else b.log.unshift("The human party is returning to its pre-combat formation.");
+    }else if(!allSeeObjective&&party.mode==="rescuing"){
+      // Keep the party in its rescue maneuver; do not overwrite the rescuer's movement with exploration.
     }else if(!allSeeObjective){
       if(party.mode!=="returning"&&party.mode!=="returned")party.mode="explore";
       if(!party.target||party.visited.includes(visitKey(party.target)))party.target=chooseExploreTarget();
