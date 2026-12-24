@@ -127,7 +127,7 @@ function assignWorldPopulation(world){
    if(!type||type==='road'||!Object.prototype.hasOwnProperty.call(WORLD_POPULATION_WEIGHTS,type))return false;
    const owner=world.owners[tile.id]||'neutral';
    return owner===faction;
-  });
+  }).map(tile=>({id:tile.id,type:world.tileSets[tile.id]}));
   allocateWeightedPopulation(eligible,WORLD_POPULATION_BY_FACTION[faction],populationByTile);
   byFaction[faction]=WORLD_POPULATION_BY_FACTION[faction];
   for(const tile of eligible)byType[tile.type]+=populationByTile[tile.id]||0;
