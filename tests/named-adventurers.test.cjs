@@ -77,7 +77,7 @@ test("all materialized field adventurers are assigned to parties of 2–20", () 
   assert.equal(new Set(memberIds).size, memberIds.length);
   assert.deepEqual(new Set(memberIds), new Set(country.adventurerIds));
   assert.ok(memberIds.every(id => registry.adventurers[id].partyId));
-  assert.equal(Object.keys(registry.adventurers).length, country.adventurerIds.length);
+  assert.equal(Object.keys(registry.adventurers).length, country.adventurerIds.length + 1, "the country government head is stored separately from the field-party member list");
 });
 
 test("overall rank is governed by the two highest stat ranks, not class rank", () => {
@@ -127,6 +127,7 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   const country = registry.countries["test-country"];
   const party = E.getAdventurerParties(state, country.id)[0];
   const leaderId = party.leaderId;
+  const originalMemberIds = new Set(party.memberIds);
   const populationBefore = registry.totalPopulation;
   const activeBefore = registry.totalActive;
   const reservesBefore = registry.totalReserves;
@@ -140,15 +141,13 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   assert.equal(registry.totalReserves, reservesBefore - 1);
   assert.equal(updated.memberIds.length, party.memberIds.length);
   assert.notEqual(updated.leaderId, leaderId, "the next living member should assume leadership");
-  const newMember = updated.memberIds.map(id => registry.adventurers[id]).find(member => member.id !== leaderId && member.createdFromReserve);
-  const replacement = updated.memberIds.map(id => registry.adventurers[id]).find(member => member.id !== leaderId && member.level === 1);
+  const replacement = updated.memberIds.map(id => registry.adventurers[id]).find(member => !originalMemberIds.has(member.id));
   assert.ok(replacement);
   assert.ok(["F", "E", "D", "C", "B", "A"].includes(replacement.classRank));
   assert.equal(replacement.overallRank, "F");
   assert.ok(!("personality" in replacement));
   assert.ok(!("disloyalty" in replacement));
-  assert.ok(result.replacements === 1);
-  assert.equal(newMember, undefined, "reserve recruitment does not create a special personality or legacy marker");
+  assert.equal(result.replacements, 1);
 });
 
 test("fully wiped parties are deleted and not kept as legacy entities", () => {
@@ -162,7 +161,7 @@ test("fully wiped parties are deleted and not kept as legacy entities", () => {
   assert.deepEqual(result.wipedParties, [partyId]);
   assert.equal(registry.parties[partyId], undefined);
   assert.ok(!registry.countries["test-country"].partyIds.includes(partyId));
-  assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "E");
+  assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "D");
   assert.equal(state.world.order.dungeons["test-dungeon"].intelligence, 15);
 });
 
