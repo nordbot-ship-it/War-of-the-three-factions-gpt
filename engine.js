@@ -2036,7 +2036,8 @@
 
   function createRaidPartyAmbushPlan(party,members,target,turn=1,walkableTiles=[]){
     if(!party||!target?.position)return null;
-    const active=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0);
+    const active=(members||[]).filter(member=>member&&member.status==="active"&&Number(member.hp??1)>0&&
+      (!member.spyMission||["returned","aborted","lost"].includes(member.spyMission.state)));
     if(active.length<2)return null;
     const pos={x:Number(target.position.x),y:Number(target.position.y)},vectors={N:{x:0,y:-1},E:{x:1,y:0},S:{x:0,y:1},W:{x:-1,y:0}};
     const face=vectors[String(target.facing||"N").toUpperCase()]||vectors.N,behind={x:pos.x-face.x,y:pos.y-face.y};
@@ -2053,7 +2054,11 @@
       const formation=formationOf(member),ranged=["backline","midline"].includes(formation)||["mage","ranged"].includes(String(member.role||"").toLowerCase()),range=ranged?2:1;
       const preferred=formation==="backstab"?[behind,left,right]:formation==="flanker"?[left,right,behind]:[front,left,right,behind];
       const preferredSet=new Set(preferred.map(p=>p.x+","+p.y));
-      const score=p=>Math.abs(dist(p,pos)-range)*12+dist(member.position||pos,p)*2+(preferredSet.has(p.x+","+p.y)?-14:0);
+      const score=p=>{
+        const preferredIndex=preferred.findIndex(slot=>slot.x===p.x&&slot.y===p.y);
+        const preferenceBonus=preferredIndex===0?-26:preferredIndex>0?-14:0;
+        return Math.abs(dist(p,pos)-range)*12+dist(member.position||pos,p)*2+preferenceBonus;
+      };
       const choice=candidates.filter(p=>!assigned.has(p.x+","+p.y)).sort((a,b)=>score(a)-score(b)||a.y-b.y||a.x-b.x)[0]||{...(member.position||pos)};
       assigned.add(choice.x+","+choice.y);slots[member.id]={...choice};member.ambushSlot={...choice};member.ambushReady=false;
       if(stealthTierIndex(member)>0&&(!member.spyMission||["returned","aborted","lost"].includes(member.spyMission.state))){
@@ -2065,7 +2070,8 @@
   }
   function updateRaidPartyAmbushReadiness(party,members,turn=1){
     const state=party?.ambushState;if(!state||state.status!=="preparing")return {ready:false,status:state?.status||"idle",readyMemberIds:[]};
-    const active=(members||[]).filter(m=>m&&m.status==="active"&&Number(m.hp??1)>0);
+    const participantIds=new Set(state.memberIds||[]);
+    const active=(members||[]).filter(m=>m&&participantIds.has(m.id)&&m.status==="active"&&Number(m.hp??1)>0);
     if(active.length<2||active.some(m=>m.ambushDetected)){state.status="compromised";state.compromisedTurn=Number(turn)||1;return {ready:false,status:state.status,readyMemberIds:[]};}
     state.memberIds=active.map(m=>m.id);const ready=[];
     for(const member of active){const slot=state.slots?.[member.id]||member.position,at=!!slot&&!!member.position&&member.position.x===slot.x&&member.position.y===slot.y;member.ambushReady=at;if(at)ready.push(member.id);}
