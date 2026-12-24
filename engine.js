@@ -3058,6 +3058,11 @@
     // Shared party memory: unexplored tiles are the only exploration goals.
     if(!b.partyState)b.partyState={mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...(floor(s,b.floorId).entrance||{x:0,y:0})}};
     const party=b.partyState;party.objective=INVADER_OBJECTIVES[party.objective]?party.objective:"dungeon_clear";const objective=party.objective;
+    if(party.ambushState?.status==="release_pending"&&b.turn>Number(party.ambushState.readyTurn||0)){
+      if(activateRaidPartyAmbush(party,enemyOrder,b.turn))b.log.unshift("The human party released its coordinated ambush together · all ready members struck on the same turn.");
+    }
+    if((party.ambushState?.status==="released"&&b.turn>Number(party.ambushState.releaseTurn||0))||
+       (party.ambushState?.status==="compromised"&&b.turn>Number(party.ambushState.compromisedTurn||0)))party.ambushState=null;
     if(!Array.isArray(party.recentDeaths))party.recentDeaths=[];
     if(!Array.isArray(party.lootCollected))party.lootCollected=[];
     if(!Array.isArray(party.escapedIds))party.escapedIds=[];
@@ -3257,8 +3262,19 @@
     // Spotting a hostile starts an approach, not a formation split. Tactical
     // combat movement begins only once at least one party member can engage.
     const engagedMembers=enemyOrder.filter(e=>e.status==="active"&&!e.retreating&&enemyCanEngage(e));
-    const allSeeObjective=engagedMembers.length>0;
-    party.engagedMemberIds=engagedMembers.map(e=>e.id);
+    if(!party.retreatReason&&!party.ambushState&&raidDoctrine.formation==="stealth_ambush"&&engagedMembers.length>0&&enemyOrder.filter(e=>e.status==="active").length>1){
+      const visibleTarget=visibleHostileMembers.slice().sort((a,z)=>distance(partyCenter,a.position)-distance(partyCenter,z.position))[0];
+      const coreVisible=core.status==="active"&&core.hp>0&&enemyOrder.some(member=>(member.sightTiles||[]).some(point=>point.x===core.position.x&&point.y===core.position.y));
+      const ambushTarget=objective==="dungeon_snipe"&&coreVisible?core:(visibleTarget||(demonSpotted?player:(coreVisible?core:null)));
+      if(ambushTarget){
+        const plan=createRaidPartyAmbushPlan(party,enemyOrder,ambushTarget,b.turn,walkableTiles);
+        if(plan)b.log.unshift("The human party began a coordinated ambush on "+plan.targetName+"; members are moving into synchronized strike positions.");
+      }
+    }
+    const ambushPreparing=party.ambushState?.status==="preparing";
+    const ambushReleased=["released","compromised"].includes(party.ambushState?.status);
+    const allSeeObjective=!ambushPreparing&&(engagedMembers.length>0||ambushReleased);
+    party.engagedMemberIds=allSeeObjective?(engagedMembers.length?engagedMembers.map(e=>e.id):enemyOrder.filter(e=>e.status==="active").map(e=>e.id)):[];
     for(const e of enemyOrder)e.engaged=!!(e.status==="active"&&!e.retreating&&allSeeObjective);
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
@@ -3435,7 +3451,7 @@
       if(scout.status!=="active"||scout.hp<=0){mission.state="lost";continue;}
       scanSpy(scout);
       if(party.retreatReason||scout.retreating)mission.state="returning";
-      if(allSeeObjective||party.mode==="combat"||party.mode==="regroup")mission.state="returning";
+      if(allSeeObjective||party.mode==="combat"||party.mode==="regroup"||party.mode==="ambushing"||party.ambushState?.status==="preparing")mission.state="returning";
       if(mission.state==="outbound"){
         let guard=0;
         while(Number(scout.turnBP)>0&&guard++<8&&distance(scout.position,mission.target)>0){
