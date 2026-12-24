@@ -21410,6 +21410,108 @@
     catalog.units[unit.id] = unit;
   }
 
+
+  // Default creatures use the ultimate pool of the closest existing race lineage.
+  // Their active/passive pools are still unique to the default creature.
+  const defaultCreatureSkillPools = Object.freeze({
+    slime: {
+      ultimateSource: "slime_glob",
+      passives: ["Water Affinity","Adaptive Membrane","Split Core","Regenerative Gel","Corrosive Body","Fluid Form","Impact Absorption","Acidic Secretion","Elastic Frame","Primordial Ooze"],
+      actives: ["Split","Acid Spit","Gelatinous Lash","Absorb","Regenerate","Corrosive Wave","Suffocate","Mimic Form","Caustic Burst","Devour"]
+    },
+    rat: {
+      ultimateSource: "beast_direwolf",
+      passives: ["Earth Affinity","Rat Constitution","Scavenger's Instinct","Plague Carrier","Keen Nose","Tunnel Runner","Survivor's Tenacity","Pack Instinct","Quick Reflexes","Burrower"],
+      actives: ["Bite","Scrabble","Tail Whip","Disease Bite","Scurry","Gnaw Armor","Pack Rush","Burrow","Frenzied Gnash","Sewer Ambush"]
+    },
+    bat: {
+      ultimateSource: "vampiric_bat",
+      passives: ["Air Affinity","Bat Constitution","Echolocation","Night Vision","Winged Agility","Sonic Resonance","Blood Sense","Evasive Flight","Hollow Bones","Nocturnal Predator"],
+      actives: ["Sonic Screech","Wing Buffet","Blood Drain","Divebomb","Echolocation","Night Flurry","Shadow Glide","Razor Wing","Blood Siphon","Dread Shriek"]
+    },
+    wolf: {
+      ultimateSource: "beast_direwolf",
+      passives: ["Earth Affinity","Wolf Constitution","Pack Instinct","Keen Senses","Predator's Drive","Fleet Footed","Iron Jaw","Territorial Resolve","Blood Scent","Alpha's Presence"],
+      actives: ["Feral Bite","Howl","Pounce","Rend","Pack Tactics","Savage Rush","Maul","Territorial Roar","Crippling Snap","Alpha's Assault"]
+    },
+    goblin: {
+      ultimateSource: "fairy_thornling",
+      passives: ["Earth Affinity","Goblin Constitution","Scavenger's Cunning","Mob Mentality","Dirty Fighter","Quick Hands","Trap Sense","Opportunist","Scrappy Survivor","Cunning Escape"],
+      actives: ["Rusty Slash","Dirty Trick","Quick Stab","Smoke Bomb","Poisoned Dagger","Mob Rush","Tripwire","Ambush","Scavenged Bomb","Goblin Swarm"]
+    },
+    kobold: {
+      ultimateSource: "dragon_fang",
+      passives: ["Fire Affinity","Kobold Constitution","Tunnel Instinct","Dragon Blood","Scale Guard","Pack Tactics","Trap Maker","Cautious Skirmisher","Draconic Resistance","Wyrm Scent"],
+      actives: ["Spear Jab","Burrow Trap","Sling Stone","Pack Skirmish","Scale Guard","Dragon's Breath","Tail Sweep","Tunnel Ambush","Drakefire Trap","Wyrmfang Lunge"]
+    },
+    orc: {
+      ultimateSource: "oni_brute",
+      passives: ["Fire Affinity","Orc Constitution","Battle Instinct","Keen Awareness","Relentless Resolve","Blood Fury","Warrior's Endurance","Brutal Strength","Intimidating Presence","Iron Will"],
+      actives: ["Heavy Cleave","War Cry","Brutal Smash","Shoulder Charge","Blood Frenzy","Axe Sweep","Execution Strike","Rending Chop","Fury Rush","Warlord's Challenge"]
+    },
+    dark_elf: {
+      ultimateSource: "elf_spellweaver",
+      passives: ["Dark Affinity","Dark Elf Constitution","Shadow Affinity","Night Vision","Keen Awareness","Silent Footfall","Toxic Blood","Umbral Resilience","Spell Resistance","Predatory Patience"],
+      actives: ["Shadow Bolt","Nightblade Slash","Veil Step","Poisoned Arrow","Dark Bind","Umbral Burst","Silent Kill","Soul Snare","Void Daggers","Dread Eclipse"]
+    }
+  });
+
+  for (const [baseId, skillSet] of Object.entries(defaultCreatureSkillPools)) {
+    const unit = catalog.units[baseId];
+    const ultimateSource = catalog.units[skillSet.ultimateSource];
+    if (!unit || !ultimateSource?.skillPools?.ultimate?.length) {
+      throw new Error("Missing default creature or ultimate skill source for " + baseId);
+    }
+    unit.skillPools = {
+      passive: skillSet.passives.map((name,index)=>({
+        id: baseId + "_passive_" + (index+1), name, type:"passive",
+        description: name + " is an innate trait of " + unit.name + "."
+      })),
+      active: skillSet.actives.map((name,index)=>({
+        id: baseId + "_active_" + (index+1), name, type:"active",
+        description: unit.name + " uses " + name.toLowerCase() + " in combat."
+      })),
+      ultimate: JSON.parse(JSON.stringify(ultimateSource.skillPools.ultimate))
+    };
+    unit.ultimateSkillSourceId = skillSet.ultimateSource;
+    unit.creatureSkillPools = true;
+  }
+
+  // Every base creature has ten passive choices. The original five are kept;
+  // the additional options are creature-specific and remain available to all
+  // of that creature's evolution stages.
+  const passivePoolAdditions = [
+    ["Adaptive Physiology","Hardened Vitality","Battle Readiness","Elemental Resilience","Veteran's Resolve"],
+    ["Predatory Instinct","Natural Endurance","Keen Reflexes","Lineage Resilience","Ancient Vitality"]
+  ];
+  for (const [baseId,unit] of Object.entries(catalog.units)) {
+    unit.skillPools = unit.skillPools && typeof unit.skillPools === "object" ? unit.skillPools : {};
+    unit.skillPools.passive = Array.isArray(unit.skillPools.passive) ? unit.skillPools.passive : [];
+    unit.skillPools.active = Array.isArray(unit.skillPools.active) ? unit.skillPools.active : [];
+    unit.skillPools.ultimate = Array.isArray(unit.skillPools.ultimate) ? unit.skillPools.ultimate : [];
+    const additions = [...passivePoolAdditions[0],...passivePoolAdditions[1]];
+    for (const name of additions) {
+      if (unit.skillPools.passive.length >= 10) break;
+      const index = unit.skillPools.passive.length + 1;
+      unit.skillPools.passive.push({
+        id: baseId + "_passive_" + index,
+        name: unit.name + " " + name,
+        type: "passive",
+        description: name + " is part of the " + unit.name + " lineage."
+      });
+    }
+    if (unit.skillPools.passive.length !== 10) {
+      throw new Error("Creature " + baseId + " must have exactly ten passive choices.");
+    }
+    if (unit.skillPools.active.length !== 10) {
+      throw new Error("Creature " + baseId + " must have exactly ten base active choices.");
+    }
+    if (!unit.skillPools.ultimate.length) {
+      throw new Error("Creature " + baseId + " is missing its base ultimate pool.");
+    }
+    unit.creatureSkillPools = true;
+  }
+
   // Evolution chains are data-linked. Every existing catalogue creature is a
   // stage-0 root and receives exactly three descendants (stages 1, 2, and 3).
   const evolutionNames = Object.freeze({
@@ -21549,7 +21651,7 @@
     dragon_warden: ["Dragonlord Warden", "Elder Dragon Sentinel", "Primordial Dragon Warden"],
     dragon_eldersage: ["Ancient Wyrm", "Celestial Wyrm", "World Serpent"],
     dragon_skyterror: ["Tempest Wyvern", "Skybreaker Dragon", "Sky Tyrant"],
-    dragon_ancient: ["Elder Dragon", "Dragon Sovereign", "World Dragon"],
+    dragon_ancient: ["Dragon Monarch", "Dragon Emperor", "World Dragon"],
     dragon_primordial: ["Cosmic Dragon", "Dragon God", "Creator Wyrm"],
 
     fallen_angel_watcher: ["Fallen Sentinel", "Ashen Vanguard", "Harbinger of Ruin"],
@@ -21636,20 +21738,26 @@
         }
       }
       evolved.description = `Evolution ${stage} of ${base.name}. ${base.description || "A stronger form of the original creature."}`;
-      const renameId = value => typeof value === "string" ? value.replaceAll(baseId + "_", id + "_") : value;
-      for (const pool of Object.values(evolved.skillPools || {})) {
-        if (Array.isArray(pool)) {
-          for (const skill of pool) {
-            if (skill && typeof skill === "object" && typeof skill.id === "string") skill.id = renameId(skill.id);
-          }
-        }
-      }
-      for (const field of ["unlockedPassiveSkillIds", "unlockedActiveSkillIds", "unlockedUltimateSkillIds"]) {
-        if (Array.isArray(evolved[field])) evolved[field] = evolved[field].map(renameId);
-      }
-      if (typeof evolved.selectedUltimateSkillId === "string") {
-        evolved.selectedUltimateSkillId = renameId(evolved.selectedUltimateSkillId);
-      }
+      const basePassivePool = base.skillPools.passive;
+      const baseUltimatePool = base.skillPools.ultimate;
+      evolved.skillPools = {
+        passive: JSON.parse(JSON.stringify(basePassivePool)),
+        active: base.skillPools.active.map((sourceSkill,index)=>({
+          id: `${id}_form_active_${index+1}`,
+          name: `${evolved.name} — ${sourceSkill.name}`,
+          type: "active",
+          evolutionStage: stage,
+          sourceSkillId: sourceSkill.id,
+          description: `${evolved.name} uses an evolved form of ${sourceSkill.name}.`
+        })),
+        ultimate: JSON.parse(JSON.stringify(baseUltimatePool))
+      };
+      evolved.ultimateSkillSourceId = base.ultimateSkillSourceId || baseId;
+      evolved.creatureSkillPools = true;
+      delete evolved.unlockedPassiveSkillIds;
+      delete evolved.unlockedActiveSkillIds;
+      delete evolved.unlockedUltimateSkillIds;
+      delete evolved.selectedUltimateSkillId;
       catalog.units[id] = evolved;
       generatedEvolutionIds.push(id);
       previousId = id;
