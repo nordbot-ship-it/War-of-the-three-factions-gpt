@@ -19,6 +19,7 @@
   });
   function xpProgressionType(character,explicitType=""){
     if(explicitType&&XP_PROGRESSION_CURVES[explicitType])return explicitType;
+    if(character?.xpProgressionType&&XP_PROGRESSION_CURVES[character.xpProgressionType])return character.xpProgressionType;
     if(character?.id==="player")return "demonLord";
     if(character?.vassal===true||character?.isVassal===true||character?.vassalId)return "vassal";
     if(character?.isAdventurer===true||character?.adventurer===true||String(character?.unitKey||"").toLowerCase().includes("adventurer"))return "adventurer";
