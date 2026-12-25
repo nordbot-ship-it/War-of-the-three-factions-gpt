@@ -152,6 +152,63 @@
   function partyRankScore(party,registry){
     return number(RANK_SCORE[partyRank(party,registry)],0);
   }
+  function ensurePartyWorldGoals(world,registry,party,day){
+    const saved=party.worldGoals;
+    if(saved&&saved.version===1&&saved.primaryGoal)return saved;
+    const morality=partyMorality(registry,party);
+    const records=object(party.records),traits=object(party.leadershipTraits);
+    const goals={
+      exploration:30+Math.max(0,55-number(morality))*0.18,
+      grinding:27+Math.max(0,15-partyMembers(registry,party).reduce((n,m)=>n+number(m.level,1),0)/Math.max(1,partyMembers(registry,party).length))*0.35,
+      looting:12+Math.max(0,50-morality)*0.45+Math.max(0,number(traits.greed,50)-50)*0.45,
+      questing:12+Math.max(0,morality-50)*0.28,
+      dungeon_clear:5+number(party.fame)*0.12+number(party.renown)*0.08,
+      vengeance:list(party.vendettas).length?Math.min(80,32+list(party.vendettas).length*12):1,
+      dungeon_snipe:0.5
+    };
+    if(number(records.raidsCompleted)>0)goals.exploration+=Math.min(8,number(records.raidsCompleted));
+    if(number(records.raidsFailed)>0)goals.grinding+=Math.min(8,number(records.raidsFailed)*1.5);
+    if(number(party.infamy)>50)goals.looting+=Math.min(12,(number(party.infamy)-50)*0.25);
+    if(number(party.fame)>50){goals.dungeon_clear+=Math.min(15,(number(party.fame)-50)*0.25);goals.vengeance+=Math.min(8,(number(party.fame)-50)*0.12);}
+    const eligible=Object.entries(goals).map(([goal,weight])=>({goal,weight}));
+    const primary=weightedChoice(world,eligible,party.id+"|independent-world-goal",day)?.goal||"exploration";
+    const secondary=eligible.filter(item=>item.goal!==primary).sort((a,b)=>b.weight-a.weight||a.goal.localeCompare(b.goal)).slice(0,2).map(item=>item.goal);
+    party.worldGoals={version:1,primaryGoal:primary,secondaryGoals:secondary,preferenceWeights:goals,assignedDay:day};
+    return party.worldGoals;
+  }
+  function partyMissionWeight(world,registry,party,mission,weight,day){
+    const goals=ensurePartyWorldGoals(world,registry,party,day);
+    let result=number(weight);
+    if(goals.primaryGoal===mission)result*=1.75;
+    else if(list(goals.secondaryGoals).includes(mission))result*=1.3;
+    const morality=partyMorality(registry,party);
+    if(mission==="looting"&&morality<35)result*=1.25;
+    if(["exploration","questing"].includes(mission)&&morality>70)result*=1.15;
+    if(mission==="vengeance"&&list(party.vendettas).length)result*=1.35;
+    if(mission==="dungeon_clear"&&number(party.fame)>=60)result*=1.2;
+    return result;
+  }
+  function countryMissionWeight(engineState,country,mission,weight){
+    const registry=registryOf(engineState),leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
+    const goals=[leader?.nationalLeadership?.primaryGoal,...list(leader?.nationalLeadership?.secondaryGoals)];
+    let result=number(weight);
+    const boosts={
+      preserve_order:{vengeance:1.25,dungeon_clear:1.18,dungeon_snipe:1.3},
+      contain_chaos:{vengeance:1.4,dungeon_clear:1.25,dungeon_snipe:1.35},
+      secure_borders:{vengeance:1.25,exploration:1.1,dungeon_clear:1.12},
+      strengthen_chaos:{exploration:1.2,looting:1.08,dungeon_clear:1.15},
+      expand_influence:{exploration:1.25,questing:1.12,looting:1.08},
+      secure_resources:{looting:1.35,grinding:1.12},
+      preserve_nation:{exploration:1.12,grinding:1.1,questing:1.1},
+      seek_chaos_protection:{exploration:1.15,dungeon_clear:1.1},
+      protect_subjects:{exploration:1.08,questing:1.15}
+    };
+    for(const goal of goals){const value=boosts[goal]?.[mission];if(value)result*=value;}
+    if(["vengeance","dungeon_clear","dungeon_snipe"].includes(mission))result*=0.75+traits.aggression/200;
+    if(mission==="looting")result*=0.8+traits.greed/250;
+    if(["exploration","grinding"].includes(mission))result*=0.85+traits.caution/300;
+    return result;
+  }
   function siteRankScore(site){
     return number(RANK_SCORE[String(site?.rank||site?.estimatedRank||"E").toUpperCase()],1);
   }
@@ -347,12 +404,12 @@
     return best;
   }
   function chooseMission(world,tiles,engineState,state,country,party,options,day){
-    const threat=overallThreat(engineState,state,country.id);
+    const threat=overallThreat(engineState,state,country.id),registry=registryOf(engineState);
     const weights=objectiveWeights(day,threat),choices=[];
-    for(const [mission,weight] of Object.entries(weights)){
-      if(weight<=0)continue;
-      const site=siteTarget(world,tiles,registryOf(engineState),state,country,party,mission,{...options,engineState},day);
-      if(site)choices.push({mission,site,weight});
+    for(const [mission,baseWeight] of Object.entries(weights)){
+      if(baseWeight<=0)continue;
+      const site=siteTarget(world,tiles,registry,state,country,party,mission,{...options,engineState},day);
+      if(site)choices.push({mission,site,weight:partyMissionWeight(world,registry,party,mission,baseWeight,day)});
     }
     const chosen=weightedChoice(world,choices,party.id+"|independent",day);
     return chosen?{mission:chosen.mission,site:chosen.site,targetExpeditionId:chosen.site.expeditionId||null}:null;
@@ -527,9 +584,10 @@
     const threat=overallThreat(engineState,state,country.id);
     const choices=[];
     const weights=objectiveWeights(day,threat);
-    for(const [mission,weight] of Object.entries(weights)){
-      if(weight<=0)continue;
+    for(const [mission,baseWeight] of Object.entries(weights)){
+      if(baseWeight<=0)continue;
       const site=eligibleSiteForParty(world,tiles,engineState,state,country,party,mission,options,day);
+      const weight=countryMissionWeight(engineState,country,mission,baseWeight);
       if(site)choices.push({mission,site,weight});
     }
     const pick=weightedChoice(world,choices,country.id+"|national-request",day);
@@ -942,7 +1000,7 @@
   }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerRivalDemonLord,recordEvent,processDay,resolveOperation,
-    objectiveWeights,partyRank,partyMorality,clearChance,canClearDungeon,canVengeance,canSnipe,
+    objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
     countryAttractiveness,acceptanceChance
   });
 });
