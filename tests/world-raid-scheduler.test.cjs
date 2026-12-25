@@ -202,6 +202,30 @@ test("the scheduler does not invent wild monsters or dispatch toward arbitrary w
   assert.equal(Object.keys(game.world.expeditions.parties).length, 0);
 });
 
+test("party decisions are stored in due-date buckets and are not rechecked every day", () => {
+  const game = fixture({ partyNextDecisionDay: 8 });
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(41));
+  const state = game.world.expeditions.scheduler;
+  assert.equal(state.partyDecisionDayById.p1, 8);
+  assert.ok(state.partyDecisionBuckets["8"].includes("p1"));
+  assert.equal(state.partyDecisionBuckets["1"], undefined);
+  game.setDay(2);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 2, game.schedulerOptions(41));
+  assert.equal(state.partyDecisionDayById.p1, 8);
+});
+
+test("a newly registered persistent party receives its own future decision date", () => {
+  const game = fixture({ partyNextDecisionDay: 20 });
+  const newcomer = makeParty("p2", "c1", ["m3", "m4"], { nextWorldDecisionDay: 14 });
+  game.registry.parties.p2 = newcomer;
+  game.source.partyIds.push("p2");
+  const result = Scheduler.registerParty(game.world, newcomer, 1);
+  const state = game.world.expeditions.scheduler;
+  assert.equal(result.id, "p2");
+  assert.equal(state.partyDecisionDayById.p2, 14);
+  assert.ok(state.partyDecisionBuckets["14"].includes("p2"));
+});
+
 test("independent adventurer parties persist their own primary and secondary goals", () => {
   const game = fixture();
   const first = Scheduler.ensurePartyWorldGoals(game.world, game.registry, game.party, 1);
@@ -325,6 +349,62 @@ test("countries can offer a paid voluntary expedition contract that parties may 
   assert.ok(game.party.fame > 10);
   assert.equal(result.dispatches.length, 1);
   assert.equal(game.world.expeditions.parties[result.dispatches[0].expeditionId].destinationTileId, "C");
+});
+
+test("a successful country contract pays its reserved reward and records the operation result", () => {
+  const game = fixture({
+    sourceReputation: 100,
+    sourceTreasury: 500,
+    sourceCountry: { nextRaidDecisionDay: 1 },
+    partyNextDecisionDay: 1,
+    partyOverrides: { reputation: 100 },
+    memberOverrides: { morality: 100 },
+    dungeonSites: [{
+      id: "payout-site", tileId: "C", name: "Payout Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 25, publicKnowledge: true
+    }]
+  });
+  const seed = findSeed("p1|request|country-request-1", value => value < 0.5);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const request = game.world.expeditions.scheduler.requests[0];
+  assert.equal(request.status, "accepted");
+  const operationId = request.operationId;
+  assert.ok(operationId);
+  const reservedTreasury = game.source.raidTreasury;
+  const reward = request.rewardZenny;
+  const result = Scheduler.resolveOperation(game.world, game.engineState, operationId, { success: true, day: 3 });
+  assert.equal(result.status, "resolved");
+  assert.equal(game.party.rewardBalanceZenny, reward);
+  assert.equal(game.source.raidTreasury, reservedTreasury);
+  assert.equal(request.status, "completed");
+  assert.equal(game.party.worldRaidStatus, "idle");
+  assert.equal(game.party.nextWorldDecisionDay, 8);
+});
+
+test("a failed rewarded contract returns its reserved reward to the country", () => {
+  const game = fixture({
+    sourceReputation: 100,
+    sourceTreasury: 500,
+    sourceCountry: { nextRaidDecisionDay: 1 },
+    partyNextDecisionDay: 1,
+    partyOverrides: { reputation: 100 },
+    memberOverrides: { morality: 100 },
+    dungeonSites: [{
+      id: "refund-site", tileId: "C", name: "Refund Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 25, publicKnowledge: true
+    }]
+  });
+  const seed = findSeed("p1|request|country-request-1", value => value < 0.5);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const request = game.world.expeditions.scheduler.requests[0];
+  const reservedTreasury = game.source.raidTreasury;
+  const reward = request.rewardZenny;
+  assert.ok(reward > 0);
+  Scheduler.resolveOperation(game.world, game.engineState, request.operationId, { success: false, day: 3 });
+  assert.equal(game.source.raidTreasury, reservedTreasury + reward);
+  assert.equal(game.party.rewardBalanceZenny, 0);
 });
 
 test("an aggressive country can force a party to defend an important city and loses reputation", () => {
