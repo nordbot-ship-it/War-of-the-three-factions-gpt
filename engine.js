@@ -698,7 +698,7 @@
     if(Array.isArray(def.racialCombatTraits))stack.racialCombatTraits=[...def.racialCombatTraits];
     ensureCreatureSkillState(stack,def);
     ensureRelationships(s);s.player.unitsSpawned+=count;
-    const summonedRace=String(def.raceSummonRequirement??"always").toLowerCase().replace(/[ -]/g,"_");
+    const summonedRace=String(def.raceFamily??def.raceSummonRequirement??def.race??"always").toLowerCase().replace(/[ -]/g,"_");
     if(["slime","beast","fairy"].includes(summonedRace)){ensureDemonLordRaceProgress(s.player);s.player.raceSummonCounts[summonedRace]+=count;}
     addEvent(s,"unit",`${count} ${def.name}${count>1?"s":""} summoned for ${cost} AP.`,{unitKey:key,count,raceFamily:summonedRace});
     return clone(stack);
@@ -1338,7 +1338,7 @@
   const RACE_STAMINA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:1.2,dragon:1.35,giant:1.4,fairy:.8,elf:.95,dark_elf:.95,vampire:1.05,fallen_angel:1.1,angel:1.05,slime:.9,rat:.7,bat:.75,wolf:1.05,goblin:.9,kobold:.85});
   const RACE_MANA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:.85,dragon:1.35,giant:.8,fairy:1.2,elf:1.15,dark_elf:1.15,vampire:1.05,fallen_angel:1.1,angel:1.1,slime:.9,rat:.6,bat:.7,wolf:.75,goblin:.8,kobold:.8});
   function maxManaFor(unit={}) {
-    const race=String(unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
+    const race=String(unit.species||unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
     const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
     const magic=combatStatRank(unit,"magic"),points=combatStatPoints(unit,"magic");
     const overallMult=characterRankMultiplier(overall),magicMult=demonLordStatRankMultiplier(unit,"Magic",magic);
@@ -1425,7 +1425,7 @@
     return {transferred:received,from:from.mana,to:to.mana};
   }
   function maxStaminaFor(unit={}) {
-    const race=String(unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
+    const race=String(unit.species||unit.race||unit.unitKey||"human").toLowerCase().replace(/[ -]/g,"_");
     const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
     const body=combatStatRank(unit,"body");
     const points=combatStatPoints(unit,"body");
@@ -1600,7 +1600,7 @@
     return tags.reduce((best,tag)=>{const value=terrain[tag];return value?{bp:Math.max(best.bp,value.bp),stamina:Math.max(best.stamina,value.stamina)}:best;},{bp:1,stamina:1});
   }
   function combatAttributes(unit={}) {
-    const body=combatStatValue(unit,"body",Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10));
+    const body=combatStatValue(unit,"body",Number(unit.baseSpeed??unit.speedStat??RACE_SPEED[String(unit.species||unit.race||"human").toLowerCase().replace(/[ -]/g,"_")]??RACE_SPEED[unit.unitKey]??10));
     const size=clamp(Number(unit.size)||1,.1,10);
     const sizeEvasion=clamp((1-size)*2.5,-22.5,22.5);
     const manaRatio=clamp(Number(unit.mana??unit.maxMana??100)/Math.max(1,Number(unit.baseMaxMana??unit.maxMana)||100),0,1);
