@@ -86,7 +86,7 @@ test("starter creatures are part of the unified race catalogue with inherited ev
 
 test("summoning counts individual creatures by assigned family, not summon actions", () => {
   const state = createState();
-  state.player.race = "beast";
+  state.player.race = "human";
   state.player.raceChosen = true;
   state.player.stats.Creation = "S";
 
