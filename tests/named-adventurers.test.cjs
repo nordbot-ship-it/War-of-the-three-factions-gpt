@@ -42,6 +42,12 @@ test("country rosters use the 0.05% field-population test setting and one year-o
   assert.equal(country.activeAdventurerCount, 10);
   assert.equal(country.reservePopulation, 20000 - 10 - 1);
   assert.equal(registry.totalPopulation, 22000);
+  const orderPool = state.world.order.countries["Test Country"].adventurers;
+  assert.equal(orderPool.total, 20000);
+  assert.equal(orderPool.byRank.F, 19999);
+  assert.equal(orderPool.byRank.S, 1);
+  assert.equal(orderPool.localTotal, 10);
+  assert.equal(orderPool.localByRank.F, 10);
 
   const fieldMembers = country.adventurerIds.map(id => registry.adventurers[id]);
   assert.equal(fieldMembers.length, 10);
@@ -153,6 +159,9 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   assert.equal(registry.totalPopulation, populationBefore - 1);
   assert.equal(registry.totalActive, activeBefore);
   assert.equal(registry.totalReserves, reservesBefore - 1);
+  assert.equal(state.world.order.countries[country.name].adventurers.total, populationBefore - 1);
+  assert.equal(state.world.order.countries[country.name].adventurers.byRank.F, 19998);
+  assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 10);
   assert.equal(new Set(country.adventurerIds).size, country.adventurerIds.length);
   assert.deepEqual(new Set(country.adventurerIds), new Set(Object.values(registry.parties).flatMap(item => item.memberIds)));
   assert.equal(country.activeAdventurerCount, country.adventurerIds.length);
@@ -222,6 +231,9 @@ test("government S-rank heads join a field party only on day 366", () => {
   assert.ok(head.partyId);
   assert.equal(registry.governmentHeads[headId], undefined);
   assert.equal(country.activeAdventurerCount, 3);
+  assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 3);
+  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.S, 1);
+  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.F, 2);
   assert.equal(E.partyOverallRank(state, head.partyId), "S");
 });
 
