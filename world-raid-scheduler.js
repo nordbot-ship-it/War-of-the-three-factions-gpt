@@ -24,7 +24,7 @@
     return h>>>0;
   }
   function roll(world,key,day){
-    return hash(String(world?.seed||world?.schedulerSeed||1)+"|world-raid|"+String(key)+"|"+String(day)) / 4294967296;
+    return hash(String(world?.schedulerSeed||world?.seed||1)+"|world-raid|"+String(key)+"|"+String(day)) / 4294967296;
   }
   function nextId(state,prefix){
     const id=String(prefix||"raid")+"-"+Math.max(1,Math.floor(number(state.nextId,1)));
