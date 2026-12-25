@@ -895,10 +895,10 @@
     if(expedition.kind==="player")return {kind:"player_party",members:[],partyId:"player"};
     if(expedition.kind==="rival_demon_lord"){
       const rival=state.rivalDemonLords.find(item=>String(item.id)===String(expedition.partyId));
-      return {kind:"party",members:list(rival?.members),partyId:rival?.id||expedition.partyId||null,rival};
+      return {kind:"party",members:list(rival?.members).filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0),partyId:rival?.id||expedition.partyId||null,rival};
     }
     const party=registry?.parties?.[String(expedition.partyId||operation?.partyId||"")];
-    return {kind:"party",members:partyMembers(registry,party),partyId:party?.id||expedition.partyId||null,party};
+    return {kind:"party",members:partyMembers(registry,party).filter(member=>member&&member.status==="active"&&number(member.hp,1)>0),partyId:party?.id||expedition.partyId||null,party};
   }
   function playerDungeonTarget(site,options){
     if(!site)return false;
@@ -949,15 +949,6 @@
         }else{
           targetKind="party";
           defenderMembers=defenderActor.members;
-        }
-      }else if(site&&!playerDungeonTarget(site)){
-        const countryId=site.ownerCountryId||operation.targetCountryId||null;
-        const candidates=countryId?availableParties(registry,registry?.countries?.[String(countryId)]):[];
-        const defenders=availableParties(registry,registry?.countries?.[String(countryId)]).filter(party=>String(party.id)!==String(operation.partyId));
-        const localDefender=defenders.sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMembers(registry,b).length-partyMembers(registry,a).length)[0]||null;
-        if(localDefender){
-          targetKind="party";defenderActor={kind:"party",party:localDefender,partyId:localDefender.id,members:partyMembers(registry,localDefender)};
-          defenderMembers=defenderActor.members;operation.defenderPartyId=localDefender.id;
         }
       }
       if(targetKind==="player_dungeon")defenderMembers=[];
