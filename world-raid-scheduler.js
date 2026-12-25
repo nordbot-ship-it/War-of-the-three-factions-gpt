@@ -1254,7 +1254,7 @@
     if(expedition){expedition.status="arrived";expedition.missionStatus=success?"succeeded":"failed";expedition.resolvedDay=day;}
     if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
     operation.status="resolved";operation.success=success;operation.resolvedDay=day;operation.outcome=String(outcome.outcome|| (success?"success":"failure"));
-    logEvent(state,engineState,day,"operation_resolved",(party?.name||"An expedition")+" "+(success?"completed":"failed")+" its "+String(operation.mission||"world")+" operation.",{partyId:party?.id||null,operationId:operation.id,mission:operation.mission,success});
+    logEvent(state,engineState,day,"operation_resolved",(party?.name||"An expedition")+" "+(success?"completed":"failed")+" its "+String(operation.mission||"world")+" operation.",{partyId:party?.id||null,operationId:operation.id,mission:operation.mission,success,battleReport:outcome.battleReport||null});
     return clone(operation);
   }
   function processDay(world,engineState,tiles,day,options={}){
