@@ -150,7 +150,9 @@ test("embassies and treaties are persistent and treaty processing is daily-guard
   assert.equal(state.world.diplomacy.countries[country.id].embassy, true);
 
   const leader = registry.governmentHeads[country.leaderId];
-  E.adjustRelationship(state, leader.id, "player", { trust: 50, bond: 50 });
+  E.adjustRelationship(state, leader.id, "player", { trust: 50, bond: 90 });
+  for (const trait of ["diplomacy", "pragmatism", "greed"]) leader.nationalLeadership.traits[trait] = 100;
+  leader.nationalLeadership.traits.independence = 20;
   const treaty = E.applyDiplomacyAction(state, {
     type: "propose_treaty", countryId: country.id, treatyType: "trade_agreement"
   });
