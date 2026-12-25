@@ -174,7 +174,9 @@
     }
     const bpCost=Math.max(0,Number(skill.bpCost)||0);
     const totalCost=(Number(skill.manaCost)||0)+(Number(skill.staminaCost)||0)+bpCost*3;
-    utility-=totalCost*.12*(situation.resourceConservation?1.8:1);
+    const rawConservation=situation.resourceConservation;
+    const conservation=rawConservation===undefined||rawConservation===null?50:typeof rawConservation==="boolean"?(rawConservation?100:0):Math.max(0,Math.min(100,Number(rawConservation)||0));
+    utility-=totalCost*.12*(1+conservation/100*.8);
     const bpReserve=Math.max(0,Number(situation.bpReserve)||0);
     if(bpReserve&&bp-bpCost<bpReserve&&!situation.emergencySupport)return -Infinity;
     const manaAfter=mana-(Number(skill.manaCost)||0),staminaAfter=stamina-(Number(skill.staminaCost)||0);
