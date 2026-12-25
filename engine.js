@@ -7534,11 +7534,24 @@
     }
     if(livePlayerDungeon||livePlayerParty){
       if(livePlayerDungeon||livePlayerLeader)s.player=clone(arena.player);
-      s.units=clone(arena.units||[]);
-      s.vassals=clone(arena.vassals||[]);
-      s.prisoners=clone(arena.prisoners||[]);
-      s.inventory=clone(arena.inventory||s.inventory);
-      if(livePlayerDungeon)s.dungeon=clone(arena.dungeon);
+      const mergeRecords=(original,updated,key="id")=>{
+        const source=Array.isArray(original)?original:[];
+        const changed=Array.isArray(updated)?updated:[];
+        const byId=new Map(changed.map(item=>[String(item?.[key]||""),item]));
+        const merged=source.map(item=>byId.has(String(item?.[key]||""))?clone(byId.get(String(item?.[key]||""))):clone(item));
+        const known=new Set(source.map(item=>String(item?.[key]||"")));
+        for(const item of changed)if(!known.has(String(item?.[key]||"")))merged.push(clone(item));
+        return merged;
+      };
+      s.units=mergeRecords(s.units,arena.units);
+      s.vassals=mergeRecords(s.vassals,arena.vassals);
+      if(livePlayerDungeon){
+        s.prisoners=clone(arena.prisoners||[]);
+        s.inventory=clone(arena.inventory||s.inventory);
+        s.dungeon=clone(arena.dungeon);
+      }else if(livePlayerLeader){
+        s.inventory=clone(arena.inventory||s.inventory);
+      }
       if(arena.gameOver&&(livePlayerDungeon||livePlayerLeader))s.gameOver=clone(arena.gameOver);
     }
     const attackerDeaths=battle.enemies.filter(member=>["dead","defeated"].includes(member.status)).map(member=>member.id);
