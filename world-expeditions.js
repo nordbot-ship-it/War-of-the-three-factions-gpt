@@ -206,6 +206,10 @@
     e.events.push(event);
     e.events.sort((a,b)=>Number(a.day)-Number(b.day)||(Number(a.priority)||0)-(Number(b.priority)||0)||String(a.id).localeCompare(String(b.id)));
   }
+  function purgeExpeditionEvents(e,expeditionId){
+    const id=String(expeditionId);
+    e.events=e.events.filter(event=>event.expeditionId!==id&&!(Array.isArray(event.expeditionIds)&&event.expeditionIds.map(String).includes(id)));
+  }
   function scheduleConflicts(world,tiles,expedition,day){
     const e=ensure(world,day),existing=Object.values(e.parties).filter(other=>
       other.id!==expedition.id&&other.status==="in_transit"&&other.routeVersion>0&&explicitlyHostile(expedition,other));
@@ -297,7 +301,7 @@
   function dispatchPlayer(world,tiles,options={}){
     const e=ensure(world,options.day),existing=getPlayerExpedition(world,options.day);
     if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("Your raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
-    if(existing)delete e.parties[existing.id];
+    if(existing){purgeExpeditionEvents(e,existing.id);delete e.parties[existing.id];}
     return createPlayerRecord(world,tiles,options);
   }
   function redirectPlayer(world,tiles,destinationTileId,day,members){
@@ -308,10 +312,10 @@
     const roster=Array.isArray(members)?members:[];
     const marchPoints=calculateMarchPoints(roster);
     if(origin===destination){
-      expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.missionStatus="stopped";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;return cloneRecord(expedition);
+      purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.missionStatus="stopped";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;return cloneRecord(expedition);
     }
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
-    expedition.routeVersion++;
+    purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;
     expedition.originTileId=origin;expedition.destinationTileId=destination;expedition.visibleTileId=origin;
     expedition.route=prepared.route.path;expedition.legCosts=prepared.route.legCosts;
     expedition.totalRouteCost=prepared.route.cost;expedition.marchPoints=marchPoints;
@@ -326,6 +330,7 @@
     const expedition=getPlayerExpedition(world,day);
     if(!expedition)throw new Error("You do not have an active raiding expedition.");
     if(expedition.currentTileId===expedition.homeTileId){
+      purgeExpeditionEvents(ensure(world,day),expedition.id);
       expedition.destinationTileId=expedition.homeTileId;expedition.status="arrived";expedition.missionStatus="returned";
       expedition.arrivalDay=day;expedition.itinerary=[];expedition.route=[expedition.currentTileId];expedition.legCosts=[];
       return cloneRecord(expedition);
@@ -351,6 +356,7 @@
     }
     expedition.visibleTileId=expedition.currentTileId;
     if(expedition.routeIndex>=expedition.route.length-1){
+      purgeExpeditionEvents(ensure(world,day),expedition.id);
       expedition.status="arrived";expedition.missionStatus="arrived";
       expedition.arrivalDay=day;expedition.itinerary=[];
       expedition.totalTravelDays=Math.max(1,day-expedition.departureDay);
@@ -371,6 +377,7 @@
     };
     e.encounters.push(encounter);if(e.encounters.length>100)e.encounters.splice(0,e.encounters.length-100);
     for(const group of groups){
+      purgeExpeditionEvents(e,group.id);
       group.status="encounter";group.missionStatus="encounter";
       group.currentTileId=event.tileId;group.visibleTileId=event.tileId;
       group.encounterId=encounter.id;group.encounterDay=day;
@@ -391,6 +398,7 @@
     const cooldown=deterministicCooldown(expedition.id,day);
     expedition.cooldownDays=cooldown;
     expedition.orderLockUntilDay=day+cooldown;
+    purgeExpeditionEvents(e,expedition.id);
     return expedition;
   }
   function processDay(world,tiles,day,options={}){
@@ -443,6 +451,7 @@
       group.missionStatus=options.missionStatusByExpedition?.[id]||"ready";
       group.currentTileId=options.positionByExpedition?.[id]||encounter.tileId;
       group.visibleTileId=group.currentTileId;
+      purgeExpeditionEvents(e,group.id);
       if(group.kind!=="player"){group.cooldownDays=deterministicCooldown(group.id,encounter.resolvedDay);group.orderLockUntilDay=encounter.resolvedDay+group.cooldownDays;}
     }
     return cloneRecord(encounter);
