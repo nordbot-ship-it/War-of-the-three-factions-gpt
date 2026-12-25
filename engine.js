@@ -3382,17 +3382,41 @@
     const partyId=surviving.find(member=>member.partyId)?.partyId||options.partyId||null,party=partyId?registry.parties[partyId]:null;
     const countryId=String(options.countryId||surviving[0].countryId||party?.countryId||"").trim();if(!countryId)return null;
     const dungeonId=String(partyState.dungeonId||options.dungeonId||"unknown-dungeon"),floorId=b.floorId||"floor-1",floorState=(s.dungeon?.floors||[]).find(f=>f.id===floorId);
-    const visited=new Set((partyState.visited||[]).map(tile=>typeof tile==="string"?tile:(tile.x+","+tile.y))),totalTiles=Math.max(1,(floorState?.width||10)*(floorState?.height||10)),knownTraps=[...(partyState.trapsAttempted||[]),...(partyState.trapsTriggered||[])],discoveries=(partyState.discoveries||[]).slice(0,30);
+    const visited=new Set((partyState.visited||[]).map(tile=>typeof tile==="string"?tile:(tile.x+","+tile.y))),totalTiles=Math.max(1,(floorState?.width||10)*(floorState?.height||10));
+    const discoveries=new Set(partyState.discoveries||[]),attempted=new Set(partyState.trapsAttempted||[]),triggered=new Set(partyState.trapsTriggered||[]);
+    const knownTrapReports=Array.isArray(partyState.knownTraps)?partyState.knownTraps:[],knownEnemyReports=Array.isArray(partyState.knownEnemies)?partyState.knownEnemies:[];
+    const knownTrapIds=new Set([...attempted,...knownTrapReports.map(item=>item.id).filter(Boolean)]);
+    const knownEnemyIds=new Set(knownEnemyReports.map(item=>item.targetId||item.id).filter(Boolean));
+    const hiddenRoomIds=new Set((partyState.knownHiddenRooms||[]).map(item=>item.id).filter(Boolean));
+    const observedRooms=(s.dungeon?.rooms||[]).filter(room=>{
+      if(room.floorId!==floorId)return false;
+      const id=String(room.id||""),key=room.x+","+room.y,hidden=room.hidden===true||room.isHidden===true||room.secret===true||room.concealed===true||/secret_room|hidden_room/.test(String(room.template||""))||room.template==="secret_loot";
+      if(hidden)return discoveries.has(id)||hiddenRoomIds.has(id);
+      if(/^trap_/.test(String(room.template||"")))return knownTrapIds.has(id);
+      return visited.has(key)||discoveries.has(id);
+    });
     const memberKnowledge=party?partyKnowledgeIndex(s,party):0,coverage=clamp(visited.size/totalTiles,0,1),confidence=clamp(40+memberKnowledge*5+Math.round(coverage*20)+Math.min(10,surviving.length*2),35,95);
     const facts=[{key:"floor_coverage",value:"Explored "+visited.size+" of "+totalTiles+" visible floor tiles ("+Math.round(coverage*100)+"%).",turn:s.meta.turn,confidence,verified:false}];
-    if(knownTraps.length)facts.push({key:"trap_observations",value:"The party recorded "+knownTraps.length+" trap-related observations.",turn:s.meta.turn,confidence:clamp(confidence+5,0,98),verified:false});
-    if(discoveries.length)facts.push({key:"room_discoveries",value:"The party reported "+discoveries.length+" room or site discoveries.",turn:s.meta.turn,confidence,verified:false});
+    const roomFacts=observedRooms.filter(room=>!/^trap_/.test(String(room.template||""))).slice(0,30).map(room=>({name:room.name||room.template||"Unknown room",x:Number(room.x)+1,y:Number(room.y)+1,template:room.template||"unknown"}));
+    if(roomFacts.length)facts.push({key:"room_observations",value:roomFacts.map(room=>room.name+" at ("+room.x+", "+room.y+")").join("; "),observations:roomFacts,turn:s.meta.turn,confidence,verified:false});
+    const trapFacts=observedRooms.filter(room=>/^trap_/.test(String(room.template||""))).map(room=>({id:room.id,name:room.name||room.template,template:room.template,attempted:attempted.has(room.id),triggered:triggered.has(room.id)}));
+    if(trapFacts.length)facts.push({key:"trap_observations",value:trapFacts.map(trap=>trap.name+" ("+(trap.triggered?"triggered":trap.attempted?"avoided":"spotted")+")").join("; "),observations:trapFacts,turn:s.meta.turn,confidence:clamp(confidence+5,0,98),verified:false});
+    const visitedUnits=(s.units||[]).filter(unit=>{
+      if(!unit?.position||unit.floorId!==floorId||!visited.has(unit.position.x+","+unit.position.y)||["dead","captured"].includes(unit.status))return false;
+      const hidden=stealthEffectiveTier(unit)>0&&!knownEnemyIds.has(unit.id);
+      return !hidden;
+    });
+    const monsterFacts=[...new Map(visitedUnits.map(unit=>[String(unit.unitKey||unit.race||unit.name||unit.id),unit])).values()].slice(0,20).map(unit=>({name:unit.name||unit.unitKey||unit.race||"Unknown monster",race:unit.race||null,rank:unit.rank||null,observedStatus:unit.status||"observed"}));
+    if(monsterFacts.length)facts.push({key:"monster_sightings",value:monsterFacts.map(unit=>unit.name+(unit.rank?" · "+unit.rank+" rank":"")).join("; "),observations:monsterFacts,turn:s.meta.turn,confidence,verified:false});
+    const lootFacts=(partyState.knownLoot||[]).filter(item=>item&&item.id).slice(0,20).map(item=>({name:item.name||"Loot site",x:item.x+1,y:item.y+1,template:item.template||"unknown"}));
+    if(lootFacts.length)facts.push({key:"loot_sightings",value:lootFacts.map(item=>item.name+" at ("+item.x+", "+item.y+")").join("; "),observations:lootFacts,turn:s.meta.turn,confidence,verified:false});
+    if(!roomFacts.length&&!trapFacts.length&&!monsterFacts.length&&!lootFacts.length)facts.push({key:"limited_observation",value:"The surviving party returned, but its recorded observations do not identify specific rooms, traps, monsters, or loot.",turn:s.meta.turn,confidence:Math.min(confidence,60),verified:false});
     const owner=ensureOrderIntelCountry(s,countryId),dossier=owner.dossiers.dungeons[dungeonId]||(owner.dossiers.dungeons[dungeonId]={id:dungeonId,name:dungeonId,level:0,facts:[]});
     dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,1+Math.floor(memberKnowledge/2)+Math.floor(coverage*2)));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
-    const report=addOrderIntelReport(s,countryId,{type:"dungeon_exploration",title:dungeonId+" floor survey",summary:(party?.name||"An adventurer party")+" returned from an exploration raid with observations from "+visited.size+" floor tiles.",source:party?.name||"Adventurer party",sourceType:"returning raid party",confidence,verified:false,targetType:"dungeon",targetId:dungeonId,partyId,objective:"exploration",facts,staleAfterTurns:36});
+    const report=addOrderIntelReport(s,countryId,{type:"dungeon_exploration",title:dungeonId+" floor survey",summary:(party?.name||"An adventurer party")+" returned from an exploration raid with observations from "+visited.size+" floor tiles and "+observedRooms.length+" recorded room feature(s).",source:party?.name||"Adventurer party",sourceType:"returning raid party",confidence,verified:false,targetType:"dungeon",targetId:dungeonId,partyId,objective:"exploration",facts,staleAfterTurns:36});
     if(party){party.intelligenceReports=Array.isArray(party.intelligenceReports)?party.intelligenceReports:[];party.intelligenceReports.unshift(report.id);if(party.intelligenceReports.length>20)party.intelligenceReports.length=20;}
     const central=ensureOrderSystems(s).dungeons[dungeonId]||(ensureOrderSystems(s).dungeons[dungeonId]={estimatedRank:"E",intelligence:0,knownFacts:[],lastUpdatedTurn:s.meta.turn});
-    central.countryReports=central.countryReports||{};central.countryReports[countryId]={reportId:report.id,confidence,turn:s.meta.turn,coverage};
+    central.countryReports=central.countryReports||{};central.countryReports[countryId]={reportId:report.id,confidence,turn:s.meta.turn,coverage,observedRoomCount:observedRooms.length};
     if(party?.guildId){const guild=root.order.guilds[party.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
     return report;
   }
