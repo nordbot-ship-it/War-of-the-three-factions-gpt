@@ -126,7 +126,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <script src="territories.js"></script>
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
-<script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-5"></script>
+<script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -1321,7 +1321,7 @@ function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('tu
 
 function getPlayerMarchRoster(){
  const source=state?.dungeonState||{},player=source.player?{...source.player,id:"player",speed:source.player.speed??source.player.baseSpeed??10}:null;
- const units=(source.units||[]).filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0);
+ const units=(source.units||[]).filter(unit=>unit&&!unit.vassalId&&unit.status==="active"&&Number(unit.hp)>0);
  const vassals=(source.vassals||[]).filter(unit=>unit&&!["dead","released","defeated","captured","imprisoned"].includes(unit.status)&&(unit.hp===undefined||Number(unit.hp)>0));
  return [player,...units,...vassals].filter(Boolean);
 }
