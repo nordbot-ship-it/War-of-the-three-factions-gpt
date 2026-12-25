@@ -269,3 +269,62 @@ The dungeon UI includes an Adventurers tab with country population/reserve count
 World-map manual saves and autosaves now use IndexedDB. On first initialization, the game copies existing localStorage save slots into IndexedDB and leaves the originals intact as a backup. A localStorage fallback remains for browsers where IndexedDB is unavailable or fails.
 
 **Implementation boundary:** the persistent registry, party selection/deployment helpers, multi-party combat grouping, and UI are in place. The shared world-expedition movement and scheduling API is now available to dispatch those parties, but the autonomous ORDER/faction/rival Demon Lord raid scheduler and tactical world-encounter battle bridge remain unfinished; NPC parties do not yet decide to launch raids automatically each world turn. Reputation changes require a witnessed and reported result, and the full intelligence/rumor UI, guild contracts, war alliances, and character artwork remain future integrations.
+
+
+## Asymmetric intelligence, expeditions, and Knowledge
+
+Intelligence is event-driven and separated by knowledge owner. Demon Lord reports live under world.intelligence.demonLord; human/ORDER reports are stored by country under world.intelligence.order.countries[countryId], with guild copies under world.intelligence.order.guilds[guildId]. Discoveries are not copied automatically between owners. Reports retain their source, turn/day, confidence, verification status, target, and stale-after interval. The UI labels old reports as stale instead of silently rewriting history. Report lists and dossier fact lists are bounded.
+
+### Dungeon exploration and human operations
+
+- startOrderExplorationRaid(state, options) selects a persistent adventurer party, charges its country's intelligence treasury, and launches a real startCombat encounter with objective exploration. The party is marked unavailable while away. A surviving party returns observations from visited tiles, discovered rooms, and trap-related actions to its home country's dossier; wiped parties return no detailed report.
+- ORDER raids are blocked while the world is in its opening disorganization period. The engine permits organized dungeon raids once meta.day reaches 31. The player-facing message only reports that ORDER has not organized a coordinated expedition yet; it does not disclose an unseen divine rule.
+- startAdventurerIntelOperation(state, options) is a non-combat scouting/informant expedition that ties up one persistent party for the selected number of days and spends country treasury. It returns a confidence-rated report when the global turn reaches its due turn.
+- startGuildGuestExplore(state, options) uses the same exploration pipeline but requires the party to belong to a registered guild and spends that guild's treasury. registerIntelligenceGuild is an integration hook for the guild system; it associates a party with a guild record and an explicit starting treasury. The full guild lifecycle and contract system remain separate work.
+- Initial tunable costs: country scouting is 80 + 25 × days Zenny; guild guest Explore uses the same default; a direct exploration raid is 40 + 3 × deployed adventurers Zenny. The country intelligence treasury is seeded once from its registered population and then persists. These are balancing defaults, not free information buttons.
+
+### Demon Lord vassal expeditions
+
+startDemonLordIntelOperation(state, options) dispatches one loyal vassal as a persistent field operation. A vassal cannot be away on two operations, redeployed into the dungeon, or released until the mission returns. The player must have sufficient AP, Zenny, and food before dispatch. Costs are paid once at departure and the report is delivered only at the due turn.
+
+Initial tunable dispatch rules:
+- Vassal Knowledge must have revealed the expedition procedure; the vassal must be level 10 or higher to leave the territory.
+- Default AP dispatch cost is 8 + floor(days / 2).
+- Default Zenny expenses are 25 + 15 × days.
+- Rations are 2 × days; travel rations can be purchased for 5 Zenny each with buyTravelRations.
+- A non-human vassal using a human disguise must have an intact helmet/head covering. An expedition prepared for possible combat must have a usable weapon or staff. An unarmed non-combat informant trip can opt out of combat readiness, but it does not gain combat protection.
+
+The mission's report is a field survey with source and confidence, and only hidden world-event signals actually encountered by the expedition become warnings. The ordinary Intel dashboard never lists the hidden event ledger or its future schedule.
+
+### Hidden world-event signals
+
+The later world-event simulator can register a secret signal with addHiddenWorldEventSignal(state, event). It stores the actual event window (start day/duration) and a field clue in world.intelligence.hiddenSignals, which is deliberately excluded from player-facing dashboard output. A matching operation can deliver a warning with its own confidence and an estimated event window. This is the integration boundary for future events such as a temporary weakening of world magic; no public calendar or automatic foreknowledge is created here.
+
+### Knowledge and information disclosure
+
+Demon Lord Knowledge determines which parts of the world and game rules can be understood:
+- E and below: innate awareness that an evil god manufactured the three-faction war; the god's larger purpose and the other factions' history remain hidden.
+- D: the prior, ordinary state of the world and the first evidence that attributes can grow.
+- C: the divine test and the distinction between attribute investment and class rank.
+- B: the god's intended culling of roughly half the world's population, the level-3 race-selection path, and the distinction between class rank and overall combat rank.
+- A: the three factions' different responses to the test and the level-10 vassal expedition procedure.
+- S: the erased memories of ORDER/Neutral, the human origin of Demon Lords, and the ability to interpret detailed progression requirements.
+
+The exact level-up requirement text remains hidden from the Demon Lord UI until S Knowledge. Race selection is not presented before the relevant Knowledge insight. Dungeon optimization doctrine is not unlocked by Knowledge; strategy such as trap density, minion count, loot bait, or killing/allowing intruders must be learned through observation and experimentation.
+
+Adventurer Knowledge is a separate, non-lore track. It reveals personal growth/attribute concepts, combat-rank interpretation, field observation practices, and more advanced report verification. It improves the confidence of country/guild intelligence operations. Adventurers never receive Demon Lord/world-lord origin lore from their Knowledge stat.
+
+Combat observation adds only the directly encountered adversary roles or monster types to the appropriate side's codex. This does not reveal unobserved species, full stat sheets, hidden abilities, or automatic kill strategies. shareDemonLordKnowledge(state, loreId, {countryId}) can send a known Demon Lord lore entry to a human country as a low-confidence, unverified claim; it is intentionally not treated as proven truth.
+
+### Implementation boundary
+
+The event/report store, vassal and adventurer timed operations, country/guild treasury debits, the real exploration-raid entry, and Knowledge-gated disclosure are implemented. The future world-event calendar, autonomous faction raid scheduler, full guild lifecycle, diplomacy/payment-for-secrets interface, and mature counterintelligence/misinformation systems are still future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
+
+
+### Additional report and guild-exploration details
+
+- A guild can fund both the timed guest scouting operation and a real dungeon combat raid through startGuildGuestExplorationRaid. The latter uses the same ORDER objective and raid engine but debits guild treasury rather than country intelligence funds. Returning surviving parties publish the resulting observations to the home country and their registered guild.
+- Dungeon reports list only features supported by recorded observations: rooms on visited tiles, traps actually attempted or detected, monsters present on explored tiles or otherwise identified, and loot/secret rooms that were found. A hidden room is not reported merely because its coordinates exist in the dungeon data.
+- Vassal field-report depth is influenced by both the Demon Lord's Knowledge (analysis) and the vassal's Knowledge (field observation). Human country and guild report depth is influenced by the party's average Knowledge.
+- Hidden world-event signals track discovery separately for the Demon Lord and each ORDER country. One faction finding a clue does not automatically reveal it to another. Future human AI can read only its own reports using getOrderIntelligenceDashboard(state, countryId); the Demon Lord UI uses getIntelligenceDashboard(state).
+- Intelligence ownership tags on event-feed entries prevent ORDER-only departures and report returns from appearing in the Demon Lord's event history.
