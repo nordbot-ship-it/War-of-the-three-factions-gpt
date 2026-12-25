@@ -212,10 +212,10 @@ test("legacy Demon Lord saves migrate to 100 base HP while preserving health rat
   assert.equal(loaded.player.baseMaxHp, 160);
   assert.equal(loaded.player.maxHp, 160);
   assert.equal(loaded.player.hp, 80);
-  assert.equal(loaded.player.maxStamina, 92);
-  assert.equal(loaded.player.stamina, 92);
-  assert.equal(loaded.player.maxMana, 121);
-  assert.equal(loaded.player.mana, 121);
+  assert.equal(loaded.player.maxStamina, 184);
+  assert.equal(loaded.player.stamina, 184);
+  assert.equal(loaded.player.maxMana, 242);
+  assert.equal(loaded.player.mana, 242);
 });
 
 test("standard races enforce their attribute requirements and race acceptance cannot bypass them", () => {
@@ -367,4 +367,54 @@ test("legacy saves without race progression fields receive safe defaults without
   assert.equal(state.player.raceProgress.fallenAngelBetrayal, false);
   assert.equal(state.player.vampiricDarknessTurns, 0);
   assert.deepEqual(state.player.stats, before);
+});
+
+
+test("canonical creature profiles define Human, Slime, and every Demon Lord baseline", () => {
+  const templates = E.catalogs.characterTemplates;
+  const human = templates.human;
+  const demonLord = templates.demon_lord;
+  const slime = E.catalogs.units.slime;
+  assert.equal(human.baseXP, 50);
+  assert.equal(human.hp, 65);
+  assert.equal(human.baseStats.hp, 65);
+  assert.equal(human.size, 1);
+  assert.equal(slime.hp, 10);
+  assert.equal(slime.baseStats.hp, 10);
+  assert.equal(demonLord.baseXP, 3000);
+  assert.deepEqual(demonLord.baseResources, { hp:100, stamina:100, mana:100 });
+  assert.deepEqual(demonLord.baseStatRanks, { Body:"E", Magic:"E", Knowledge:"E", Creation:"E", Alchemy:"E" });
+  assert.deepEqual(demonLord.humanStatEquivalencies, { Body:["Body","Power"], Magic:["Magic","Mana"], Knowledge:["Knowledge"] });
+  const raceProfiles = Object.values(templates).filter(profile => profile.isDemonLordRaceTemplate);
+  assert.equal(raceProfiles.length, 11);
+  for (const profile of raceProfiles) {
+    assert.equal(profile.baseXP, 3000, profile.id + " XP");
+    assert.deepEqual(profile.baseResources, { hp:100, stamina:100, mana:100 });
+    assert.deepEqual(profile.baseStatRanks, demonLord.baseStatRanks);
+  }
+  assert.deepEqual(createState().player.stats, demonLord.baseStatRanks);
+});
+
+test("Demon Lord Body and Magic ranks supply both equivalent Human stat ranks", () => {
+  const state = createState();
+  state.player.race = "human";
+  state.player.raceChosen = true;
+  assert.equal(E.combatStatRank(state.player, "Body"), "E");
+  assert.equal(E.combatStatRank(state.player, "Power"), "E");
+  assert.equal(E.combatStatRank(state.player, "Magic"), "E");
+  assert.equal(E.combatStatRank(state.player, "Mana"), "E");
+  setStat(state, "Body", "D");
+  setStat(state, "Magic", "C");
+  assert.equal(E.combatStatRank(state.player, "Body"), "D");
+  assert.equal(E.combatStatRank(state.player, "Power"), "D");
+  assert.equal(E.combatStatRank(state.player, "Magic"), "C");
+  assert.equal(E.combatStatRank(state.player, "Mana"), "C");
+  assert.equal(E.combatStatRank(state.player, "Knowledge"), "E");
+});
+
+test("kill XP reads canonical Human and Demon Lord base XP from creature definitions", () => {
+  assert.equal(E.calculateKillXP({ creatureDefinitionId:"human", baseXP:1, rank:"F" }), 2.5);
+  assert.equal(E.calculateKillXP({ creatureDefinitionId:"demon_lord", baseXP:1, rank:"E" }), 225);
+  assert.equal(E.calculateKillXP({ creatureDefinitionId:"demon_lord_dragon", baseXP:1, rank:"E" }), 225);
+  assert.equal(E.calculateKillXP({ isAdventurer:true, race:"Human", rank:"F" }), 2.5);
 });
