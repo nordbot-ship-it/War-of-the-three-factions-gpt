@@ -916,7 +916,7 @@
       const attacker=operation.operationType==="rival_raid"
         ?actorForExpedition(registry,state,expedition,operation)
         :{kind:"party",members:partyMembers(registry,registry?.parties?.[String(operation.partyId)]),partyId:operation.partyId,party:registry?.parties?.[String(operation.partyId)]};
-      if(attacker.members.length<2){
+      if(attacker.members.length<(operation.operationType==="rival_raid"?1:2)){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The expedition has fewer than two active combatants.";
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
@@ -952,7 +952,7 @@
         }
       }
       if(targetKind==="player_dungeon")defenderMembers=[];
-      if(targetKind==="player_party"&&defenderMembers.length<2){
+      if(targetKind==="player_party"&&defenderMembers.length<1){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The player raid roster could not be recovered for the interception.";
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
