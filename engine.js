@@ -7555,6 +7555,7 @@
       if(Array.isArray(targetSite?.traps))trapCount=Math.max(trapCount,targetSite.traps.filter(trap=>trap&&trap.disabled!==true&&trap.armed!==false).length);
     }
     const trapMultiplier=1+Math.min(.35,trapCount*.05);
+    delete attacker.members;delete defender.members;
     roundSide(attacker,attackerTerrain,1,1);
     roundSide(defender,defenderTerrain,homeCourtMultiplier,trapMultiplier);
 
@@ -7620,7 +7621,7 @@
           const damageRatio=profile.hpLoss*(.65+rand()*.7);
           member.hp=Math.max(1,Math.min(member.maxHp,Math.round(scaledHp*(1-damageRatio))));
           const wasVassal=member._raidMemberType==="vassal"||member.vassal===true;
-          member.status=wasVassal?(source.status||"loyal"):"active";
+          member.status=wasVassal?((source.status&&source.status!=="active")?source.status:"loyal"):"active";
           member.availableForAdventure=true;
           if(rand()<profile.injuryChance){
             const injuries=Array.isArray(member.injuries)?member.injuries.slice():[];
@@ -7662,8 +7663,12 @@
         }
         const isVassal=member._raidMemberType==="vassal"||member.vassal===true;
         if(isVassal){
-          const vassal=(s.vassals||[]).find(item=>String(item.id)===id);
-          if(vassal)copyCombatCondition(vassal,member,member.status!=="dead"&&member.status!=="defeated");
+          const vassalId=String(member.vassalId||id);
+          const vassal=(s.vassals||[]).find(item=>String(item.id)===vassalId);
+          if(vassal){
+            copyCombatCondition(vassal,member,member.status!=="dead"&&member.status!=="defeated");
+            if(member.status==="dead"||member.status==="defeated"){vassal.status="dead";vassal.hp=0;}
+          }
         }
         const unit=(s.units||[]).find(item=>String(item.id)===id||String(item.vassalId||"")===id);
         if(unit)copyCombatCondition(unit,member);
