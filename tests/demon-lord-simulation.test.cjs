@@ -111,12 +111,14 @@ test("cohort scheduler loads and saves only the cohort due on each scheduled day
   const lord={id:"lord-b",status:"active",level:1,territoryIds:["B"],territoryCount:1,ap:{},
     playstyle:{id:"general"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},scheduler:{}};
   const index={ready:true,lastProcessedDay:1,cohortIds:{A:["lord-a"],B:["lord-b"],C:["lord-c"]}};
+  const batchSaved=[];
   const result=await Simulation.processDueCohorts(index,2,{
     loadRecords:async ids=>{loaded.push([...ids]);return [lord]},
     saveRecords:async records=>saved.push(records.map(item=>item.id))
-  },{getAvailableActions:()=>[]});
+  },{getAvailableActions:()=>[],onBatchSaved:records=>batchSaved.push(records.map(item=>item.id))});
   assert.deepEqual(loaded,[["lord-b"]]);
   assert.deepEqual(saved,[["lord-b"]]);
+  assert.deepEqual(batchSaved,[["lord-b"]]);
   assert.equal(result.cycles[0].cohortId,"B");
   assert.equal(index.lastProcessedDay,2);
   assert.equal(lord.scheduler.lastSimulatedDay,2);

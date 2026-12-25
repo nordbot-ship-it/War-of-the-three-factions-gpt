@@ -12,7 +12,12 @@ global.window = {
       : id === "leather_armor"
         ? {id:"test-leather-armor",kind:"armor",name:"Leather Armor",rank:"E",physicalRating:100,magicRating:50,durability:100,maxDurability:100}
         : null,
-    recipes: {}
+    recipes: {
+      iron_blade:{name:"Iron Blade",ap:20,materials:{},kind:"weapon",rank:"E"},
+      leather_armor:{name:"Leather Armor",ap:18,materials:{},kind:"armor",rank:"E"},
+      gold_bundle:{name:"Zenny",ap:25,materials:{},kind:"currency",amount:100},
+      gold_bundle_200:{name:"Zenny (200)",ap:35,materials:{},kind:"currency",amount:200}
+    }
   },
   GameSkillCatalogue: {
     classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
