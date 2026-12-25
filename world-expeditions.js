@@ -166,7 +166,7 @@
   function sameParty(a,b){return !!(a.partyId&&b.partyId&&String(a.partyId)===String(b.partyId));}
   function explicitlyHostile(a,b){
     if(!a||!b||a.id===b.id||sameParty(a,b))return false;
-    const has=(arr,value)=>Array.isArray(arr)&&arr.map(String).includes(String(value));
+    const has=(arr,value)=>Array.isArray(arr)&&arr.some(item=>String(item).trim().toLowerCase()===String(value??"").trim().toLowerCase());
     return has(a.hostileExpeditionIds,b.id)||has(b.hostileExpeditionIds,a.id)||
       has(a.hostilePartyIds,b.partyId)||has(b.hostilePartyIds,a.partyId)||
       has(a.hostileToCountryIds,b.countryId)||has(b.hostileToCountryIds,a.countryId)||
@@ -269,6 +269,7 @@
     const id=idFor(e,"player-expedition"),expedition={
       id,kind:"player",partyId:"player",name:String(options.name||"Your Raiding Party"),
       originTileId:origin,homeTileId:String(options.homeTileId||origin),destinationTileId:destination,currentTileId:origin,visibleTileId:origin,
+      countryId:options.countryId||null,faction:String(options.faction||"chaos").toLowerCase(),
       route:prepared.route.path,legCosts:prepared.route.legCosts,totalRouteCost:prepared.route.cost,
       marchPoints,departureDay:day,arrivalDay:prepared.timing.arrivalDay,
       itinerary:prepared.timing.steps,routeVersion:1,status:"in_transit",
