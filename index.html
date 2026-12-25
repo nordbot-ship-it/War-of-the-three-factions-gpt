@@ -1086,7 +1086,10 @@ window.addEventListener('message',event=>{
       dispatchNPC:options=>options?.kind==='rival_demon_lord'
         ?window.FantasyWorldExpeditions.dispatchRivalDemonLord(options)
         :window.FantasyWorldExpeditions.dispatchNpcExpedition(options),
-       getPlayerMembers:()=>getPlayerMarchRoster(),
+       getPlayerMembers:()=>{
+         const game=state.dungeonState||{},unitIds=new Set((game.units||[]).map(member=>String(member.id))),vassalIds=new Set((game.vassals||[]).map(member=>String(member.id)));
+         return getPlayerMarchRoster().map(member=>({...member,_raidMemberType:String(member.id)==="player"?"player":vassalIds.has(String(member.id))?"vassal":unitIds.has(String(member.id))?"unit":"member"}));
+        },
        completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
        resolveBattle:context=>{
         const engine=$('dungeonFrame')?.contentWindow?.GameEngine;
