@@ -48,6 +48,9 @@
     state.rivalDemonLords=list(state.rivalDemonLords);
     state.dailyDispatchCount=Math.max(0,Math.floor(number(state.dailyDispatchCount)));
     state.dailyDispatchDay=Math.max(0,Math.floor(number(state.dailyDispatchDay)));
+    state.partyDecisionBuckets=object(state.partyDecisionBuckets);
+    state.partyDecisionDayById=object(state.partyDecisionDayById);
+    state.partyScheduleInitialized=!!state.partyScheduleInitialized;
     return state;
   }
   function registryOf(engineState){
@@ -88,6 +91,38 @@
     party.worldRequestsAccepted=Math.max(0,Math.floor(number(party.worldRequestsAccepted)));
     party.worldRequestsRefused=Math.max(0,Math.floor(number(party.worldRequestsRefused)));
     return party;
+  }
+  function schedulePartyDecision(state,party,day){
+    if(!state||!party?.id)return false;
+    const id=String(party.id),due=Math.max(1,Math.floor(number(day,1)));
+    if(number(state.partyDecisionDayById[id],-1)===due)return false;
+    state.partyDecisionDayById[id]=due;
+    const key=String(due),bucket=state.partyDecisionBuckets[key]||(state.partyDecisionBuckets[key]=[]);
+    if(!bucket.includes(id))bucket.push(id);
+    return true;
+  }
+  function initializePartyDecisionSchedule(state,registry,day){
+    if(state.partyScheduleInitialized)return;
+    for(const party of Object.values(registry?.parties||{})){
+      ensureParty(party,day);
+      schedulePartyDecision(state,party,Math.max(day,number(party.nextWorldDecisionDay,day)));
+    }
+    state.partyScheduleInitialized=true;
+    state.partyScheduleInitializedDay=day;
+    state.partyScheduleKnownCount=Object.keys(registry?.parties||{}).length;
+  }
+  function takeDuePartyIds(state,day,registry){
+    const key=String(day),ids=list(state.partyDecisionBuckets[key]);
+    delete state.partyDecisionBuckets[key];
+    const due=ids.filter(id=>number(state.partyDecisionDayById[id],-1)===day);
+    for(const id of due)delete state.partyDecisionDayById[id];
+    return due.sort((a,b)=>{
+      const pa=registry?.parties?.[a],pb=registry?.parties?.[b];
+      const ra=pa?requestForCountry(state,pa.countryId,a,day):null;
+      const rb=pb?requestForCountry(state,pb.countryId,b,day):null;
+      const ap=ra?.preferredPartyId===a?1:0,bp=rb?.preferredPartyId===b?1:0;
+      return bp-ap||a.localeCompare(b);
+    });
   }
   function adjustReputation(record,field,delta){
     if(!record)return 0;
@@ -451,6 +486,10 @@
     };
     state.requests.unshift(request);
     if(state.requests.length>200)state.requests.length=200;
+    if(urgent)for(const partyId of eligible){
+      const party=registryOf(engineState)?.parties?.[partyId];
+      if(party)schedulePartyDecision(state,party,day);
+    }
     country.raidRequestsIssued++;
     if(type==="offer"){
       adjustReputation(country,"reputation",1);
@@ -603,6 +642,10 @@
       if(day<country.nextRaidDecisionDay)continue;
       const activeRequest=state.requests.some(request=>request.countryId===country.id&&OPEN_REQUEST_STATUSES.has(request.status)&&day<=request.expiresDay);
       const parties=availableParties(registry,country).sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMorality(registry,b)-partyMorality(registry,a));
+      for(const party of parties){
+        ensureParty(party,day);
+        schedulePartyDecision(state,party,Math.max(day,number(party.nextWorldDecisionDay,day)));
+      }
       const treasuryGrowth=Math.max(1,Math.floor(Math.sqrt(Math.max(1,number(country.currentPopulation)))*0.005));
       country.raidTreasury=Math.min(country.raidTreasuryCap,number(country.raidTreasury)+treasuryGrowth);
       if(activeRequest||!parties.length){country.nextRaidDecisionDay=day+3;continue;}
@@ -619,7 +662,10 @@
         const request=addRequest(world,engineState,state,country,selected.mission,{site:selected.site},day,{
           urgent,type,reason:urgent?"National threat response":"National expedition programme"
         });
-        if(request)request.preferredPartyId=chosenParty?.id||null;
+        if(request){
+          request.preferredPartyId=chosenParty?.id||null;
+          if(!request.urgent&&chosenParty)schedulePartyDecision(state,chosenParty,Math.max(day,number(chosenParty.nextWorldDecisionDay,day)));
+        }
       }
       country.nextRaidDecisionDay=day+4+(hash(country.id+"|raid-schedule|"+day)%5);
     }
@@ -710,6 +756,7 @@
     party.worldTileId=operation.destinationTileId;party.lastWorldTileId=operation.destinationTileId;
     party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
     party.nextWorldDecisionDay=day+7;
+    schedulePartyDecision(state,party,party.nextWorldDecisionDay);
     party.migrationHistory=list(party.migrationHistory);
     party.migrationHistory.unshift({day,fromCountryId:source.id,toCountryId:target.id,reason:"low_country_reputation"});
     if(party.migrationHistory.length>20)party.migrationHistory.length=20;
@@ -768,6 +815,7 @@
       };
       state.dailyDispatchCount++;
       party.worldRaidExpeditionId=expedition.id;party.worldRaidOperationId=opId;party.worldRaidStatus="migrating";
+      delete state.partyDecisionDayById[party.id];
       party.worldTileId=String(origin);party.lastWorldTileId=String(origin);
       for(const member of partyMembers(registry,party))member.availableForAdventure=false;
       appendHistory(state,{day,type:"migration_dispatched",partyId:party.id,fromCountryId:source.id,toCountryId:best.id,expeditionId:expedition.id});
@@ -843,28 +891,50 @@
   function processPartyDecisions(world,tiles,engineState,state,day,options){
     const registry=registryOf(engineState);
     if(!registry?.initialized)return;
-    for(const country of Object.values(registry.countries||{})){
-      ensureCountry(country,day);
-      for(const id of list(country.partyIds)){
-        const party=registry.parties?.[id];
-        if(!party)continue;
-        ensureParty(party,day);
-        if(!partyAvailable(registry,party))continue;
-        const request=requestForCountry(state,country.id,party.id,day);
-        if(request&&(party.nextWorldDecisionDay<=day||request.urgent)){
-          const handled=processPartyRequests(world,tiles,engineState,state,country,party,day,options);
-          if(handled||request.urgent)continue;
+    const dueIds=takeDuePartyIds(state,day,registry);
+    for(const partyId of dueIds){
+      const party=registry.parties?.[partyId];
+      if(!party)continue;
+      const country=registry.countries?.[String(party.countryId)];
+      if(!country)continue;
+      ensureCountry(country,day);ensureParty(party,day);
+      if(!partyAvailable(registry,party)){
+        if(!party.worldRaidExpeditionId){
+          party.nextWorldDecisionDay=day+3;
+          schedulePartyDecision(state,party,party.nextWorldDecisionDay);
         }
-        if(day<party.nextWorldDecisionDay)continue;
-        party.nextWorldDecisionDay=day+3+(hash(party.id+"|party-decision|"+day)%5);
-        const choice=chooseMission(world,tiles,engineState,state,country,party,options,day);
-        if(!choice)continue;
-        dispatchParty(world,engineState,state,country,party,{
-          mission:choice.mission,targetSite:choice.site,targetCountryId:choice.site.ownerCountryId,
-          targetDemonLordId:choice.site.ownerDemonLordId,targetExpeditionId:choice.targetExpeditionId,forced:false,rewardZenny:0
-        },day,options);
+        continue;
       }
+      const request=requestForCountry(state,country.id,party.id,day);
+      if(request&&(party.nextWorldDecisionDay<=day||request.urgent)){
+        const handled=processPartyRequests(world,tiles,engineState,state,country,party,request,day,options);
+        if(handled)continue;
+        if(request.urgent){
+          party.nextWorldDecisionDay=day+3+(hash(party.id+"|urgent-refusal|"+day)%3);
+          schedulePartyDecision(state,party,party.nextWorldDecisionDay);
+          continue;
+        }
+      }
+      if(day<party.nextWorldDecisionDay){
+        schedulePartyDecision(state,party,party.nextWorldDecisionDay);
+        continue;
+      }
+      party.nextWorldDecisionDay=day+3+(hash(party.id+"|party-decision|"+day)%5);
+      schedulePartyDecision(state,party,party.nextWorldDecisionDay);
+      const choice=chooseMission(world,tiles,engineState,state,country,party,options,day);
+      if(!choice)continue;
+      dispatchParty(world,engineState,state,country,party,{
+        mission:choice.mission,targetSite:choice.site,targetCountryId:choice.site.ownerCountryId,
+        targetDemonLordId:choice.site.ownerDemonLordId,targetExpeditionId:choice.targetExpeditionId,forced:false,rewardZenny:0
+      },day,options);
     }
+  }
+  function registerParty(world,party,day=1){
+    const state=ensure(world,day);
+    if(!party?.id)throw new Error("A persistent adventurer party with an ID is required.");
+    ensureParty(party,day);
+    schedulePartyDecision(state,party,Math.max(day,number(party.nextWorldDecisionDay,day)));
+    return clone(party);
   }
   function registerRivalDemonLord(world,actor){
     if(!actor||!actor.id||!actor.tileId)throw new Error("A rival Demon Lord needs an ID and a real world territory.");
@@ -963,6 +1033,7 @@
       }
       releaseParty(registry,party,operation.id,outcome.positionTileId||operation.destinationTileId||site?.tileId);
       party.nextWorldDecisionDay=day+5;
+      schedulePartyDecision(state,party,party.nextWorldDecisionDay);
       party.worldGoal=null;
       party.worldRaidHistory.unshift({day,mission:operation.mission,operationId:operation.id,status:success?"success":"failure"});
       if(party.worldRaidHistory.length>50)party.worldRaidHistory.length=50;
@@ -981,6 +1052,7 @@
     if(target<=state.lastProcessedDay)return {processed:false,day:target,dispatches:[],events:[]};
     const registry=registryOf(engineState);
     if(!registry?.initialized){state.lastProcessedDay=target;return {processed:false,day:target,reason:"The persistent adventurer registry is not initialized.",dispatches:[],events:[]};}
+    initializePartyDecisionSchedule(state,registry,state.lastProcessedDay+1);
     const startIndex=state.history.length;
     const runtimeOptions={...options,engineState};
     importDungeonSites(world,engineState,runtimeOptions,target,tiles);
@@ -1002,7 +1074,7 @@
     return {processed:true,day:target,dispatches,events:state.history.slice(0,Math.max(0,state.history.length-startIndex)).map(clone)};
   }
   return Object.freeze({
-    VERSION,ensure,registerDungeon,registerRivalDemonLord,recordEvent,processDay,resolveOperation,
+    VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
     countryAttractiveness,acceptanceChance
   });
