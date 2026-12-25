@@ -139,7 +139,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
 <script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
-<script src="world-raid-scheduler.js?v=world-raid-scheduler-20261224-6"></script>
+<script src="world-raid-scheduler.js?v=world-raid-scheduler-20261224-7"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -1084,9 +1084,16 @@ window.addEventListener('message',event=>{
       startCountryId:state.world?.countries?.territoryCountry?.[state.startTerritoryId]||null,
       countryAnchor:getCountryAnchorTerritory,expeditionsApi:window.WorldExpeditions,dailyDispatchLimit:3,
       dispatchNPC:options=>options?.kind==='rival_demon_lord'
-       ?window.FantasyWorldExpeditions.dispatchRivalDemonLord(options)
-       :window.FantasyWorldExpeditions.dispatchNpcExpedition(options)
-     });
+        ?window.FantasyWorldExpeditions.dispatchRivalDemonLord(options)
+        :window.FantasyWorldExpeditions.dispatchNpcExpedition(options),
+       getPlayerMembers:()=>getPlayerMarchRoster(),
+       completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
+       resolveBattle:context=>{
+        const engine=$('dungeonFrame')?.contentWindow?.GameEngine;
+        if(!engine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
+        return engine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24});
+       }
+      });
      $('dungeonFrame').contentWindow.postMessage({
       type:'dungeon-world-raid-state-sync',
       world:state.dungeonState.world,
