@@ -21960,7 +21960,7 @@
   const raceBaseIds = baseCreatureIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
   const raceEvolutionIds = generatedEvolutionIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
   window.GameRaceMonsterCatalog = Object.freeze({
-    races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
+    races:Object.freeze(characterTemplateIds.map(id=>catalog.units[id]).filter(unit=>unit?.isDemonLordRaceTemplate===true).sort((a,b)=>Number(a.demonLordRaceOrder)-Number(b.demonLordRaceOrder)).map(unit=>unit.demonLordRace)),
     creatureIds:Object.freeze([...raceBaseIds, ...raceEvolutionIds]),
     characterTemplateIds:Object.freeze(characterTemplateIds),
     count:raceBaseIds.length + raceEvolutionIds.length,
