@@ -7585,6 +7585,7 @@
       day:Math.max(1,Number(s.meta?.day)||1),
       positionTileId:options.destinationTileId||targetSite?.tileId||null,
       combatRecordsApplied:true,battleReport:report,defenderRoster,
+      attackerRoster:battle.enemies.map(member=>clone(member)),
       attackerDeaths,attackerEscaped,attackerCaptured,defenderDeaths:clone(defenderDeaths)
     };
   }
