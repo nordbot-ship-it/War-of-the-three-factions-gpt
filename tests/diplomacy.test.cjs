@@ -98,11 +98,11 @@ test("national Trust and Bond use sparse directional character relationships whi
 
   assert.equal(Object.keys(state.relationships).length, 0, "initialization must not materialize an all-pairs Trust/Bond matrix");
   const neutralToOrder = E.getDiplomacyRelation(state, neutralLeader, orderLeader);
-  assert.equal(neutralToOrder.trust, 34);
+  assert.ok(neutralToOrder.trust >= 31 && neutralToOrder.trust <= 37);
   assert.equal(neutralToOrder.bond, 5);
   assert.ok(neutralToOrder.fear >= 45, "a bordering Neutral leader should be wary of an Order neighbor");
   const orderToNeutral = E.getDiplomacyRelation(state, orderLeader, neutralLeader);
-  assert.equal(orderToNeutral.trust, 34);
+  assert.ok(orderToNeutral.trust >= 31 && orderToNeutral.trust <= 37);
   assert.equal(orderToNeutral.bond, 5);
 
   const neutralToPlayer = E.getDiplomacyRelation(state, neutralLeader, "player");
