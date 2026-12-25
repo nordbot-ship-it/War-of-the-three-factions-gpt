@@ -21955,8 +21955,9 @@
       throw new Error("Invalid stage-0 root for " + baseId);
     }
   }
-  const raceBaseIds = baseCreatureIds.filter(id => catalog.units[id].raceSummonRequirement !== "always");
-  const raceEvolutionIds = generatedEvolutionIds.filter(id => catalog.units[id].raceSummonRequirement !== "always");
+  const isRaceFamilyCreature = unit => !!unit && String(unit.raceFamily || unit.raceSummonRequirement || "always") !== "always";
+  const raceBaseIds = baseCreatureIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
+  const raceEvolutionIds = generatedEvolutionIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
   window.GameRaceMonsterCatalog = Object.freeze({
     races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
     creatureIds:Object.freeze([...raceBaseIds, ...raceEvolutionIds]),
