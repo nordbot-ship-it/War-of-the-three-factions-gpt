@@ -2634,10 +2634,6 @@
     if(!character)return "F";
     return calculateCharacterOverallRank(character);
   }
-  function normalizedAdventurerRank(rank){
-    const value=String(rank||"F").toUpperCase();
-    return ["S","S+","SS","SSR"].includes(value)?"S":value;
-  }
   function rollAdventurerClassRank(){
     const total=Object.values(ADVENTURER_CLASS_RANK_WEIGHTS).reduce((n,v)=>n+v,0);
     let roll=Math.random()*total;
@@ -2735,12 +2731,51 @@
       partitionPersistentAdventurers(s,registry,record,members);
       registry.totalPopulation+=population;registry.totalActive+=fieldCount+1;registry.totalReserves+=record.reservePopulation;
       const orderCountryRecord=o.countries[country.name];
-      if(orderCountryRecord){orderCountryRecord.adventurers.total=population;orderCountryRecord.adventurers.byRank={F:population,E:0,D:0,C:0,B:0,A:0,S:0};orderCountryRecord.adventurers.localTotal=fieldCount;orderCountryRecord.adventurers.localByRank={F:fieldCount,E:0,D:0,C:0,B:0,A:0,S:0};}
+      if(orderCountryRecord){
+        orderCountryRecord.adventurers.total=population;
+        orderCountryRecord.adventurers.byRank={F:Math.max(0,population-1),E:0,D:0,C:0,B:0,A:0,S:1};
+        orderCountryRecord.adventurers.localTotal=fieldCount;
+        orderCountryRecord.adventurers.localByRank={F:fieldCount,E:0,D:0,C:0,B:0,A:0,S:0};
+      }
     }
     registry.initialized=true;registry.initializedTurn=s.meta?.turn||1;registry.initializedDay=Number(s.meta?.day)||1;
     const summary={countries:Object.keys(registry.countries).length,active:registry.totalActive,reserves:registry.totalReserves,parties:Object.keys(registry.parties).length};
     addEvent(s,"adventurers","Named adventurers and persistent parties entered the world. "+summary.active.toLocaleString()+" materialized from 0.05% of national pools.");
     return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:summary.countries,partyCount:summary.parties});
+  }
+  function normalizedAdventurerRank(rank){
+    const value=String(rank||"F").toUpperCase();
+    return ["S","S+","SS","SSR"].includes(value)?"S":(["F","E","D","C","B","A"].includes(value)?value:"F");
+  }
+  function adjustCountryOrderRank(s,country,rank,delta){
+    if(!country)return null;
+    const orderCountry=s.world?.order?.countries?.[country.name];
+    if(!orderCountry)return null;
+    const pool=orderCountry.adventurers=orderCountry.adventurers||{total:country.currentPopulation,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0}};
+    pool.byRank=pool.byRank||{F:0,E:0,D:0,C:0,B:0,A:0,S:0};
+    const key=normalizedAdventurerRank(rank);
+    pool.byRank[key]=Math.max(0,(Number(pool.byRank[key])||0)+Number(delta||0));
+    pool.total=Math.max(0,Number(country.currentPopulation)||0);
+    return pool;
+  }
+  function syncCountryOrderAdventurers(s,country){
+    if(!country)return null;
+    const orderCountry=s.world?.order?.countries?.[country.name];
+    if(!orderCountry)return null;
+    const registry=s.world?.order?.namedAdventurers;
+    const pool=orderCountry.adventurers=orderCountry.adventurers||{};
+    const localByRank={F:0,E:0,D:0,C:0,B:0,A:0,S:0};
+    let localTotal=0;
+    for(const id of country.adventurerIds||[]){
+      const member=registry?.adventurers?.[id]||registry?.governmentHeads?.[id];
+      if(!member||member.status==="dead"||member.status==="retired")continue;
+      const rank=normalizedAdventurerRank(member.overallRank||member.rank);
+      localByRank[rank]++;localTotal++;
+    }
+    pool.total=Math.max(0,Number(country.currentPopulation)||0);
+    pool.localTotal=localTotal;
+    pool.localByRank=localByRank;
+    return pool;
   }
   function adventurerWorld(s){return ensureOrderSystems(s).namedAdventurers;}
   function getAdventurer(s,id){
@@ -2779,6 +2814,7 @@
     const character=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
     registry.totalActive++;country.activeAdventurerCount++;country.activePopulation++;
     assignAdventurerToParty(registry,character,party);
+    syncCountryOrderAdventurers(s,country);
     return character;
   }
   function destroyPersistentParty(registry,country,party){
@@ -2804,6 +2840,7 @@
         country.activePopulation=Math.max(0,country.activePopulation-1);
         country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);
         country.reservePopulation++;
+        syncCountryOrderAdventurers(s,country);
       }
     }
     delete registry.parties[party.id];if(country)country.partyIds=country.partyIds.filter(id=>id!==party.id);
@@ -2822,7 +2859,14 @@
         character.status="dead";character.partyId=null;character.diedTurn=s.meta?.turn||1;
         if(country)country.adventurerIds=country.adventurerIds.filter(id=>id!==character.id);
         registry.totalPopulation=Math.max(0,registry.totalPopulation-1);registry.totalActive=Math.max(0,registry.totalActive-1);registry.totalDeaths++;
-        if(country){country.currentPopulation=Math.max(0,country.currentPopulation-1);country.activePopulation=Math.max(0,country.activePopulation-1);if(party)country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);country.deaths++;}
+        if(country){
+          country.currentPopulation=Math.max(0,country.currentPopulation-1);
+          country.activePopulation=Math.max(0,country.activePopulation-1);
+          if(party)country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);
+          country.deaths++;
+          adjustCountryOrderRank(s,country,character.overallRank||character.rank,-1);
+          syncCountryOrderAdventurers(s,country);
+        }
       }
       if(!party)continue;
       if(options.dungeonId&&party.memberIds.length){
@@ -2867,6 +2911,7 @@
             newMembers.push(replacement);result.replacements++;
           }
           partitionPersistentAdventurers(s,registry,country,newMembers);
+          syncCountryOrderAdventurers(s,country);
         }
         continue;
       }
@@ -2887,13 +2932,15 @@
       if(party){
         assignAdventurerToParty(registry,head,party);country.activeAdventurerCount++;
         head.governmentHead=false;head.status="active";
-        country.governmentHeadId=null;delete registry.governmentHeads[head.id];activated++;
+        country.governmentHeadId=null;delete registry.governmentHeads[head.id];
+        syncCountryOrderAdventurers(s,country);activated++;
       }else if(country.reservePopulation>0){
         country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
         const newMember=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
         country.activeAdventurerCount+=2;country.activePopulation++;registry.totalActive++;
         createPersistentParty(s,registry,country,[head,newMember],country.partyIds.length);
-        head.governmentHead=false;head.status="active";country.governmentHeadId=null;delete registry.governmentHeads[head.id];activated++;
+        head.governmentHead=false;head.status="active";country.governmentHeadId=null;delete registry.governmentHeads[head.id];
+        syncCountryOrderAdventurers(s,country);activated++;
       }
     }
     return {activated};
