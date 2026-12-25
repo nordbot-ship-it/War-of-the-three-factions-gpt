@@ -42,7 +42,7 @@ test("Human and Demon Lord canonical base profiles live in the creature catalogu
   assert.equal(templates.human.isBaseCharacterTemplate, true);
   assert.equal(templates.human.summonable, false);
   assert.equal(templates.human.baseXP, 50);
-  assert.equal(templates.human.hp, 100);
+  assert.equal(templates.human.hp, 65);
   assert.equal(templates.human.damage, 8);
   assert.equal(templates.human.speed, 25);
   assert.equal(templates.human.range, 1);
@@ -54,7 +54,7 @@ test("Human and Demon Lord canonical base profiles live in the creature catalogu
   assert.equal(templates.demon_lord.baseXP, 3000);
   assert.equal(templates.demon_lord.hp, 100);
   assert.equal(templates.demon_lord.size, 1);
-  assert.deepEqual(templates.demon_lord.baseResources, { hp: 100, stamina: 50, mana: 50 });
+  assert.deepEqual(templates.demon_lord.baseResources, { hp: 100, stamina: 100, mana: 100 });
 
   const races = ["human", "oni", "demonic", "elf", "dwarf", "slime", "beast", "fairy", "vampiric", "dragon", "fallen_angel"];
   assert.equal(window.GameRaceMonsterCatalog.characterTemplateCount, 13);
@@ -84,9 +84,12 @@ test("new Demon Lords initialize all base data and resources from the catalogue"
   assert.equal(player.range, templates.demon_lord.range);
   assert.equal(player.elementalAffinity, templates.demon_lord.elementalAffinity);
   assert.equal(player.hp, templates.demon_lord.baseResources.hp);
+  assert.deepEqual(player.stats, { Body:"E", Magic:"E", Knowledge:"E", Creation:"E", Alchemy:"E" });
+  assert.equal(player.baseMaxStamina, 115, "100 base stamina receives the existing 1.15 Demon Lord race multiplier");
+  assert.equal(player.baseMaxMana, 115, "100 base mana receives the existing 1.15 Demon Lord race multiplier");
   assert.equal(player.maxHp, templates.demon_lord.baseResources.hp);
-  assert.equal(player.maxStamina, 58);
-  assert.equal(player.maxMana, 58);
+  assert.equal(player.maxStamina, 115);
+  assert.equal(player.maxMana, 115);
 });
 
 test("selecting a Demon Lord race switches to its creature profile for identity, size, and resources", () => {
@@ -106,8 +109,8 @@ test("selecting a Demon Lord race switches to its creature profile for identity,
   assert.equal(state.player.elementalAffinity, definition.elementalAffinity);
   assert.equal(state.player.baseXP, definition.baseXP);
   assert.equal(state.player.maxHp, 210, "Oni's Body bonus should be applied to its 100 HP base");
-  assert.equal(state.player.maxStamina, 126, "Oni species stamina multiplier and racial Body bonus should be applied");
-  assert.equal(state.player.maxMana, 43, "Oni species mana multiplier should be applied");
+  assert.equal(state.player.maxStamina, 252, "Oni species stamina multiplier and racial Body bonus should be applied to the 100-point base");
+  assert.equal(state.player.maxMana, 85, "Oni species mana multiplier should be applied to the 100-point base");
 });
 
 test("Human and Demon Lord kill XP are read from creature definitions", () => {
