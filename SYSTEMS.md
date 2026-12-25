@@ -41,7 +41,32 @@ Dispatch-time route itineraries are compared for same-territory/same-day interse
 
 The player's expedition state, NPC route itineraries, arrival queue, cooldowns, and pending encounters live under the existing \`world.expeditions\` save object. Existing saves gain this field additively; the save format and dungeon state are not migrated or rewritten. The day scheduler is called by the outer map only when the embedded engine reports that the in-game day has changed (once per three 8-hour turns). The daily step processes the player party and due events, not all 20,000 tiles or all NPC parties.
 
-**Current integration boundary:** player dispatch, redirect, recall, route display, NPC dispatch APIs, scheduled arrival, and pending encounter records are implemented and covered by the world-expedition tests. The repository still does not contain the autonomous faction/rival raid decision scheduler, a world-map battle resolver, or a finished bridge that turns a pending map encounter into a full tactical dungeon battle. These are intentionally not fabricated from faction labels: the next integration must use the existing country leadership, directional Trust/Bond/Fear, raid objectives, and combat engine. The world travel layer does not simulate NPC food, supplies, fatigue, or strategic retreat; detailed tactical retreat behavior remains the responsibility of the existing combat system.
+**Current integration boundary:** player dispatch, redirect, recall, route display, NPC dispatch APIs, scheduled arrival, pending encounter records, and the autonomous country/party raid scheduler are implemented. The scheduler makes strategic choices and dispatches real adventurer expeditions; it does not resolve the tactical battle when they reach a dungeon or intercept another party. An arrived operation remains assigned and unavailable until the future combat bridge calls `window.FantasyWorldExpeditions.resolveRaidOperation(operationId, outcome)`. No automatic XP, loot, casualties, captures, or victory is fabricated at arrival. Rival Demon Lord decision support exists for actors registered through `registerRivalDemonLord`, but the game does not yet automatically populate a full persistent rival Demon Lord roster. The world travel layer does not simulate NPC food, supplies, fatigue, or strategic retreat; detailed tactical retreat behavior remains the responsibility of the existing combat system.
+
+## Autonomous world raid scheduler
+
+The outer map loads `world-raid-scheduler.js` above the shared movement layer. It runs once when the embedded engine advances to a new in-game day (one daily boundary after three 8-hour turns), after the expedition movement/events have been processed. It does not reevaluate all 20,000 territories each turn. Country and party decision dates are staggered, and a configurable default cap of three NPC launches per day limits world-map activity spikes.
+
+The scheduler has two independent decision layers:
+
+- **National leadership** decides what the country wants accomplished. It uses the leader's national goals and traits, local/global threat, and available parties to create a paid voluntary offer or a forced demand. A polite offer raises country reputation; a forced conscription lowers it. Reward offers use the country's persistent raid treasury.
+- **Adventurer parties** maintain their own persistent primary and secondary world goals. Their independent mission preferences are influenced by member morality, party fame/renown/infamy, prior raid records, and vendettas. Parties evaluate country requests separately from their own goals. Accepting a voluntary offer raises party reputation, fame, and renown; refusing an urgent request lowers party reputation. Coercive demands dispatch the party without granting the voluntary-contract fame bonus.
+
+Country and party reputation are stored additively on the existing persistent named-adventurer country/party records. Scheduler state (requests, pending operations, history, threat, dungeon-site registrations, launch limits, and registered rival Demon Lords) is stored additively under `world.expeditions.scheduler`. Existing saves receive the new objects when the scheduler is first initialized; no save-format migration is required.
+
+Countries with reputation at or below 25 periodically evaluate whether their available parties would be better served elsewhere. The destination score considers reputation, leadership aggression/diplomacy, raid treasury, and known dungeon opportunities. A departing party follows a real world route; its country, party roster, and member affiliation are transferred only when the migration expedition arrives. Parties retain their identity, members, fame, and morality.
+
+World targets are deliberately restricted to registered dungeon sites and actual Demon Lord raiding expeditions. The scheduler does **not** create wild monster encounters or send parties to hunt mobs in open wilderness. A dungeon must have a real world tile ID and be registered through `window.FantasyWorldExpeditions.registerDungeon(site)`, stored in `world.dungeonSites`, or present in the ORDER dungeon registry with a `tileId`/`territoryId`. The existing player's starting dungeon is registered as a high-resource XP site; it is not automatically eligible for Dungeon Clear.
+
+Opening-year mission weights favor Exploration and Grinding/experience. After day 365, Exploration remains a major priority while Looting increases and Grinding declines. Other missions remain possible at lower weights:
+- **Dungeon Clear:** local/global threat must be at least 65; the party must be within one rank of the dungeon; the dungeon must not be an XP zone and its resource impact must be 25 or lower. Only then does a small party-specific chance apply, increased by a personal vendetta and fame.
+- **Vengeance:** requires local country threat of at least 75 and a matching threatening Demon Lord or party vendetta. City/settlement raids and the loss of a beloved or high-fame party can generate the threat that motivates retaliation.
+- **Dungeon Snipe:** requires an S-rank dungeon, at least one failed Vengeance raid recorded against that site, and an S-rank party.
+- **Exploration, Grinding, Looting, and Questing:** require a known, registered dungeon site appropriate to that objective. Neutral parties use dungeons and active Demon Lord raiding parties as targets, never wild mobs.
+
+Important-city attacks can create urgent defense requests. The future settlement/combat systems can report world events through `window.FantasyWorldExpeditions.recordRaidEvent(event)`; the scheduler records threat and vendettas from these reported events. The battle bridge can finish an arrived operation through `resolveRaidOperation(operationId, outcome)`. Until that bridge exists, a party that reaches its destination or is intercepted waits in `awaiting_tactical_resolution`; travel arrival alone never counts as a win or loss.
+
+Registered rival Demon Lords can be added through `registerRivalDemonLord(actor)`; this enables their staggered target selection and dispatch. It does not fabricate Demon Lord identities or armies while an actual persistent rival roster is still absent.
 
 ## Known unfinished systems
 - Full dungeon pathfinding, blocking rooms, stairs, and multi-floor editing.
@@ -51,7 +76,7 @@ The player's expedition state, NPC route itineraries, arrival queue, cooldowns, 
 - Invading-party objective AI is implemented in the combat prototype: Dungeon Clear (default), Grinding, Vengeance, Looting, Exploration, Questing, and Dungeon Snipe. Objectives influence navigation, target selection, retreat thresholds, trap risk, loot priorities, and party splitting.
 - Objective AI is currently exercised in the combat prototype and automated Node tests; it is not yet connected to world-map raid generation or long-running faction simulation.
 - Remaining combat AI work includes deeper role coordination, complete floor-to-floor exploration, full quest/staircase transitions, trap variety, and integration with world simulation.
-- Autonomous country and rival Demon Lord raid decisions, world-map battle resolution, and long-running faction simulation. Shared event-driven expedition movement and player travel controls are implemented, but the AI scheduler and battle bridge are not yet connected.
+- World-map tactical battle resolution and the full long-running faction simulation. The autonomous country/adventurer-party raid scheduler is connected; rival Demon Lord decision-making requires persistent rival actors to be registered, and arrived world operations still await the future tactical battle bridge.
 
 ### Raid goal and leader succession
 
@@ -268,7 +293,7 @@ The dungeon UI includes an Adventurers tab with country population/reserve count
 
 World-map manual saves and autosaves now use IndexedDB. On first initialization, the game copies existing localStorage save slots into IndexedDB and leaves the originals intact as a backup. A localStorage fallback remains for browsers where IndexedDB is unavailable or fails.
 
-**Implementation boundary:** the persistent registry, party selection/deployment helpers, multi-party combat grouping, and UI are in place. The shared world-expedition movement and scheduling API is now available to dispatch those parties, but the autonomous ORDER/faction/rival Demon Lord raid scheduler and tactical world-encounter battle bridge remain unfinished; NPC parties do not yet decide to launch raids automatically each world turn. Reputation changes require a witnessed and reported result, and the full intelligence/rumor UI, guild contracts, war alliances, and character artwork remain future integrations.
+**Implementation boundary:** the persistent registry, party selection/deployment helpers, multi-party combat grouping, and UI are in place. The shared world-expedition movement API and autonomous country/adventurer-party raid scheduler now dispatch parties from persistent named rosters. The scheduler's reputation and mission consequences are recorded when a contract is issued/accepted or when a later operation result is reported; the tactical world-encounter battle bridge, full intelligence/rumor UI, guild contracts, war alliances, and character artwork remain future integrations.
 
 
 ## Asymmetric intelligence, expeditions, and Knowledge
