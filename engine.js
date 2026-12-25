@@ -361,6 +361,8 @@
     const cost=DL_STAT_COST[current];
     if(s.player.sp<cost)throw new Error(`Not enough SP. ${cost} required.`);
     s.player.sp-=cost;s.player.stats[stat]=DL_RANKS[i+1];
+    // Keep any generic character-stat cache synchronized with the Demon Lord's canonical stats.
+    if(s.player.statRanks&&typeof s.player.statRanks==="object")s.player.statRanks[stat]=DL_RANKS[i+1];
     addEvent(s,"leveling",`${stat} increased from ${current} to ${DL_RANKS[i+1]}.`,{stat,from:current,to:DL_RANKS[i+1],spCost:cost});
     return {stat,from:current,to:DL_RANKS[i+1],cost};
   }
