@@ -5439,12 +5439,11 @@
       for(const u of targets)applyCombatTaunt(u,taunter,3,b.turn);
       log("The Demon Lord taunted "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="enemy_surrender"){
-      for(const u of targets){
-        u.status="captured";u.icon="⛓️";u.hp=0;u.retreating=false;u.equipment={};
-        s.prisoners=Array.isArray(s.prisoners)?s.prisoners:[];
-        if(!s.prisoners.some(p=>p.capturedFromId===u.id))s.prisoners.push({id:uid("prisoner"),capturedFromId:u.id,name:u.name,role:u.role,color:u.color,rank:u.rank,status:"prisoner",capturedAtTurn:s.meta.turn,disarmed:true,surrendered:true,floorId:b.floorId,position:{...u.position}});
-      }
-      log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured.");
+      ensurePrisonerSystems(s);b.temporaryCaptives=Array.isArray(b.temporaryCaptives)?b.temporaryCaptives:[];
+      const reservations=[];
+      for(const u of targets){const cell=findAvailablePrisonCell(s,b);if(!cell)throw new Error("There is not enough Prison Cell capacity to accept the entire surrender.");const witnesses=b.enemies.filter(member=>member.id!==u.id&&["active","downed"].includes(member.status)).map(member=>member.id);const temp=createTemporaryCaptiveRecord(s,b,u,cell,witnesses,{disarmed:true,surrendered:true});b.temporaryCaptives.push(temp);reservations.push(u);}
+      for(const u of reservations){u.status="captured";u.icon="⛓️";u.hp=0;u.retreating=false;u.equipment={};}
+      log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured. They remain battlefield captives until the surviving allies flee.");
       updateBattleClearState(b);
     }else if(type==="enemy_trade"||type==="enemy_vassalage"||type==="enemy_duel"){
       if(args.accepted!==true)throw new Error("The opposing character has not accepted this offer or challenge.");
@@ -5463,18 +5462,22 @@
     if(!target)throw new Error("Only a downed invading party member can be captured.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>1)throw new Error("You must be on the same tile or an adjacent tile to capture an enemy.");
+    ensurePrisonerSystems(s);
+    const reservedCell=findAvailablePrisonCell(s,b);
+    if(!reservedCell)throw new Error("No Prison Cell has available capacity. The invader cannot be captured and must be left behind.");
     spendCombatBP(s,8);
     const targetWounds=woundTotals(target);
     const captureChance=clamp(5+Math.min(20,targetWounds.healthPct*100*.5)+Math.min(20,(Number(target.pain)||0)*.25)+(target.downedShock?20:0)+(statusAmount(target,"marked")*.2),1,95);
     const success=Math.random()*100<captureChance;
     if(success){
       target.status="captured";target.icon="⛓️";target.hp=0;
-      if(!Array.isArray(s.prisoners))s.prisoners=[];
       const party=b.partyState||(b.partyState={});
       party.engagementId=party.engagementId||uid("engagement");
       party.mode="combat";
-      s.prisoners.push({id:uid("prisoner"),capturedFromId:target.id,capturedInEngagementId:party.engagementId,name:target.name,role:target.role,color:target.color,rank:target.rank,status:"prisoner",capturedAtTurn:s.meta.turn,floorId:b.floorId,position:{...target.position}});
-      b.log.unshift("Capture successful: "+target.name+" is now your prisoner · "+Math.round(captureChance)+"% chance · 8 BP spent.");
+      b.temporaryCaptives=Array.isArray(b.temporaryCaptives)?b.temporaryCaptives:[];
+      const witnessIds=b.enemies.filter(member=>member.id!==target.id&&["active","downed"].includes(member.status)).map(member=>member.id);
+      b.temporaryCaptives.push(createTemporaryCaptiveRecord(s,b,target,reservedCell,witnessIds));
+      b.log.unshift("Capture successful: "+target.name+" is held on the battlefield; permanent custody waits until the surviving allies flee · "+Math.round(captureChance)+"% chance · 8 BP spent.");
     }else{
       b.log.unshift("Capture failed: "+target.name+" resisted · "+Math.round(captureChance)+"% chance · 8 BP spent.");
     }
