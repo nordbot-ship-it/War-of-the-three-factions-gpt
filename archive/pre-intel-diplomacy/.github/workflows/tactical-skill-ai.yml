@@ -1,0 +1,29 @@
+name: Tactical skill AI checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  tactical-skill-ai:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check engine.js
+          node --check skill-system.js
+          if grep -n "enemy\\.turnAP" engine.js; then echo "Invading human combat must use BP, not AP"; exit 1; fi
+          node -e "const fs=require('fs');const vm=require('vm');const html=fs.readFileSync('index.html','utf8');const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());scripts.forEach((script,index)=>new vm.Script(script,{filename:'index.html inline script '+index}));"
+      - name: Check dungeon UI script syntax
+        run: |
+          node -e "const fs=require('fs');const vm=require('vm');const html=fs.readFileSync('dev.html','utf8');const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());scripts.forEach((script,index)=>new vm.Script(script,{filename:'dev.html inline script '+index}));"
+      - name: Run tactical skill AI tests
+        run: node --test tests/tactical-skill-ai.test.cjs tests/class-skill-retention.test.cjs tests/monster-stack.test.cjs tests/vassal-stack.test.cjs tests/vassal-recruitment.test.cjs tests/defensive-reactions.test.cjs tests/prisoner-rescue.test.cjs tests/spy-reconnaissance.test.cjs tests/tactical-coordination.test.cjs tests/creature-evolution.test.cjs tests/named-adventurers.test.cjs
