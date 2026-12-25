@@ -132,24 +132,24 @@ test("race eligibility is checked independently of Knowledge; D and C reveal onl
   assert.equal(E.getDemonLordRaceEligibility(state, "fallen_angel").requirementsRevealed, true);
 });
 
-test("Demon Lord race disclosures follow current Knowledge rank after rank-ups and on saves with stale stat caches", () => {
+test("Demon Lord race disclosures follow current Knowledge rank after investments and on saves with stale stat caches", () => {
   const state = createState();
   state.player.level = 3;
   state.player.sp = 100;
 
-  // Trigger the generic cache before ranking up, matching normal engine/UI access.
+  // Trigger the generic cache before investing, matching normal engine/UI access.
   assert.equal(E.characterStatRank(state.player, "Knowledge"), "E");
-  E.rankUpStat(state, "Knowledge");
+  E.investDemonLordStat(state, "Knowledge", 2);
   assert.equal(state.player.stats.Knowledge, "D");
   assert.equal(state.player.statRanks.Knowledge, "D");
   assert.equal(E.getDemonLordRaceEligibility(state, "oni").requirementsRevealed, true);
   assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, false);
 
-  E.rankUpStat(state, "Knowledge");
+  E.investDemonLordStat(state, "Knowledge", 5);
   assert.equal(state.player.stats.Knowledge, "C");
   assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, true);
 
-  E.rankUpStat(state, "Knowledge");
+  E.investDemonLordStat(state, "Knowledge", 10);
   assert.equal(state.player.stats.Knowledge, "B");
   for (const race of ["human", "oni", "demonic", "elf", "dwarf", "slime", "beast", "fairy", "vampiric", "dragon", "fallen_angel"]) {
     assert.equal(E.getDemonLordRaceEligibility(state, race).requirementsRevealed, true, race + " requirements should be visible at B Knowledge");
@@ -162,7 +162,7 @@ test("Demon Lord race disclosures follow current Knowledge rank after rank-ups a
   assert.equal(E.getDemonLordRaceEligibility(reloaded, "fallen_angel").requirementsRevealed, true);
 });
 
-test("every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resource pools immediately", () => {
+test("every new Demon Lord starts at 100 HP and Body/Magic rank milestones expand resource pools immediately", () => {
   const state = createState();
   assert.equal(state.player.hp, 100);
   assert.equal(state.player.maxHp, 100);
@@ -174,14 +174,14 @@ test("every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resou
   state.player.stamina = 30;
   state.player.mana = 30;
 
-  E.rankUpStat(state, "Body");
+  E.investDemonLordStat(state, "Body", 2);
   assert.equal(state.player.stats.Body, "D");
   assert.equal(state.player.maxHp, 125);
-  assert.equal(state.player.hp, 105, "Body rank-up should preserve absolute missing HP while adding the cap increase");
+  assert.equal(state.player.hp, 105, "Body rank milestone should preserve absolute missing HP while adding the cap increase");
   assert.ok(state.player.maxStamina > originalStamina);
   assert.equal(state.player.stamina, 30 + (state.player.maxStamina - originalStamina));
 
-  E.rankUpStat(state, "Magic");
+  E.investDemonLordStat(state, "Magic", 2);
   assert.equal(state.player.stats.Magic, "D");
   assert.ok(state.player.maxMana > originalMana);
   assert.equal(state.player.mana, 30 + (state.player.maxMana - originalMana));
@@ -367,4 +367,37 @@ test("legacy saves without race progression fields receive safe defaults without
   assert.equal(state.player.raceProgress.fallenAngelBetrayal, false);
   assert.equal(state.player.vampiricDarknessTurns, 0);
   assert.deepEqual(state.player.stats, before);
+});
+
+
+test("Demon Lord attribute investment spends one SP per click, improves the stat while pending, and auto-ranks at thresholds", () => {
+  const state = createState();
+  state.player.sp = 2;
+  const before = E.combatAttributes(state.player).bodyMultiplier;
+
+  const first = E.investDemonLordStat(state, "Body", 1);
+  assert.equal(state.player.sp, 1);
+  assert.equal(state.player.stats.Body, "E", "one point should not skip the E-rank threshold");
+  assert.equal(first.investment, 1);
+  assert.equal(E.demonLordStatInvestment(state, "Body").required, 2);
+  assert.ok(E.combatAttributes(state.player).bodyMultiplier > before, "a pending Body investment should already affect combat attributes");
+
+  const second = E.investDemonLordStat(state, "Body", 1);
+  assert.equal(state.player.sp, 0);
+  assert.equal(state.player.stats.Body, "D", "the stat should rank up automatically when two points are invested");
+  assert.equal(second.investment, 0);
+  assert.deepEqual(second.advancements.map(item => [item.from, item.to]), [["E", "D"]]);
+
+  const partial = createState();
+  partial.player.sp = 1;
+  E.investDemonLordStat(partial, "Magic", 1);
+  const loaded = E.load(E.save(partial));
+  assert.equal(E.demonLordStatInvestment(loaded, "Magic").invested, 1, "pending Demon Lord stat investment must survive save/load");
+});
+
+test("Demon Lord attribute UI exposes one-point Invest buttons and the per-stat SP progress", () => {
+  assert.match(ui, /data-invest-stat=/);
+  assert.match(ui, /Invest \+1 SP/);
+  assert.match(ui, /SP invested/);
+  assert.doesNotMatch(ui, /data-rank=/);
 });
