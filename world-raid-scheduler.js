@@ -909,7 +909,7 @@
     const registry=registryOf(engineState),completed=[];
     const pending=Object.values(state.pendingOperations).filter(operation=>operation&&operation.status==="awaiting_tactical_resolution");
     for(const operation of pending){
-      if(operation.operationType==="migration")continue;
+      if(operation.status!=="awaiting_tactical_resolution"||operation.operationType==="migration")continue;
       if(operation.autoResolveAttemptDay===day)continue;
       const expedition=world?.expeditions?.parties?.[operation.expeditionId];
       if(!expedition)continue;
@@ -930,6 +930,11 @@
       }
       const targetExpedition=targetExpeditionId?world?.expeditions?.parties?.[String(targetExpeditionId)]:null;
       const targetOperation=targetExpeditionId?Object.values(state.pendingOperations).find(item=>item&&item.id!==operation.id&&item.expeditionId===String(targetExpeditionId)&&!["resolved","completed","cancelled"].includes(item.status)):null;
+      if(targetExpedition&&targetExpedition.status==="in_transit"&&!encounter){
+        operation.autoResolveAttemptDay=day;
+        operation.autoResolveError="The hostile expedition has not yet been intercepted; waiting for a scheduled route encounter.";
+        continue;
+      }
       const site=operation.targetSiteId
         ?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null)
         :null;
@@ -948,10 +953,9 @@
       }else if(site&&!playerDungeonTarget(site)){
         const countryId=site.ownerCountryId||operation.targetCountryId||null;
         const candidates=countryId?availableParties(registry,registry?.countries?.[String(countryId)]):[];
-        const localDefender=candidates
-          .filter(party=>String(party.id)!==String(operation.partyId))
-          .sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMembers(registry,b).length-partyMembers(registry,a).length)[0]||null;
-        if(localDefender&&localDefender.id!==operation.partyId){
+        const defenders=availableParties(registry,registry?.countries?.[String(countryId)]).filter(party=>String(party.id)!==String(operation.partyId));
+        const localDefender=defenders.sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMembers(registry,b).length-partyMembers(registry,a).length)[0]||null;
+        if(localDefender){
           targetKind="party";defenderActor={kind:"party",party:localDefender,partyId:localDefender.id,members:partyMembers(registry,localDefender)};
           defenderMembers=defenderActor.members;operation.defenderPartyId=localDefender.id;
         }
@@ -1008,6 +1012,19 @@
         const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
         defenderActor.rival.members=list(defenderActor.rival.members).map(member=>updated.get(String(member.id))||member);
       }
+      if(outcome.defenderRoster&&defenderActor?.party){
+        const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
+        for(const id of defenderActor.party.memberIds||[]){
+          const member=registry?.adventurers?.[id]||registry?.governmentHeads?.[id];
+          const result=updated.get(String(id));
+          if(member&&result){
+            for(const key of ["status","hp","maxHp","level","rank","overallRank","morality","records","injuries","permanentlyInjured","wounds","bodyParts","equipment"]){
+              if(result[key]!==undefined)member[key]=clone(result[key]);
+            }
+            member.availableForAdventure=member.status==="active"&&number(member.hp,1)>0;
+          }
+        }
+      }
       const encounterId=operation.encounterId||targetExpedition?.encounterId||null;
       if(encounterId&&typeof options.completeEncounter==="function"){
         const statuses={};
@@ -1045,7 +1062,7 @@
           success:!outcome.success,day,
           outcome:outcome.success?"defender_defeated":"defender_held",
           combatRecordsApplied:false,
-          battleReport:outcome.battleReport||null,
+          battleReport:outcome.battleReport?{...clone(outcome.battleReport),side:"defender"}:null,
           positionTileId:targetExpedition?.currentTileId||targetExpedition?.destinationTileId
         };
         resolveOperation(world,engineState,targetOperation.id,defenderOutcome);
