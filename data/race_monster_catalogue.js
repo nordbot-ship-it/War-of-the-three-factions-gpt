@@ -21358,6 +21358,7 @@
       }
     };
     const lineage = unit.raceSummonRequirement;
+    unit.raceFamily=String(unit.raceFamily||lineage||unit.race||"");
     // Race-specific combat identity metadata. These values are stored on the
     // catalogue unit; lifesteal and resistance multipliers still need combat
     // resolution hooks before they become active combat effects.
@@ -21954,12 +21955,14 @@
       throw new Error("Invalid stage-0 root for " + baseId);
     }
   }
-  const raceEvolutionIds = generatedEvolutionIds.filter(id => catalog.units[id].raceSummonRequirement !== "always");
+  const isRaceFamilyCreature = unit => !!unit && String(unit.raceFamily || unit.raceSummonRequirement || "always") !== "always";
+  const raceBaseIds = baseCreatureIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
+  const raceEvolutionIds = generatedEvolutionIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
   window.GameRaceMonsterCatalog = Object.freeze({
     races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
-    creatureIds:Object.freeze([...entries.map(entry => entry.id), ...raceEvolutionIds]),
-    count:entries.length + raceEvolutionIds.length,
-    baseCreatureCount:entries.length,
+    creatureIds:Object.freeze([...raceBaseIds, ...raceEvolutionIds]),
+    count:raceBaseIds.length + raceEvolutionIds.length,
+    baseCreatureCount:raceBaseIds.length,
     evolutionCount:raceEvolutionIds.length
   });
 })();

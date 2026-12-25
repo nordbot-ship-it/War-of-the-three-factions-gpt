@@ -56,6 +56,7 @@ test("race selection is one-time and required before vassals unlock",()=>{
  const state=E.createInitialState({id:"race-lock-test",country:"Test",lat:0,lng:0});
  state.player.level=3;
  assert.throws(()=>E.createVassal(state,{name:"Blocked",race:"elf",method:"recruitment"}),/race at level 3/i);
+ state.player.stats.Alchemy="C";
  E.changeDemonLordRace(state,"dwarf");
  assert.equal(state.player.raceChosen,true);
  assert.throws(()=>E.changeDemonLordRace(state,"elf"),/only be chosen once/i);
@@ -64,7 +65,7 @@ test("race selection is one-time and required before vassals unlock",()=>{
 
 test("any active friendly summoned unit can be converted into a vassal",()=>{
  const state=E.createInitialState({id:"friendly-unit-vassal-test",country:"Test",lat:0,lng:0});
- state.player.level=3;E.changeDemonLordRace(state,"elf");
+ state.player.level=3;state.player.stats.Knowledge="C";E.changeDemonLordRace(state,"elf");
  const stack=E.summonUnit(state,"slime",3,{x:1,y:1},true);
  const v=E.makeUnitVassal(state,stack.id);
  assert.equal(v.race,"slime");
@@ -74,7 +75,7 @@ test("any active friendly summoned unit can be converted into a vassal",()=>{
 });
 test("non-summoned or inactive units cannot be recruited as vassals",()=>{
  const state=E.createInitialState({id:"invalid-unit-vassal-test",country:"Test",lat:0,lng:0});
- state.player.level=3;E.changeDemonLordRace(state,"elf");
+ state.player.level=3;state.player.stats.Knowledge="C";E.changeDemonLordRace(state,"elf");
  assert.throws(()=>E.makeUnitVassal(state,"missing-unit"),/active friendly summoned unit stack/i);
 });
 test("Demon Lord is not a qualifying race for vassalage",()=>{

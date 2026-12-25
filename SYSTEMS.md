@@ -304,13 +304,42 @@ The later world-event simulator can register a secret signal with addHiddenWorld
 
 Demon Lord Knowledge determines which parts of the world and game rules can be understood:
 - E and below: innate awareness that an evil god manufactured the three-faction war; the god's larger purpose and the other factions' history remain hidden.
-- D: the prior, ordinary state of the world and the first evidence that attributes can grow.
-- C: the divine test and the distinction between attribute investment and class rank.
-- B: the god's intended culling of roughly half the world's population, the level-3 race-selection path, and the distinction between class rank and overall combat rank.
+- D: the prior, ordinary state of the world, the first evidence that attributes can grow, and the detailed requirements for Human, Oni, Demonic, Elf, Dwarf, Slime, Beast, and Fairy race selection.
+- C: the divine test, the distinction between attribute investment and class rank, the exact XP threshold for the next Demon Lord level, and the detailed requirements for Vampiric, Dragon, and Fallen Angel race selection.
+- B: the god's intended culling of roughly half the world's population and the distinction between class rank and overall combat rank.
 - A: the three factions' different responses to the test and the level-10 vassal expedition procedure.
-- S: the erased memories of ORDER/Neutral, the human origin of Demon Lords, and the ability to interpret detailed progression requirements.
+- S: the erased memories of ORDER/Neutral and the human origin of Demon Lords.
 
-The exact level-up requirement text remains hidden from the Demon Lord UI until S Knowledge. Race selection is not presented before the relevant Knowledge insight. Dungeon optimization doctrine is not unlocked by Knowledge; strategy such as trap density, minion count, loot bait, or killing/allowing intruders must be learned through observation and experimentation.
+The level-3 race-selection screen is visible at every Knowledge rank. All eleven race choices are listed and may be previewed, but the engine checks their true eligibility regardless of Knowledge. Before the relevant disclosure rank, an ineligible selection shows only the generic message that the Demon Lord does not meet the requirements; the player cannot accept it. D Knowledge reveals requirements for the eight standard races, while C Knowledge reveals the three advanced-race requirements. The level-up screen always shows kill requirements and progress; the exact next-level XP threshold is shown at C Knowledge or higher. Dungeon optimization doctrine is not unlocked by Knowledge; strategy such as trap density, minion count, loot bait, or killing/allowing intruders must be learned through observation and experimentation.
+
+### Demon Lord race progression
+
+Race selection becomes available at level 3 and can be accepted only once. Changing the preview dropdown does not change the saved race; a separate acceptance action commits the choice, and only an eligible choice can be accepted.
+
+The race requirements are:
+- Human: no additional requirement.
+- Oni: Body C or higher; grants +1 Body rank.
+- Demonic: Magic C or higher; grants +1 Magic rank.
+- Elf: Knowledge C or higher; grants +1 Knowledge rank.
+- Dwarf: Alchemy C or higher; grants +1 Alchemy rank.
+- Slime: summon 250 individual Slime-family creatures.
+- Beast: summon 50 individual Beast-family creatures.
+- Fairy: summon 50 individual Fairy-family creatures.
+- Vampiric: remain on dungeon tiles whose calculated effective light level is 4 or lower for 90 consecutive world turns (30 days).
+- Dragon: Body C or higher, Magic C or higher, 20 personally killed adventurers, and at least 5 of those kills C-rank or higher.
+- Fallen Angel: Magic B or higher, Knowledge B or higher, and personally execute an ally who immediately before death had Trust of at least 70 or Bond of at least 50.
+
+Summon counters track individual creatures added by a summon, not summon actions or surviving units; evolution, dismissal, and death do not reduce the lifetime count. Personal Dragon kills require a direct Demon Lord killing blow or execution. Party/vassal kills, environmental deaths, and an ally merely being downed before later bleeding out do not count. The C-rank requirement is included within the total of 20.
+
+The eight starter creature families are unified with the race catalogue: Slime is Slime; Wolf, Bat, Rat, and Kobold are Beast; Goblin is Fairy; Orc is Oni; and Dark Elf is Elf. Their family/race identity is used for catalogue classification and lifetime summon counters, while their original species-specific speed/stamina/mana multipliers remain intact. They retain universal summon access (these family assignments do not themselves impose a Demon Lord race lock) and use the same generated three-stage evolution, personality, and skill-pool pipeline as the other catalogue creatures.
+
+Racial stat effects are derived from base stat ranks and current conditions, not written permanently into the saved base ranks:
+- Vampiric: Body and Magic +1 in light level 4 or lower; both −1 above 4.
+- Dragon: Body and Magic +1 when neither Drenched nor Frostbitten; both −1 while either condition is present.
+- Fallen Angel: Magic and Knowledge +1 at light level 3 or higher; both −1 at light level 2 or lower.
+- Oni, Demonic, Elf, and Dwarf receive their listed single-stat +1 racial bonus without an environmental condition. Human, Slime, Beast, and Fairy have no racial stat-rank modifier.
+
+Demon Lords alone can have SS attribute ranks. Normal investment ends at S; the racial modifier can raise the affected stat from S to SS, and multiple stats may be SS at once. SS uses a 5.2× stat-rank multiplier. Racial conditions do not add another elemental damage weakness or multiplier; the existing elemental matchup system remains authoritative.
 
 Adventurer Knowledge is a separate, non-lore track. It reveals personal growth/attribute concepts, combat-rank interpretation, field observation practices, and more advanced report verification. It improves the confidence of country/guild intelligence operations. Adventurers never receive Demon Lord/world-lord origin lore from their Knowledge stat.
 
