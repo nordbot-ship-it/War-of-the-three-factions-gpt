@@ -1,0 +1,308 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = {
+  GameItemCatalog: {
+    get: () => null,
+    list: () => [],
+    register: () => null,
+    createInstance: () => null,
+    recipes: {}
+  },
+  GameSkillCatalogue: {
+    classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
+      classId: "intel-test-" + rank,
+      className: "Intel Test " + rank,
+      rank,
+      category: "Physical Fighter"
+    }]))
+  }
+};
+
+require("../items.js");
+require("../data/monster_catalogue.js");
+require("../skill-system.js");
+require("../engine.js");
+const E = window.GameEngine;
+
+function createState() {
+  return E.createInitialState({ id: "intelligence-test", country: "Test", countryId: "test-country", lat: 0, lng: 0 });
+}
+
+function setKnowledge(character, rank) {
+  character.statRanks = character.statRanks || {};
+  character.statRanks.Knowledge = rank;
+}
+
+function addFieldVassal(state, options = {}) {
+  const vassal = {
+    id: options.id || "intel-vassal",
+    name: options.name || "Riven Ash",
+    race: options.race || "Dark Elf",
+    level: options.level ?? 10,
+    rank: "A",
+    status: "loyal",
+    equipment: { ...(options.equipment || {}) },
+    statRanks: { Body: "C", Power: "C", Magic: "C", Mana: "C", Knowledge: options.knowledge || "C" }
+  };
+  state.vassals.push(vassal);
+  return vassal;
+}
+
+function initializeCountry(state, population = 100000) {
+  E.initializeAdventurerWorld(state, [{
+    id: "test-country",
+    name: "Test Country",
+    origin: "Test",
+    startingAdventurerPopulation: population
+  }]);
+  return state.world.order.namedAdventurers.countries["test-country"];
+}
+
+test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers never receive world-lord lore", () => {
+  const state = createState();
+  const base = E.demonLordKnowledgeCodex(state);
+  assert.equal(base.rank, "E");
+  assert.deepEqual(base.lore.map(item => item.id), ["manufactured_war"]);
+  assert.equal(base.mechanics.length, 0);
+
+  setKnowledge(state.player, "S");
+  const deep = E.demonLordKnowledgeCodex(state);
+  assert.ok(deep.lore.some(item => item.id === "half_world_goal"));
+  assert.ok(deep.lore.some(item => item.id === "faction_test_outcomes"));
+  assert.ok(deep.lore.some(item => item.id === "erased_memories"));
+  assert.ok(deep.mechanics.some(item => item.id === "vassal_expeditions"));
+  assert.ok(deep.mechanics.some(item => item.id === "progression_requirements"));
+  assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /optimization doctrine is still unknown/i);
+
+  const country = initializeCountry(state, 30000);
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const adventurer = state.world.order.namedAdventurers.adventurers[party.memberIds[0]];
+  const humanKnowledge = E.getAdventurerKnowledge(state, adventurer.id);
+  assert.deepEqual(humanKnowledge.lore, []);
+  assert.equal(humanKnowledge.rank, adventurer.statRanks.Knowledge);
+});
+
+test("vassal field missions require Knowledge, a valid disguise, weapon, food, Zenny, and one-time AP", () => {
+  const state = createState();
+  const vassal = addFieldVassal(state);
+  setKnowledge(state.player, "E");
+  state.inventory.gold = 1000;
+  state.player.ap = 100;
+  E.buyTravelRations(state, 6);
+
+  assert.throws(() => E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id, targetType: "world", durationDays: 2,
+    disguiseAsHuman: true, combatReady: true
+  }), /Knowledge has not yet revealed/i);
+
+  setKnowledge(state.player, "A");
+  assert.throws(() => E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id, targetType: "world", durationDays: 2,
+    disguiseAsHuman: true, combatReady: true
+  }), /helmet or head covering/i);
+
+  vassal.equipment.helmet = { kind: "armor", name: "Bronze Helmet", durability: 100 };
+  assert.throws(() => E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id, targetType: "world", durationDays: 2,
+    disguiseAsHuman: true, combatReady: true
+  }), /weapon or staff/i);
+
+  vassal.equipment.weapon = { kind: "weapon", name: "Bronze Sword", durability: 100 };
+  const apBefore = state.player.ap;
+  const zennyAfterRations = state.inventory.gold;
+  const mission = E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id,
+    targetType: "world",
+    targetId: "world",
+    targetName: "The wider world",
+    durationDays: 2,
+    method: "infiltration",
+    disguiseAsHuman: true,
+    combatReady: true
+  });
+
+  assert.equal(mission.status, "active");
+  assert.equal(mission.apPaid, 9);
+  assert.equal(mission.zennyPaid, 55);
+  assert.equal(mission.rationsSpent, 4);
+  assert.equal(state.player.ap, apBefore - 9);
+  assert.equal(state.inventory.gold, zennyAfterRations - 55);
+  assert.equal(state.inventory.rations, 2);
+  assert.equal(vassal.intelMissionId, mission.id);
+  assert.equal(vassal.fieldLocation.type, "outside_territory");
+  assert.throws(() => E.startDemonLordIntelOperation(state, { vassalId: vassal.id }), /already away/i);
+  assert.throws(() => E.deployVassal(state, vassal.id, { x: 2, y: 2 }), /away on an intelligence expedition/i);
+  assert.throws(() => E.releaseVassal(state, vassal.id), /cannot be released while away/i);
+  assert.equal(E.getIntelligenceDashboard(state).reports.length, 0, "dispatch must not reveal information immediately");
+
+  state.meta.turn = mission.dueTurn - 1;
+  state.meta.day = 2;
+  E.tickIntelOperations(state);
+  assert.equal(mission.status, "active");
+  assert.equal(E.getIntelligenceDashboard(state).reports.length, 0);
+
+  state.meta.turn = mission.dueTurn;
+  state.meta.day = 3;
+  E.tickIntelOperations(state);
+  assert.equal(state.world.intelligence.operations[mission.id].status, "returned");
+  assert.equal(vassal.intelMissionId, undefined);
+  assert.equal(vassal.fieldLocation.type, "home");
+  assert.ok(E.getIntelligenceDashboard(state).reports.some(report => report.type === "field_survey"));
+});
+
+test("hidden future world events remain hidden until an intelligence operation discovers a warning", () => {
+  const state = createState();
+  setKnowledge(state.player, "A");
+  state.inventory.gold = 1000;
+  state.player.ap = 100;
+  E.buyTravelRations(state, 10);
+  const vassal = addFieldVassal(state, {
+    equipment: {
+      weapon: { kind: "weapon", name: "Sword", durability: 100 }
+    }
+  });
+  E.addHiddenWorldEventSignal(state, {
+    id: "world-magic-weakening",
+    targetType: "world",
+    startsOnDay: 8,
+    durationDays: 30,
+    publicTitle: "Anomalous magic readings",
+    clue: "Several sources report that the world's magic may weaken soon."
+  });
+
+  const before = E.getIntelligenceDashboard(state);
+  assert.equal(before.reports.length, 0);
+  assert.equal(JSON.stringify(before).includes("world-magic-weakening"), false);
+  assert.equal(JSON.stringify(before).includes("world's magic may weaken"), false);
+
+  const mission = E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id, targetType: "world", targetId: "world",
+    targetName: "Cross-border routes", durationDays: 2, combatReady: true
+  });
+  state.meta.turn = mission.dueTurn;
+  state.meta.day = 3;
+  E.tickIntelOperations(state);
+
+  const warning = E.getIntelligenceDashboard(state).reports.find(report => report.type === "world_event_warning");
+  assert.ok(warning);
+  assert.equal(warning.eventWindow.startsInDays, 5);
+  assert.equal(warning.eventWindow.durationDays, 30);
+  assert.match(warning.summary, /magic may weaken/i);
+});
+
+test("country scouting consumes country funds, ties up a real adventurer party, and returns an ORDER-only report", () => {
+  const state = createState();
+  const country = initializeCountry(state, 30000);
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const originalTreasury = country.intelTreasury;
+  const mission = E.startAdventurerIntelOperation(state, {
+    countryId: country.id,
+    partyId: party.id,
+    targetType: "dungeon",
+    targetId: "demon-dungeon",
+    targetName: "Frontier Dungeon",
+    durationDays: 2
+  });
+
+  assert.equal(mission.status, "active");
+  assert.equal(mission.costZenny, 130);
+  assert.equal(party.status, "intel_mission");
+  assert.ok(party.memberIds.every(id => state.world.order.namedAdventurers.adventurers[id].availableForAdventure === false));
+  assert.equal(country.intelTreasury, originalTreasury - 130);
+  assert.equal(E.getIntelligenceDashboard(state).reports.length, 0, "human reports must not leak into the Demon Lord dossier");
+
+  state.meta.turn = mission.dueTurn;
+  state.meta.day = 3;
+  E.tickIntelOperations(state);
+  assert.equal(state.world.intelligence.operations[mission.id].status, "returned");
+  assert.equal(party.status, "active");
+  assert.ok(party.memberIds.every(id => state.world.order.namedAdventurers.adventurers[id].availableForAdventure === true));
+  const countryIntel = state.world.intelligence.order.countries[country.id];
+  assert.ok(countryIntel.reports.some(report => report.partyId === party.id));
+  assert.equal(E.getIntelligenceDashboard(state).reports.length, 0);
+});
+
+test("guild guest Explore uses guild funds and delivers its report to the guild and its home country", () => {
+  const state = createState();
+  const country = initializeCountry(state, 30000);
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const guild = E.registerIntelligenceGuild(state, {
+    id: "test-guild",
+    name: "Wayfarers Guild",
+    partyId: party.id,
+    treasury: 1000
+  });
+  const mission = E.startGuildGuestExplore(state, {
+    countryId: country.id,
+    partyId: party.id,
+    guildId: guild.id,
+    targetType: "dungeon",
+    targetId: "old-crypt",
+    targetName: "Old Crypt",
+    durationDays: 1
+  });
+  assert.equal(mission.objective, "exploration");
+  assert.equal(mission.costZenny, 105);
+  assert.equal(guild.treasury, 1000, "registration returns a copy; the persisted guild owns the debit");
+  assert.equal(state.world.intelligence.order.guilds[guild.id].treasury, 895);
+
+  state.meta.turn = mission.dueTurn;
+  state.meta.day = 2;
+  E.tickIntelOperations(state);
+  assert.equal(state.world.intelligence.operations[mission.id].status, "returned");
+  assert.ok(state.world.intelligence.order.guilds[guild.id].reports.some(report => report.targetId === "old-crypt"));
+  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id));
+  assert.equal(party.status, "active");
+});
+
+test("ORDER is blocked from dungeon raids during its opening disorganization, then exploration raids use combat and return reports", () => {
+  const state = createState();
+  const country = initializeCountry(state, 100000);
+  const parties = E.getAdventurerParties(state, country.id).filter(party => party.memberIds.length >= 4);
+  assert.ok(parties.length > 0);
+  const party = parties.sort((a, b) => b.memberIds.length - a.memberIds.length)[0];
+
+  state.meta.day = 1;
+  assert.throws(() => E.startOrderExplorationRaid(state, {
+    countryId: country.id, partyId: party.id, dungeonRank: "F", distance: 0
+  }), /not yet organized/i);
+
+  state.meta.day = 31;
+  const combat = E.startOrderExplorationRaid(state, {
+    countryId: country.id, partyId: party.id, dungeonRank: "F", distance: 0
+  });
+  assert.equal(state.combat.partyState.orderRaid, true);
+  assert.equal(state.combat.partyState.objective, "exploration");
+  assert.ok(state.combat.active);
+  assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "on_raid");
+
+  state.combat.partyState.visited.push("0,0", "1,0", "1,1", "2,1");
+  state.combat.partyState.discoveries.push("entrance", "guard-room");
+  state.combat.partyState.trapsAttempted.push("trap-observed");
+  state.combat.playerPosition = { x: 9, y: 9 };
+  state.player.position = { x: 9, y: 9 };
+  for (const enemy of state.combat.enemies) enemy.position = { x: 0, y: 0 };
+
+  const retreat = E.combatRetreat(state);
+  assert.equal(retreat.success, true);
+  assert.equal(state.combat.active, false);
+  const countryReports = state.world.intelligence.order.countries[country.id].reports;
+  const report = countryReports.find(item => item.objective === "exploration" && item.targetType === "dungeon");
+  assert.ok(report, "a surviving exploration party should report after returning");
+  assert.ok(report.facts.some(fact => fact.key === "floor_coverage"));
+  assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "active");
+  assert.ok(party.memberIds.every(id => state.world.order.namedAdventurers.adventurers[id].availableForAdventure !== false));
+});
+
+test("Demon Lord knowledge can be shared as an unverified human rumor without automatic disclosure", () => {
+  const state = createState();
+  setKnowledge(state.player, "S");
+  const report = E.shareDemonLordKnowledge(state, "erased_memories", { countryId: "human-country" });
+  assert.equal(report.verified, false);
+  assert.equal(report.sourceType, "deliberately shared claim");
+  assert.equal(report.confidence, 25);
+  const humanReports = state.world.intelligence.order.countries["human-country"].reports;
+  assert.ok(humanReports.some(item => item.claimId === "erased_memories"));
+  assert.equal(E.getIntelligenceDashboard(state).reports.some(item => item.claimId === "erased_memories"), false);
+});
