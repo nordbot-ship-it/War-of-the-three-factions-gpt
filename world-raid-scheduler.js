@@ -1,8 +1,8 @@
 (function(root,factory){
-  const api=factory();
+  const api=factory(root);
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   if(root)root.WorldRaidScheduler=api;
-})(typeof window!=="undefined"?window:globalThis,function(){
+})(typeof window!=="undefined"?window:globalThis,function(root){
   "use strict";
 
   const VERSION=1;
@@ -233,15 +233,12 @@
   function siteKnownToCountry(site,countryId){
     return !!site&&(site.publicKnowledge||String(site.ownerCountryId||"")===String(countryId||"")||list(site.knownToCountryIds).map(String).includes(String(countryId)));
   }
-  function partyHasVendetta(party,site){
+  function partyHasVendetta(party,site,registry){
     const targetIds=new Set([site?.id,site?.ownerDemonLordId].filter(Boolean).map(String));
     return list(party?.vendettas).some(item=>{
       const target=typeof item==="string"?item:(item?.targetId||item?.demonLordId||item?.siteId);
       return target&&targetIds.has(String(target));
-    })||partyMembersFromSnapshot(party).some(member=>list(member.vendettas).some(item=>targetIds.has(String(item?.targetId||item))));
-  }
-  function partyMembersFromSnapshot(party){
-    return list(party?.memberSnapshot);
+    })||partyMembers(registry,party).some(member=>list(member.vendettas).some(item=>targetIds.has(String(item?.targetId||item))));
   }
   function countryThreatState(state,countryId){
     return state.countryThreat[String(countryId)]||(state.countryThreat[String(countryId)]={value:0,vengeanceEligible:false,lastEventDay:0,reason:null,targetDemonLordId:null});
@@ -255,20 +252,20 @@
     const local=countryThreatState(state,countryId);
     return local.vengeanceEligible===true&&number(local.value)>=75;
   }
-  function clearChance(party,site){
-    const vendetta=partyHasVendetta(party,site);
+  function clearChance(party,site,registry){
+    const vendetta=partyHasVendetta(party,site,registry);
     return clamp((vendetta?0.12:0.035)+(number(party?.fame)*0.0005),0,0.25);
   }
   function canClearDungeon(party,site,registry,threat,world,day){
     if(!party||!site||number(threat)<65)return false;
     if(partyRankScore(party,registry)<siteRankScore(site)-1)return false;
     if(site.xpZone||number(site.resourceImpact,100)>25)return false;
-    return roll(world,String(party.id)+"|clear|"+site.id,day)<clearChance(party,site);
+    return roll(world,String(party.id)+"|clear|"+site.id,day)<clearChance(party,site,registry);
   }
-  function canVengeance(state,countryId,party,site){
+  function canVengeance(state,countryId,party,site,registry){
     if(!site||!vengeanceAllowed(state,countryId))return false;
     const threat=countryThreatState(state,countryId);
-    return !threat.targetDemonLordId||String(threat.targetDemonLordId)===String(site.ownerDemonLordId||site.id)||partyHasVendetta(party,site)||threat.targetDemonLordId==="any";
+    return !threat.targetDemonLordId||String(threat.targetDemonLordId)===String(site.ownerDemonLordId||site.id)||partyHasVendetta(party,site,registry)||threat.targetDemonLordId==="any";
   }
   function canSnipe(party,site,registry){
     return !!site&&String(site.rank||site.estimatedRank||"").toUpperCase()==="S"&&number(site.failedVengeanceRaids)>=1&&partyRankScore(party,registry)>=6;
@@ -288,7 +285,7 @@
     if(mission==="looting")return number(site.lootPotential)>0;
     if(mission==="questing")return list(site.quests).some(q=>!q.completed);
     if(mission==="dungeon_clear")return canClearDungeon(party,site,registry,threat,world,day);
-    if(mission==="vengeance")return canVengeance(state,countryId,party,site);
+    if(mission==="vengeance")return canVengeance(state,countryId,party,site,registry);
     if(mission==="dungeon_snipe")return canSnipe(party,site,registry);
     return false;
   }
@@ -401,7 +398,7 @@
     if(request.urgent)chance+=8+(morality-50)*0.12;
     if(request.mission==="defend")chance+=(morality-50)*0.3+12;
     if(request.mission==="looting")chance+=(50-morality)*0.25;
-    if(request.mission==="vengeance"&&partyHasVendetta(party,site))chance+=18;
+    if(request.mission==="vengeance"&&partyHasVendetta(party,site,registry))chance+=18;
     chance+=Math.max(0,traits.diplomacy-50)*0.08;
     return clamp(chance,5,95);
   }
@@ -409,9 +406,9 @@
     const registry=registryOf(engineState),site=request.targetSiteId?state.dungeonSites.find(item=>item.id===request.targetSiteId):null;
     if(HOSTILE_OBJECTIVES.has(request.mission)){
       const threat=overallThreat(engineState,state,country.id);
-      if(request.mission==="dungeon_clear"&&!canClearDungeon(party,site,registry,threat,world,day))return false;
-      if(request.mission==="vengeance"&&!canVengeance(state,country.id,party,site))return false;
-      if(request.mission==="dungeon_snipe"&&!canSnipe(party,site,registry))return false;
+      if(request.mission==="dungeon_clear"&&!canClearDungeon(party,site,registry,threat,world,day))return null;
+      if(request.mission==="vengeance"&&!canVengeance(state,country.id,party,site,registry))return null;
+      if(request.mission==="dungeon_snipe"&&!canSnipe(party,site,registry))return null;
     }
     const forced=request.type==="demand";
     if(!forced){
