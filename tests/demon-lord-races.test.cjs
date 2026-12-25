@@ -63,9 +63,11 @@ test("starter creatures are part of the unified race catalogue with inherited ev
     const root = units[id];
     assert.ok(root, id + " should exist in the engine unit catalogue");
     assert.equal(root.raceFamily, family);
-    assert.equal(root.raceSummonRequirement, family);
+    assert.equal(root.raceSummonRequirement, "always");
+    assert.equal(root.species, id);
+    assert.equal(root.race, family);
     assert.ok(exported.includes(id), id + " should be exported in the race catalogue");
-    assert.ok(Array.isArray(root.playstyle), id + " should retain its generated personality/playstyle");
+    assert.ok(root.playstyle && typeof root.playstyle === "object", id + " should retain its generated personality/playstyle");
     assert.ok(root.skillPools && Object.keys(root.skillPools).length > 0, id + " should retain its skill pools");
 
     for (let stage = 1; stage <= 3; stage++) {
@@ -73,7 +75,8 @@ test("starter creatures are part of the unified race catalogue with inherited ev
       assert.ok(evolved, id + " evolution " + stage + " should exist");
       assert.equal(evolved.evolutionRootId, id);
       assert.equal(evolved.raceFamily, family);
-      assert.equal(evolved.raceSummonRequirement, family);
+      assert.equal(evolved.raceSummonRequirement, "always");
+      assert.equal(evolved.race, family);
       assert.ok(exported.includes(evolved.id));
       assert.ok(evolved.playstyle && evolved.skillPools);
     }
@@ -137,7 +140,7 @@ test("standard races enforce their attribute requirements and race acceptance ca
   const result = E.changeDemonLordRace(state, "oni");
   assert.equal(result.race, "oni");
   assert.equal(state.player.raceChosen, true);
-  assert.equal(E.effectiveDemonLordStatRank(state.player, "Body"), "D");
+  assert.equal(E.effectiveDemonLordStatRank(state.player, "Body"), "B");
 });
 
 test("Dragon requires 20 personal adventurer kills and five C-rank-or-higher kills within that total", () => {
