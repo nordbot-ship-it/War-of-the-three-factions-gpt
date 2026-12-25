@@ -9,6 +9,7 @@
       creationRankRequirement: "Preserves the existing Creation-rank summon gate; this is separate from raceSummonRequirement.",
       playstyle: "Uses the same 0-100 preference groups as class combat profiles."
     },
+    characterTemplates: {},
     units: {
   "slime": {
     "id": "slime",
@@ -1169,8 +1170,8 @@
   }
 
   for (const [id,definition] of Object.entries(baseCharacterTemplates)) {
-    if (window.GameMonsterCatalog.units[id]) throw new Error("Duplicate base-character creature definition: "+id);
-    window.GameMonsterCatalog.units[id]={
+    if (window.GameMonsterCatalog.units[id]||window.GameMonsterCatalog.characterTemplates[id]) throw new Error("Duplicate base-character creature definition: "+id);
+    window.GameMonsterCatalog.characterTemplates[id]={
       evolution:null,evolvesFrom:null,evolvesTo:null,evolutionRootId:null,
       ...definition
     };
