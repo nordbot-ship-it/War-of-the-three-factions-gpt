@@ -3144,6 +3144,9 @@
     const character=typeof characterOrId==="string"?getAdventurer(s,characterOrId):characterOrId;
     if(!character)return {rank:"F",rankIndex:0,intelligenceBonus:0,lore:[],mechanics:[],bestiary:[]};
     const rank=knowledgeRankIndex(character),mechanics=[];
+    if(rank>=2)mechanics.push({id:"personal_growth",title:"Personal Growth",text:"Training and investment can change a character\u2019s capabilities, although the precise effect of each attribute is not yet fully understood."});
+    if(rank>=3)mechanics.push({id:"attribute_investment",title:"Attribute Investment",text:"Stat points can be directed into separate attributes. Class rank and attribute progression are not the same measure."});
+    if(rank>=4)mechanics.push({id:"overall_rank",title:"Combat Rank",text:"A character\u2019s overall combat rank reflects the two highest attribute ranks; class rank is a separate measure."});
     if(rank>=2)mechanics.push({id:"field_observation",title:"Field Observation",text:"Direct sightings are more reliable than unverified tavern stories."});
     if(rank>=3)mechanics.push({id:"monster_records",title:"Monster Records",text:"Monster types, observed behaviour, and weaknesses belong in field reports after direct encounters."});
     if(rank>=4)mechanics.push({id:"dungeon_reports",title:"Dungeon Reports",text:"Room layouts, traps, and monster sightings should be reported separately from estimates."});
