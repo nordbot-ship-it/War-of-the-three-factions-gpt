@@ -29,17 +29,17 @@ const dungeonUiSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
 
 test("Demon Lord level-up requirements are hidden until C Knowledge", () => {
   const statsStart = dungeonUiSource.indexOf("function stats()");
-  const statsEnd = dungeonUiSource.indexOf("\\nfunction isDwarfDemonLord", statsStart);
+  const statsEnd = dungeonUiSource.indexOf("function isDwarfDemonLord", statsStart);
   assert.ok(statsStart >= 0 && statsEnd > statsStart, "Stats UI should be present.");
   const statsSource = dungeonUiSource.slice(statsStart, statsEnd);
-  assert.match(statsSource, /<h3>Level requirements<\\/h3>/);
-  assert.match(statsSource, /knowledgeRank>=3\\?`<p class="small muted">To reach level/);
-  assert.match(statsSource, /Player kills:/);
-  assert.match(statsSource, /Experience points:/);
-  assert.match(statsSource, /requirements for further leveling are undisclosed until your Knowledge reaches C rank/);
-  assert.doesNotMatch(statsSource, /knowledgeRank>=6/);
-  assert.match(statsSource, /<button id="levelUp"/);
-  assert.match(dungeonUiSource, /on\\('levelUp',\\(\\)=>act\\(\\(\\)=>E\\.levelUp\\(state\\)\\)\\)/);
+  assert.ok(statsSource.includes('<h3>Level requirements</h3>'));
+  assert.ok(statsSource.includes('knowledgeRank>=3?`<p class="small muted">To reach level'));
+  assert.ok(statsSource.includes("Player kills:"));
+  assert.ok(statsSource.includes("Experience points:"));
+  assert.ok(statsSource.includes("requirements for further leveling are undisclosed until your Knowledge reaches C rank"));
+  assert.ok(statsSource.includes("knowledgeRank>=3&&progress.required"));
+  assert.ok(statsSource.includes('<button id="levelUp"'));
+  assert.ok(dungeonUiSource.includes("on('levelUp',()=>act(()=>E.levelUp(state)))"));
 });
 
 test("Demon Lord can level up once current XP and kill requirements are satisfied", () => {
