@@ -195,7 +195,7 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
   const state = createState();
   const country = initializeCountry(state, 30000);
   const party = E.getAdventurerParties(state, country.id)[0];
-  const originalTreasury = country.intelTreasury;
+  const originalTreasury = Math.max(500, Math.min(30000, Math.round(Math.sqrt(Number(country.currentPopulation)||0) * 10)));
   const mission = E.startAdventurerIntelOperation(state, {
     countryId: country.id,
     partyId: party.id,
