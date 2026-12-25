@@ -321,8 +321,11 @@
   }
   function canVengeance(state,countryId,party,site,registry){
     if(!site||!vengeanceAllowed(state,countryId))return false;
-    const threat=countryThreatState(state,countryId);
-    return !threat.targetDemonLordId||String(threat.targetDemonLordId)===String(site.ownerDemonLordId||site.id)||partyHasVendetta(party,site,registry)||threat.targetDemonLordId==="any";
+    const target=String(countryThreatState(state,countryId).targetDemonLordId||"");
+    if(!target||target==="any")return true;
+    if(target===String(site.ownerDemonLordId||site.id))return true;
+    return list(party?.vendettas).some(item=>String(typeof item==="string"?item:(item?.targetId||item?.demonLordId||item?.siteId)||"")===target)||
+      partyMembers(registry,party).some(member=>list(member.vendettas).some(item=>String(typeof item==="string"?item:(item?.targetId||item?.demonLordId||item?.siteId)||"")===target));
   }
   function canSnipe(party,site,registry){
     return !!site&&String(site.rank||site.estimatedRank||"").toUpperCase()==="S"&&number(site.failedVengeanceRaids)>=1&&partyRankScore(party,registry)>=6;
