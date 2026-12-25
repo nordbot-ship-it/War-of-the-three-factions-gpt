@@ -965,6 +965,22 @@
         targetKind="dungeon";
         defenderActor=null;
       }
+      const battleTileId=String(encounter?.tileId||expedition.currentTileId||expedition.destinationTileId||site?.tileId||operation.destinationTileId||"");
+      const battleTile=Array.isArray(options.tiles)?options.tiles.find(tile=>String(tile.id)===battleTileId):null;
+      let ambushSide=String(operation.ambushSide||targetOperation?.ambushSide||encounter?.ambushSide||"").toLowerCase();
+      if(!["attacker","defender"].includes(ambushSide))ambushSide="";
+      if(!ambushSide&&encounter?.kind==="ambush"){
+        const ambusherId=String(encounter.ambusherExpeditionId||encounter.attackerExpeditionId||encounter.expeditionId||"");
+        ambushSide=ambusherId?(ambusherId===String(operation.expeditionId)?"attacker":"defender"):"attacker";
+      }
+      if(!ambushSide&&operation.ambush===true)ambushSide="attacker";
+      if(!ambushSide&&targetOperation?.ambush===true)ambushSide="defender";
+      const attackerLeaderId=attacker.party?.leaderId||attacker.rival?.leaderId||
+        attacker.members.find(member=>member?.isLeader===true||member?.isDemonLord===true)?.id||null;
+      const defenderLeaderId=targetKind==="player_dungeon"?"player":
+        defenderActor?.party?.leaderId||defenderActor?.rival?.leaderId||
+        (defenderMembers.find(member=>String(member?.id)==="player")?.id)||
+        defenderMembers.find(member=>member?.isLeader===true||member?.isDemonLord===true)?.id||site?.guardianId||null;
       if(typeof options.resolveBattle!=="function"){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The tactical autoresolve bridge is not connected.";
@@ -980,6 +996,9 @@
           targetSite:site?clone(site):null,targetKind,
           attackerMembers:attacker.members.map(clone),defenderMembers:defenderMembers.map(clone),
           attackerPartyId:attacker.partyId||null,defenderPartyId:defenderActor?.partyId||null,
+          attackerParty:attacker.party||attacker.rival||null,defenderParty:defenderActor?.party||defenderActor?.rival||null,
+          attackerLeaderId,defenderLeaderId,battleTile:battleTile?{id:battleTile.id,terrain:battleTile.terrain}:null,
+          battleTileId,terrain:battleTile?.terrain||site?.terrain||"plains",ambushSide:ambushSide||null,
           attackerName:operation.operationType==="rival_raid"?(state.rivalDemonLords.find(item=>item.id===operation.rivalId)?.name||"Rival Demon Lord"):(attacker.party?.name||"Adventurer Party"),
           attackerCountryId:operation.countryId||attacker.party?.countryId||null,
           attackerCountryName:registry?.countries?.[String(operation.countryId||attacker.party?.countryId||"")]?.name||null,
@@ -990,7 +1009,7 @@
       }catch(error){
         operation.autoResolveError=String(error?.message||error);
         appendHistory(state,{day,type:"battle_resolve_failed",operationId:operation.id,error:operation.autoResolveError});
-        logEvent(state,engineState,day,"battle_resolve_failed","The autoresolved battle could not be simulated: "+operation.autoResolveError,{operationId:operation.id,expeditionId:operation.expeditionId});
+        logEvent(state,engineState,day,"battle_resolve_failed","The world battle power roll could not be completed: "+operation.autoResolveError,{operationId:operation.id,expeditionId:operation.expeditionId});
         continue;
       }
       if(!outcome||typeof outcome!=="object"||typeof outcome.success!=="boolean"){
@@ -1022,7 +1041,7 @@
           const member=registry?.adventurers?.[id]||registry?.governmentHeads?.[id];
           const result=updated.get(String(id));
           if(member&&result){
-            for(const key of ["status","hp","maxHp","level","rank","overallRank","morality","records","injuries","permanentlyInjured","wounds","bodyParts","equipment"]){
+            for(const key of ["status","hp","maxHp","count","unitMaxHp","level","rank","overallRank","morality","records","injuries","injuryCount","permanentlyInjured","wounds","bodyParts","equipment"]){
               if(result[key]!==undefined)member[key]=clone(result[key]);
             }
             member.availableForAdventure=member.status==="active"&&number(member.hp,1)>0;
@@ -1062,9 +1081,10 @@
       };
       resolveOperation(world,engineState,operation.id,attackerOutcome);
       if(targetOperation){
-        const defenderOutcome={
-          success:!outcome.success,day,
-          outcome:outcome.success?"defender_defeated":"defender_held",
+        const battleWinner=outcome.battleReport?.winner||(outcome.success?"attacker":"defender");
+      const defenderOutcome={
+          success:battleWinner==="defender",day,
+          outcome:battleWinner==="draw"?"draw":battleWinner==="defender"?"defender_victory":"defender_defeated",
           combatRecordsApplied:false,
           battleReport:outcome.battleReport?{...clone(outcome.battleReport),side:"defender"}:null,
           positionTileId:targetExpedition?.currentTileId||targetExpedition?.destinationTileId
@@ -1278,7 +1298,7 @@
     if(!registry?.initialized){state.lastProcessedDay=target;return {processed:false,day:target,reason:"The persistent adventurer registry is not initialized.",dispatches:[],events:[]};}
     initializePartyDecisionSchedule(state,registry,state.lastProcessedDay+1);
     const startIndex=state.history.length;
-    const runtimeOptions={...options,engineState};
+    const runtimeOptions={...options,engineState,tiles};
     importDungeonSites(world,engineState,runtimeOptions,target,tiles);
     const dispatches=[];
     for(let current=state.lastProcessedDay+1;current<=target;current++){
