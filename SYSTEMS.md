@@ -9,6 +9,19 @@
 - Vassals & Prisoners: roster display and release; race-specific recruitment and prisoner systems remain incomplete.
 - Combat: controlled test encounter, Battle Points, target attacks, reinforcements, enemy retaliation, and retreat.
 - Event Log: recent events, end-turn control, and three local save slots.
+- Diplomacy: national leader profiles, directional Trust/Bond/Fear, country-to-country relationships, proposals, treaties, aid, embassies, and political vassalage.
+
+## Diplomacy prototype
+
+The world Diplomacy screen uses the existing generated countries and the persistent named-adventurer registry. Each country retains its existing unique S-rank government head as its national leader; diplomacy adds a deterministic leadership profile and national goals to that character rather than creating a second ruler roster. The leader identity remains attached to the country if the existing year-two government-head transition moves the character into the active adventurer registry.
+
+National faction alignment is initialized from the country’s generated population majority (Chaos, Order, or Neutral). Country neighbor links are calculated once from the precomputed territory adjacency graph and saved with the country records. The diplomacy model stores directional leader-to-leader and leader-to-Demon-Lord Trust/Bond using the existing character relationship records; Fear is stored separately as a directional political value. Trust/Bond records remain lazy, so the system does not materialize a full character relationship matrix.
+
+Available first-release actions are resource aid, embassy establishment, trade agreements, open borders, cultural exchange, mutual assistance, protection pacts, political vassalage, proposal responses, and treaty termination. Existing resources and AP are spent through the current inventory and action-point systems. Open Borders uses the existing foreign-adventurer permission API. Treaty effects and country proposals are persistent and processed once per in-game day. The national AI can request protection when a Neutral leader fears a neighboring power more than Chaos, and a pragmatic/deceitful Order leader can privately offer cooperation when a stronger neighboring country is the greater threat.
+
+The faction survival rules are recorded as world diplomacy rules: Chaos victory eliminates remaining Order and Neutral populations; Order victory eliminates Chaos; Neutral victory preserves all sides; and at least 50% of the world population must die by the end or all sides lose and die. A Neutral country that accepts political vassalage changes its political faction alignment to Chaos for future victory accounting. A protection pact alone does not change its faction alignment. The diplomacy prototype does not replace or implement the separate world victory resolver.
+
+Diplomacy is deliberately not the war system. This release does not declare wars, simulate battles, move armies, resolve invasions, dispatch soldiers, or implement military obligations. Mutual assistance and protection pacts currently record political agreements only. War and its military consequences remain a separate future system. Diplomacy is event-driven and daily-guarded; it uses the small country registry rather than simulating individual populations or reevaluating 20,000 territories every turn.
 
 ## Combat prototype limits
 The combat screen is a test harness, not the finished combat system. It uses a fixed three-enemy encounter and simplified damage resolution. It is not yet connected to world-map raids, dungeon navigation, combat movement, the full four-action battle menu, skills, equipment, capture, or the final combat balance rules.
