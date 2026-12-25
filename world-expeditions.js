@@ -179,8 +179,8 @@
   function conflictBetween(a,b){
     const rightTiles=new Map(),rightEdges=new Map();
     for(const step of itineraryFor(b)){
-      const day=Number(step.day);
-      for(const tileId of [step.fromId,step.toId]){
+      const day=Number(step.day),occupied=b.kind==="player"?[step.toId]:[step.fromId,step.toId];
+      for(const tileId of occupied){
         const tileKey=String(tileId)+"|"+day;
         if(!rightTiles.has(tileKey))rightTiles.set(tileKey,step);
       }
@@ -189,13 +189,16 @@
     }
     let best=null;
     for(const step of itineraryFor(a)){
-      const day=Number(step.day);
-      for(const tileId of [step.fromId,step.toId]){
+      const day=Number(step.day),occupied=a.kind==="player"?[step.toId]:[step.fromId,step.toId];
+      for(const tileId of occupied){
         const same=rightTiles.get(String(tileId)+"|"+day);
         if(same&&(!best||day<best.day))best={tileId,day,kind:"shared-territory"};
       }
       const reverse=rightEdges.get(String(step.toId)+"|"+String(step.fromId)+"|"+day);
-      if(reverse&&(!best||day<best.day))best={tileId:step.toId,day,kind:"opposing-march"};
+      if(reverse&&(!best||day<best.day)){
+        const meetingTile=a.kind==="player"?step.toId:(b.kind==="player"?reverse.toId:step.toId);
+        best={tileId:meetingTile,day,kind:"opposing-march"};
+      }
     }
     return best;
   }
