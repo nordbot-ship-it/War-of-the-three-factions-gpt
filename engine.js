@@ -4017,10 +4017,13 @@
       else if(countryId&&registry.countries[countryId])entry=addOrderIntelReport(s,countryId,report);
       if(entry)reports.push(entry);
       if(!isPlayer&&countryId&&enemyCountryId){
-        if(enemyCountryId!=="player"){
-          const ownLeader=registry.countries[countryId]?.leaderId||null;
+        const ownLeader=registry.countries[countryId]?.leaderId||null;
+        if(ownLeader&&enemyCountryId==="player"){
+          adjustRelationship(s,ownLeader,"player",{trust:won?-4:-2,bond:won?0:-1});
+          adjustDiplomacyFear(s,ownLeader,"player",won?Math.min(8,2+casualties):2);
+        }else if(ownLeader){
           const enemyLeader=registry.countries[enemyCountryId]?.leaderId||null;
-          if(ownLeader&&enemyLeader){
+          if(enemyLeader){
             adjustRelationship(s,ownLeader,enemyLeader,{trust:won?-1:-4,bond:won?0:-1});
             adjustDiplomacyFear(s,ownLeader,enemyLeader,won?-1:Math.min(9,3+casualties));
           }
