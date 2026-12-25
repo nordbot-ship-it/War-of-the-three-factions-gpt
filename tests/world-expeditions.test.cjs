@@ -186,3 +186,23 @@ test("same-day arrival and departure on a shared territory are predicted as an e
   assert.equal(world.expeditions.parties[incoming.id].status, "encounter");
   assert.equal(world.expeditions.parties[departing.id].status, "encounter");
 });
+
+
+test("a party's previous arrival marker is archived when it receives a new order", () => {
+  const world = {};
+  const first = WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, partyId: "repeat-party", originTileId: "A",
+    destinationTileId: "C", members: [{ speed: 10 }]
+  });
+  WorldExpeditions.processDay(world, territories, first.arrivalDay, {});
+  const arrivedDay = world.expeditions.parties[first.id].arrivedDay;
+  const second = WorldExpeditions.dispatchNPC(world, territories, {
+    day: arrivedDay + world.expeditions.parties[first.id].cooldownDays + 1,
+    partyId: "repeat-party", originTileId: "C",
+    destinationTileId: "D", members: [{ speed: 10 }]
+  });
+  assert.equal(world.expeditions.parties[first.id].status, "archived");
+  const markers = WorldExpeditions.getVisibleMarkers(world, second.departureDay);
+  assert.equal(markers.some(marker => marker.id === first.id), false);
+  assert.equal(markers.some(marker => marker.id === second.id), true);
+});
