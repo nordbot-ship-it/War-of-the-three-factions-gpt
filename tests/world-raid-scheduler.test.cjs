@@ -546,3 +546,117 @@ test("non-player adventurer and rival expedition kinds respect the same recovery
     kind: "adventurer", status: "in_transit", orderLockUntilDay: 0
   }, 9), false);
 });
+
+
+test("an arrived dungeon expedition automatically resolves and releases its party", () => {
+  const game = fixture({
+    partyNextDecisionDay: 1,
+    dungeonSites: [{
+      id: "auto-site", tileId: "C", name: "Autoresolve Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 35, publicKnowledge: true
+    }]
+  });
+  const first = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(61));
+  assert.equal(first.dispatches.length, 1);
+  const expeditionId = first.dispatches[0].expeditionId;
+  const expedition = game.world.expeditions.parties[expeditionId];
+  const arrivalDay = expedition.arrivalDay;
+  game.setDay(arrivalDay);
+  Expeditions.processDay(game.world, game.tiles, arrivalDay, {});
+  let battleCalls = 0;
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, {
+    ...game.schedulerOptions(61),
+    resolveBattle: context => {
+      battleCalls++;
+      assert.equal(context.targetKind, "dungeon");
+      assert.equal(context.targetSite.id, "auto-site");
+      assert.equal(context.attackerPartyId, "p1");
+      assert.ok(context.attackerMembers.length >= 2);
+      return {
+        success: true, outcome: "success", day: arrivalDay,
+        combatRecordsApplied: true,
+        battleReport: { type: "test_autoresolve", turns: 4, winner: "attacker" }
+      };
+    }
+  });
+  const operation = Object.values(game.world.expeditions.scheduler.pendingOperations)[0];
+  assert.equal(battleCalls, 1);
+  assert.equal(operation.status, "resolved");
+  assert.equal(operation.success, true);
+  assert.equal(operation.battleReport.type, "test_autoresolve");
+  assert.equal(game.party.worldRaidStatus, "idle");
+  assert.equal(game.members.m1.availableForAdventure, true);
+  assert.ok(result.events.some(event => event.type === "battle_autoresolved"));
+});
+
+test("one autoresolved interception resolves both hostile expedition operations exactly once", () => {
+  const game = fixture({ partyNextDecisionDay: 999 });
+  game.members.m3 = makeMember("m3", "c2", "p2");
+  game.members.m4 = makeMember("m4", "c2", "p2");
+  const secondParty = makeParty("p2", "c2", ["m3", "m4"], {
+    worldTileId: "C", nextWorldDecisionDay: 999
+  });
+  game.registry.adventurers.m3 = game.members.m3;
+  game.registry.adventurers.m4 = game.members.m4;
+  game.registry.parties.p2 = secondParty;
+  game.target.partyIds = ["p2"];
+  game.target.adventurerIds = ["m3", "m4"];
+  const state = Scheduler.ensure(game.world, 1);
+  const encounterId = "encounter-paired-test";
+  const expA = {
+    id: "exp-a", kind: "adventurer", partyId: "p1", countryId: "c1",
+    faction: "neutral", originTileId: "A", destinationTileId: "B",
+    currentTileId: "B", visibleTileId: "B", status: "encounter",
+    mission: "demon_party_hunt", encounterId, encounterDay: 1, routeVersion: 1
+  };
+  const expB = {
+    id: "exp-b", kind: "adventurer", partyId: "p2", countryId: "c2",
+    faction: "order", originTileId: "C", destinationTileId: "B",
+    currentTileId: "B", visibleTileId: "B", status: "encounter",
+    mission: "dungeon_clear", encounterId, encounterDay: 1, routeVersion: 1
+  };
+  game.world.expeditions.parties = { "exp-a": expA, "exp-b": expB };
+  game.world.expeditions.encounters = [{
+    id: encounterId, day: 1, tileId: "B", kind: "shared-territory",
+    expeditionIds: ["exp-a", "exp-b"], status: "pending", createdDay: 1
+  }];
+  state.pendingOperations = {
+    "op-a": {
+      id: "op-a", expeditionId: "exp-a", partyId: "p1", countryId: "c1",
+      mission: "demon_party_hunt", status: "in_transit", encounterId
+    },
+    "op-b": {
+      id: "op-b", expeditionId: "exp-b", partyId: "p2", countryId: "c2",
+      mission: "dungeon_clear", status: "in_transit", encounterId
+    }
+  };
+  let battleCalls = 0, encounterCloseCalls = 0;
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, {
+    ...game.schedulerOptions(77),
+    resolveBattle: context => {
+      battleCalls++;
+      assert.equal(context.targetKind, "party");
+      assert.ok(context.attackerMembers.length >= 2);
+      assert.ok(context.defenderMembers.length >= 2);
+      return {
+        success: true, outcome: "success", day: 1,
+        combatRecordsApplied: true,
+        battleReport: { type: "paired-test", winner: "attacker" }
+      };
+    },
+    completeEncounter: (id, options) => {
+      encounterCloseCalls++;
+      return Expeditions.completeEncounter(game.world, id, options);
+    }
+  });
+  assert.equal(battleCalls, 1);
+  assert.equal(encounterCloseCalls, 1);
+  assert.equal(state.pendingOperations["op-a"].status, "resolved");
+  assert.equal(state.pendingOperations["op-a"].success, true);
+  assert.equal(state.pendingOperations["op-b"].status, "resolved");
+  assert.equal(state.pendingOperations["op-b"].success, false);
+  assert.equal(game.world.expeditions.encounters[0].status, "autoresolved");
+  assert.equal(expA.status, "arrived");
+  assert.equal(expB.status, "arrived");
+});
