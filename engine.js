@@ -912,7 +912,7 @@
   }
   function changeDemonLordRace(s,race) {
     if(s.player.raceChosen||normalizeDemonLordRace(s.player.race)!=="demon_lord")throw new Error("Demon Lord race can only be chosen once.");
-    const key=normalizeDemonLordRace(race),definition=UNIT_CATALOG["demon_lord_"+key],eligibility=getDemonLordRaceEligibility(s,key),affinity=definition?.elementalAffinity;
+    const key=normalizeDemonLordRace(race),definition=BASE_CHARACTER_CATALOG["demon_lord_"+key],eligibility=getDemonLordRaceEligibility(s,key),affinity=definition?.elementalAffinity;
     if(!definition||definition.isDemonLordRaceTemplate!==true||!affinity)throw new Error("No creature profile has been assigned to "+race+".");
     if(!eligibility.eligible)throw new Error("You do not meet the requirements to choose "+key.replace(/_/g," ")+".");
     const resourceBefore=demonLordResourceSnapshot(s.player);
