@@ -66,6 +66,13 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.deepEqual(base.lore.map(item => item.id), ["manufactured_war"]);
   assert.equal(base.mechanics.length, 0);
 
+  setKnowledge(state.player, "D");
+  assert.ok(!E.demonLordKnowledgeCodex(state).mechanics.some(item => item.id === "progression_requirements"));
+  setKnowledge(state.player, "C");
+  const cRankKnowledge = E.demonLordKnowledgeCodex(state);
+  const progressionInsight = cRankKnowledge.mechanics.find(item => item.id === "progression_requirements");
+  assert.ok(progressionInsight, "C-rank Knowledge should reveal the next-level XP threshold.");
+  assert.match(progressionInsight.text, /C-rank Knowledge reveals the exact experience threshold/i);
   setKnowledge(state.player, "S");
   const deep = E.demonLordKnowledgeCodex(state);
   assert.ok(deep.lore.some(item => item.id === "half_world_goal"));
@@ -73,7 +80,7 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.ok(deep.lore.some(item => item.id === "erased_memories"));
   assert.ok(deep.mechanics.some(item => item.id === "vassal_expeditions"));
   assert.ok(deep.mechanics.some(item => item.id === "progression_requirements"));
-  assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /optimization doctrine is still unknown/i);
+  assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /C-rank Knowledge reveals the exact experience threshold/i);
 
   const country = initializeCountry(state, 30000);
   const party = E.getAdventurerParties(state, country.id)[0];
