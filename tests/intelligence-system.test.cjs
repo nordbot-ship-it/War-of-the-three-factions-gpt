@@ -381,6 +381,7 @@ test("world tile battle results create owner-separated intelligence and update n
   const country = initializeCountry(state, 30000);
   const leader = state.world.order.namedAdventurers.governmentHeads[country.leaderId] ||
     state.world.order.namedAdventurers.adventurers[country.leaderId];
+  E.adjustRelationship(state, leader.id, "player", { trust: 30 });
   E.adjustDiplomacyFear(state, leader.id, "player", -30);
   const before = E.getDiplomacyRelation(state, leader.id, "player");
 
@@ -429,6 +430,6 @@ test("world tile battle results create owner-separated intelligence and update n
   assert.equal(E.getIntelligenceDashboard(state).reports.some(report => report.id === countryReport.id), false);
 
   const after = E.getDiplomacyRelation(state, leader.id, "player");
-  assert.ok(after.fear > before.fear, "a battle witnessed by the country's side should update its leader's Fear assessment");
-  assert.ok(after.trust < before.trust, "a defeat should reduce the country's leader's Trust");
+  assert.equal(after.fear, before.fear + 2, "one battle should apply one Fear change, not one per battle side");
+  assert.equal(after.trust, before.trust - 2, "one battle should apply one Trust change, not one per battle side");
 });
