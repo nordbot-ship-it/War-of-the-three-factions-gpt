@@ -111,6 +111,7 @@
     wall:{name:"Wall",dp:0,ap:1,kind:"wall",hostile:false,blocking:true},
     throne_room:{name:"Throne Room",dp:0,ap:0,kind:"special",hostile:false},
     chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false},
+    prison_cell:{name:"Prison Cell",dp:3,ap:20,kind:"room",hostile:false,prisonerCapacity:8},
     mud:{name:"Mud Terrain",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"mud"},
     swamp:{name:"Swamp Terrain",dp:0,ap:6,kind:"terrain",hostile:false,terrain:"swamp"},
     water:{name:"Shallow Water",dp:0,ap:5,kind:"terrain",hostile:false,terrain:"water"},
@@ -233,7 +234,7 @@
         kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false}],rooms:[{id:"throne-room-default",floorId:"floor-1",template:"throne_room",name:"Throne Room",x:8,y:9,dp:0,apCost:0,blocking:false,hostile:false}],lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
       units:[],vassals:[],inventory:{items:[],offerPool:[],materials:{herb:5,iron:5,hide:5,wood:5},gold:0,silver:0,copper:0},
-      prisoners:[],dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
+      prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
       world:{population:{order:5598600000,neutral:1398600000,chaos:1400000},territoryLedger:[],relationships:[],order:{}}
     };
     applyDemonLordCreatureDefinition(state.player);ensureOrderSystems(state);ensureRelationships(state);ensureDemonLordRaceProgress(state.player);refreshDemonLordCurrentLight(state);refreshDemonLordDerivedResources(state.player,{preserveRatio:true});return state;
@@ -2457,8 +2458,9 @@
     c.lastWorldTurn=worldTurn.turn;
     return getVassalChallengePrompt(s);
   }
-  function vassalTargetById(s,id){return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||null;}
-  function isCapturedVassalTarget(s,target){return !!target&&(s.combat?.enemies||[]).some(member=>member.id===target.id)&&target.status==="captured"&&!s.combat?.active;}
+  function prisonerRecordForCharacter(s,id){return (s.prisoners||[]).find(p=>p.capturedFromId===id||p.character?.id===id||p.snapshot?.id===id)||null;}
+  function vassalTargetById(s,id){const prisoner=prisonerRecordForCharacter(s,id)||(s.prisoners||[]).find(p=>p.id===id);return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||(prisoner?.character||prisoner?.snapshot||null);}
+  function isCapturedVassalTarget(s,target){return !!target&&target.status==="captured"&&!s.combat?.active&&((s.combat?.enemies||[]).some(member=>member.id===target.id)||!!prisonerRecordForCharacter(s,target.id));}
   function equippedItemDefinition(item){
     if(!item)return null;
     if(typeof item==="string")return window.GameItemCatalog?.get?.(item)||window.GameItemCatalog?.list?.({}).find(def=>def.name===item)||null;
@@ -2601,6 +2603,8 @@
   function startVassalChallenge(s,targetId){
     if(s.combat?.active)throw new Error("A vassalization challenge cannot begin during active combat.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("Choose a valid vassalization target.");
+    const heldPrisoner=prisonerRecordForCharacter(s,target.id);if(heldPrisoner&&Number(heldPrisoner.will??100)>0)throw new Error("The prisoner's Will must be completely broken before Force Vassal can begin.");
+    if(heldPrisoner&&(Number(s.player?.level)<3||s.player?.raceChosen!==true))throw new Error("Force Vassal requires Demon Lord level 3 and a selected race.");
     const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),method=VASSAL_CHALLENGE_METHODS[race];
     if(!method)throw new Error("This Demon Lord race does not use a vassalization minigame.");
     const status=vassalRecruitmentStatus(s,target);
@@ -2632,7 +2636,9 @@
   function completeVassalRecruitment(s,targetId,options={}){
     if(s.combat?.active)throw new Error("Vassalization can only be completed after combat ends.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("The vassalization target is no longer available.");
-    const isEnemy=(s.combat?.enemies||[]).some(member=>member.id===target.id),isFriendly=(s.units||[]).some(member=>member.id===target.id&&!member.vassal&&!member.vassalId);
+    const heldPrisoner=prisonerRecordForCharacter(s,target.id),isPrisoner=!!heldPrisoner,isEnemy=isPrisoner||(s.combat?.enemies||[]).some(member=>member.id===target.id),isFriendly=(s.units||[]).some(member=>member.id===target.id&&!member.vassal&&!member.vassalId);
+    if(isPrisoner&&Number(heldPrisoner.will??100)>0)throw new Error("The prisoner's Will must be completely broken before Force Vassal can complete.");
+    if(isPrisoner&&(Number(s.player?.level)<3||s.player?.raceChosen!==true))throw new Error("Force Vassal requires Demon Lord level 3 and a selected race.");
     if(!isEnemy&&!isFriendly)throw new Error("Choose a valid friendly unit or captured enemy.");
     if(isEnemy&&!isCapturedVassalTarget(s,target))throw new Error("An enemy must be captured before vassalization.");
     if(isFriendly&&target.status!=="active")throw new Error("Only an active allied unit can become a vassal.");
@@ -2709,7 +2715,8 @@
       else {target.count=count-1;target.maxHp=Math.max(1,(Number(target.maxHp)||unitHp*count)-unitHp);target.hp=Math.max(0,(Number(target.hp)||0)-unitHp*ratio);target.totalSize=stackSizeFor(target);target.poise=target.totalSize*10;}
     }else if(isEnemy){
       target.status="captured";target.vassalizedById=v.id;
-      s.prisoners=(s.prisoners||[]).filter(prisoner=>prisoner.capturedFromId!==target.id);
+      if(isPrisoner)setPrisonerFate(s,heldPrisoner,"vassalized",{vassalId:v.id,vassalName:v.name});
+      s.prisoners=(s.prisoners||[]).filter(prisoner=>prisoner.capturedFromId!==target.id&&prisoner.id!==heldPrisoner?.id);
     }
     if(method==="elven_covenant"){
       const cost=nextElfCovenantApCost(s);
@@ -4732,7 +4739,8 @@
     exploration:{name:"Exploration",trapChance:.1,loot:1.1,combat:1},
     questing:{name:"Questing",trapChance:.35,loot:1,combat:1},
     dungeon_snipe:{name:"Dungeon Snipe",trapChance:.35,loot:0,combat:2.5},
-    rescue_captive:{name:"Rescue Captive",trapChance:.05,loot:0,combat:.1}
+    rescue_captive:{name:"Rescue Captive",trapChance:.05,loot:0,combat:.1},
+    find_missing_adventurer:{name:"Find Missing Adventurer",trapChance:.1,loot:0,combat:.25}
   });
   function getInvaderPartyStatus(s){
     const members=(s.combat?.enemies||[]),active=members.filter(e=>e.status==="active"),remaining=members.filter(e=>["active","downed"].includes(e.status));
@@ -4754,7 +4762,7 @@
     if(!s.combat?.active||!s.combat.partyState)throw new Error("There is no active invading party.");
     if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");
     if(objective==="dungeon_snipe"&&(s.combat.enemies||[]).some(e=>!(String(e.rank||"F").toUpperCase()==="S"||(String(e.rank||"F").toUpperCase()==="A"&&["healer","support"].includes(String(e.role||e.className||"").toLowerCase())))))throw new Error("Dungeon Snipe parties may contain only S-rank adventurers or A-rank healers/support.");
-    const party=s.combat.partyState;if(objective==="rescue_captive"){const prisoner=(s.prisoners||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId)||(s.prisoners||[])[0];if(!prisoner)throw new Error("There are no captives to rescue.");party.rescueTargetId=prisoner.id;party.rescueTargetPosition=prisoner.position?{...prisoner.position}:{...(party.entrance||{x:0,y:0})};}else{party.rescueTargetId=null;party.rescueTargetPosition=null;}party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
+    const party=s.combat.partyState;if(objective==="rescue_captive"||objective==="find_missing_adventurer"){const prisoner=(s.prisoners||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId)||(s.prisoners||[])[0];if(!prisoner)throw new Error(objective==="rescue_captive"?"There are no permanent captives to rescue.":"There are no missing-adventurer leads to investigate.");party.rescueTargetId=prisoner.id;party.rescueTargetPosition=prisoner.position?{...prisoner.position}:{...(party.entrance||{x:0,y:0})};party.rescueCellId=prisoner.cellId||null;party.rescueProgressTurns=0;}else{party.rescueTargetId=null;party.rescueTargetPosition=null;party.rescueCellId=null;party.rescueProgressTurns=0;}party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
     if(objective==="dungeon_snipe"){party.snipeAssignments=(s.combat.enemies||[]).map((e,i)=>({id:e.id,role:i<Math.ceil(s.combat.enemies.length*.7)?"core":"distraction"}));}
     addEvent(s,"combat","Invading party objective changed to "+INVADER_OBJECTIVES[objective].name+".");
     return {objective,quest:party.quest};
@@ -4788,7 +4796,7 @@
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
-    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=objective==="rescue_captive"?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(s.prisoners||[])[0]):null;if(objective==="rescue_captive"&&!rescuePrisoner)throw new Error("There are no captives to rescue.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
+    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=["rescue_captive","find_missing_adventurer"].includes(objective)?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(s.prisoners||[])[0]):null;if(["rescue_captive","find_missing_adventurer"].includes(objective)&&!rescuePrisoner)throw new Error(objective==="rescue_captive"?"There are no permanent captives to rescue.":"There are no missing-adventurer leads to investigate.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
     const deploymentRoster=(Array.isArray(options.adventurers)?options.adventurers:[]).slice(0,partyLimit);
     const deploymentPartyCounts=new Map();
     for(const member of deploymentRoster){const key=member.partyId||"legacy-deployment";deploymentPartyCounts.set(key,(deploymentPartyCounts.get(key)||0)+1);}
@@ -5005,7 +5013,7 @@
       }}
     updateBattleClearState(b);
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
+  function advanceGlobalTurn(s) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
   function syncPersistentRaidOutcome(s,b){
     const registry=s.world?.order?.namedAdventurers;
     if(!registry?.initialized)return {tracked:0,deaths:0,wipedParties:[]};
@@ -5117,6 +5125,7 @@
       }
       if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
       syncPersistentRaidOutcome(s,b);
+      finalizeTemporaryCaptives(s,b);
       recordCombatKnowledgeDiscoveries(s,b);
       if(b.partyState.objective==="exploration"&&b.partyState.orderRaid)recordDungeonExplorationIntel(s,{battle:b,countryId:b.partyState.countryId,dungeonId:b.partyState.dungeonId});
       for(const partyId of b.partyState.raidPartyIds||[]){const party=ensureOrderSystems(s).namedAdventurers.parties[partyId];if(party&&party.status!=="destroyed"&&party.status!=="wiped"&&(party.memberIds||[]).length>=2){party.status="active";delete party.raidMissionId;for(const id of party.memberIds||[]){const member=ensureOrderSystems(s).namedAdventurers.adventurers[id];if(member&&member.status==="active")member.availableForAdventure=true;}}}
@@ -7748,7 +7757,7 @@
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
+    placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
