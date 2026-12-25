@@ -209,6 +209,7 @@
     return registry?.adventurers?.[id]||registry?.governmentHeads?.[id]||null;
   }
   function relationshipDefault(s,a,b){
+    const diplomatic=diplomacyRelationshipDefault(s,a,b);if(diplomatic)return diplomatic;
     const from=findCharacter(s,a),to=findCharacter(s,b);
     if(b==="player")return from&&s.vassals?.some(v=>v.id===a)?{trust:60,bond:15}:{trust:50,bond:10};
     if(from?.partyId&&to?.partyId&&from.partyId===to.partyId)return {trust:50,bond:20};
@@ -2704,16 +2705,389 @@
       cursor+=size;
     }
   }
+
+  const DIPLOMACY_FEAR_TIERS=Object.freeze([
+    {min:0,max:9,name:"Unconcerned"},{min:10,max:24,name:"Wary"},{min:25,max:39,name:"Uneasy"},
+    {min:40,max:59,name:"Afraid"},{min:60,max:79,name:"Terrified"},{min:80,max:100,name:"Broken"}
+  ]);
+  const DIPLOMACY_TREATIES=Object.freeze({
+    trade_agreement:{name:"Trade Agreement",description:"Establishes peaceful commercial ties and gradually builds trust.",dailyTrust:.25,dailyBond:.04},
+    open_borders:{name:"Open Borders",description:"Permits authorized foreign adventurers to enter this country.",dailyTrust:.15,dailyBond:.02},
+    cultural_exchange:{name:"Cultural Exchange",description:"Builds familiarity and personal bonds between the two leaderships.",dailyTrust:.12,dailyBond:.22},
+    mutual_assistance:{name:"Mutual Assistance",description:"Records a non-war aid commitment. It does not dispatch troops or resolve battles.",dailyTrust:.18,dailyBond:.08},
+    protection_pact:{name:"Protection Pact",description:"Records a political protection promise without changing faction allegiance or implementing warfare.",dailyTrust:.22,dailyBond:.06},
+    vassalage:{name:"Political Vassalage",description:"Places the country under Chaos sovereignty and changes its political faction alignment to Chaos.",dailyTrust:.08,dailyBond:.03}
+  });
+  function normalizeDiplomacyFaction(value){
+    const faction=String(value||"neutral").toLowerCase().replace(/[ _-]/g,"");
+    if(["chaos","demonlord","you"].includes(faction))return "chaos";
+    if(faction==="order")return "order";
+    return "neutral";
+  }
+  function diplomacyHash(value){
+    const text=String(value??"");let hash=2166136261;
+    for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    return hash>>>0;
+  }
+  function diplomacySeed(s,key){return diplomacyHash(String(s?.meta?.seed||1)+"|"+String(key));}
+  function diplomacyRange(s,countryId,key,min=20,max=80){return min+(diplomacySeed(s,countryId+"|"+key)%(max-min+1));}
+  function diplomacyLeader(s,id){
+    if(!id||id==="player")return null;
+    const registry=s?.world?.order?.namedAdventurers,character=registry?.governmentHeads?.[id]||registry?.adventurers?.[id];
+    if(!character)return null;
+    const country=registry?.countries?.[character.countryId];
+    if(!country||String(country.leaderId||country.governmentHeadId||"")!==String(id))return null;
+    return {character,country};
+  }
+  function diplomacyRelationshipDefault(s,fromId,toId){
+    const from=fromId==="player"?null:diplomacyLeader(s,fromId),to=toId==="player"?null:diplomacyLeader(s,toId);
+    if(!from&&!to)return null;
+    let trust=50,bond=10;
+    if(from&&to){
+      const a=normalizeDiplomacyFaction(from.country.factionAlignment),b=normalizeDiplomacyFaction(to.country.factionAlignment);
+      if(a===b){trust=60;bond=20;}
+      else if((a==="chaos"&&b==="order")||(a==="order"&&b==="chaos")){trust=5;bond=0;}
+      else if((a==="neutral"&&b==="order")||(a==="order"&&b==="neutral")){trust=34;bond=5;}
+      else {trust=48;bond=10;}
+      trust+=Math.round(((Number(from.character.nationalLeadership?.traits?.diplomacy)||50)-50)*.08);
+    }else{
+      const record=(from||to).country,faction=normalizeDiplomacyFaction(record.factionAlignment);
+      if(faction==="order"){trust=from?12:18;bond=1;}
+      else if(faction==="chaos"){trust=from?58:62;bond=15;}
+      else {trust=from?50:55;bond=10;}
+      if(from)trust+=Math.round(((Number(from.character.nationalLeadership?.traits?.pragmatism)||50)-50)*.06);
+    }
+    return {trust:clamp(Math.round(trust),0,100),bond:clamp(Math.round(bond),0,100)};
+  }
+  function diplomacyFearDefault(s,fromId,toId){
+    const from=fromId==="player"?null:diplomacyLeader(s,fromId),to=toId==="player"?null:diplomacyLeader(s,toId);
+    if(!from&&!to)return 0;
+    if(from&&!to){const faction=normalizeDiplomacyFaction(from.country.factionAlignment);return faction==="order"?38:faction==="neutral"?16:5;}
+    if(!from&&to)return 0;
+    const a=normalizeDiplomacyFaction(from.country.factionAlignment),b=normalizeDiplomacyFaction(to.country.factionAlignment);
+    let fear=a===b?5:((a==="chaos"&&b==="order")||(a==="order"&&b==="chaos")?52:((a==="neutral"&&b==="order")||(a==="order"&&b==="neutral")?25:13));
+    if((from.country.neighborIds||[]).includes(to.country.id)){
+      fear+=12;
+      const own=Math.max(1,Number(from.country.territoryCount)||1),other=Math.max(1,Number(to.country.territoryCount)||1);
+      if(other/own>=1.5)fear+=10;
+      if(other/own>=2.5)fear+=8;
+      if(a==="neutral"&&b==="order")fear+=8;
+    }
+    return clamp(Math.round(fear),0,100);
+  }
+  function createNationalLeadership(s,country){
+    const faction=normalizeDiplomacyFaction(country.factionAlignment),traits={};
+    for(const key of ["ambition","greed","aggression","caution","diplomacy","loyalty","deceitfulness","fearfulness","independence","pragmatism"])traits[key]=diplomacyRange(s,country.id,key,20,80);
+    const pools={
+      neutral:["preserve_nation","seek_chaos_protection","secure_trade","balance_powers","protect_independence","strengthen_defenses"],
+      order:["preserve_order","contain_chaos","secure_borders","maintain_unity","undermine_rival","expand_influence"],
+      chaos:["strengthen_chaos","undermine_order","secure_resources","expand_influence","maintain_autonomy","protect_subjects"]
+    };
+    const goals=pools[faction]||pools.neutral,first=diplomacySeed(s,country.id+"|primary-goal")%goals.length;
+    let second=diplomacySeed(s,country.id+"|secondary-goal")%goals.length;if(second===first)second=(second+1)%goals.length;
+    return {traits,primaryGoal:goals[first],secondaryGoals:[goals[second]],assignedDay:Number(s.meta?.day)||1,goalVersion:1};
+  }
+  function diplomacyState(s){
+    s.world=s.world&&typeof s.world==="object"?s.world:{};
+    const d=s.world.diplomacy&&typeof s.world.diplomacy==="object"?s.world.diplomacy:{};
+    s.world.diplomacy=d;d.schemaVersion=1;d.initialized=!!d.initialized;
+    d.countries=d.countries&&typeof d.countries==="object"?d.countries:{};
+    d.fearRelations=d.fearRelations&&typeof d.fearRelations==="object"?d.fearRelations:{};
+    d.treaties=Array.isArray(d.treaties)?d.treaties:[];d.proposals=Array.isArray(d.proposals)?d.proposals:[];d.history=Array.isArray(d.history)?d.history:[];
+    d.lastProcessedDay=Number.isFinite(d.lastProcessedDay)?d.lastProcessedDay:0;d.resolutionSequence=Math.max(0,Math.floor(Number(d.resolutionSequence)||0));
+    d.rules=d.rules||{
+      chaosVictory:"Chaos victory eliminates remaining Order and Neutral populations.",
+      orderVictory:"Order victory eliminates Chaos population.",
+      neutralVictory:"Neutral victory preserves all three factions.",
+      minimumDeathsPercent:50,
+      mortalityFailure:"If at least half of the world population has not died by the end, all factions lose and all sides die.",
+      vassalageProtection:"A country that accepts Chaos vassalage changes its political faction alignment to Chaos for later victory accounting.",
+      protectionPactsDoNotReclassify:true
+    };
+    return d;
+  }
+  function initializeDiplomacy(s,sourceCountries=[]){
+    const registry=s?.world?.order?.namedAdventurers;if(!registry?.initialized)return {initialized:false,reason:"The country leader registry is not initialized."};
+    const d=diplomacyState(s),sourceById=new Map((Array.isArray(sourceCountries)?sourceCountries:[]).map(source=>[String(source.id||source.name||""),source]));
+    for(const country of Object.values(registry.countries||{})){
+      const source=sourceById.get(String(country.id))||{};
+      if(!country.leaderId)country.leaderId=country.governmentHeadId||null;
+      const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];if(!leader)continue;
+      if(!country.factionAlignment)country.factionAlignment=normalizeDiplomacyFaction(source.factionAlignment);
+      else country.factionAlignment=normalizeDiplomacyFaction(country.factionAlignment);
+      if(!country.initialFactionAlignment)country.initialFactionAlignment=country.factionAlignment;
+      if(Array.isArray(source.neighborIds))country.neighborIds=[...new Set(source.neighborIds.map(String).filter(id=>id&&id!==country.id))];
+      else country.neighborIds=Array.isArray(country.neighborIds)?country.neighborIds:[];
+      country.territoryCount=Math.max(1,Math.floor(Number(source.territoryCount??country.territoryCount)||1));
+      country.polityTitle=source.polityTitle||country.polityTitle||"Realm";
+      country.capitalName=source.capitalName||country.capitalName||null;
+      country.governmentType=country.governmentType||source.governmentType||[
+        "Absolute Monarchy","Feudal Monarchy","Republic","Merchant Republic","Military State","Theocracy","Clan Confederation","Magocracy","Tribal Confederation"
+      ][diplomacySeed(s,country.id+"|government")%9];
+      leader.nationalLeadership=leader.nationalLeadership||createNationalLeadership(s,country);
+      const dc=d.countries[country.id]||{};dc.id=country.id;dc.name=country.name;dc.leaderId=country.leaderId;
+      dc.factionAlignment=dc.subjectStatus==="vassal"?(dc.factionAlignment||"chaos"):country.factionAlignment;
+      dc.initialFactionAlignment=dc.initialFactionAlignment||country.initialFactionAlignment;
+      dc.status=dc.status||"independent";dc.subjectStatus=dc.subjectStatus||"independent";dc.protectionFaction=dc.protectionFaction||null;
+      dc.autonomy=Number.isFinite(dc.autonomy)?clamp(dc.autonomy,0,100):100;dc.loyalty=Number.isFinite(dc.loyalty)?clamp(dc.loyalty,0,100):100;
+      dc.embassy=!!dc.embassy;dc.treatyIds=Array.isArray(dc.treatyIds)?dc.treatyIds:[];
+      dc.aidReceived=dc.aidReceived&&typeof dc.aidReceived==="object"?dc.aidReceived:{gold:0,silver:0,copper:0,herb:0,iron:0,hide:0,wood:0};
+      dc.lastAiProposalDay=Number(dc.lastAiProposalDay)||0;d.countries[country.id]=dc;
+      if(dc.subjectStatus==="vassal"){country.factionAlignment="chaos";dc.factionAlignment="chaos";}
+    }
+    const leaders=Object.values(registry.countries||{}).filter(country=>country.leaderId&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]));
+    const endpoints=[{id:"player"},...leaders.map(country=>({id:country.leaderId}))];
+    for(const from of endpoints)for(const to of endpoints){
+      if(from.id===to.id)continue;
+      const key=relationshipKey(from.id,to.id);
+      if(d.fearRelations[key]===undefined)d.fearRelations[key]=diplomacyFearDefault(s,from.id,to.id);
+    }
+    d.initialized=true;d.initializedDay=d.initializedDay||Number(s.meta?.day)||1;
+    return {initialized:true,countryCount:leaders.length,treatyCount:d.treaties.length};
+  }
+  function ensureDiplomacy(s){
+    if(!s?.world?.order?.namedAdventurers?.initialized)return {initialized:false};
+    return initializeDiplomacy(s,[]);
+  }
+  function getDiplomacyRelation(s,fromId,toId){
+    ensureDiplomacy(s);const relation=getRelationship(s,String(fromId),String(toId)),d=diplomacyState(s),key=relationshipKey(String(fromId),String(toId));
+    if(d.fearRelations[key]===undefined)d.fearRelations[key]=diplomacyFearDefault(s,String(fromId),String(toId));
+    const fear=clamp(Number(d.fearRelations[key])||0,0,100),fearTier=DIPLOMACY_FEAR_TIERS.find(tier=>fear>=tier.min&&fear<=tier.max)||DIPLOMACY_FEAR_TIERS[0];
+    return {fromId:String(fromId),toId:String(toId),trust:relation.trust,bond:relation.bond,fear,trustRank:relationshipTier(relation.trust,"trust"),bondRank:relationshipTier(relation.bond,"bond"),fearRank:fearTier.name};
+  }
+  function adjustDiplomacyFear(s,fromId,toId,amount){
+    const d=diplomacyState(s),key=relationshipKey(String(fromId),String(toId));
+    if(d.fearRelations[key]===undefined)d.fearRelations[key]=diplomacyFearDefault(s,String(fromId),String(toId));
+    d.fearRelations[key]=clamp(Math.round((Number(d.fearRelations[key])+(Number(amount)||0))*100)/100,0,100);return d.fearRelations[key];
+  }
+  function recordDiplomacyHistory(s,entry){
+    const d=diplomacyState(s),countryId=entry.countryId||null,dc=countryId?d.countries[countryId]:null;
+    const record={id:uid("diplomacy"),day:Number(s.meta?.day)||1,turn:Number(s.meta?.turn)||1,...clone(entry)};
+    d.history.unshift(record);if(d.history.length>100)d.history.length=100;
+    if(entry.text)addEvent(s,"diplomacy",entry.text,{countryId,countryName:dc?.name||null,action:entry.action||null});
+    return record;
+  }
+  function diplomacyOfferChance(s,countryId,type){
+    ensureDiplomacy(s);const registry=adventurerWorld(s),country=registry.countries[String(countryId)],dc=diplomacyState(s).countries[String(countryId)];
+    if(!country||!dc)return 0;
+    const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
+    if(!leader||leader.status==="dead"||leader.status==="retired")return 0;
+    const traits=leader.nationalLeadership?.traits||{},relation=getRelationship(s,leader.id,"player"),fear=getDiplomacyRelation(s,leader.id,"player").fear;
+    const alignment=normalizeDiplomacyFaction(country.factionAlignment),goals=[leader.nationalLeadership?.primaryGoal,...(leader.nationalLeadership?.secondaryGoals||[])];
+    let chance=0;
+    if(type==="vassalage"){
+      chance=-2+relation.trust*.25+relation.bond*.10+fear*.25+(Number(traits.diplomacy)||50)*.15+(Number(traits.pragmatism)||50)*.15+(Number(traits.fearfulness)||50)*.15-(Number(traits.independence)||50)*.10;
+      if(alignment==="neutral"&&goals.includes("seek_chaos_protection"))chance+=10;
+      if(alignment==="order")chance-=18;if(alignment==="chaos")chance+=8;if(dc.status==="vassal")return 0;
+    }else{
+      chance=14+relation.trust*.48+relation.bond*.12+(Number(traits.diplomacy)||50)*.18+(Number(traits.pragmatism)||50)*.12+(Number(traits.greed)||50)*.04-(Number(traits.independence)||50)*.06;
+      if(alignment==="order")chance-=8;if(alignment==="neutral")chance+=5;
+      if(type==="protection_pact"&&alignment==="neutral"&&goals.includes("seek_chaos_protection"))chance+=12;
+      if(type==="covert_trade")chance+=(Number(traits.deceitfulness)||50)*.10;
+    }
+    return clamp(Math.round(chance),0,100);
+  }
+  function diplomacyResolutionRoll(s,countryId,type){
+    const d=diplomacyState(s);d.resolutionSequence++;
+    return diplomacySeed(s,String(countryId)+"|"+String(type)+"|"+String(s.meta?.turn||1)+"|"+d.resolutionSequence)%100;
+  }
+  function diplomacyCreateTreaty(s,countryId,type,options={}){
+    const d=diplomacyState(s),registry=adventurerWorld(s),country=registry.countries[String(countryId)],dc=d.countries[String(countryId)];
+    if(!country||!dc)throw new Error("The diplomatic country no longer exists.");
+    if(!DIPLOMACY_TREATIES[type])throw new Error("Unknown diplomatic agreement.");
+    if(d.treaties.some(treaty=>treaty.countryId===String(countryId)&&treaty.type===type&&treaty.status==="active"))throw new Error("This agreement is already active.");
+    const treaty={id:uid("treaty"),type,countryId:String(countryId),countryName:country.name,status:"active",secret:!!options.secret,createdDay:Number(s.meta?.day)||1,
+      expiresDay:options.expiresDay===null?null:(Number(options.durationDays)>0?(Number(s.meta?.day)||1)+Math.floor(Number(options.durationDays)):null),terms:clone(options.terms||{})};
+    d.treaties.unshift(treaty);if(d.treaties.length>200)d.treaties.length=200;dc.treatyIds.push(treaty.id);
+    if(type==="open_borders")setForeignAdventurerPermission(s,country.name,true);
+    if(type==="protection_pact")dc.protectionPact=true;
+    const leaderId=country.leaderId;
+    if(leaderId){
+      const relation=type==="cultural_exchange"?{trust:3,bond:4}:type==="vassalage"?{trust:2,bond:1}:{trust:3,bond:1};
+      adjustRelationship(s,leaderId,"player",relation);adjustRelationship(s,"player",leaderId,{trust:2,bond:1});
+      adjustDiplomacyFear(s,leaderId,"player",type==="vassalage"?0:-2);
+    }
+    return treaty;
+  }
+  function diplomacyCreateProposal(s,values){
+    const d=diplomacyState(s),proposal={id:uid("proposal"),status:"pending",createdDay:Number(s.meta?.day)||1,createdTurn:Number(s.meta?.turn)||1,
+      fromCountryId:values.fromCountryId||"player",toCountryId:values.toCountryId||"player",countryId:values.countryId||values.fromCountryId||null,
+      type:values.type||"proposal",secret:!!values.secret,title:values.title||"Diplomatic Proposal",description:values.description||"",
+      expiresDay:(Number(s.meta?.day)||1)+Math.max(3,Math.floor(Number(values.durationDays)||30))};
+    d.proposals.unshift(proposal);if(d.proposals.length>100)d.proposals.length=100;return proposal;
+  }
+  function diplomacyOfferVassalage(s,countryId){
+    const registry=adventurerWorld(s),country=registry.countries[String(countryId)],dc=diplomacyState(s).countries[String(countryId)];
+    const leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
+    if(!country||!dc||!leader)throw new Error("A living national leader is required for vassalage.");
+    if(dc.subjectStatus==="vassal")throw new Error("This country is already a Chaos vassal.");
+    const chance=diplomacyOfferChance(s,countryId,"vassalage"),roll=diplomacyResolutionRoll(s,countryId,"vassalage"),accepted=roll<chance;
+    const originalFaction=normalizeDiplomacyFaction(country.factionAlignment);
+    const proposal=diplomacyCreateProposal(s,{fromCountryId:"player",toCountryId:countryId,countryId,type:"vassalage",title:"Offer of Political Vassalage",description:country.name+" was offered political vassalage under Chaos.",durationDays:30});
+    proposal.status=accepted?"accepted":"rejected";proposal.responseDay=Number(s.meta?.day)||1;proposal.chance=chance;proposal.roll=roll;
+    if(accepted){
+      dc.originalFactionAlignment=dc.originalFactionAlignment||originalFaction;dc.factionAlignment="chaos";dc.subjectStatus="vassal";dc.status="vassal";dc.protectionFaction="chaos";
+      dc.autonomy=65;const relation=getDiplomacyRelation(s,leader.id,"player");
+      dc.loyalty=clamp(Math.round(35+relation.trust*.35+relation.bond*.15-relation.fear*.08),10,100);
+      country.factionAlignment="chaos";country.subjectStatus="vassal";
+      diplomacyCreateTreaty(s,countryId,"vassalage",{terms:{overlord:"Chaos",autonomy:dc.autonomy,originalFactionAlignment:originalFaction}});
+      adjustRelationship(s,leader.id,"player",{trust:8,bond:2});if(relation.trust>=relation.fear)adjustDiplomacyFear(s,leader.id,"player",-3);
+      recordDiplomacyHistory(s,{countryId,action:"vassalage_accepted",text:country.name+" accepted political vassalage under Chaos. Its political faction alignment is now Chaos."});
+      return {accepted:true,chance,roll,proposalId:proposal.id,message:country.name+" accepted vassalage. It is now politically aligned with Chaos and is protected from Neutral/Order-side elimination in a Chaos victory."};
+    }
+    adjustRelationship(s,leader.id,"player",{trust:-4});adjustDiplomacyFear(s,leader.id,"player",5);
+    recordDiplomacyHistory(s,{countryId,action:"vassalage_rejected",text:country.name+" rejected the offer of political vassalage."});
+    return {accepted:false,chance,roll,proposalId:proposal.id,message:country.name+" rejected the offer of vassalage."};
+  }
+  function processDiplomacyTurn(s){
+    const initialized=ensureDiplomacy(s);if(!initialized.initialized)return {processed:false};
+    const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));if(d.lastProcessedDay===day)return {processed:false,day};
+    d.lastProcessedDay=day;const registry=adventurerWorld(s);
+    for(const treaty of d.treaties){
+      if(treaty.status!=="active")continue;
+      if(Number.isFinite(treaty.expiresDay)&&treaty.expiresDay!==null&&day>=treaty.expiresDay){
+        treaty.status="expired";treaty.expiredDay=day;
+        recordDiplomacyHistory(s,{countryId:treaty.countryId,action:"treaty_expired",text:(treaty.countryName||"A country")+" allowed its "+(DIPLOMACY_TREATIES[treaty.type]?.name||treaty.type)+" to expire."});
+        continue;
+      }
+      const country=registry.countries[treaty.countryId],dc=d.countries[treaty.countryId];if(!country||!dc||!country.leaderId)continue;
+      const effect=DIPLOMACY_TREATIES[treaty.type]||{};
+      if(effect.dailyTrust||effect.dailyBond)adjustRelationship(s,country.leaderId,"player",{trust:Number(effect.dailyTrust)||0,bond:Number(effect.dailyBond)||0});
+    }
+    for(const country of Object.values(registry.countries||{})){
+      const dc=d.countries[country.id],leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
+      if(!dc||!leader||leader.status==="dead"||leader.status==="retired")continue;
+      if(dc.embassy)adjustRelationship(s,leader.id,"player",{trust:.18,bond:.04});
+      if(dc.subjectStatus==="vassal"){
+        const relation=getRelationship(s,leader.id,"player");
+        dc.loyalty=clamp(Math.round((Number(dc.loyalty)||0)+(relation.trust-45)*.012+(relation.bond-20)*.006),0,100);
+      }
+      if(day-(Number(dc.lastAiProposalDay)||0)<12)continue;
+      const neighbors=(country.neighborIds||[]).map(id=>registry.countries[id]).filter(Boolean);
+      let rival=null,rivalFear=0;
+      for(const neighbor of neighbors){
+        if(!neighbor.leaderId)continue;
+        const fear=Number(d.fearRelations[relationshipKey(leader.id,neighbor.leaderId)]??diplomacyFearDefault(s,leader.id,neighbor.leaderId))||0;
+        if(fear>rivalFear){rivalFear=fear;rival=neighbor;}
+      }
+      if(!rival||rivalFear<35)continue;
+      const playerRelation=getDiplomacyRelation(s,leader.id,"player"),leadership=leader.nationalLeadership||{},traits=leadership.traits||{};
+      const faction=normalizeDiplomacyFaction(country.factionAlignment),goalList=[leadership.primaryGoal,...(leadership.secondaryGoals||[])];
+      let proposalType=null,proposalChance=0;
+      if(faction==="neutral"&&rivalFear>playerRelation.fear+8&&playerRelation.trust>=25&&(goalList.includes("seek_chaos_protection")||(Number(traits.fearfulness)||0)>=65)){
+        proposalType="request_protection";proposalChance=10+(rivalFear-playerRelation.fear)*.65+(Number(traits.pragmatism)||50)*.12;
+      }else if(faction==="order"&&rivalFear>playerRelation.fear+12&&(Number(traits.pragmatism)||0)>=65&&(Number(traits.deceitfulness)||0)>=55){
+        proposalType="covert_trade";proposalChance=6+(rivalFear-playerRelation.fear)*.55+(Number(traits.pragmatism)||50)*.14;
+      }
+      if(!proposalType)continue;dc.lastAiProposalDay=day;
+      const roll=diplomacySeed(s,country.id+"|ai-proposal|"+day)%100;if(roll>=clamp(proposalChance,0,80))continue;
+      const secret=proposalType==="covert_trade",title=proposalType==="request_protection"?"Request for Chaos Protection":"Secret Offer of Cooperation";
+      const description=proposalType==="request_protection"
+        ?country.name+" privately requests aid and a protection relationship with Chaos because it fears a neighboring power."
+        :country.name+" privately seeks cooperation with Chaos because its ruler fears a stronger neighboring kingdom more than the Demon Lords.";
+      const proposal=diplomacyCreateProposal(s,{fromCountryId:country.id,toCountryId:"player",countryId:country.id,type:proposalType,title,description,secret,durationDays:30});
+      recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal",proposalId:proposal.id,text:country.name+" sent a diplomatic proposal to the Demon Lord."});
+    }
+    for(const proposal of d.proposals)if(proposal.status==="pending"&&Number(proposal.expiresDay)<=day){proposal.status="expired";proposal.responseDay=day;}
+    return {processed:true,day};
+  }
+  function applyDiplomacyAction(s,action={}){
+    if(!action||typeof action!=="object")throw new Error("A diplomatic action is required.");
+    if(!ensureDiplomacy(s).initialized)throw new Error("The country leadership registry has not initialized.");
+    const d=diplomacyState(s),registry=adventurerWorld(s),type=String(action.type||"");
+    if(type==="respond_proposal"){
+      const proposal=d.proposals.find(item=>item.id===String(action.proposalId)&&item.status==="pending"&&item.toCountryId==="player");
+      if(!proposal)throw new Error("That diplomatic proposal is no longer available.");
+      const country=registry.countries[proposal.countryId],dc=d.countries[proposal.countryId],leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
+      if(!country||!dc||!leader)throw new Error("The proposing country's leader is no longer available.");
+      spendAP(s,3);
+      if(action.accept===true){
+        if(proposal.type==="request_protection")diplomacyCreateTreaty(s,country.id,"protection_pact",{terms:{requestedByCountry:true,changesFactionAlignment:false}});
+        else if(proposal.type==="covert_trade")diplomacyCreateTreaty(s,country.id,"trade_agreement",{secret:true,terms:{covert:true}});
+        else throw new Error("This proposal type is not supported by the current diplomacy release.");
+        proposal.status="accepted";proposal.responseDay=Number(s.meta?.day)||1;
+        adjustRelationship(s,leader.id,"player",{trust:6,bond:2});adjustDiplomacyFear(s,leader.id,"player",-2);
+        recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal_accepted",text:"The Demon Lord accepted "+country.name+"'s diplomatic proposal."});
+        return {accepted:true,message:country.name+"'s proposal was accepted. The agreement is now active."};
+      }
+      proposal.status="rejected";proposal.responseDay=Number(s.meta?.day)||1;adjustRelationship(s,leader.id,"player",{trust:-2});
+      recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal_rejected",text:"The Demon Lord rejected "+country.name+"'s diplomatic proposal."});
+      return {accepted:false,message:country.name+"'s proposal was rejected."};
+    }
+    const countryId=String(action.countryId||""),country=registry.countries[countryId],dc=d.countries[countryId];
+    if(!country||!dc)throw new Error("Select a valid diplomatic country.");
+    const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
+    if(!leader||leader.status==="dead"||leader.status==="retired")throw new Error("This country has no living national leader.");
+    if(type==="send_resource"){
+      const resource=String(action.resource||""),allowed=["gold","silver","copper","herb","iron","hide","wood"];
+      if(!allowed.includes(resource))throw new Error("That resource cannot be sent diplomatically.");
+      const amount=Math.floor(Number(action.amount)||0),maximum=resource==="gold"?1000:(resource==="silver"||resource==="copper"?500:50);
+      if(amount<1||amount>maximum)throw new Error("Choose a valid resource amount.");
+      s.inventory=s.inventory||{gold:0,silver:0,copper:0,materials:{}};s.inventory.materials=s.inventory.materials||{};
+      const available=(resource==="gold"||resource==="silver"||resource==="copper")?Math.max(0,Number(s.inventory[resource])||0):Math.max(0,Number(s.inventory.materials[resource])||0);
+      if(available<amount)throw new Error("You do not have enough "+resource+" to send.");
+      spendAP(s,5);
+      if(resource==="gold"||resource==="silver"||resource==="copper")s.inventory[resource]=available-amount;else s.inventory.materials[resource]=available-amount;
+      dc.aidReceived[resource]=(Number(dc.aidReceived[resource])||0)+amount;
+      const gain=resource==="gold"?Math.min(8,1+amount/100):Math.min(5,1+amount/10);
+      adjustRelationship(s,leader.id,"player",{trust:gain,bond:Math.min(2,amount/10)});
+      adjustRelationship(s,"player",leader.id,{trust:Math.min(4,gain/2),bond:Math.min(1,amount/20)});
+      adjustDiplomacyFear(s,leader.id,"player",-Math.min(3,gain*.25));
+      const message="Sent "+amount+" "+resource+" to "+country.name+".";
+      recordDiplomacyHistory(s,{countryId,action:"resource_aid",resource,amount,text:message});return {message};
+    }
+    if(type==="establish_embassy"){
+      if(dc.embassy)throw new Error("An embassy is already established in this country.");
+      if((Number(s.inventory?.gold)||0)<100)throw new Error("Establishing an embassy costs 100 gold.");
+      spendAP(s,10);s.inventory.gold-=100;dc.embassy=true;dc.embassyEstablishedDay=Number(s.meta?.day)||1;
+      adjustRelationship(s,leader.id,"player",{trust:5,bond:2});adjustRelationship(s,"player",leader.id,{trust:2,bond:1});adjustDiplomacyFear(s,leader.id,"player",-3);
+      recordDiplomacyHistory(s,{countryId,action:"embassy_established",text:"A Chaos diplomatic embassy was established in "+country.name+"."});
+      return {message:"Embassy established in "+country.name+". It will improve relations gradually each in-game day."};
+    }
+    if(type==="propose_treaty"){
+      const treatyType=String(action.treatyType||"");
+      if(!["trade_agreement","open_borders","cultural_exchange","mutual_assistance","protection_pact"].includes(treatyType))throw new Error("That agreement is not available in this release.");
+      if(d.treaties.some(t=>t.countryId===countryId&&t.type===treatyType&&t.status==="active"))throw new Error("This agreement is already active.");
+      spendAP(s,8);
+      const chance=diplomacyOfferChance(s,countryId,treatyType),roll=diplomacyResolutionRoll(s,countryId,treatyType),accepted=roll<chance;
+      const proposal=diplomacyCreateProposal(s,{fromCountryId:"player",toCountryId:countryId,countryId,type:treatyType,title:DIPLOMACY_TREATIES[treatyType].name,description:"The Demon Lord proposed a "+DIPLOMACY_TREATIES[treatyType].name+" to "+country.name+"."});
+      proposal.status=accepted?"accepted":"rejected";proposal.responseDay=Number(s.meta?.day)||1;proposal.chance=chance;proposal.roll=roll;
+      if(accepted){
+        diplomacyCreateTreaty(s,countryId,treatyType);
+        recordDiplomacyHistory(s,{countryId,action:"treaty_accepted",treatyType,text:country.name+" accepted the "+DIPLOMACY_TREATIES[treatyType].name+"."});
+        return {accepted:true,chance,roll,proposalId:proposal.id,message:country.name+" accepted the "+DIPLOMACY_TREATIES[treatyType].name+"."};
+      }
+      adjustRelationship(s,leader.id,"player",{trust:-1});
+      recordDiplomacyHistory(s,{countryId,action:"treaty_rejected",treatyType,text:country.name+" rejected the "+DIPLOMACY_TREATIES[treatyType].name+"."});
+      return {accepted:false,chance,roll,proposalId:proposal.id,message:country.name+" rejected the "+DIPLOMACY_TREATIES[treatyType].name+"."};
+    }
+    if(type==="offer_vassalage"){spendAP(s,15);return diplomacyOfferVassalage(s,countryId);}
+    if(type==="revoke_treaty"){
+      const treaty=d.treaties.find(item=>item.id===String(action.treatyId)&&item.countryId===countryId&&item.status==="active");
+      if(!treaty)throw new Error("That agreement is not active.");
+      spendAP(s,5);treaty.status="terminated";treaty.terminatedDay=Number(s.meta?.day)||1;
+      if(treaty.type==="vassalage"){
+        dc.status="independent";dc.subjectStatus="independent";dc.protectionFaction=null;dc.autonomy=100;dc.loyalty=100;
+        country.factionAlignment=dc.originalFactionAlignment||dc.initialFactionAlignment||"neutral";dc.factionAlignment=country.factionAlignment;
+        adjustRelationship(s,leader.id,"player",{trust:-12,bond:-4});adjustDiplomacyFear(s,leader.id,"player",8);
+      }
+      if(treaty.type==="protection_pact")dc.protectionPact=false;
+      if(treaty.type==="open_borders"&&!d.treaties.some(item=>item.countryId===countryId&&item.type==="open_borders"&&item.status==="active"&&item.id!==treaty.id))setForeignAdventurerPermission(s,country.name,false);
+      recordDiplomacyHistory(s,{countryId,action:"treaty_terminated",treatyType:treaty.type,text:"The Demon Lord terminated the "+(DIPLOMACY_TREATIES[treaty.type]?.name||treaty.type)+" with "+country.name+"."});
+      return {message:"The agreement with "+country.name+" was terminated."};
+    }
+    throw new Error("Unknown diplomatic action.");
+  }
+
   function initializeAdventurerWorld(s,countries=[],options={}){
     const o=ensureOrderSystems(s),registry=o.namedAdventurers;
-    if(registry.initialized)return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:Object.keys(registry.countries).length,partyCount:Object.keys(registry.parties).length});
+    if(registry.initialized){initializeDiplomacy(s,countries);return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:Object.keys(registry.countries).length,partyCount:Object.keys(registry.parties).length});}
     if(!Array.isArray(countries)||!countries.length)return {initialized:false,reason:"Country population data has not been supplied."};
     registry.countries={};registry.adventurers={};registry.governmentHeads={};registry.parties={};registry.nextNameIndex=1;
     registry.activePopulationFraction=ADVENTURER_ACTIVE_POPULATION_FRACTION;registry.classRankWeights={...ADVENTURER_CLASS_RANK_WEIGHTS};
     registry.totalPopulation=0;registry.totalActive=0;registry.totalReserves=0;registry.totalDeaths=0;
     for(const source of countries){
       const population=Math.max(0,Math.floor(Number(source.startingAdventurerPopulation??source.adventurerPopulation??source.population?.adventurers)||0));
-      if(!population)continue;
       const country={id:String(source.id||source.name||"country-"+Object.keys(registry.countries).length),name:String(source.name||source.displayName||source.id||"Unknown Country"),origin:source.origin||null};
       // The 0.05% setting applies to the field roster, not the government head.
       // Tiny countries may have no deployable party until their pool is large enough.
@@ -2722,10 +3096,11 @@
       fieldCount=Math.max(0,Math.min(Math.max(0,population-1),fieldCount));
       const record={id:country.id,name:country.name,origin:country.origin,startingPopulation:population,currentPopulation:population,
         activePopulation:fieldCount+1,activeAdventurerCount:fieldCount,reservePopulation:Math.max(0,population-fieldCount-1),
-        governmentHeadId:null,adventurerIds:[],partyIds:[],deaths:0,initializedTurn:s.meta?.turn||1};
+        governmentHeadId:null,leaderId:null,factionAlignment:normalizeDiplomacyFaction(source.factionAlignment),initialFactionAlignment:normalizeDiplomacyFaction(source.factionAlignment),neighborIds:Array.isArray(source.neighborIds)?[...new Set(source.neighborIds.map(String))]:[],territoryCount:Math.max(1,Math.floor(Number(source.territoryCount)||1)),polityTitle:source.polityTitle||"Realm",capitalName:source.capitalName||null,governmentType:source.governmentType||null,
+        adventurerIds:[],partyIds:[],deaths:0,initializedTurn:s.meta?.turn||1};
       registry.countries[country.id]=record;
       const head=makePersistentAdventurer(s,registry,country,"S",{governmentHead:true});
-      record.governmentHeadId=head.id;
+      record.governmentHeadId=head.id;record.leaderId=head.id;
       const members=[];
       for(let i=0;i<fieldCount;i++)members.push(makePersistentAdventurer(s,registry,country,rollAdventurerClassRank()));
       partitionPersistentAdventurers(s,registry,record,members);
@@ -2739,6 +3114,7 @@
       }
     }
     registry.initialized=true;registry.initializedTurn=s.meta?.turn||1;registry.initializedDay=Number(s.meta?.day)||1;
+    initializeDiplomacy(s,countries);
     const summary={countries:Object.keys(registry.countries).length,active:registry.totalActive,reserves:registry.totalReserves,parties:Object.keys(registry.parties).length};
     addEvent(s,"adventurers","Named adventurers and persistent parties entered the world. "+summary.active.toLocaleString()+" materialized from 0.05% of national pools.");
     return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:summary.countries,partyCount:summary.parties});
@@ -3820,7 +4196,7 @@
       }}
     updateBattleClearState(b);
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);}
+  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
   function syncPersistentRaidOutcome(s,b){
     const registry=s.world?.order?.namedAdventurers;
     if(!registry?.initialized)return {tracked:0,deaths:0,wipedParties:[]};
@@ -6108,11 +6484,11 @@
     return JSON.stringify(out);
   }
   function load(raw) {const parsed=typeof raw==="string"?JSON.parse(raw):clone(raw);const s=parsed?.format==="three-factions-dungeon-state"&&parsed.state?clone(parsed.state):parsed;s.player.raceChosen=s.player.raceChosen===true||String(s.player.race||"").toLowerCase()!=="demon lord";ensureXPProgression(s.player,"demonLord");for(const character of s.units||[])grantCharacterXP(character,0,{type:xpProgressionType(character)});for(const character of s.vassals||[])grantCharacterXP(character,0,{type:"vassal"});for(const character of s.combat?.enemies||[])grantCharacterXP(character,0,{type:"adventurer"});s.inventory=s.inventory||{items:[],materials:{},gold:0};s.inventory.offerPool=Array.isArray(s.inventory.offerPool)?s.inventory.offerPool:[];const refreshItemDefinition=item=>{if(!item||typeof item!=="object")return item;const id=item.catalogId||item.key||item.id,definition=id&&window.GameItemCatalog?.get?.(id);if(!definition)return item;const instanceFields=["instanceId","durability","maxDurability","upgrades","enchantments","sockets","customName","quantity","count","stackCount","bound","craftedAt","ownerId"];const instance={};for(const key of instanceFields)if(item[key]!==undefined)instance[key]=clone(item[key]);return {...definition,...instance,catalogId:definition.id};};s.inventory.items=(s.inventory.items||[]).map(refreshItemDefinition);for(const owner of [s.player,...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])])if(owner?.equipment&&typeof owner.equipment==="object"){for(const [slot,item] of Object.entries(owner.equipment))if(item)owner.equipment[slot]=refreshItemDefinition(item);}if(s.inventory.materials)delete s.inventory.materials.essence;s.inventory.gold=Math.max(0,Number.isFinite(s.inventory.gold)?s.inventory.gold:0,Number(s.inventory.zenny)||0);s.inventory.silver=Number.isFinite(s.inventory.silver)?Math.max(0,s.inventory.silver):0;s.inventory.copper=Number.isFinite(s.inventory.copper)?Math.max(0,s.inventory.copper):0;delete s.inventory.zenny;s.dungeon.lights=Array.isArray(s.dungeon.lights)?s.dungeon.lights:[];for(const f of s.dungeon.floors||[]){f.lightLevel=Number.isInteger(f.lightLevel)?clamp(f.lightLevel,0,7):5;f.lightingConfigured=!!f.lightingConfigured;}s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:(RACE_ELEMENTAL_AFFINITIES[String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark");s.player.size=clamp(Number(s.player.size)||1,SIZE_RULES.min,SIZE_RULES.max);s.player.battlePoints=battlePointsForSize(s.player.size);delete s.player.actionPoints;s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[]){if(r.template==="corridor")r.template="corridor_horizontal";const def=ROOM_CATALOG[r.template];if(def){r.name=def.name;r.dp=def.dp;r.apCost=def.ap;r.blocking=!!def.blocking;r.hostile=!!def.hostile;if(def.orientation)r.orientation=def.orientation;else delete r.orientation;}}for(const c of s.dungeon.conditions||[]){const def=CONDITION_CATALOG[c.key];if(def){c.name=def.name;c.description=def.description;c.dp=def.dp;c.apCost=def.ap;}}for(const [index,e] of (s.combat?.enemies||[]).entries()){ensureCharacterStats(e);e.level=Math.min(100,Math.max(1,Math.floor(Number(e.level)||1)));recordEvolutionMilestones(e);e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.size=1;e.totalSize=1;e.maxStack=5;e.poise=10;delete e.battlePoints;delete e.actionPoints;delete e.turnAP;e.attackElement=e.isAdventurer?null:(e.attackElement||e.elementalAffinity||null);e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];if(!e.isAdventurer)e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";initializeStamina(e);initializeMana(e);updatePainState(e);}s.player.baseMaxHp=Number(s.player.baseMaxHp)||1000;s.player.wounds=Array.isArray(s.player.wounds)?s.player.wounds:[];initializeBodyParts(s.player);updatePainState(s.player);s.player.maxHp=Math.max(1,Math.floor(s.player.baseMaxHp*(1-woundTotals(s.player).healthPct)));s.player.hp=Math.min(Number(s.player.hp)||s.player.maxHp,s.player.maxHp);initializeStamina(s.player);initializeMana(s.player);if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,battlePoints:battlePointsForSize(10),hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}else if(s.combat?.coreUnit){s.combat.coreUnit.size=Number(s.combat.coreUnit.size)||10;s.combat.coreUnit.battlePoints=battlePointsForSize(s.combat.coreUnit.size);delete s.combat.coreUnit.actionPoints;}for(const u of s.units||[]){if(u.vassal)u.battlePoints=battlePointsForSize(u.size||1);if(!u.vassal){const initialDef=UNIT_CATALOG[u.unitKey];u.level=Math.min(100,Math.max(1,Math.floor(Number(u.level)||1)));if(initialDef&&Number.isInteger(initialDef.evolution)){ensureCreatureEvolutionState(u,initialDef);ensureCharacterStats(u);recordEvolutionMilestones(u);if(u.status!=="defeated"&&u.status!=="dead")advanceCreatureEvolution(u);}else{ensureCharacterStats(u);recordEvolutionMilestones(u);}}const def=UNIT_CATALOG[u.unitKey];if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);u.stackOrders=u.stackOrders||u.orders||"guard";u.stackGoal=u.stackGoal??u.goal??null;u.orders=u.stackOrders;}if(def){const oldMax=Math.max(1,Number(u.maxHp)||Number(u.hp)||def.hp),hpRatio=clamp((Number(u.hp)||0)/oldMax,0,1),count=Math.max(1,Number(u.count)||1);u.name=def.name;u.rank=Number.isInteger(def.evolution)?calculateCharacterOverallRank(u):def.rank;u.overallRank=u.rank;u.baseXP=Number(def.baseXP)||u.baseXP||10;u.role=def.role;u.icon=def.icon||"◆";if(def.creatureSkillPools){ensureCreatureSkillState(u,def);if(def.personality==="uncaring"){u.personality="uncaring";u.resourcePersonality="balanced";u.playstyle=clone(def.playstyle||u.playstyle||{});}}u.damage=def.damage;u.size=def.size;u.unitMaxHp=def.hp;u.elementalAffinity=def.elementalAffinity||"earth";u.maxHp=def.hp*count;u.hp=u.maxHp*hpRatio;}if(u.unitKey==="slime"){u.unitMaxHp=1000000;u.maxHp=1000000*Math.max(1,u.count||1);u.hp=u.maxHp;u.damage=0;}u.size=clamp(Number(u.size)||Number(def?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;delete u.actionPoints;delete u.turnAP;u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=def?.attackElement||u.elementalAffinity||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);initializeStamina(u);initializeMana(u);updatePainState(u);}for(const v of s.vassals||[]){ensureCharacterStats(v);recordEvolutionMilestones(v);const stats=vassalCombatStats(v),oldMax=Math.max(1,Number(v.maxHp)||Number(v.hp)||stats.hp),ratio=clamp((Number(v.hp)||0)/oldMax,0,1);v.maxHp=stats.hp;v.hp=Math.min(stats.hp,stats.hp*ratio);v.damage=stats.damage;v.speed=stats.speed;const proxy=s.units.find(u=>u.vassalId===v.id);if(proxy){const proxyMax=Math.max(1,Number(proxy.maxHp)||stats.hp),proxyRatio=clamp((Number(proxy.hp)||0)/proxyMax,0,1);proxy.name=v.name;proxy.rank=stats.rank;proxy.level=stats.level;proxy.sp=v.sp;proxy.statRanks=clone(v.statRanks);proxy.statInvestment=clone(v.statInvestment);proxy.statProgress=clone(v.statProgress);proxy.evolution=clone(v.evolution);proxy.role=stats.role;proxy.className=stats.role;proxy.size=stats.size;proxy.totalSize=stats.size;proxy.maxStack=1;proxy.poise=stats.size*10;delete proxy.actionPoints;delete proxy.turnAP;proxy.maxHp=stats.hp;proxy.hp=Math.min(stats.hp,stats.hp*proxyRatio);proxy.damage=stats.damage;proxy.speed=stats.speed;proxy.baseSpeed=stats.speed;proxy.range=stats.range;proxy.elementalAffinity=RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark";}initializeStamina(v);initializeMana(v);updatePainState(v);}for(const v of s.vassals||[]){const proxy=s.units.find(u=>u.vassalId===v.id);if(proxy?.stackUnitId){v.stackUnitId=proxy.stackUnitId;v.stackGroupId=proxy.stackGroupId||v.stackGroupId||null;v.leadsStack=!!(proxy.stackLeader||v.leadsStack);const stack=s.units.find(u=>!u.vassal&&u.id===v.stackUnitId)||s.units.find(u=>!u.vassal&&(u.stackGroupId||u.id)===v.stackGroupId);if(stack){stack.vassalIds=Array.isArray(stack.vassalIds)?stack.vassalIds:[];if(!stack.vassalIds.includes(v.id))stack.vassalIds.push(v.id);proxy.orders=stack.stackOrders||stack.orders||v.orders||"guard";v.orders=proxy.orders;}}else{v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;}}if(!s.dungeon.rooms.some(r=>r.template==="throne_room")){const f=s.dungeon.floors.find(v=>v.id==="floor-1")||s.dungeon.floors[0],core=f.core||{x:9,y:9},candidates=[{x:core.x-1,y:core.y},{x:core.x,y:core.y-1},{x:core.x+1,y:core.y},{x:core.x,y:core.y+1}],spot=candidates.find(p=>p.x>=0&&p.y>=0&&p.x<f.width&&p.y<f.height&&!(p.x===f.entrance.x&&p.y===f.entrance.y)&&!s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y));if(spot){const id="throne-room-migrated";s.dungeon.rooms.push({id,floorId:f.id,template:"throne_room",name:"Throne Room",x:spot.x,y:spot.y,dp:0,apCost:0,blocking:false,hostile:false});const cell=cellAt(f,spot.x,spot.y);if(cell){cell.type="throne_room";cell.room=id;}}}
-    ensureOrderSystems(s);ensureRelationships(s);assertState(s);return s;}
+    ensureOrderSystems(s);ensureRelationships(s);ensureDiplomacy(s);assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
-    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,startOrderVengeance,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
