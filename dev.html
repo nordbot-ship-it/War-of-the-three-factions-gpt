@@ -171,7 +171,7 @@ window.addEventListener('message',event=>{
 });
 
 const uiIconImageCache=new Map();
-const UI_ICON_PRELOAD=['tab_dungeon','tab_units','tab_alchemy','tab_vassals','tab_prisoners','tab_combat','tab_events','tab_parties','tab_intel','xp','ap','dp','bp','hp_black','hp_green','hp_orange','hp_red','hp_yellow','mana','stamina'];
+const UI_ICON_PRELOAD=['tab_dungeon','tab_units','tab_alchemy','tab_vassals','tab_prisoners','tab_combat','tab_events','tab_intel','xp','ap','dp','bp','hp_black','hp_green','hp_orange','hp_red','hp_yellow','mana','stamina'];
 const UI_ICON_FALLBACKS={coin_gold:'◆',coin_silver:'◇',coin_copper:'●',xp:'✦',ap:'✧',dp:'◆',bp:'⚔',mana:'✧',stamina:'ϟ',stat_point:'✦',stat_body:'◆',stat_power:'◆',stat_magic:'✧',stat_mana:'✧',stat_knowledge:'◈',hp_black:'♥',hp_green:'♥',hp_orange:'♥',hp_red:'♥',hp_yellow:'♥',tab_dungeon:'▦',tab_units:'♟',tab_alchemy:'⚗',tab_vassals:'♜',tab_prisoners:'▣',tab_combat:'⚔',tab_events:'⚑',tab_parties:'♟',tab_intel:'◉'};
 function uiIconEntry(name){
  const key=String(name||'');
