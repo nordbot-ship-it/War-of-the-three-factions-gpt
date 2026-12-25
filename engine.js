@@ -84,6 +84,7 @@
     player.species=definition.species||definition.race||"demon_lord";
     player.baseSpeed=Number(definition.speed)||10;
     player.size=Number(definition.size)||1;player.totalSize=player.size;
+    player.maxStack=Number(definition.maxStack)||1;
     player.poise=player.size*10;player.battlePoints=battlePointsForSize(player.size);
     player.baseXP=Number(definition.baseXP)||DEMON_LORD_BASE_DEFINITION.baseXP;
     return definition;
@@ -221,7 +222,7 @@
       prisoners:[],dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
       world:{population:{order:5598600000,neutral:1398600000,chaos:1400000},territoryLedger:[],relationships:[],order:{}}
     };
-    ensureOrderSystems(state);ensureRelationships(state);ensureDemonLordRaceProgress(state.player);refreshDemonLordCurrentLight(state);refreshDemonLordDerivedResources(state.player,{preserveRatio:true});return state;
+    applyDemonLordCreatureDefinition(state.player);ensureOrderSystems(state);ensureRelationships(state);ensureDemonLordRaceProgress(state.player);refreshDemonLordCurrentLight(state);refreshDemonLordDerivedResources(state.player,{preserveRatio:true});return state;
   }
 
   function assertState(s) {
