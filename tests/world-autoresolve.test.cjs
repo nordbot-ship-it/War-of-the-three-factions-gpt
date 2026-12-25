@@ -46,7 +46,7 @@ function createWorldState() {
   return { state, registry, sourceParty, targetParty };
 }
 
-test("world autoresolve runs the tactical combat engine without advancing the global clock", () => {
+test("world autoresolve compares power rankings without advancing the global clock", () => {
   const game = createWorldState();
   const beforeTurn = game.state.meta.turn;
   const beforeDay = game.state.meta.day;
@@ -54,6 +54,7 @@ test("world autoresolve runs the tactical combat engine without advancing the gl
   const result = E.resolveWorldRaidBattle(game.state, {
     operation: { id: "test-operation", mission: "dungeon_clear" },
     attackerPartyId: game.sourceParty.id,
+    attackerParty: game.sourceParty,
     attackerName: game.sourceParty.name,
     attackerCountryId: "source",
     attackerCountryName: "Source",
@@ -61,18 +62,21 @@ test("world autoresolve runs the tactical combat engine without advancing the gl
     targetSite: { id: "remote-site", tileId: "target-dungeon", name: "Remote Dungeon", rank: "F" },
     targetKind: "dungeon",
     mission: "dungeon_clear",
-    maxCombatTurns: 8
+    random: () => 0.5
   });
 
   assert.equal(result.battleReport.type, "world_autoresolve");
+  assert.equal(result.battleReport.method, "power_roll");
   assert.equal(result.battleReport.mission, "dungeon_clear");
-  assert.ok(result.battleReport.turns <= 8);
-  assert.ok(["attacker", "defender"].includes(result.battleReport.winner));
-  assert.equal(result.combatRecordsApplied, true);
+  assert.ok(result.battleReport.attackerPower > 0);
+  assert.ok(result.battleReport.defenderPower > 0);
+  assert.ok(["Domination", "Decisive", "Pyrrhic Victory", "Draw", "Defeat", "Crushing Defeat", "Wipe"].includes(result.battleReport.outcome));
+  assert.ok(["attacker", "defender", null].includes(result.battleReport.winner));
+  assert.equal(result.combatRecordsApplied, false);
   assert.equal(game.state.meta.turn, beforeTurn);
   assert.equal(game.state.meta.day, beforeDay);
-  assert.ok(!game.state.combat?.active, "the temporary battle must not be left active in the saved game");
-  assert.ok(game.registry.parties[game.sourceParty.id].records.raidsCompleted >= 0);
+  assert.ok(!game.state.combat?.active, "the power-roll battle must not leave a tactical combat in the saved game");
+  assert.equal(Object.hasOwn(result.battleReport.powerBreakdown.attacker, "members"), false, "reports must not store full party objects");
 });
 
 test("a remote party defense uses real defender members and returns their updated combat state", () => {
@@ -107,12 +111,14 @@ test("a monster-only player expedition applies party injuries without replacing 
     {
       id: "player-monster-one", name: "Player Monster One", unitKey: "wolf", status: "active",
       hp: 80, maxHp: 80, damage: 12, count: 1, size: 1, totalSize: 1,
+      stamina: 0, mana: 0, statusEffects: [{ id: "slow", stacks: 3 }],
       maxStack: 4, poise: 10, role: "melee", rank: "C", overallRank: "C",
       speed: 20, baseSpeed: 20, position: { x: 3, y: 3 }, floorId: "floor-1"
     },
     {
       id: "player-monster-two", name: "Player Monster Two", unitKey: "wolf", status: "active",
       hp: 80, maxHp: 80, damage: 10, count: 1, size: 1, totalSize: 1,
+      stamina: 7, mana: 0, statusEffects: [{ id: "poison", stacks: 1 }],
       maxStack: 4, poise: 10, role: "ranged", rank: "C", overallRank: "C",
       speed: 20, baseSpeed: 20, position: { x: 4, y: 3 }, floorId: "floor-1"
     }
@@ -144,7 +150,130 @@ test("a monster-only player expedition applies party injuries without replacing 
   assert.equal(game.state.player.hp, originalPlayer.hp, "a Demon Lord not travelling with the party must not take the party's damage");
   assert.ok(game.state.units.some(unit => unit.id === "player-monster-one"));
   assert.ok(game.state.units.some(unit => unit.id === "player-monster-two"));
+  assert.equal(game.state.units.find(unit => unit.id === "player-monster-one").stamina, 0);
+  assert.equal(game.state.units.find(unit => unit.id === "player-monster-one").mana, 0);
+  assert.deepEqual(game.state.units.find(unit => unit.id === "player-monster-one").statusEffects, [{ id: "slow", stacks: 3 }]);
+  assert.equal(game.state.units.find(unit => unit.id === "player-monster-two").stamina, 7);
+  assert.deepEqual(game.state.units.find(unit => unit.id === "player-monster-two").statusEffects, [{ id: "poison", stacks: 1 }]);
   assert.ok(game.state.units.some(unit => unit.id === "reserve-monster"), "units left at home must remain in the saved dungeon roster");
   assert.equal(game.state.prisoners[0].id, "saved-prisoner", "a travelling-party battle must not clear dungeon prisoners");
   assert.ok(!game.state.combat?.active);
+});
+
+
+function simpleCombatant(id, overrides = {}) {
+  return {
+    id, name: id, status: "active", hp: 100, maxHp: 100, damage: 10,
+    level: 1, rank: "F", overallRank: "F", size: 1, totalSize: 1,
+    count: 1, role: "melee", equipment: {}, injuries: [], wounds: [],
+    ...overrides
+  };
+}
+
+test("equal power and a neutral roll produce a draw", () => {
+  const game = createWorldState();
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "equal-power", mission: "demon_party_hunt" },
+    attackerMembers: [simpleCombatant("attacker")],
+    defenderMembers: [simpleCombatant("defender")],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    battleTile: { id: "plain-tile", terrain: "plains" },
+    random: () => 0.5
+  });
+  assert.equal(result.battleReport.winner, null);
+  assert.equal(result.battleReport.outcome, "Draw");
+  assert.equal(result.battleReport.attackerPower, result.battleReport.defenderPower);
+});
+
+test("veterancy, rank, level, equipment, HP, and injuries affect member power", () => {
+  const game = createWorldState();
+  const experienced = simpleCombatant("experienced", {
+    veterancy: 50, level: 8, rank: "C", overallRank: "C",
+    equipment: { weapon: { damage: 18, attack: 12, rarity: "legendary" } }
+  });
+  const healthyBaseline = simpleCombatant("healthy-baseline");
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "quality-power", mission: "demon_party_hunt" },
+    attackerMembers: [experienced],
+    defenderMembers: [healthyBaseline],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+  const member = result.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+  assert.ok(member.veterancyMultiplier > member.levelMultiplier);
+  assert.ok(member.veterancyMultiplier > member.rankMultiplier);
+  assert.ok(member.equipmentMultiplier > 1);
+  assert.ok(result.battleReport.attackerPower > result.battleReport.defenderPower);
+
+  const injured = simpleCombatant("injured", {
+    hp: 35, injuries: [{ id: "i1" }, { id: "i2" }],
+    wounds: [{ id: "w1", size: "large" }]
+  });
+  const conditionResult = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "condition-power", mission: "demon_party_hunt" },
+    attackerMembers: [healthyBaseline],
+    defenderMembers: [injured],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+  assert.ok(conditionResult.battleReport.attackerPower > conditionResult.battleReport.defenderPower);
+  assert.ok(conditionResult.battleReport.powerBreakdown.defender.unitBreakdown[0].injuryMultiplier < 1);
+});
+
+test("defender terrain bonus follows the ambush side", () => {
+  const game = createWorldState();
+  const attacker = simpleCombatant("terrain-attacker");
+  const defender = simpleCombatant("terrain-defender");
+  const normal = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "mountain-defense", mission: "demon_party_hunt" },
+    attackerMembers: [attacker], defenderMembers: [defender],
+    targetKind: "party", mission: "demon_party_hunt",
+    battleTile: { id: "mountain-tile", terrain: "mountains" },
+    random: () => 0.5
+  });
+  assert.equal(normal.battleReport.terrainAdvantageSide, "defender");
+  assert.equal(normal.battleReport.winner, "defender");
+  assert.equal(normal.battleReport.powerBreakdown.defender.terrainMultiplier, 1.2);
+
+  const ambush = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "mountain-ambush", mission: "demon_party_hunt" },
+    attackerMembers: [attacker], defenderMembers: [defender],
+    targetKind: "party", mission: "demon_party_hunt",
+    battleTile: { id: "mountain-tile", terrain: "mountains" },
+    ambushSide: "attacker", random: () => 0.5
+  });
+  assert.equal(ambush.battleReport.terrainAdvantageSide, "attacker");
+  assert.equal(ambush.battleReport.battleRoles.attacker, "defender");
+  assert.equal(ambush.battleReport.winner, "attacker");
+  assert.equal(ambush.battleReport.powerBreakdown.attacker.terrainMultiplier, 1.2);
+});
+
+test("a Demon Lord leader gains a large command bonus and lair traps reinforce defense", () => {
+  const game = createWorldState();
+  const lord = simpleCombatant("defender-lord", {
+    name: "Lair Demon Lord", isDemonLord: true, race: "Demon Lord",
+    isLeader: true, hp: 200, maxHp: 200, damage: 25, rank: "A", overallRank: "A"
+  });
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "lair-defense", mission: "dungeon_clear" },
+    attackerMembers: [simpleCombatant("raider")],
+    defenderMembers: [lord],
+    defenderLeaderId: "defender-lord",
+    targetKind: "dungeon",
+    targetSite: {
+      id: "lord-lair", name: "Demon Lord's Lair",
+      isDemonLordLair: true, ownerDemonLordId: "defender-lord",
+      traps: [{ id: "trap-one" }, { id: "trap-two" }, { id: "trap-three" }]
+    },
+    mission: "dungeon_clear",
+    random: () => 0.5
+  });
+  const defenderPower = result.battleReport.powerBreakdown.defender;
+  assert.equal(defenderPower.demonLordLeaderBonus, 1.65);
+  assert.equal(defenderPower.homeCourtMultiplier, 1.25);
+  assert.equal(defenderPower.trapMultiplier, 1.15);
+  assert.equal(result.battleReport.trapCount, 3);
 });
