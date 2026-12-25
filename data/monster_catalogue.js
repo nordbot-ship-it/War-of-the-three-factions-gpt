@@ -24,7 +24,7 @@
     "baseXP": 10,
     "bp": 1,
     "ap": 1,
-    "hp": 1000000,
+    "hp": 10,
     "damage": 0,
     "size": 0.2,
     "icon": "🟢",
@@ -32,7 +32,7 @@
     "attackElement": "water",
     "description": "A weak but adaptable general unit.",
     "baseStats": {
-      "hp": 1000000,
+      "hp": 10,
       "damage": 0,
       "size": 0.2
     },
@@ -1120,21 +1120,25 @@
 
   // Canonical base-character profiles live beside ordinary creature definitions.
   // These are catalogue records, not summonable dungeon units and do not evolve.
+  const demonLordBaseStatRanks = Object.freeze({Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"});
+  const demonLordHumanStatEquivalencies = Object.freeze({Body:["Body","Power"],Magic:["Magic","Mana"],Knowledge:["Knowledge"]});
+
   const baseCharacterTemplates = {
     human: {
       id:"human", name:"Human", rank:"E", role:"melee", race:"human", species:"human",
-      raceFamily:"human", baseXP:50, hp:100, damage:8, speed:25, range:1, size:1,
+      raceFamily:"human", baseXP:50, hp:65, damage:8, speed:25, range:1, size:1,
       maxStack:1, elementalAffinity:"earth", attackElement:"earth",
       description:"Canonical Human base profile used by human adventurers and their XP rewards.",
-      baseStats:{hp:100,damage:8,speed:25,range:1,size:1},
+      baseStats:{hp:65,damage:8,speed:25,range:1,size:1},
       isBaseCharacterTemplate:true, summonable:false
     },
     demon_lord: {
       id:"demon_lord", name:"Demon Lord", rank:"E", role:"melee", race:"demon_lord",
       species:"demon_lord", raceFamily:"demon_lord", baseXP:3000, hp:100, damage:8,
       speed:10, range:1, size:1, maxStack:1, elementalAffinity:"dark", attackElement:"dark",
-      baseResources:{hp:100,stamina:50,mana:50},
-      baseStats:{hp:100,damage:8,speed:10,range:1,stamina:50,mana:50,size:1},
+      baseResources:{hp:100,stamina:100,mana:100},
+      baseStatRanks:{...demonLordBaseStatRanks},humanStatEquivalencies:demonLordHumanStatEquivalencies,
+      baseStats:{hp:100,damage:8,speed:10,range:1,stamina:100,mana:100,size:1},
       isBaseCharacterTemplate:true, isDemonLord:true, summonable:false
     }
   };
@@ -1161,8 +1165,9 @@
       demonLordStatBonuses:{...profile.bonuses},baseXP:3000,hp:100,damage:8,
       speed:profile.speed,range:1,size:profile.size,maxStack:1,
       elementalAffinity:profile.affinity,attackElement:profile.affinity,
-      baseResources:{hp:100,stamina:50,mana:50},
-      baseStats:{hp:100,damage:8,speed:profile.speed,range:1,stamina:50,mana:50,size:profile.size},
+      baseResources:{hp:100,stamina:100,mana:100},
+      baseStatRanks:{...demonLordBaseStatRanks},humanStatEquivalencies:demonLordHumanStatEquivalencies,
+      baseStats:{hp:100,damage:8,speed:profile.speed,range:1,stamina:100,mana:100,size:profile.size},
       isBaseCharacterTemplate:true,isDemonLord:true,isDemonLordRaceTemplate:true,
       summonable:false,
       description:"Canonical Demon Lord base profile for the "+profile.race.replace(/_/g," ")+" race."
