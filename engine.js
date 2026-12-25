@@ -63,19 +63,22 @@
     attackVsAffinity:ELEMENTAL_TYPE_CHART
   });
   const UNIT_CATALOG = window.GameMonsterCatalog?.units;
+  const BASE_CHARACTER_CATALOG = window.GameMonsterCatalog?.characterTemplates;
   if(!UNIT_CATALOG || typeof UNIT_CATALOG!=="object") throw new Error("Monster catalogue failed to load before the game engine.");
-  const HUMAN_BASE_DEFINITION=UNIT_CATALOG.human;
-  const DEMON_LORD_BASE_DEFINITION=UNIT_CATALOG.demon_lord;
+  if(!BASE_CHARACTER_CATALOG || typeof BASE_CHARACTER_CATALOG!=="object") throw new Error("Base character catalogue failed to load before the game engine.");
+  const HUMAN_BASE_DEFINITION=BASE_CHARACTER_CATALOG.human;
+  const DEMON_LORD_BASE_DEFINITION=BASE_CHARACTER_CATALOG.demon_lord;
   if(!HUMAN_BASE_DEFINITION||!DEMON_LORD_BASE_DEFINITION)throw new Error("Canonical Human and Demon Lord creature profiles must load before the game engine.");
+  function creatureDefinitionById(id){const key=String(id||"");return UNIT_CATALOG[key]||BASE_CHARACTER_CATALOG[key]||null;}
   function demonLordCreatureDefinition(player={}) {
     const race=String(player?.race||"").toLowerCase().trim().replace(/[ -]/g,"_");
     const normalized=race==="vampire"?"vampiric":race;
     if(player?.raceChosen===true&&normalized!=="demon_lord"){
-      const selected=UNIT_CATALOG["demon_lord_"+normalized];
+      const selected=BASE_CHARACTER_CATALOG["demon_lord_"+normalized];
       if(selected?.isDemonLordRaceTemplate===true)return selected;
     }
     const raw=String(player?.creatureDefinitionId||"").trim();
-    if(raw&&UNIT_CATALOG[raw]?.isDemonLord===true)return UNIT_CATALOG[raw];
+    if(raw&&BASE_CHARACTER_CATALOG[raw]?.isDemonLord===true)return BASE_CHARACTER_CATALOG[raw];
     return DEMON_LORD_BASE_DEFINITION;
   }
   function applyDemonLordCreatureDefinition(player={}) {
@@ -418,7 +421,7 @@
   function creatureDefinitionForXP(target={}) {
     const ids=[target.creatureDefinitionId,target.unitKey];
     for(const id of ids){
-      const definition=id&&UNIT_CATALOG[String(id)];
+      const definition=creatureDefinitionById(id);
       if(definition&&Number.isFinite(Number(definition.baseXP)))return definition;
     }
     if(isDemonLordXPTarget(target)){
@@ -759,7 +762,7 @@
     return clone(stack);
   }
 
-  const DEMON_LORD_RACE_PROFILES=Object.freeze(Object.values(UNIT_CATALOG)
+  const DEMON_LORD_RACE_PROFILES=Object.freeze(Object.values(BASE_CHARACTER_CATALOG)
     .filter(definition=>definition?.isDemonLordRaceTemplate===true)
     .sort((a,b)=>Number(a.demonLordRaceOrder)-Number(b.demonLordRaceOrder)));
   const DEMON_LORD_RACE_KEYS=Object.freeze(DEMON_LORD_RACE_PROFILES.map(definition=>definition.demonLordRace));
@@ -1410,7 +1413,7 @@
     const overall=String(unit.rank||unit.overallRank||"E").toUpperCase();
     const magic=combatStatRank(unit,"magic"),points=combatStatPoints(unit,"magic");
     const overallMult=characterRankMultiplier(overall),magicMult=demonLordStatRankMultiplier(unit,"Magic",magic);
-    return Math.max(1,Math.round(base*overallMult*magicMult*(1+points*.003)*(RACE_MANA_MULTIPLIERS[race]??1)));
+    return Math.max(1,Math.round(base*overallMult*magicMult*(1+points*.003)*(RACE_MANA_MULTIPLIERS[race]??1)+1e-9));
   }
   function effectiveMaxMana(unit={}) {
     const base=Number(unit.baseMaxMana)||maxManaFor(unit);
@@ -1500,7 +1503,7 @@
     const body=combatStatRank(unit,"body");
     const points=combatStatPoints(unit,"body");
     const overallMult=CHARACTER_STAT_RANK_MULTIPLIER[overall]??rankFactor(overall),bodyMult=demonLordStatRankMultiplier(unit,"Body",body);
-    return Math.max(1,Math.round(base*overallMult*bodyMult*(1+points*.003)*(RACE_STAMINA_MULTIPLIERS[race]??1)));
+    return Math.max(1,Math.round(base*overallMult*bodyMult*(1+points*.003)*(RACE_STAMINA_MULTIPLIERS[race]??1)+1e-9));
   }
   function effectiveMaxStamina(unit={}) {
     const base=Number(unit.maxStamina)||maxStaminaFor(unit);
@@ -7264,6 +7267,6 @@ XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_X
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
-    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
+    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
