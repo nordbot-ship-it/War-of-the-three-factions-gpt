@@ -3275,7 +3275,7 @@
   function startOrderExplorationRaid(s,options={}){
     const registry=ensureOrderSystems(s).namedAdventurers,countryId=String(options.countryId||"").trim(),country=registry.countries[countryId];
     if(!country)throw new Error("Choose a country with a persistent adventurer roster.");
-    if(!isOrderRaidingAllowed(s))throw new Error("ORDER remains disorganized during the opening month; organized dungeon raids begin on day 31.");
+    if(!isOrderRaidingAllowed(s))throw new Error("ORDER has not yet organized a coordinated dungeon expedition.");
     const selectedPartyId=String(options.partyId||"").trim(),eligibleParties=(country.partyIds||[]).map(id=>registry.parties[id]).filter(p=>p&&p.status==="active"&&!p.intelMissionId&&(!selectedPartyId||p.id===selectedPartyId));
     const available=eligibleParties.flatMap(p=>(p.memberIds||[]).map(id=>registry.adventurers[id]).filter(c=>c&&c.status==="active"&&c.availableForAdventure!==false));
     if(selectedPartyId&&!eligibleParties.some(p=>p.id===selectedPartyId))throw new Error("That party is not available for an ORDER raid.");
@@ -3886,7 +3886,7 @@
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
     if(options?.orderRaid){
       const selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:options.dungeonRank,availableAdventurers:options.availableAdventurers||options.adventurers||[],distance:options.distance,partySize:options.partySize,objective:options.objective,specialConditions:options.specialConditions});
-      if(!selection.allowed)throw new Error(selection.quota.reason+" "+(selection.distance.allowed?"":"The dungeon is outside the permitted travel range."));
+      if(!selection.allowed)throw new Error(selection.openingAllowed===false?selection.openingReason:selection.quota.reason+" "+(selection.distance.allowed?"":"The dungeon is outside the permitted travel range."));
       options={...options,partySize:selection.partySize,adventurers:selection.roster};
     }
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
