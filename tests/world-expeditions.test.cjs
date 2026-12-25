@@ -137,3 +137,36 @@ test("ensure adds expedition state without replacing existing world-save data", 
   assert.deepEqual(world.unrelatedSaveData, { counter: 42 });
   assert.equal(world.expeditions.lastProcessedDay, 17);
 });
+
+
+test("wounds and low health reduce a group's daily March Points", () => {
+  const healthy = WorldExpeditions.calculateMarchPoints([{ speed: 20, hp: 100, maxHp: 100 }]);
+  const wounded = WorldExpeditions.calculateMarchPoints([{
+    speed: 20, hp: 35, maxHp: 100, wounds: [{ size: "large", bandaged: false, healedPct: 0 }]
+  }]);
+  assert.equal(healthy, 2);
+  assert.ok(wounded < healthy);
+});
+
+test("active journey events and partial player movement survive save serialization", () => {
+  const world = {};
+  const npc = WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, partyId: "saved-party", originTileId: "A",
+    destinationTileId: "F", members: [{ speed: 10 }]
+  });
+  const player = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, originTileId: "A", destinationTileId: "F",
+    homeTileId: "A", members: [{ speed: 5 }]
+  });
+  WorldExpeditions.processDay(world, territories, 2, { playerMembers: [{ speed: 5 }] });
+  const loadedWorld = JSON.parse(JSON.stringify(world));
+  WorldExpeditions.ensure(loadedWorld, 2);
+  const loadedPlayer = WorldExpeditions.getPlayerExpedition(loadedWorld, 2);
+  assert.equal(loadedWorld.expeditions.parties[npc.id].status, "in_transit");
+  assert.equal(WorldExpeditions.getVisibleMarkers(loadedWorld, 2).find(x => x.id === npc.id).tileId, "A");
+  assert.equal(loadedPlayer.currentTileId, "A");
+  assert.ok(loadedPlayer.edgeProgress > 0);
+  WorldExpeditions.processDay(loadedWorld, territories, 3, { playerMembers: [{ speed: 5 }] });
+  assert.ok(WorldExpeditions.getPlayerExpedition(loadedWorld, 3).currentTileId === "C" ||
+    WorldExpeditions.getPlayerExpedition(loadedWorld, 3).currentTileId === "A");
+});
