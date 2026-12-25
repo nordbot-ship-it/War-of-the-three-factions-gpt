@@ -731,6 +731,8 @@
       if(expedition.status==="encounter"){
         if(number(expedition.encounterDay,day)>day)continue;
         operation.status="awaiting_tactical_resolution";operation.encounterId=expedition.encounterId||null;operation.encounterDay=day;
+        const engagedParty=registry?.parties?.[operation.partyId];
+        if(engagedParty){engagedParty.worldRaidStatus="awaiting_tactical_resolution";engagedParty.worldTileId=String(expedition.currentTileId||expedition.visibleTileId||expedition.destinationTileId);engagedParty.lastWorldTileId=engagedParty.worldTileId;}
       }else if(expedition.status==="arrived"){
         if(number(expedition.arrivalDay,day)>day)continue;
         if(operation.operationType==="migration"){
@@ -907,7 +909,7 @@
     const request=operation.requestId?state.requests.find(item=>item.id===operation.requestId):null;
     if(request){request.status=success?"completed":"failed";request.resolvedDay=day;}
     const expedition=world?.expeditions?.parties?.[operation.expeditionId];
-    if(expedition){expedition.status="resolved";expedition.missionStatus=success?"succeeded":"failed";expedition.resolvedDay=day;}
+    if(expedition){expedition.status="arrived";expedition.missionStatus=success?"succeeded":"failed";expedition.resolvedDay=day;}
     operation.status="resolved";operation.success=success;operation.resolvedDay=day;operation.outcome=String(outcome.outcome|| (success?"success":"failure"));
     logEvent(state,engineState,day,"operation_resolved",(party?.name||"An expedition")+" "+(success?"completed":"failed")+" its "+String(operation.mission||"world")+" operation.",{partyId:party?.id||null,operationId:operation.id,mission:operation.mission,success});
     return clone(operation);
