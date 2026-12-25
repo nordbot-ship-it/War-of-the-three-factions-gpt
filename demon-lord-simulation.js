@@ -1,4 +1,4 @@
-/* Persistent rival Demon Lord generation and strategic simulation primitives. */
+/* Persistent rival Demon Lord database, race quotas, cohort scheduling and AP-batched strategy. */
 (function(root,factory){
   const api=factory();
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
@@ -46,10 +46,35 @@
     value^=value<<13;value^=value>>>17;value^=value<<5;
     return (value>>>0)/4294967296;
   }
-  function chooseWeightedRace(seed,key){
-    const roll=randomUnit(seed,key)*RACE_WEIGHT_TOTAL;let cursor=0;
-    for(const race of RACE_DISTRIBUTION){cursor+=race.weight;if(roll<cursor)return race;}
-    return RACE_DISTRIBUTION[RACE_DISTRIBUTION.length-1];
+  // Hamilton's largest-remainder method converts the race percentages into exact integer quotas.
+  // Equal remainders are resolved by canonical race order, never by a random roll.
+  function calculateRaceQuotas(total){
+    const count=Math.max(0,Math.floor(Number(total)||0));
+    const entries=RACE_DISTRIBUTION.map((race,index)=>{
+      const exact=count*race.weight/RACE_WEIGHT_TOTAL;
+      const floor=Math.floor(exact);
+      return {id:race.id,index,count:floor,remainder:exact-floor};
+    });
+    let remaining=count-entries.reduce((sum,item)=>sum+item.count,0);
+    const ranked=[...entries].sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
+    for(let i=0;i<remaining;i++)ranked[i%ranked.length].count++;
+    return Object.fromEntries(entries.map(item=>[item.id,item.count]));
+  }
+  function assignGuaranteedRaces(territoryIds,seed=1){
+    const ids=[...new Set((territoryIds||[]).map(String).filter(Boolean))];
+    const quotas=calculateRaceQuotas(ids.length);
+    const ordered=[...ids].sort((a,b)=>{
+      const left=stableHash(String(seed)+"|guaranteed-race-slot|"+a);
+      const right=stableHash(String(seed)+"|guaranteed-race-slot|"+b);
+      return left-right||a.localeCompare(b);
+    });
+    const raceByTerritory={};let cursor=0;
+    for(const race of RACE_DISTRIBUTION){
+      const quota=quotas[race.id]||0;
+      for(let i=0;i<quota;i++)raceByTerritory[ordered[cursor++]]=race.id;
+    }
+    if(cursor!==ordered.length)throw new Error("Guaranteed Demon Lord race allocation did not fill every territory.");
+    return {raceByTerritory,counts:quotas,total:ids.length};
   }
   function choosePlaystyle(seed,key){
     const index=Math.floor(randomUnit(seed,String(key)+"|playstyle")*PLAYSTYLES.length);
@@ -65,7 +90,8 @@
   }
   function adjustRemainingSimulationAP(remainingAP,oldMaximumAP,newMaximumAP,remainingFraction){
     const fraction=Math.max(0,Math.min(1,Number(remainingFraction)||0));
-    return Math.max(0,(Number(remainingAP)||0)+((Number(newMaximumAP)||0)-(Number(oldMaximumAP)||0))*SIMULATED_TURNS_PER_COHORT_CYCLE*fraction);
+    const delta=(Number(newMaximumAP)||0)-(Number(oldMaximumAP)||0);
+    return Math.max(0,(Number(remainingAP)||0)+delta*SIMULATED_TURNS_PER_COHORT_CYCLE*fraction);
   }
   function getPlaystyleActionShare(personality){
     const traits=personality?.traits||personality||{};
@@ -84,12 +110,16 @@
   function chooseStrategicAction(actions,playstyleId,personality,seed,key){
     const available=Array.isArray(actions)?actions.filter(action=>action&&action.id):[];
     if(!available.length)return null;
-    const playstyle=PLAYSTYLE_BY_ID[String(playstyleId||"")],preferredIds=new Set(playstyle?.preferredActions||[]);
+    const style=PLAYSTYLE_BY_ID[String(playstyleId||"")],preferredIds=new Set(style?.preferredActions||[]);
     const preferred=available.filter(action=>preferredIds.has(String(action.id))||(Array.isArray(action.preferredFor)&&action.preferredFor.includes(playstyleId)));
     const other=available.filter(action=>!preferred.includes(action));
     if(!preferred.length)return weightedPick(available,seed,String(key)+"|all");
     if(!other.length)return weightedPick(preferred,seed,String(key)+"|preferred");
     return weightedPick(randomUnit(seed,String(key)+"|pool")<getPlaystyleActionShare(personality)?preferred:other,seed,String(key)+"|action");
+  }
+  function getScheduledCohortForDay(day){
+    const safeDay=Math.max(1,Math.floor(Number(day)||1));
+    return COHORT_IDS[(safeDay-1)%COHORT_IDS.length];
   }
   function defaultLeadershipProfile(seed,id,day){
     const traits={};for(const key of PERSONALITY_TRAITS)traits[key]=20+Math.floor(randomUnit(seed,String(id)+"|personality|"+key)*61);
@@ -100,64 +130,170 @@
     return {traits,primaryGoal:primary,secondaryGoals:[secondary],assignedDay:Math.max(1,Number(day)||1),goalVersion:1};
   }
   function createRivalRecord(tileId,cohortId,seed,options={}){
-    const id="rival-demon-lord:"+String(tileId),race=chooseWeightedRace(seed,id),style=choosePlaystyle(seed,id);
-    const leadership=typeof options.createLeadershipProfile==="function"?options.createLeadershipProfile(id,tileId):defaultLeadershipProfile(seed,id,options.day);
-    const statRanks=Object.fromEntries(STAT_NAMES.map(name=>[name,"E"])),territoryIds=[String(tileId)];
+    const id="rival-demon-lord:"+String(tileId);
+    const raceId=options.raceByTerritory?.[String(tileId)]||options.raceId;
+    const race=RACE_DISTRIBUTION.find(item=>item.id===raceId);
+    if(!race)throw new Error("A guaranteed race assignment is required for "+id+".");
+    const creatureDefinitionId="demon_lord_"+race.id;
+    const definition=options.creatureDefinitions?.[creatureDefinitionId]||null;
+    if(!definition?.isDemonLordRaceTemplate)throw new Error("The canonical creature profile is missing for "+creatureDefinitionId+".");
+    const style=choosePlaystyle(seed,id);
+    const leadership=typeof options.createLeadershipProfile==="function"
+      ?options.createLeadershipProfile(id,tileId)
+      :defaultLeadershipProfile(seed,id,options.day);
+    const baseResources=definition.baseResources||{hp:definition.hp||100,stamina:100,mana:100};
+    const statRanks={...(definition.baseStatRanks||Object.fromEntries(STAT_NAMES.map(name=>[name,"E"])))};
+    const maxHP=Math.max(1,Number(baseResources.hp)||100);
+    const maxStamina=Math.max(1,Number(baseResources.stamina)||100);
+    const maxMana=Math.max(1,Number(baseResources.mana)||100);
+    const territoryIds=[String(tileId)];
     const maxAP=getMaximumAP(1,territoryIds.length);
+    const creatureBaseData={
+      baseXP:Number(definition.baseXP)||3000,baseResources:{hp:maxHP,stamina:maxStamina,mana:maxMana},
+      baseStatRanks:statRanks,humanStatEquivalencies:definition.humanStatEquivalencies||{},
+      demonLordStatBonuses:definition.demonLordStatBonuses||{},
+      hp:Number(definition.hp)||maxHP,damage:Number(definition.damage)||8,
+      speed:Number(definition.speed)||10,range:Number(definition.range)||1,
+      size:Number(definition.size)||1,maxStack:Number(definition.maxStack)||1,
+      elementalAffinity:definition.elementalAffinity||race.elementalAffinity,
+      attackElement:definition.attackElement||definition.elementalAffinity||race.elementalAffinity
+    };
     return {
       schemaVersion:1,id,name:"Demon Lord "+String(tileId),
-      identity:{race:race.id,elementalAffinity:race.elementalAffinity,creatureDefinitionId:"demon_lord_"+race.id,raceSpawnWeight:race.weight},
-      race:race.id,elementalAffinity:race.elementalAffinity,creatureDefinitionId:"demon_lord_"+race.id,raceChosen:true,
-      level:1,xp:0,totalXP:0,rank:"E",stats:statRanks,
+      identity:{race:race.id,elementalAffinity:creatureBaseData.elementalAffinity,
+        creatureDefinitionId,raceSpawnWeight:race.weight,assignmentType:"guaranteed_quota"},
+      race:race.id,elementalAffinity:creatureBaseData.elementalAffinity,species:definition.species||race.id,
+      creatureDefinitionId,raceChosen:true,creatureBaseData,
+      level:1,xp:0,totalXP:0,rank:definition.rank||"E",stats:statRanks,
       statInvestments:Object.fromEntries(STAT_NAMES.map(name=>[name,0])),
-      hp:100,maxHp:100,stamina:100,maxStamina:100,mana:100,maxMana:100,
-      injuries:[],skills:[],equipment:{},nationalLeadership:leadership,
+      hp:maxHP,maxHp:maxHP,stamina:maxStamina,maxStamina,mana:maxMana,maxMana,
+      injuries:[],skills:[],equipment:{},nationalLeadership:leadership,personality:leadership,
       playstyle:{id:style.id,name:style.name,preferredActions:[...style.preferredActions],preferredActionShare:.65,otherActionShare:.35},
       homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
       armies:{stacks:[]},vassals:[],
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
-      ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length)},
+      ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
-      relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId,
-      scheduler:{lastSimulatedGlobalTurn:0,nextSimulationGlobalTurn:null,pendingEvents:[]}
+      relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId,status:"active",
+      scheduler:{lastSimulatedGlobalTurn:0,lastSimulatedDay:0,nextSimulationGlobalTurn:null,pendingEvents:[]}
     };
   }
   function yieldToEventLoop(){return new Promise(resolve=>setTimeout(resolve,0));}
   async function generateCohorts(options={}){
     const territoryIds=[...new Set((options.territoryIds||[]).map(String).filter(Boolean))];
     const seed=Math.max(1,Math.floor(Number(options.seed)||1));
-    const setId=String(options.setId||("runtime_"+seed+"_"+Date.now()));
+    const databaseId=String(options.databaseId||options.setId||("runtime_"+seed+"_"+Date.now()));
     const batchSize=Math.max(1,Math.floor(Number(options.batchSize)||50));
     const sorted=[...territoryIds].sort((a,b)=>{
       const left=stableHash(seed+"|cohort-order|"+a),right=stableHash(seed+"|cohort-order|"+b);
       return left-right||a.localeCompare(b);
     });
-    const cohortRecords={A:[],B:[],C:[]},cohortIds={A:[],B:[],C:[]},territoryToDemonLordId={};
+    const raceAssignments=assignGuaranteedRaces(sorted,seed);
+    const cohortIds={A:[],B:[],C:[]},records=[],territoryToDemonLordId={};
     let processed=0;
     for(let i=0;i<sorted.length;i++){
-      const tileId=sorted[i],cohortId=COHORT_IDS[i%COHORT_IDS.length],record=createRivalRecord(tileId,cohortId,seed,options);
-      cohortRecords[cohortId].push(record);cohortIds[cohortId].push(record.id);territoryToDemonLordId[tileId]=record.id;processed++;
+      const tileId=sorted[i],cohortId=COHORT_IDS[i%COHORT_IDS.length];
+      const record=createRivalRecord(tileId,cohortId,seed,{...options,raceByTerritory:raceAssignments.raceByTerritory});
+      records.push(record);cohortIds[cohortId].push(record.id);territoryToDemonLordId[tileId]=record.id;
+      processed++;
       if(typeof options.onProgress==="function"&&(processed===territoryIds.length||processed%batchSize===0))
         options.onProgress({processed,total:territoryIds.length,cohortId});
       if(processed%batchSize===0)await yieldToEventLoop();
     }
-    const files={};
-    for(const cohortId of COHORT_IDS)files[cohortId]={schemaVersion:1,setId,cohortId,recordCount:cohortRecords[cohortId].length,records:cohortRecords[cohortId]};
-    return {setId,files,index:{
-      schemaVersion:1,ready:true,status:"ready",storageSetId:setId,activeDemonLordCount:processed,
-      cohortCounts:Object.fromEntries(COHORT_IDS.map(id=>[id,cohortRecords[id].length])),
-      cohortIds,territoryToDemonLordId,lastProcessedCohort:null
+    const counts=Object.fromEntries(RACE_DISTRIBUTION.map(race=>[race.id,0]));
+    for(const record of records)counts[record.race]++;
+    return {databaseId,records,index:{
+      schemaVersion:2,ready:true,status:"ready",databaseId,storageSetId:databaseId,
+      activeDemonLordCount:processed,cohortCounts:Object.fromEntries(COHORT_IDS.map(id=>[id,cohortIds[id].length])),
+      cohortIds,territoryToDemonLordId,raceCounts:counts,
+      raceDistribution:RACE_DISTRIBUTION.map(race=>({id:race.id,weight:race.weight})),
+      lastProcessedDay:Math.max(0,Math.floor(Number(options.day)||1)-1),lastProcessedCohort:null
     }};
   }
-  function cohortRecordKey(setId,cohortId){
-    if(!setId||!COHORT_IDS.includes(String(cohortId)))throw new Error("A valid Demon Lord cohort storage key is required.");
-    return "demonlord_cohort:"+String(setId)+":"+String(cohortId);
+  function recordKey(databaseId,lordId){
+    if(!databaseId||!lordId)throw new Error("A Demon Lord database ID and Lord ID are required.");
+    return "demonlord_record:"+String(databaseId)+":"+String(lordId);
+  }
+  function legacyCohortKey(databaseId,cohortId){
+    if(!databaseId||!COHORT_IDS.includes(String(cohortId)))throw new Error("A valid legacy Demon Lord cohort key is required.");
+    return "demonlord_cohort:"+String(databaseId)+":"+String(cohortId);
+  }
+  async function runLordStrategicCycle(lord,options={}){
+    if(!lord||!lord.id)throw new Error("A persistent Demon Lord record is required.");
+    const getAvailableActions=options.getAvailableActions||(()=>[]);
+    const executeAction=options.executeAction||(()=>null);
+    const maxActions=Math.max(1,Math.floor(Number(options.maxActions)||1000));
+    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+    const initialBudget=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+    let remainingAP=initialBudget,actionsTaken=0,guard=0;
+    const history=[];
+    while(remainingAP>0&&guard++<maxActions){
+      const available=await getAvailableActions(lord,{day:options.day,remainingAP,maximumAP,actionsTaken});
+      const legal=(Array.isArray(available)?available:[]).filter(action=>{
+        const cost=Number(action?.apCost??action?.cost??0);
+        return action?.id&&(!Number.isFinite(cost)||cost<=0||cost<=remainingAP);
+      });
+      if(!legal.length)break;
+      const selected=chooseStrategicAction(legal,lord.playstyle?.id,lord.nationalLeadership||lord.personality,
+        options.seed||1,String(lord.id)+"|"+String(options.day||1)+"|"+actionsTaken);
+      if(!selected)break;
+      const result=await executeAction(lord,selected,{day:options.day,remainingAP,maximumAP,actionsTaken});
+      if(!result||result.success===false)break;
+      const cost=Number(result.apCost??selected.apCost??selected.cost);
+      if(!Number.isFinite(cost)||cost<=0)break;
+      if(cost>remainingAP+1e-9)throw new Error("Rival Demon Lord action exceeded its remaining AP budget: "+selected.id+".");
+      remainingAP=Math.max(0,remainingAP-cost);actionsTaken++;
+      history.push({id:String(selected.id),apCost:cost,result:result.event||null});
+      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+      if(nextMaximumAP!==maximumAP){
+        const oldCycleBudget=maximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
+        const remainingFraction=oldCycleBudget>0?remainingAP/oldCycleBudget:0;
+        remainingAP=adjustRemainingSimulationAP(remainingAP,maximumAP,nextMaximumAP,remainingFraction);
+        maximumAP=nextMaximumAP;
+      }
+    }
+    if(guard>=maxActions&&remainingAP>0)history.push({id:"simulation_action_limit",apCost:0,result:"Action limit reached; remaining AP discarded."});
+    lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
+    lord.ap.maxPerTurn=maximumAP;
+    lord.ap.simulationBudgetPerCycle=maximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
+    lord.ap.lastUnusedAP=remainingAP;
+    lord.ap.remainingSimulationAP=0;
+    lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
+    lord.scheduler.lastSimulatedDay=Math.max(0,Math.floor(Number(options.day)||0));
+    lord.scheduler.lastSimulationActionCount=actionsTaken;
+    lord.scheduler.lastSimulationProgressFraction=initialBudget>0?Math.max(0,Math.min(1,1-remainingAP/initialBudget)):1;
+    lord.scheduler.lastSimulationHistory=history.slice(-100);
+    return {lordId:lord.id,actionsTaken,remainingAPDiscarded:remainingAP,maximumAP,history};
+  }
+  async function processDueCohorts(index,targetDay,io={},strategy={}){
+    if(!index||!index.ready)throw new Error("The unified Demon Lord database index is not ready.");
+    if(typeof io.loadRecords!=="function"||typeof io.saveRecords!=="function")
+      throw new Error("Cohort processing requires loadRecords and saveRecords database adapters.");
+    const endDay=Math.max(0,Math.floor(Number(targetDay)||0));
+    let nextDay=Math.max(1,Math.floor(Number(index.lastProcessedDay)||0)+1);
+    const cycles=[];
+    while(nextDay<=endDay){
+      const cohortId=getScheduledCohortForDay(nextDay),ids=index.cohortIds?.[cohortId]||[];
+      const records=ids.length?await io.loadRecords(ids):[];
+      const lordResults=[];
+      for(const lord of records){
+        if(!lord||lord.status==="dead"||lord.status==="absorbed")continue;
+        if(Number(lord.scheduler?.lastSimulatedDay)>=nextDay)continue;
+        lordResults.push(await runLordStrategicCycle(lord,{...strategy,day:nextDay,seed:strategy.seed}));
+      }
+      if(records.length)await io.saveRecords(records);
+      index.lastProcessedDay=nextDay;index.lastProcessedCohort=cohortId;
+      cycles.push({day:nextDay,cohortId,recordCount:records.length,activeProcessed:lordResults.length,results:lordResults});
+      nextDay++;
+    }
+    return {processed:cycles.length>0,targetDay:endDay,cycles,lastProcessedDay:index.lastProcessedDay};
   }
   return Object.freeze({
-    VERSION:1,RACE_DISTRIBUTION,RACE_WEIGHT_TOTAL,PERSONALITY_TRAITS,STAT_NAMES,COHORT_IDS,
-    SIMULATED_TURNS_PER_COHORT_CYCLE,PLAYSTYLES,stableHash,randomUnit,chooseWeightedRace,
-    choosePlaystyle,getMaximumAP,getSimulationAPBudget,adjustRemainingSimulationAP,
-    getPlaystyleActionShare,chooseStrategicAction,createRivalRecord,generateCohorts,cohortRecordKey
+    VERSION:2,RACE_DISTRIBUTION,RACE_WEIGHT_TOTAL,PERSONALITY_TRAITS,STAT_NAMES,COHORT_IDS,
+    SIMULATED_TURNS_PER_COHORT_CYCLE,PLAYSTYLES,stableHash,randomUnit,calculateRaceQuotas,
+    assignGuaranteedRaces,choosePlaystyle,getMaximumAP,getSimulationAPBudget,
+    adjustRemainingSimulationAP,getPlaystyleActionShare,chooseStrategicAction,getScheduledCohortForDay,
+    createRivalRecord,generateCohorts,recordKey,legacyCohortKey,runLordStrategicCycle,processDueCohorts
   });
 });
