@@ -2795,7 +2795,12 @@
     if(survivor){
       survivor.partyId=null;survivor.status="retired";
       registry.totalActive=Math.max(0,registry.totalActive-1);registry.totalReserves++;
-      if(country){country.activePopulation=Math.max(0,country.activePopulation-1);country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);country.reservePopulation++;}
+      if(country){
+        country.adventurerIds=country.adventurerIds.filter(id=>id!==survivor.id);
+        country.activePopulation=Math.max(0,country.activePopulation-1);
+        country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);
+        country.reservePopulation++;
+      }
     }
     delete registry.parties[party.id];if(country)country.partyIds=country.partyIds.filter(id=>id!==party.id);
   }
@@ -2811,6 +2816,7 @@
       const partyWasClearlyTop=!!party&&(!otherRanks.length||adventurerRankIndex(partyRankBefore)>=Math.max(...otherRanks));
       for(const character of casualties){
         character.status="dead";character.partyId=null;character.diedTurn=s.meta?.turn||1;
+        if(country)country.adventurerIds=country.adventurerIds.filter(id=>id!==character.id);
         registry.totalPopulation=Math.max(0,registry.totalPopulation-1);registry.totalActive=Math.max(0,registry.totalActive-1);registry.totalDeaths++;
         if(country){country.currentPopulation=Math.max(0,country.currentPopulation-1);country.activePopulation=Math.max(0,country.activePopulation-1);if(party)country.activeAdventurerCount=Math.max(0,country.activeAdventurerCount-1);country.deaths++;}
       }
