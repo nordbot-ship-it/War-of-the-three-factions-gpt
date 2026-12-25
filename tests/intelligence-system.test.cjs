@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 
 global.window = {
   GameItemCatalog: {
@@ -24,6 +25,30 @@ require("../data/monster_catalogue.js");
 require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
+const dungeonUiSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
+
+test("Demon Lord level-up requirements stay visible while the XP threshold is gated at C Knowledge", () => {
+  const statsStart = dungeonUiSource.indexOf("function stats()");
+  const statsEnd = dungeonUiSource.indexOf("\nfunction isDwarfDemonLord", statsStart);
+  assert.ok(statsStart >= 0 && statsEnd > statsStart, "Stats UI should be present.");
+  const statsSource = dungeonUiSource.slice(statsStart, statsEnd);
+  assert.match(statsSource, /<h3>Level requirements<\/h3>/);
+  assert.doesNotMatch(statsSource, /knowledgeRank>=6/);
+  assert.match(statsSource, /knowledgeRank>=3\?`<div class="label">Experience points:/);
+  assert.match(statsSource, /<button id="levelUp"/);
+  assert.match(dungeonUiSource, /on\('levelUp',\(\)=>act\(\(\)=>E\.levelUp\(state\)\)\)/);
+});
+
+test("Demon Lord can level up once current XP and kill requirements are satisfied", () => {
+  const state = createState();
+  state.player.xp = state.player.xpNext;
+  const ready = E.checkLevelRequirements(state);
+  assert.equal(ready.canLevel, true);
+  const result = E.levelUp(state);
+  assert.equal(result.level, 2);
+  assert.equal(state.player.level, 2);
+  assert.equal(state.player.sp, 15);
+});
 
 function createState() {
   return E.createInitialState({ id: "intelligence-test", country: "Test", countryId: "test-country", lat: 0, lng: 0 });
@@ -66,6 +91,13 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.deepEqual(base.lore.map(item => item.id), ["manufactured_war"]);
   assert.equal(base.mechanics.length, 0);
 
+  setKnowledge(state.player, "D");
+  assert.ok(!E.demonLordKnowledgeCodex(state).mechanics.some(item => item.id === "progression_requirements"));
+  setKnowledge(state.player, "C");
+  const cRankKnowledge = E.demonLordKnowledgeCodex(state);
+  const progressionInsight = cRankKnowledge.mechanics.find(item => item.id === "progression_requirements");
+  assert.ok(progressionInsight, "C-rank Knowledge should reveal the next-level XP threshold.");
+  assert.match(progressionInsight.text, /C-rank Knowledge reveals the exact experience threshold/i);
   setKnowledge(state.player, "S");
   const deep = E.demonLordKnowledgeCodex(state);
   assert.ok(deep.lore.some(item => item.id === "half_world_goal"));
@@ -73,7 +105,7 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.ok(deep.lore.some(item => item.id === "erased_memories"));
   assert.ok(deep.mechanics.some(item => item.id === "vassal_expeditions"));
   assert.ok(deep.mechanics.some(item => item.id === "progression_requirements"));
-  assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /optimization doctrine is still unknown/i);
+  assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /C-rank Knowledge reveals the exact experience threshold/i);
 
   const country = initializeCountry(state, 30000);
   const party = E.getAdventurerParties(state, country.id)[0];
