@@ -2858,6 +2858,7 @@
     d.countries=d.countries&&typeof d.countries==="object"?d.countries:{};
     d.fearRelations=d.fearRelations&&typeof d.fearRelations==="object"?d.fearRelations:{};
     d.treaties=Array.isArray(d.treaties)?d.treaties:[];d.proposals=Array.isArray(d.proposals)?d.proposals:[];d.history=Array.isArray(d.history)?d.history:[];
+    d.countryRelations=d.countryRelations&&typeof d.countryRelations==="object"?d.countryRelations:{};
     d.lastProcessedDay=Number.isFinite(d.lastProcessedDay)?d.lastProcessedDay:0;d.resolutionSequence=Math.max(0,Math.floor(Number(d.resolutionSequence)||0));
     const defaultRules={
       chaosVictory:"If Chaos eliminates Order, Chaos wins and all remaining Order and Neutral populations are eliminated.",
@@ -2872,6 +2873,28 @@
     d.rules={...defaultRules,...(d.rules||{})};
     d.rules.victoryOutcomes={...defaultRules.victoryOutcomes,...(d.rules?.victoryOutcomes||{})};
     return d;
+  }
+  function worldCountryRelationKey(a,b){
+    const ids=[String(a||"").trim(),String(b||"").trim()].sort();
+    if(!ids[0]||!ids[1]||ids[0]===ids[1])throw new Error("Two different country identifiers are required.");
+    return ids.join("::");
+  }
+  function getWorldCountryRelation(s,countryA,countryB){
+    const a=String(countryA||"").trim(),b=String(countryB||"").trim();
+    if(!a||!b)throw new Error("Two country identifiers are required.");
+    if(a===b)return {countryIds:[a,b],status:"peace",updatedDay:Number(s.meta?.day)||1};
+    const d=diplomacyState(s),key=worldCountryRelationKey(a,b);
+    return clone(d.countryRelations[key]||{countryIds:[a,b].sort(),status:"peace",updatedDay:0,declaredBy:null});
+  }
+  function setWorldCountryRelation(s,countryA,countryB,status,options={}){
+    const a=String(countryA||"").trim(),b=String(countryB||"").trim(),next=String(status||"").toLowerCase();
+    if(!["war","peace"].includes(next))throw new Error("World country relations must be war or peace.");
+    if(a!=="player"&&!adventurerWorld(s).countries[a])throw new Error("The first country is not registered.");
+    if(b!=="player"&&!adventurerWorld(s).countries[b])throw new Error("The second country is not registered.");
+    const d=diplomacyState(s),key=worldCountryRelationKey(a,b),previous=d.countryRelations[key];
+    const record={countryIds:[a,b].sort(),status:next,updatedDay:Number(s.meta?.day)||1,declaredBy:options.declaredBy||null,reason:options.reason||null};
+    d.countryRelations[key]=record;
+    return {previous:previous?clone(previous):{countryIds:[a,b].sort(),status:"peace",updatedDay:0},current:clone(record),changed:previous?.status!==next};
   }
   function initializeDiplomacy(s,sourceCountries=[]){
     const registry=s?.world?.order?.namedAdventurers;if(!registry?.initialized)return {initialized:false,reason:"The country leader registry is not initialized."};
@@ -3069,6 +3092,30 @@
     if(!action||typeof action!=="object")throw new Error("A diplomatic action is required.");
     if(!ensureDiplomacy(s).initialized)throw new Error("The country leadership registry has not initialized.");
     const d=diplomacyState(s),registry=adventurerWorld(s),type=String(action.type||"");
+    if(type==="declare_war"||type==="make_peace"){
+      const countryId=String(action.countryId||"").trim(),country=registry.countries[countryId],dc=d.countries[countryId];
+      if(!country||!dc)throw new Error("Select a valid diplomatic country.");
+      const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
+      if(!leader||leader.status==="dead"||leader.status==="retired")throw new Error("This country has no living national leader.");
+      const current=getWorldCountryRelation(s,"player",countryId);
+      if(type==="declare_war"&&current.status==="war")throw new Error("You are already at war with this country.");
+      if(type==="make_peace"&&current.status!=="war")throw new Error("There is no active war with this country.");
+      const next=type==="declare_war"?"war":"peace",apCost=type==="declare_war"?8:5;
+      spendAP(s,apCost);
+      setWorldCountryRelation(s,"player",countryId,next,{declaredBy:"player",reason:"diplomatic_action"});
+      if(type==="declare_war"){
+        adjustRelationship(s,leader.id,"player",{trust:-12,bond:-4});
+        adjustRelationship(s,"player",leader.id,{trust:-6});
+        adjustDiplomacyFear(s,leader.id,"player",5);
+        recordDiplomacyHistory(s,{countryId,action:"war_declared",text:"The Demon Lord declared war on "+country.name+". Their world expeditions are now hostile where their routes intersect."});
+        return {status:"war",message:"War declared on "+country.name+". Hostile world expeditions can now trigger tile battles."};
+      }
+      adjustRelationship(s,leader.id,"player",{trust:5,bond:2});
+      adjustRelationship(s,"player",leader.id,{trust:3});
+      adjustDiplomacyFear(s,leader.id,"player",-3);
+      recordDiplomacyHistory(s,{countryId,action:"peace_agreed",text:"The Demon Lord ended the war with "+country.name+". World expeditions will no longer initiate new battles over this conflict."});
+      return {status:"peace",message:"Peace agreed with "+country.name+". New world-route encounters will no longer be hostile on this basis."};
+    }
     if(type==="respond_proposal"){
       const proposal=d.proposals.find(item=>item.id===String(action.proposalId)&&item.status==="pending"&&item.toCountryId==="player");
       if(!proposal)throw new Error("That diplomatic proposal is no longer available.");
@@ -3908,6 +3955,88 @@
     central.countryReports=central.countryReports||{};central.countryReports[countryId]={reportId:report.id,confidence,turn:s.meta.turn,coverage,observedRoomCount:observedRooms.length};
     if(party?.guildId){const guild=root.order.guilds[party.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
     return report;
+  }
+  function recordWorldTileBattle(s,battle={}){
+    const root=ensureIntelligenceSystems(s),d=diplomacyState(s),registry=adventurerWorld(s);
+    const sides=Array.isArray(battle.sides)?battle.sides:[];
+    if(sides.length!==2)throw new Error("A world tile battle requires exactly two expedition sides.");
+    const winnerId=String(battle.winnerExpeditionId||"");
+    const winner=sides.find(side=>String(side.expeditionId)===winnerId);
+    if(!winner)throw new Error("The world tile battle has no valid winning expedition.");
+    const deadAdventurerIds=[],reports=[];
+    for(const side of sides){
+      const countryId=String(side.countryId||"").trim(),isPlayer=side.kind==="player"||countryId==="player";
+      const opponent=sides.find(other=>other!==side)||{},won=String(side.expeditionId)===winnerId;
+      const enemyCountryId=String(opponent.countryId||"").trim(),party=side.partyId?registry.parties[String(side.partyId)]:null;
+      const memberUpdates=Array.isArray(side.memberUpdates)?side.memberUpdates:[];
+      for(const update of memberUpdates){
+        const memberId=String(update.memberId||"").trim();if(!memberId)continue;
+        const character=registry.adventurers[memberId]||registry.governmentHeads[memberId];
+        if(character){
+          if(update.dead){deadAdventurerIds.push(memberId);continue;}
+          if(Number.isFinite(Number(update.hpRemaining)))character.hp=Math.max(1,Number(update.hpRemaining));
+          if(Number.isFinite(Number(update.maxHp)))character.maxHp=Math.max(1,Number(update.maxHp));
+        }else if(memberId==="player"&&Number.isFinite(Number(update.hpRemaining))){
+          s.player.hp=Math.max(1,Number(update.hpRemaining));
+        }else{
+          const unit=(s.units||[]).find(item=>item.id===memberId),vassal=(s.vassals||[]).find(item=>item.id===memberId);
+          if(unit){
+            if(Number.isFinite(Number(update.countRemaining)))unit.count=Math.max(0,Math.floor(Number(update.countRemaining)));
+            if(unit.count<=0||update.dead)unit.status="defeated";
+            else if(Number.isFinite(Number(update.hpRemaining)))unit.hp=Math.max(1,Number(update.hpRemaining));
+          }
+          if(vassal){
+            if(update.dead)vassal.status="dead";
+            else if(Number.isFinite(Number(update.hpRemaining)))vassal.hp=Math.max(1,Number(update.hpRemaining));
+          }
+        }
+      }
+      const casualties=Math.max(0,Math.floor(Number(side.casualties)||0)),survivors=Math.max(0,Math.floor(Number(side.survivors)||0));
+      const confidence=clamp(Math.round(62+(party?partyKnowledgeIndex(s,party)*5:0)+(isPlayer?knowledgeRankIndex(s.player)*3:0)),55,96);
+      const report={
+        type:"world_tile_battle",title:"World Tile Battle Report",
+        summary:(side.name||(isPlayer?"Demon Lord Expedition":countryId||"Unknown expedition"))+" fought "+(opponent.name||"an opposing expedition")+" at territory "+String(battle.tileId||"unknown")+". "+(won?"The expedition won.":"The expedition was defeated.")+" Confirmed losses: "+casualties+"; survivors: "+survivors+".",
+        source:isPlayer?"Demon Lord field report":"Returning adventurer party",
+        sourceType:"direct world-tile battle report",targetType:enemyCountryId&&enemyCountryId!=="player"?"country":"world",
+        targetId:enemyCountryId&&enemyCountryId!=="player"?enemyCountryId:String(battle.tileId||"world"),
+        targetCountryId:enemyCountryId&&enemyCountryId!=="player"?enemyCountryId:null,
+        opponentCountryId:enemyCountryId||null,opponentName:opponent.name||"Unknown expedition",
+        tileId:String(battle.tileId||""),battleId:String(battle.id||battle.encounterId||""),
+        outcome:won?"victory":"defeat",casualties,survivors,rounds:Math.max(1,Math.floor(Number(battle.rounds)||1)),
+        confidence,verified:true,staleAfterTurns:36,
+        facts:[
+          {key:"opponent",value:opponent.name||enemyCountryId||"Unknown expedition"},
+          {key:"opponent_country",value:enemyCountryId||"Unknown"},
+          {key:"battle_outcome",value:won?"Victory":"Defeat"},
+          {key:"casualties",value:casualties},
+          {key:"survivors",value:survivors}
+        ]
+      };
+      let entry=null;
+      if(isPlayer)entry=addDemonLordIntelReport(s,report);
+      else if(countryId&&registry.countries[countryId])entry=addOrderIntelReport(s,countryId,report);
+      if(entry)reports.push(entry);
+      if(!isPlayer&&countryId&&enemyCountryId){
+        const ownLeader=registry.countries[countryId]?.leaderId||null;
+        const enemyLeader=enemyCountryId==="player"?"player":registry.countries[enemyCountryId]?.leaderId||null;
+        if(ownLeader&&enemyLeader){
+          adjustRelationship(s,ownLeader,enemyLeader,{trust:won?-1:-4,bond:won?0:-1});
+          adjustDiplomacyFear(s,ownLeader,enemyLeader,won?-1:Math.min(9,3+casualties));
+        }
+        recordDiplomacyHistory(s,{countryId,action:"world_tile_battle",text:countryId+": "+(won?"won":"lost")+" a world-tile battle against "+(opponent.name||enemyCountryId)+" at territory "+String(battle.tileId||"unknown")+". Intelligence from the returning party updated the national assessment."});
+      }
+      if(isPlayer&&enemyCountryId&&enemyCountryId!=="player"){
+        const enemyLeader=registry.countries[enemyCountryId]?.leaderId||null;
+        if(enemyLeader){
+          adjustRelationship(s,enemyLeader,"player",{trust:won?-2:-4,bond:won?-1:0});
+          adjustDiplomacyFear(s,enemyLeader,"player",won?2:Math.min(8,2+casualties));
+        }
+        recordDiplomacyHistory(s,{countryId:enemyCountryId,action:"world_tile_battle",text:"A world expedition from "+(opponent.name||enemyCountryId)+" fought the Demon Lord's party at territory "+String(battle.tileId||"unknown")+". The result was "+(won?"a Demon Lord victory":"a Demon Lord defeat")+", and the country's fear/trust assessment was updated."});
+      }
+    }
+    const deaths=deadAdventurerIds.length?recordAdventurerDeaths(s,deadAdventurerIds):{deaths:0,replacements:0,wipedParties:[]};
+    const battleLog={id:String(battle.id||battle.encounterId||uid("world-battle")),tileId:String(battle.tileId||""),day:Number(battle.day)||Number(s.meta?.day)||1,turn:Number(s.meta?.turn)||1,winnerExpeditionId:winnerId,sideCount:sides.length,reportIds:reports.map(report=>report.id),deaths:deaths.deaths,replacements:deaths.replacements};
+    return {battle:battleLog,reports:reports.map(report=>clone(report)),deaths};
   }
   function recordCombatKnowledgeDiscoveries(s,b=s.combat){
     if(!b)return {demonLord:0,order:0};
@@ -6971,7 +7100,7 @@
 
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
-    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,getWorldCountryRelation,setWorldCountryRelation,worldCountryRelationKey,recordWorldTileBattle,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
