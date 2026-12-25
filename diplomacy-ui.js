@@ -1,7 +1,7 @@
 (function(){
  "use strict";
  const byId=id=>document.getElementById(id);
- let selectedCountryId=null,activeTab="overview",searchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false;
+ let selectedCountryId=null,activeTab="overview",searchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false,preserveCountryOnNextEnter=false;
  const countryOrder=["neutral","chaos","order"];
  const label=value=>String(value??"—").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
  const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -367,9 +367,13 @@
    const replacement=byId("dipCountrySearch");if(replacement){replacement.focus();replacement.setSelectionRange(start,end)}
   };
  }
+ function enter(){
+  if(preserveCountryOnNextEnter){preserveCountryOnNextEnter=false;return;}
+  activeTab="overview";searchText="";flashMessage="";flashError=false;
+ }
  function openCountry(countryId){
   const ctx=getContext(),id=String(countryId);
-  activeTab="countries";searchText="";
+  preserveCountryOnNextEnter=true;activeTab="countries";searchText="";
   if(!ctx.countries.some(country=>String(country.id)===id)){
    selectedCountryId=null;flashMessage="Your character's intelligence has not identified that country yet.";flashError=false;render(ctx);return;
   }
@@ -381,5 +385,5 @@
   else setFlash(data?.message||"The diplomatic action failed.",true);
   const ctx=getContext();render(ctx);
  }
- window.DiplomacyUI=Object.freeze({render,openCountry,handleActionResult});
+ window.DiplomacyUI=Object.freeze({render,openCountry,enter,handleActionResult});
 })();
