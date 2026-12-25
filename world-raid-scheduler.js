@@ -591,7 +591,11 @@
     }
     return true;
   }
+  function activePrisonerTruceUntil(engineState,countryId,day){
+    return Math.max(0,...(engineState?.world?.prisonerTruces||[]).filter(truce=>truce.status==="active"&&String(truce.countryId)===String(countryId)&&day<Number(truce.expiresDay)).map(truce=>Number(truce.expiresDay)||0));
+  }
   function dispatchParty(world,engineState,state,country,party,missionInfo,day,options={}){
+    if(activePrisonerTruceUntil(engineState,country.id,day))return null;
     if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))return null;
     const registry=registryOf(engineState),origin=partyOrigin(world,party,country,options);
     const destination=missionInfo.destinationTileId||missionInfo.targetSite?.tileId;
@@ -663,6 +667,7 @@
     const registry=registryOf(engineState);
     for(const country of Object.values(registry?.countries||{})){
       ensureCountry(country,day);
+      const truceUntil=activePrisonerTruceUntil(engineState,country.id,day);if(truceUntil){country.nextRaidDecisionDay=Math.max(number(country.nextRaidDecisionDay,day),truceUntil);continue;}
       if(day<country.nextRaidDecisionDay)continue;
       const activeRequest=state.requests.some(request=>request.countryId===country.id&&OPEN_REQUEST_STATUSES.has(request.status)&&day<=request.expiresDay);
       const parties=availableParties(registry,country).sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMorality(registry,b)-partyMorality(registry,a));
@@ -1138,6 +1143,7 @@
       const country=registry.countries?.[String(party.countryId)];
       if(!country)continue;
       ensureCountry(country,day);ensureParty(party,day);
+      const truceUntil=activePrisonerTruceUntil(engineState,country.id,day);if(truceUntil){party.nextWorldDecisionDay=Math.max(number(party.nextWorldDecisionDay,day),truceUntil);schedulePartyDecision(state,party,party.nextWorldDecisionDay);continue;}
       if(!partyAvailable(registry,party)){
         if(!party.worldRaidExpeditionId){
           party.nextWorldDecisionDay=day+3;
