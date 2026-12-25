@@ -999,9 +999,22 @@
         continue;
       }
       if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
+      if(outcome.attackerRoster&&operation.operationType==="rival_raid"){
+        const attackerRival=state.rivalDemonLords.find(item=>String(item.id)===String(operation.rivalId));
+        if(attackerRival){
+          const updated=new Map(list(outcome.attackerRoster).map(member=>[String(member.id),member]));
+          attackerRival.members=list(attackerRival.members).map(member=>updated.get(String(member.id))||member);
+          if(attackerRival.members.length&&attackerRival.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))attackerRival.status="inactive";
+        }
+      }
       if(outcome.defenderRoster&&defenderActor?.rival){
         const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
         defenderActor.rival.members=list(defenderActor.rival.members).map(member=>updated.get(String(member.id))||member);
+      }
+      if(outcome.defenderRoster&&defenderActor?.rival){
+        const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
+        defenderActor.rival.members=list(defenderActor.rival.members).map(member=>updated.get(String(member.id))||member);
+        if(defenderActor.rival.members.length&&defenderActor.rival.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))defenderActor.rival.status="inactive";
       }
       if(outcome.defenderRoster&&defenderActor?.party){
         const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
