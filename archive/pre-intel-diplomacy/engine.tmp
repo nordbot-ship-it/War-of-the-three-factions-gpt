@@ -1,0 +1,291 @@
+/* World of Three Factions — deterministic game systems core
+   Development build. No network calls and no AI mutation of game state. */
+(() => {
+  "use strict";
+
+  const RANKS = ["F","E","D","C","B","A","S"];
+  const DL_RANKS = ["E","D","C","B","A","S"];
+  const STAT_COST = {F:1,E:2,D:5,C:10,B:50,A:100};
+  const DL_STAT_COST = {E:2,D:5,C:10,B:50,A:100};
+  const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
+  const uid = (prefix="id") => `${prefix}-${Math.random().toString(36).slice(2,9)}-${Date.now().toString(36)}`;
+  const clone = value => JSON.parse(JSON.stringify(value));
+
+  const STAT_NAMES = ["Body","Magic","Knowledge","Creation","Alchemy"];
+  const UNIT_CATALOG = {
+    slime:{name:"Slime",rank:"F",role:"support",ap:1,hp:18,damage:2,description:"A weak but adaptable general unit."},
+    rat:{name:"Rat",rank:"F",role:"melee",ap:2,hp:12,damage:4,description:"Small, quick, and inexpensive."},
+    bat:{name:"Bat",rank:"E",role:"ranged",ap:3,hp:10,damage:5,description:"A fragile flying scout."},
+    wolf:{name:"Wolf",rank:"E",role:"melee",ap:3,hp:24,damage:7,description:"A fast hunting unit."},
+    goblin:{name:"Goblin",rank:"E",role:"melee",ap:5,hp:34,damage:8,description:"A versatile basic soldier."},
+    kobold:{name:"Kobold",rank:"D",role:"ranged",ap:10,hp:42,damage:13,description:"A disciplined skirmisher."},
+    orc:{name:"Orc",rank:"D",role:"tank",ap:20,hp:105,damage:12,description:"A durable frontline fighter."},
+    dark_elf:{name:"Dark Elf",rank:"C",role:"ranged",ap:50,hp:78,damage:28,description:"An elite ranged combatant."}
+  };
+  const ROOM_CATALOG = {
+    corridor:{name:"Corridor",dp:0,ap:3,kind:"path",hostile:false},
+    chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false},
+    guard_room:{name:"Guard Room",dp:2,ap:12,kind:"room",hostile:true},
+    trap_room:{name:"Trap Room",dp:3,ap:18,kind:"trap",hostile:true},
+    monster_den:{name:"Monster Den",dp:4,ap:20,kind:"room",hostile:true},
+    safe_room:{name:"Player Safe Room",dp:-50,ap:25,kind:"safe",hostile:false},
+    chest:{name:"Treasure Chest",dp:-1,ap:8,kind:"loot",hostile:false},
+    secret_loot:{name:"Secret Loot Room",dp:-15,ap:30,kind:"loot",hostile:false}
+  };
+  const RECIPES = {
+    minor_potion:{name:"Minor Recovery Potion",ap:12,materials:{herb:2,essence:1},kind:"consumable",description:"A basic restorative item."},
+    iron_blade:{name:"Iron Blade",ap:20,materials:{iron:3},kind:"weapon",rank:"E"},
+    leather_armor:{name:"Leather Armor",ap:18,materials:{hide:3},kind:"armor",rank:"E"},
+    basic_trap:{name:"Basic Snare",ap:15,materials:{wood:2,essence:1},kind:"trap",rank:"F"},
+    gold_bundle:{name:"Gold Bundle",ap:25,materials:{essence:2},kind:"currency",amount:100}
+  };
+  const CONDITION_CATALOG = {
+    invader_limit_12:{name:"Limited Incursion",description:"No more than 12 invaders may enter at once.",dp:80,ap:100,approved:true},
+    hostile_terrain:{name:"Hostile Terrain",description:"The dungeon's terrain hinders intruders.",dp:35,ap:55,approved:true},
+    mana_drain:{name:"Mana Suppression",description:"Intruders slowly lose mana while inside.",dp:45,ap:70,approved:true}
+  };
+
+  function createInitialState(start) {
+    if (!start || !Number.isFinite(start.lat) || !Number.isFinite(start.lng))
+      throw new Error("A valid starting territory is required.");
+    const cells = [];
+    for (let y=0;y<10;y++) for (let x=0;x<10;x++) {
+      const type = (x===0&&y===0)?"entrance":(x===9&&y===9)?"core":(x===1&&y===0)?"corridor":"empty";
+      cells.push({x,y,type,room:null,unitIds:[]});
+    }
+    return {
+      schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
+      player:{id:"player",name:"Demon Lord",faction:"Chaos",level:1,xp:0,xpNext:10000,sp:10,
+        stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
+        ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,lat:start.lat,lng:start.lng},
+        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
+      dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9}}],rooms:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
+      units:[],vassals:[],inventory:{items:[],materials:{herb:5,essence:5,iron:5,hide:5,wood:5},gold:0},
+      prisoners:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
+      world:{population:{order:5598600000,neutral:1398600000,chaos:1400000},territoryLedger:[],relationships:[]}
+    };
+  }
+
+  function assertState(s) {
+    if (!s || s.schemaVersion!==1 || !s.player || !s.dungeon) throw new Error("Invalid game state.");
+    if (!Number.isFinite(s.player.ap) || s.player.ap<0) throw new Error("Invalid AP value.");
+    if (s.dungeon.conditions.length>3) throw new Error("A dungeon cannot have more than three special conditions.");
+    return true;
+  }
+  function addEvent(s,type,text,extra={}) {
+    s.events.unshift({id:uid("event"),turn:s.meta.turn,day:s.meta.day,type,text,...extra});
+    if(s.events.length>100)s.events.length=100;
+  }
+  function spendAP(s,cost) {
+    if (!Number.isFinite(cost)||cost<0) throw new Error("Invalid AP cost.");
+    if(s.player.ap<cost) throw new Error(`Not enough AP. Need ${cost}; have ${s.player.ap}.`);
+    s.player.ap-=cost;
+  }
+  function rankUpStat(s,stat) {
+    if(!STAT_NAMES.includes(stat))throw new Error("Unknown Demon Lord stat.");
+    const current=s.player.stats[stat],i=DL_RANKS.indexOf(current);
+    if(i<0||i===DL_RANKS.length-1)throw new Error("That stat is already at its maximum rank.");
+    const cost=DL_STAT_COST[current];
+    if(s.player.sp<cost)throw new Error(`Not enough SP. ${cost} required.`);
+    s.player.sp-=cost;s.player.stats[stat]=DL_RANKS[i+1];
+    addEvent(s,"leveling",`${stat} increased from ${current} to ${DL_RANKS[i+1]}.`,{stat,from:current,to:DL_RANKS[i+1],spCost:cost});
+    return {stat,from:current,to:DL_RANKS[i+1],cost};
+  }
+  function addXP(s,amount,source="") {
+    if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");
+    s.player.xp+=amount;
+    addEvent(s,"experience",`Gained ${Math.floor(amount)} XP${source?` (${source})`:""}.`);
+    return s.player.xp;
+  }
+  function checkLevelRequirements(s) {
+    const targetLevel=s.player.level+1;
+    const requirement={2:{players:0,monsters:10},3:{players:0,monsters:25},4:{players:5,monsters:40},5:{players:50,monsters:50}};
+    const r=requirement[targetLevel]||{players:targetLevel*20,monsters:targetLevel*25};
+    const playerKills=s.player.kills.players,monsterKills=s.player.kills.monsters;
+    return {canLevel:s.player.xp>=s.player.xpNext&&playerKills>=r.players&&monsterKills>=r.monsters,
+      reason:`To reach level ${targetLevel}: requires ${s.player.xpNext} XP, ${r.players} player kills and ${r.monsters} monster kills.`,
+      targetLevel,required:r};
+  }
+  function levelUp(s) {
+    const check=checkLevelRequirements(s);if(!check.canLevel)throw new Error(check.reason);
+    const old=s.player.level;s.player.level++;s.player.sp+=5;s.player.xp-=s.player.xpNext;
+    s.player.xpNext=Math.floor(s.player.xpNext*1.65+2500);
+    s.player.apMax+=100;s.player.dpCapacity+=2;
+    const floors=s.dungeon.floors.length;
+    addEvent(s,"leveling",`Demon Lord level increased to ${s.player.level}. AP capacity increased by 100.`,{from:old,to:s.player.level});
+    return {level:s.player.level,spGained:5,apMax:s.player.apMax,dpCapacity:s.player.dpCapacity,unlockedFloor:s.player.level>floors};
+  }
+  function floor(s,id) {const f=s.dungeon.floors.find(x=>x.id===id);if(!f)throw new Error("Floor not found.");return f;}
+  function cellAt(f,x,y){return f.cells.find(c=>c.x===x&&c.y===y);}
+  function pathExists(f,rooms) {
+    const blocked=new Set(rooms.filter(r=>r.blocking).map(r=>`${r.x},${r.y}`));
+    const start=`${f.entrance?.x??0},${f.entrance?.y??0}`,goal=`${f.core?.x??9},${f.core?.y??9}`;
+    if(blocked.has(start)||blocked.has(goal))return false;
+    const q=[start],seen=new Set(q);
+    while(q.length){const p=q.shift();if(p===goal)return true;const [x,y]=p.split(",").map(Number);
+      for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){const k=`${nx},${ny}`;
+        if(nx<0||ny<0||nx>=f.width||ny>=f.height||seen.has(k)||blocked.has(k))continue;
+        seen.add(k);q.push(k);
+      }
+    }return false;
+  }
+  function placeRoom(s,floorId,roomKey,x,y) {
+    const def=ROOM_CATALOG[roomKey];if(!def)throw new Error("Unknown room template.");
+    const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Room position is outside the floor.");
+    if((x===f.entrance.x&&y===f.entrance.y)||(x===f.core.x&&y===f.core.y))throw new Error("The entrance and core cannot be replaced.");
+    if(s.dungeon.rooms.some(r=>r.floorId===floorId&&r.x===x&&r.y===y))throw new Error("That tile is already occupied.");
+    const nextDP=s.player.dpUsed+def.dp;
+    if(nextDP>s.player.dpCapacity)throw new Error("Dungeon Point capacity exceeded.");
+    spendAP(s,def.ap);
+    const room={id:uid("room"),floorId,template:roomKey,name:def.name,x,y,dp:def.dp,apCost:def.ap,blocking:false,hostile:def.hostile};
+    s.dungeon.rooms.push(room);s.player.dpUsed=nextDP;cellAt(f,x,y).room=room.id;
+    if(!pathExists(f,s.dungeon.rooms.filter(r=>r.floorId===floorId))) {
+      s.dungeon.rooms.pop();cellAt(f,x,y).room=null;s.player.dpUsed-=def.dp;s.player.ap+=def.ap;
+      throw new Error("That placement would break the required path between entrance and core.");
+    }
+    addEvent(s,"dungeon",`${def.name} placed at (${x+1}, ${y+1}).`,{roomId:room.id});
+    return clone(room);
+  }
+  function removeRoom(s,roomId) {
+    const i=s.dungeon.rooms.findIndex(r=>r.id===roomId);if(i<0)throw new Error("Room not found.");
+    const r=s.dungeon.rooms[i],f=floor(s,r.floorId);
+    s.dungeon.rooms.splice(i,1);s.player.dpUsed-=r.dp;cellAt(f,r.x,r.y).room=null;
+    addEvent(s,"dungeon",`${r.name} removed. Dungeon Points adjusted by ${-r.dp}.`);
+    return clone(r);
+  }
+  function addFloor(s,name="New Floor") {
+    if(s.dungeon.floors.length>=s.player.level)throw new Error("Your dungeon cannot have more floors than your Demon Lord level.");
+    spendAP(s,1000);const id=uid("floor"),cells=[];
+    for(let y=0;y<10;y++)for(let x=0;x<10;x++)cells.push({x,y,type:x===0&&y===0?"stairs-up":x===9&&y===9?"stairs-down":"empty",room:null,unitIds:[]});
+    const f={id,level:s.dungeon.floors.length+1,name,width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9}};
+    s.dungeon.floors.push(f);addEvent(s,"dungeon",`${name} constructed for 1,000 AP.`);return clone(f);
+  }
+  function addCondition(s,key) {
+    const def=CONDITION_CATALOG[key];if(!def)throw new Error("Unknown condition. Conditions requiring AI approval must be reviewed before they can be added.");
+    if(s.dungeon.conditions.length>=3)throw new Error("The dungeon already has the maximum of three special conditions.");
+    if(s.dungeon.conditions.some(c=>c.key===key))throw new Error("That condition is already active.");
+    if(!def.approved)throw new Error("This condition requires Dungeon Master approval.");
+    if(s.player.dpUsed+def.dp>s.player.dpCapacity)throw new Error("Not enough Dungeon Point capacity.");
+    spendAP(s,def.ap);s.player.dpUsed+=def.dp;
+    const c={id:uid("condition"),key,name:def.name,description:def.description,dp:def.dp,apCost:def.ap,level:1};
+    s.dungeon.conditions.push(c);addEvent(s,"condition",`Special condition activated: ${def.name}.`);return clone(c);
+  }
+  function removeCondition(s,id) {
+    const i=s.dungeon.conditions.findIndex(c=>c.id===id);if(i<0)throw new Error("Condition not found.");
+    const c=s.dungeon.conditions.splice(i,1)[0];s.player.dpUsed-=c.dp;
+    addEvent(s,"condition",`Special condition removed: ${c.name}.`);return clone(c);
+  }
+  function summonUnit(s,key,count=1) {
+    const def=UNIT_CATALOG[key];if(!def)throw new Error("Unknown unit type.");
+    if(!Number.isInteger(count)||count<1||count>999)throw new Error("Choose a stack size between 1 and 999.");
+    const cost=def.ap*count;spendAP(s,cost);
+    let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1");
+    if(stack){stack.count+=count;stack.hp+=def.hp*count;}
+    else {stack={id:uid("unit"),unitKey:key,name:def.name,rank:def.rank,role:def.role,count,hp:def.hp*count,maxHp:def.hp*count,damage:def.damage,level:1,xp:0,veterancy:0,orders:"guard",status:"active",floorId:"floor-1",position:{x:4,y:4},kills:0,skills:[],equipment:{}};s.units.push(stack);}
+    s.player.unitsSpawned+=count;addEvent(s,"unit",`${count} ${def.name}${count>1?"s":""} summoned for ${cost} AP.`,{unitKey:key,count});
+    return clone(stack);
+  }
+  function setUnitOrder(s,id,order) {
+    const allowed=["wait","guard","chase","ambush","spy"];if(!allowed.includes(order))throw new Error("Invalid unit order.");
+    const u=s.units.find(x=>x.id===id);if(!u)throw new Error("Unit stack not found.");u.orders=order;return clone(u);
+  }
+  function craftItem(s,key,count=1) {
+    const r=RECIPES[key];if(!r)throw new Error("Unknown recipe.");
+    if(!Number.isInteger(count)||count<1||count>99)throw new Error("Invalid crafting quantity.");
+    for(const [mat,n] of Object.entries(r.materials))if((s.inventory.materials[mat]||0)<n*count)throw new Error(`Not enough ${mat}.`);
+    spendAP(s,r.ap*count);
+    for(const [mat,n] of Object.entries(r.materials))s.inventory.materials[mat]-=n*count;
+    if(r.kind==="currency")s.inventory.gold+=r.amount*count;
+    else {const existing=s.inventory.items.find(i=>i.key===key);if(existing)existing.count+=count;else s.inventory.items.push({id:uid("item"),key,name:r.name,kind:r.kind,rank:r.rank||null,count});}
+    addEvent(s,"crafting",`Crafted ${count} × ${r.name}.`);return clone(s.inventory);
+  }
+  function createVassal(s,character) {
+    if(s.player.level<3)throw new Error("Vassals unlock at Demon Lord level 3.");
+    const cap=5+Math.floor((s.player.level-3)/5)*5;
+    if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
+    if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
+    const v={id:uid("vassal"),name:character.name,race:character.race,level:character.level||1,rank:character.rank||"F",
+      method:character.method,status:"loyal",covert:character.race==="Human",subjectUnitIds:[],equipment:{},skills:[],xp:0,createdTurn:s.meta.turn};
+    s.vassals.push(v);s.player.vassalIds.push(v.id);addEvent(s,"vassal",`${v.name} has become your vassal.`,{vassalId:v.id});return clone(v);
+  }
+  function releaseVassal(s,id) {
+    const i=s.vassals.findIndex(v=>v.id===id);if(i<0)throw new Error("Vassal not found.");
+    const v=s.vassals.splice(i,1)[0];s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);
+    addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
+  }
+
+  function startCombat(s, encounter="Dungeon Intruders") {
+    if(s.combat?.active) throw new Error("A combat encounter is already active.");
+    s.combat={active:true,name:encounter,turn:1,bp:3,bpMax:3,round:1,
+      enemies:[
+        {id:uid("enemy"),name:"Human Scout",role:"melee",hp:42,maxHp:42,damage:7,rank:"F",status:"active"},
+        {id:uid("enemy"),name:"Human Guard",role:"tank",hp:65,maxHp:65,damage:6,rank:"E",status:"active"},
+        {id:uid("enemy"),name:"Apprentice Mage",role:"ranged",hp:34,maxHp:34,damage:11,rank:"E",status:"active"}
+      ],log:[]};
+    addEvent(s,"combat",`Combat started: ${encounter}.`);
+    return clone(s.combat);
+  }
+  function combatAttack(s,enemyId,style="strike") {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(b.bp<1)throw new Error("Not enough Battle Points.");
+    const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
+    if(!target)throw new Error("That enemy is no longer available.");
+    b.bp-=1;
+    const living=s.units.filter(u=>u.status==="active"&&u.count>0);
+    const alliedDamage=living.reduce((n,u)=>n+Math.max(1,Math.floor(u.damage*u.count*.35)),0);
+    const playerBonus=style==="skill"?12:0;
+    const damage=Math.max(1,alliedDamage+playerBonus);
+    target.hp=Math.max(0,target.hp-damage);
+    b.log.unshift(`Your forces deal ${damage} damage to ${target.name}.`);
+    if(target.hp===0){target.status="defeated";s.player.kills.players++;b.log.unshift(`${target.name} was defeated.`);}
+    const survivors=b.enemies.filter(e=>e.status==="active");
+    if(!survivors.length){b.active=false;addEvent(s,"combat","The invading party was defeated.");}
+    else {
+      const victim=living[0];
+      if(victim){const hit=survivors.reduce((n,e)=>n+e.damage,0);victim.hp=Math.max(0,victim.hp-hit);b.log.unshift(`${victim.name} stack takes ${hit} damage.`);
+        if(victim.hp===0){victim.status="defeated";s.player.unitsLost+=victim.count;b.log.unshift(`${victim.name} stack was wiped out.`);}
+      }
+    }
+    return {damage,target:clone(target),active:b.active};
+  }
+  function combatSummon(s,key,count=1) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(b.bp<1)throw new Error("Not enough Battle Points to summon during combat.");
+    b.bp-=1;return summonUnit(s,key,count);
+  }
+  function combatRetreat(s) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    s.player.ap=0;b.active=false;b.retreat=true;
+    addEvent(s,"combat","You ordered a retreat. All remaining AP was spent.");
+    return true;
+  }
+  function nextBattleTurn(s) {
+    const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    b.turn++;b.round++;b.bp=b.bpMax;
+    const living=s.units.filter(u=>u.status==="active"&&u.count>0);
+    const enemies=b.enemies.filter(e=>e.status==="active");
+    if(living.length&&enemies.length){
+      const target=living[0],hit=enemies.reduce((n,e)=>n+e.damage,0);
+      target.hp=Math.max(0,target.hp-hit);
+      b.log.unshift(`Enemy party deals ${hit} damage to ${target.name}.`);
+      if(target.hp===0){target.status="defeated";s.player.unitsLost+=target.count;b.log.unshift(`${target.name} stack was wiped out.`);}
+    }
+    return {turn:b.turn,bp:b.bp,active:b.active};
+  }
+  function endTurn(s) {
+    s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;
+    s.player.ap=s.player.apMax;
+    for(const u of s.units){if(u.status==="active")u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.03));}
+    addEvent(s,"turn",`Day ${s.meta.day}, turn ${((s.meta.turn-1)%3)+1} begins. AP restored to ${s.player.ap}.`);
+    return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap};
+  }
+  function save(s) {assertState(s);return JSON.stringify(s);}
+  function load(raw) {const s=typeof raw==="string"?JSON.parse(raw):clone(raw);assertState(s);return s;}
+
+  window.GameEngine = Object.freeze({
+    createInitialState,assertState,addEvent,spendAP,rankUpStat,addXP,checkLevelRequirements,levelUp,
+    placeRoom,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,craftItem,
+    createVassal,releaseVassal,startCombat,combatAttack,combatSummon,combatRetreat,nextBattleTurn,endTurn,save,load,
+    catalogs:{stats:STAT_NAMES,ranks:DL_RANKS,units:UNIT_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG}
+  });
+})();

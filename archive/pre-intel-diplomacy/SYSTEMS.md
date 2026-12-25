@@ -1,0 +1,244 @@
+# War of the Three Factions — Systems Prototype
+
+## Screens
+- Dungeon: 10×10 room placement and floor expansion.
+- Units: summoning and standing orders.
+- Special Conditions: pre-approved prototype condition management.
+- Alchemy & Inventory: crafting and material tracking.
+- Demon Lord: attributes, stat points, and provisional level requirements.
+- Vassals & Prisoners: roster display and release; race-specific recruitment and prisoner systems remain incomplete.
+- Combat: controlled test encounter, Battle Points, target attacks, reinforcements, enemy retaliation, and retreat.
+- Event Log: recent events, end-turn control, and three local save slots.
+
+## Combat prototype limits
+The combat screen is a test harness, not the finished combat system. It uses a fixed three-enemy encounter and simplified damage resolution. It is not yet connected to world-map raids, dungeon navigation, combat movement, the full four-action battle menu, skills, equipment, capture, or the final combat balance rules.
+
+## Safety and persistence
+The deterministic engine validates and applies game-state changes. The browser prototype makes no network calls. Save slots use localStorage on the current browser/device; they do not sync across devices.
+
+## Known unfinished systems
+- Full dungeon pathfinding, blocking rooms, stairs, and multi-floor editing.
+- DP/capacity balancing and Dungeon Master condition approval.
+- Race-specific vassal ceremonies, subject units, and prisoner management.
+- Complete leveling requirements, skills, spells, equipment, and class/race systems.
+- Invading-party objective AI is implemented in the combat prototype: Dungeon Clear (default), Grinding, Vengeance, Looting, Exploration, Questing, and Dungeon Snipe. Objectives influence navigation, target selection, retreat thresholds, trap risk, loot priorities, and party splitting.
+- Objective AI is currently exercised in the combat prototype and automated Node tests; it is not yet connected to world-map raid generation or long-running faction simulation.
+- Remaining combat AI work includes deeper role coordination, complete floor-to-floor exploration, full quest/staircase transitions, trap variety, and integration with world simulation.
+- World map, factions other than Chaos, AI players, and long-running world simulation.
+
+### Raid goal and leader succession
+
+The selected raid objective remains the authoritative ruleset for the entire raid. Leader goals are persistent intent metadata and may guide execution only where that does not conflict with the objective's established eligibility, target-rank selection, threat gates, loot rules, or flee conditions. For example, an EXP-farming party must still prefer low-rank mobs and avoid high-rank threats; a Vengeance raid still requires its existing high-threat authorization and retains its own risk rules. A leader's preferences cannot convert an ineligible raid or target into an eligible one.
+
+When a leader dies, the party retains its original objective and leader goal. The next active member becomes leader; their own leadership profile is recalculated into party doctrine, so caution/aggression can change without changing the mission.
+
+The default combat test harness creates invading adventurers at character level 20. With the existing progression milestones, each has exactly two unlocked active skills (class levels 10 and 20) and one unlocked passive (class level 5). Combat → Party → Inspect shows the character level; the three-dot inspection panel has a Skills tab listing unlocked active and passive skills. ORDER-supplied rosters keep their own levels and progression rather than being overwritten by test defaults.
+
+
+Class playstyles are structured AI preference profiles using a 0–100 scale (50 is neutral). Missing values default to 50. They describe tendencies rather than guaranteed actions. Skill preferences are generated from each class's broad role, and explicit character skill-preference values override category defaults. Preferences weight eligible skill choices but never make an invalid action eligible.
+
+Individual profiles cover formation, movement, action selection, target selection, survival, teamwork, stealth, ambush, enemy-formation disruption, prisoner protection without capture, prisoner rescue, objective priority, and reinforcement preference.
+
+Raid leaders have a separate leadership profile. While the leader is alive, aggressiveness, caution, tactical intelligence, recklessness, and formation adaptation influence party doctrine and party-wide retreat pressure. The leader's doctrine considers the raid objective and party composition when choosing a formation. Individual members may disobey raid formation/tactical orders according to their directional Trust and Bond toward the leader and the strength of their own conflicting preferences. Such disobedience can be harmful to allies. This raid-party obedience rule does not override standing orders for ordinary independent monster stacks.
+
+Monster stacks retain independent engagement checks. A raid party uses one group engagement check: once any active, non-retreating member can engage, the active, non-retreating party members are treated as engaged together. This shared party state is separate from monster-stack engagement.
+
+The 185-class catalogue is loaded before raid combat and attached to invading characters by class name. Its 0–100 preferences now influence preferred formation, raid leader formation orders, Trust/Bond-based obedience, tactical target scoring, flanking/backstab approach selection, trap avoidance, objective path scoring, and individual/party flee calculations. Class skill preferences are generated from each class's broad role and attached to its playstyle profile. Skill definitions carry preference tags (physical, ranged, spell, healing, shielding, buff, control, and category). Unlocked skill selection uses deterministic weighted choice against the class's 0–100 tag preferences. A value of 50 is neutral; stronger values increase selection likelihood, and preferences never make an unlocked skill ineligible. Healer/support skill selection uses the same weighting. Explicit skill preference values in a class playstyle override category defaults.
+
+The raid objective selected before deployment remains the party's mission (Dungeon Clear, Grinding/EXP Farm, Vengeance, Looting, Exploration, Questing, Dungeon Snipe, or Rescue Captive). The living leader adjusts the objective's effective trap risk, combat drive, side-loot interest, mission commitment, and retreat pressure without silently replacing that goal. Leader succession recalculates the doctrine for the new leader.
+
+Raid-party engagement is group-wide. Each friendly monster stack is also one collective combat unit: its members share one engagement check, one tactical decision, one set of orders/objectives, and one Trust score. A stack's member count contributes to the stack's combined combat output; individual members do not run separate combat AI turns. Distinct monster stacks retain independent engagement checks and decisions. When a stack is split, each fragment inherits the original stack identity, shared Trust, orders, and objective. Fragments remain one command group, and surviving fragments automatically attempt to rejoin their original stack after combat when the original stack has capacity. Low-Trust stacks can ignore aggressive orders, favor easier/vulnerable targets, and retreat when badly damaged rather than blindly obeying. Party formation orders are issued by the leader and each member independently follows or ignores them according to directional Trust, Bond, and the strength of their own preferred formation. A member who ignores an order retains their preferred formation, even when that choice disadvantages the rest of the party.
+
+Flee calculations combine health, visible threat, resources, wounds/statuses, recent deaths, relationships, individual class survival preferences, leader temperament, and the assigned objective. Objective danger events now use the same party flee calculation plus event-specific pressure rather than unconditional retreat. Critical emergency and extraction rules remain authoritative.
+
+Stealth and ambush preferences are carried into each member's raid tactical profile; ambush preference selects a backstab approach where the formation permits it. Action preferences now influence the available healer and guard/buffer decisions. Prisoner-rescue eagerness now affects both individual and party-wide flee pressure. If a raiding-party member is captured during the current combat and another active party member witnesses it, the capture is recorded against the current combat instance, raid, and engagement. The party can free that member only after every hostile pawn recorded in that same engagement is defeated; clearing unrelated enemies elsewhere in the dungeon does not qualify. Trust and Bond between the captive and surviving party members, individual rescue preferences, and the living leader's prisoner-rescue leadership stat determine rescue eagerness. A rescued pawn returns at 10% maximum HP and retains all existing wounds, injuries, pain, and status effects; rescue does not heal or cleanse them. Captives from previous raids or different engagements are never eligible. External reinforcement arrival remains deferred until the world raid scheduler is built; reinforcement preference is data/doctrine only for now. The full dodge/block/parry/skill-action selection pass remains deferred. World-map raid simulation is still not connected to the dungeon combat prototype.
+
+## Trust and Bond
+
+Every character has directional Trust and Bond relationships with other characters. Values range from 0–100 and are stored in the save state as directed character-pair records.
+
+- Trust measures willingness to accept a character's words, orders, and offers. Low Trust can cause allied monster stacks to disobey direct orders. Trust also reduces party abandonment/flee pressure as party cohesion improves.
+- Bond measures personal attachment. Bond slowly generates Trust over time, prioritizes bonded allies for healing and revival, and supports future rescue, party composition, and experience bonuses.
+- Trust tiers, from lowest to highest: Hostile (0–9), Disobedient (10–24), Unreliable (25–39), Neutral (40–54), Reliable (55–69), Loyal (70–84), Devoted (85–100).
+- Bond tiers: Acquaintance (0–19), Familiar (20–39), Friendly (40–59), Close (60–79), Soul Bound (80–100).
+- Rallying an ally increases their Trust toward the Demon Lord. Reviving a character increases their Trust and Bond toward the reviver. Rescuing a captive increases Trust and Bond between the rescued character and rescuer. Successful raids increase mutual Trust and Bond among the participating party.
+- Party Trust improves attack accuracy and lowers flee pressure; party Bond improves evasion, reduces flee pressure, prioritizes bonded allies for healing/revival, and can trigger a short Enraged effect when a Soul Bound party member dies.
+- The Rescue Captive raid objective targets a recorded captive location, avoids attacking the Demon Lord, core, and defending allies, frees the captive, then immediately orders the party to retreat and extract.
+- The engine now calculates a capped Bond experience multiplier (up to 1.20×) for party XP rewards. It is exposed for reward systems to call; automatic allied XP and veterancy awarding are still follow-on integrations.
+
+
+## Betrayal, Abandonment, and Broken Promises
+
+Characters receive a hidden disloyalty profile when first initialized. Ten percent are generated as permanently rotten: their betrayal, abandonment, and deception tendencies remain high regardless of relationship improvements. The remaining characters have no permanent rotten baseline, but their disloyalty propensity rises as their Trust and Bond with other party members deteriorate. Profiles and secrets persist in saves and are not exposed in ordinary character UI.
+
+- **Betrayal** is active hostility. During combat, a disloyal unit may attack a member of its own side; victims lose Trust and Bond toward the betrayer. The engine records whether betrayal is murderous or self-serving for future intention-specific behaviour.
+- **Abandonment** is selfish withdrawal. During combat, a disloyal unit may independently retreat even when it is not critically injured; party members left behind lose Trust and Bond toward the deserter.
+- **Broken Promises** are recorded as hidden deceptions. The engine supports false detection, concealed detection, stealth sabotage, trap-damage transfer, diplomatic lies, and loot theft as distinct recorded deception kinds. Victims lose Trust and Bond toward the liar. Loot theft also records the stolen amount.
+- A character's history of betrayal, abandonment, and broken promises, their permanent rotten tendencies, and their relationships influence how readily they accept Demon Lord offers.
+
+The public engine API exposes hidden-profile evaluation and event-recording hooks so stealth, trap, diplomacy, and loot systems can apply the appropriate consequence when those systems resolve the corresponding event. Deception hooks are in place, but the individual stealth/trap/diplomacy/loot event pipelines are not all connected yet.
+
+
+**Asymmetric capture doctrine:** invading raiders do not seek to capture defending pawns; their intent is to kill. Defender-side units may choose to capture invading pawns when their capture preference, orders, and tactical situation support it. This distinction must be respected by future raid AI target/action selection. External reinforcement arrival remains deferred until the world raid scheduler exists.
+
+## Raid leadership and party AI
+
+Raid parties now retain a leader goal and leadership profile in combat state. The goal is established from the assigned raid objective unless explicitly supplied (for example, Grinding maps to `exp_farm`); it does not silently replace the raid objective. The living leader's profile is recalculated when leadership changes, and the replacement leader's doctrine is applied to the party.
+
+- Leadership values use the shared 0–100 scale, with 50 neutral. Class playstyle data is attached to invading adventurers when the class catalogue has loaded. Personality traits provide fallback leadership tendencies when a class has no explicit profile (for example, Smart favors tactical intelligence and formation adaptation; Bloodthirsty favors aggression and recklessness; Protective favors caution and prisoner rescue).
+- The doctrine derives a party formation approach from aggression, caution, tactical intelligence, stealth, ambush, disruption, and the raid objective. Members receive individual formation orders; their own formation preferences and directional Trust/Bond influence whether they follow.
+- Objective profiles retain the selected raid objective while adapting trap exposure, combat commitment, and retreat pressure to the leader's doctrine. Group flee pressure is influenced by caution, aggression, recklessness, and objective priority. Individual flee pressure additionally uses that member's risk tolerance and self-preservation preferences.
+- Party engagement checks can report the members who initiated engagement separately from all eligible party members who become engaged together. Retreating members are excluded from the group engagement set.
+
+The tactical selector is connected to the invading-party combat executor. Each unlocked skill is evaluated against each valid target/recipient separately, so healing, shielding, cleansing, and each individual buff select only allies who actually need that specific effect. Offensive and control target scoring considers role/threat, rank, health, vulnerability, existing statuses, and whether control would be redundant. The party leader's aggression, caution, tactical intelligence, disruption, objective priority, and raid leadership influence action choice, target priorities, and resource reserves. Each member's directional Trust and Bond toward the leader determine how strongly they follow that doctrine; low Trust or Bond leaves more weight with the member's own class preferences and judgment. The relationship influence is deliberately multiplicative, so either weak Trust (20 or below) or weak Bond (15 or below) sharply reduces command influence rather than allowing one strong value to compensate for the other. Leader caution and tactical intelligence raise the BP, stamina, and mana reserves; aggressive leaders can authorize more expenditure. Skills that would breach the BP reserve are rejected unless they are emergency healing or cleansing actions. Tank rosters include actual shield, defensive-buff, and taunt/control actions; Healer rosters distinguish healing, cleansing, and shielding; Support rosters provide targeted buffs, cleansing, and shields. These role-specific actions make the classes' defensive, healing, buff, and control preferences affect live decisions. Skill damage, healing, and shields use the appropriate weapon or staff rating. Per-skill accuracy modifies the physical (100%), ranged (90%), magic (80%), or control (70%) baseline inside the shared hit-resolution check. BP, stamina, mana, and resource-conservation thresholds are checked before spending. Class preferences weight eligible choices but cannot override tactical validity. Invading human skills, attacks, movement, and revival use one shared BP pool; the Demon Lord retains the separate AP system.
+
+## Class skills and progression
+
+The skill catalogue is generated from the 185-entry class catalogue by `skill-system.js` and remains separate from class progression and combat execution. Each class receives ten active skills and ten passive skills. Each of the six broad class categories has a separate pool of twenty ultimate skills.
+
+Human characters receive their class at class level 1. Unlocks are deterministic random selections from the eligible roster, without duplicates:
+- Class level 5: first passive.
+- Class levels 10, 20, 30, and 40: four active skills.
+- Character level 50: non-S classes automatically roll a class one to three ranks higher. The former class is recorded at level 50; the new class begins at level 1 and grants its first passive immediately.
+- New-class level 5 (character level 55): the new class grants its second passive.
+- New-class levels 10, 20, 30, and 40 (character levels 60, 70, 80, and 90): four more active skills.
+- Character level 100: one ultimate from the current class's broad-category pool.
+- S-rank classes do not specialize. They receive passives at levels 5, 50, and 55, active skills at 10, 20, 30, 40, 60, 70, 80, and 90, and a category ultimate at 100.
+
+Skills carry one of the six elemental affinities or no affinity, individual accuracy, status-effect applications, resource costs, range, and Battle Point cost. Invading human characters and allied units use Battle Points (BP) as their single combat-turn budget. Movement, attacks, healing, buffs, revival, and skill use spend BP from the same pool; allied basic attacks cost 2 BP. Neither side receives a separate Action Point (AP) combat pool. Movement is charged only by its speed- and terrain-based BP cost; it is not charged a second time as an action. Physical and ranged skills multiply weapon damage; spells use fixed base damage multiplied by the equipped staff's effective rating. Support spells use fixed healing or shield values and are multiplied by staff rating as well. Shield values create a finite barrier pool that absorbs incoming damage before HP and wounds are affected. Accuracy begins from the existing physical (100%), ranged (90%), magic (80%), or control (70%) baseline, then uses each skill's own accuracy value and the existing hit-resolution modifiers and natural miss rolls.
+
+Passive skills apply their recorded bonuses when unlocked. Human invader AI executes unlocked offensive and support skills as real combat actions, with class preference weighting, threat-aware hostile targeting, recipient-aware healing/shielding/cleansing/buffing, weapon/staff scaling, per-skill accuracy, status application, and shared BP/resource costs.
+
+
+Class playstyles are structured AI preference profiles using a 0–100 scale (50 is neutral). Missing values default to 50. They describe tendencies rather than guaranteed actions. Skill preferences are generated from each class's broad role, and explicit character skill-preference values override category defaults. Preferences weight eligible skill choices but never make an invalid action eligible.
+
+Individual profiles cover formation, movement, action selection, target selection, survival, teamwork, stealth, ambush, enemy-formation disruption, prisoner protection without capture, prisoner rescue, objective priority, and reinforcement preference.
+
+Raid leaders have a separate leadership profile. While the leader is alive, aggressiveness, caution, tactical intelligence, recklessness, and formation adaptation influence party doctrine and party-wide retreat pressure. The leader's doctrine considers the raid objective and party composition when choosing a formation. Individual members may disobey raid formation/tactical orders according to their directional Trust and Bond toward the leader and the strength of their own conflicting preferences. Such disobedience can be harmful to allies. This raid-party obedience rule does not override standing orders for ordinary independent monster stacks.
+
+Monster stacks retain independent engagement checks. A raid party uses one group engagement check: once any active, non-retreating member can engage, the active, non-retreating party members are treated as engaged together. This shared party state is separate from monster-stack engagement.
+
+The 185-class catalogue is loaded before raid combat and attached to invading characters by class name. Its 0–100 preferences now influence preferred formation, raid leader formation orders, Trust/Bond-based obedience, tactical target scoring, flanking/backstab approach selection, trap avoidance, objective path scoring, and individual/party flee calculations. Class skill preferences are generated from each class's broad role and attached to its playstyle profile. Skill definitions carry preference tags (physical, ranged, spell, healing, shielding, buff, control, and category). Unlocked skill selection uses deterministic weighted choice against the class's 0–100 tag preferences. A value of 50 is neutral; stronger values increase selection likelihood, and preferences never make an unlocked skill ineligible. Healer/support skill selection uses the same weighting. Explicit skill preference values in a class playstyle override category defaults.
+
+The raid objective selected before deployment remains the party's mission (Dungeon Clear, Grinding/EXP Farm, Vengeance, Looting, Exploration, Questing, Dungeon Snipe, or Rescue Captive). The living leader adjusts the objective's effective trap risk, combat drive, side-loot interest, mission commitment, and retreat pressure without silently replacing that goal. Leader succession recalculates the doctrine for the new leader.
+
+Raid-party engagement is group-wide; monster stacks continue to have independent engagement checks. Party formation orders are issued by the leader and each member independently follows or ignores them according to directional Trust, Bond, and the strength of their own preferred formation. A member who ignores an order retains their preferred formation, even when that choice disadvantages the rest of the party.
+
+Flee calculations combine health, visible threat, resources, wounds/statuses, recent deaths, relationships, individual class survival preferences, leader temperament, and the assigned objective. Objective danger events now use the same party flee calculation plus event-specific pressure rather than unconditional retreat. Critical emergency and extraction rules remain authoritative.
+
+Stealth and ambush preferences are carried into each member's raid tactical profile; ambush preference selects a backstab approach where the formation permits it. Action preferences now influence the available healer and guard/buffer decisions. Prisoner-rescue eagerness now affects both individual and party-wide flee pressure. If a raiding-party member is captured during the current combat and another active party member witnesses it, the capture is recorded against the current combat instance, raid, and engagement. The party can free that member only after every hostile pawn recorded in that same engagement is defeated; clearing unrelated enemies elsewhere in the dungeon does not qualify. Trust and Bond between the captive and surviving party members, individual rescue preferences, and the living leader's prisoner-rescue leadership stat determine rescue eagerness. A rescued pawn returns at 10% maximum HP and retains all existing wounds, injuries, pain, and status effects; rescue does not heal or cleanse them. Captives from previous raids or different engagements are never eligible. External reinforcement arrival remains deferred until the world raid scheduler is built; reinforcement preference is data/doctrine only for now. The full dodge/block/parry/skill-action selection pass remains deferred. World-map raid simulation is still not connected to the dungeon combat prototype.
+
+## Trust and Bond
+
+Every character has directional Trust and Bond relationships with other characters. Values range from 0–100 and are stored in the save state as directed character-pair records.
+
+- Trust measures willingness to accept a character's words, orders, and offers. Low Trust can cause allied monster stacks to disobey direct orders. Trust also reduces party abandonment/flee pressure as party cohesion improves.
+- Bond measures personal attachment. Bond slowly generates Trust over time, prioritizes bonded allies for healing and revival, and supports future rescue, party composition, and experience bonuses.
+- Trust tiers, from lowest to highest: Hostile (0–9), Disobedient (10–24), Unreliable (25–39), Neutral (40–54), Reliable (55–69), Loyal (70–84), Devoted (85–100).
+- Bond tiers: Acquaintance (0–19), Familiar (20–39), Friendly (40–59), Close (60–79), Soul Bound (80–100).
+- Rallying an ally increases their Trust toward the Demon Lord. Reviving a character increases their Trust and Bond toward the reviver. Rescuing a captive increases Trust and Bond between the rescued character and rescuer. Successful raids increase mutual Trust and Bond among the participating party.
+- Party Trust improves attack accuracy and lowers flee pressure; party Bond improves evasion, reduces flee pressure, prioritizes bonded allies for healing/revival, and can trigger a short Enraged effect when a Soul Bound party member dies.
+- The Rescue Captive raid objective targets a recorded captive location, avoids attacking the Demon Lord, core, and defending allies, frees the captive, then immediately orders the party to retreat and extract.
+- The engine now calculates a capped Bond experience multiplier (up to 1.20×) for party XP rewards. It is exposed for reward systems to call; automatic allied XP and veterancy awarding are still follow-on integrations.
+
+
+## Betrayal, Abandonment, and Broken Promises
+
+Characters receive a hidden disloyalty profile when first initialized. Ten percent are generated as permanently rotten: their betrayal, abandonment, and deception tendencies remain high regardless of relationship improvements. The remaining characters have no permanent rotten baseline, but their disloyalty propensity rises as their Trust and Bond with other party members deteriorate. Profiles and secrets persist in saves and are not exposed in ordinary character UI.
+
+- **Betrayal** is active hostility. During combat, a disloyal unit may attack a member of its own side; victims lose Trust and Bond toward the betrayer. The engine records whether betrayal is murderous or self-serving for future intention-specific behaviour.
+- **Abandonment** is selfish withdrawal. During combat, a disloyal unit may independently retreat even when it is not critically injured; party members left behind lose Trust and Bond toward the deserter.
+- **Broken Promises** are recorded as hidden deceptions. The engine supports false detection, concealed detection, stealth sabotage, trap-damage transfer, diplomatic lies, and loot theft as distinct recorded deception kinds. Victims lose Trust and Bond toward the liar. Loot theft also records the stolen amount.
+- A character's history of betrayal, abandonment, and broken promises, their permanent rotten tendencies, and their relationships influence how readily they accept Demon Lord offers.
+
+The public engine API exposes hidden-profile evaluation and event-recording hooks so stealth, trap, diplomacy, and loot systems can apply the appropriate consequence when those systems resolve the corresponding event. Deception hooks are in place, but the individual stealth/trap/diplomacy/loot event pipelines are not all connected yet.
+
+
+**Asymmetric capture doctrine:** invading raiders do not seek to capture defending pawns; their intent is to kill. Defender-side units may choose to capture invading pawns when their capture preference, orders, and tactical situation support it. This distinction must be respected by future raid AI target/action selection. External reinforcement arrival remains deferred until the world raid scheduler exists.
+
+## Raid leadership and party AI
+
+Raid parties now retain a leader goal and leadership profile in combat state. The goal is established from the assigned raid objective unless explicitly supplied (for example, Grinding maps to `exp_farm`); it does not silently replace the raid objective. The living leader's profile is recalculated when leadership changes, and the replacement leader's doctrine is applied to the party.
+
+- Leadership values use the shared 0–100 scale, with 50 neutral. Class playstyle data is attached to invading adventurers when the class catalogue has loaded. Personality traits provide fallback leadership tendencies when a class has no explicit profile (for example, Smart favors tactical intelligence and formation adaptation; Bloodthirsty favors aggression and recklessness; Protective favors caution and prisoner rescue).
+- The doctrine derives a party formation approach from aggression, caution, tactical intelligence, stealth, ambush, disruption, and the raid objective. Members receive individual formation orders; their own formation preferences and directional Trust/Bond influence whether they follow.
+- Objective profiles retain the selected raid objective while adapting trap exposure, combat commitment, and retreat pressure to the leader's doctrine. Group flee pressure is influenced by caution, aggression, recklessness, and objective priority. Individual flee pressure additionally uses that member's risk tolerance and self-preservation preferences.
+- Party engagement checks can report the members who initiated engagement separately from all eligible party members who become engaged together. Retreating members are excluded from the group engagement set.
+
+The tactical selector is connected to the invading-party combat executor. Each action evaluates unlocked skills against visible hostiles and nearby party members. Offensive target priority considers role/threat, health, vulnerability, and control status; support actions choose recipients based on missing HP, incoming threat, removable negative effects, and missing buffs. Tank rosters include actual shield, defensive-buff, and taunt/control actions; Healer rosters distinguish healing, cleansing, and shielding; Support rosters provide targeted buffs, cleansing, and shields. These role-specific actions make the classes' defensive, healing, buff, and control preferences affect live decisions. Skill damage, healing, and shields use the appropriate weapon or staff rating. Per-skill accuracy modifies the physical (100%), ranged (90%), magic (80%), or control (70%) baseline inside the shared hit-resolution check. BP, stamina, mana, and resource-conservation thresholds are checked before spending. Class preferences weight eligible choices but cannot override tactical validity. Invading human skills, attacks, movement, and revival use one shared BP pool; the Demon Lord retains the separate AP system.
+
+## Class skills and progression
+
+The skill catalogue is generated from the 185-entry class catalogue by `skill-system.js` and remains separate from class progression and combat execution. Each class receives ten active skills and ten passive skills. Each of the six broad class categories has a separate pool of twenty ultimate skills.
+
+Human characters receive their class at class level 1. Unlocks are deterministic random selections from the eligible roster, without duplicates:
+- Class level 5: first passive.
+- Class levels 10, 20, 30, and 40: four active skills.
+- Character level 50: non-S classes automatically roll a class one to three ranks higher. The former class is recorded at level 50; the new class begins at level 1 and grants its first passive immediately.
+- New-class level 5 (character level 55): the new class grants its second passive.
+- New-class levels 10, 20, 30, and 40 (character levels 60, 70, 80, and 90): four more active skills.
+- Character level 100: one ultimate from the current class's broad-category pool.
+- S-rank classes do not specialize. They receive passives at levels 5, 50, and 55, active skills at 10, 20, 30, 40, 60, 70, 80, and 90, and a category ultimate at 100.
+
+Skills carry one of the six elemental affinities or no affinity, individual accuracy, status-effect applications, resource costs, range, and Battle Point cost. Invading human characters and allied units use Battle Points (BP) as their single combat-turn budget. Movement, attacks, healing, buffs, revival, and skill use spend BP from the same pool; allied basic attacks cost 2 BP. Neither side receives a separate Action Point (AP) combat pool. Movement is charged only by its speed- and terrain-based BP cost; it is not charged a second time as an action. Physical and ranged skills multiply weapon damage; spells use fixed base damage multiplied by the equipped staff's effective rating. Support spells use fixed healing or shield values and are multiplied by staff rating as well. Shield values create a finite barrier pool that absorbs incoming damage before HP and wounds are affected. Accuracy begins from the existing physical (100%), ranged (90%), magic (80%), or control (70%) baseline, then uses each skill's own accuracy value and the existing hit-resolution modifiers and natural miss rolls.
+
+Passive skills apply their recorded bonuses when unlocked. Human invader AI executes unlocked offensive and support skills as real combat actions, with class preference weighting, threat-aware hostile targeting, recipient-aware healing/shielding/cleansing/buffing, weapon/staff scaling, per-skill accuracy, status application, and shared BP/resource costs.
+
+
+## Friendly monster stack command and cohesion
+
+A monster stack is a single collective unit, not a collection of individually thinking monsters. Its aggregate count, HP pool, combat engagement, tactical choice, orders, objective, and Trust are treated as stack-level state. A stack takes one AI turn and its aggregate size contributes to the effect of that action.
+
+- Every monster stack has a stable root identity and one shared Trust value toward the Demon Lord.
+- Orders and objectives are shared by all fragments of that root stack. Issuing an order to any fragment updates the entire group.
+- Trust changes made through the stack's relationship record propagate to every fragment.
+- Low Trust reduces obedience: stacks may disregard chase/ambush/recon orders, hold a safer guard posture, prefer vulnerable targets, and retreat when critically damaged.
+- Splitting a stack preserves its root identity, shared Trust, current orders, and objective. It does not create a new loyalty relationship.
+- After combat, surviving fragments return toward their original stack and merge automatically when the original stack has room. If the size-based capacity is full, the fragment remains separate rather than exceeding the stack limit.
+- Individually summoned monsters appear on the tile selected by the player. Vassals are a separate system: newly recruited, unassigned vassals begin in the Throne Room; assigned vassals deploy with their chosen monster stack or selected tile.
+
+
+## Vassal deployment and stack integration
+
+Vassals are independent characters when not assigned to a monster stack. Newly created vassals are stationed in the Throne Room; deploying one to a selected tile leaves it independent. Assigning a vassal to a monster stack places the vassal on that stack's tile, records the assignment on both sides, and makes the vassal inherit the stack's standing order. Assigned vassals follow the stack during dungeon movement and regroup with it during combat. A designated vassal stack leader can issue an order through its own command interface; that order is propagated to every fragment of the monster stack and its attached vassals. Removing a vassal from a stack clears the assignment and restores independent behavior.
+
+Vassal race determines the base HP, damage, speed, range, size, and role profile. Character level and rank multiply the race baseline; those derived values are refreshed when a save is loaded. The vassal roster and its combat proxy retain the same assignment, leader designation, position, wounds, and status effects across save/load and combat completion.
+
+
+## Defensive reactions
+
+When an attack passes its hit check, the defender's AI chooses whether to attempt a dodge, block, parry, or take the hit. Defensive selection weighs class playstyle action preferences, class role, stamina, speed/evasion, weapon handling, and shield/fortification effects. Class-catalogue skill preferences are merged into the unit playstyle so they can influence this decision.
+
+- Dodge spends 10% maximum stamina on every attempt, including failed attempts. A failed dodge continues into damage resolution.
+- Block spends 6% maximum stamina. Weapon block values are available for every weapon; Sword and Shield has the highest block value (100), while daggers and ranged weapons have low values. Block score bands: 0–20 = failed (100% incoming damage and 150% durability damage); 21–40 = 80% incoming damage and 80% durability damage; 41–60 = 50% / 50%; 61–80 = 30% / 30%; 81–100 = perfect (0% HP damage and 5% durability damage).
+- Parry spends 3% maximum stamina when attempted. A successful parry spends an additional 7% (same total cost as dodge), negates the incoming hit, and counters the attacker. A failed parry deals 125% incoming damage.
+- Damage that remains after a reaction continues through the existing armor damage formula. Armor durability receives the explicit reaction-scaled amount for block outcomes, while ordinary hits retain the established armor penetration durability rules.
+
+Short Sword catalogue entries are now displayed and typed as Sword and Shield. Stable item IDs remain unchanged so existing saves continue to resolve their equipment.
+
+
+## Invading-party prisoner capture and rescue
+
+Only the Demon Lord can capture an invading human, and the target must be downed. Allied defenders do not capture invaders automatically; invading parties do not attempt to capture defenders.
+
+- Each invading-party engagement receives its own identity. A successful player capture records that identity on the prisoner, so only party members captured during that exact engagement are eligible for rescue.
+- Rescue becomes available when the invading party is no longer engaged with any defender. It is not gated by the raid ending, the combat instance ending, or unrelated enemies remaining elsewhere on the map.
+- A surviving, non-retreating party member must move onto the captive's exact tile. Reaching that tile consumes all of that member's remaining Battle Points for the turn.
+- The rescued member returns to the active party at 10% of maximum HP. Their wounds, injuries, and status effects are preserved.
+- Once the party regroups and begins a later engagement, captives from the previous engagement are no longer eligible. They remain prisoners unless separately recovered through another system.
+
+## Persistent named adventurers and parties
+
+The dungeon engine now initializes a persistent country adventurer registry from the world map's national Order + Neutral adventurer population. The current test setting materializes a field roster equal to **0.05% of each country's starting adventurer population** (rounded down; a one-person result is suppressed so no solo party is formed). The remaining population is kept as aggregate reserves; reserve recruits are materialized only when needed.
+
+Each populated country also receives one level-one S-rank government head. The head's two top ranked attributes are S, so the existing overall-rank rule gives the character actual S rank; the head remains in government and is not deployable until day 366. Field characters start at level 1, receive F–A class ranks from the configured 45/25/14/8/5/3 weighting, and never receive an S class rank at creation or reserve recruitment. Class rank is separate from the existing overall rank calculation based on the character's two highest ranked attributes.
+
+Named field adventurers belong to persistent parties of 2–20 members. The engine's aggregate encounter deployment limit remains 100 members (12 with the existing `invader_limit_12` condition); several complete parties may deploy together when the restriction permits it. Raid selection chooses whole parties rather than splitting their membership. S-rank dungeon selection requires every selected party to have actual S-or-higher overall rank; class rank alone never qualifies. Combat keeps party formations and leader/doctrine state separate, and updates the persistent party leader after a leader loss. A fully wiped party record is deleted; reserve recruits may form a separately named replacement party or fill another party, but do not restore the wiped party identity.
+
+Persistent adventurer records live under `world.order.namedAdventurers`, separate from `units` and `combat.enemies`. Only the currently deployed roster is cloned into combat. Relationships are sparse directed records keyed by character IDs: Trust/Bond is created on the first interaction, saved between encounters, and not initialized as a world-wide character matrix. New named adventurers use morality and conduct counters with Trust/Bond for disloyalty behavior; the legacy profile path remains only for non-named/older combat actors. New named adventurers do not receive randomized permanent-rotten profiles or individual personality/tactical-preference profiles. Class playstyles guide individual actions, while the current raid leader's class playstyle provides party doctrine.
+
+The dungeon UI includes an Adventurers tab with country population/reserve counts, the selected party's leader and renown title, party-art placeholder, top-level party metrics (including fame, infamy, and guild affiliation), and a fixed 20-slot portrait layout. The leader is first and marked with a gold border. Portrait labels use `classRank:level`; character artwork is intentionally left as a placeholder until the art assets are supplied.
+
+World-map manual saves and autosaves now use IndexedDB. On first initialization, the game copies existing localStorage save slots into IndexedDB and leaves the originals intact as a backup. A localStorage fallback remains for browsers where IndexedDB is unavailable or fails.
+
+**Implementation boundary:** the persistent registry, party selection/deployment helpers, multi-party combat grouping, and UI are in place. The world-map's long-running autonomous ORDER/faction raid scheduler is still a separate unfinished system; this work does not claim that NPC parties are already launching raids automatically each world turn. Reputation changes require a witnessed and reported result, and the full intelligence/rumor UI, guild contracts, war alliances, and character artwork remain future integrations.

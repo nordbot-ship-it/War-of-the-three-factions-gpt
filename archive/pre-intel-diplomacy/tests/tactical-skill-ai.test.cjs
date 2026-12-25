@@ -1,0 +1,95 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = {};
+require("../skill-system.js");
+const S = window.GameSkillSystem;
+
+const catalogue = S.build([
+  { id: "fighter", name: "Fighter", rank: "B", category: "Physical Fighter" },
+  { id: "healer", name: "Healer", rank: "B", category: "Healer" },
+  { id: "support", name: "Support", rank: "B", category: "Support" },
+]);
+
+const fighter = catalogue.classes.fighter;
+const healer = catalogue.classes.healer;
+const support = catalogue.classes.support;
+const healingWave = healer.active.find(skill => skill.name === "Healing Wave");
+const haste = support.active.find(skill => skill.name === "Haste");
+const purge = support.active.find(skill => skill.name === "Purge");
+const strike = fighter.active.find(skill => skill.actionType === "physical");
+
+test("healing skills are only eligible when the selected ally actually needs healing", () => {
+  const urgent = {
+    distance: 1, allyNeedsHealing: true, allyHpRatio: 0.35, allyCritical: false,
+    mana: 100, stamina: 100, bp: 8, bpReserve: 0,
+  };
+  const healthy = { ...urgent, allyHpRatio: 0.98, allyNeedsHealing: false };
+  assert.ok(Number.isFinite(S.tacticalSkillScore(healingWave, healer.skillPreferences, urgent)));
+  assert.equal(S.tacticalSkillScore(healingWave, healer.skillPreferences, healthy), -Infinity);
+});
+
+test("buff skills require the exact missing effect on the chosen recipient", () => {
+  const base = {
+    distance: 1, hasUsefulBuffTarget: true, allyNeedsBuff: true,
+    mana: 100, stamina: 100, bp: 8, bpReserve: 0,
+  };
+  assert.ok(Number.isFinite(S.tacticalSkillScore(haste, support.skillPreferences, { ...base, targetStatuses: [] })));
+  assert.equal(S.tacticalSkillScore(haste, support.skillPreferences, { ...base, targetStatuses: ["hastened"] }), -Infinity);
+});
+
+test("cleanse skills are rejected when the chosen ally has no removable negative effect", () => {
+  const base = { distance: 1, mana: 100, stamina: 100, bp: 8, bpReserve: 0 };
+  assert.ok(Number.isFinite(S.tacticalSkillScore(purge, support.skillPreferences, { ...base, allyHasNegativeStatus: true })));
+  assert.equal(S.tacticalSkillScore(purge, support.skillPreferences, { ...base, allyHasNegativeStatus: false }), -Infinity);
+});
+
+test("BP reserves prevent a skill from consuming points needed for another action", () => {
+  const skill = { ...strike, bpCost: 2, manaCost: 0, staminaCost: 0 };
+  const base = { distance: 1, targetPresent: true, targetMaxHp: 100, weaponDamage: 20, mana: 100, stamina: 100, bp: 3, bpReserve: 2 };
+  assert.equal(S.tacticalSkillScore(skill, fighter.skillPreferences, base), -Infinity);
+  assert.ok(Number.isFinite(S.tacticalSkillScore({ ...skill, bpCost: 1 }, fighter.skillPreferences, base)));
+});
+
+test("mana reserves are checked before selecting a spell", () => {
+  const spell = { ...healer.active.find(skill => skill.actionType === "spell"), manaCost: 20, staminaCost: 0, bpCost: 1 };
+  const situation = { distance: 1, targetPresent: true, targetMaxHp: 100, staffRating: 100, mana: 30, manaReserve: 15, stamina: 100, bp: 8, bpReserve: 1 };
+  assert.equal(S.tacticalSkillScore(spell, healer.skillPreferences, situation), -Infinity);
+});
+
+test("stamina reserves are checked before selecting physical skills", () => {
+  const physical = { ...strike, staminaCost: 20, manaCost: 0, bpCost: 1 };
+  const situation = { distance: 1, targetPresent: true, targetMaxHp: 100, weaponDamage: 20, mana: 100, stamina: 30, staminaReserve: 15, bp: 8, bpReserve: 1 };
+  assert.equal(S.tacticalSkillScore(physical, fighter.skillPreferences, situation), -Infinity);
+});
+
+test("leader caution and aggression influence tactical action selection", () => {
+  const supportSituation = {
+    distance: 1, allyNeedsHealing: true, allyHpRatio: 0.7, allyCritical: false,
+    mana: 100, stamina: 100, bp: 8, bpReserve: 0,
+  };
+  const attackSituation = {
+    distance: 1, targetPresent: true, targetMaxHp: 100, targetDangerous: true,
+    targetPriority: 1, targetRankScore: 0, weaponDamage: 20,
+    mana: 100, stamina: 100, bp: 8, bpReserve: 0,
+  };
+  const actions = [
+    { skill: healingWave, target: { id: "wounded" }, situation: supportSituation },
+    { skill: strike, target: { id: "threat" }, situation: attackSituation },
+  ];
+  const individualPreferences = { physical_fighter: 100, physical: 100, offensive: 100, support: 0, defensive: 0, healing: 0 };
+  const attackScore = S.tacticalSkillScore(strike, individualPreferences, attackSituation);
+  const healScore = S.tacticalSkillScore(healingWave, individualPreferences, supportSituation);
+  assert.ok(attackScore > healScore, "the member's own physical-fighter preferences should favor attacking in this non-emergency situation");
+  const cautious = S.chooseTacticalAction(actions, individualPreferences,
+    { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0.95, 7);
+  const aggressive = S.chooseTacticalAction(actions, individualPreferences,
+    { aggressiveness: 100, caution: 0, tacticalIntelligence: 100, objectivePriority: 50 }, 0.95, 7);
+  const independentAttackCount = Array.from({ length: 100 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences,
+      { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0, seed)
+  ).filter(action => action?.skill.id === strike.id).length;
+  assert.equal(cautious?.skill.id, healingWave.id);
+  assert.equal(aggressive?.skill.id, strike.id);
+  assert.ok(independentAttackCount >= 80, "with no leader influence, the member's own class preference should dominate most decisions");
+});
