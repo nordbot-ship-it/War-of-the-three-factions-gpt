@@ -7,7 +7,11 @@ global.window = {
     get: () => null,
     list: () => [],
     register: () => null,
-    createInstance: () => null,
+    createInstance: id => id === "iron_blade"
+      ? {id:"test-iron-blade",kind:"weapon",name:"Iron Blade",rank:"E",rating:1000,durability:100,maxDurability:100}
+      : id === "leather_armor"
+        ? {id:"test-leather-armor",kind:"armor",name:"Leather Armor",rank:"E",physicalRating:100,magicRating:50,durability:100,maxDurability:100}
+        : null,
     recipes: {}
   },
   GameSkillCatalogue: {
@@ -458,4 +462,20 @@ test("rival dungeon construction and summoning actions use real engine AP costs"
   const summoned=E.executeRivalDemonLordAction(state,summonAction);
   assert.equal(beforeSummonAP-state.player.ap,summoned.apCost);
   assert.ok(state.units.some(unit=>unit.unitKey===summonAction.unitKey&&unit.status==="active"));
+
+  const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_and_equip");
+  assert.ok(gearAction,"a missing gear slot should offer a real crafting/equipment action");
+  const beforeGearAP=state.player.ap;
+  const crafted=E.executeRivalDemonLordAction(state,gearAction);
+  assert.equal(beforeGearAP-state.player.ap,crafted.apCost);
+  assert.ok(state.player.equipment[gearAction.slot],"crafted equipment should be installed");
+  assert.equal((state.inventory.items||[]).filter(item=>item.key===gearAction.recipeKey).length,0,
+    "equipped gear must not remain duplicated in the inventory");
+
+  const currencyAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_currency");
+  assert.ok(currencyAction,"a low-treasury rival should have a Zenny production action");
+  const beforeGold=state.inventory.gold,beforeCurrencyAP=state.player.ap;
+  const currency=E.executeRivalDemonLordAction(state,currencyAction);
+  assert.equal(beforeCurrencyAP-state.player.ap,currency.apCost);
+  assert.ok(state.inventory.gold>beforeGold,"currency crafting should increase the rival treasury");
 });

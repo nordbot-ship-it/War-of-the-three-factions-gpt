@@ -26,14 +26,14 @@
   const PLAYSTYLES=Object.freeze([
     Object.freeze({id:"fighter",name:"Fighter",preferredActions:Object.freeze(["personal_combat","frontline_deployment","lair_defense","personal_training"])}),
     Object.freeze({id:"trickster",name:"Trickster",preferredActions:Object.freeze(["trap_construction","kill_room_design","loot_bait","dungeon_misdirection"])}),
-    Object.freeze({id:"zerger",name:"Zerger",preferredActions:Object.freeze(["cheap_unit_summon","mass_summon","elite_backline_equipment","swarm_deployment"])}),
-    Object.freeze({id:"crafter",name:"Crafter",preferredActions:Object.freeze(["equipment_crafting","elite_vassal_equipment","gear_quality_upgrade","equipment_trade"])}),
+    Object.freeze({id:"zerger",name:"Zerger",preferredActions:Object.freeze(["cheap_unit_summon","mass_summon","elite_backline_equipment","swarm_deployment","resource_acquisition"])}),
+    Object.freeze({id:"crafter",name:"Crafter",preferredActions:Object.freeze(["equipment_crafting","elite_vassal_equipment","gear_quality_upgrade","equipment_trade","resource_acquisition"])}),
     Object.freeze({id:"ambusher",name:"Ambusher",preferredActions:Object.freeze(["stealth_deployment","ambush_setup","travel_party_hunt","hidden_garrison"])}),
     Object.freeze({id:"head_on",name:"Head-on",preferredActions:Object.freeze(["open_army_deployment","direct_attack","strong_frontline","visible_force_projection"])}),
     Object.freeze({id:"general",name:"General",preferredActions:Object.freeze(["balanced_recruitment","formation_planning","army_composition","tactical_reinforcement"])}),
     Object.freeze({id:"mage",name:"Mage",preferredActions:Object.freeze(["mage_recruitment","frontline_protection","spellcaster_equipment","magical_support"])}),
     Object.freeze({id:"mastermind",name:"Mastermind",preferredActions:Object.freeze(["loot_bait","weak_entry_defense","deep_dungeon_elites","dungeon_deception"])}),
-    Object.freeze({id:"intel_broker",name:"Intel Broker",preferredActions:Object.freeze(["intel_operation","intel_trade","diplomatic_intel_deal","opportunistic_expansion","war_opportunity_analysis"])})
+    Object.freeze({id:"intel_broker",name:"Intel Broker",preferredActions:Object.freeze(["intel_operation","intel_trade","diplomatic_intel_deal","opportunistic_expansion","war_opportunity_analysis","resource_acquisition"])})
   ]);
   const PLAYSTYLE_BY_ID=Object.freeze(Object.fromEntries(PLAYSTYLES.map(item=>[item.id,item])));
   function stableHash(value){

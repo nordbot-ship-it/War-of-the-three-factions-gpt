@@ -994,6 +994,7 @@
       .map(cell=>({x:cell.x,y:cell.y}));
   }
   function rivalRoomAction(roomKey){
+    if(roomKey==="wall")return {id:"dungeon_misdirection",preferredFor:["trickster","mastermind"]};
     if(roomKey==="trap_room"||roomKey.startsWith("trap_corridor"))return {id:"trap_construction",preferredFor:["trickster","mastermind"]};
     if(roomKey==="chest"||roomKey==="secret_loot")return {id:"loot_bait",preferredFor:["trickster","mastermind"]};
     if(roomKey==="monster_den")return {id:"kill_room_design",preferredFor:["trickster","mastermind","general"]};
@@ -1014,7 +1015,7 @@
     const p=s.player,remaining=Math.max(0,Number(options.remainingAP??p.ap)||0),actions=[];
     if(remaining<=0)return actions;
     const floorId="floor-1",freePositions=rivalFreeDungeonPositions(s,floorId);
-    const roomKeys=["trap_room","trap_corridor_horizontal","trap_corridor_vertical","guard_room","monster_den","chest","secret_loot","prison_cell","chamber"];
+    const roomKeys=["wall","trap_room","trap_corridor_horizontal","trap_corridor_vertical","guard_room","monster_den","chest","secret_loot","prison_cell","chamber"];
     const roomCells=[...freePositions].sort((a,b)=>{
       const da=Math.abs(a.x-s.dungeon.floors[0].entrance.x)+Math.abs(a.y-s.dungeon.floors[0].entrance.y);
       const db=Math.abs(b.x-s.dungeon.floors[0].entrance.x)+Math.abs(b.y-s.dungeon.floors[0].entrance.y);
@@ -1056,13 +1057,33 @@
         apCost:cost*count,weight:Math.max(.5,12/Math.max(1,cost)),preferredFor:preference.preferredFor});
     }
     for(const [key,recipe] of Object.entries(RECIPES||{})){
-      const apCost=Number(recipe?.ap)||0;if(apCost<=0||apCost>remaining||!["weapon","armor","equipment"].includes(String(recipe.kind||"").toLowerCase()))continue;
-      let count=Math.min(99,Math.floor(remaining/apCost));
-      for(const [material,amount] of Object.entries(recipe.materials||{})){
-        count=Math.min(count,Math.floor((Number(s.inventory.materials?.[material])||0)/Number(amount||1)));
+      const apCost=Number(recipe?.ap)||0;
+      if(apCost<=0||apCost>remaining)continue;
+      const kind=String(recipe?.kind||"").toLowerCase();
+      if(["weapon","staff","armor"].includes(kind)){
+        const slot=kind==="armor"?"cuirass":kind;
+        const current=p.equipment?.[slot];
+        const definition=window.GameItemCatalog?.get?.(key)||{};
+        const currentRating=kind==="armor"
+          ?Math.max(Number(current?.physicalRating)||0,Number(current?.magicRating)||0)
+          :Number(current?.rating)||0;
+        const newRating=kind==="armor"
+          ?Math.max(Number(definition.physicalRating)||0,Number(definition.magicRating)||0)
+          :Number(definition.rating)||0;
+        if(!current||newRating>currentRating){
+          let count=Math.min(1,Math.floor(remaining/apCost));
+          for(const [material,amount] of Object.entries(recipe.materials||{}))
+            count=Math.min(count,Math.floor((Number(s.inventory.materials?.[material])||0)/Number(amount||1)));
+          if(count>0)actions.push({id:"equipment_crafting",type:"craft_and_equip",recipeKey:key,slot,count,apCost:apCost*count,
+            weight:1.15,preferredFor:["crafter","zerger","general"]});
+        }
+      }else if(kind==="currency"&&Number(s.inventory.gold||0)<1000){
+        let count=Math.min(10,Math.ceil((1000-Number(s.inventory.gold||0))/Math.max(1,Number(recipe.amount)||1)),Math.floor(remaining/apCost));
+        for(const [material,amount] of Object.entries(recipe.materials||{}))
+          count=Math.min(count,Math.floor((Number(s.inventory.materials?.[material])||0)/Number(amount||1)));
+        if(count>0)actions.push({id:"resource_acquisition",type:"craft_currency",recipeKey:key,count,apCost:apCost*count,
+          weight:1,preferredFor:["crafter","zerger","intel_broker","general"]});
       }
-      if(count>0)actions.push({id:"equipment_crafting",type:"craft_item",recipeKey:key,count,apCost:apCost*count,
-        weight:1,preferredFor:["crafter"]});
     }
     if(s.dungeon.floors.length<p.level&&remaining>=1000)
       actions.push({id:"dungeon_expansion",type:"add_floor",apCost:1000,weight:1.2,preferredFor:["general","mage","mastermind"]});
@@ -1086,6 +1107,15 @@
     if(action.type==="place_room")result=placeRoom(s,action.floorId||"floor-1",action.roomKey,action.x,action.y);
     else if(action.type==="summon_unit")result=summonUnit(s,action.unitKey,action.count,action.position);
     else if(action.type==="craft_item")result=craftItem(s,action.recipeKey,action.count);
+    else if(action.type==="craft_currency")result=craftItem(s,action.recipeKey,action.count);
+    else if(action.type==="craft_and_equip"){
+      result=craftItem(s,action.recipeKey,action.count||1);
+      const item=window.GameItemCatalog?.createInstance?.(action.recipeKey);
+      if(!item)throw new Error("The crafted equipment definition could not be instantiated: "+action.recipeKey+".");
+      equipGear(s.player,action.slot,item);
+      const stored=(s.inventory.items||[]).find(entry=>String(entry.key||entry.catalogId||entry.id)===String(action.recipeKey)&&Number(entry.count)>0);
+      if(stored){stored.count=Math.max(0,Number(stored.count)-1);if(!stored.count)s.inventory.items=s.inventory.items.filter(entry=>entry!==stored);}
+    }
     else if(action.type==="add_floor")result=addFloor(s);
     else if(action.type==="add_condition")result=addCondition(s,action.conditionKey);
     else if(action.type==="configure_lighting")result=configureFloorLighting(s,action.floorId,action.level);

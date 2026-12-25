@@ -303,7 +303,7 @@ async function processRivalDemonLordCohorts(targetDay){
    saveRecords:records=>saveDemonLordCohort(databaseId,records)
   };
   const strategy={
-   seed:state.seed,batchSize:50,maxActions:60,
+   seed:state.seed,batchSize:50,maxActions:1000,
    onBatchProgress:progress=>{
     const status=$("topStatus");
     if(status)status.textContent="Simulating rival Demon Lords · Day "+progress.day+" · Cohort "+progress.cohortId+" · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
