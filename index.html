@@ -139,7 +139,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
 <script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
-<script src="world-raid-scheduler.js?v=world-raid-scheduler-20261224-2"></script>
+<script src="world-raid-scheduler.js?v=world-raid-scheduler-20261224-3"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -1260,6 +1260,10 @@ function registerWorldDungeon(site){
  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
  return window.WorldRaidScheduler.registerDungeon(state.world,site);
 }
+function registerWorldAdventurerParty(party){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ return window.WorldRaidScheduler.registerParty(state.world,party,state.day);
+}
 function registerWorldRivalDemonLord(actor){
  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
  return window.WorldRaidScheduler.registerRivalDemonLord(state.world,actor);
@@ -1290,6 +1294,7 @@ window.FantasyWorldExpeditions=Object.freeze({
  recordRaidEvent:recordWorldRaidEvent,
  resolveRaidOperation:resolveWorldRaidOperation,
  registerDungeon:registerWorldDungeon,
+ registerAdventurerParty:registerWorldAdventurerParty,
  registerRivalDemonLord:registerWorldRivalDemonLord,
  getRaidSchedulerState:()=>state?.world?.expeditions?.scheduler?JSON.parse(JSON.stringify(state.world.expeditions.scheduler)):null
 });
