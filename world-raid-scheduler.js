@@ -853,7 +853,7 @@
     party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
     if(position){party.worldTileId=String(position);party.lastWorldTileId=String(position);}
     for(const member of partyMembers(registry,party)){
-      member.availableForAdventure=true;
+      member.availableForAdventure=member.status==="active"&&number(member.hp,1)>0;
       if(member.worldRaidOperationId===operationId)delete member.worldRaidOperationId;
     }
   }
@@ -889,6 +889,175 @@
         operation.status="cancelled";operation.completedDay=day;
       }
     }
+  }
+  function actorForExpedition(registry,state,expedition,operation){
+    if(!expedition)return {kind:"unknown",members:[]};
+    if(expedition.kind==="player")return {kind:"player_party",members:[],partyId:"player"};
+    if(expedition.kind==="rival_demon_lord"){
+      const rival=state.rivalDemonLords.find(item=>String(item.id)===String(expedition.partyId));
+      return {kind:"party",members:list(rival?.members),partyId:rival?.id||expedition.partyId||null,rival};
+    }
+    const party=registry?.parties?.[String(expedition.partyId||operation?.partyId||"")];
+    return {kind:"party",members:partyMembers(registry,party),partyId:party?.id||expedition.partyId||null,party};
+  }
+  function playerDungeonTarget(site,options){
+    if(!site)return false;
+    return site.id==="player-dungeon"||String(site.ownerDemonLordId||"")==="player"||
+      (options?.startTerritoryId&&String(site.tileId)===String(options.startTerritoryId));
+  }
+  function processAutoBattles(world,engineState,state,day,options){
+    const registry=registryOf(engineState),completed=[];
+    const pending=Object.values(state.pendingOperations).filter(operation=>operation&&operation.status==="awaiting_tactical_resolution");
+    for(const operation of pending){
+      if(operation.operationType==="migration")continue;
+      if(operation.autoResolveAttemptDay===day)continue;
+      const expedition=world?.expeditions?.parties?.[operation.expeditionId];
+      if(!expedition)continue;
+      const attacker=operation.operationType==="rival_raid"
+        ?actorForExpedition(registry,state,expedition,operation)
+        :{kind:"party",members:partyMembers(registry,registry?.parties?.[String(operation.partyId)]),partyId:operation.partyId,party:registry?.parties?.[String(operation.partyId)]};
+      if(attacker.members.length<2){
+        operation.autoResolveAttemptDay=day;
+        operation.autoResolveError="The expedition has fewer than two active combatants.";
+        appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
+        continue;
+      }
+      let targetExpeditionId=operation.targetExpeditionId||null;
+      let encounter=null;
+      if(operation.encounterId){
+        encounter=world?.expeditions?.encounters?.find(item=>String(item.id)===String(operation.encounterId))||null;
+        if(encounter)targetExpeditionId=list(encounter.expeditionIds).find(id=>String(id)!==String(operation.expeditionId))||targetExpeditionId;
+      }
+      const targetExpedition=targetExpeditionId?world?.expeditions?.parties?.[String(targetExpeditionId)]:null;
+      const targetOperation=targetExpeditionId?Object.values(state.pendingOperations).find(item=>item&&item.id!==operation.id&&item.expeditionId===String(targetExpeditionId)&&!["resolved","completed","cancelled"].includes(item.status)):null;
+      const site=operation.targetSiteId
+        ?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null)
+        :null;
+      let targetKind=playerDungeonTarget(site,options)?"player_dungeon":"dungeon";
+      let defenderMembers=[];
+      let defenderActor=null;
+      if(targetExpedition){
+        defenderActor=actorForExpedition(registry,state,targetExpedition,targetOperation);
+        if(defenderActor.kind==="player_party"){
+          targetKind="player_party";
+          defenderMembers=typeof options.getPlayerMembers==="function"?list(options.getPlayerMembers()):[];
+        }else{
+          targetKind="party";
+          defenderMembers=defenderActor.members;
+        }
+      }else if(site&&!playerDungeonTarget(site)){
+        const countryId=site.ownerCountryId||operation.targetCountryId||null;
+        const candidates=countryId?availableParties(registry,registry?.countries?.[String(countryId)]):[];
+        const localDefender=candidates
+          .filter(party=>String(party.id)!==String(operation.partyId))
+          .sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMembers(registry,b).length-partyMembers(registry,a).length)[0]||null;
+        if(localDefender&&localDefender.id!==operation.partyId){
+          targetKind="party";defenderActor={kind:"party",party:localDefender,partyId:localDefender.id,members:partyMembers(registry,localDefender)};
+          defenderMembers=defenderActor.members;operation.defenderPartyId=localDefender.id;
+        }
+      }
+      if(targetKind==="player_dungeon")defenderMembers=[];
+      if(targetKind==="player_party"&&defenderMembers.length<2){
+        operation.autoResolveAttemptDay=day;
+        operation.autoResolveError="The player raid roster could not be recovered for the interception.";
+        appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
+        continue;
+      }
+      if(targetKind==="party"&&defenderMembers.length<2){
+        // A site can have an active nearby party but that party is never
+        // fabricated into the defender role unless its real roster is present.
+        defenderMembers=[];
+        targetKind="dungeon";
+        defenderActor=null;
+      }
+      if(typeof options.resolveBattle!=="function"){
+        operation.autoResolveAttemptDay=day;
+        operation.autoResolveError="The tactical autoresolve bridge is not connected.";
+        appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
+        continue;
+      }
+      operation.autoResolveAttemptDay=day;
+      let outcome;
+      try{
+        outcome=options.resolveBattle({
+          operation:clone(operation),targetOperation:targetOperation?clone(targetOperation):null,
+          targetExpedition:targetExpedition?clone(targetExpedition):null,
+          targetSite:site?clone(site):null,targetKind,
+          attackerMembers:attacker.members.map(clone),defenderMembers:defenderMembers.map(clone),
+          attackerPartyId:attacker.partyId||null,defenderPartyId:defenderActor?.partyId||null,
+          attackerName:operation.operationType==="rival_raid"?(state.rivalDemonLords.find(item=>item.id===operation.rivalId)?.name||"Rival Demon Lord"):(attacker.party?.name||"Adventurer Party"),
+          attackerCountryId:operation.countryId||attacker.party?.countryId||null,
+          attackerCountryName:registry?.countries?.[String(operation.countryId||attacker.party?.countryId||"")]?.name||null,
+          targetExpeditionId:targetExpeditionId?String(targetExpeditionId):null,
+          destinationTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId||null,
+          mission:operation.mission,day
+        });
+      }catch(error){
+        operation.autoResolveError=String(error?.message||error);
+        appendHistory(state,{day,type:"battle_resolve_failed",operationId:operation.id,error:operation.autoResolveError});
+        logEvent(state,engineState,day,"battle_resolve_failed","The autoresolved battle could not be simulated: "+operation.autoResolveError,{operationId:operation.id,expeditionId:operation.expeditionId});
+        continue;
+      }
+      if(!outcome||typeof outcome!=="object"||typeof outcome.success!=="boolean"){
+        operation.autoResolveError="The tactical autoresolver returned no valid outcome.";
+        appendHistory(state,{day,type:"battle_resolve_failed",operationId:operation.id,error:operation.autoResolveError});
+        continue;
+      }
+      if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
+      if(outcome.defenderRoster&&defenderActor?.rival){
+        const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
+        defenderActor.rival.members=list(defenderActor.rival.members).map(member=>updated.get(String(member.id))||member);
+      }
+      const encounterId=operation.encounterId||targetExpedition?.encounterId||null;
+      if(encounterId&&typeof options.completeEncounter==="function"){
+        const statuses={};
+        const missionStatuses={};
+        statuses[operation.expeditionId]="arrived";missionStatuses[operation.expeditionId]="resolved";
+        if(targetExpeditionId){
+          if(targetKind==="player_party"&&!outcome.success){
+            statuses[targetExpeditionId]="in_transit";missionStatuses[targetExpeditionId]="travelling";
+          }else{
+            statuses[targetExpeditionId]="arrived";missionStatuses[targetExpeditionId]="resolved";
+          }
+        }
+        try{
+          options.completeEncounter(encounterId,{
+            day,outcome:"autoresolved",
+            statusByExpedition:statuses,missionStatusByExpedition:missionStatuses,
+            positionByExpedition:{
+              [operation.expeditionId]:expedition.currentTileId||expedition.destinationTileId,
+              ...(targetExpeditionId?{[targetExpeditionId]:targetExpedition?.currentTileId||encounter?.tileId||expedition.currentTileId}: {})
+            }
+          });
+        }catch(error){
+          operation.autoResolveError="Battle finished, but the expedition encounter could not be closed: "+String(error?.message||error);
+          appendHistory(state,{day,type:"encounter_close_failed",operationId:operation.id,error:operation.autoResolveError});
+        }
+      }
+      const attackerOutcome={
+        ...outcome,day,combatRecordsApplied:outcome.combatRecordsApplied===true,
+        battleReport:outcome.battleReport||null,
+        positionTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId
+      };
+      resolveOperation(world,engineState,operation.id,attackerOutcome);
+      if(targetOperation){
+        const defenderOutcome={
+          success:!outcome.success,day,
+          outcome:outcome.success?"defender_defeated":"defender_held",
+          combatRecordsApplied:false,
+          battleReport:outcome.battleReport||null,
+          positionTileId:targetExpedition?.currentTileId||targetExpedition?.destinationTileId
+        };
+        resolveOperation(world,engineState,targetOperation.id,defenderOutcome);
+      }
+      appendHistory(state,{
+        day,type:"battle_autoresolved",operationId:operation.id,
+        targetOperationId:targetOperation?.id||null,targetExpeditionId:targetExpeditionId||null,
+        success:!!outcome.success,battleReport:outcome.battleReport||null
+      });
+      completed.push({operationId:operation.id,targetOperationId:targetOperation?.id||null,success:!!outcome.success});
+    }
+    return completed;
   }
   function processRivalDemonLords(world,tiles,engineState,state,day,options){
     const registry=registryOf(engineState);
@@ -1037,8 +1206,10 @@
     const site=operation.targetSiteId?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null):null;
     if(party){
       party.records=object(party.records);
-      const field=success?"raidsCompleted":"raidsFailed";
-      party.records[field]=Math.max(0,Math.floor(number(party.records[field])))+1;
+      if(outcome.combatRecordsApplied!==true){
+        const field=success?"raidsCompleted":"raidsFailed";
+        party.records[field]=Math.max(0,Math.floor(number(party.records[field])))+1;
+      }
       if(success){
         const fame=number(outcome.fame,1.5),renown=number(outcome.renown,1);
         party.fame=clamp(number(party.fame)+fame,0,100);party.renown=clamp(number(party.renown)+renown,0,100);
@@ -1073,6 +1244,7 @@
     if(request){request.status=success?"completed":"failed";request.resolvedDay=day;}
     const expedition=world?.expeditions?.parties?.[operation.expeditionId];
     if(expedition){expedition.status="arrived";expedition.missionStatus=success?"succeeded":"failed";expedition.resolvedDay=day;}
+    if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
     operation.status="resolved";operation.success=success;operation.resolvedDay=day;operation.outcome=String(outcome.outcome|| (success?"success":"failure"));
     logEvent(state,engineState,day,"operation_resolved",(party?.name||"An expedition")+" "+(success?"completed":"failed")+" its "+String(operation.mission||"world")+" operation.",{partyId:party?.id||null,operationId:operation.id,mission:operation.mission,success});
     return clone(operation);
@@ -1091,6 +1263,7 @@
     for(let current=state.lastProcessedDay+1;current<=target;current++){
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
       processArrivals(world,engineState,state,current);
+      processAutoBattles(world,engineState,state,current,runtimeOptions);
       processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
       processCountryDecisions(world,tiles,engineState,state,current,runtimeOptions);
       processPartyDecisions(world,tiles,engineState,state,current,runtimeOptions);
@@ -1105,7 +1278,7 @@
     return {processed:true,day:target,dispatches,events:state.history.slice(0,Math.max(0,state.history.length-startIndex)).map(clone)};
   }
   return Object.freeze({
-    VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,
+    VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,processAutoBattles,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
     countryAttractiveness,acceptanceChance
   });
