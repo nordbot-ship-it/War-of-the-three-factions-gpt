@@ -67,6 +67,28 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 .country-population-segment span{display:block;max-width:100%;padding:0 3px;overflow:hidden;text-overflow:clip}
 .country-structure-lines{padding:9px 10px;background:#111;border:1px solid #3d3d3d;border-radius:9px;margin:8px 0 0;line-height:1.65;font-size:13px}
 .country-info-backdrop.hidden{display:none!important}
+.raid-party-panel{width:min(880px,96vw);max-height:min(90vh,900px);display:flex;flex-direction:column;gap:12px}
+.raid-party-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #45413a;padding-bottom:10px}
+.raid-party-heading h2{margin:0 0 5px}
+.raid-party-heading p{margin:0;line-height:1.4}
+.raid-party-close{flex:0 0 auto;width:34px;min-height:34px;padding:0;border:1px solid #555;background:#242424;color:#eee;font-size:23px;line-height:1}
+.raid-party-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.raid-party-toolbar-actions{display:flex;gap:7px;flex-wrap:wrap}
+.raid-party-toolbar-actions button{padding:7px 10px;font-size:12px}
+.raid-party-selection-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:auto;min-height:80px;max-height:48vh;padding:2px}
+.raid-party-member{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;background:#121619;border:1px solid #3b4348;border-radius:9px;cursor:pointer}
+.raid-party-member:has(input:checked){border-color:#a58a52;background:#25221c}
+.raid-party-member:has(input:disabled){cursor:default;opacity:.8}
+.raid-party-member input{flex:0 0 auto;width:17px;height:17px;accent-color:#c5a65f}
+.raid-party-member-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.raid-party-member-copy b{font-size:13px;line-height:1.25;color:#eee;overflow-wrap:anywhere}
+.raid-party-member-copy span{font-size:11px;color:#b9c0c4;line-height:1.35;overflow-wrap:anywhere}
+.raid-party-summary{padding:10px 12px;background:#15191c;border:1px solid #3b4348;border-radius:9px}
+.raid-party-summary b{color:#e7d29b;font-size:13px}
+.raid-party-summary p{margin:4px 0 0;line-height:1.45}
+.raid-party-footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:4px}
+@media(max-width:650px){.raid-party-panel{padding:14px;width:100%;max-height:94vh}.raid-party-selection-list{grid-template-columns:1fr;max-height:44vh}.raid-party-toolbar{align-items:flex-start}.raid-party-footer button{flex:1 1 130px}}
+
 @media(max-width:760px){
  .country-info-backdrop{padding:10px}
  .country-info-panel{width:100%;max-height:94vh;padding:16px}
@@ -120,6 +142,15 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 </section>
 <section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><div class="diplomacy-eyebrow">WORLD AFFAIRS</div><h1>Diplomacy</h1><p>Manage relationships, agreements, foreign aid and political vassalage.</p></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
+<div id="raidPartyModal" class="country-info-backdrop hidden" role="presentation">
+ <section class="country-info-panel raid-party-panel" role="dialog" aria-modal="true" aria-labelledby="raidPartyTitle">
+  <div class="raid-party-heading"><div><h2 id="raidPartyTitle">Select Your Raid Party</h2><p class="small" id="raidPartyInstructions">Choose which members will travel with you. Only selected members will be included in the expedition.</p></div><button type="button" id="raidPartyClose" class="raid-party-close" aria-label="Close raid party selection">×</button></div>
+  <div class="raid-party-toolbar"><span id="raidPartyAvailableCount" class="small">Available members</span><div class="raid-party-toolbar-actions"><button type="button" id="raidPartySelectAll">Select All</button><button type="button" id="raidPartyClear">Clear Selection</button></div></div>
+  <div id="raidPartySelectionList" class="raid-party-selection-list"></div>
+  <div class="raid-party-summary"><b>Expedition summary</b><p id="raidPartySelectionSummary" class="small">Choose at least one member.</p></div>
+  <div class="raid-party-footer"><button type="button" id="raidPartyCancel">Cancel</button><button type="button" class="primary" id="raidPartyConfirm" disabled>Send Raid Party</button></div>
+ </section>
+</div>
 <section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=named-adventurers-current-main-20261225-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
@@ -127,7 +158,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <script src="territories.js"></script>
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
-<script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
+<script src="world-expeditions.js?v=world-expeditions-party-picker-20261224-1"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -204,7 +235,7 @@ async function writeSaveByKey(key,value){
 
 const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@6118cce9fd0163b81d7760ebf8c07a692555407d/world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
-let expeditionEstimateCacheKey='',expeditionEstimateCache=null;
+let expeditionEstimateCacheKey='',expeditionEstimateCache=null,raidPartySelectedMemberIds=new Set(),raidPartyModalMode="dispatch";
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 const TERRAIN_TYPES={
  plains:{id:'plains',name:'Plains',class:'land',description:'Open, mostly level grassland with few natural obstacles.'},
@@ -1063,7 +1094,7 @@ window.addEventListener('message',event=>{
   state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
   const reportedDay=Math.max(previousDay,Number(data.day)||previousDay);
   if(reportedDay>previousDay&&window.WorldExpeditions){
-   const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{playerMembers:getPlayerMarchRoster()});
+   const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{playerMembers:getPlayerMarchRoster(playerExpedition())});
    if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
   }
   renderGame();drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
@@ -1087,7 +1118,7 @@ function setGameMapMode(mode){
  document.querySelectorAll('[data-map-mode]').forEach(b=>{const active=b.dataset.mapMode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
  drawMap('game');
 }
-$('newGame').onclick=()=>show('faction');$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openCountryInfo;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
+$('newGame').onclick=()=>show('faction');$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=openRaidPartySelector;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('raidPartyClose').onclick=closeRaidPartySelector;$('raidPartyCancel').onclick=closeRaidPartySelector;$('raidPartyConfirm').onclick=confirmRaidPartySelection;$('raidPartySelectAll').onclick=()=>{raidPartySelectedMemberIds=new Set(getPlayerMarchRoster(null).map(member=>String(member.id)));renderRaidPartySelection()};$('raidPartyClear').onclick=()=>{if(raidPartyModalMode==='redirect')return;raidPartySelectedMemberIds.clear();renderRaidPartySelection()};$('raidPartyModal').onclick=event=>{if(event.target===$('raidPartyModal'))closeRaidPartySelector()};$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openCountryInfo;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
 function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
@@ -1320,20 +1351,23 @@ function startGame(){
 }
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver;const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
 
-function getPlayerMarchRoster(){
- const source=state?.dungeonState||{},player=source.player?{...source.player,id:"player",speed:source.player.speed??source.player.baseSpeed??10}:null;
+function getPlayerMarchRoster(expedition=playerExpedition()){
+ const source=state?.dungeonState||{},player=source.player?{...source.player,id:"player",name:source.player.name||"Demon Lord",speed:source.player.speed??source.player.baseSpeed??10}:null;
  const units=(source.units||[]).filter(unit=>unit&&!unit.vassalId&&unit.status==="active"&&Number(unit.hp)>0);
  const vassals=(source.vassals||[]).filter(unit=>unit&&!["dead","released","defeated","captured","imprisoned"].includes(unit.status)&&(unit.hp===undefined||Number(unit.hp)>0));
- return [player,...units,...vassals].filter(Boolean);
+ const available=[player,...units,...vassals].filter(Boolean);
+ if(!Array.isArray(expedition?.memberIds)||!expedition.memberIds.length)return available;
+ const selected=new Set(expedition.memberIds.map(String));
+ return available.filter(member=>selected.has(String(member.id)));
 }
 function playerExpedition(){
  return state?.world&&window.WorldExpeditions?window.WorldExpeditions.getPlayerExpedition(state.world,state.day):null;
 }
-function getExpeditionEstimate(){
+function getExpeditionEstimate(membersOverride=null){
  if(!state?.world||!window.WorldExpeditions)return null;
  const active=playerExpedition(),origin=active?.currentTileId||active?.destinationTileId||state.startTerritoryId,destination=selectedTileId;
  if(!origin||!destination||origin===destination)return null;
- const roster=getPlayerMarchRoster(),speedSignature=roster.map(member=>String(member.id||member.name||"unit")+":"+window.WorldExpeditions.calculateMarchPoints([member])).join(",");
+ const roster=Array.isArray(membersOverride)?membersOverride:getPlayerMarchRoster(),speedSignature=roster.map(member=>String(member.id||member.name||"unit")+":"+window.WorldExpeditions.calculateMarchPoints([member])).join(",");
  const key=[origin,destination,speedSignature].join("|");
  if(key===expeditionEstimateCacheKey)return expeditionEstimateCache;
  expeditionEstimateCacheKey=key;
@@ -1369,27 +1403,127 @@ function renderExpeditionPanel(){
   estimate.textContent="Select a different territory to preview its route and travel time.";
  }
  const origin=active?.currentTileId||state.startTerritoryId;
- dispatch.textContent=active?.status==="in_transit"?"Redirect to selected territory":"Dispatch to selected territory";
+ dispatch.textContent=active?.status==="in_transit"?"Redirect Raid Party":"Send Raid Party";
  dispatch.disabled=!selected||!summary||!!summary.error||selected.id===origin||active?.status==="encounter";
  recall.disabled=!active||active.status!=="in_transit"||active.currentTileId===active.homeTileId;
 }
-function dispatchSelectedExpedition(){
+function dispatchSelectedExpedition(membersOverride=null){
  if(!state?.started||!selectedTileId||!window.WorldExpeditions)return;
- const active=playerExpedition(),members=getPlayerMarchRoster(),day=Number(state.day)||1;
+ const active=playerExpedition(),day=Number(state.day)||1;
+ const members=Array.isArray(membersOverride)?membersOverride:getPlayerMarchRoster();
+ if(!members.length)throw new Error("Select at least one member for your raiding party.");
+ if(active?.status==="encounter")throw new Error("Your raiding party must resolve its current encounter first.");
+ if(active?.status==="in_transit"){
+  window.WorldExpeditions.redirectPlayer(state.world,tiles,selectedTileId,day,getPlayerMarchRoster(active));
+ }else{
+  const origin=active?.currentTileId||state.startTerritoryId;
+  window.WorldExpeditions.dispatchPlayer(state.world,tiles,{
+   day,originTileId:origin,destinationTileId:selectedTileId,homeTileId:state.startTerritoryId,
+   countryId:state.world.countries?.territoryCountry?.[state.startTerritoryId]||null,faction:"chaos",
+   members,memberIds:members.map(member=>String(member.id)),name:"Demon Lord's Raiding Party"
+  });
+ }
+ expeditionEstimateCacheKey="";renderGame();drawMap("game");
+}
+
+function raidPartyHtmlSafe(value){
+ return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function raidMemberDescription(member){
+ const id=String(member.id||"");
+ if(id==="player")return "Demon Lord · expedition commander";
+ const isVassal=!!(member.isVassal||member.vassalId||member.role||member.className);
+ const count=Math.max(1,Math.floor(Number(member.count)||1));
+ const type=isVassal?"Vassal":"Monster stack";
+ const race=member.race||member.unitKey||member.className||member.role||"Unknown";
+ const hp=Number(member.hp),maxHp=Number(member.maxHp??member.unitMaxHp);
+ const health=maxHp>0?Math.round(Math.max(0,Math.min(1,hp/maxHp))*100)+"% HP":"Health unavailable";
+ const size=count>1?count+" members":"1 member";
+ const rank=member.rank||member.overallRank||"";
+ return [type,race,size,health,rank].filter(Boolean).join(" · ");
+}
+function renderRaidPartySelection(){
+ const list=$("raidPartySelectionList"),summary=$("raidPartySelectionSummary"),count=$("raidPartyAvailableCount"),confirm=$("raidPartyConfirm");
+ if(!list||!summary||!count||!confirm)return;
+ const active=playerExpedition(),locked=raidPartyModalMode==="redirect"&&active?.status==="in_transit";
+ let available=getPlayerMarchRoster(null);
+ if(locked){
+  const selectedIds=new Set((active.memberIds||[]).map(String));
+  available=available.filter(member=>selectedIds.has(String(member.id)));
+  if(!available.length&&Array.isArray(active.memberSnapshot))available=active.memberSnapshot.map(member=>({...member,status:"unavailable",unavailable:true}));
+ }
+ count.textContent=locked?available.length+" travelling member"+(available.length===1?"":"s"):available.length+" available member"+(available.length===1?"":"s");
+ if(!available.length){
+  list.innerHTML='<div class="empty">No active members are available to send. Restore or summon units before dispatching a raid.</div>';
+ }else{
+  list.innerHTML=available.map(member=>{
+   const id=String(member.id||""),checked=raidPartySelectedMemberIds.has(id),disabled=locked||!!member.unavailable;
+   const title=member.name||member.unitKey||member.race||"Unnamed member";
+   const description=member.unavailable?"No longer available in the current roster":raidMemberDescription(member);
+   return '<label class="raid-party-member"><input type="checkbox" data-raid-member="'+raidPartyHtmlSafe(id)+'" '+(checked?"checked ":"")+(disabled?"disabled":"")+'><span class="raid-party-member-copy"><b>'+raidPartyHtmlSafe(title)+'</b><span>'+raidPartyHtmlSafe(description)+'</span></span></label>';
+  }).join("");
+ }
+ list.onchange=event=>{
+  const input=event.target?.closest?.("input[data-raid-member]");
+  if(!input||locked)return;
+  if(input.checked)raidPartySelectedMemberIds.add(input.dataset.raidMember);
+  else raidPartySelectedMemberIds.delete(input.dataset.raidMember);
+  updateRaidPartySelectionSummary(available,locked);
+ };
+ $("raidPartySelectAll").disabled=locked||!available.length;
+ $("raidPartyClear").disabled=locked||!available.length;
+ $("raidPartyInstructions").textContent=locked
+  ?"Your party is already travelling. Its membership is locked; you can redirect the same party to a different destination."
+  :"Select the Demon Lord, monster stacks, and vassals you want in this expedition. Only checked members will travel.";
+ updateRaidPartySelectionSummary(available,locked);
+ confirm.textContent=locked?"Confirm New Destination":"Send Raid Party";
+}
+function updateRaidPartySelectionSummary(available=null,locked=false){
+ const summary=$("raidPartySelectionSummary"),confirm=$("raidPartyConfirm");
+ if(!summary||!confirm)return;
+ const all=available||getPlayerMarchRoster(null);
+ const selected=all.filter(member=>raidPartySelectedMemberIds.has(String(member.id)));
+ const estimate=selected.length&&selectedTileId&&window.WorldExpeditions
+  ?window.WorldExpeditions.getDispatchSummary(state.world,tiles,playerExpedition()?.currentTileId||state.startTerritoryId,selectedTileId,selected)
+  :null;
+ if(!selected.length)summary.textContent="No members selected. Select at least one member before sending.";
+ else{
+  const stackCount=selected.filter(member=>Number(member.count)>1).reduce((sum,member)=>sum+1,0);
+  summary.textContent=selected.length+" selected · "+stackCount+" monster stack"+(stackCount===1?"":"s")+
+   (estimate? " · "+estimate.marchPoints.toFixed(2)+" March Points/day · "+estimate.travelDays+" travel day"+(estimate.travelDays===1?"":"s") : "");
+ }
+ confirm.disabled=!selected.length||!selectedTileId||!tileById.has(selectedTileId)||
+  selectedTileId===(playerExpedition()?.currentTileId||state.startTerritoryId);
+}
+function openRaidPartySelector(){
+ if(!state?.started||!state.world||!window.WorldExpeditions)return;
+ if(!selectedTileId||!tileById.has(selectedTileId)){alert("Select a destination territory on the map first.");return;}
+ const active=playerExpedition();
+ if(active?.status==="encounter"){alert("Your raiding party is engaged in an encounter and cannot receive a new travel order.");return;}
+ raidPartyModalMode=active?.status==="in_transit"?"redirect":"dispatch";
+ const available=getPlayerMarchRoster(null);
+ raidPartySelectedMemberIds=raidPartyModalMode==="redirect"
+  ?new Set((active.memberIds||available.map(member=>String(member.id))).map(String))
+  :new Set(available.map(member=>String(member.id)));
+ renderRaidPartySelection();
+ $("raidPartyModal").classList.remove("hidden");
+ $("raidPartyConfirm").focus();
+}
+function closeRaidPartySelector(){
+ $("raidPartyModal")?.classList.add("hidden");
+}
+function confirmRaidPartySelection(){
+ if(!state?.started||!selectedTileId)return;
+ const active=playerExpedition();
+ const available=raidPartyModalMode==="redirect"?getPlayerMarchRoster(active):getPlayerMarchRoster(null);
+ const selected=available.filter(member=>raidPartySelectedMemberIds.has(String(member.id)));
+ if(!selected.length){alert("Select at least one member for your raiding party.");return;}
  try{
-  if(active?.status==="encounter")throw new Error("Your raiding party must resolve its current encounter first.");
-  if(active?.status==="in_transit"){
-   window.WorldExpeditions.redirectPlayer(state.world,tiles,selectedTileId,day,members);
-  }else{
-   const origin=active?.currentTileId||state.startTerritoryId;
-   window.WorldExpeditions.dispatchPlayer(state.world,tiles,{
-    day,originTileId:origin,destinationTileId:selectedTileId,homeTileId:state.startTerritoryId,
-    countryId:state.world.countries?.territoryCountry?.[state.startTerritoryId]||null,faction:"chaos",members,name:"Demon Lord's Raiding Party"
-   });
-  }
-  expeditionEstimateCacheKey="";renderGame();drawMap("game");
+  dispatchSelectedExpedition(selected);
+  closeRaidPartySelector();
  }catch(error){alert("Expedition order failed: "+String(error?.message||error));}
 }
+
 function recallPlayerExpedition(){
  if(!state?.started||!window.WorldExpeditions)return;
  try{
