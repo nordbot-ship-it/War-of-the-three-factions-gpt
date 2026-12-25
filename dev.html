@@ -181,6 +181,11 @@ window.addEventListener('message',async event=>{
     render();
     window.parent.postMessage({type:'diplomacy-action-result',ok:false,message},'*');
    }
+  }else if(data.type==='dungeon-world-raid-state-sync'&&embeddedInitialized&&state){
+   if(data.world)state.world=data.world;
+   if(data.relationships)state.relationships=data.relationships;
+   if(Array.isArray(data.events))state.events=data.events;
+   render();
   }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
   act(()=>E.endTurn(state));
  }
