@@ -206,3 +206,41 @@ test("a party's previous arrival marker is archived when it receives a new order
   assert.equal(markers.some(marker => marker.id === first.id), false);
   assert.equal(markers.some(marker => marker.id === second.id), true);
 });
+
+
+test("player dispatch persists only the selected member identities", () => {
+  const world = {};
+  const expedition = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1,
+    originTileId: "A",
+    destinationTileId: "D",
+    homeTileId: "A",
+    members: [
+      { id: "player", name: "Demon Lord", speed: 10 },
+      { id: "unit-2", name: "Selected Slime Stack", speed: 5, count: 9 }
+    ]
+  });
+  assert.deepEqual(expedition.memberIds, ["player", "unit-2"]);
+  assert.deepEqual(expedition.memberSnapshot.map(member => member.id), ["player", "unit-2"]);
+});
+
+test("player dispatch rejects an empty selection instead of sending automatically", () => {
+  const world = {};
+  assert.throws(() => WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, originTileId: "A", destinationTileId: "D", members: []
+  }), /Select at least one member/);
+});
+
+test("player redirects retain the selected party roster", () => {
+  const world = {};
+  const initial = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1,
+    originTileId: "A",
+    destinationTileId: "F",
+    members: [{ id: "player", speed: 10 }, { id: "vassal-1", speed: 5 }]
+  });
+  const redirected = WorldExpeditions.redirectPlayer(world, territories, "D", 2, [
+    { id: "player", speed: 10 }, { id: "vassal-1", speed: 5 }
+  ]);
+  assert.deepEqual(redirected.memberIds, initial.memberIds);
+});
