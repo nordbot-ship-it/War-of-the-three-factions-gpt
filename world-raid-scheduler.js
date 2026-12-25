@@ -404,6 +404,7 @@
   }
   function acceptPartyRequest(world,engineState,state,country,party,request,day,options){
     const registry=registryOf(engineState),site=request.targetSiteId?state.dungeonSites.find(item=>item.id===request.targetSiteId):null;
+    if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))return null;
     if(HOSTILE_OBJECTIVES.has(request.mission)){
       const threat=overallThreat(engineState,state,country.id);
       if(request.mission==="dungeon_clear"&&!canClearDungeon(party,site,registry,threat,world,day))return null;
@@ -423,7 +424,15 @@
         return false;
       }
     }
+    const target=request.targetSiteId?state.dungeonSites.find(item=>item.id===request.targetSiteId):null;
+    const expedition=dispatchParty(world,engineState,state,country,party,{
+      mission:request.mission,targetSite:target,destinationTileId:request.destinationTileId,
+      targetExpeditionId:request.targetExpeditionId,targetCountryId:request.targetCountryId,
+      targetDemonLordId:request.targetDemonLordId,requestId:request.id,forced,rewardZenny:request.rewardZenny
+    },day,options);
+    if(!expedition)return null;
     request.status="accepted";request.acceptedPartyId=party.id;request.acceptedDay=day;
+    request.expeditionId=expedition.id;
     party.worldRequestsAccepted++;
     if(!forced){
       if(request.rewardZenny>0)country.raidTreasury=Math.max(0,number(country.raidTreasury)-request.rewardZenny);
@@ -440,14 +449,10 @@
     }else{
       logEvent(state,engineState,day,"party_conscripted",party.name+" was conscripted by "+country.name+" for "+request.mission.replace(/_/g," ")+".",{countryId:country.id,partyId:party.id,requestId:request.id});
     }
-    const target=request.targetSiteId?state.dungeonSites.find(item=>item.id===request.targetSiteId):null;
-    return dispatchParty(world,engineState,state,country,party,{
-      mission:request.mission,targetSite:target,destinationTileId:request.destinationTileId,
-      targetExpeditionId:request.targetExpeditionId,targetCountryId:request.targetCountryId,
-      targetDemonLordId:request.targetDemonLordId,requestId:request.id,forced,rewardZenny:request.rewardZenny
-    },day,options);
+    return true;
   }
   function dispatchParty(world,engineState,state,country,party,missionInfo,day,options={}){
+    if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))return null;
     const registry=registryOf(engineState),origin=partyOrigin(world,party,country,options);
     const destination=missionInfo.destinationTileId||missionInfo.targetSite?.tileId;
     if(!origin||!destination||String(origin)===String(destination))return null;
@@ -482,6 +487,7 @@
       operationType:"adventurer_raid"
     };
     state.pendingOperations[operationId]=operation;
+    state.dailyDispatchCount++;
     party.worldRaidExpeditionId=expedition.id;party.worldRaidOperationId=operationId;party.worldRaidStatus="in_transit";
     party.worldTileId=String(origin);party.lastWorldTileId=String(origin);
     party.lastWorldDecisionDay=day;
@@ -518,15 +524,16 @@
       ensureCountry(country,day);
       if(day<country.nextRaidDecisionDay)continue;
       const activeRequest=state.requests.some(request=>request.countryId===country.id&&OPEN_REQUEST_STATUSES.has(request.status)&&day<=request.expiresDay);
-      const parties=availableParties(registry,country);
+      const parties=availableParties(registry,country).sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMorality(registry,b)-partyMorality(registry,a));
+      const treasuryGrowth=Math.max(1,Math.floor(Math.sqrt(Math.max(1,number(country.currentPopulation)))*0.005));
+      country.raidTreasury=Math.min(country.raidTreasuryCap,number(country.raidTreasury)+treasuryGrowth);
       if(activeRequest||!parties.length){country.nextRaidDecisionDay=day+3;continue;}
       const leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
       const local=countryThreatState(state,country.id);
       let selected=null,chosenParty=null;
       for(const party of parties){
         const candidate=chooseCountryMission(world,tiles,engineState,state,country,party,options,day);
-        if(!candidate)continue;
-        if(!selected||candidate.site?.resourceImpact>selected.site?.resourceImpact){selected=candidate;chosenParty=party;}
+        if(candidate){selected=candidate;chosenParty=party;break;}
       }
       if(selected){
         const urgent=selected.mission==="vengeance"||selected.mission==="dungeon_snipe"||number(local.value)>=75;
@@ -544,9 +551,11 @@
     if(!request)return false;
     if(request.preferredPartyId&&request.preferredPartyId!==party.id)return false;
     const result=acceptPartyRequest(world,engineState,state,country,party,request,day,options);
-    if(result)return true;
-    if(!request.declinedPartyIds.includes(party.id))request.declinedPartyIds.push(party.id);
-    if(request.declinedPartyIds.length>=request.eligiblePartyIds.length)request.status="declined";
+    if(result===true)return true;
+    if(result===false){
+      if(!request.declinedPartyIds.includes(party.id))request.declinedPartyIds.push(party.id);
+      if(request.declinedPartyIds.length>=request.eligiblePartyIds.length)request.status="declined";
+    }
     return false;
   }
   function countryAttractiveness(world,engineState,state,country,options,day){
@@ -634,6 +643,8 @@
       if(roll(world,party.id+"|migration",day)*100>=chance)continue;
       const origin=partyOrigin(world,party,source,options),destination=countryAnchor(best,options);
       if(!origin||!destination||String(origin)===String(destination))continue;
+      if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))continue;
+      if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))continue;
       const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
       if(typeof dispatch!=="function")continue;
       let expedition;
@@ -651,6 +662,7 @@
         sourceCountryId:source.id,destinationCountryId:best.id,destinationTileId:String(destination),
         dispatchDay:day,expectedArrivalDay:number(expedition.arrivalDay,day+1),status:"in_transit"
       };
+      state.dailyDispatchCount++;
       party.worldRaidExpeditionId=expedition.id;party.worldRaidOperationId=opId;party.worldRaidStatus="migrating";
       party.worldTileId=String(origin);party.lastWorldTileId=String(origin);
       for(const member of partyMembers(registry,party))member.availableForAdventure=false;
@@ -698,7 +710,7 @@
       if(!rival||rival.status==="dead"||rival.status==="inactive"||rival.currentExpeditionId)continue;
       rival.nextDecisionDay=Math.max(0,Math.floor(number(rival.nextDecisionDay,day+1+(hash(rival.id)%5))));
       if(day<rival.nextDecisionDay||!rival.tileId||!list(rival.members||rival.army).length)continue;
-      const targets=state.dungeonSites.filter(site=>String(site.ownerDemonLordId||"")!==String(rival.id)&&site.tileId&&(!rival.knownDungeonIds||list(rival.knownDungeonIds).includes(site.id)));
+      const targets=state.dungeonSites.filter(site=>String(site.ownerDemonLordId||"")!==String(rival.id)&&site.tileId&&(!list(rival.knownDungeonIds).length||list(rival.knownDungeonIds).includes(site.id)));
       if(!targets.length){rival.nextDecisionDay=day+5;continue;}
       const target=targets.sort((a,b)=>number(b.lootPotential)-number(a.lootPotential))[0];
       const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
@@ -715,6 +727,7 @@
       if(expedition?.id){
         const opId=nextId(state,"world-operation");
         state.pendingOperations[opId]={id:opId,operationType:"rival_raid",rivalId:rival.id,expeditionId:expedition.id,mission:"rival_attack",targetSiteId:target.id,dispatchDay:day,status:"in_transit"};
+        state.dailyDispatchCount++;
         rival.currentExpeditionId=expedition.id;rival.nextDecisionDay=day+8;
       }
     }
@@ -730,8 +743,9 @@
         ensureParty(party,day);
         if(!partyAvailable(registry,party))continue;
         const request=requestForCountry(state,country.id,party.id,day);
-        if(request&&party.nextWorldDecisionDay<=day||request?.urgent){
-          if(processPartyRequests(world,tiles,engineState,state,country,party,day,options))continue;
+        if(request&&(party.nextWorldDecisionDay<=day||request.urgent)){
+          const handled=processPartyRequests(world,tiles,engineState,state,country,party,day,options);
+          if(handled||request.urgent)continue;
         }
         if(day<party.nextWorldDecisionDay)continue;
         party.nextWorldDecisionDay=day+3+(hash(party.id+"|party-decision|"+day)%5);
