@@ -45,7 +45,7 @@ The player's expedition state, NPC route itineraries, arrival queue, cooldowns, 
 
 ## Autonomous world raid scheduler
 
-The outer map loads `world-raid-scheduler.js` above the shared movement layer. It runs once when the embedded engine advances to a new in-game day (one daily boundary after three 8-hour turns), after the expedition movement/events have been processed. It does not reevaluate all 20,000 territories each turn. Country and party decision dates are staggered, and a configurable default cap of three NPC launches per day limits world-map activity spikes.
+The outer map loads `world-raid-scheduler.js` above the shared movement layer. It runs once when the embedded engine advances to a new in-game day (one daily boundary after three 8-hour turns), after the expedition movement/events have been processed. It does not reevaluate all 20,000 territories each turn. Country and party decision dates are staggered in a persistent due-date queue: existing parties are scheduled once when the scheduler initializes, then only parties due that day are evaluated. New parties can be added with `registerAdventurerParty(party)` or picked up during their country's next roster evaluation. A configurable default cap of three NPC launches per day limits world-map activity spikes.
 
 The scheduler has two independent decision layers:
 
@@ -64,7 +64,7 @@ Opening-year mission weights favor Exploration and Grinding/experience. After da
 - **Dungeon Snipe:** requires an S-rank dungeon, at least one failed Vengeance raid recorded against that site, and an S-rank party.
 - **Exploration, Grinding, Looting, and Questing:** require a known, registered dungeon site appropriate to that objective. Neutral parties use dungeons and active Demon Lord raiding parties as targets, never wild mobs.
 
-Important-city attacks can create urgent defense requests. The future settlement/combat systems can report world events through `window.FantasyWorldExpeditions.recordRaidEvent(event)`; the scheduler records threat and vendettas from these reported events. The battle bridge can finish an arrived operation through `resolveRaidOperation(operationId, outcome)`. Until that bridge exists, a party that reaches its destination or is intercepted waits in `awaiting_tactical_resolution`; travel arrival alone never counts as a win or loss.
+Important-city attacks can create urgent defense requests. The future settlement/combat systems can report world events through `window.FantasyWorldExpeditions.recordRaidEvent(event)`; the scheduler records threat and vendettas from these reported events. New persistent parties and dungeon sites can be registered through `registerAdventurerParty(party)` and `registerDungeon(site)`. The battle bridge can finish an arrived operation through `resolveRaidOperation(operationId, outcome)`. Until that bridge exists, a party that reaches its destination or is intercepted waits in `awaiting_tactical_resolution`; travel arrival alone never counts as a win or loss.
 
 Registered rival Demon Lords can be added through `registerRivalDemonLord(actor)`; this enables their staggered target selection and dispatch. It does not fabricate Demon Lord identities or armies while an actual persistent rival roster is still absent.
 
