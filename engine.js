@@ -3171,7 +3171,7 @@
     if(!Number.isInteger(count)||count<1||count>100)throw new Error("Choose between 1 and 100 travel rations.");
     const cost=count*5;if((Number(s.inventory.gold)||0)<cost)throw new Error("Not enough Zenny to purchase those rations.");
     s.inventory.gold-=cost;s.inventory.rations+=count;
-    addEvent(s,"intelligence","Purchased "+count+" travel rations for "+cost+" Zenny.");
+    addEvent(s,"intelligence","Purchased "+count+" travel rations for "+cost+" Zenny.",{knowledgeOwner:"demonLord"});
     return {quantity:count,unitPrice:5,cost,totalRations:s.inventory.rations,zenny:s.inventory.gold};
   }
   function activeEquipment(item){return !!item&&(!(Number.isFinite(Number(item.durability)))||Number(item.durability)>0);}
@@ -3193,7 +3193,7 @@
     spendAP(s,apCost);s.inventory.gold-=zennyCost;s.inventory.rations-=rationsRequired;
     const id=uid("demon-intel-operation"),operation={id,owner:"demonLord",actorId:v.id,actorName:v.name,ownerFaction:"Chaos",targetType,targetId,targetName,method,objective:"field_intelligence",disguiseAsHuman,combatReady,durationDays,rationsSpent:rationsRequired,apPaid:apCost,zennyPaid:zennyCost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",confidenceBase:clamp(50+knowledgeRankIndex(v)*4+(disguiseAsHuman?5:0),35,90)};
     root.operations[id]=operation;v.intelMissionId=id;v.fieldLocation={type:"outside_territory",targetType,targetId,targetName,disguised:disguiseAsHuman};
-    addEvent(s,"intelligence",v.name+" departed on a "+durationDays+"-day "+method.replaceAll("_"," ")+" expedition. "+apCost+" AP, "+zennyCost+" Zenny, and "+rationsRequired+" rations were committed.");
+    addEvent(s,"intelligence",v.name+" departed on a "+durationDays+"-day "+method.replaceAll("_"," ")+" expedition. "+apCost+" AP, "+zennyCost+" Zenny, and "+rationsRequired+" rations were committed.",{knowledgeOwner:"demonLord"});
     return clone(operation);
   }
   function releaseIntelOperationVassal(s,operation){
@@ -3270,7 +3270,7 @@
     if(entry.facts.length>30)entry.facts.splice(0,entry.facts.length-30);
     const discoveries=reportHiddenSignalsForOperation(s,operation,"demonLord",null);
     operation.discoveredSignals=discoveries.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
-    addEvent(s,"intelligence",operation.actorName+" returned with "+facts.length+" observed fact(s), "+discoveries.length+" world-event warning(s), and a "+confidence+"% confidence field report.");
+    addEvent(s,"intelligence",operation.actorName+" returned with "+facts.length+" observed fact(s), "+discoveries.length+" world-event warning(s), and a "+confidence+"% confidence field report.",{knowledgeOwner:"demonLord",reportId:report.id});
     return v;
   }
   function initializeCountryIntelTreasury(country){
@@ -3305,7 +3305,7 @@
     for(const memberId of members){const c=registry.adventurers[memberId];if(c)c.availableForAdventure=false;}
     party.status="intel_mission";party.intelMissionId=id;
     const operation={id,owner:"order",countryId,partyId:party.id,partyName:party.name,guildId:source==="guild_guest"?guildId:null,guildName:source==="guild_guest"?guild.name:null,source,objective:"exploration",targetType,targetId,targetName,durationDays,costZenny:cost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",memberIds:members,knowledgeRank:INTEL_RANKS[partyKnowledgeIndex(s,party)]||"F"};
-    root.operations[id]=operation;addEvent(s,"intelligence",party.name+" departed on a "+durationDays+"-day "+(source==="guild_guest"?"guild guest exploration":"country intelligence expedition")+" to survey "+targetName+". "+cost+" Zenny was committed.");
+    root.operations[id]=operation;addEvent(s,"intelligence",party.name+" departed on a "+durationDays+"-day "+(source==="guild_guest"?"guild guest exploration":"country intelligence expedition")+" to survey "+targetName+". "+cost+" Zenny was committed.",{knowledgeOwner:"order",countryId,partyId:party.id,guildId:source==="guild_guest"?guildId:null});
     return clone(operation);
   }
   function collectOrderTargetFacts(s,operation,level,confidence){
@@ -3347,7 +3347,7 @@
     if(operation.source==="guild_guest"){const guild=root.order.guilds[operation.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
     const found=reportHiddenSignalsForOperation(s,operation,"order",operation.countryId);
     operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
-    addEvent(s,"intelligence",party?.name+" returned with "+facts.length+" field observation(s), "+confidence+"% confidence"+(found.length?" and "+found.length+" world-event warning(s)":"")+".");
+    addEvent(s,"intelligence",party?.name+" returned with "+facts.length+" field observation(s), "+confidence+"% confidence"+(found.length?" and "+found.length+" world-event warning(s)":"")+".",{knowledgeOwner:"order",countryId:operation.countryId,guildId:operation.guildId||null,reportId:report.id});
     return report;
   }
   function startGuildGuestExplore(s,options={}){return startAdventurerIntelOperation(s,{...options,source:"guild_guest",objective:"exploration",targetType:options.targetType||"dungeon"});}
@@ -3382,7 +3382,7 @@
     try{
       startCombat(s,source==="guild_guest"?"Guild Guest Exploration":"ORDER Exploration Raid",{orderRaid:true,objective:"exploration",dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,raidMissionId:operationId,missionSource:source,guildId:source==="guild_guest"?guildId:null,orderRaidCostZenny:cost});
       s.combat.partyState.raidPartyIds=raidPartyIds;s.combat.partyState.raidMissionId=operationId;s.combat.partyState.orderRaidCostZenny=cost;s.combat.partyState.missionSource=source;s.combat.partyState.guildId=source==="guild_guest"?guildId:null;
-      addEvent(s,"intelligence",raidPartyIds.length+" adventurer party/parties entered the dungeon to explore. "+cost+" Zenny was committed from the "+(source==="guild_guest"?"guild "+guild.name:"treasury of "+country.name)+".");
+      addEvent(s,"intelligence",raidPartyIds.length+" adventurer party/parties entered the dungeon to explore. "+cost+" Zenny was committed from the "+(source==="guild_guest"?"guild "+guild.name:"treasury of "+country.name)+".",{knowledgeOwner:"order",countryId,partyIds:raidPartyIds,guildId:source==="guild_guest"?guildId:null});
       return clone(s.combat);
     }catch(error){
       wallet[source==="guild_guest"?"treasury":"intelTreasury"]+=cost;
@@ -3413,7 +3413,7 @@
     if(!fact)throw new Error("That piece of world knowledge has not been unlocked.");
     if(!countryId)throw new Error("Choose a country to receive the message.");
     const rumor={type:"unverified_claim",title:"A message from a Demon Lord",summary:"A Demon Lord claims: \""+fact.title+"\". "+fact.text,source:"Demon Lord testimony",sourceType:"deliberately shared claim",claimId:fact.id,confidence:clamp(Math.floor(Number(options.confidence)||25),5,55),verified:false,turn:s.meta?.turn||1,day:s.meta?.day||1,staleAfterTurns:60};
-    addOrderIntelReport(s,countryId,rumor);addEvent(s,"intelligence","A piece of Demon Lord knowledge was deliberately shared with a human country as an unverified claim.",{countryId,claimId:fact.id});
+    addOrderIntelReport(s,countryId,rumor);addEvent(s,"intelligence","A piece of Demon Lord knowledge was deliberately shared with a human country as an unverified claim.",{knowledgeOwner:"demonLord",countryId,claimId:fact.id});
     return clone(rumor);
   }
   function recordDungeonExplorationIntel(s,options={}){
