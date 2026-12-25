@@ -257,6 +257,52 @@ test("an independent party dispatches to a registered dungeon and not a wild til
   assert.equal(game.members.m1.availableForAdventure, false);
 });
 
+test("parties can hunt only nearby active Demon Lord raid expeditions, never wild targets", () => {
+  const game = fixture({
+    partyNextDecisionDay: 1,
+    partyOverrides: { worldTileId: "A" }
+  });
+  game.world.expeditions = {
+    version: 1,
+    nextId: 1,
+    parties: {
+      "player-raid-1": {
+        id: "player-raid-1",
+        kind: "player",
+        partyId: "player",
+        name: "Demon Lord Raid",
+        faction: "chaos",
+        countryId: "c2",
+        status: "in_transit",
+        currentTileId: "B",
+        visibleTileId: "B",
+        destinationTileId: "D",
+        route: ["D", "C", "B"],
+        hostilePartyIds: []
+      }
+    },
+    events: [],
+    encounters: [],
+    notices: [],
+    lastProcessedDay: 1
+  };
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(47));
+  assert.equal(result.dispatches.length, 1);
+  const expedition = game.world.expeditions.parties[result.dispatches[0].expeditionId];
+  assert.equal(expedition.mission, "demon_party_hunt");
+  assert.ok(expedition.hostileExpeditionIds.includes("player-raid-1"));
+  assert.equal(expedition.destinationTileId, "B");
+  assert.equal(expedition.faction, "neutral");
+});
+
+test("Demon Party Hunt requires the target to be local, opposing, and within one rank", () => {
+  const early = Scheduler.objectiveWeights(1, 0);
+  const later = Scheduler.objectiveWeights(366, 0);
+  assert.ok(early.exploration > early.demon_party_hunt);
+  assert.ok(early.grinding > early.demon_party_hunt);
+  assert.ok(later.exploration > later.demon_party_hunt);
+});
+
 test("opening-year priorities favor exploration and experience, then shift toward exploration and looting", () => {
   const firstYear = Scheduler.objectiveWeights(1, 0);
   const later = Scheduler.objectiveWeights(366, 0);
