@@ -50,41 +50,81 @@
  function relationRecord(ctx,fromId,toId){
   return ctx.inner?.relationships?.[String(fromId)+"::"+String(toId)]||null;
  }
+ function diplomacyHash(value){
+  const source=String(value??"");let hash=2166136261;
+  for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  return hash>>>0;
+ }
+ function diplomacySeed(ctx,key){return diplomacyHash(String(ctx.inner?.meta?.seed||1)+"|"+String(key));}
+ function diplomacyOffset(ctx,key,spread){const width=Math.max(0,Math.floor(Number(spread)||0));return (diplomacySeed(ctx,key)%(width*2+1))-width;}
+ function leaderTrait(leader,key){return clamp(Number(leader?.nationalLeadership?.traits?.[key]??50),0,100);}
+ function leaderGoals(leader){return [...new Set([leader?.nationalLeadership?.primaryGoal,...(leader?.nationalLeadership?.secondaryGoals||[])].filter(Boolean).map(String))];}
+ function playerGoalAffinity(leader){
+  const scores={seek_chaos_protection:18,strengthen_chaos:10,undermine_order:7,secure_resources:5,preserve_nation:3,secure_trade:2,protect_subjects:4,maintain_autonomy:0,balance_powers:1,protect_independence:-2,undermine_rival:2,contain_chaos:-12,preserve_order:-8,maintain_unity:-2,secure_borders:0,strengthen_defenses:1,expand_influence:0};
+  return leaderGoals(leader).reduce((sum,goal,index)=>sum+(scores[goal]||0)*(index===0?1:.45),0);
+ }
+ function leaderPairCompatibility(from,to){
+  const left=leaderGoals(leaderFor(ctxForRelation,from)),right=leaderGoals(leaderFor(ctxForRelation,to));
+  const shared=left.filter(goal=>right.includes(goal)).length,conflicts=[["strengthen_chaos","contain_chaos"],["preserve_order","undermine_order"]];
+  let tension=0;for(const [a,b] of conflicts)if((left.includes(a)&&right.includes(b))||(left.includes(b)&&right.includes(a)))tension++;
+  const fromCountry=ctxForRelation.countries.find(country=>country.leaderId===from),toCountry=ctxForRelation.countries.find(country=>country.leaderId===to);
+  const sharedNeighbors=(fromCountry?.neighborIds||[]).filter(id=>(toCountry?.neighborIds||[]).includes(id)).length;
+  return {trust:Math.min(16,shared*8)+Math.min(6,sharedNeighbors*2)-tension*12,bond:Math.min(20,shared*11)+Math.min(4,sharedNeighbors*2)-tension*8};
+ }
  function defaultRelation(ctx,fromId,toId){
-  const from=fromId==="player"?null:ctx.countries.find(c=>c.leaderId===fromId);
-  const to=toId==="player"?null:ctx.countries.find(c=>c.leaderId===toId);
+  const from=fromId==="player"?null:ctx.countries.find(c=>c.leaderId===fromId),to=toId==="player"?null:ctx.countries.find(c=>c.leaderId===toId);
   if(!from&&!to)return {trust:50,bond:10};
   if(from&&to){
-   const a=factionOf(from.factionAlignment),b=factionOf(to.factionAlignment);
-   let result;
-   if(a===b)result={trust:60,bond:20};
-   else if((a==="chaos"&&b==="order")||(a==="order"&&b==="chaos"))result={trust:5,bond:0};
-   else if((a==="neutral"&&b==="order")||(a==="order"&&b==="neutral"))result={trust:34,bond:5};
-   else result={trust:48,bond:10};
-   const fromLeader=leaderFor(ctx,from),diplomacy=Number(fromLeader?.nationalLeadership?.traits?.diplomacy)||50;
-   result.trust=clamp(Math.round(result.trust+((diplomacy-50)*.08)),0,100);
-   return result;
+   const a=leaderFor(ctx,from),b=leaderFor(ctx,to),compatibility=leaderPairCompatibilityFor(ctx,fromId,toId);
+   const trust=46+(leaderTrait(a,"diplomacy")-50)*.16+(leaderTrait(a,"pragmatism")-50)*.10+(leaderTrait(a,"loyalty")-50)*.08
+    -(leaderTrait(a,"deceitfulness")-50)*.12-(leaderTrait(a,"aggression")-50)*.06+(leaderTrait(b,"loyalty")-50)*.08
+    -(leaderTrait(b,"deceitfulness")-50)*.08+compatibility.trust+diplomacyOffset(ctx,fromId+"->"+toId+"|initial-trust",7);
+   const bond=12+(leaderTrait(a,"diplomacy")+leaderTrait(b,"diplomacy")-100)*.04+(leaderTrait(a,"loyalty")+leaderTrait(b,"loyalty")-100)*.035
+    +compatibility.bond+diplomacyOffset(ctx,fromId+"->"+toId+"|initial-bond",3);
+   return {trust:clamp(Math.round(trust),0,100),bond:clamp(Math.round(bond),0,100)};
   }
-  const c=(from||to),f=factionOf(c.factionAlignment);
-  let result=f==="order"?{trust:from?12:18,bond:1}:f==="chaos"?{trust:from?58:62,bond:15}:{trust:from?50:55,bond:10};
-  if(from){const leader=leaderFor(ctx,from),pragmatism=Number(leader?.nationalLeadership?.traits?.pragmatism)||50;result.trust=clamp(Math.round(result.trust+((pragmatism-50)*.06)),0,100)}
-  return result;
+  if(from){
+   const leader=leaderFor(ctx,from),affinity=playerGoalAffinity(leader);
+   return {
+    trust:clamp(Math.round(46+(leaderTrait(leader,"diplomacy")-50)*.14+(leaderTrait(leader,"pragmatism")-50)*.10+(leaderTrait(leader,"loyalty")-50)*.07
+     -(leaderTrait(leader,"deceitfulness")-50)*.11-(leaderTrait(leader,"aggression")-50)*.035+affinity+diplomacyOffset(ctx,fromId+"->player|initial-trust",6)),0,100),
+    bond:clamp(Math.round(8+Math.max(0,affinity)*.55+(leaderTrait(leader,"loyalty")-50)*.04+(leaderTrait(leader,"diplomacy")-50)*.03
+     +diplomacyOffset(ctx,fromId+"->player|initial-bond",3)),0,100)
+   };
+  }
+  const leader=leaderFor(ctx,to),affinity=playerGoalAffinity(leader);
+  return {
+   trust:clamp(Math.round(50+(leaderTrait(leader,"loyalty")-50)*.08-(leaderTrait(leader,"deceitfulness")-50)*.12+(leaderTrait(leader,"diplomacy")-50)*.03
+    +affinity*.30+diplomacyOffset(ctx,"player->"+toId+"|initial-trust",5)),0,100),
+   bond:clamp(Math.round(8+Math.max(0,affinity)*.20+(leaderTrait(leader,"loyalty")-50)*.02+diplomacyOffset(ctx,"player->"+toId+"|initial-bond",2)),0,100)
+  };
+ }
+ function leaderPairCompatibilityFor(ctx,fromId,toId){
+  const left=leaderGoals(leaderFor(ctx,ctx.countries.find(c=>c.leaderId===fromId))),right=leaderGoals(leaderFor(ctx,ctx.countries.find(c=>c.leaderId===toId)));
+  const shared=left.filter(goal=>right.includes(goal)).length,conflicts=[["strengthen_chaos","contain_chaos"],["preserve_order","undermine_order"]];
+  let tension=0;for(const [a,b] of conflicts)if((left.includes(a)&&right.includes(b))||(left.includes(b)&&right.includes(a)))tension++;
+  const fromCountry=ctx.countries.find(c=>c.leaderId===fromId),toCountry=ctx.countries.find(c=>c.leaderId===toId);
+  const sharedNeighbors=(fromCountry?.neighborIds||[]).filter(id=>(toCountry?.neighborIds||[]).includes(id)).length;
+  return {trust:Math.min(16,shared*8)+Math.min(6,sharedNeighbors*2)-tension*12,bond:Math.min(20,shared*11)+Math.min(4,sharedNeighbors*2)-tension*8};
  }
  function fearRecord(ctx,fromId,toId){
   const key=String(fromId)+"::"+String(toId),stored=ctx.diplomacy?.fearRelations?.[key];
   if(Number.isFinite(Number(stored)))return Number(stored);
   const from=fromId==="player"?null:ctx.countries.find(c=>c.leaderId===fromId),to=toId==="player"?null:ctx.countries.find(c=>c.leaderId===toId);
   if(!from&&!to)return 0;
-  if(from&&!to)return factionOf(from.factionAlignment)==="order"?38:factionOf(from.factionAlignment)==="neutral"?16:5;
-  if(!from&&to)return 0;
-  const a=factionOf(from.factionAlignment),b=factionOf(to.factionAlignment);
-  let fear=a===b?5:((a==="chaos"&&b==="order")||(a==="order"&&b==="chaos")?52:((a==="neutral"&&b==="order")||(a==="order"&&b==="neutral")?25:13));
-  if((from.neighborIds||[]).includes(to.id)){
-   fear+=12;
-   const ratio=Math.max(1,Number(to.territoryCount)||to.territoryIds?.length||1)/Math.max(1,Number(from.territoryCount)||from.territoryIds?.length||1);
-   if(ratio>=1.5)fear+=10;if(ratio>=2.5)fear+=8;if(ratio>=4)fear+=16;if(a==="neutral"&&b==="order")fear+=8;
+  if(from&&!to){
+   const leader=leaderFor(ctx,from),rankIndex=Math.max(0,["F","E","D","C","B","A","S","S+","SS","SSR"].indexOf(String(ctx.inner?.player?.rank||"E").toUpperCase()));
+   const level=Math.max(1,Number(ctx.inner?.player?.level)||1),activeForces=(ctx.inner?.units||[]).filter(unit=>unit.status==="active"&&Number(unit.hp)>0).reduce((sum,unit)=>sum+Math.max(1,Number(unit.count)||1),0);
+   const subjects=(ctx.inner?.vassals||[]).filter(vassal=>vassal.status!=="dead"&&vassal.status!=="released").length;
+   return clamp(Math.round(22+Math.min(18,(level-1)*.12)+rankIndex*1.8+Math.min(8,activeForces*.35)+Math.min(5,subjects*.5)+(leaderTrait(leader,"fearfulness")-50)*.12),0,100);
   }
-  return clamp(fear,0,100);
+  if(!from&&to)return 0;
+  const a=leaderFor(ctx,from),b=leaderFor(ctx,to);
+  let fear=4;if((from.neighborIds||[]).includes(to.id))fear+=14;
+  const power=country=>Math.sqrt(Math.max(1,Number(country?.territoryCount)||1)*Math.max(1,Number(country?.currentPopulation??country?.startingPopulation)||1));
+  fear+=Math.min(40,Math.max(0,Math.round((power(to)/Math.max(1,power(from))-1)*32)));
+  fear+=(leaderTrait(a,"fearfulness")-50)*.12+(leaderTrait(b,"aggression")-50)*.10+(leaderTrait(b,"ambition")-50)*.04;
+  return clamp(Math.round(fear),0,100);
  }
  function relation(ctx,fromId,toId){
   const value=relationRecord(ctx,fromId,toId)||defaultRelation(ctx,fromId,toId);
@@ -137,10 +177,12 @@
  }
  function renderRules(){
   return '<div class="dip-rules">'+
-   '<div class="dip-rule"><strong>Chaos Victory</strong><span>If Chaos wipes Order, all remaining Order and Neutral populations are eliminated.</span></div>'+
-   '<div class="dip-rule"><strong>Order Victory</strong><span>If Order wipes Chaos, all Chaos population is eliminated.</span></div>'+
-   '<div class="dip-rule"><strong>Neutral Victory</strong><span>Neutral victory preserves all three sides.</span></div>'+
-   '<div class="dip-rule warning"><strong>World Mortality</strong><span>At least 50% of world population must die by game end or every side loses and dies.</span></div>'+
+   '<div class="dip-rule"><strong>Chaos Victory</strong><span>If Chaos eliminates Order, all remaining Order and Neutral populations are eliminated.</span></div>'+
+   '<div class="dip-rule"><strong>Order Victory</strong><span>If Order eliminates Chaos, all Chaos population is eliminated.</span></div>'+
+   '<div class="dip-rule"><strong>Neutral Victory</strong><span>If Neutral wins, all three factions survive.</span></div>'+
+   '<div class="dip-rule warning"><strong>World Mortality</strong><span>At least 50% of the world population must die by game end. Otherwise every faction loses and all sides die.</span></div>'+
+   '<div class="dip-rule"><strong>Political Independence</strong><span>Faction alignment does not determine a ruler’s personal Trust, Bond or Fear. A Neutral or Order-aligned country can independently cooperate with Chaos.</span></div>'+
+   '<div class="dip-rule"><strong>Chaos Vassal Protection</strong><span>Accepted political vassalage reclassifies that country as Chaos for victory accounting. A protection pact alone does not change faction alignment.</span></div>'+
   '</div>';
  }
  function renderResources(ctx){
