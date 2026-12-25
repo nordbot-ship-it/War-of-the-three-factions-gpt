@@ -189,6 +189,18 @@ test("hidden future world events remain hidden until an intelligence operation d
   assert.equal(warning.eventWindow.startsInDays, 5);
   assert.equal(warning.eventWindow.durationDays, 30);
   assert.match(warning.summary, /magic may weaken/i);
+
+  const country = initializeCountry(state, 30000);
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const humanMission = E.startAdventurerIntelOperation(state, {
+    countryId: country.id, partyId: party.id, targetType: "world",
+    targetId: "world", targetName: "Regional observers", durationDays: 1
+  });
+  state.meta.turn = humanMission.dueTurn;
+  state.meta.day = 7;
+  E.tickIntelOperations(state);
+  const orderDashboard = E.getOrderIntelligenceDashboard(state, country.id);
+  assert.ok(orderDashboard.reports.some(report => report.type === "world_event_warning"), "a separate country should discover the same hidden signal through its own operation");
 });
 
 test("country scouting consumes country funds, ties up a real adventurer party, and returns an ORDER-only report", () => {
@@ -305,4 +317,60 @@ test("Demon Lord knowledge can be shared as an unverified human rumor without au
   const humanReports = state.world.intelligence.order.countries["human-country"].reports;
   assert.ok(humanReports.some(item => item.claimId === "erased_memories"));
   assert.equal(E.getIntelligenceDashboard(state).reports.some(item => item.claimId === "erased_memories"), false);
+});
+
+
+test("guild guest Explore can pay for a real dungeon raid and receives only the returning party's observations", () => {
+  const state = createState();
+  const country = initializeCountry(state, 100000);
+  const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
+  assert.ok(party);
+  const guild = E.registerIntelligenceGuild(state, {
+    id: "exploration-guild", name: "Surveyors' Guild", partyId: party.id, treasury: 5000
+  });
+  state.meta.day = 31;
+  const beforeFunds = state.world.intelligence.order.guilds[guild.id].treasury;
+  E.startGuildGuestExplorationRaid(state, {
+    countryId: country.id, partyId: party.id, guildId: guild.id, dungeonRank: "F", distance: 0
+  });
+  assert.equal(state.combat.partyState.missionSource, "guild_guest");
+  assert.equal(state.combat.partyState.guildId, guild.id);
+  assert.equal(state.world.intelligence.order.guilds[guild.id].treasury, beforeFunds - (40 + 3 * state.combat.enemies.filter(member => state.world.order.namedAdventurers.adventurers[member.id]).length));
+  state.combat.partyState.visited.push("0,0", "1,0", "1,1");
+  state.combat.playerPosition = { x: 9, y: 9 };
+  state.player.position = { x: 9, y: 9 };
+  for (const enemy of state.combat.enemies) enemy.position = { x: 0, y: 0 };
+  const result = E.combatRetreat(state);
+  assert.equal(result.success, true);
+  assert.ok(state.world.intelligence.order.guilds[guild.id].reports.some(report => report.objective === "exploration"));
+  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id));
+  assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "active");
+});
+
+test("dungeon exploration reports do not reveal hidden rooms that the party did not find", () => {
+  const state = createState();
+  const country = initializeCountry(state, 100000);
+  const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
+  assert.ok(party);
+  state.meta.day = 31;
+  E.startOrderExplorationRaid(state, { countryId: country.id, partyId: party.id, dungeonRank: "F", distance: 0 });
+  const floorId = state.combat.floorId;
+  const ordinary = { id: "intel-visible-room", floorId, template: "corridor", name: "Stone Hall", x: 1, y: 1, hidden: false };
+  const hidden = { id: "intel-hidden-room", floorId, template: "secret_room", name: "Sealed Treasury", x: 2, y: 2, hidden: true };
+  const trap = { id: "intel-trap-room", floorId, template: "trap_spikes", name: "Spike Floor", x: 3, y: 3, hidden: false };
+  state.dungeon.rooms.push(ordinary, hidden, trap);
+  state.combat.partyState.visited.push("1,1", "3,3");
+  state.combat.partyState.discoveries.push(ordinary.id);
+  state.combat.partyState.trapsAttempted.push(trap.id);
+  state.combat.playerPosition = { x: 9, y: 9 };
+  state.player.position = { x: 9, y: 9 };
+  for (const enemy of state.combat.enemies) enemy.position = { x: 0, y: 0 };
+  assert.equal(E.combatRetreat(state).success, true);
+  const report = state.world.intelligence.order.countries[country.id].reports.find(item => item.title === (state.combat.partyState.dungeonId || "player-dungeon") + " floor survey") || state.world.intelligence.order.countries[country.id].reports.find(item => item.type === "dungeon_exploration");
+  assert.ok(report);
+  const roomFact = report.facts.find(fact => fact.key === "room_observations");
+  const trapFact = report.facts.find(fact => fact.key === "trap_observations");
+  assert.ok(roomFact?.value.includes("Stone Hall"));
+  assert.ok(!roomFact?.value.includes("Sealed Treasury"));
+  assert.ok(trapFact?.value.includes("Spike Floor"));
 });
