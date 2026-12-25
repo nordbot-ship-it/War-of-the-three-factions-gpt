@@ -1,7 +1,7 @@
 (function(){
  "use strict";
  const byId=id=>document.getElementById(id);
- let selectedCountryId=null,activeTab="countries",searchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false;
+ let selectedCountryId=null,activeTab="overview",searchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false;
  const countryOrder=["neutral","chaos","order"];
  const label=value=>String(value??"—").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
  const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -204,24 +204,16 @@
   if(!selected){selected=ctx.countries[0];selectedCountryId=selected.id}
   return selected;
  }
- function renderRules(){
-  return '<div class="dip-rules">'+
-   '<div class="dip-rule"><strong>Chaos Victory</strong><span>If Chaos eliminates Order, all remaining Order and Neutral populations are eliminated.</span></div>'+
-   '<div class="dip-rule"><strong>Order Victory</strong><span>If Order eliminates Chaos, all Chaos population is eliminated.</span></div>'+
-   '<div class="dip-rule"><strong>Neutral Victory</strong><span>If Neutral wins, all three factions survive.</span></div>'+
-   '<div class="dip-rule warning"><strong>World Mortality</strong><span>At least 50% of the world population must die by game end. Otherwise every faction loses and all sides die.</span></div>'+
-   '<div class="dip-rule"><strong>Political Independence</strong><span>Faction alignment does not determine a ruler’s personal Trust, Bond or Fear. A Neutral or Order-aligned country can independently cooperate with Chaos.</span></div>'+
-   '<div class="dip-rule"><strong>Chaos Vassal Protection</strong><span>Accepted political vassalage reclassifies that country as Chaos for victory accounting. A protection pact alone does not change faction alignment.</span></div>'+
-  '</div>';
- }
+
  function renderResources(ctx){
-  const player=ctx.inner?.player||{},inv=ctx.inner?.inventory||{},materials=inv.materials||{};
-  const bits=[
-   ["AP",formatAmount(player.ap??0)],["Gold",formatAmount(inv.gold??0)],["Silver",formatAmount(inv.silver??0)],["Copper",formatAmount(inv.copper??0)],
-   ["Herb",formatAmount(materials.herb??0)],["Iron",formatAmount(materials.iron??0)],["Hide",formatAmount(materials.hide??0)],["Wood",formatAmount(materials.wood??0)]
+  const inv=ctx.inner?.inventory||{};
+  const coins=[
+   ["Gold",inv.gold??0,"coin_gold"],
+   ["Silver",inv.silver??0,"coin_silver"],
+   ["Copper",inv.copper??0,"coin_copper"]
   ];
   const target=byId("diplomacyResourceSummary");
-  if(target)target.innerHTML=bits.map(([k,v])=>'<span class="dip-resource">'+esc(k)+': <b>'+esc(v)+'</b></span>').join("");
+  if(target)target.innerHTML=coins.map(([name,amount,icon])=>'<span class="dip-resource" aria-label="'+esc(name)+': '+esc(formatAmount(amount))+'"><img class="dip-resource-icon" src="assets/icons/'+icon+'.png?v=diplomacy-coins-1" alt=""><b>'+esc(formatAmount(amount))+'</b></span>').join("");
  }
  function renderCountryList(ctx,selected){
   const list=byId("diplomacyCountryList"),visible=ctx.countries.filter(c=>c.name.toLowerCase().includes(searchText));
@@ -339,8 +331,8 @@
    content.innerHTML='<div class="dip-loading">The country leadership registry is initializing. Open the Dungeon once if the simulation has not started yet.</div>';return;
   }
   const country=getSelected(ctx),pendingFlash=flashMessage?'<div class="dip-flash'+(flashError?' error':'')+'">'+esc(flashMessage)+'</div>':'';
-  content.innerHTML=pendingFlash+renderRules()+
-   '<div class="dip-tabs"><button class="dip-tab '+(activeTab==="countries"?"active":"")+'" data-dip-tab="countries">Known Countries</button><button class="dip-tab '+(activeTab==="parties"?"active":"")+'" data-dip-tab="parties">Known Parties</button><button class="dip-tab '+(activeTab==="overview"?"active":"")+'" data-dip-tab="overview">Overview</button><button class="dip-tab '+(activeTab==="negotiations"?"active":"")+'" data-dip-tab="negotiations">Negotiations</button><button class="dip-tab '+(activeTab==="history"?"active":"")+'" data-dip-tab="history">History</button></div>'+
+  content.innerHTML=pendingFlash+
+   '<div class="dip-tabs"><button class="dip-tab '+(activeTab==="overview"?"active":"")+'" data-dip-tab="overview">Overview</button><button class="dip-tab '+(activeTab==="countries"?"active":"")+'" data-dip-tab="countries">Known Countries</button><button class="dip-tab '+(activeTab==="parties"?"active":"")+'" data-dip-tab="parties">Known Parties</button><button class="dip-tab '+(activeTab==="negotiations"?"active":"")+'" data-dip-tab="negotiations">Negotiations</button><button class="dip-tab '+(activeTab==="history"?"active":"")+'" data-dip-tab="history">History</button></div>'+
    (activeTab==="overview"?renderOverview(ctx):activeTab==="parties"?renderKnownParties(ctx):activeTab==="negotiations"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · Pending Offers</h2></div><div class="dip-section">'+renderProposals(ctx,null)+'</div></div>':activeTab==="history"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · History</h2></div><div class="dip-section">'+renderHistory(ctx,null)+'</div></div>':
    '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Known Countries</h2><span class="dip-approval">'+number(ctx.countries.length)+'</span></div><div class="dip-section"><input class="dip-country-search" id="dipCountrySearch" placeholder="Search identified countries" value="'+esc(searchText)+'"></div><div class="dip-country-list" id="diplomacyCountryList"></div></div><div class="dip-main">'+(country?renderCountryProfile(ctx,country)+renderCountryActions(ctx,country)+renderInboundAndEvents(ctx,country):'<div class="dip-empty">Your character has not identified any countries yet. Use the Intel tab to send a field expedition; confirmed countries will appear here when reports return.</div>')+'</div></div>');
   if(activeTab==="countries")renderCountryList(ctx,country);
