@@ -7349,6 +7349,7 @@
     const defendingLeader=playerMember||defenderMembers.find(member=>String(member.id)===String(options.defenderLeaderId||""))||defenderMembers[0]||null;
     const livePlayerDungeon=targetKind==="player_dungeon";
     const livePlayerParty=targetKind==="player_party";
+    const livePlayerLeader=livePlayerParty&&!!playerMember;
     const defenderVassals=defenderMembers.filter(member=>member._raidMemberType==="vassal"||member.vassal===true);
     const defenderVassalIds=new Set(defenderVassals.map(member=>String(member.id)));
     if(livePlayerDungeon){
@@ -7402,7 +7403,7 @@
         }
       }
       arena.vassals=defenderVassals.map(member=>clone(member));
-      const vassalProxies=defenderVassals.map((vassal,index)=>{
+      const vassalProxies=defenderVassals.filter(vassal=>String(vassal.id)!==String(defendingLeader?.id)).map((vassal,index)=>{
         const proxy=vassalUnitFor(arena,vassal,positions[(generated.length+index)%positions.length]);
         proxy.orders="chase";proxy.stackOrders="chase";proxy.floorId=floorId;
         return proxy;
@@ -7487,7 +7488,7 @@
     battle.partyState.worldRaidSuccess=success;
     if(battle.active){battle.active=false;battle.completed=true;}
     if(!battle.globalTurnFinalized)finishCombat(arena,battle);
-    if(arena.player.hp<=0&&targetKind!=="dungeon"&&targetKind!=="remote_dungeon"){
+    if(arena.player.hp<=0&&(livePlayerDungeon||livePlayerLeader)){
       arena.gameOver={reason:"The Demon Lord was killed during an autoresolved world expedition battle.",day:s.meta?.day||1,turn:s.meta?.turn||1};
     }
     const registry=arena.world?.order?.namedAdventurers;
@@ -7508,14 +7509,37 @@
     if(s.world?.order&&arena.world?.order?.threat)s.world.order.threat=clone(arena.world.order.threat);
     s.relationships=clone(arena.relationships||s.relationships||{});
     s.events=clone(arena.events||s.events||[]);
+    if(livePlayerParty&&!livePlayerLeader&&defendingLeader){
+      const leaderId=String(defendingLeader.id);
+      if(defenderVassalIds.has(leaderId)){
+        const vassal=(arena.vassals||[]).find(item=>String(item.id)===leaderId);
+        if(vassal){
+          vassal.hp=Math.max(0,Number(arena.player.hp)||0);
+          vassal.status=arena.player.status==="dead"?"dead":(vassal.hp<=0||arena.player.status==="downed"?"injured":"loyal");
+          vassal.wounds=clone(arena.player.wounds||vassal.wounds||[]);
+          vassal.statusEffects=clone(arena.player.statusEffects||vassal.statusEffects||[]);
+        }
+      }else{
+        const original=(s.units||[]).find(unit=>String(unit.id)===leaderId);
+        if(original){
+          const updated=clone(original);
+          for(const key of ["hp","maxHp","status","stamina","maxStamina","mana","maxMana","wounds","bodyParts","injuries","equipment","morality","records","statusEffects"]){
+            if(arena.player[key]!==undefined)updated[key]=clone(arena.player[key]);
+          }
+          updated.status=arena.player.status==="dead"?"defeated":(arena.player.hp<=0?"defeated":arena.player.status||"active");
+          const index=(arena.units||[]).findIndex(unit=>String(unit.id)===leaderId);
+          if(index>=0)arena.units[index]=updated;else arena.units.push(updated);
+        }
+      }
+    }
     if(livePlayerDungeon||livePlayerParty){
-      s.player=clone(arena.player);
+      if(livePlayerDungeon||livePlayerLeader)s.player=clone(arena.player);
       s.units=clone(arena.units||[]);
       s.vassals=clone(arena.vassals||[]);
       s.prisoners=clone(arena.prisoners||[]);
       s.inventory=clone(arena.inventory||s.inventory);
       if(livePlayerDungeon)s.dungeon=clone(arena.dungeon);
-      if(arena.gameOver)s.gameOver=clone(arena.gameOver);
+      if(arena.gameOver&&(livePlayerDungeon||livePlayerLeader))s.gameOver=clone(arena.gameOver);
     }
     const attackerDeaths=battle.enemies.filter(member=>["dead","defeated"].includes(member.status)).map(member=>member.id);
     const attackerEscaped=battle.enemies.filter(member=>member.status==="escaped").map(member=>member.id);
