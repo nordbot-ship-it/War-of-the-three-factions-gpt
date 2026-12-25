@@ -21486,6 +21486,7 @@
     ["Predatory Instinct","Natural Endurance","Keen Reflexes","Lineage Resilience","Ancient Vitality"]
   ];
   for (const [baseId,unit] of Object.entries(catalog.units)) {
+    if(unit.isBaseCharacterTemplate===true)continue;
     unit.skillPools = unit.skillPools && typeof unit.skillPools === "object" ? unit.skillPools : {};
     unit.skillPools.passive = Array.isArray(unit.skillPools.passive) ? unit.skillPools.passive : [];
     unit.skillPools.active = Array.isArray(unit.skillPools.active) ? unit.skillPools.active : [];
@@ -21931,6 +21932,7 @@
     return skill;
   }
   for(const unit of Object.values(catalog.units)){
+    if(unit.isBaseCharacterTemplate===true)continue;
     assignCreaturePersonality(unit);
     const pools=unit.skillPools||{};
     for(const [kind,list] of Object.entries({passive:pools.passive||[],active:pools.active||[],ultimate:pools.ultimate||[]})){
