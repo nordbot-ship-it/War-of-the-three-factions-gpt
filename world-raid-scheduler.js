@@ -644,7 +644,8 @@
       const parties=availableParties(registry,country).sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||partyMorality(registry,b)-partyMorality(registry,a));
       for(const party of parties){
         ensureParty(party,day);
-        schedulePartyDecision(state,party,Math.max(day,number(party.nextWorldDecisionDay,day)));
+        const partyRequest=requestForCountry(state,country.id,party.id,day);
+        schedulePartyDecision(state,party,partyRequest?.urgent?day:Math.max(day,number(party.nextWorldDecisionDay,day)));
       }
       const treasuryGrowth=Math.max(1,Math.floor(Math.sqrt(Math.max(1,number(country.currentPopulation)))*0.005));
       country.raidTreasury=Math.min(country.raidTreasuryCap,number(country.raidTreasury)+treasuryGrowth);
@@ -907,7 +908,7 @@
       }
       const request=requestForCountry(state,country.id,party.id,day);
       if(request&&(party.nextWorldDecisionDay<=day||request.urgent)){
-        const handled=processPartyRequests(world,tiles,engineState,state,country,party,request,day,options);
+        const handled=processPartyRequests(world,tiles,engineState,state,country,party,day,options);
         if(handled)continue;
         if(request.urgent){
           party.nextWorldDecisionDay=day+3+(hash(party.id+"|urgent-refusal|"+day)%3);
