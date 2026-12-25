@@ -90,10 +90,18 @@ test("summoning counts individual creatures by assigned family, not summon actio
   state.player.raceChosen = true;
   state.player.stats.Creation = "S";
 
-  E.summonUnit(state, "wolf", 3, { x: 2, y: 2 }, true);
+  const wolf = E.summonUnit(state, "wolf", 3, { x: 2, y: 2 }, true);
   E.summonUnit(state, "rat", 2, { x: 3, y: 2 }, true);
   E.summonUnit(state, "bat", 4, { x: 4, y: 2 }, true);
 
+  assert.equal(wolf.race, "beast");
+  assert.equal(wolf.raceFamily, "beast");
+  assert.equal(wolf.species, "wolf");
+  const reloaded = E.load(E.save(state));
+  const restoredWolf = reloaded.units.find(unit => unit.id === wolf.id);
+  assert.equal(restoredWolf.race, "beast");
+  assert.equal(restoredWolf.raceFamily, "beast");
+  assert.equal(restoredWolf.species, "wolf");
   assert.equal(state.player.raceSummonCounts.beast, 9);
   assert.equal(state.player.raceSummonCounts.slime, 0);
   assert.equal(state.player.raceSummonCounts.fairy, 0);
