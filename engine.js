@@ -64,6 +64,27 @@
   });
   const UNIT_CATALOG = window.GameMonsterCatalog?.units;
   if(!UNIT_CATALOG || typeof UNIT_CATALOG!=="object") throw new Error("Monster catalogue failed to load before the game engine.");
+  const HUMAN_BASE_DEFINITION=UNIT_CATALOG.human;
+  const DEMON_LORD_BASE_DEFINITION=UNIT_CATALOG.demon_lord;
+  if(!HUMAN_BASE_DEFINITION||!DEMON_LORD_BASE_DEFINITION)throw new Error("Canonical Human and Demon Lord creature profiles must load before the game engine.");
+  function demonLordCreatureDefinition(player={}) {
+    const raw=String(player?.creatureDefinitionId||"").trim();
+    if(raw&&UNIT_CATALOG[raw]?.isDemonLord===true)return UNIT_CATALOG[raw];
+    const race=String(player?.race||"").toLowerCase().trim().replace(/[ -]/g,"_");
+    const normalized=race==="vampire"?"vampiric":race;
+    const raceId=player?.raceChosen&&normalized!=="demon_lord"?"demon_lord_"+normalized:"demon_lord";
+    return UNIT_CATALOG[raceId]?.isDemonLord===true?UNIT_CATALOG[raceId]:DEMON_LORD_BASE_DEFINITION;
+  }
+  function applyDemonLordCreatureDefinition(player={}) {
+    const definition=demonLordCreatureDefinition(player);
+    player.creatureDefinitionId=definition.id;player.isDemonLord=true;
+    player.species=definition.species||definition.race||"demon_lord";
+    player.baseSpeed=Number(definition.speed)||10;
+    player.size=Number(definition.size)||1;player.totalSize=player.size;
+    player.poise=player.size*10;player.battlePoints=battlePointsForSize(player.size);
+    player.baseXP=Number(definition.baseXP)||DEMON_LORD_BASE_DEFINITION.baseXP;
+    return definition;
+  }
   const ROOM_CATALOG = {
     corridor_horizontal:{name:"Horizontal Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"horizontal"},
     corridor_vertical:{name:"Vertical Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"vertical"},
