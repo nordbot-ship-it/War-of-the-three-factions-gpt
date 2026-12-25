@@ -4770,7 +4770,7 @@
     if(!s.combat?.active||!s.combat.partyState)throw new Error("There is no active invading party.");
     if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");
     if(objective==="dungeon_snipe"&&(s.combat.enemies||[]).some(e=>!(String(e.rank||"F").toUpperCase()==="S"||(String(e.rank||"F").toUpperCase()==="A"&&["healer","support"].includes(String(e.role||e.className||"").toLowerCase())))))throw new Error("Dungeon Snipe parties may contain only S-rank adventurers or A-rank healers/support.");
-    const party=s.combat.partyState;if(objective==="rescue_captive"||objective==="find_missing_adventurer"){const temporary=(s.combat.temporaryCaptives||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId),prisoner=temporary||(s.prisoners||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId)||(s.prisoners||[])[0];if(!prisoner)throw new Error(objective==="rescue_captive"?"There are no captives to rescue.":"There are no missing-adventurer leads to investigate.");party.rescueTargetId=prisoner.id;party.rescueTargetPosition=prisoner.position?{...prisoner.position}:{...(party.entrance||{x:0,y:0})};party.rescueCellId=prisoner.cellId||prisoner.reservedCellId||null;party.rescueProgressTurns=0;}else{party.rescueTargetId=null;party.rescueTargetPosition=null;party.rescueCellId=null;party.rescueProgressTurns=0;}party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
+    const party=s.combat.partyState;if(objective==="rescue_captive"||objective==="find_missing_adventurer"){const temporary=(s.combat.temporaryCaptives||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId),prisoner=temporary||(s.prisoners||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId)||(objective==="find_missing_adventurer"?(s.prisonerHistory||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId):null)||(s.prisoners||[])[0];if(!prisoner)throw new Error(objective==="rescue_captive"?"There are no captives to rescue.":"There are no missing-adventurer leads to investigate.");party.rescueTargetId=prisoner.id;party.rescueTargetPosition=prisoner.position?{...prisoner.position}:{...(party.entrance||{x:0,y:0})};party.rescueCellId=prisoner.cellId||prisoner.reservedCellId||null;party.rescueProgressTurns=0;}else{party.rescueTargetId=null;party.rescueTargetPosition=null;party.rescueCellId=null;party.rescueProgressTurns=0;}party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
     if(objective==="dungeon_snipe"){party.snipeAssignments=(s.combat.enemies||[]).map((e,i)=>({id:e.id,role:i<Math.ceil(s.combat.enemies.length*.7)?"core":"distraction"}));}
     addEvent(s,"combat","Invading party objective changed to "+INVADER_OBJECTIVES[objective].name+".");
     return {objective,quest:party.quest};
@@ -4804,7 +4804,7 @@
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
-    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=["rescue_captive","find_missing_adventurer"].includes(objective)?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(s.prisoners||[])[0]):null;if(["rescue_captive","find_missing_adventurer"].includes(objective)&&!rescuePrisoner)throw new Error(objective==="rescue_captive"?"There are no permanent captives to rescue.":"There are no missing-adventurer leads to investigate.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
+    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=["rescue_captive","find_missing_adventurer"].includes(objective)?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(objective==="find_missing_adventurer"?(s.prisonerHistory||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId):null)||(s.prisoners||[])[0]):null;if(["rescue_captive","find_missing_adventurer"].includes(objective)&&!rescuePrisoner)throw new Error(objective==="rescue_captive"?"There are no permanent captives to rescue.":"There are no missing-adventurer leads to investigate.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
     const deploymentRoster=(Array.isArray(options.adventurers)?options.adventurers:[]).slice(0,partyLimit);
     const deploymentPartyCounts=new Map();
     for(const member of deploymentRoster){const key=member.partyId||"legacy-deployment";deploymentPartyCounts.set(key,(deploymentPartyCounts.get(key)||0)+1);}
@@ -5448,9 +5448,19 @@
       log("The Demon Lord taunted "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="enemy_surrender"){
       ensurePrisonerSystems(s);b.temporaryCaptives=Array.isArray(b.temporaryCaptives)?b.temporaryCaptives:[];
-      const reservations=[];
-      for(const u of targets){const cell=findAvailablePrisonCell(s,b);if(!cell)throw new Error("There is not enough Prison Cell capacity to accept the entire surrender.");const witnesses=b.enemies.filter(member=>member.id!==u.id&&["active","downed"].includes(member.status)).map(member=>member.id);const temp=createTemporaryCaptiveRecord(s,b,u,cell,witnesses,{disarmed:true,surrendered:true});b.temporaryCaptives.push(temp);reservations.push(u);}
-      for(const u of reservations){u.status="captured";u.icon="⛓️";u.hp=0;u.retreating=false;u.equipment={};}
+      const staged=[],provisional=new Map();
+      for(const u of targets){
+        let cell=null;
+        for(const candidate of prisonCellRooms(s)){
+          const occupied=prisonCellOccupancy(s,candidate.id,b)+(provisional.get(candidate.id)||0);
+          if(occupied<PRISON_CELL_CAPACITY){cell=candidate;break;}
+        }
+        if(!cell)throw new Error("There is not enough Prison Cell capacity to accept the entire surrender.");
+        provisional.set(cell.id,(provisional.get(cell.id)||0)+1);
+        const witnesses=b.enemies.filter(member=>member.id!==u.id&&["active","downed"].includes(member.status)).map(member=>member.id);
+        staged.push({target:u,temp:createTemporaryCaptiveRecord(s,b,u,cell,witnesses,{disarmed:true,surrendered:true})});
+      }
+      for(const entry of staged){b.temporaryCaptives.push(entry.temp);entry.target.status="captured";entry.target.icon="⛓️";entry.target.hp=0;entry.target.retreating=false;entry.target.equipment={};}
       log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured. They remain battlefield captives until the surviving allies flee.");
       updateBattleClearState(b);
     }else if(type==="enemy_trade"||type==="enemy_vassalage"||type==="enemy_duel"){
@@ -6597,7 +6607,7 @@
       }
     }
     const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
-    const engagementCaptives=(s.prisoners||[]).filter(p=>p.status==="prisoner"&&p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
+    const engagementCaptives=[...(b.temporaryCaptives||[]),...(s.prisoners||[])].filter(p=>p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
     if(!allSeeObjective&&!party.retreatReason&&party.ambushState?.status==="preparing"){
       const state=party.ambushState;
       let movementMade=false;
@@ -6676,7 +6686,8 @@
             captiveUnit.icon=null;
             captiveUnit.retreating=false;
             delete captiveUnit.downedAtTurn;delete captiveUnit.downedAtRound;delete captiveUnit.downedHp;
-            s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);
+            if((b.temporaryCaptives||[]).some(p=>p.id===captive.id))b.temporaryCaptives=b.temporaryCaptives.filter(p=>p.id!==captive.id);
+            else s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);
             recordCharacterSavedFromCapture(s,rescuer.id,captiveUnit.id,{priorRaid:!!(captive.capturedInEngagementId&&captive.capturedInEngagementId!==party.engagementId)});
             b.log.unshift(rescuer.name+" reached "+captiveUnit.name+"'s tile and rescued them, spending all remaining "+bpSpent.toFixed(2)+" BP. They returned at 10% HP; injuries and status effects remain.");
           }
