@@ -101,41 +101,6 @@ body.in-game>main>#dungeon.active{overflow:hidden}
 body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 @media(max-width:760px){body.in-game>header{padding:7px 10px}body.in-game>#mainInterfaceNav{padding:4px 8px}body.in-game>main>#game.active{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;overflow-y:auto;padding:8px;gap:6px}body.in-game>main>#game.active>.panel:first-child{grid-column:1;grid-row:1;padding:7px;align-items:stretch}body.in-game>main>#game.active>.panel:first-child .mapwrap{width:100%;max-width:none;flex:0 0 auto;margin:0}body.in-game>main>#game.active>.panel:nth-child(2){grid-column:1;grid-row:2}body.in-game>main>#game.active>.panel:nth-child(3){grid-column:1;grid-row:3}.world-map-info .mapmodes{max-width:none}.world-map-info .mapmodes button{padding:8px 6px;font-size:11px}}#topStatus{font-size:18px;font-weight:800;letter-spacing:.01em}.mapmodes{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.mapmodes button{flex:1 1 125px;padding:9px 11px;background:#202b31;border:1px solid #62727a;color:#d8e0df;font-size:12px}.mapmodes button.active{background:#52656b;border-color:#e0c77b;color:#fff;box-shadow:inset 0 0 0 1px #e0c77b}.maplegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#ccc;margin:10px 0}.swatch{display:inline-block;width:10px;height:10px;border:1px solid #ddd;margin-right:4px}.swatch.you{background:#bd3939}.swatch.chaos{background:#241b27}.swatch.order{background:#e7e5d8}.swatch.neutral{background:#78878a}.mapnote{font-size:12px;color:#aeb9bb}.start-actions{display:grid;gap:10px;margin-top:12px}.start-actions button{width:100%}
 @media(min-width:600px){.factions{grid-template-columns:repeat(3,1fr)}.faction{min-height:125px}}.hidden{display:none!important}
-
-/* Desktop world screen: give the map the height currently consumed by the lower panels. */
-@media(min-width:761px){
- body.in-game>main>#game.active{grid-template-rows:minmax(0,1fr) 112px}
- body.in-game>main>#game.active>.panel:nth-child(2){
-  padding:7px 9px;display:flex;flex-direction:column;justify-content:center;gap:3px;overflow:hidden
- }
- .world-map-info .world-map-toolbar{min-height:38px;gap:8px}
- .world-map-info .world-map-toolbar .mapmodes{margin:0;gap:6px}
- .world-map-info .mapmodes button{min-height:36px;padding:6px 8px;font-size:11px}
- .world-map-info .mapcontrols-inline{margin:0}
- .world-map-info p{margin:0;font-size:11px;line-height:1.25}
- body.in-game>main>#game.active>.world-territory-panel{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;
-  align-content:center;align-items:center;gap:4px 8px;padding:9px 12px 5px;overflow:hidden
- }
- .world-territory-heading{
-  grid-column:1/-1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;
-  justify-content:flex-start;gap:2px;min-width:0;padding:2px 0 0 4px
- }
- .world-territory-heading h2{margin:0;font-size:15px;line-height:1.2;white-space:nowrap}
- .world-territory-heading p{margin:0;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
- .world-territory-panel>.stats{grid-column:1;grid-row:2;min-width:0;gap:5px;margin-top:4px;align-self:center}
- .world-territory-panel .stat{min-width:0;padding:5px 6px}
- .world-territory-panel .stat .small{font-size:10px;white-space:nowrap}
- .world-territory-panel .stat b{font-size:16px;line-height:1.2;white-space:nowrap}
- .world-territory-panel .world-action-buttons{
-  grid-column:2;grid-row:2;display:flex;align-items:stretch;justify-content:flex-end;
-  gap:5px;margin:0;flex-wrap:nowrap
- }
- .world-territory-panel .world-action-buttons button{
-  flex:0 0 auto;min-width:72px;height:36px;min-height:36px;padding:5px 8px;font-size:11px;white-space:nowrap
- }
-}
-
 </style>
 </head>
 <body>
@@ -148,10 +113,10 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <section id="game" class="screen">
 
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
-<div class="panel world-territory-panel"><div class="world-territory-heading"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p></div><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
+<div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=restore-parties-chest-icon-20261224-1" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=named-adventurers-current-main-20261225-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -161,6 +126,77 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
+const SAVE_DB_NAME='three-factions-saves',SAVE_DB_VERSION=1,SAVE_DB_STORE='saveRecords';
+let saveDbPromise=null,saveStorageReady=null,saveStorageMode='IndexedDB',autosaveInFlight=false;
+function openSaveDatabase(){
+ if(!window.indexedDB)return Promise.reject(new Error('IndexedDB is unavailable in this browser.'));
+ if(saveDbPromise)return saveDbPromise;
+ saveDbPromise=new Promise((resolve,reject)=>{
+  const request=window.indexedDB.open(SAVE_DB_NAME,SAVE_DB_VERSION);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(SAVE_DB_STORE))db.createObjectStore(SAVE_DB_STORE,{keyPath:'id'});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('Could not open the save database.'));
+  request.onblocked=()=>reject(new Error('Save database upgrade is blocked by another game tab.'));
+ });
+ return saveDbPromise;
+}
+function saveDbGet(db,id){
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(SAVE_DB_STORE,'readonly').objectStore(SAVE_DB_STORE).get(id);
+  request.onsuccess=()=>resolve(request.result?.value??null);
+  request.onerror=()=>reject(request.error||new Error('Could not read a save record.'));
+ });
+}
+function saveDbPut(db,id,value){
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction(SAVE_DB_STORE,'readwrite');
+  transaction.objectStore(SAVE_DB_STORE).put({id,value});
+  transaction.oncomplete=()=>resolve(true);
+  transaction.onerror=()=>reject(transaction.error||new Error('Could not write a save record.'));
+  transaction.onabort=()=>reject(transaction.error||new Error('Save write was aborted.'));
+ });
+}
+async function ensureSaveStorage(){
+ if(!saveStorageReady)saveStorageReady=(async()=>{
+  try{
+   const db=await openSaveDatabase();
+   // Copy the legacy slots into IndexedDB but keep localStorage backups intact.
+   for(let slot=1;slot<=3;slot++){
+    for(const key of ['threefactions_save_'+slot,'threefactions_autosave_'+slot]){
+     let raw=null;try{raw=localStorage.getItem(key)}catch(error){}
+     if(!raw)continue;
+     try{const existing=await saveDbGet(db,key);if(existing===null)await saveDbPut(db,key,JSON.parse(raw));}
+     catch(error){console.warn('Legacy save migration skipped for '+key,error);}
+    }
+   }
+   saveStorageMode='IndexedDB';
+  }catch(error){
+   saveStorageMode='localStorage';
+   console.warn('IndexedDB save storage is unavailable; using browser storage fallback.',error);
+  }
+ })();
+ await saveStorageReady;
+ return saveStorageMode;
+}
+async function readSaveByKey(key){
+ await ensureSaveStorage();
+ if(saveStorageMode==='IndexedDB'){
+  try{return await saveDbGet(await openSaveDatabase(),key);}
+  catch(error){saveStorageMode='localStorage';console.warn('Save database read failed; switching to localStorage fallback.',error);}
+ }
+ const raw=localStorage.getItem(key);
+ return raw?JSON.parse(raw):null;
+}
+async function writeSaveByKey(key,value){
+ await ensureSaveStorage();
+ if(saveStorageMode==='IndexedDB'){
+  try{await saveDbPut(await openSaveDatabase(),key,value);return 'IndexedDB';}
+  catch(error){saveStorageMode='localStorage';console.warn('Save database write failed; switching to localStorage fallback.',error);}
+ }
+ localStorage.setItem(key,JSON.stringify(value));
+ return 'localStorage';
+}
+
 const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@6118cce9fd0163b81d7760ebf8c07a692555407d/world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
@@ -953,10 +989,17 @@ function sendDungeonInit(){
  if(!state?.started)return;
  if(!dungeonFrameReady){requestDungeonReady();return;}
  const start=tileById.get(state.startTerritoryId);
+ const countryId=state.world?.countries?.territoryCountry?.[state.startTerritoryId]||'';
+ const country=state.world?.countries?.countries?.find(item=>item.id===countryId)||null;
+ const adventurerCountries=(state.world?.countries?.countries||[]).map(item=>({
+  id:item.id,name:item.displayName||item.name||item.id,origin:item.origin||null,
+  startingAdventurerPopulation:Math.max(0,Math.floor(Number(item.population?.adventurers)||0))
+ }));
  $('dungeonFrame').contentWindow.postMessage({
   type:'dungeon-init',engineState:state.dungeonState||null,
   day:state.day||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),
-  start:{id:state.startTerritoryId||'world-start',country:start?.region||'Unknown Region',lat:0,lng:0}
+  start:{id:state.startTerritoryId||'world-start',country:country?.displayName||country?.name||start?.region||'Unknown Region',countryId,lat:0,lng:0},
+  adventurerCountries
  },'*');
 }
 function requestDungeonReady(){
@@ -988,11 +1031,11 @@ window.addEventListener('message',event=>{
   dungeonInitializedForFrame=true;
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
  }else if(data.type==='dungeon-save-request'&&state?.started){requestSaveGame();
-  }else if(data.type==='dungeon-save-snapshot'&&state?.started){state.dungeonState=data.engineState;state.globalTurn=Number(data.globalTurn)||state.globalTurn;state.day=Number(data.day)||state.day;state.turn=((state.globalTurn-1)%3)+1;state.level=data.engineState?.player?.level??state.level;state.ap=data.engineState?.player?.ap??state.ap;state.apMax=data.engineState?.player?.apMax??state.apMax;const slot=pendingSaveSlot; if(slot)saveWorldAndDungeonToSlot(slot);
+  }else if(data.type==='dungeon-save-snapshot'&&state?.started){state.dungeonState=data.engineState;state.globalTurn=Number(data.globalTurn)||state.globalTurn;state.day=Number(data.day)||state.day;state.turn=((state.globalTurn-1)%3)+1;state.level=data.engineState?.player?.level??state.level;state.ap=data.engineState?.player?.ap??state.ap;state.apMax=data.engineState?.player?.apMax??state.apMax;const slot=pendingSaveSlot; if(slot)saveWorldAndDungeonToSlot(slot).catch(error=>console.error('Save failed:',error));
   }else if(data.type==='dungeon-state'&&state?.started){
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
   state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
-  renderGame();drawMap('game');if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame();
+  renderGame();drawMap('game');if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
  }else if(data.type==='dungeon-init-failed'){
   dungeonInitializedForFrame=false;
   console.error('Dungeon initialization failed:',data.error);
@@ -1011,7 +1054,7 @@ function setGameMapMode(mode){
  document.querySelectorAll('[data-map-mode]').forEach(b=>{const active=b.dataset.mapMode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
  drawMap('game');
 }
-$('newGame').onclick=()=>show('faction');$('loadMenu').onclick=()=>{renderSaves();show('saves')};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openCountryInfo;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
+$('newGame').onclick=()=>show('faction');$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openCountryInfo;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
 function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
@@ -1487,53 +1530,64 @@ function requestSaveGame(){
   frame.contentWindow.postMessage({type:'dungeon-save-snapshot-request'},'*');
   return;
  }
- saveWorldAndDungeonToSlot(pendingSaveSlot);
+ saveWorldAndDungeonToSlot(pendingSaveSlot).catch(error=>console.error('Save failed:',error));
 }
-function saveWorldAndDungeonToSlot(slot){
+async function saveWorldAndDungeonToSlot(slot){
  if(!state?.started||![1,2,3].includes(Number(slot)))return;
  try{
   const save=createSaveSnapshot();
-  localStorage.setItem('threefactions_save_'+slot,JSON.stringify(save));
+  const storage=await writeSaveByKey('threefactions_save_'+slot,save);
   pendingSaveSlot=null;
-  alert('Saved the complete game (world and dungeon) to Save Slot '+slot+'.');
+  alert('Saved the complete game (world and dungeon) to Save Slot '+slot+'.'+(storage==='IndexedDB'?'':' Using browser storage fallback.'));
  }catch(error){
   pendingSaveSlot=null;
   console.error('Could not save complete game state:',error);
   alert('Save failed: '+error.message);
  }
 }
-function autoSaveGame(){
+async function autoSaveGame(){
+ if(autosaveInFlight)return;
+ const globalTurn=Number(state?.globalTurn)||0;if(!globalTurn||globalTurn%7!==0)return;
+ autosaveInFlight=true;
  try{
-  const globalTurn=Number(state?.globalTurn)||0;if(!globalTurn||globalTurn%7!==0)return;
-  const existing=[];for(let i=1;i<=3;i++){const raw=localStorage.getItem('threefactions_autosave_'+i);if(raw){try{existing.push({slot:i,save:JSON.parse(raw)})}catch{existing.push({slot:i,save:{autosaveAt:0}})}}}
+  await ensureSaveStorage();
+  const existing=[];
+  for(let i=1;i<=3;i++){const save=await readSaveByKey('threefactions_autosave_'+i);if(save)existing.push({slot:i,save});}
   if(existing.some(item=>Number(item.save.globalTurn)===globalTurn&&item.save.seed===state.seed))return;
   const save=createSaveSnapshot(),now=new Date();save.autosaveAt=now.toISOString();save.autosaveLabel=now.toLocaleString();save.autosaveTurn=globalTurn;
   let target=1;for(let i=1;i<=3;i++)if(!existing.some(item=>item.slot===i)){target=i;break}
   if(existing.length>=3)target=existing.reduce((old,item)=>Number(item.save.autosaveAt?Date.parse(item.save.autosaveAt):0)<Number(old.save.autosaveAt?Date.parse(old.save.autosaveAt):0)?item:old).slot;
-  localStorage.setItem('threefactions_autosave_'+target,JSON.stringify(save));
+  await writeSaveByKey('threefactions_autosave_'+target,save);
   console.info('Autosaved world progress at global turn '+globalTurn+' ('+save.autosaveLabel+').');
  }catch(error){console.error('Autosave failed:',error)}
+ finally{autosaveInFlight=false;}
 }
 function loadSaveData(saved){
  state=migrateSave(saved);selectedTileId=null;state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
 }
-function renderSaves(){
+async function renderSaves(){
+ await ensureSaveStorage();
  const autoList=$('autoSaveList');autoList.innerHTML='';
  for(let i=1;i<=3;i++){
-  const raw=localStorage.getItem('threefactions_autosave_'+i),box=document.createElement('div');box.className='panel';
-  if(raw){try{const saved=JSON.parse(raw),info=document.createElement('div');info.innerHTML='<b>Autosave '+i+'</b><div class="small">'+(saved.autosaveLabel||saved.autosaveAt||'Timestamp unavailable')+' · Day '+saved.day+' · Turn '+saved.turn+' · Level '+saved.level+'</div>';const load=document.createElement('button');load.textContent='Load Autosave';load.onclick=()=>loadSaveData(saved);box.append(info,load)}catch{box.textContent='Autosave '+i+' · Invalid save'}}
+  const saved=await readSaveByKey('threefactions_autosave_'+i),box=document.createElement('div');box.className='panel';
+  if(saved){const info=document.createElement('div');info.innerHTML='<b>Autosave '+i+'</b><div class="small">'+(saved.autosaveLabel||saved.autosaveAt||'Timestamp unavailable')+' · Day '+saved.day+' · Turn '+saved.turn+' · Level '+saved.level+'</div>';const load=document.createElement('button');load.textContent='Load Autosave';load.onclick=()=>loadSaveData(saved);box.append(info,load)}
   else box.innerHTML='<b>Autosave '+i+'</b><div class="small">Empty</div>';
   autoList.appendChild(box);
  }
  const list=$('saveList');list.innerHTML='';
- for(let i=1;i<=slots;i++){const raw=localStorage.getItem('threefactions_save_'+i),box=document.createElement('div');box.className='panel';if(raw){try{const saved=migrateSave(JSON.parse(raw)),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+saved.faction+' · Day '+saved.day+' · Turn '+(saved.turn||1)+' · Level '+saved.level+(saved.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>loadSaveData(saved);box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}else{box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>'}list.appendChild(box)}
-
+ for(let i=1;i<=slots;i++){
+  const saved=await readSaveByKey('threefactions_save_'+i),box=document.createElement('div');box.className='panel';
+  if(saved){try{const current=migrateSave(saved),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+current.faction+' · Day '+current.day+' · Turn '+(current.turn||1)+' · Level '+current.level+(current.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>loadSaveData(current);box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}
+  else box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>';
+  list.appendChild(box);
+ }
 }
 async function boot(){
  $('atlasStatus').textContent='Loading the uploaded map…';
  try{
   if(!worldImage.complete)await new Promise((resolve,reject)=>{worldImage.onload=resolve;worldImage.onerror=()=>reject(new Error('Could not load world_map_game.jpg.'))});
   if(!worldImage.naturalWidth)throw new Error('world_map_game.jpg could not be read.');
+  await ensureSaveStorage();
   await loadCountryNameData();
   generateTerritories();mapReady=true;
   attachMapControls();document.querySelectorAll('[data-map-zoom]').forEach(btn=>btn.onclick=()=>changeMapZoom(btn.dataset.map,btn.dataset.mapZoom));$('chooseChaos').disabled=false;
