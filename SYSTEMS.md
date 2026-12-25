@@ -241,6 +241,16 @@ Skills carry one of the six elemental affinities or no affinity, individual accu
 Passive skills apply their recorded bonuses when unlocked. Human invader AI executes unlocked offensive and support skills as real combat actions, with class preference weighting, threat-aware hostile targeting, recipient-aware healing/shielding/cleansing/buffing, weapon/staff scaling, per-skill accuracy, status application, and shared BP/resource costs.
 
 
+## Combat personality composition and resource behavior
+
+Adventurer combat behavior combines two independent profiles: the active class personality and the veterancy personality. Each corresponding 0–100 preference is averaged equally to form the effective playstyle; a missing value is neutral (50). The active class is resolved from the character's current class progression, so specialization changes the class half of the composite without overwriting the veterancy half. The composite includes survival, teamwork, targeting, movement, action, skill, and leadership preferences.
+
+Resource management is one of those averaged preferences: `survival.resource_conservation`. Lower values favor spending resources aggressively; higher values favor preserving reserves. The current reserve threshold scales continuously from 0% at preference 0, through 25% at neutral 50, to 55% at preference 100. Invading adventurers use this preference for skill valuation, healing decisions, and resource reserves.
+
+Allied monster stacks do not conserve resources. Their AI does not withdraw or rest because of low mana/stamina, automatically consume the player's resource potions, or hold a spell because its reserve is low. Their skill selection applies no resource-conservation penalty; a monster still needs enough actual mana or stamina to pay an action's cost. This does not change movement costs or resource costs themselves.
+
+The runtime now preserves and averages a supplied `veterancyPersonality` profile, but the current veterancy progression/award system does not yet generate that profile. Until that integration exists, the veterancy half is neutral (50), so the effective profile follows the class personality halfway toward neutral.
+
 ## Friendly monster stack command and cohesion
 
 A monster stack is a single collective unit, not a collection of individually thinking monsters. Its aggregate count, HP pool, combat engagement, tactical choice, orders, objective, and Trust are treated as stack-level state. A stack takes one AI turn and its aggregate size contributes to the effect of that action.
