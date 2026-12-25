@@ -34,7 +34,7 @@ test("Demon Lord level-up requirements stay visible while the XP threshold is ga
   const statsSource = dungeonUiSource.slice(statsStart, statsEnd);
   assert.match(statsSource, /<h3>Level requirements<\/h3>/);
   assert.doesNotMatch(statsSource, /knowledgeRank>=6/);
-  assert.match(statsSource, /knowledgeRank>=3\?\`<div class="label">Experience points:/);
+  assert.match(statsSource, /knowledgeRank>=3\?`<div class="label">Experience points:/);
   assert.match(statsSource, /<button id="levelUp"/);
   assert.match(dungeonUiSource, /on\('levelUp',\(\)=>act\(\(\)=>E\.levelUp\(state\)\)\)/);
 });
