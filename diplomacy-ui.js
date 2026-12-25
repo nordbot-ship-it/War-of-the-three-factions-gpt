@@ -64,7 +64,11 @@
   const countries=[...ids].map(id=>{
    const map=mapCountries.find(c=>String(c.id)===id)||{};
    const record=registryCountries[id]||{};
-   const dossier=countryDossiers[id]||null,facts=latestIntelFacts(dossier);
+   const names=[map.displayName,map.name,record.name,record.displayName].filter(Boolean).map(value=>String(value).trim().toLowerCase());
+   const dossier=countryDossiers[id]||Object.values(countryDossiers).find(entry=>{
+    const identity=latestIntelFacts(entry).find(f=>f.key==="country_identity");
+    return !!identity&&names.includes(String(identity.value||"").trim().toLowerCase());
+   })||null,facts=latestIntelFacts(dossier);
    const identity=facts.find(f=>f.key==="country_identity");
    const dc=diplomacy?.countries?.[id]||{};
    return {...map,...record,id,name:String(identity?.value||""),displayName:String(identity?.value||""),
