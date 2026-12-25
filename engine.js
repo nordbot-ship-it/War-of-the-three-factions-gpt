@@ -401,20 +401,67 @@
     if(!b.infiniteBP)b.bp=Math.max(0,Math.round((b.bp-actualCost)*100)/100);
     return actualCost;
   }
-  function rankUpStat(s,stat) {
-    if(!STAT_NAMES.includes(stat))throw new Error("Unknown Demon Lord stat.");
-    const current=s.player.stats[stat],i=DL_RANKS.indexOf(current);
-    if(i<0||i===DL_RANKS.length-1)throw new Error("That stat is already at its maximum rank.");
-    const cost=DL_STAT_COST[current];
-    if(s.player.sp<cost)throw new Error(`Not enough SP. ${cost} required.`);
-    const resourceBefore=demonLordResourceSnapshot(s.player);
-    s.player.sp-=cost;s.player.stats[stat]=DL_RANKS[i+1];
-    // Keep any generic character-stat cache synchronized with the Demon Lord's canonical stats.
-    if(s.player.statRanks&&typeof s.player.statRanks==="object")s.player.statRanks[stat]=DL_RANKS[i+1];
-    refreshDemonLordDerivedResources(s.player,{previous:resourceBefore});
-    addEvent(s,"leveling",`${stat} increased from ${current} to ${DL_RANKS[i+1]}.`,{stat,from:current,to:DL_RANKS[i+1],spCost:cost});
-    return {stat,from:current,to:DL_RANKS[i+1],cost};
+  function ensureDemonLordStatInvestment(player){
+    if(!player||typeof player!=="object")throw new Error("A Demon Lord is required.");
+    player.statInvestment=player.statInvestment&&typeof player.statInvestment==="object"?player.statInvestment:{};
+    player.statProgress=player.statProgress&&typeof player.statProgress==="object"?player.statProgress:{};
+    for(const stat of STAT_NAMES){
+      const progress=Math.max(0,Number(player.statProgress[stat]??player.statInvestment[stat])||0);
+      player.statProgress[stat]=progress;
+      player.statInvestment[stat]=progress;
+    }
+    player.sp=Math.max(0,Math.floor(Number(player.sp)||0));
+    return player;
   }
+  function demonLordStatInvestment(s,stat){
+    if(!s?.player)throw new Error("No active Demon Lord.");
+    if(!STAT_NAMES.includes(stat))throw new Error("Unknown Demon Lord stat.");
+    const player=ensureDemonLordStatInvestment(s.player);
+    const rank=String(player.stats?.[stat]||"E").toUpperCase();
+    const required=DL_STAT_COST[rank]||0;
+    const invested=Math.max(0,Number(player.statInvestment[stat])||0);
+    return {stat,rank,effectiveRank:demonLordStatRank(s,stat),invested,required,remaining:required?Math.max(0,required-invested):0,maxed:rank==="S"};
+  }
+  function investDemonLordStat(s,stat,amount=1){
+    if(!s?.player)throw new Error("No active Demon Lord.");
+    if(!STAT_NAMES.includes(stat))throw new Error("Unknown Demon Lord stat.");
+    const player=ensureDemonLordStatInvestment(s.player);
+    const points=Number(amount);
+    if(!Number.isInteger(points)||points<1)throw new Error("Invest exactly one or more whole SP.");
+    const currentRank=String(player.stats?.[stat]||"E").toUpperCase();
+    if(currentRank==="S")throw new Error("That stat is already at its maximum rank.");
+    if(player.sp<points)throw new Error("Not enough SP. "+points+" required; have "+player.sp+".");
+    const resourceBefore=demonLordResourceSnapshot(player);
+    const advancements=[];
+    let remaining=points,rank=currentRank,invested=player.statInvestment[stat];
+    if(!DL_RANKS.includes(rank))throw new Error("That stat has an invalid base rank.");
+    while(remaining>0&&rank!=="S"){
+      const threshold=DL_STAT_COST[rank];
+      if(!threshold)throw new Error("That stat cannot advance from rank "+rank+".");
+      const applied=Math.min(remaining,threshold-invested);
+      invested+=applied;remaining-=applied;
+      if(invested>=threshold){
+        const next=DL_RANKS[DL_RANKS.indexOf(rank)+1];
+        advancements.push({from:rank,to:next,cost:threshold});
+        rank=next;invested=0;
+      }
+    }
+    const spent=points-remaining;
+    player.sp-=spent;
+    player.stats[stat]=rank;
+    player.statInvestment[stat]=invested;
+    player.statProgress[stat]=invested;
+    player.statRanks=player.statRanks&&typeof player.statRanks==="object"?player.statRanks:{};
+    player.statRanks[stat]=rank;
+    refreshDemonLordDerivedResources(player,{previous:resourceBefore});
+    for(const advancement of advancements){
+      addEvent(s,"leveling",stat+" advanced from "+advancement.from+" to "+advancement.to+".",{stat,...advancement,spCost:advancement.cost});
+    }
+    addEvent(s,"leveling",stat+" received "+spent+" SP investment.",{stat,spent,investment:invested,rank,remainingSP:player.sp});
+    return {stat,spent,remainingSP:player.sp,investment:invested,required:DL_STAT_COST[rank]||0,rank,effectiveRank:demonLordStatRank(s,stat),advancements};
+  }
+  // Legacy callers now invest one point instead of bypassing the milestone track.
+  function rankUpStat(s,stat){return investDemonLordStat(s,stat,1);}
   const KILL_XP_RANK_MULTIPLIER=Object.freeze({
     F:0.5,E:0.75,D:1,C:1.25,B:1.5,A:2,S:3,"S+":4,SS:5,SSR:6
   });
@@ -474,7 +521,7 @@
   }
   function addXP(s,amount,source="") {if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");ensureXPProgression(s.player,"demonLord");s.player.xp+=amount;s.player.totalXP+=amount;addEvent(s,"experience",`Gained ${Math.floor(amount)} XP${source?` (${source})`:""}.`);return s.player.xp;}
   function awardCombatKillXP(s,b,target,attacker=null){if(!target)return 0;const killer=attacker||[s.player,...(s.units||[]),...(b?.enemies||[])].find(unit=>unit.id===target.lastDamagedById)||null;if(target.status==="defeated"&&killer?.id==="player"&&(target.demonLordPersonalKill===true||target.executed===true))recordDemonLordPersonalAdventurerKill(s,target,killer);if(target.xpAwardedForDeath||target.status!=="defeated")return 0;if(!killer)return 0;const isDemonLordTarget=isDemonLordXPTarget(target);const demonLordKillBonus=killer.id==="player"&&isDemonLordTarget?10:1,reward=calculateKillXP(target)*demonLordKillBonus;if(!(reward>0))return 0;target.xpAwardedForDeath=true;if(killer.id==="player"){addXP(s,reward,isDemonLordTarget?"personal Demon Lord kill (10x XP)":"personal kill: "+(target.name||"enemy"));return reward;}const attachedStack=killer.stackUnitId?(s.units||[]).find(unit=>unit.id===killer.stackUnitId):null,attachedVassalIds=Array.isArray(killer.vassalIds)?killer.vassalIds:Array.isArray(attachedStack?.vassalIds)?attachedStack.vassalIds:[],vassalId=killer.vassalId||killer.vassalLeaderId||attachedStack?.vassalLeaderId||(attachedVassalIds.length===1?attachedVassalIds[0]:null),vassal=vassalId?(s.vassals||[]).find(v=>v.id===vassalId):null,stackRoot=killer.stackRootId||killer.stackGroupId||killer.id,stackRecipient=(s.units||[]).find(unit=>!unit.vassal&&(unit.id===stackRoot||unit.stackRootId===stackRoot))||killer,recipient=vassal||stackRecipient;const isEnemyAdventurer=(b?.enemies||[]).some(enemy=>enemy.id===killer.id)||killer.isAdventurer===true||killer.adventurer===true||["order","neutral"].includes(String(killer.faction||"").toLowerCase());const progressionType=vassal?"vassal":(isEnemyAdventurer||String(killer.unitKey||"").toLowerCase().includes("adventurer")?"adventurer":"alliedStack");
-    grantCharacterXP(recipient,reward,{type:progressionType,stack:!vassal});
+    grantCharacterXP(recipient,reward,{type:progressionType,stack:!vassal&&!isEnemyAdventurer});
     if(vassal){const proxy=(s.units||[]).find(unit=>unit.vassalId===vassal.id);if(proxy){proxy.xp=recipient.xp;proxy.totalXP=recipient.totalXP;proxy.xpNext=recipient.xpNext;proxy.xpProgressionType=recipient.xpProgressionType;proxy.level=recipient.level;proxy.sp=recipient.sp;proxy.statRanks=clone(recipient.statRanks);proxy.statInvestment=clone(recipient.statInvestment);proxy.statProgress=clone(recipient.statProgress);proxy.evolution=clone(recipient.evolution);}addXP(s,reward*.02,"vassal contribution: "+(vassal.name||"vassal"));}else if(!isEnemyAdventurer)addXP(s,reward*.01,"allied stack contribution: "+(killer.name||"allied stack"));addEvent(s,"experience",(recipient.name||killer.name||"Allied unit")+" gained "+Math.floor(reward)+" XP for defeating "+(target.name||"an enemy")+".");return reward;}
   function checkLevelRequirements(s) {
     const targetLevel=s.player.level+1;
@@ -2961,7 +3008,7 @@
       country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
       isAdventurer:true,isNamedAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
       classId,className,classCategory:cls?.category||"Physical Fighter",role:adventurerRoleForClass(cls),classRank:String(classRank).toUpperCase(),
-      level:1,characterLevel:1,statRanks,rank:"F",overallRank:"F",morality:50,partyId:null,
+      level:1,characterLevel:1,statRanks,statInvestment:{Magic:0,Mana:0,Body:0,Power:0,Knowledge:0},statProgress:{Magic:0,Mana:0,Body:0,Power:0,Knowledge:0},sp:0,xp:0,totalXP:0,rank:"F",overallRank:"F",morality:50,partyId:null,
       renown:0,fame:0,infamy:0,achievements:{sRankDemonLordClear:false},
       records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,timesCaptured:0,memberLosses:0},
       classProgression:{currentClassId:classId,currentClassLevel:1,characterLevel:1,previousClasses:[],classUnlocks:[{classId,level:1}],unlockedSkills:[],unlockedPassives:[],unlockedUltimates:[],unlockedMilestones:[]}
@@ -4987,7 +5034,7 @@
       persistent.push({enemy,character});
       const partyId=character.partyId||enemy.partyId;
       if(partyId){if(!participants.has(partyId))participants.set(partyId,[]);participants.get(partyId).push(character.id);}
-      for(const key of ["level","characterLevel","rank","overallRank","statRanks","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured"]){
+      for(const key of ["level","characterLevel","rank","overallRank","statRanks","statInvestment","statProgress","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured"]){
         if(enemy[key]!==undefined)character[key]=clone(enemy[key]);
       }
       ensureMorality(character);
@@ -7272,7 +7319,7 @@
 
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
-    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
