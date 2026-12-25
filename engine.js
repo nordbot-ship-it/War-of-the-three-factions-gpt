@@ -3308,19 +3308,46 @@
     root.operations[id]=operation;addEvent(s,"intelligence",party.name+" departed on a "+durationDays+"-day "+(source==="guild_guest"?"guild guest exploration":"country intelligence expedition")+" to survey "+targetName+". "+cost+" Zenny was committed.");
     return clone(operation);
   }
+  function collectOrderTargetFacts(s,operation,level,confidence){
+    const registry=ensureOrderSystems(s).namedAdventurers,root=ensureIntelligenceSystems(s),facts=[],target=String(operation.targetId||"").toLowerCase(),targetName=String(operation.targetName||"").toLowerCase();
+    const add=(key,value)=>facts.push({key,value:String(value),source:operation.partyName,turn:s.meta?.turn||1,confidence,verified:false});
+    if(operation.targetType==="country"){
+      const country=registry.countries[operation.targetId]||Object.values(registry.countries).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
+      if(country){add("country_identity",country.name||country.id);if(level>=2)add("adventurer_population",Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+" adventurers in the national pool");if(level>=3)add("field_roster",(country.partyIds||[]).length+" active parties identified");if(level>=4){const head=registry.governmentHeads?.[country.governmentHeadId];if(head)add("government_head",head.name+" · "+(head.overallRank||head.rank||"unknown")+" overall rank");}}
+      else add("country_unconfirmed","The party reached the reported region but could not identify a matching country record.");
+    }else if(operation.targetType==="party"){
+      const party=registry.parties[operation.targetId]||Object.values(registry.parties).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
+      if(party){add("party_identity",party.name);if(level>=2)add("party_size",(party.memberIds||[]).length+" members");if(level>=3){const leader=registry.adventurers[party.leaderId];if(leader)add("party_leader",leader.name+" · "+(leader.className||"unknown class"));add("party_estimate","Observed rank "+partyOverallRank(s,party.id)+" · guild "+(party.guildName||"independent"));}if(level>=4){const members=(party.memberIds||[]).map(id=>registry.adventurers[id]).filter(Boolean).slice(0,10);add("party_members",members.map(member=>member.name+" · "+(member.className||"unknown class")+" · "+(member.classRank||"F")+":"+Math.max(1,Number(member.level)||1)).join("; "));}}
+      else add("party_unconfirmed","The party identity could not be confirmed.");
+    }else if(operation.targetType==="guild"){
+      const guild=root.order.guilds[operation.targetId]||Object.values(root.order.guilds).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
+      if(guild){const parties=Object.values(registry.parties).filter(p=>p.guildId===guild.id);add("guild_identity",guild.name);if(level>=2)add("guild_presence",parties.length+" affiliated adventurer parties identified");if(level>=3)add("guild_party_list",parties.slice(0,8).map(p=>p.name+" ("+partyOverallRank(s,p.id)+")").join("; ")||"No affiliated parties observed");}
+      else add("guild_unconfirmed","The party could not confirm a guild matching the reported identity.");
+    }else if(operation.targetType==="dungeon"){
+      const country=registry.countries[operation.countryId],dungeon=ensureOrderSystems(s).dungeons[operation.targetId];
+      add("dungeon_approach","The party surveyed the dungeon approach and surrounding route. This non-entry mission did not map interior rooms.");
+      if(dungeon&&Array.isArray(dungeon.knownFacts)&&dungeon.knownFacts.length&&level>=2)add("previous_reports","The country already held "+dungeon.knownFacts.length+" prior dungeon report fact(s); this expedition did not independently verify every item.");
+      if(country&&level>=4)add("home_country",country.name);
+    }else{
+      add("route_survey","The party surveyed the assigned route; no specific registry subject was positively identified.");
+    }
+    return facts;
+  }
   function finishAdventurerIntelOperation(s,operation){
-    const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties[operation.partyId],knowledge=partyKnowledgeIndex(s,party),confidence=clamp(45+knowledge*5+Math.min(10,operation.durationDays),40,90);
+    const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties[operation.partyId],knowledge=partyKnowledgeIndex(s,party),confidence=clamp(45+knowledge*5+Math.min(10,operation.durationDays),40,90),level=Math.min(5,1+Math.floor(knowledge/2)+Math.floor(operation.durationDays/5));
+    const facts=collectOrderTargetFacts(s,operation,level,confidence);
     if(party){party.status="active";delete party.intelMissionId;party.lastIntelMissionTurn=s.meta.turn;}
     for(const id of operation.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=true;}
-    const report={type:operation.source==="guild_guest"?"guild_guest_exploration":"dungeon_exploration",title:operation.targetName+" exploration report",summary:operation.partyName+" returned after "+operation.durationDays+" days. The party surveyed the target and submitted exploration findings.",source:operation.partyName,sourceType:operation.source==="guild_guest"?"guild guest":"adventurer party",confidence,verified:false,targetType:operation.targetType,targetId:operation.targetId,partyId:operation.partyId,guildId:operation.guildId||null,staleAfterTurns:Math.max(12,operation.durationDays*9)};
-    const dossierOwner=ensureOrderIntelCountry(s,operation.countryId),dossierType=operation.targetType==="dungeon"?"dungeons":"countries";
+    const report={type:operation.source==="guild_guest"?"guild_guest_exploration":"dungeon_exploration",title:operation.targetName+" exploration report",summary:operation.partyName+" returned after "+operation.durationDays+" days. The party submitted "+facts.length+" confidence-rated field observation(s); unexplored interior details remain unknown.",source:operation.partyName,sourceType:operation.source==="guild_guest"?"guild guest":"adventurer party",confidence,verified:false,intelligenceLevel:level,targetType:operation.targetType,targetId:operation.targetId,partyId:operation.partyId,guildId:operation.guildId||null,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)};
+    const dossierOwner=ensureOrderIntelCountry(s,operation.countryId),dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":"countries";
+    dossierOwner.dossiers[dossierType]=dossierOwner.dossiers[dossierType]||{};
     dossierOwner.dossiers[dossierType][operation.targetId]=dossierOwner.dossiers[dossierType][operation.targetId]||{id:operation.targetId,name:operation.targetName,level:0,facts:[]};
-    const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,1+Math.floor(knowledge/2)));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push({key:"expedition",value:report.summary,source:operation.partyName,turn:s.meta.turn,confidence,verified:false});if(dossier.facts.length>20)dossier.facts.splice(0,dossier.facts.length-20);
+    const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,level));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
     addOrderIntelReport(s,operation.countryId,report);
     if(operation.source==="guild_guest"){const guild=root.order.guilds[operation.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
     const found=reportHiddenSignalsForOperation(s,operation,"order",operation.countryId);
-    operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;
-    addEvent(s,"intelligence",party?.name+" returned with a "+confidence+"% confidence report"+(found.length?" and "+found.length+" world-event warning(s)":"")+".");
+    operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
+    addEvent(s,"intelligence",party?.name+" returned with "+facts.length+" field observation(s), "+confidence+"% confidence"+(found.length?" and "+found.length+" world-event warning(s)":"")+".");
     return report;
   }
   function startGuildGuestExplore(s,options={}){return startAdventurerIntelOperation(s,{...options,source:"guild_guest",objective:"exploration",targetType:options.targetType||"dungeon"});}
