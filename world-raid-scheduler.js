@@ -10,7 +10,7 @@
   const RANK_SCORE=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6,"S+":6,SS:6,SSR:6});
   const ACTIVE_PARTY_STATUSES=new Set(["active"]);
   const OPEN_REQUEST_STATUSES=new Set(["open","offered"]);
-  const HOSTILE_OBJECTIVES=new Set(["dungeon_clear","vengeance","dungeon_snipe","rival_attack"]);
+  const HOSTILE_OBJECTIVES=new Set(["dungeon_clear","vengeance","dungeon_snipe","rival_attack","demon_party_hunt"]);
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const clone=value=>JSON.parse(JSON.stringify(value));
   const number=(value,fallback=0)=>Number.isFinite(Number(value))?Number(value):fallback;
@@ -368,8 +368,8 @@
   function objectiveWeights(day,threat=0){
     const early=number(day,1)<=365;
     const weights=early
-      ?{exploration:38,grinding:34,looting:6,questing:12,dungeon_clear:4,vengeance:3,dungeon_snipe:0}
-      :{exploration:38,looting:24,grinding:12,questing:8,dungeon_clear:8,vengeance:10,dungeon_snipe:2};
+      ?{exploration:38,grinding:34,looting:6,questing:12,demon_party_hunt:8,dungeon_clear:4,vengeance:3,dungeon_snipe:0}
+      :{exploration:38,looting:24,grinding:12,questing:8,demon_party_hunt:10,dungeon_clear:8,vengeance:10,dungeon_snipe:2};
     if(number(threat)<75)weights.vengeance=0;
     return {...weights};
   }
@@ -409,6 +409,29 @@
     const threat=overallThreat(options.engineState||{},state,country.id);
     const origin=partyOrigin(world,party,country,options);
     const candidates=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id)&&siteMatchesMission(site,mission,party,registry,state,country.id,threat,world,day));
+    if(mission==="demon_party_hunt"){
+      const ownFaction=countryFaction(country);
+      for(const expedition of activeExpeditions(world)){
+        if(!["player","rival_demon_lord"].includes(String(expedition.kind)))continue;
+        const targetFaction=String(expedition.faction||"chaos").toLowerCase();
+        if(targetFaction===ownFaction)continue;
+        const tileId=expedition.kind==="player"
+          ?(expedition.currentTileId||expedition.visibleTileId||expedition.destinationTileId)
+          :(expedition.currentTileId||expedition.originTileId||expedition.destinationTileId);
+        if(!tileId)continue;
+        const enemyRank=expedition.rank||(expedition.kind==="player"?(options.engineState?.player?.overallRank||options.engineState?.player?.rank):null)||"E";
+        if(partyRankScore(party,registry)<number(RANK_SCORE[String(enemyRank).toUpperCase()],1)-1)continue;
+        const distance=estimateDistance(world,tiles,origin,tileId,options);
+        if(!Number.isFinite(distance)||distance>12)continue;
+        candidates.push({
+          id:"demon-party-target-"+expedition.id,expeditionId:expedition.id,tileId:String(tileId),
+          name:expedition.name||"Demon Lord Raiding Party",ownerCountryId:expedition.countryId||null,
+          ownerFaction:targetFaction,ownerDemonLordId:expedition.kind==="player"?"player":String(expedition.partyId||expedition.id),
+          rank:enemyRank,resourceImpact:0,xpZone:false,lootPotential:10,
+          knownToCountryIds:[country.id],localDistance:distance
+        });
+      }
+    }
     if(mission==="vengeance"&&vengeanceAllowed(state,country.id)){
       const targetThreat=countryThreatState(state,country.id);
       for(const expedition of activeExpeditions(world)){
@@ -433,6 +456,7 @@
       const rank=siteRankScore(site);
       let score=Number(site.lootPotential||0)*0.15+Number(site.resourceImpact||0)*0.05-rank*1.5-distance*0.7;
       if(mission==="grinding"&&site.xpZone)score+=35;
+      if(mission==="demon_party_hunt")score+=45-number(site.localDistance||0)*2+number(site.rank?RANK_SCORE[String(site.rank).toUpperCase()]:1)*1.5;
       if(mission==="looting")score+=Number(site.lootPotential||0)*0.6;
       if(mission==="exploration")score+=list(party.exploredDungeonIds).includes(site.id)?-100:12;
       if(mission==="vengeance"&&partyHasVendetta(party,site,registry))score+=40;
