@@ -4987,7 +4987,7 @@
       persistent.push({enemy,character});
       const partyId=character.partyId||enemy.partyId;
       if(partyId){if(!participants.has(partyId))participants.set(partyId,[]);participants.get(partyId).push(character.id);}
-      for(const key of ["level","characterLevel","rank","overallRank","statRanks","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured"]){
+      for(const key of ["level","characterLevel","rank","overallRank","statRanks","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured","wounds","bodyParts","statusEffects","stamina","maxStamina","mana","maxMana"]){
         if(enemy[key]!==undefined)character[key]=clone(enemy[key]);
       }
       ensureMorality(character);
