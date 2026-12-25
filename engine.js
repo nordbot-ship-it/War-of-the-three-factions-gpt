@@ -85,11 +85,19 @@
     const definition=demonLordCreatureDefinition(player);
     player.creatureDefinitionId=definition.id;player.isDemonLord=true;
     player.species=definition.species||definition.race||"demon_lord";
+    player.raceFamily=definition.raceFamily||"demon_lord";
     player.baseSpeed=Number(definition.speed)||10;
+    player.speed=player.baseSpeed;
+    player.damage=Number(definition.damage)||8;player.baseDamage=player.damage;
+    player.range=Math.max(1,Number(definition.range)||1);
+    player.role=definition.role||"melee";
+    player.elementalAffinity=definition.elementalAffinity||"dark";
+    player.attackElement=definition.attackElement||player.elementalAffinity;
     player.size=Number(definition.size)||1;player.totalSize=player.size;
     player.maxStack=Number(definition.maxStack)||1;
     player.poise=player.size*10;player.battlePoints=battlePointsForSize(player.size);
     player.baseXP=Number(definition.baseXP)||DEMON_LORD_BASE_DEFINITION.baseXP;
+    player.baseProfileStats=clone(definition.baseStats||{});
     return definition;
   }
   const ROOM_CATALOG = {
