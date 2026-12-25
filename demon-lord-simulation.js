@@ -169,7 +169,7 @@
       hp:maxHP,maxHp:maxHP,stamina:maxStamina,maxStamina,mana:maxMana,maxMana,
       injuries:[],skills:[],equipment:{},nationalLeadership:leadership,personality:leadership,
       playstyle:{id:style.id,name:style.name,preferredActions:[...style.preferredActions],preferredActionShare:.65,otherActionShare:.35},
-      homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
+      worldSeed:Math.max(1,Math.floor(Number(seed)||1)),homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
       armies:{stacks:[]},vassals:[],
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
@@ -273,18 +273,24 @@
     const endDay=Math.max(0,Math.floor(Number(targetDay)||0));
     let nextDay=Math.max(1,Math.floor(Number(index.lastProcessedDay)||0)+1);
     const cycles=[];
+    const batchSize=Math.max(1,Math.floor(Number(strategy.batchSize)||25));
     while(nextDay<=endDay){
       const cohortId=getScheduledCohortForDay(nextDay),ids=index.cohortIds?.[cohortId]||[];
-      const records=ids.length?await io.loadRecords(ids):[];
-      const lordResults=[];
-      for(const lord of records){
-        if(!lord||lord.status==="dead"||lord.status==="absorbed")continue;
-        if(Number(lord.scheduler?.lastSimulatedDay)>=nextDay)continue;
-        lordResults.push(await runLordStrategicCycle(lord,{...strategy,day:nextDay,seed:strategy.seed}));
+      const lordResults=[];let recordsProcessed=0,activeProcessed=0;
+      for(let start=0;start<ids.length;start+=batchSize){
+        const records=await io.loadRecords(ids.slice(start,start+batchSize));
+        recordsProcessed+=records.length;
+        for(const lord of records){
+          if(!lord||lord.status==="dead"||lord.status==="absorbed")continue;
+          if(Number(lord.scheduler?.lastSimulatedDay)>=nextDay)continue;
+          lordResults.push(await runLordStrategicCycle(lord,{...strategy,day:nextDay,seed:strategy.seed}));
+          activeProcessed++;
+        }
+        if(records.length)await io.saveRecords(records);
+        if(typeof strategy.onBatchProgress==="function")strategy.onBatchProgress({day:nextDay,cohortId,processed:Math.min(start+batchSize,ids.length),total:ids.length});
       }
-      if(records.length)await io.saveRecords(records);
       index.lastProcessedDay=nextDay;index.lastProcessedCohort=cohortId;
-      cycles.push({day:nextDay,cohortId,recordCount:records.length,activeProcessed:lordResults.length,results:lordResults});
+      cycles.push({day:nextDay,cohortId,recordCount:recordsProcessed,activeProcessed,results:lordResults});
       nextDay++;
     }
     return {processed:cycles.length>0,targetDay:endDay,cycles,lastProcessedDay:index.lastProcessedDay};

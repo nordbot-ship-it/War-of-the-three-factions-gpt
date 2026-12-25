@@ -418,3 +418,44 @@ test("kill XP reads canonical Human and Demon Lord base XP from creature definit
   assert.equal(E.calculateKillXP({ creatureDefinitionId:"demon_lord_dragon", baseXP:1, rank:"E" }), 225);
   assert.equal(E.calculateKillXP({ isAdventurer:true, race:"Human", rank:"F" }), 2.5);
 });
+
+
+test("rival state initializes directly from the selected canonical Demon Lord race profile",()=>{
+  const record={
+    id:"rival-race-test",name:"Rival Dragon",worldSeed:81,homeTerritoryId:"FR-00002",
+    race:"dragon",level:1,xp:0,totalXP:0,rank:"E",
+    stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
+    territoryCount:1,territoryIds:["FR-00002"],ap:{maxPerTurn:100}
+  };
+  const state=E.createRivalDemonLordState(record,{country:"Test",countryId:"test",lat:0,lng:0});
+  assert.equal(state.player.id,record.id);
+  assert.equal(state.player.race,"dragon");
+  assert.equal(state.player.raceChosen,true);
+  assert.equal(state.player.creatureDefinitionId,"demon_lord_dragon");
+  assert.equal(state.player.elementalAffinity,"fire");
+  assert.equal(state.player.baseXP,3000);
+});
+
+test("rival dungeon construction and summoning actions use real engine AP costs",()=>{
+  const record={
+    id:"rival-actions-test",name:"Rival Slime",worldSeed:82,homeTerritoryId:"FR-00003",
+    race:"slime",level:1,xp:0,totalXP:0,rank:"E",
+    stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
+    territoryCount:1,territoryIds:["FR-00003"],ap:{maxPerTurn:100}
+  };
+  const state=E.createRivalDemonLordState(record,{country:"Test",countryId:"test",lat:0,lng:0});
+  const actions=E.getRivalDemonLordAvailableActions(state);
+  const roomAction=actions.find(action=>action.type==="place_room");
+  assert.ok(roomAction,"a valid room should be offered");
+  const beforeRoomAP=state.player.ap;
+  const placed=E.executeRivalDemonLordAction(state,roomAction);
+  assert.equal(beforeRoomAP-state.player.ap,placed.apCost);
+  assert.ok(state.dungeon.rooms.some(room=>room.template===roomAction.roomKey));
+
+  const summonAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="summon_unit");
+  assert.ok(summonAction,"a race-eligible summon should be offered");
+  const beforeSummonAP=state.player.ap;
+  const summoned=E.executeRivalDemonLordAction(state,summonAction);
+  assert.equal(beforeSummonAP-state.player.ap,summoned.apCost);
+  assert.ok(state.units.some(unit=>unit.unitKey===summonAction.unitKey&&unit.status==="active"));
+});
