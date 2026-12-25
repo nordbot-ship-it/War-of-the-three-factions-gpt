@@ -850,6 +850,7 @@
     return {allyId:ally.id,trust,bond,betrayalQualifies,fallenAngelQualified:progress.fallenAngelBetrayal};
   }
   function changeDemonLordRace(s,race) {
+    if(s.player.raceChosen||normalizeDemonLordRace(s.player.race)!=="demon_lord")throw new Error("Demon Lord race can only be chosen once.");
     const key=normalizeDemonLordRace(race),eligibility=getDemonLordRaceEligibility(s,key),affinity=RACE_ELEMENTAL_AFFINITIES[key];
     if(!affinity)throw new Error(`No elemental affinity has been assigned to ${race}.`);
     if(!eligibility.eligible)throw new Error("You do not meet the requirements to choose "+key.replace(/_/g," ")+".");
