@@ -139,6 +139,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
 <script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
+<script src="world-raid-scheduler.js?v=world-raid-scheduler-20261225-1"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -1076,6 +1077,24 @@ window.addEventListener('message',event=>{
   if(reportedDay>previousDay&&window.WorldExpeditions){
    const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{playerMembers:getPlayerMarchRoster()});
    if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
+   if(window.WorldRaidScheduler&&state.dungeonState){
+    try{
+     window.WorldRaidScheduler.processDay(state.world,state.dungeonState,tiles,reportedDay,{
+      seed:state.seed,startTerritoryId:state.startTerritoryId,
+      startCountryId:state.world?.countries?.territoryCountry?.[state.startTerritoryId]||null,
+      countryAnchor:getCountryAnchorTerritory,expeditionsApi:window.WorldExpeditions,dailyDispatchLimit:3,
+      dispatchNPC:options=>options?.kind==='rival_demon_lord'
+       ?window.FantasyWorldExpeditions.dispatchRivalDemonLord(options)
+       :window.FantasyWorldExpeditions.dispatchNpcExpedition(options)
+     });
+     $('dungeonFrame').contentWindow.postMessage({
+      type:'dungeon-world-raid-state-sync',
+      world:state.dungeonState.world,
+      relationships:state.dungeonState.relationships,
+      events:state.dungeonState.events
+     },'*');
+    }catch(error){console.error('World raid scheduler failed:',error);}
+   }
   }
   renderGame();if($('game').classList.contains('active'))drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
  }else if(data.type==='diplomacy-action-result'){
