@@ -219,7 +219,7 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
 
   assert.equal(mission.status, "active");
   assert.equal(mission.costZenny, 130);
-  assert.equal(party.status, "intel_mission");
+  assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "intel_mission");
   assert.ok(party.memberIds.every(id => state.world.order.namedAdventurers.adventurers[id].availableForAdventure === false));
   assert.equal(country.intelTreasury, originalTreasury - 130);
   assert.equal(E.getIntelligenceDashboard(state).reports.length, 0, "human reports must not leak into the Demon Lord dossier");
@@ -228,7 +228,7 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
   state.meta.day = 3;
   E.tickIntelOperations(state);
   assert.equal(state.world.intelligence.operations[mission.id].status, "returned");
-  assert.equal(party.status, "active");
+  assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "active");
   assert.ok(party.memberIds.every(id => state.world.order.namedAdventurers.adventurers[id].availableForAdventure === true));
   const countryIntel = state.world.intelligence.order.countries[country.id];
   assert.ok(countryIntel.reports.some(report => report.partyId === party.id));
