@@ -2899,7 +2899,14 @@
     const treaty={id:uid("treaty"),type,countryId:String(countryId),countryName:country.name,status:"active",secret:!!options.secret,createdDay:Number(s.meta?.day)||1,
       expiresDay:options.expiresDay===null?null:(Number(options.durationDays)>0?(Number(s.meta?.day)||1)+Math.floor(Number(options.durationDays)):null),terms:clone(options.terms||{})};
     d.treaties.unshift(treaty);if(d.treaties.length>200)d.treaties.length=200;dc.treatyIds.push(treaty.id);
-    if(type==="open_borders")setForeignAdventurerPermission(s,country.name,true);
+    if(type==="open_borders"){
+      setForeignAdventurerPermission(s,country.name,true);
+      const playerCountry=String(s.player?.territory?.country||"").trim();
+      if(playerCountry&&playerCountry!==country.name){
+        setOrderCountryRelationship(s,country.name,"friendly",playerCountry);
+        setOrderCountryRelationship(s,playerCountry,"friendly",country.name);
+      }
+    }
     if(type==="protection_pact")dc.protectionPact=true;
     const leaderId=country.leaderId;
     if(leaderId){
