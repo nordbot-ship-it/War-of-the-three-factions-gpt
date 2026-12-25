@@ -2459,7 +2459,7 @@
     return getVassalChallengePrompt(s);
   }
   function prisonerRecordForCharacter(s,id){return (s.prisoners||[]).find(p=>p.capturedFromId===id||p.character?.id===id||p.snapshot?.id===id)||null;}
-  function vassalTargetById(s,id){const prisoner=prisonerRecordForCharacter(s,id)||(s.prisoners||[]).find(p=>p.id===id);return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||(prisoner?.character||prisoner?.snapshot||null);}
+  function vassalTargetById(s,id){const prisoner=prisonerRecordForCharacter(s,id)||(s.prisoners||[]).find(p=>p.id===id);return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||(prisoner?.character||prisoner?.snapshot||findCharacter(s,prisoner?.capturedFromId)||null);}
   function isCapturedVassalTarget(s,target){return !!target&&target.status==="captured"&&!s.combat?.active&&((s.combat?.enemies||[]).some(member=>member.id===target.id)||!!prisonerRecordForCharacter(s,target.id));}
   function equippedItemDefinition(item){
     if(!item)return null;
@@ -4071,7 +4071,11 @@
   function collectOrderTargetFacts(s,operation,level,confidence){
     const registry=ensureOrderSystems(s).namedAdventurers,root=ensureIntelligenceSystems(s),facts=[],target=String(operation.targetId||"").toLowerCase(),targetName=String(operation.targetName||"").toLowerCase();
     const add=(key,value)=>facts.push({key,value:String(value),source:operation.partyName,turn:s.meta?.turn||1,confidence,verified:false});
-    if(operation.targetType==="country"){
+    if(operation.targetType==="prisoner"||operation.targetType==="missing_adventurer"){
+      const prisoner=(s.prisoners||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId)||(s.prisonerHistory||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId);
+      if(prisoner){const discovery=recordPrisonerIntelDiscovery(s,prisoner,operation.countryId),fate=discovery?.status||prisoner.actualStatus||prisoner.status||"unknown";add("missing_adventurer_identity",prisoner.name||operation.targetName);add("prisoner_current_status",["held","prisoner"].includes(fate)?"Alive · held in the dungeon":fate.replace(/_/g," "));if(level>=3&&prisoner.cellId){const cell=prisonCellRooms(s).find(room=>room.id===prisoner.cellId);if(cell)add("prisoner_location",cell.name+" · "+cell.x+","+cell.y);}}
+      else add("missing_adventurer_status","The party could not confirm the adventurer's fate.");
+    }else if(operation.targetType==="country"){
       const country=registry.countries[operation.targetId]||Object.values(registry.countries).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
       if(country){add("country_identity",country.name||country.id);if(level>=2)add("adventurer_population",Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+" adventurers in the national pool");if(level>=3)add("field_roster",(country.partyIds||[]).length+" active parties identified");if(level>=4){const head=registry.governmentHeads?.[country.governmentHeadId];if(head)add("government_head",head.name+" · "+(head.overallRank||head.rank||"unknown")+" overall rank");}}
       else add("country_unconfirmed","The party reached the reported region but could not identify a matching country record.");
@@ -5138,7 +5142,7 @@
   }
   function hasCountryPrisonerIntel(s,countryId){
     const dossiers=s.world?.intelligence?.demonLord?.dossiers?.countries||{},country=ensureOrderSystems(s).namedAdventurers.countries?.[countryId],name=country?.name;
-    return !!(dossiers[countryId]&&Number(dossiers[countryId].level||1)>0||name&&dossiers[name]&&Number(dossiers[name].level||1)>0);
+    return !!(dossiers[countryId]&&((Number(dossiers[countryId].level)||0)>0||(dossiers[countryId].facts||[]).length>0)||name&&dossiers[name]&&((Number(dossiers[name].level)||0)>0||(dossiers[name].facts||[]).length>0));
   }
   function canNegotiatePrisonerRansom(s,id){
     const p=prisonerForAction(s,id),hasIntel=hasCountryPrisonerIntel(s,p.countryId),hasVassal=(s.vassals||[]).some(v=>!["dead","released"].includes(v.status)),level=Number(s.player?.level)||1,allowed=hasIntel&&(hasVassal||level>=10);
@@ -5149,10 +5153,10 @@
   function prisonerNegotiationChance(s,p,kind,premium=0){
     const country=countryForPrisoner(s,p);if(!country)return 0;const leader=registryCharacter(s,country.governmentHeadId||country.leaderId),traits=leader?.nationalLeadership?.traits||{},leaderId=leader?.id||country.leaderId,relation=leaderId?getRelationship(s,leaderId,"player"):{trust:50,bond:10},fear=leaderId?getDiplomacyRelation(s,leaderId,"player").fear:0;
     let chance=28+relation.trust*.24+relation.bond*.12+fear*.12+(Number(traits.diplomacy)||50)*.14+(Number(traits.pragmatism)||50)*.10+(100-(Number(traits.independence)||50))*.04+Math.min(12,adventurerRankIndex(p.overallRank||p.rank||"F")*2+Math.floor((Number(p.level)||1)/10))+Math.min(12,Math.sqrt(Math.max(0,Number(country.currentPopulation)||0))/100);
-    if(kind==="ransom")chance-=premium*.22+(Number(traits.greed)||50-50)*.08;if(kind==="truce")chance+=8+(Number(traits.pragmatism)||50-50)*.12+(100-(Number(traits.independence)||50))*.08;return clamp(Math.round(chance),3,95);
+    if(kind==="ransom")chance-=premium*.22+((Number(traits.greed)||50)-50)*.08;if(kind==="truce")chance+=8+((Number(traits.pragmatism)||50)-50)*.12+(100-(Number(traits.independence)||50))*.08;return clamp(Math.round(chance),3,95);
   }
   function requestPrisonerRansom(s,id){
-    const p=prisonerForAction(s,id),access=canNegotiatePrisonerRansom(s,id);if(!access.allowed)throw new Error(access.reason);const day=Number(s.meta?.day)||1;if(day-(Number(p.lastRansomAttemptDay)||0)<3)throw new Error("Wait three in-game days before requesting another ransom offer.");
+    const p=prisonerForAction(s,id),access=canNegotiatePrisonerRansom(s,id);if(!access.allowed)throw new Error(access.reason);const day=Number(s.meta?.day)||1;if(Number(p.lastRansomAttemptDay)>0&&day-Number(p.lastRansomAttemptDay)<3)throw new Error("Wait three in-game days before requesting another ransom offer.");
     const country=countryForPrisoner(s,p);if(!country)throw new Error("The captive's host country is no longer available for negotiations.");if(!Number.isFinite(Number(country.ransomTreasury)))country.ransomTreasury=clamp(Math.round(Math.sqrt(Math.max(1,Number(country.currentPopulation)||1))*100),1000,100000);
     const rank=adventurerRankIndex(p.overallRank||p.rank||"F"),base=Math.max(50,Math.round(60+Math.sqrt(Math.max(0,Number(country.currentPopulation)||0))*1.4+rank*110+(Number(p.level)||1)*8)),amount=Math.min(Math.max(0,Number(country.ransomTreasury)||0),base);if(amount<=0)throw new Error("The country cannot afford a ransom offer.");
     p.lastRansomAttemptDay=day;p.ransomOffer={id:uid("ransom"),countryId:country.id||p.countryId,countryName:country.name||p.countryName,amount,createdDay:day,status:"pending",chance:prisonerNegotiationChance(s,p,"ransom",0)};addEvent(s,"prisoner",country.name+" offered "+amount+" Zenny for the return of "+p.name+".",{prisonerId:p.id,countryId:p.countryId});return clone(p.ransomOffer);
