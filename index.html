@@ -1192,6 +1192,40 @@ function ownerFor(tile){if(!state?.world)return tile.owner||'neutral';return sta
 function setTerritoryOwner(id,owner){if(!tileById.has(id)||!['you','chaos','order','neutral'].includes(owner))return false;const world=ensureWorld();if(owner==='neutral'&&id!==state.startTerritoryId)delete world.owners[id];else world.owners[id]=owner;assignCountryStatistics(world);return true}
 function registerTerritory(tile,owner){if(!tile||!tileById.has(tile.id))return null;if(owner)setTerritoryOwner(tile.id,owner);return {id:tile.id,region:tile.region,regionKind:tile.regionKind,landFraction:tile.landFraction,owner:ownerFor(tile)}}
 window.FantasyWorld={generateTerritories,territories:()=>tiles,registerTerritory,setTerritoryOwner,getTerritory:id=>tileById.get(id)||null,getPopulation:id=>state?.world?.population?.populationByTile?.[id]||0,getDemonLordCount:id=>state?.world?.population?.demonLordAssignments?.filter(territoryId=>territoryId===id).length||0,getPopulationSummary:()=>state?.world?.population||null,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,regions,terrainTypes:TERRAIN_TYPES,terrainIds:TERRAIN_IDS,worldTileSetTypes:WORLD_TILE_SET_TYPES,worldTileSetIds:WORLD_TILE_SET_IDS,normalizeWorldTileSetId,getWorldTileSet,setTileTerrain,getTileTerrain,getTerrainCounts:()=>({...window.FantasyWorldTerrainCounts})};
+function getCountryAnchorTerritory(countryId){
+ const country=state?.world?.countries?.countries?.find(item=>String(item.id)===String(countryId));
+ if(!country)return null;
+ const ids=Array.isArray(country.territoryIds)?country.territoryIds:[];
+ const named=country.settlementNamesByTerritory||{};
+ const capitalId=ids.find(id=>String(named[id]||"")===String(country.capitalName||""));
+ if(capitalId&&tileById.has(capitalId))return capitalId;
+ const fortified=ids.find(id=>["castle","city","fort"].includes(state?.world?.tileSets?.[id])&&tileById.has(id));
+ return fortified||ids.find(id=>tileById.has(id))||null;
+}
+function expeditionNpcDispatch(options={},kind="adventurer"){
+ if(!state?.started||!state.world)throw new Error("Start a world before dispatching an NPC expedition.");
+ const registry=state.dungeonState?.world?.order?.namedAdventurers;
+ const party=options.partyId?registry?.parties?.[options.partyId]:null;
+ const countryId=options.countryId||party?.countryId||null;
+ const country=countryId?state.world.countries?.countries?.find(item=>String(item.id)===String(countryId)):null;
+ const members=Array.isArray(options.members)?options.members:(party?.memberIds||[]).map(id=>registry?.adventurers?.[id]||registry?.governmentHeads?.[id]).filter(Boolean);
+ const originTileId=options.originTileId||getCountryAnchorTerritory(countryId);
+ if(!originTileId)throw new Error("The expedition needs a valid origin territory.");
+ return window.WorldExpeditions.dispatchNPC(state.world,tiles,{
+  ...options,kind,day:options.day??state.day,partyId:options.partyId||null,
+  countryId,faction:options.faction||country?.factionAlignment||null,
+  name:options.name||party?.name||"Adventurer Expedition",members,originTileId
+ });
+}
+window.FantasyWorldExpeditions=Object.freeze({
+ dispatchAdventurerParty:options=>expeditionNpcDispatch(options,"adventurer"),
+ dispatchRivalDemonLord:options=>expeditionNpcDispatch(options,"rival_demon_lord"),
+ dispatchNpcExpedition:options=>expeditionNpcDispatch(options,options?.kind||"npc"),
+ getExpeditions:()=>state?.world?.expeditions?Object.values(state.world.expeditions.parties).map(item=>JSON.parse(JSON.stringify(item))):[],
+ getVisibleMarkers:()=>state?.world?window.WorldExpeditions.getVisibleMarkers(state.world,state.day):[],
+ canReceiveNewDestination:(expeditionId,day=state?.day)=>{const item=state?.world?.expeditions?.parties?.[expeditionId];return window.WorldExpeditions.canReceiveNewDestination(item,day);},
+ completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:options.day??state.day})
+});
 function beginSetup(){if(!mapReady)return;state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;selectedTileId=null;mapViews.setup={scale:1,ox:0,oy:0};$('claimTerritoryBtn').hidden=true;show('setup');drawMap('setup')}
 function buildTestOwnership(startId,seed){
  const sizes=[300,350,400,450,500,550,600,450,400,350,300,350];
