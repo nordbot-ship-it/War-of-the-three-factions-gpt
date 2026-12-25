@@ -7,7 +7,17 @@ require("../engine.js");
 const E=window.GameEngine;
 function stateFor(race){
  const state=E.createInitialState({id:"vassal-recruitment-test",country:"Test",lat:0,lng:0});
- state.player.level=3;E.changeDemonLordRace(state,race);return state;
+ state.player.level=3;
+ const key=String(race||"human").toLowerCase().replace(/[ -]/g,"_");
+ const stats={oni:{Body:"C"},demonic:{Magic:"C"},elf:{Knowledge:"C"},dwarf:{Alchemy:"C"},dragon:{Body:"C",Magic:"C"},fallen_angel:{Magic:"B",Knowledge:"B"}};
+ Object.assign(state.player.stats,stats[key]||{});
+ if(key==="slime")state.player.raceSummonCounts.slime=250;
+ if(key==="beast")state.player.raceSummonCounts.beast=50;
+ if(key==="fairy")state.player.raceSummonCounts.fairy=50;
+ if(key==="vampiric")state.player.vampiricDarknessTurns=90;
+ if(key==="dragon"){state.player.raceProgress.personalAdventurerKills=20;state.player.raceProgress.personalAdventurerCPlusKills=5;}
+ if(key==="fallen_angel")state.player.raceProgress.fallenAngelBetrayal=true;
+ E.changeDemonLordRace(state,race);return state;
 }
 function allied(state,{rank="F",count=1,skills=[],equipment={},statRanks={Power:"F",Magic:"F",Knowledge:"F"}}={}){
  const stack=E.summonUnit(state,"slime",count,{x:1,y:1},true);
