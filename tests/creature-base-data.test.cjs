@@ -26,6 +26,7 @@ require("../engine.js");
 
 const E = window.GameEngine;
 const units = E.catalogs.units;
+const templates = E.catalogs.characterTemplates;
 
 function createState() {
   return E.createInitialState({
@@ -38,8 +39,8 @@ function createState() {
 }
 
 test("Human and Demon Lord canonical base profiles live in the creature catalogue", () => {
-  assert.equal(units.human.isBaseCharacterTemplate, true);
-  assert.equal(units.human.summonable, false);
+  assert.equal(templates.human.isBaseCharacterTemplate, true);
+  assert.equal(templates.human.summonable, false);
   assert.equal(units.human.baseXP, 50);
   assert.equal(units.human.hp, 100);
   assert.equal(units.human.damage, 8);
@@ -47,18 +48,18 @@ test("Human and Demon Lord canonical base profiles live in the creature catalogu
   assert.equal(units.human.range, 1);
   assert.equal(units.human.size, 1);
 
-  assert.equal(units.demon_lord.isBaseCharacterTemplate, true);
-  assert.equal(units.demon_lord.isDemonLord, true);
-  assert.equal(units.demon_lord.summonable, false);
-  assert.equal(units.demon_lord.baseXP, 3000);
-  assert.equal(units.demon_lord.hp, 100);
-  assert.equal(units.demon_lord.size, 1);
-  assert.deepEqual(units.demon_lord.baseResources, { hp: 100, stamina: 50, mana: 50 });
+  assert.equal(templates.demon_lord.isBaseCharacterTemplate, true);
+  assert.equal(templates.demon_lord.isDemonLord, true);
+  assert.equal(templates.demon_lord.summonable, false);
+  assert.equal(templates.demon_lord.baseXP, 3000);
+  assert.equal(templates.demon_lord.hp, 100);
+  assert.equal(templates.demon_lord.size, 1);
+  assert.deepEqual(templates.demon_lord.baseResources, { hp: 100, stamina: 50, mana: 50 });
 
   const races = ["human", "oni", "demonic", "elf", "dwarf", "slime", "beast", "fairy", "vampiric", "dragon", "fallen_angel"];
   assert.equal(window.GameRaceMonsterCatalog.characterTemplateCount, 13);
   for (const race of races) {
-    const definition = units["demon_lord_" + race];
+    const definition = templates["demon_lord_" + race];
     assert.ok(definition, race + " must have a creature definition");
     assert.equal(definition.isBaseCharacterTemplate, true);
     assert.equal(definition.isDemonLord, true);
@@ -76,11 +77,11 @@ test("new Demon Lords initialize all base data and resources from the catalogue"
   const player = state.player;
   assert.equal(player.creatureDefinitionId, "demon_lord");
   assert.equal(player.isDemonLord, true);
-  assert.equal(player.baseXP, units.demon_lord.baseXP);
-  assert.equal(player.species, units.demon_lord.species);
-  assert.equal(player.size, units.demon_lord.size);
-  assert.equal(player.hp, units.demon_lord.baseResources.hp);
-  assert.equal(player.maxHp, units.demon_lord.baseResources.hp);
+  assert.equal(player.baseXP, templates.demon_lord.baseXP);
+  assert.equal(player.species, templates.demon_lord.species);
+  assert.equal(player.size, templates.demon_lord.size);
+  assert.equal(player.hp, templates.demon_lord.baseResources.hp);
+  assert.equal(player.maxHp, templates.demon_lord.baseResources.hp);
   assert.equal(player.maxStamina, 58);
   assert.equal(player.maxMana, 58);
 });
@@ -91,7 +92,7 @@ test("selecting a Demon Lord race switches to its creature profile for identity,
   state.player.stats.Body = "C";
 
   const selected = E.changeDemonLordRace(state, "oni");
-  const definition = units.demon_lord_oni;
+  const definition = templates.demon_lord_oni;
   assert.equal(selected.race, "oni");
   assert.equal(state.player.creatureDefinitionId, definition.id);
   assert.equal(state.player.species, definition.species);
@@ -116,6 +117,8 @@ test("Human and Demon Lord kill XP are read from creature definitions", () => {
 test("Human and Demon Lord base-character templates cannot be summoned as dungeon monsters", () => {
   const state = createState();
   for (const key of ["human", "demon_lord", "demon_lord_human", "demon_lord_oni", "demon_lord_dragon"]) {
-    assert.throws(() => E.summonUnit(state, key, 1, { x: 2, y: 2 }), /base character profile and cannot be summoned/i, key);
+    assert.equal(units[key], undefined, key + " must not be part of the summonable unit list");
+    assert.ok(templates[key], key + " must remain available in the base-character catalogue");
+    assert.throws(() => E.summonUnit(state, key, 1, { x: 2, y: 2 }), /Unknown unit type/i, key);
   }
 });
