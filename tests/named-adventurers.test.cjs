@@ -1,0 +1,293 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = {
+  GameItemCatalog: {
+    get: () => null,
+    list: () => [],
+    register: () => null,
+    createInstance: () => null,
+    recipes: {}
+  },
+  GameSkillCatalogue: {
+    classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
+      classId: "test-" + rank,
+      className: "Test " + rank + " Class",
+      rank,
+      category: "Physical Fighter"
+    }]))
+  }
+};
+
+require("../data/monster_catalogue.js");
+require("../skill-system.js");
+require("../engine.js");
+const E = window.GameEngine;
+
+function createState() {
+  return E.createInitialState({ id: "named-adventurer-test", country: "Test", countryId: "test-country", lat: 0, lng: 0 });
+}
+
+test("country rosters use the 0.05% field-population test setting and one year-one government head", () => {
+  const state = createState();
+  const result = E.initializeAdventurerWorld(state, [
+    { id: "test-country", name: "Test Country", origin: "Old English", startingAdventurerPopulation: 20000 },
+    { id: "small-country", name: "Small Country", origin: "Old English", startingAdventurerPopulation: 2000 }
+  ]);
+
+  assert.equal(result.initialized, true);
+  assert.equal(result.activePopulationFraction, 0.0005);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  assert.equal(country.activeAdventurerCount, 10);
+  assert.equal(country.reservePopulation, 20000 - 10 - 1);
+  assert.equal(registry.totalPopulation, 22000);
+  const orderPool = state.world.order.countries["Test Country"].adventurers;
+  assert.equal(orderPool.total, 20000);
+  assert.equal(orderPool.byRank.F, 19999);
+  assert.equal(orderPool.byRank.S, 1);
+  assert.equal(orderPool.localTotal, 10);
+  assert.equal(orderPool.localByRank.F, 10);
+
+  const fieldMembers = country.adventurerIds.map(id => registry.adventurers[id]);
+  assert.equal(fieldMembers.length, 10);
+  assert.ok(fieldMembers.every(member => member.level === 1));
+  assert.ok(fieldMembers.every(member => member.classRank !== "S"));
+  assert.ok(fieldMembers.every(member => member.overallRank === "F"));
+  assert.ok(fieldMembers.every(member => !("personality" in member)));
+  assert.ok(fieldMembers.every(member => !("disloyalty" in member)));
+
+  const head = registry.governmentHeads[country.governmentHeadId];
+  assert.ok(head, "each populated country should have one designated head of government");
+  assert.equal(head.classRank, "S");
+  assert.equal(head.overallRank, "S");
+  assert.equal(head.rank, "S");
+  assert.equal(head.level, 1);
+  assert.equal(head.status, "government");
+  assert.equal(head.partyId, null);
+  assert.equal(Object.values(head.statRanks).filter(rank => rank === "S").length, 2);
+  assert.equal(E.calculateCharacterOverallRank(head), "S");
+
+  const small = registry.countries["small-country"];
+  assert.equal(small.activeAdventurerCount, 0, "the roster must not exceed 0.05% just to force a party");
+  assert.equal(small.partyIds.length, 0);
+  assert.equal(Object.values(registry.governmentHeads).filter(person => person.countryId === small.id).length, 1);
+});
+
+test("all materialized field adventurers are assigned to parties of 2–20", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 1000000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const parties = E.getAdventurerParties(state, country.id);
+
+  assert.ok(parties.length > 0);
+  assert.ok(parties.every(party => party.memberIds.length >= 2 && party.memberIds.length <= 20));
+  const memberIds = parties.flatMap(party => party.memberIds);
+  assert.equal(new Set(memberIds).size, memberIds.length);
+  assert.deepEqual(new Set(memberIds), new Set(country.adventurerIds));
+  assert.ok(memberIds.every(id => registry.adventurers[id].partyId));
+  assert.equal(Object.keys(registry.adventurers).length, country.adventurerIds.length + 1, "the country government head is stored separately from the field-party member list");
+});
+
+test("overall rank is governed by the two highest stat ranks, not class rank", () => {
+  const oneS = { statRanks: { Body: "S", Power: "A", Magic: "F", Mana: "F", Knowledge: "F" } };
+  const twoS = { statRanks: { Body: "S", Power: "S", Magic: "F", Mana: "F", Knowledge: "F" } };
+  assert.equal(E.calculateCharacterOverallRank(oneS), "A");
+  assert.equal(E.calculateCharacterOverallRank(twoS), "S");
+
+  const classSOnly = [
+    { id: "class-s-1", partyId: "class-s-party", classRank: "S", rank: "F", overallRank: "F", status: "active" },
+    { id: "class-s-2", partyId: "class-s-party", classRank: "A", rank: "F", overallRank: "F", status: "active" }
+  ];
+  const blocked = E.evaluateOrderRaidQuota("S", classSOnly);
+  assert.equal(blocked.allowed, false, "an S-rank class cannot qualify a party for an S-rank dungeon");
+
+  const actualS = [
+    { id: "actual-s-1", partyId: "actual-s-party", classRank: "F", rank: "S", overallRank: "S", status: "active" },
+    { id: "actual-s-2", partyId: "actual-s-party", classRank: "A", rank: "F", overallRank: "F", status: "active" }
+  ];
+  assert.equal(E.evaluateOrderRaidQuota("S", actualS).allowed, true);
+});
+
+test("Trust and Bond remain saved across repeated interactions without an all-pairs matrix", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 4000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const party = E.getAdventurerParties(state, "test-country")[0];
+  const [a, b] = party.memberIds;
+
+  E.ensureRelationships(state);
+  assert.equal(Object.keys(state.relationships).length, 0, "initialization must not create a world-wide relationship matrix");
+  assert.deepEqual(E.getRelationship(state, a, b), { trust: 50, bond: 20 });
+  E.adjustRelationship(state, a, b, { trust: 17, bond: 26 });
+  const stored = E.getRelationship(state, a, b);
+  assert.deepEqual(stored, { trust: 67, bond: 46 });
+
+  registry.adventurers[b].partyId = "some-other-party";
+  E.ensureRelationships(state);
+  assert.deepEqual(E.getRelationship(state, a, b), stored, "a returning party member must keep the original values");
+  assert.equal(Object.keys(state.relationships).length, 1);
+});
+
+test("overall ranks at or above S qualify as S-strength", () => {
+  const state = createState();
+  const roster = [
+    { id: "splus-1", partyId: "splus-party", overallRank: "S+", rank: "S+", status: "active" },
+    { id: "splus-2", partyId: "splus-party", overallRank: "A", rank: "A", status: "active" }
+  ];
+  assert.equal(E.evaluateOrderRaidQuota("S", roster).allowed, true);
+  assert.equal(E.orderRaidRoster(roster, "S", 20).length, 2);
+});
+
+test("death promotes a random F–A reserve member and preserves party-size and population invariants", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 20000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const leaderId = party.leaderId;
+  const originalMemberIds = new Set(party.memberIds);
+  const populationBefore = registry.totalPopulation;
+  const activeBefore = registry.totalActive;
+  const reservesBefore = registry.totalReserves;
+
+  const result = E.recordAdventurerDeath(state, leaderId);
+  const updated = registry.parties[party.id];
+  assert.equal(result.deaths, 1);
+  assert.equal(result.replacements, 1);
+  assert.equal(registry.totalPopulation, populationBefore - 1);
+  assert.equal(registry.totalActive, activeBefore);
+  assert.equal(registry.totalReserves, reservesBefore - 1);
+  assert.equal(state.world.order.countries[country.name].adventurers.total, populationBefore - 1);
+  assert.equal(state.world.order.countries[country.name].adventurers.byRank.F, 19998);
+  assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 10);
+  assert.equal(new Set(country.adventurerIds).size, country.adventurerIds.length);
+  assert.deepEqual(new Set(country.adventurerIds), new Set(Object.values(registry.parties).flatMap(item => item.memberIds)));
+  assert.equal(country.activeAdventurerCount, country.adventurerIds.length);
+  assert.equal(updated.memberIds.length, party.memberIds.length);
+  assert.notEqual(updated.leaderId, leaderId, "the next living member should assume leadership");
+  const replacement = updated.memberIds.map(id => registry.adventurers[id]).find(member => !originalMemberIds.has(member.id));
+  assert.ok(replacement);
+  assert.ok(["F", "E", "D", "C", "B", "A"].includes(replacement.classRank));
+  assert.equal(replacement.overallRank, "F");
+  assert.ok(!("personality" in replacement));
+  assert.ok(!("disloyalty" in replacement));
+  assert.equal(result.replacements, 1);
+});
+
+test("fully wiped parties are deleted and not kept as legacy entities", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 4000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const party = E.getAdventurerParties(state, "test-country")[0];
+  const partyId = party.id;
+
+  const result = E.recordAdventurerDeaths(state, [...party.memberIds], { dungeonId: "test-dungeon" });
+  assert.deepEqual(result.wipedParties, [partyId]);
+  assert.equal(registry.parties[partyId], undefined);
+  assert.ok(!registry.countries["test-country"].partyIds.includes(partyId));
+  assert.equal(result.replacements, 2, "each death should recruit a reserve member into a newly formed replacement party when possible");
+  const replacements = E.getAdventurerParties(state, "test-country");
+  assert.ok(replacements.length > 0);
+  assert.ok(replacements.every(item => item.id !== partyId && item.memberIds.length >= 2));
+  assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "S", "losing the country’s only/top party makes the dungeon S-rank even if the party was low-rank");
+  assert.equal(state.world.order.dungeons["test-dungeon"].intelligence, 15);
+});
+
+test("important adventurer deaths increase dungeon danger even when their party survives", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 4000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const party = E.getAdventurerParties(state, "test-country")[0];
+  const importantId = party.leaderId;
+  const important = registry.adventurers[importantId];
+  important.rank = "A";
+  important.overallRank = "A";
+  state.world.order.dungeons["test-dungeon"] = { estimatedRank: "E", intelligence: 0, knownFacts: [], lastUpdatedTurn: 1 };
+
+  const result = E.recordAdventurerDeath(state, importantId, { dungeonId: "test-dungeon" });
+  assert.equal(result.deaths, 1);
+  assert.equal(result.wipedParties.length, 0);
+  assert.equal(registry.parties[party.id].memberIds.length, 2, "a reserve should replace the deceased member");
+  assert.equal(state.world.order.dungeons["test-dungeon"].estimatedRank, "D");
+  assert.equal(state.world.order.dungeons["test-dungeon"].intelligence, 10);
+});
+
+test("government S-rank heads join a field party only on day 366", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 4000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const headId = country.governmentHeadId;
+
+  state.meta.day = 365;
+  assert.equal(E.activateGovernmentHeadsAtYearTwo(state).activated, 0);
+  assert.equal(registry.governmentHeads[headId].status, "government");
+  state.meta.day = 366;
+  assert.equal(E.activateGovernmentHeadsAtYearTwo(state).activated, 1);
+  const head = registry.adventurers[headId];
+  assert.equal(head.status, "active");
+  assert.ok(head.partyId);
+  assert.equal(registry.governmentHeads[headId], undefined);
+  assert.equal(country.activeAdventurerCount, 3);
+  assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 3);
+  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.S, 1);
+  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.F, 2);
+  assert.equal(E.partyOverallRank(state, head.partyId), "S");
+});
+
+test("raid selection keeps complete parties intact and only selects S parties for S dungeons", () => {
+  const state = createState();
+  const available = [
+    { id: "a1", partyId: "party-a", rank: "F", overallRank: "F", status: "active" },
+    { id: "a2", partyId: "party-a", rank: "F", overallRank: "F", status: "active" },
+    { id: "a3", partyId: "party-a", rank: "F", overallRank: "F", status: "active" },
+    { id: "b1", partyId: "party-b", rank: "A", overallRank: "A", status: "active" },
+    { id: "b2", partyId: "party-b", rank: "F", overallRank: "F", status: "active" },
+    { id: "s1", partyId: "party-s", rank: "S", overallRank: "S", status: "active" },
+    { id: "s2", partyId: "party-s", rank: "F", overallRank: "F", status: "active" }
+  ];
+
+  const rankA = E.orderRaidRoster(available.slice(0, 5), "A", 4, 0);
+  assert.deepEqual(new Set(rankA.map(member => member.partyId)), new Set(["party-b"]));
+  assert.equal(rankA.length, 2, "the selector must not split a three-member party to fill the remaining capacity");
+
+  const rankS = E.orderRaidRoster(available, "S", 100, 0);
+  assert.equal(rankS.length, 2);
+  assert.ok(rankS.every(member => member.partyId === "party-s"));
+  assert.equal(E.evaluateOrderRaidQuota("S", rankS).allowed, true);
+
+  const limited = E.evaluateOrderRaidSelection(state, {
+    dungeonRank: "S",
+    availableAdventurers: available,
+    specialConditions: [{ key: "invader_limit_12" }]
+  });
+  assert.equal(limited.maximumPartySize, 12);
+  assert.equal(limited.allowed, true);
+  assert.ok(limited.partySize <= 12);
+  assert.ok(limited.roster.every(member => member.partyId === "party-s"));
+});
+
+test("a deployment containing multiple persistent parties preserves separate combat groups", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "first-country", name: "First Country", startingAdventurerPopulation: 4000 },
+    { id: "second-country", name: "Second Country", startingAdventurerPopulation: 4000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const parties = Object.values(registry.parties);
+  assert.equal(parties.length, 2);
+  const roster = parties.flatMap(party => party.memberIds.map(id => registry.adventurers[id]));
+  const combat = E.startCombat(state, "Multi-party deployment test", { adventurers: roster, partySize: roster.length });
+
+  const groupStates = combat.partyState.partyLeaderStates;
+  assert.equal(Object.keys(groupStates).length, 2);
+  assert.ok(parties.every(party => groupStates[party.id].leaderId === party.leaderId));
+  const stacks = new Map();
+  for (const member of combat.enemies) {
+    if (!stacks.has(member.stackIndex)) stacks.set(member.stackIndex, new Set());
+    stacks.get(member.stackIndex).add(member.partyId);
+  }
+  assert.ok([...stacks.values()].every(partyIds => partyIds.size === 1), "separate parties must not be mixed into the same combat stack");
+});
