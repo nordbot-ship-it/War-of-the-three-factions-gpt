@@ -331,7 +331,7 @@ The race requirements are:
 
 Summon counters track individual creatures added by a summon, not summon actions or surviving units; evolution, dismissal, and death do not reduce the lifetime count. Personal Dragon kills require a direct Demon Lord killing blow or execution. Party/vassal kills, environmental deaths, and an ally merely being downed before later bleeding out do not count. The C-rank requirement is included within the total of 20.
 
-The eight starter creature families are unified with the race catalogue: Slime is Slime; Wolf, Bat, Rat, and Kobold are Beast; Goblin is Fairy; Orc is Oni; and Dark Elf is Elf. They use the same generated three-stage evolution, personality, and skill-pool pipeline as the other catalogue creatures.
+The eight starter creature families are unified with the race catalogue: Slime is Slime; Wolf, Bat, Rat, and Kobold are Beast; Goblin is Fairy; Orc is Oni; and Dark Elf is Elf. Their family/race identity is used for catalogue classification and lifetime summon counters, while their original species-specific speed/stamina/mana multipliers remain intact. They retain universal summon access (these family assignments do not themselves impose a Demon Lord race lock) and use the same generated three-stage evolution, personality, and skill-pool pipeline as the other catalogue creatures.
 
 Racial stat effects are derived from base stat ranks and current conditions, not written permanently into the saved base ranks:
 - Vampiric: Body and Magic +1 in light level 4 or lower; both −1 above 4.
