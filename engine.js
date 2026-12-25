@@ -4017,21 +4017,15 @@
       else if(countryId&&registry.countries[countryId])entry=addOrderIntelReport(s,countryId,report);
       if(entry)reports.push(entry);
       if(!isPlayer&&countryId&&enemyCountryId){
-        const ownLeader=registry.countries[countryId]?.leaderId||null;
-        const enemyLeader=enemyCountryId==="player"?"player":registry.countries[enemyCountryId]?.leaderId||null;
-        if(ownLeader&&enemyLeader){
-          adjustRelationship(s,ownLeader,enemyLeader,{trust:won?-1:-4,bond:won?0:-1});
-          adjustDiplomacyFear(s,ownLeader,enemyLeader,won?-1:Math.min(9,3+casualties));
+        if(enemyCountryId!=="player"){
+          const ownLeader=registry.countries[countryId]?.leaderId||null;
+          const enemyLeader=registry.countries[enemyCountryId]?.leaderId||null;
+          if(ownLeader&&enemyLeader){
+            adjustRelationship(s,ownLeader,enemyLeader,{trust:won?-1:-4,bond:won?0:-1});
+            adjustDiplomacyFear(s,ownLeader,enemyLeader,won?-1:Math.min(9,3+casualties));
+          }
         }
         recordDiplomacyHistory(s,{countryId,action:"world_tile_battle",text:countryId+": "+(won?"won":"lost")+" a world-tile battle against "+(opponent.name||enemyCountryId)+" at territory "+String(battle.tileId||"unknown")+". Intelligence from the returning party updated the national assessment."});
-      }
-      if(isPlayer&&enemyCountryId&&enemyCountryId!=="player"){
-        const enemyLeader=registry.countries[enemyCountryId]?.leaderId||null;
-        if(enemyLeader){
-          adjustRelationship(s,enemyLeader,"player",{trust:won?-2:-4,bond:won?-1:0});
-          adjustDiplomacyFear(s,enemyLeader,"player",won?2:Math.min(8,2+casualties));
-        }
-        recordDiplomacyHistory(s,{countryId:enemyCountryId,action:"world_tile_battle",text:"A world expedition from "+(opponent.name||enemyCountryId)+" fought the Demon Lord's party at territory "+String(battle.tileId||"unknown")+". The result was "+(won?"a Demon Lord victory":"a Demon Lord defeat")+", and the country's fear/trust assessment was updated."});
       }
     }
     const deaths=deadAdventurerIds.length?recordAdventurerDeaths(s,deadAdventurerIds):{deaths:0,replacements:0,wipedParties:[]};
