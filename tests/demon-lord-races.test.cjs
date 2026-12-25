@@ -399,5 +399,7 @@ test("Demon Lord attribute UI exposes one-point Invest buttons and the per-stat 
   assert.match(ui, /data-invest-stat=/);
   assert.match(ui, /Invest \+1 SP/);
   assert.match(ui, /SP invested/);
+  assert.match(ui, /knowledgeRank>=3&&progress\.required/);
+  assert.match(ui, /requirements for further leveling are undisclosed until your Knowledge reaches C rank/);
   assert.doesNotMatch(ui, /data-rank=/);
 });
