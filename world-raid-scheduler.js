@@ -441,7 +441,7 @@
         return false;
       }
     }
-    const target=request.targetSiteId?state.dungeonSites.find(item=>item.id===request.targetSiteId):null;
+    const target=request.targetSiteId?(state.dungeonSites.find(item=>item.id===request.targetSiteId)||request.targetSiteSnapshot||null):null;
     const expedition=dispatchParty(world,engineState,state,country,party,{
       mission:request.mission,targetSite:target,destinationTileId:request.destinationTileId,
       targetExpeditionId:request.targetExpeditionId,targetCountryId:request.targetCountryId,
@@ -648,6 +648,7 @@
     party.countryId=target.id;party.country=target.name;
     party.worldTileId=operation.destinationTileId;party.lastWorldTileId=operation.destinationTileId;
     party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
+    party.nextWorldDecisionDay=day+7;
     party.migrationHistory=list(party.migrationHistory);
     party.migrationHistory.unshift({day,fromCountryId:source.id,toCountryId:target.id,reason:"low_country_reputation"});
     if(party.migrationHistory.length>20)party.migrationHistory.length=20;
@@ -728,8 +729,10 @@
       const expedition=world?.expeditions?.parties?.[operation.expeditionId];
       if(!expedition)continue;
       if(expedition.status==="encounter"){
+        if(number(expedition.encounterDay,day)>day)continue;
         operation.status="awaiting_tactical_resolution";operation.encounterId=expedition.encounterId||null;operation.encounterDay=day;
       }else if(expedition.status==="arrived"){
+        if(number(expedition.arrivalDay,day)>day)continue;
         if(operation.operationType==="migration"){
           const party=registry?.parties?.[operation.partyId];
           completeMigration(world,engineState,state,operation,party,registry?.countries?.[operation.sourceCountryId],registry?.countries?.[operation.destinationCountryId],day);
