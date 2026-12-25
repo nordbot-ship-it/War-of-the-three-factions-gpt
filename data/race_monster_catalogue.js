@@ -21669,7 +21669,8 @@
     fallen_angel_abyssal: ["Abyssal Archseraph", "Void Seraph King", "Fallen God Seraph"]
   });
 
-  const baseCreatureIds = Object.keys(catalog.units);
+  const characterTemplateIds = Object.keys(catalog.units).filter(id => catalog.units[id]?.isBaseCharacterTemplate === true);
+  const baseCreatureIds = Object.keys(catalog.units).filter(id => catalog.units[id]?.isBaseCharacterTemplate !== true);
   const missingEvolutionNames = baseCreatureIds.filter(id => !Object.prototype.hasOwnProperty.call(evolutionNames, id));
   const unknownEvolutionNames = Object.keys(evolutionNames).filter(id => !catalog.units[id]);
   if (missingEvolutionNames.length || unknownEvolutionNames.length) {
@@ -21961,8 +21962,10 @@
   window.GameRaceMonsterCatalog = Object.freeze({
     races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
     creatureIds:Object.freeze([...raceBaseIds, ...raceEvolutionIds]),
+    characterTemplateIds:Object.freeze(characterTemplateIds),
     count:raceBaseIds.length + raceEvolutionIds.length,
     baseCreatureCount:raceBaseIds.length,
-    evolutionCount:raceEvolutionIds.length
+    evolutionCount:raceEvolutionIds.length,
+    characterTemplateCount:characterTemplateIds.length
   });
 })();
