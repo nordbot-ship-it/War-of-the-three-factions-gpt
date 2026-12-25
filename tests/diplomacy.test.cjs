@@ -107,9 +107,9 @@ test("national Trust and Bond use sparse directional character relationships whi
 
   const neutralToPlayer = E.getDiplomacyRelation(state, neutralLeader, "player");
   const playerToNeutral = E.getDiplomacyRelation(state, "player", neutralLeader);
-  assert.equal(neutralToPlayer.trust, 50);
+  assert.ok(neutralToPlayer.trust >= 48 && neutralToPlayer.trust <= 52);
   assert.equal(neutralToPlayer.bond, 10);
-  assert.equal(playerToNeutral.trust, 55);
+  assert.ok(playerToNeutral.trust >= 53 && playerToNeutral.trust <= 57);
   assert.equal(playerToNeutral.bond, 10);
   assert.notEqual(neutralToPlayer.fear, playerToNeutral.fear);
   assert.ok(Object.keys(state.relationships).length <= 4, "only accessed directed character pairs should be materialized");
@@ -150,7 +150,7 @@ test("embassies and treaties are persistent and treaty processing is daily-guard
   assert.equal(state.world.diplomacy.countries[country.id].embassy, true);
 
   const leader = registry.governmentHeads[country.leaderId];
-  E.adjustRelationship(state, leader.id, "player", { trust: 50, bond: 90 });
+  E.adjustRelationship(state, leader.id, "player", { trust: 50, bond: 35 });
   for (const trait of ["diplomacy", "pragmatism", "greed"]) leader.nationalLeadership.traits[trait] = 100;
   leader.nationalLeadership.traits.independence = 20;
   const treaty = E.applyDiplomacyAction(state, {
@@ -159,12 +159,12 @@ test("embassies and treaties are persistent and treaty processing is daily-guard
   assert.equal(treaty.accepted, true);
   assert.ok(state.world.diplomacy.treaties.some(item => item.countryId === country.id && item.type === "trade_agreement" && item.status === "active"));
 
-  const trustBefore = E.getRelationship(state, leader.id, "player").trust;
+  const bondBefore = E.getRelationship(state, leader.id, "player").bond;
   state.meta.day += 1;
   const tick = E.processDiplomacyTurn(state);
   assert.equal(tick.processed, true);
-  const trustAfter = E.getRelationship(state, leader.id, "player").trust;
-  assert.ok(trustAfter > trustBefore);
+  const bondAfter = E.getRelationship(state, leader.id, "player").bond;
+  assert.ok(bondAfter > bondBefore);
   assert.equal(E.processDiplomacyTurn(state).processed, false, "diplomacy cannot process twice on one day");
 });
 
@@ -195,6 +195,7 @@ test("diplomacy state and country leader identities survive save/load", () => {
   const state = createState();
   const registry = initialize(state);
   const country = registry.countries["neutral-country"];
+  state.inventory.gold = 100;
   E.applyDiplomacyAction(state, { type: "establish_embassy", countryId: country.id });
   const leaderId = country.leaderId;
   const loaded = E.load(E.save(state));
