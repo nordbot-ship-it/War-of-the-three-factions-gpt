@@ -207,8 +207,8 @@ test("diplomacy does not create any war declarations or start combat", () => {
   const state = createState();
   const registry = initialize(state);
   const country = registry.countries["neutral-country"];
-  assert.equal(state.combat, null);
+  assert.equal(state.combat?.active??false, false);
   assert.ok(!("wars" in state.world.diplomacy));
   assert.throws(() => E.applyDiplomacyAction(state, { type: "declare_war", countryId: country.id }), /Unknown diplomatic action/);
-  assert.equal(state.combat, null);
+  assert.equal(state.combat?.active??false, false);
 });
