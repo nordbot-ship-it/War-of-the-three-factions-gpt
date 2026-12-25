@@ -2771,6 +2771,7 @@
       const own=Math.max(1,Number(from.country.territoryCount)||1),other=Math.max(1,Number(to.country.territoryCount)||1);
       if(other/own>=1.5)fear+=10;
       if(other/own>=2.5)fear+=8;
+      if(other/own>=4)fear+=16;
       if(a==="neutral"&&b==="order")fear+=8;
     }
     return clamp(Math.round(fear),0,100);
