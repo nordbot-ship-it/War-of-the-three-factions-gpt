@@ -68,12 +68,15 @@
   const DEMON_LORD_BASE_DEFINITION=UNIT_CATALOG.demon_lord;
   if(!HUMAN_BASE_DEFINITION||!DEMON_LORD_BASE_DEFINITION)throw new Error("Canonical Human and Demon Lord creature profiles must load before the game engine.");
   function demonLordCreatureDefinition(player={}) {
-    const raw=String(player?.creatureDefinitionId||"").trim();
-    if(raw&&UNIT_CATALOG[raw]?.isDemonLord===true)return UNIT_CATALOG[raw];
     const race=String(player?.race||"").toLowerCase().trim().replace(/[ -]/g,"_");
     const normalized=race==="vampire"?"vampiric":race;
-    const raceId=player?.raceChosen&&normalized!=="demon_lord"?"demon_lord_"+normalized:"demon_lord";
-    return UNIT_CATALOG[raceId]?.isDemonLord===true?UNIT_CATALOG[raceId]:DEMON_LORD_BASE_DEFINITION;
+    if(player?.raceChosen===true&&normalized!=="demon_lord"){
+      const selected=UNIT_CATALOG["demon_lord_"+normalized];
+      if(selected?.isDemonLordRaceTemplate===true)return selected;
+    }
+    const raw=String(player?.creatureDefinitionId||"").trim();
+    if(raw&&UNIT_CATALOG[raw]?.isDemonLord===true)return UNIT_CATALOG[raw];
+    return DEMON_LORD_BASE_DEFINITION;
   }
   function applyDemonLordCreatureDefinition(player={}) {
     const definition=demonLordCreatureDefinition(player);
