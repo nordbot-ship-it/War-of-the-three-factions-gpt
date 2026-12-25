@@ -132,6 +132,92 @@ test("race eligibility is checked independently of Knowledge; D and C reveal onl
   assert.equal(E.getDemonLordRaceEligibility(state, "fallen_angel").requirementsRevealed, true);
 });
 
+test("Demon Lord race disclosures follow current Knowledge rank after rank-ups and on saves with stale stat caches", () => {
+  const state = createState();
+  state.player.level = 3;
+  state.player.sp = 100;
+
+  // Trigger the generic cache before ranking up, matching normal engine/UI access.
+  assert.equal(E.characterStatRank(state.player, "Knowledge"), "E");
+  E.rankUpStat(state, "Knowledge");
+  assert.equal(state.player.stats.Knowledge, "D");
+  assert.equal(state.player.statRanks.Knowledge, "D");
+  assert.equal(E.getDemonLordRaceEligibility(state, "oni").requirementsRevealed, true);
+  assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, false);
+
+  E.rankUpStat(state, "Knowledge");
+  assert.equal(state.player.stats.Knowledge, "C");
+  assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, true);
+
+  E.rankUpStat(state, "Knowledge");
+  assert.equal(state.player.stats.Knowledge, "B");
+  for (const race of ["human", "oni", "demonic", "elf", "dwarf", "slime", "beast", "fairy", "vampiric", "dragon", "fallen_angel"]) {
+    assert.equal(E.getDemonLordRaceEligibility(state, race).requirementsRevealed, true, race + " requirements should be visible at B Knowledge");
+  }
+
+  // Older saves may retain a stale generic cache even though the canonical stat is B.
+  state.player.statRanks.Knowledge = "E";
+  const reloaded = E.load(E.save(state));
+  assert.equal(E.demonLordKnowledgeCodex(reloaded).rank, "B");
+  assert.equal(E.getDemonLordRaceEligibility(reloaded, "fallen_angel").requirementsRevealed, true);
+});
+
+test("every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resource pools immediately", () => {
+  const state = createState();
+  assert.equal(state.player.hp, 100);
+  assert.equal(state.player.maxHp, 100);
+  assert.equal(state.player.baseMaxHp, 100);
+
+  const originalStamina = state.player.maxStamina;
+  const originalMana = state.player.maxMana;
+  state.player.hp = 80;
+  state.player.stamina = 30;
+  state.player.mana = 30;
+
+  E.rankUpStat(state, "Body");
+  assert.equal(state.player.stats.Body, "D");
+  assert.equal(state.player.maxHp, 125);
+  assert.equal(state.player.hp, 105, "Body rank-up should preserve absolute missing HP while adding the cap increase");
+  assert.ok(state.player.maxStamina > originalStamina);
+  assert.equal(state.player.stamina, 30 + (state.player.maxStamina - originalStamina));
+
+  E.rankUpStat(state, "Magic");
+  assert.equal(state.player.stats.Magic, "D");
+  assert.ok(state.player.maxMana > originalMana);
+  assert.equal(state.player.mana, 30 + (state.player.maxMana - originalMana));
+});
+
+test("legacy Demon Lord saves migrate to 100 base HP while preserving health ratio and recalculating stat-derived pools", () => {
+  const state = createState();
+  setStat(state, "Body", "C");
+  setStat(state, "Magic", "B");
+  state.player.baseMaxHp = 1000;
+  state.player.maxHp = 1000;
+  state.player.hp = 500;
+  state.player.bodyParts = {
+    head:{maxHp:700,hp:700}, neck:{maxHp:500,hp:500}, torso:{maxHp:1000,hp:1000},
+    leftArm:{maxHp:600,hp:600}, rightArm:{maxHp:600,hp:600},
+    leftHand:{maxHp:300,hp:300}, rightHand:{maxHp:300,hp:300},
+    leftLeg:{maxHp:700,hp:700}, rightLeg:{maxHp:700,hp:700},
+    leftFoot:{maxHp:350,hp:350}, rightFoot:{maxHp:350,hp:350}
+  };
+  state.player.baseMaxStamina = 58;
+  state.player.maxStamina = 58;
+  state.player.stamina = 58;
+  state.player.baseMaxMana = 58;
+  state.player.maxMana = 58;
+  state.player.mana = 58;
+
+  const loaded = E.load(E.save(state));
+  assert.equal(loaded.player.baseMaxHp, 160);
+  assert.equal(loaded.player.maxHp, 160);
+  assert.equal(loaded.player.hp, 80);
+  assert.equal(loaded.player.maxStamina, 92);
+  assert.equal(loaded.player.stamina, 92);
+  assert.equal(loaded.player.maxMana, 121);
+  assert.equal(loaded.player.mana, 121);
+});
+
 test("standard races enforce their attribute requirements and race acceptance cannot bypass them", () => {
   const state = createState();
   state.player.level = 3;
@@ -149,6 +235,8 @@ test("standard races enforce their attribute requirements and race acceptance ca
   assert.equal(result.race, "oni");
   assert.equal(state.player.raceChosen, true);
   assert.equal(E.effectiveDemonLordStatRank(state.player, "Body"), "B");
+  assert.equal(state.player.maxHp, 210, "the Oni Body bonus should immediately raise maximum HP");
+  assert.equal(state.player.maxStamina, 105, "the Oni Body bonus should immediately raise maximum stamina");
 });
 
 test("Dragon requires 20 personal adventurer kills and five C-rank-or-higher kills within that total", () => {
