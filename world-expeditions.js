@@ -268,7 +268,7 @@
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     const id=idFor(e,"player-expedition"),expedition={
       id,kind:"player",partyId:"player",name:String(options.name||"Your Raiding Party"),
-      originTileId:origin,homeTileId:origin,destinationTileId:destination,currentTileId:origin,visibleTileId:origin,
+      originTileId:origin,homeTileId:String(options.homeTileId||origin),destinationTileId:destination,currentTileId:origin,visibleTileId:origin,
       route:prepared.route.path,legCosts:prepared.route.legCosts,totalRouteCost:prepared.route.cost,
       marchPoints,departureDay:day,arrivalDay:prepared.timing.arrivalDay,
       itinerary:prepared.timing.steps,routeVersion:1,status:"in_transit",
