@@ -431,7 +431,7 @@
     return {processed:true,day:target,playerMovement:results.flatMap(r=>r.playerMovement?[{day:r.day,...r.playerMovement}]:[]),events:results.flatMap(r=>r.events||[])};
   }
   function canReceiveNewDestination(expedition,day){
-    if(!expedition||expedition.kind!=="npc"||expedition.status==="in_transit"||expedition.status==="encounter")return false;
+    if(!expedition||expedition.kind==="player"||expedition.status==="in_transit"||expedition.status==="encounter")return false;
     return Number(day)>Number(expedition.orderLockUntilDay||0);
   }
   function getVisibleMarkers(world,day){
