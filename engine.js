@@ -3715,7 +3715,11 @@
     return root;
   }
   function knowledgeRankIndex(character){
-    try{return INTEL_RANKS.indexOf(characterStatRank(character,"Knowledge"));}catch(error){return Math.max(0,INTEL_RANKS.indexOf(String(character?.statRanks?.Knowledge||character?.stats?.Knowledge||"E").toUpperCase()));}
+    // Demon Lord ranks are owned by player.stats; characterStatRank() may have
+    // populated a generic statRanks cache before the Demon Lord ranked up.
+    const current=character?.id==="player"?character?.stats?.Knowledge:character?.statRanks?.Knowledge||character?.stats?.Knowledge;
+    const rank=String(current||"E").toUpperCase();
+    return Math.max(0,INTEL_RANKS.indexOf(rank));
   }
   function knowledgeRankName(character){return INTEL_RANKS[Math.max(0,knowledgeRankIndex(character))]||"F";}
   function addBoundedIntelReport(list,report,limit=100){list.unshift(clone(report));if(list.length>limit)list.length=limit;return report;}
