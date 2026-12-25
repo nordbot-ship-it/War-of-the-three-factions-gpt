@@ -1233,6 +1233,37 @@ function getCountryAnchorTerritory(countryId){
  const fortified=ids.find(id=>["castle","city","fort"].includes(state?.world?.tileSets?.[id])&&tileById.has(id));
  return fortified||ids.find(id=>tileById.has(id))||null;
 }
+function syncWorldRaidStateToDungeon(){
+ if(!state?.started||!state.dungeonState)return false;
+ $('dungeonFrame')?.contentWindow?.postMessage({
+  type:'dungeon-world-raid-state-sync',
+  world:state.dungeonState.world,
+  relationships:state.dungeonState.relationships,
+  events:state.dungeonState.events
+ },'*');
+ return true;
+}
+function recordWorldRaidEvent(event={}){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ const result=window.WorldRaidScheduler.recordEvent(state.world,state.dungeonState,event);
+ syncWorldRaidStateToDungeon();
+ return result;
+}
+function resolveWorldRaidOperation(operationId,outcome={}){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ const result=window.WorldRaidScheduler.resolveOperation(state.world,state.dungeonState,operationId,{...outcome,day:outcome.day??state.day});
+ syncWorldRaidStateToDungeon();
+ if(result){renderGame();if($('game').classList.contains('active'))drawMap('game');}
+ return result;
+}
+function registerWorldDungeon(site){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ return window.WorldRaidScheduler.registerDungeon(state.world,site);
+}
+function registerWorldRivalDemonLord(actor){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ return window.WorldRaidScheduler.registerRivalDemonLord(state.world,actor);
+}
 function expeditionNpcDispatch(options={},kind="adventurer"){
  if(!state?.started||!state.world)throw new Error("Start a world before dispatching an NPC expedition.");
  const registry=state.dungeonState?.world?.order?.namedAdventurers;
@@ -1255,7 +1286,12 @@ window.FantasyWorldExpeditions=Object.freeze({
  getExpeditions:()=>state?.world?.expeditions?Object.values(state.world.expeditions.parties).map(item=>JSON.parse(JSON.stringify(item))):[],
  getVisibleMarkers:()=>state?.world?window.WorldExpeditions.getVisibleMarkers(state.world,state.day):[],
  canReceiveNewDestination:(expeditionId,day=state?.day)=>{const item=state?.world?.expeditions?.parties?.[expeditionId];return window.WorldExpeditions.canReceiveNewDestination(item,day);},
- completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:options.day??state.day})
+ completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:options.day??state.day}),
+ recordRaidEvent:recordWorldRaidEvent,
+ resolveRaidOperation:resolveWorldRaidOperation,
+ registerDungeon:registerWorldDungeon,
+ registerRivalDemonLord:registerWorldRivalDemonLord,
+ getRaidSchedulerState:()=>state?.world?.expeditions?.scheduler?JSON.parse(JSON.stringify(state.world.expeditions.scheduler)):null
 });
 function beginSetup(){if(!mapReady)return;state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;selectedTileId=null;mapViews.setup={scale:1,ox:0,oy:0};$('claimTerritoryBtn').hidden=true;show('setup');drawMap('setup')}
 function buildTestOwnership(startId,seed){
