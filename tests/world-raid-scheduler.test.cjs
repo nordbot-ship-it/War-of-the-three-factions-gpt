@@ -573,6 +573,11 @@ test("an arrived dungeon expedition automatically resolves and releases its part
       assert.equal(context.targetSite.id, "auto-site");
       assert.equal(context.attackerPartyId, "p1");
       assert.ok(context.attackerMembers.length >= 2);
+      assert.equal(context.attackerLeaderId, "m1");
+      assert.equal(context.battleTileId, "C");
+      assert.equal(context.battleTile.terrain, "plains");
+      assert.equal(context.terrain, "plains");
+      assert.equal(context.ambushSide, null);
       return {
         success: true, outcome: "success", day: arrivalDay,
         combatRecordsApplied: true,
@@ -618,7 +623,7 @@ test("one autoresolved interception resolves both hostile expedition operations 
   };
   game.world.expeditions.parties = { "exp-a": expA, "exp-b": expB };
   game.world.expeditions.encounters = [{
-    id: encounterId, day: 1, tileId: "B", kind: "shared-territory",
+    id: encounterId, day: 1, tileId: "B", kind: "shared-territory", ambushSide: "attacker",
     expeditionIds: ["exp-a", "exp-b"], status: "pending", createdDay: 1
   }];
   state.pendingOperations = {
@@ -639,6 +644,10 @@ test("one autoresolved interception resolves both hostile expedition operations 
       assert.equal(context.targetKind, "party");
       assert.ok(context.attackerMembers.length >= 2);
       assert.ok(context.defenderMembers.length >= 2);
+      assert.equal(context.battleTileId, "B");
+      assert.equal(context.ambushSide, "attacker");
+      assert.equal(context.attackerLeaderId, "m1");
+      assert.equal(context.defenderLeaderId, "m3");
       return {
         success: true, outcome: "success", day: 1,
         combatRecordsApplied: true,
