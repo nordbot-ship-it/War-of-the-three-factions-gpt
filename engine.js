@@ -2782,7 +2782,7 @@
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
     const throne=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9},p=position||v.deployment?.position||throne;
-    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,battlePoints:battlePointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:v.elementalAffinity||RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",skills:v.skills||[],activeSkills:v.activeSkills||[],unlockedActiveSkillIds:v.unlockedActiveSkillIds||[],unlockedPassiveSkillIds:v.unlockedPassiveSkillIds||[],unlockedUltimateSkillIds:v.unlockedUltimateSkillIds||[],skillPools:clone(v.skillPools||{}),creatureSkillPools:!!v.creatureSkillPools,playstyle:clone(v.playstyle||{}),personality:v.personality||"brave",resourcePersonality:v.resourcePersonality||"balanced",personalityProfileVersion:Number(v.personalityProfileVersion)||1,orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],sp:v.sp||0,statRanks:clone(v.statRanks||{}),statInvestment:clone(v.statInvestment||{}),statProgress:clone(v.statProgress||{}),evolution:clone(v.evolution||{}),vassal:true};
+    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,battlePoints:battlePointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:v.elementalAffinity||RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",skills:v.skills||[],activeSkills:v.activeSkills||[],unlockedActiveSkillIds:v.unlockedActiveSkillIds||[],unlockedPassiveSkillIds:v.unlockedPassiveSkillIds||[],unlockedUltimateSkillIds:v.unlockedUltimateSkillIds||[],skillPools:clone(v.skillPools||{}),creatureSkillPools:!!v.creatureSkillPools,playstyle:clone(v.playstyle||{}),classPersonality:clone(v.classPersonality||{}),veterancyPersonality:clone(v.veterancyPersonality||{}),personality:v.personality||"brave",resourcePersonality:v.resourcePersonality||"balanced",personalityProfileVersion:Number(v.personalityProfileVersion)||1,orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],sp:v.sp||0,statRanks:clone(v.statRanks||{}),statInvestment:clone(v.statInvestment||{}),statProgress:clone(v.statProgress||{}),evolution:clone(v.evolution||{}),vassal:true};
   }
   function detachVassalFromStack(s,v,unit=s.units.find(x=>x.vassalId===v.id)){const oldId=unit?.stackUnitId||v.stackUnitId,oldGroup=unit?.stackGroupId||v.stackGroupId;for(const stack of s.units||[])if(!stack.vassal&&(stack.id===oldId||(oldGroup&&(stack.stackGroupId||stack.id)===oldGroup))){stack.vassalIds=(stack.vassalIds||[]).filter(vassalId=>vassalId!==v.id);if(stack.vassalLeaderId===v.id)delete stack.vassalLeaderId;}v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;if(unit){unit.stackUnitId=null;unit.stackGroupId=null;unit.stackLeader=false;}}
   function syncVassalUnit(s,v){
@@ -2811,7 +2811,7 @@
     const cap=vassalCapacityForLevel(s.player.level);if(s.vassals.length>=cap)throw new Error(`Vassal capacity reached (${cap}).`);
     if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
     const initialRank=CHARACTER_STAT_RANKS.includes(String(character.rank||"").toUpperCase())?String(character.rank).toUpperCase():"E";
-    const v={id:uid("vassal"),name:character.name,race:character.race,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),baseCombatProfile:character.baseCombatProfile?clone(character.baseCombatProfile):null,hybridBaseRace:character.hybridBaseRace||null,hybridDisplayName:character.hybridDisplayName||null,skills:clone(character.skills||[]),activeSkills:clone(character.activeSkills||[]),skillPools:clone(character.skillPools||{}),creatureSkillPools:!!character.creatureSkillPools,playstyle:clone(character.playstyle||{}),personality:character.personality||"brave",resourcePersonality:character.resourcePersonality||"balanced",personalityProfileVersion:Number(character.personalityProfileVersion)||1,unlockedActiveSkillIds:clone(character.unlockedActiveSkillIds||[]),unlockedPassiveSkillIds:clone(character.unlockedPassiveSkillIds||[]),unlockedUltimateSkillIds:clone(character.unlockedUltimateSkillIds||[]),maxHpMultiplier:Math.max(.1,Number(character.maxHpMultiplier)||1),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
+    const v={id:uid("vassal"),name:character.name,race:character.race,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),baseCombatProfile:character.baseCombatProfile?clone(character.baseCombatProfile):null,hybridBaseRace:character.hybridBaseRace||null,hybridDisplayName:character.hybridDisplayName||null,skills:clone(character.skills||[]),activeSkills:clone(character.activeSkills||[]),skillPools:clone(character.skillPools||{}),creatureSkillPools:!!character.creatureSkillPools,playstyle:clone(character.playstyle||{}),classPersonality:clone(character.classPersonality||{}),veterancyPersonality:clone(character.veterancyPersonality||{}),personality:character.personality||"brave",resourcePersonality:character.resourcePersonality||"balanced",personalityProfileVersion:Number(character.personalityProfileVersion)||1,unlockedActiveSkillIds:clone(character.unlockedActiveSkillIds||[]),unlockedPassiveSkillIds:clone(character.unlockedPassiveSkillIds||[]),unlockedUltimateSkillIds:clone(character.unlockedUltimateSkillIds||[]),maxHpMultiplier:Math.max(.1,Number(character.maxHpMultiplier)||1),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
     ensureCharacterStats(v);recordEvolutionMilestones(v);
     const stats=vassalCombatStats(v),f=floor(s,"floor-1"),throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9};
     v.hp=stats.hp;v.maxHp=stats.hp;v.damage=stats.damage;v.speed=stats.speed;v.deployment.position={x:throne.x,y:throne.y};
@@ -4395,10 +4395,38 @@
     out.party_leadership=Object.fromEntries(LEADERSHIP_KEYS.filter(key=>partyLeadership[key]!==undefined||leadership[key]!==undefined||source[key]!==undefined).map(key=>[key,preferenceValue(partyLeadership[key]??leadership[key]??source[key])]));
     return out;
   }
+  function averagePlaystyleProfiles(classPersonality={},veterancyPersonality={}){
+    const classProfile=normalizePlaystyle(classPersonality||{}),veterancyProfile=normalizePlaystyle(veterancyPersonality||{});
+    const average=(left,right)=>(preferenceValue(left,50)+preferenceValue(right,50))/2;
+    const out={};
+    for(const [group,keys] of Object.entries(PLAYSTYLE_GROUPS)){
+      out[group]=Object.fromEntries(keys.map(key=>[key,average(classProfile[group]?.[key],veterancyProfile[group]?.[key])]));
+    }
+    const skillKeys=new Set([...Object.keys(classProfile.skill_preferences||{}),...Object.keys(veterancyProfile.skill_preferences||{})]);
+    out.skill_preferences=Object.fromEntries([...skillKeys].sort().map(key=>[key,average(classProfile.skill_preferences?.[key],veterancyProfile.skill_preferences?.[key])]));
+    out.party_leadership={};
+    for(const key of LEADERSHIP_KEYS){
+      const value=average(classProfile.party_leadership?.[key]??classProfile[key],veterancyProfile.party_leadership?.[key]??veterancyProfile[key]);
+      out[key]=value;out.party_leadership[key]=value;
+    }
+    return out;
+  }
   function attachClassPlaystyles(units,catalogue){
     const classes=Array.isArray(catalogue?.classes)?catalogue.classes:[],byName=new Map();
     for(const c of classes){for(const key of [c.class_name,c.className,c.name,c.id])if(key)byName.set(String(key).toLowerCase(),c);}
-    for(const unit of units||[]){const match=byName.get(String(unit.className||unit.class_name||unit.classId||"").toLowerCase());if(match){unit.playstyle=normalizePlaystyle(match.playstyle||match.ai_playstyle||{});const classPrefs=match.skill_preferences||match.skillPreferences||{};unit.playstyle.skill_preferences={...classPrefs,...(unit.playstyle.skill_preferences||{})};}else if(unit.playstyle)unit.playstyle=normalizePlaystyle(unit.playstyle);}
+    for(const unit of units||[]){
+      const classKey=unit.classProgression?.currentClassId||unit.className||unit.class_name||unit.classId||"";
+      const match=byName.get(String(classKey).toLowerCase());
+      if(match){
+        unit.classPersonality=normalizePlaystyle(match.playstyle||match.ai_playstyle||{});
+        const classPrefs=match.skill_preferences||match.skillPreferences||{};
+        unit.classPersonality.skill_preferences={...classPrefs,...(unit.classPersonality.skill_preferences||{})};
+      }else{
+        unit.classPersonality=normalizePlaystyle(unit.classPersonality||unit.playstyle||{});
+      }
+      unit.veterancyPersonality=normalizePlaystyle(unit.veterancyPersonality??unit.veterancy?.personality??{});
+      unit.playstyle=averagePlaystyleProfiles(unit.classPersonality,unit.veterancyPersonality);
+    }
     return units;
   }
   function leadershipValue(leader,key){return preferenceValue(leader?.playstyle?.party_leadership?.[key]??leader?.playstyle?.leadership?.[key]??leader?.playstyle?.[key]);}
@@ -4791,10 +4819,8 @@
     }
     const roles=["tank","melee","rogue","ranged","mage","healer","support"],names={tank:"Human Tank",melee:"Human Melee Fighter",rogue:"Human Rogue",ranged:"Human Ranged Fighter",mage:"Human Mage",healer:"Human Healer",support:"Human Support"};
     const colors=["red","blue","green","yellow","white","black","purple","pink"];
-    // These generic fallback invaders are used only when no persistent country roster is supplied.
-    // Their legacy combat temperament remains intact; persistent named adventurers replace these
-    // placeholders below and deliberately do not receive randomized personality profiles.
-    const personalities=["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious","explosive","reservist"];
+    // Generic fallback invaders use neutral role-based behavior; persistent named adventurers
+    // use their class personality averaged with their veterancy personality.
     const hpByRole={tank:24,melee:18,rogue:15,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,rogue:6,ranged:4,mage:5,healer:2,support:3};
     const behaviorSets={
       tank:["frontline","defensive"],melee:["head_on","balanced"],rogue:["backstab","offensive"],ranged:["backline","offensive"],
@@ -4804,13 +4830,14 @@
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
       enemies.push({id:uid("human"),creatureDefinitionId:HUMAN_BASE_DEFINITION.id,baseXP:Number(HUMAN_BASE_DEFINITION.baseXP),
-        name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",species:HUMAN_BASE_DEFINITION.species,isAdventurer:true,sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(HUMAN_BASE_DEFINITION.size)||1,maxStack:5,poise:10,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],personality:personalities[(rosterIndex*5+index)%personalities.length],resourcePersonality:personalities[(rosterIndex*5+index)%personalities.length]==="explosive"?"explosive":personalities[(rosterIndex*5+index)%personalities.length]==="reservist"?"reservist":"balanced",hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
+        name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",species:HUMAN_BASE_DEFINITION.species,isAdventurer:true,sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(HUMAN_BASE_DEFINITION.size)||1,maxStack:5,poise:10,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
     }
     if(options?.orderRaid||objective==="dungeon_snipe"||(Array.isArray(options?.adventurers)&&options.adventurers.length)){
       const roster=objective==="dungeon_snipe"?orderSnipeRoster(options?.adventurers||[],partyLimit):(options?.adventurers||[]).slice(0,partyLimit);
       if(!roster.length)throw new Error("ORDER could not assemble an eligible adventurer party from the available local roster.");
       enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("order-adventurer"),creatureDefinitionId:u.creatureDefinitionId||HUMAN_BASE_DEFINITION.id,baseXP:Number.isFinite(Number(u.baseXP))?Number(u.baseXP):Number(HUMAN_BASE_DEFINITION.baseXP),rank:String(u.rank||"F").toUpperCase(),isAdventurer:true,race:u.race||"Human",species:u.species||HUMAN_BASE_DEFINITION.species,baseSpeed:Number(u.baseSpeed)||Number(HUMAN_BASE_DEFINITION.speed)||25,attackElement:null,role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||hpByRole[u.role||u.className]||18,maxHp:Number(u.maxHp)||Number(u.hp)||hpByRole[u.role||u.className]||18,damage:Number(u.damage)||damageByRole[u.role||u.className]||5,elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(u.size)||Number(HUMAN_BASE_DEFINITION.size)||1,maxStack:5,poise:10,behaviors:Array.isArray(u.behaviors)?u.behaviors:(behaviorSets[u.role||u.className]||[])})));
     }
+    attachClassPlaystyles(enemies,window.GameClassCatalog||null);
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; each party receives its own stacks of up to four members.
     const organizeOneInvadingParty=(members,stackOffset=0)=>{
@@ -5109,7 +5136,7 @@
     if(s.player.hp<=0){s.player.status="dead";b.log.unshift("The Demon Lord died from a status effect.");}
     if(s.player.downedShock){s.player.downedShockTurns=(Number(s.player.downedShockTurns)||0)+1;if(s.player.downedShockTurns>=5&&s.player.pain>=80){s.player.downedShock=false;s.player.status="active";s.player.downedShockTurns=0;b.log.unshift("The Demon Lord recovered from down shock.");}}regenerateStamina(s.player,.05);applyLowHealthStaminaPenalty(s.player,b.turn);regenerateMana(s.player,.05);s.player.currentTurn=b.turn;
     for(const enemy of b.enemies){if(["active","downed"].includes(enemy.status)){for(const message of processStatusTurn(enemy))b.log.unshift(enemy.name+": "+message);applyExtremeLightEffects(s,b,enemy);if(enemy.hp<=0){enemy.status="defeated";enemy.icon="💀";if(!enemy.xpAwardedForDeath)s.player.kills.players=(s.player.kills.players||0)+1;awardCombatKillXP(s,b,enemy);b.log.unshift(enemy.name+" died from a status effect.");continue;}if(enemy.downedShock){enemy.downedShockTurns=(Number(enemy.downedShockTurns)||0)+1;if(enemy.downedShockTurns>=5&&enemy.pain>=80){enemy.downedShock=false;enemy.status="active";enemy.downedShockTurns=0;b.log.unshift(enemy.name+" recovered from down shock.");}}const resting=enemy.resourceResting&&s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.template==="safe_room"&&r.x===enemy.position?.x&&r.y===enemy.position?.y);regenerateStamina(enemy,resting?.1:.05);applyLowHealthStaminaPenalty(enemy,b.turn);regenerateMana(enemy,resting?.1:.05);enemy.currentTurn=b.turn;if(enemy.manaDowned&&enemy.mana>=Math.ceil((enemy.baseMaxMana||maxManaFor(enemy))*.1)){enemy.manaDowned=false;enemy.status="active";enemy.hp=Math.max(1,Number(enemy.downedHp)||1);enemy.icon="👤";b.log.unshift(enemy.name+" recovered enough mana to stand back up.");}}}
-    for(const ally of s.units||[]){if(["active","downed"].includes(ally.status)){for(const message of processStatusTurn(ally))b.log.unshift(ally.name+": "+message);applyExtremeLightEffects(s,b,ally);if(ally.hp<=0){ally.status="dead";continue;}const resting=ally.resourceResting&&s.dungeon.rooms.some(r=>r.floorId===b.floorId&&r.template==="safe_room"&&r.x===ally.position?.x&&r.y===ally.position?.y);regenerateStamina(ally,resting?.1:.05);applyLowHealthStaminaPenalty(ally,b.turn);regenerateMana(ally,.05);ally.currentTurn=b.turn;if(ally.manaDowned&&ally.mana>=Math.ceil((ally.baseMaxMana||maxManaFor(ally))*.1)){ally.manaDowned=false;ally.status="active";ally.hp=Math.max(1,Number(ally.downedHp)||1);}}}
+    for(const ally of s.units||[]){if(["active","downed"].includes(ally.status)){for(const message of processStatusTurn(ally))b.log.unshift(ally.name+": "+message);applyExtremeLightEffects(s,b,ally);if(ally.hp<=0){ally.status="dead";continue;}regenerateStamina(ally,.05);applyLowHealthStaminaPenalty(ally,b.turn);regenerateMana(ally,.05);ally.currentTurn=b.turn;if(ally.manaDowned&&ally.mana>=Math.ceil((ally.baseMaxMana||maxManaFor(ally))*.1)){ally.manaDowned=false;ally.status="active";ally.hp=Math.max(1,Number(ally.downedHp)||1);}}}
     // Covenant capacity is tied to the vassal's living status, so restore it the
     // same turn their vassal proxy dies rather than waiting for combat to finish.
     for(const vassal of s.vassals||[])syncVassalUnit(s,vassal);
@@ -5401,8 +5428,11 @@
     };
     const distance=(a,c)=>Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y));
     const resourceRatio=(unit,key)=>{const cap=key==="mana"?effectiveMaxMana(unit):effectiveMaxStamina(unit);return clamp(Number(unit[key]??cap)/Math.max(1,cap),0,1);};
-    const resourcePersonality=unit=>unit.resourcePersonality||(["explosive","reservist"].includes(unit.personality)?unit.personality:"balanced");
-    const resourceLimit=unit=>resourcePersonality(unit)==="explosive"?.08:resourcePersonality(unit)==="reservist"?.55:.25;
+    const resourceConservationScore=unit=>preferenceValue(unit?.playstyle?.survival?.resource_conservation,50);
+    const resourceLimit=unit=>{
+      const score=resourceConservationScore(unit);
+      return score<=50?score/50*.25:.25+(score-50)/50*.30;
+    };
     const useAIResourcePotion=(unit,key)=>{
       const field=key==="mana"?"manaPotions":"staminaPotions",used=key==="mana"?"manaPotionsUsed":"staminaPotionsUsed",ratio=resourceRatio(unit,key);
       if(ratio>=.35||Number(unit[used]||0)>=3)return false;
@@ -5519,7 +5549,7 @@
       const physical=category==="melee"||category==="ranged";
       const passive=creaturePassiveModifiers(ally);
       if(physical){initializeStamina(ally);const cost=Math.max(1,Math.ceil(2*passive.staminaCostMultiplier));if(ally.stamina<cost){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=cost;}
-      else{initializeMana(ally);const cost=Math.max(1,Math.ceil(manaCostForSpell(ally,{strength:Math.max(1,base),duration:0})*passive.manaCostMultiplier));if(ally.mana<=effectiveMaxMana(ally)*.05||ally.mana<cost||resourcePersonality(ally)!=="explosive"&&resourceRatio(ally,"mana")<resourceLimit(ally)){b.log.unshift(ally.name+" held back a spell to conserve mana.");return;}drainMana(ally,cost);}
+      else{initializeMana(ally);const cost=Math.max(1,Math.ceil(manaCostForSpell(ally,{strength:Math.max(1,base),duration:0})*passive.manaCostMultiplier));if(ally.mana<cost){b.log.unshift(ally.name+" did not have enough mana to cast.");return;}drainMana(ally,cost);}
       const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position),incomingDamage:base*weaponDamageMultiplier(ally,category),turn:b.turn,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
@@ -5690,20 +5720,6 @@
           applyCombatTaunt(tauntTarget,ally,2,b.turn);
           b.log.unshift(ally.name+" drew "+tauntTarget.name+"'s attention away from the threatened party member.");
         }
-      }
-      if(!uncaring){useAIResourcePotion(ally,"stamina");useAIResourcePotion(ally,"mana");}
-      let sr=resourceRatio(ally,"stamina"),mr=resourceRatio(ally,"mana");
-      const resourceNeedsRetreat=()=>!uncaring&&(Math.min(sr,mr)<.18||(resourcePersonality(ally)!=="explosive"&&(sr<resourceLimit(ally)||mr<resourceLimit(ally))));
-      if(resourceNeedsRetreat()&&ally.creatureSkillPools){
-        const emergencySkillBP=performCreatureSkill(ally,null);
-        if(emergencySkillBP>0){ally.turnBP=Math.max(0,ally.turnBP-emergencySkillBP);sr=resourceRatio(ally,"stamina");mr=resourceRatio(ally,"mana");}
-      }
-      if(resourceNeedsRetreat()){
-        const safe=s.dungeon.rooms.filter(r=>r.floorId===b.floorId&&r.template==="safe_room").sort((a,z)=>distance(ally.position,a)-distance(ally.position,z))[0];
-        const goal=safe||ally.guardPosition||b.playerPosition;
-        const next=stepToward(ally.position,goal,ally);
-        if(next&&spendUnitMovement(ally,next)){ally.turnBP=0;b.log.unshift(ally.name+" withdrew from combat to conserve resources and seek a safer position.");continue;}
-        if(safe&&ally.position.x===safe.x&&ally.position.y===safe.y){ally.resourceResting=true;ally.turnBP=0;b.log.unshift(ally.name+" is holding in a Safe Room to recover.");continue;}
       }
       let actions=0;
       while(ally.turnBP>0&&actions++<Math.ceil(ally.turnBPMax||movementProfile(ally).bp||3)&&livingEnemies().length){
@@ -6907,7 +6923,7 @@
                   hasUsefulBuffTarget:missingBuff,allyNeedsBuff:missingBuff,targetStatuses:friendStatuses,
                   emergencySupport:!!emergency,mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),
                   manaReserve,staminaReserve,bp:Number(enemy.turnBP||0),bpReserve,
-                  resourceConservation:resourcePersonality(enemy)!=="explosive",
+                  resourceConservation:resourceConservationScore(enemy),
                   staminaReservePressure,manaReservePressure,saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding"
                 };
                 skillActions.push({skill,target:friend,situation});
@@ -6928,7 +6944,7 @@
                   mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),manaReserve,staminaReserve,
                   bp:Number(enemy.turnBP||0),bpReserve,weaponDamage:Math.max(1,Number(enemy.damage)||1),
                   staffRating:weaponDamageMultiplier(enemy,"magic")*100,
-                  resourceConservation:resourcePersonality(enemy)!=="explosive",staminaReservePressure,manaReservePressure,
+                  resourceConservation:resourceConservationScore(enemy),staminaReservePressure,manaReservePressure,
                   saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding"
                 };
                 skillActions.push({skill,target,situation});
@@ -7031,7 +7047,7 @@
           const wounded=chooseCombatHealerTarget(b.enemies.filter(member=>member.status==="active"),incomingThreatForPatient,b.turn);
           if(wounded&&healerDuty&&distance(enemy.position,wounded.position)<=3&&enemy.turnBP>=2){
             const manaCost=manaCostForSpell(enemy,{strength:10,duration:0});
-            if(enemy.mana>effectiveMaxMana(enemy)*.05&&enemy.mana>=manaCost&&(resourcePersonality(enemy)==="explosive"||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
+            if(enemy.mana>=manaCost&&(resourceConservationScore(enemy)<25||resourceRatio(enemy,"mana")>=resourceLimit(enemy)||Number(enemy.teamworkTrust)>=75)){
               drainMana(enemy,manaCost);
               const healed=Math.min(Math.ceil(wounded.maxHp*.2),wounded.maxHp-wounded.hp);wounded.hp+=healed;enemy.turnBP-=2;
               if(healed>0)recordCombatActionWitnessThreat(s,b,enemy,wounded,"healing",healed);
@@ -7067,8 +7083,8 @@
           if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
           const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
           const physical=category==="melee"||category==="ranged";
-          if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
-          else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
+          if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
+          else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<cost||resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position),incomingDamage:base*weaponDamageMultiplier(enemy,category),turn:b.turn,guardians:livingAllies().filter(g=>g.position?.x===b.playerPosition.x&&g.position?.y===b.playerPosition.y)});
           const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(player,enemy);
           if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,player);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
@@ -7177,8 +7193,8 @@
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
             const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
             const physical=category==="melee"||category==="ranged";
-            if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
-            else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<=effectiveMaxMana(enemy)*.05||enemy.mana<cost||resourcePersonality(enemy)!=="explosive"&&resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
+            if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
+            else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<cost||resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
             const check=resolveCombatAttackCheck(enemy,targetAlly,{category,distance:allyDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,targetAlly.position),light:ambientLightAt(s,enemy.position),turn:b.turn,guardians:livingAllies().filter(g=>g.id!==targetAlly.id&&g.position?.x===targetAlly.position?.x&&g.position?.y===targetAlly.position?.y)});
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(targetAlly,enemy);
