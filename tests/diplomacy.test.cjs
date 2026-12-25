@@ -268,12 +268,24 @@ test("diplomacy state and country leader identities survive save/load", () => {
   assert.equal(loaded.world.diplomacy.rules.protectionPactsDoNotReclassify, true);
 });
 
-test("diplomacy does not create any war declarations or start combat", () => {
+test("diplomacy can declare bilateral war and make peace without changing faction alignment or starting dungeon combat", () => {
   const state = createState();
   const registry = initialize(state);
   const country = registry.countries["neutral-country"];
-  assert.equal(state.combat?.active??false, false);
-  assert.ok(!("wars" in state.world.diplomacy));
-  assert.throws(() => E.applyDiplomacyAction(state, { type: "declare_war", countryId: country.id }), /Unknown diplomatic action/);
-  assert.equal(state.combat?.active??false, false);
+  const originalAlignment = country.factionAlignment;
+  const apBefore = state.player.ap;
+
+  const declaration = E.applyDiplomacyAction(state, { type: "declare_war", countryId: country.id });
+  assert.equal(declaration.status, "war");
+  assert.equal(state.player.ap, apBefore - 8);
+  assert.equal(E.getWorldCountryRelation(state, "player", country.id).status, "war");
+  assert.equal(country.factionAlignment, originalAlignment, "war must not reclassify a Neutral or Order country");
+  assert.equal(state.combat?.active ?? false, false);
+
+  const peace = E.applyDiplomacyAction(state, { type: "make_peace", countryId: country.id });
+  assert.equal(peace.status, "peace");
+  assert.equal(E.getWorldCountryRelation(state, country.id, "player").status, "peace");
+  assert.equal(country.factionAlignment, originalAlignment);
+  assert.throws(() => E.applyDiplomacyAction(state, { type: "make_peace", countryId: country.id }), /no active war/i);
+  assert.equal(state.combat?.active ?? false, false);
 });

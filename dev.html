@@ -181,6 +181,16 @@ window.addEventListener('message',async event=>{
     render();
     window.parent.postMessage({type:'diplomacy-action-result',ok:false,message},'*');
    }
+  }else if(data.type==='world-tile-battle-result'&&embeddedInitialized&&state){
+  try{
+   const result=E.recordWorldTileBattle(state,data.battle||{});
+   message=result?.battle?.summary||'A world-tile battle report was added to intelligence.';
+   render();
+  }catch(error){
+   message='World battle report could not be recorded: '+String(error?.message||error);
+   console.error('World tile intelligence integration failed:',error);
+   render();
+  }
   }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
   act(()=>E.endTurn(state));
  }
