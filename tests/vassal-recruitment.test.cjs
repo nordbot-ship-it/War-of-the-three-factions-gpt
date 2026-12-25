@@ -28,7 +28,6 @@ function allied(state,{rank="F",count=1,skills=[],equipment={},statRanks={Power:
 function captured(state,{race="human",rank="F",name="Captured Target",equipment={},statRanks={Power:"F",Magic:"F",Knowledge:"F"},downedBy=null,unitMaxHp=100,damage=8,speed=25,range=1,size=1,role="melee"}={}){
  const target={id:"captured-target",name,race,rank,level:12,status:"captured",hp:0,maxHp:unitMaxHp,unitMaxHp,damage,speed,range,size,role,position:{x:1,y:1},equipment:{...equipment},skills:[],statRanks:{...statRanks},demonLordDownedById:downedBy};
  state.combat={active:false,enemies:[target],log:[],infiniteBP:true,turn:1,round:1};
- state.prisoners=[{id:"prisoner-target",capturedFromId:target.id,name,rank,status:"prisoner"}];
  return target;
 }
 function playChallenge(state,targetId,answers){

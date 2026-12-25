@@ -111,6 +111,7 @@
     wall:{name:"Wall",dp:0,ap:1,kind:"wall",hostile:false,blocking:true},
     throne_room:{name:"Throne Room",dp:0,ap:0,kind:"special",hostile:false},
     chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false},
+    prison_cell:{name:"Prison Cell",dp:3,ap:20,kind:"room",hostile:false,prisonerCapacity:8},
     mud:{name:"Mud Terrain",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"mud"},
     swamp:{name:"Swamp Terrain",dp:0,ap:6,kind:"terrain",hostile:false,terrain:"swamp"},
     water:{name:"Shallow Water",dp:0,ap:5,kind:"terrain",hostile:false,terrain:"water"},
@@ -233,7 +234,7 @@
         kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false}],rooms:[{id:"throne-room-default",floorId:"floor-1",template:"throne_room",name:"Throne Room",x:8,y:9,dp:0,apCost:0,blocking:false,hostile:false}],lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
       units:[],vassals:[],inventory:{items:[],offerPool:[],materials:{herb:5,iron:5,hide:5,wood:5},gold:0,silver:0,copper:0},
-      prisoners:[],dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
+      prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
       world:{population:{order:5598600000,neutral:1398600000,chaos:1400000},territoryLedger:[],relationships:[],order:{}}
     };
     applyDemonLordCreatureDefinition(state.player);ensureOrderSystems(state);ensureRelationships(state);ensureDemonLordRaceProgress(state.player);refreshDemonLordCurrentLight(state);refreshDemonLordDerivedResources(state.player,{preserveRatio:true});return state;
@@ -2457,8 +2458,9 @@
     c.lastWorldTurn=worldTurn.turn;
     return getVassalChallengePrompt(s);
   }
-  function vassalTargetById(s,id){return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||null;}
-  function isCapturedVassalTarget(s,target){return !!target&&(s.combat?.enemies||[]).some(member=>member.id===target.id)&&target.status==="captured"&&!s.combat?.active;}
+  function prisonerRecordForCharacter(s,id){return (s.prisoners||[]).find(p=>p.capturedFromId===id||p.character?.id===id||p.snapshot?.id===id)||null;}
+  function vassalTargetById(s,id){const prisoner=prisonerRecordForCharacter(s,id)||(s.prisoners||[]).find(p=>p.id===id);return (s.units||[]).find(member=>member.id===id&&!member.vassal&&!member.vassalId)||(s.combat?.enemies||[]).find(member=>member.id===id)||(prisoner?.character||prisoner?.snapshot||findCharacter(s,prisoner?.capturedFromId)||null);}
+  function isCapturedVassalTarget(s,target){return !!target&&target.status==="captured"&&!s.combat?.active&&((s.combat?.enemies||[]).some(member=>member.id===target.id)||!!prisonerRecordForCharacter(s,target.id));}
   function equippedItemDefinition(item){
     if(!item)return null;
     if(typeof item==="string")return window.GameItemCatalog?.get?.(item)||window.GameItemCatalog?.list?.({}).find(def=>def.name===item)||null;
@@ -2601,6 +2603,8 @@
   function startVassalChallenge(s,targetId){
     if(s.combat?.active)throw new Error("A vassalization challenge cannot begin during active combat.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("Choose a valid vassalization target.");
+    const heldPrisoner=prisonerRecordForCharacter(s,target.id);if(heldPrisoner&&Number(heldPrisoner.will??100)>0)throw new Error("The prisoner's Will must be completely broken before Force Vassal can begin.");
+    if(heldPrisoner&&(Number(s.player?.level)<3||s.player?.raceChosen!==true))throw new Error("Force Vassal requires Demon Lord level 3 and a selected race.");
     const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),method=VASSAL_CHALLENGE_METHODS[race];
     if(!method)throw new Error("This Demon Lord race does not use a vassalization minigame.");
     const status=vassalRecruitmentStatus(s,target);
@@ -2632,7 +2636,9 @@
   function completeVassalRecruitment(s,targetId,options={}){
     if(s.combat?.active)throw new Error("Vassalization can only be completed after combat ends.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("The vassalization target is no longer available.");
-    const isEnemy=(s.combat?.enemies||[]).some(member=>member.id===target.id),isFriendly=(s.units||[]).some(member=>member.id===target.id&&!member.vassal&&!member.vassalId);
+    const heldPrisoner=prisonerRecordForCharacter(s,target.id),isPrisoner=!!heldPrisoner,isEnemy=isPrisoner||(s.combat?.enemies||[]).some(member=>member.id===target.id),isFriendly=(s.units||[]).some(member=>member.id===target.id&&!member.vassal&&!member.vassalId);
+    if(isPrisoner&&Number(heldPrisoner.will??100)>0)throw new Error("The prisoner's Will must be completely broken before Force Vassal can complete.");
+    if(isPrisoner&&(Number(s.player?.level)<3||s.player?.raceChosen!==true))throw new Error("Force Vassal requires Demon Lord level 3 and a selected race.");
     if(!isEnemy&&!isFriendly)throw new Error("Choose a valid friendly unit or captured enemy.");
     if(isEnemy&&!isCapturedVassalTarget(s,target))throw new Error("An enemy must be captured before vassalization.");
     if(isFriendly&&target.status!=="active")throw new Error("Only an active allied unit can become a vassal.");
@@ -2709,7 +2715,8 @@
       else {target.count=count-1;target.maxHp=Math.max(1,(Number(target.maxHp)||unitHp*count)-unitHp);target.hp=Math.max(0,(Number(target.hp)||0)-unitHp*ratio);target.totalSize=stackSizeFor(target);target.poise=target.totalSize*10;}
     }else if(isEnemy){
       target.status="captured";target.vassalizedById=v.id;
-      s.prisoners=(s.prisoners||[]).filter(prisoner=>prisoner.capturedFromId!==target.id);
+      if(isPrisoner)setPrisonerFate(s,heldPrisoner,"vassalized",{vassalId:v.id,vassalName:v.name});
+      s.prisoners=(s.prisoners||[]).filter(prisoner=>prisoner.capturedFromId!==target.id&&prisoner.id!==heldPrisoner?.id);
     }
     if(method==="elven_covenant"){
       const cost=nextElfCovenantApCost(s);
@@ -3836,8 +3843,8 @@
     root.version=1;
     root.demonLord=root.demonLord||{reports:[],dossiers:{dungeons:{},countries:{},parties:{}},codex:{lore:[],mechanics:[],bestiary:[]}};
     root.demonLord.reports=Array.isArray(root.demonLord.reports)?root.demonLord.reports:[];
-    root.demonLord.dossiers=root.demonLord.dossiers||{dungeons:{},countries:{},parties:{}};
-    for(const key of ["dungeons","countries","parties","guilds"])root.demonLord.dossiers[key]=root.demonLord.dossiers[key]||{};
+    root.demonLord.dossiers=root.demonLord.dossiers||{dungeons:{},countries:{},parties:{},prisoners:{}};
+    for(const key of ["dungeons","countries","parties","guilds","prisoners"])root.demonLord.dossiers[key]=root.demonLord.dossiers[key]||{};
     root.demonLord.codex=root.demonLord.codex||{lore:[],mechanics:[],bestiary:[]};
     for(const key of ["lore","mechanics","bestiary"])root.demonLord.codex[key]=Array.isArray(root.demonLord.codex[key])?root.demonLord.codex[key]:[];
     root.order=root.order||{countries:{},guilds:{}};
@@ -3863,7 +3870,7 @@
   function ensureOrderIntelCountry(s,countryId){
     const root=ensureIntelligenceSystems(s),id=String(countryId||"").trim();
     if(!id)throw new Error("A country identifier is required for an ORDER intelligence record.");
-    return root.order.countries[id]||(root.order.countries[id]={countryId:id,reports:[],dossiers:{dungeons:{},countries:{},parties:{}},codex:{bestiary:[],mechanics:[]},lastReportTurn:0});
+    return root.order.countries[id]||(root.order.countries[id]={countryId:id,reports:[],dossiers:{dungeons:{},countries:{},parties:{},prisoners:{}},codex:{bestiary:[],mechanics:[]},lastReportTurn:0});
   }
   function addDemonLordIntelReport(s,report){
     const root=ensureIntelligenceSystems(s),entry={id:uid("intel-report"),turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:50,verified:false,...clone(report)};
@@ -3969,7 +3976,11 @@
   function collectDemonLordTargetFacts(s,operation,level,confidence){
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,facts=[],target=String(operation.targetId||"").toLowerCase(),targetName=String(operation.targetName||"").toLowerCase();
     const add=(key,value)=>facts.push({key,value:String(value),source:operation.actorName,turn:s.meta?.turn||1,confidence,verified:false});
-    if(operation.targetType==="country"){
+    if(operation.targetType==="prisoner"||operation.targetType==="missing_adventurer"){
+      const prisoner=(s.prisoners||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId)||(s.prisonerHistory||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId);
+      if(prisoner){const discovery=recordPrisonerIntelDiscovery(s,prisoner,operation.countryId);const fate=discovery?.status||prisoner.actualStatus||prisoner.status||"unknown";add("missing_adventurer_identity",prisoner.name||operation.targetName);add("prisoner_current_status",["held","prisoner"].includes(fate)?"Alive · held in the dungeon":fate.replace(/_/g," "));if(level>=3&&prisoner.cellId){const cell=prisonCellRooms(s).find(room=>room.id===prisoner.cellId);if(cell)add("prisoner_location",cell.name+" · "+cell.x+","+cell.y);}}
+      else add("missing_adventurer_status","The party could not confirm the adventurer's fate.");
+    }else if(operation.targetType==="country"){
       const country=registry.countries[operation.targetId]||Object.values(registry.countries).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
       if(country){
         add("country_identity",country.name||country.id);
@@ -4044,7 +4055,7 @@
     if(party.status!=="active"||party.intelMissionId||!(party.memberIds||[]).every(id=>{const c=registry.adventurers[id];return c&&c.status==="active"&&c.availableForAdventure!==false;}))throw new Error("That party is not available for an intelligence expedition.");
     const source=options.source==="guild_guest"?"guild_guest":"country_scouting",guildId=String(options.guildId||party.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
     if(source==="guild_guest"&&(!guild||party.guildId!==guildId))throw new Error("Guild guest exploration requires a party affiliated with a funded guild.");
-    const targetType=["dungeon","country","world","party","guild"].includes(String(options.targetType||"dungeon"))?String(options.targetType||"dungeon"):"dungeon",targetId=String(options.targetId||"unknown-dungeon").trim()||"unknown-dungeon",targetName=String(options.targetName||targetId).trim()||targetId;
+    const targetType=["dungeon","country","world","party","guild","prisoner","missing_adventurer"].includes(String(options.targetType||"dungeon"))?String(options.targetType||"dungeon"):"dungeon",targetId=String(options.targetId||"unknown-dungeon").trim()||"unknown-dungeon",targetName=String(options.targetName||targetId).trim()||targetId;
     const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),cost=Math.max(1,Math.floor(Number(options.cost)||80+durationDays*25)),wallet=source==="guild_guest"?guild:country;
     if(source!=="guild_guest")initializeCountryIntelTreasury(country);
     const availableFunds=Number(source==="guild_guest"?wallet.treasury:wallet.intelTreasury)||0;
@@ -4060,7 +4071,11 @@
   function collectOrderTargetFacts(s,operation,level,confidence){
     const registry=ensureOrderSystems(s).namedAdventurers,root=ensureIntelligenceSystems(s),facts=[],target=String(operation.targetId||"").toLowerCase(),targetName=String(operation.targetName||"").toLowerCase();
     const add=(key,value)=>facts.push({key,value:String(value),source:operation.partyName,turn:s.meta?.turn||1,confidence,verified:false});
-    if(operation.targetType==="country"){
+    if(operation.targetType==="prisoner"||operation.targetType==="missing_adventurer"){
+      const prisoner=(s.prisoners||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId)||(s.prisonerHistory||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId);
+      if(prisoner){const discovery=recordPrisonerIntelDiscovery(s,prisoner,operation.countryId),fate=discovery?.status||prisoner.actualStatus||prisoner.status||"unknown";add("missing_adventurer_identity",prisoner.name||operation.targetName);add("prisoner_current_status",["held","prisoner"].includes(fate)?"Alive · held in the dungeon":fate.replace(/_/g," "));if(level>=3&&prisoner.cellId){const cell=prisonCellRooms(s).find(room=>room.id===prisoner.cellId);if(cell)add("prisoner_location",cell.name+" · "+cell.x+","+cell.y);}}
+      else add("missing_adventurer_status","The party could not confirm the adventurer's fate.");
+    }else if(operation.targetType==="country"){
       const country=registry.countries[operation.targetId]||Object.values(registry.countries).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
       if(country){add("country_identity",country.name||country.id);if(level>=2)add("adventurer_population",Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+" adventurers in the national pool");if(level>=3)add("field_roster",(country.partyIds||[]).length+" active parties identified");if(level>=4){const head=registry.governmentHeads?.[country.governmentHeadId];if(head)add("government_head",head.name+" · "+(head.overallRank||head.rank||"unknown")+" overall rank");}}
       else add("country_unconfirmed","The party reached the reported region but could not identify a matching country record.");
@@ -4088,7 +4103,7 @@
     if(party){party.status="active";delete party.intelMissionId;party.lastIntelMissionTurn=s.meta.turn;}
     for(const id of operation.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=true;}
     const report={type:operation.source==="guild_guest"?"guild_guest_exploration":"dungeon_exploration",title:operation.targetName+" exploration report",summary:operation.partyName+" returned after "+operation.durationDays+" days. The party submitted "+facts.length+" confidence-rated field observation(s); unexplored interior details remain unknown.",source:operation.partyName,sourceType:operation.source==="guild_guest"?"guild guest":"adventurer party",confidence,verified:false,intelligenceLevel:level,targetType:operation.targetType,targetId:operation.targetId,partyId:operation.partyId,guildId:operation.guildId||null,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)};
-    const dossierOwner=ensureOrderIntelCountry(s,operation.countryId),dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":"countries";
+    const dossierOwner=ensureOrderIntelCountry(s,operation.countryId),dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":["prisoner","missing_adventurer"].includes(operation.targetType)?"prisoners":"countries";
     dossierOwner.dossiers[dossierType]=dossierOwner.dossiers[dossierType]||{};
     dossierOwner.dossiers[dossierType][operation.targetId]=dossierOwner.dossiers[dossierType][operation.targetId]||{id:operation.targetId,name:operation.targetName,level:0,facts:[]};
     const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,level));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
@@ -4104,6 +4119,8 @@
   function startOrderExplorationRaid(s,options={}){
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,countryId=String(options.countryId||"").trim(),country=registry.countries[countryId];
     if(!country)throw new Error("Choose a country with a persistent adventurer roster.");
+    const activeTruce=(s.world?.prisonerTruces||[]).find(truce=>truce.status==="active"&&truce.countryId===countryId&&(Number(s.meta?.day)||1)<Number(truce.expiresDay));
+    if(activeTruce)throw new Error("A ten-day prisoner truce with "+country.name+" prevents this country from sending another raid.");
     if(!isOrderRaidingAllowed(s))throw new Error("ORDER has not yet organized a coordinated dungeon expedition.");
     const source=options.source==="guild_guest"?"guild_guest":"country",guildId=String(options.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
     if(source==="guild_guest"&&!guild)throw new Error("Guild guest exploration requires a registered guild.");
@@ -4732,7 +4749,8 @@
     exploration:{name:"Exploration",trapChance:.1,loot:1.1,combat:1},
     questing:{name:"Questing",trapChance:.35,loot:1,combat:1},
     dungeon_snipe:{name:"Dungeon Snipe",trapChance:.35,loot:0,combat:2.5},
-    rescue_captive:{name:"Rescue Captive",trapChance:.05,loot:0,combat:.1}
+    rescue_captive:{name:"Rescue Captive",trapChance:.05,loot:0,combat:.1},
+    find_missing_adventurer:{name:"Find Missing Adventurer",trapChance:.1,loot:0,combat:.25}
   });
   function getInvaderPartyStatus(s){
     const members=(s.combat?.enemies||[]),active=members.filter(e=>e.status==="active"),remaining=members.filter(e=>["active","downed"].includes(e.status));
@@ -4754,7 +4772,7 @@
     if(!s.combat?.active||!s.combat.partyState)throw new Error("There is no active invading party.");
     if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");
     if(objective==="dungeon_snipe"&&(s.combat.enemies||[]).some(e=>!(String(e.rank||"F").toUpperCase()==="S"||(String(e.rank||"F").toUpperCase()==="A"&&["healer","support"].includes(String(e.role||e.className||"").toLowerCase())))))throw new Error("Dungeon Snipe parties may contain only S-rank adventurers or A-rank healers/support.");
-    const party=s.combat.partyState;if(objective==="rescue_captive"){const prisoner=(s.prisoners||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId)||(s.prisoners||[])[0];if(!prisoner)throw new Error("There are no captives to rescue.");party.rescueTargetId=prisoner.id;party.rescueTargetPosition=prisoner.position?{...prisoner.position}:{...(party.entrance||{x:0,y:0})};}else{party.rescueTargetId=null;party.rescueTargetPosition=null;}party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
+    const party=s.combat.partyState;if(objective==="rescue_captive"||objective==="find_missing_adventurer"){const temporary=(s.combat.temporaryCaptives||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId),prisoner=temporary||(s.prisoners||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId)||(objective==="find_missing_adventurer"?(s.prisonerHistory||[]).find(p=>p.id===quest?.targetId||p.capturedFromId===quest?.targetId):null)||(s.prisoners||[])[0];if(!prisoner)throw new Error(objective==="rescue_captive"?"There are no captives to rescue.":"There are no missing-adventurer leads to investigate.");party.rescueTargetId=prisoner.id;party.rescueTargetPosition=prisoner.position?{...prisoner.position}:{...(party.entrance||{x:0,y:0})};party.rescueCellId=prisoner.cellId||prisoner.reservedCellId||null;party.rescueProgressTurns=0;}else{party.rescueTargetId=null;party.rescueTargetPosition=null;party.rescueCellId=null;party.rescueProgressTurns=0;}party.objective=objective;party.quest=quest?clone(quest):null;party.target=null;party.stuckTurns=0;party.mode="explore";
     if(objective==="dungeon_snipe"){party.snipeAssignments=(s.combat.enemies||[]).map((e,i)=>({id:e.id,role:i<Math.ceil(s.combat.enemies.length*.7)?"core":"distraction"}));}
     addEvent(s,"combat","Invading party objective changed to "+INVADER_OBJECTIVES[objective].name+".");
     return {objective,quest:party.quest};
@@ -4788,7 +4806,7 @@
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
-    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=objective==="rescue_captive"?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(s.prisoners||[])[0]):null;if(objective==="rescue_captive"&&!rescuePrisoner)throw new Error("There are no captives to rescue.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
+    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=["rescue_captive","find_missing_adventurer"].includes(objective)?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(objective==="find_missing_adventurer"?(s.prisonerHistory||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId):null)||(s.prisoners||[])[0]):null;if(["rescue_captive","find_missing_adventurer"].includes(objective)&&!rescuePrisoner)throw new Error(objective==="rescue_captive"?"There are no permanent captives to rescue.":"There are no missing-adventurer leads to investigate.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
     const deploymentRoster=(Array.isArray(options.adventurers)?options.adventurers:[]).slice(0,partyLimit);
     const deploymentPartyCounts=new Map();
     for(const member of deploymentRoster){const key=member.partyId||"legacy-deployment";deploymentPartyCounts.set(key,(deploymentPartyCounts.get(key)||0)+1);}
@@ -4906,7 +4924,7 @@
       if(window.GameClassCatalog?.classes)attachClassPlaystyles(enemies,window.GameClassCatalog);
     s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:s.player?.position&&(!s.player.currentFloorId||s.player.currentFloorId===f.id)?{x:s.player.position.x,y:s.player.position.y}:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,orderRaid:!!options.orderRaid,missionSource:options.missionSource||null,countryId:options.countryId||enemies.find(member=>member.countryId)?.countryId||null,guildId:options.guildId||null,initialLivingVassalIds:(s.vassals||[]).filter(v=>!["dead","defeated","captured"].includes(v.status)).map(v=>v.id),dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},primaryPartyId,partyLeaderStates,leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,orderRaid:!!options.orderRaid,missionSource:options.missionSource||null,countryId:options.countryId||enemies.find(member=>member.countryId)?.countryId||null,guildId:options.guildId||null,initialLivingVassalIds:(s.vassals||[]).filter(v=>!["dead","defeated","captured"].includes(v.status)).map(v=>v.id),dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},primaryPartyId,partyLeaderStates,leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",find_missing_adventurer:"investigate",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},rescueCellId:rescuePrisoner?.cellId||rescuePrisoner?.reservedCellId||null,rescueProgressTurns:0,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
     s.player.position={...s.combat.playerPosition};seedCombatThreatLedgers(s.combat,s.player,s.units.filter(u=>u.status==="active"&&u.floorId===f.id));for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
@@ -5005,7 +5023,176 @@
       }}
     updateBattleClearState(b);
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;if(s.meta.turn%3===1)s.meta.day++;updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
+
+  const PRISON_CELL_CAPACITY=8;
+  function ensurePrisonerSystems(s){
+    s.prisoners=Array.isArray(s.prisoners)?s.prisoners:[];
+    s.prisonerHistory=Array.isArray(s.prisonerHistory)?s.prisonerHistory:[];
+    s.prisonerSystem=s.prisonerSystem&&typeof s.prisonerSystem==="object"?s.prisonerSystem:{};
+    s.prisonerSystem.lastProcessedDay=Math.max(0,Math.floor(Number(s.prisonerSystem.lastProcessedDay)||0));
+    s.prisonerSystem.lastWillActionDay=Math.max(0,Math.floor(Number(s.prisonerSystem.lastWillActionDay)||0));
+    for(const p of s.prisoners){if(!p||typeof p!=="object")continue;if(!Number.isFinite(Number(p.will)))p.will=100;if(!Number.isFinite(Number(p.hunger)))p.hunger=3;p.hunger=clamp(Number(p.hunger),0,3);if(!p.status)p.status="prisoner";if(!p.cellId)p.legacyHolding=true;}
+    return s.prisonerSystem;
+  }
+  function prisonCellRooms(s){return (s.dungeon?.rooms||[]).filter(room=>room.template==="prison_cell");}
+  function prisonCellOccupancy(s,cellId,battle=null){return (s.prisoners||[]).filter(p=>p.cellId===cellId).length+((battle?.temporaryCaptives||s.combat?.temporaryCaptives||[]).filter(p=>p.reservedCellId===cellId).length);}
+  function findAvailablePrisonCell(s,battle=null){ensurePrisonerSystems(s);for(const cell of prisonCellRooms(s))if(prisonCellOccupancy(s,cell.id,battle)<PRISON_CELL_CAPACITY)return cell;return null;}
+  function createTemporaryCaptiveRecord(s,battle,target,cell,witnessIds=[],extra={}){
+    const countryId=target.countryId||battle.partyState?.countryId||null,countryName=target.country||target.countryName||battle.partyState?.country||battle.partyState?.hostCountry||null,registry=s.world?.order?.namedAdventurers,country=registry?.countries?.[countryId]||Object.values(registry?.countries||{}).find(c=>c.name===countryName),resolvedCountryId=country?.id||countryId;
+    return {id:uid("prisoner"),capturedFromId:target.id,capturedInEngagementId:battle.partyState?.engagementId||null,reservedCellId:cell.id,name:target.name,role:target.role,color:target.color,rank:target.rank,overallRank:target.overallRank||target.rank,level:Number(target.level||target.characterLevel)||1,status:"temporary_capture",capturedAtTurn:s.meta.turn,capturedDay:s.meta.day||1,countryId:resolvedCountryId,countryName:country?.name||countryName||null,partyId:target.partyId||battle.partyState?.primaryPartyId||null,floorId:battle.floorId,position:{...target.position},captureWitnessed:witnessIds.length>0,witnessIds:[...witnessIds],witnessCountryIds:resolvedCountryId?[...new Set([resolvedCountryId,...Object.values(registry?.countries||{}).filter(other=>{if(!other?.id||other.id===resolvedCountryId)return false;const forward=String(country?.relationships?.[other.id]||country?.relationship||"").toLowerCase(),reverse=String(other.relationships?.[resolvedCountryId]||other.relationship||"").toLowerCase();return ["friendly","cooperative","allied"].includes(forward)&&["friendly","cooperative","allied"].includes(reverse);}).map(other=>other.id)])]:[],will:100,hunger:3,character:clone(target),...extra};
+  }
+  function addPrisonerHistory(s,p,status="held",extra={}){
+    ensurePrisonerSystems(s);
+    let entry=s.prisonerHistory.find(item=>item.id===p.id||item.capturedFromId===p.capturedFromId);
+    if(!entry){entry={...clone(p),actualStatus:status,history:[]};s.prisonerHistory.push(entry);}
+    entry.actualStatus=status;entry.lastStatusTurn=s.meta?.turn||1;entry.lastStatusDay=s.meta?.day||1;entry.history=Array.isArray(entry.history)?entry.history:[];entry.history.unshift({status,turn:s.meta?.turn||1,day:s.meta?.day||1,...clone(extra)});if(entry.history.length>50)entry.history.length=50;
+    Object.assign(entry,clone(extra));return entry;
+  }
+  function setPrisonerFate(s,p,status,extra={}){if(!p)return null;p.actualStatus=status;p.lastStatusTurn=s.meta?.turn||1;p.lastStatusDay=s.meta?.day||1;return addPrisonerHistory(s,p,status,extra);}
+  function recordPrisonerDeath(s,p,reason="executed"){
+    const id=p?.capturedFromId||p?.character?.id||p?.snapshot?.id,registry=s.world?.order?.namedAdventurers;
+    if(id&&(registry?.adventurers?.[id]||registry?.governmentHeads?.[id])&&registry.adventurers?.[id]?.status!=="dead"&&registry.governmentHeads?.[id]?.status!=="dead"){
+      try{recordAdventurerDeaths(s,[id],{witnessedByPartyMembers:false,dungeonId:s.combat?.partyState?.dungeonId});}catch(error){}
+    }
+    updateCapturedCharacterStatus(s,p,"dead",{hp:0,available:false});
+    return id||null;
+  }
+  function updateCapturedCharacterStatus(s,p,status,options={}){
+    const id=p?.capturedFromId||p?.character?.id||p?.snapshot?.id;if(!id)return null;
+    const registry=s.world?.order?.namedAdventurers,char=registry?.adventurers?.[id]||registry?.governmentHeads?.[id]||p.character||p.snapshot;
+    if(char){char.status=status;if(options.hp!==undefined)char.hp=options.hp;if(options.available!==undefined)char.availableForAdventure=!!options.available;if(status==="dead"){char.availableForAdventure=false;char.deathDay=s.meta?.day||1;}}
+    const live=s.combat?.enemies?.find(member=>member.id===id);if(live){live.status=status;if(options.hp!==undefined)live.hp=options.hp;}
+    return char||live||null;
+  }
+  function prisonerRelationChanges(s,p,scale=1){
+    const id=p.capturedFromId||p.character?.id,registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties?.[p.partyId]||Object.values(registry.parties||{}).find(item=>(item.memberIds||[]).includes(id)),memberIds=[...new Set([...(party?.memberIds||[]),id].filter(Boolean))],country=registry.countries?.[p.countryId],leader=registry.governmentHeads?.[country?.leaderId]||registry.adventurers?.[country?.leaderId];
+    for(const memberId of memberIds)if(memberId!==id)adjustRelationship(s,memberId,id,{trust:2*scale,bond:2*scale},"A party member's fate changed after imprisonment.");
+    for(const memberId of memberIds)if(memberId!=="player")adjustRelationship(s,memberId,"player",{trust:2*scale,bond:2*scale});
+    if(leader&&leader.id!=="player")adjustRelationship(s,leader.id,"player",{trust:2*scale,bond:2*scale});
+  }
+  function applyPrisonerPoliticalConsequences(s,p,kind){
+    if(!p?.captureWitnessed)return false;
+    const severe=kind==="vassalized",penalty=severe?12:6,registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties?.[p.partyId]||Object.values(registry.parties||{}).find(item=>(item.memberIds||[]).includes(p.capturedFromId)),bonded=[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(member=>member?.id&&member.id!==p.capturedFromId&&Number(getRelationship(s,member.id,p.capturedFromId).bond)>=40).map(member=>member.id),ids=[...new Set([...(party?.memberIds||[]),...bonded,p.capturedFromId].filter(Boolean))];
+    for(const id of ids)if(id!=="player")adjustRelationship(s,id,"player",{trust:-penalty,bond:-Math.ceil(penalty*.5)},severe?"A witnessed prisoner was discovered as a forced vassal.":"A witnessed captive was executed.");
+    const country=registry.countries?.[p.countryId],leader=registry.governmentHeads?.[country?.leaderId]||registry.adventurers?.[country?.leaderId],vassalId=p.vassalId||p.vassalizedById;
+    if(leader&&leader.id!=="player")adjustRelationship(s,leader.id,"player",{trust:-penalty,bond:-Math.ceil(penalty*.5)});
+    if(severe&&vassalId){for(const id of [...ids,leader?.id].filter(Boolean))if(id!==vassalId){adjustRelationship(s,id,vassalId,{trust:-penalty,bond:-Math.ceil(penalty*.5)});adjustRelationship(s,vassalId,id,{trust:-Math.ceil(penalty*.5),bond:-Math.ceil(penalty*.5)});}}
+    if(kind==="executed")try{recordOrderThreat(s,"dungeon_killings",{country:p.countryName||country?.name,character:p.name});}catch(error){}
+    if(severe)try{recordOrderThreat(s,"dungeon_killings",{country:p.countryName||country?.name,character:p.name,multiplier:2});}catch(error){}
+    return true;
+  }
+  function finalizeTemporaryCaptives(s,battle){
+    const captives=battle?.temporaryCaptives||[];if(!captives.length)return {transferred:0,executed:0};
+    const survivorsGone=(battle.enemies||[]).every(member=>member.status==="captured"||["escaped","defeated","dead"].includes(member.status));
+    if(!survivorsGone)return {transferred:0,executed:0,pending:true};
+    ensurePrisonerSystems(s);let transferred=0,executed=0;
+    for(const temp of [...captives]){
+      const target=(battle.enemies||[]).find(member=>member.id===temp.capturedFromId)||temp.character||temp,reserved=(s.dungeon?.rooms||[]).find(room=>room.id===temp.reservedCellId&&room.template==="prison_cell");
+      if(!reserved||prisonCellOccupancy(s,reserved.id,battle)>PRISON_CELL_CAPACITY){
+        target.status="dead";target.hp=0;target.executed=true;setPrisonerFate(s,temp,"executed",{reason:"No prison capacity remained at permanent transfer."});recordPrisonerDeath(s,temp,"executed");applyPrisonerPoliticalConsequences(s,temp,"executed");executed++;
+        addEvent(s,"prisoner",temp.name+" was automatically executed because no Prison Cell space remained when the raid ended.",{capturedFromId:temp.capturedFromId});continue;
+      }
+      const prisoner={...clone(temp),status:"prisoner",cellId:reserved.id,reservedCellId:null,legacyHolding:false,actualStatus:"held",will:100,hunger:3,hungerMax:3,character:clone(target),position:{x:reserved.x,y:reserved.y},permanentCaptureDay:s.meta.day||1,lastStatusIntelDay:null,statusIntelByCountries:{},fateBeliefByCountry:{}};
+      s.prisoners.push(prisoner);addPrisonerHistory(s,prisoner,"held");transferred++;addEvent(s,"prisoner",temp.name+" was transferred into permanent custody in "+reserved.name+".",{prisonerId:prisoner.id,cellId:reserved.id});
+    }
+    battle.temporaryCaptives=[];return {transferred,executed};
+  }
+  function prisonerForAction(s,id){ensurePrisonerSystems(s);const p=s.prisoners.find(item=>item.id===id||item.capturedFromId===id);if(!p)throw new Error("That prisoner is no longer in permanent custody.");return p;}
+  function consumePrisonerFood(s){
+    const items=s.inventory?.items||[];
+    for(let index=0;index<items.length;index++){const item=items[index],key=item.catalogId||item.key||item.id,definition=window.GameItemCatalog?.get?.(key)||{};if(String(item.category||definition.category||"").toLowerCase()!=="food"||Number(item.count??1)<=0)continue;const count=Math.max(1,Math.floor(Number(item.count)||1));if(count>1)item.count=count-1;else items.splice(index,1);return item.name||definition.name||"Food";}
+    return null;
+  }
+  function processPrisonerDaily(s,day){
+    const system=ensurePrisonerSystems(s);if(system.lastProcessedDay===day)return {processed:false,day};system.lastProcessedDay=day;let fed=0,starved=0;
+    for(const p of [...s.prisoners]){const meal=consumePrisonerFood(s);if(meal){p.hunger=clamp((Number(p.hunger)||0)+1,0,3);p.lastMealDay=day;p.lastMealItem=meal;fed++;}else{p.hunger=Math.max(0,(Number(p.hunger??3)||0)-1);p.lastMissedMealDay=day;if(p.hunger<=0){p.status="dead";setPrisonerFate(s,p,"starved",{reason:"Hunger reached zero."});recordPrisonerDeath(s,p,"starved");s.prisoners=s.prisoners.filter(item=>item.id!==p.id);starved++;addEvent(s,"prisoner",p.name+" died after missing three daily meals.",{prisonerId:p.id});}}}
+    return {processed:true,day,fed,starved};
+  }
+  function tickPrisonerFateUncertainty(s,day){
+    ensurePrisonerSystems(s);let presumed=0;
+    for(const p of s.prisonerHistory){if(!p.captureWitnessed||day-(Number(p.capturedDay)||day)<30)continue;p.presumedDeadByCountries=p.presumedDeadByCountries||{};for(const countryId of p.witnessCountryIds||[])if(!p.statusIntelByCountries?.[countryId]&&!p.presumedDeadByCountries[countryId]){p.presumedDeadByCountries[countryId]={day,status:"presumed_dead"};presumed++;}}
+    return {presumed};
+  }
+  function recordPrisonerIntelDiscovery(s,p,countryId){
+    if(!p)return null;ensurePrisonerSystems(s);const id=String(countryId||p.countryId||"");if(!id)return null;
+    const history=s.prisonerHistory.find(item=>item.id===p.id||item.capturedFromId===p.capturedFromId)||p;
+    history.statusIntelByCountries=history.statusIntelByCountries||{};history.statusIntelByCountries[id]={day:s.meta?.day||1,turn:s.meta?.turn||1,status:history.actualStatus||p.status||"held"};
+    if(p.statusIntelByCountries){p.statusIntelByCountries[id]=clone(history.statusIntelByCountries[id]);p.lastStatusIntelDay=s.meta?.day||1;}
+    if((history.actualStatus||p.actualStatus)==="vassalized"&&!history.vassalizationPenaltyApplied){applyPrisonerPoliticalConsequences(s,history,"vassalized");history.vassalizationPenaltyApplied=true;p.vassalizationPenaltyApplied=true;}
+    return {countryId:id,status:history.actualStatus||p.actualStatus||"held",day:s.meta?.day||1};
+  }
+  function processPrisonCellRescue(s){
+    const b=s.combat;if(!b?.active||!b.partyState||b.partyState.objective!=="rescue_captive"||!b.partyState.rescueCellId)return {processed:false};
+    const party=b.partyState;if(party.rescueLastProcessedGlobalTurn===s.meta.turn)return {processed:false};party.rescueLastProcessedGlobalTurn=s.meta.turn;
+    const cell=prisonCellRooms(s).find(room=>room.id===party.rescueCellId);if(!cell){party.rescueProgressTurns=0;return {processed:true,progress:0};}
+    const active=(b.enemies||[]).filter(member=>member.status==="active"&&member.hp>0),atCell=active.some(member=>Math.max(Math.abs(member.position.x-cell.x),Math.abs(member.position.y-cell.y))<=1);
+    const defenders=[...(s.units||[]).filter(unit=>unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId),s.player].filter(unit=>Number(unit.hp)>0),threatened=defenders.some(unit=>unit.position&&Math.max(Math.abs(unit.position.x-cell.x),Math.abs(unit.position.y-cell.y))<=2),recentlyEngaged=Number.isFinite(Number(b.playerLastDamagedTurn))&&b.turn-Number(b.playerLastDamagedTurn)<2||Number.isFinite(Number(party.lastDamageDealtTurn))&&b.turn-Number(party.lastDamageDealtTurn)<2||(b.enemies||[]).some(member=>Number.isFinite(Number(member.lastDamageDealtTurn))&&b.turn-Number(member.lastDamageDealtTurn)<2);
+    if(!atCell||threatened||recentlyEngaged){party.rescueProgressTurns=0;return {processed:true,progress:0};}
+    party.rescueProgressTurns=(Number(party.rescueProgressTurns)||0)+1;if(party.rescueProgressTurns<3){b.log.unshift("The invading party is securing Prison Cell "+cell.name+" ("+party.rescueProgressTurns+"/3 safe turns).");return {processed:true,progress:party.rescueProgressTurns};}
+    const rescued=s.prisoners.filter(p=>p.cellId===cell.id);if(!rescued.length){party.rescueProgressTurns=0;return {processed:true,progress:0};}
+    const rescuer=party.leaderId||active[0].id;
+    for(const p of rescued){setPrisonerFate(s,p,"rescued",{rescuedByPartyId:party.primaryPartyId||null});const maxHp=Math.max(1,Number(p.character?.maxHp)||Number(p.character?.hp)||1),hp=Math.max(1,Math.ceil(maxHp*.1));updateCapturedCharacterStatus(s,p,"active",{hp,available:true});recordCharacterSavedFromCapture(s,rescuer,p.capturedFromId,{priorRaid:true});prisonerRelationChanges(s,p,.6);}
+    s.prisoners=s.prisoners.filter(p=>p.cellId!==cell.id);party.retreatReason="The party rescued "+rescued.length+" captive(s) from "+cell.name+" and is retreating to extract them.";for(const member of active)member.retreating=true;b.log.unshift(party.retreatReason);return {processed:true,progress:3,rescued:rescued.length};
+  }
+  function breakPrisonerWill(s,id){
+    const p=prisonerForAction(s,id),system=ensurePrisonerSystems(s),day=Number(s.meta?.day)||1;if(system.lastWillActionDay===day)throw new Error("The Demon Lord can attempt to break Will only once per in-game day.");
+    const maxAp=Math.max(1,Number(s.player.apMax)||100),cost=Math.max(1,Math.ceil(maxAp*.2));if(Number(s.player.ap)<cost)throw new Error("Not enough AP. Breaking Will costs "+cost+" AP (20% of maximum AP).");spendAP(s,cost);
+    const difference=knowledgeRankIndex(s.player)-knowledgeRankIndex(p.character||p),standard=10*Math.max(.1,1+difference*.1),loss=Math.max(1,Math.round(standard*(.8+Math.random()*.4))),before=Number(p.will??100);p.will=clamp(before-loss,0,100);p.lastWillActionDay=day;system.lastWillActionDay=day;
+    const entry=s.prisonerHistory.find(item=>item.id===p.id);if(entry){entry.will=p.will;entry.lastWillActionDay=day;}addEvent(s,"prisoner","The Demon Lord spent "+cost+" AP to break "+p.name+"'s Will by "+Math.min(before,loss)+" points ("+p.will+" remaining).",{prisonerId:p.id,knowledgeRankDifference:difference});return {prisonerId:p.id,apCost:cost,knowledgeRankDifference:difference,willLoss:Math.min(before,loss),will:p.will,day};
+  }
+  function releasePrisonerInternal(s,p,reason="released",scale=1){
+    const character=p.character||p.snapshot||findCharacter(s,p.capturedFromId),targetId=p.capturedFromId||character?.id;setPrisonerFate(s,p,reason,{releasedDay:s.meta.day||1});
+    if(character){character.status="active";character.availableForAdventure=true;character.hp=Math.max(1,Math.ceil((Number(character.maxHp)||Number(character.hp)||1)*.1));}
+    updateCapturedCharacterStatus(s,p,"active",{hp:character?.hp,available:true});prisonerRelationChanges(s,p,scale);s.prisoners=s.prisoners.filter(item=>item.id!==p.id);return {prisonerId:p.id,capturedFromId:targetId,name:p.name,reason};
+  }
+  function voluntaryReleasePrisoner(s,id){const p=prisonerForAction(s,id),result=releasePrisonerInternal(s,p,"released",3.5);addEvent(s,"prisoner",p.name+" was voluntarily released; relations improved with the adventurer, their party, and their country.",{prisonerId:p.id});return result;}
+  function executePrisoner(s,id){
+    const p=prisonerForAction(s,id);p.status="executed";setPrisonerFate(s,p,"executed",{executedDay:s.meta.day||1});recordPrisonerDeath(s,p,"executed");
+    if(p.captureWitnessed)applyPrisonerPoliticalConsequences(s,p,"executed");s.prisoners=s.prisoners.filter(item=>item.id!==p.id);addEvent(s,"prisoner",p.name+" was executed.",{prisonerId:p.id,witnessed:p.captureWitnessed});return {prisonerId:p.id,name:p.name,status:"executed",witnessed:p.captureWitnessed};
+  }
+  function hasCountryPrisonerIntel(s,countryId,countryName=null){
+    const dossiers=s.world?.intelligence?.demonLord?.dossiers?.countries||{},country=ensureOrderSystems(s).namedAdventurers.countries?.[countryId],name=country?.name||countryName;
+    return !!(dossiers[countryId]&&((Number(dossiers[countryId].level)||0)>0||(dossiers[countryId].facts||[]).length>0)||name&&dossiers[name]&&((Number(dossiers[name].level)||0)>0||(dossiers[name].facts||[]).length>0));
+  }
+  function canNegotiatePrisonerRansom(s,id){
+    const p=prisonerForAction(s,id),hasIntel=hasCountryPrisonerIntel(s,p.countryId,p.countryName),hasVassal=(s.vassals||[]).some(v=>!["dead","released"].includes(v.status)),level=Number(s.player?.level)||1,allowed=hasIntel&&(hasVassal||level>=10);
+    return {allowed,hasCountryIntel:hasIntel,hasVassal,level,countryId:p.countryId,reason:!hasIntel?"Country intelligence is required.":!hasVassal&&level<10?"You need at least one vassal or Demon Lord level 10.":"Negotiations are available."};
+  }
+  function countryForPrisoner(s,p){const registry=ensureOrderSystems(s).namedAdventurers;return registry.countries?.[p.countryId]||Object.values(registry.countries||{}).find(c=>c.name===p.countryName)||null;}
+  function registryCharacter(s,id){const registry=s.world?.order?.namedAdventurers;return registry?.governmentHeads?.[id]||registry?.adventurers?.[id]||null;}
+  function prisonerNegotiationChance(s,p,kind,premium=0){
+    const country=countryForPrisoner(s,p);if(!country)return 0;const leader=registryCharacter(s,country.governmentHeadId||country.leaderId),traits=leader?.nationalLeadership?.traits||{},leaderId=leader?.id||country.leaderId,relation=leaderId?getRelationship(s,leaderId,"player"):{trust:50,bond:10},fear=leaderId?getDiplomacyRelation(s,leaderId,"player").fear:0;
+    let chance=28+relation.trust*.24+relation.bond*.12+fear*.12+(Number(traits.diplomacy)||50)*.14+(Number(traits.pragmatism)||50)*.10+(100-(Number(traits.independence)||50))*.04+Math.min(12,adventurerRankIndex(p.overallRank||p.rank||"F")*2+Math.floor((Number(p.level)||1)/10))+Math.min(12,Math.sqrt(Math.max(0,Number(country.currentPopulation)||0))/100);
+    if(kind==="ransom")chance-=premium*.22+((Number(traits.greed)||50)-50)*.08;if(kind==="truce")chance+=8+((Number(traits.pragmatism)||50)-50)*.12+(100-(Number(traits.independence)||50))*.08;return clamp(Math.round(chance),3,95);
+  }
+  function requestPrisonerRansom(s,id){
+    const p=prisonerForAction(s,id),access=canNegotiatePrisonerRansom(s,id);if(!access.allowed)throw new Error(access.reason);const day=Number(s.meta?.day)||1;if(Number(p.lastRansomAttemptDay)>0&&day-Number(p.lastRansomAttemptDay)<3)throw new Error("Wait three in-game days before requesting another ransom offer.");
+    const country=countryForPrisoner(s,p);if(!country)throw new Error("The captive's host country is no longer available for negotiations.");if(!Number.isFinite(Number(country.ransomTreasury)))country.ransomTreasury=clamp(Math.round(Math.sqrt(Math.max(1,Number(country.currentPopulation)||1))*100),1000,100000);
+    const rank=adventurerRankIndex(p.overallRank||p.rank||"F"),base=Math.max(50,Math.round(60+Math.sqrt(Math.max(0,Number(country.currentPopulation)||0))*1.4+rank*110+(Number(p.level)||1)*8)),amount=Math.min(Math.max(0,Number(country.ransomTreasury)||0),base);if(amount<=0)throw new Error("The country cannot afford a ransom offer.");
+    p.lastRansomAttemptDay=day;p.ransomOffer={id:uid("ransom"),countryId:country.id||p.countryId,countryName:country.name||p.countryName,amount,createdDay:day,status:"pending",chance:prisonerNegotiationChance(s,p,"ransom",0)};addEvent(s,"prisoner",country.name+" offered "+amount+" Zenny for the return of "+p.name+".",{prisonerId:p.id,countryId:p.countryId});return clone(p.ransomOffer);
+  }
+  function rejectPrisonerRansom(s,id){const p=prisonerForAction(s,id);if(!p.ransomOffer||!["pending","counter_accepted"].includes(p.ransomOffer.status))throw new Error("There is no pending ransom offer to reject.");p.ransomOffer.status="rejected";p.ransomOffer.rejectedDay=s.meta.day||1;addEvent(s,"prisoner","The ransom offer for "+p.name+" was rejected. The captive remains imprisoned.",{prisonerId:p.id});return clone(p.ransomOffer);}
+  function acceptPrisonerRansom(s,id){
+    const p=prisonerForAction(s,id),offer=p.ransomOffer;if(!offer||!["pending","counter_accepted"].includes(offer.status))throw new Error("There is no accepted ransom offer available.");const country=countryForPrisoner(s,p),amount=Math.max(0,Number(offer.amount)||0);if(!country||Number(country.ransomTreasury)<amount)throw new Error("The country can no longer afford this ransom offer.");
+    country.ransomTreasury-=amount;s.inventory=s.inventory||{items:[],gold:0,silver:0,copper:0};s.inventory.gold=(Number(s.inventory.gold)||0)+amount;offer.status="accepted";offer.acceptedDay=s.meta.day||1;const released=releasePrisonerInternal(s,p,"ransomed",1);try{reduceOrderThreat(s,"reparations_paid",{country:p.countryName||country.name,character:p.name});}catch(error){}addEvent(s,"prisoner",country.name+" paid "+amount+" Zenny for "+p.name+".",{prisonerId:p.id,amount,countryId:p.countryId});return {offer:clone(offer),released,amount};
+  }
+  function counterPrisonerRansom(s,id,request){
+    const p=prisonerForAction(s,id),offer=p.ransomOffer;if(!offer||!["pending","counter_accepted"].includes(offer.status))throw new Error("A country-generated ransom offer is required before negotiating.");
+    const key=String(request||""),premium={10:10,20:20,50:50,100:100}[key],country=countryForPrisoner(s,p);if(!country)throw new Error("The country no longer exists.");
+    if(key==="truce"){const chance=prisonerNegotiationChance(s,p,"truce",0),roll=Math.random()*100,accepted=roll<chance;p.lastNegotiationRoll={type:"truce",chance,roll,accepted,day:s.meta.day||1};if(accepted){s.world=s.world||{};s.world.prisonerTruces=Array.isArray(s.world.prisonerTruces)?s.world.prisonerTruces:[];s.world.prisonerTruces.push({id:uid("prisoner-truce"),countryId:p.countryId,countryName:country.name,startDay:s.meta.day||1,expiresDay:(s.meta.day||1)+10,status:"active"});offer.status="truce_accepted";const released=releasePrisonerInternal(s,p,"ransomed",1);addEvent(s,country.name+" accepted a ten-day truce in exchange for "+p.name+".",{prisonerId:p.id,countryId:p.countryId});return {accepted:true,chance,roll,type:"truce",released};}addEvent(s,country.name+" rejected the ten-day truce counteroffer for "+p.name+".",{prisonerId:p.id,chance,roll});return {accepted:false,chance,roll,type:"truce"};}
+    if(!premium)throw new Error("Choose +10%, +20%, +50%, +100%, or a ten-day truce.");const requested=Math.round(Number(offer.amount)*(1+premium/100)),available=Math.max(0,Number(country.ransomTreasury)||0),chance=prisonerNegotiationChance(s,p,"ransom",premium),roll=Math.random()*100,accepted=roll<chance&&available>=requested;p.lastNegotiationRoll={type:"ransom",premium,chance,roll,accepted,day:s.meta.day||1};
+    if(accepted){offer.amount=requested;offer.status="counter_accepted";offer.counterPremium=premium;addEvent(s,country.name+" accepted the +"+premium+"% ransom counteroffer for "+p.name+".",{prisonerId:p.id,chance,roll,amount:requested});}else addEvent(s,country.name+" rejected the +"+premium+"% ransom counteroffer for "+p.name+".",{prisonerId:p.id,chance,roll});return {accepted,chance,roll,type:"ransom",amount:offer.amount};
+  }
+  function processPrisonerTruces(s,day){for(const truce of s.world?.prisonerTruces||[])if(truce.status==="active"&&day>=truce.expiresDay){truce.status="expired";truce.expiredDay=day;addEvent(s,"diplomacy",(truce.countryName||"The country")+" ended its ten-day prisoner truce.");}}
+
+  function getMissingAdventurerIntelTargets(s,countryId=null){
+    ensurePrisonerSystems(s);
+    return (s.prisonerHistory||[]).filter(p=>p.captureWitnessed).filter(p=>{
+      const witnesses=p.witnessCountryIds||[],countries=countryId?[String(countryId)]:witnesses;
+      return countries.some(id=>witnesses.includes(id)&&!p.statusIntelByCountries?.[id]);
+    }).map(p=>({id:p.id,capturedFromId:p.capturedFromId,name:p.name,countryId:p.countryId,countryName:p.countryName,status:p.actualStatus||p.status,day:p.capturedDay||p.capturedAtDay||null})).sort((a,b)=>(Number(a.day)||0)-(Number(b.day)||0));
+  }
+  function advanceGlobalTurn(s) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
   function syncPersistentRaidOutcome(s,b){
     const registry=s.world?.order?.namedAdventurers;
     if(!registry?.initialized)return {tracked:0,deaths:0,wipedParties:[]};
@@ -5117,6 +5304,7 @@
       }
       if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
       syncPersistentRaidOutcome(s,b);
+      finalizeTemporaryCaptives(s,b);
       recordCombatKnowledgeDiscoveries(s,b);
       if(b.partyState.objective==="exploration"&&b.partyState.orderRaid)recordDungeonExplorationIntel(s,{battle:b,countryId:b.partyState.countryId,dungeonId:b.partyState.dungeonId});
       for(const partyId of b.partyState.raidPartyIds||[]){const party=ensureOrderSystems(s).namedAdventurers.parties[partyId];if(party&&party.status!=="destroyed"&&party.status!=="wiped"&&(party.memberIds||[]).length>=2){party.status="active";delete party.raidMissionId;for(const id of party.memberIds||[]){const member=ensureOrderSystems(s).namedAdventurers.adventurers[id];if(member&&member.status==="active")member.availableForAdventure=true;}}}
@@ -5276,12 +5464,21 @@
       for(const u of targets)applyCombatTaunt(u,taunter,3,b.turn);
       log("The Demon Lord taunted "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="enemy_surrender"){
+      ensurePrisonerSystems(s);b.temporaryCaptives=Array.isArray(b.temporaryCaptives)?b.temporaryCaptives:[];
+      const staged=[],provisional=new Map();
       for(const u of targets){
-        u.status="captured";u.icon="⛓️";u.hp=0;u.retreating=false;u.equipment={};
-        s.prisoners=Array.isArray(s.prisoners)?s.prisoners:[];
-        if(!s.prisoners.some(p=>p.capturedFromId===u.id))s.prisoners.push({id:uid("prisoner"),capturedFromId:u.id,name:u.name,role:u.role,color:u.color,rank:u.rank,status:"prisoner",capturedAtTurn:s.meta.turn,disarmed:true,surrendered:true,floorId:b.floorId,position:{...u.position}});
+        let cell=null;
+        for(const candidate of prisonCellRooms(s)){
+          const occupied=prisonCellOccupancy(s,candidate.id,b)+(provisional.get(candidate.id)||0);
+          if(occupied<PRISON_CELL_CAPACITY){cell=candidate;break;}
+        }
+        if(!cell)throw new Error("There is not enough Prison Cell capacity to accept the entire surrender.");
+        provisional.set(cell.id,(provisional.get(cell.id)||0)+1);
+        const witnesses=b.enemies.filter(member=>member.id!==u.id&&["active","downed"].includes(member.status)).map(member=>member.id);
+        staged.push({target:u,temp:createTemporaryCaptiveRecord(s,b,u,cell,witnesses,{disarmed:true,surrendered:true})});
       }
-      log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured.");
+      for(const entry of staged){b.temporaryCaptives.push(entry.temp);entry.target.status="captured";entry.target.icon="⛓️";entry.target.hp=0;entry.target.retreating=false;entry.target.equipment={};}
+      log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured. They remain battlefield captives until the surviving allies flee.");
       updateBattleClearState(b);
     }else if(type==="enemy_trade"||type==="enemy_vassalage"||type==="enemy_duel"){
       if(args.accepted!==true)throw new Error("The opposing character has not accepted this offer or challenge.");
@@ -5300,18 +5497,22 @@
     if(!target)throw new Error("Only a downed invading party member can be captured.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>1)throw new Error("You must be on the same tile or an adjacent tile to capture an enemy.");
+    ensurePrisonerSystems(s);
+    const reservedCell=findAvailablePrisonCell(s,b);
+    if(!reservedCell)throw new Error("No Prison Cell has available capacity. The invader cannot be captured and must be left behind.");
     spendCombatBP(s,8);
     const targetWounds=woundTotals(target);
     const captureChance=clamp(5+Math.min(20,targetWounds.healthPct*100*.5)+Math.min(20,(Number(target.pain)||0)*.25)+(target.downedShock?20:0)+(statusAmount(target,"marked")*.2),1,95);
     const success=Math.random()*100<captureChance;
     if(success){
       target.status="captured";target.icon="⛓️";target.hp=0;
-      if(!Array.isArray(s.prisoners))s.prisoners=[];
       const party=b.partyState||(b.partyState={});
       party.engagementId=party.engagementId||uid("engagement");
       party.mode="combat";
-      s.prisoners.push({id:uid("prisoner"),capturedFromId:target.id,capturedInEngagementId:party.engagementId,name:target.name,role:target.role,color:target.color,rank:target.rank,status:"prisoner",capturedAtTurn:s.meta.turn,floorId:b.floorId,position:{...target.position}});
-      b.log.unshift("Capture successful: "+target.name+" is now your prisoner · "+Math.round(captureChance)+"% chance · 8 BP spent.");
+      b.temporaryCaptives=Array.isArray(b.temporaryCaptives)?b.temporaryCaptives:[];
+      const witnessIds=b.enemies.filter(member=>member.id!==target.id&&["active","downed"].includes(member.status)).map(member=>member.id);
+      b.temporaryCaptives.push(createTemporaryCaptiveRecord(s,b,target,reservedCell,witnessIds));
+      b.log.unshift("Capture successful: "+target.name+" is held on the battlefield; permanent custody waits until the surviving allies flee · "+Math.round(captureChance)+"% chance · 8 BP spent.");
     }else{
       b.log.unshift("Capture failed: "+target.name+" resisted · "+Math.round(captureChance)+"% chance · 8 BP spent.");
     }
@@ -6423,7 +6624,7 @@
       }
     }
     const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
-    const engagementCaptives=(s.prisoners||[]).filter(p=>p.status==="prisoner"&&p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
+    const engagementCaptives=[...(b.temporaryCaptives||[]),...(s.prisoners||[])].filter(p=>p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
     if(!allSeeObjective&&!party.retreatReason&&party.ambushState?.status==="preparing"){
       const state=party.ambushState;
       let movementMade=false;
@@ -6502,7 +6703,8 @@
             captiveUnit.icon=null;
             captiveUnit.retreating=false;
             delete captiveUnit.downedAtTurn;delete captiveUnit.downedAtRound;delete captiveUnit.downedHp;
-            s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);
+            if((b.temporaryCaptives||[]).some(p=>p.id===captive.id))b.temporaryCaptives=b.temporaryCaptives.filter(p=>p.id!==captive.id);
+            else s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);
             recordCharacterSavedFromCapture(s,rescuer.id,captiveUnit.id,{priorRaid:!!(captive.capturedInEngagementId&&captive.capturedInEngagementId!==party.engagementId)});
             b.log.unshift(rescuer.name+" reached "+captiveUnit.name+"'s tile and rescued them, spending all remaining "+bpSpent.toFixed(2)+" BP. They returned at 10% HP; injuries and status effects remain.");
           }
@@ -7031,7 +7233,7 @@
           if(b.turn-(memory.seenTurn||0)>1)delete enemy.objectMemory[id];
         }
         const remembered=Object.entries(enemy.objectMemory).filter(([id,m])=>{if(b.turn-m.seenTurn!==1)return false;if(m.type==="ally"){const hiddenTarget=allAllies().find(u=>u.id===id);if(hiddenTarget&&stealthTargetHidden(enemy,hiddenTarget))return false;}return true;}).map(([id,m])=>({...m,id}));
-        const objectiveMover=objective==="rescue_captive"||objective==="dungeon_snipe"||objective==="grinding"||objective==="vengeance"||(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))||(objective==="questing"&&party.quest)||(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow);
+        const objectiveMover=objective==="rescue_captive"||objective==="find_missing_adventurer"||objective==="dungeon_snipe"||objective==="grinding"||objective==="vengeance"||(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))||(objective==="questing"&&party.quest)||(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow);
         if(!seesCoreNow&&!seesDemonNow&&!visibleAlliesNow.length&&!sharedVisibleAllies.length&&!remembered.length&&!objectiveMover){
           // Ordinary members without a sighting return to formation; objective teams keep navigating toward their strategic target.
           break;
@@ -7097,12 +7299,19 @@
           continue;
         }
         let goal=objective==="dungeon_snipe"?core.position:b.playerPosition;
-        if(!forcedTauntTarget&&objective==="rescue_captive"){const captive=(s.prisoners||[]).find(p=>p.id===party.rescueTargetId),rescuePos=captive?.position||party.rescueTargetPosition;if(rescuePos){goal={x:rescuePos.x,y:rescuePos.y};if(!party.rescueCompleted&&distance(enemy.position,goal)<=1){party.rescueCompleted=true;const rescued=captive||null;if(captive)s.prisoners=s.prisoners.filter(p=>p.id!==captive.id);if(rescued?.capturedFromId)recordCharacterSavedFromCapture(s,enemy.id,rescued.capturedFromId,{priorRaid:!!(rescued.capturedInEngagementId&&rescued.capturedInEngagementId!==party.engagementId)});recordSuccessfulRaid(s,activeParty.map(member=>member.id));party.retreatReason="The party released "+(rescued?.name||"the captive")+" and is retreating to extract them. The party will avoid further combat.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);break;}}}
+        if(!forcedTauntTarget&&objective==="rescue_captive"){
+          const temporary=(b.temporaryCaptives||[]).find(p=>p.id===party.rescueTargetId||p.capturedFromId===party.rescueTargetId),captive=(s.prisoners||[]).find(p=>p.id===party.rescueTargetId),targetId=temporary?.capturedFromId||captive?.capturedFromId||party.rescueTargetId,cell=captive?.cellId?rooms.find(room=>room.id===captive.cellId):null,rescuePos=temporary?.position||captive?.position||party.rescueTargetPosition;
+          if(rescuePos){goal=cell?{x:cell.x,y:cell.y}:{x:rescuePos.x,y:rescuePos.y};if(temporary&&distance(enemy.position,goal)<=1){const rescuedEnemy=b.enemies.find(member=>member.id===targetId);if(rescuedEnemy){rescuedEnemy.status="active";rescuedEnemy.hp=Math.max(1,Math.ceil((Number(rescuedEnemy.maxHp)||1)*.1));rescuedEnemy.icon="👤";}b.temporaryCaptives=b.temporaryCaptives.filter(p=>p.id!==temporary.id);recordCharacterSavedFromCapture(s,enemy.id,targetId,{priorRaid:false});recordSuccessfulRaid(s,activeParty.map(member=>member.id));party.rescueCompleted=true;party.retreatReason="The party rescued "+(temporary.name||"the captive")+" from the battlefield and is retreating to extract them.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);break;}else if(captive&&cell&&distance(enemy.position,goal)<=1){party.rescueCellId=cell.id;party.rescueAtCell=true;}}
+        }
+        if(!forcedTauntTarget&&objective==="find_missing_adventurer"){
+          const captive=(s.prisoners||[]).find(p=>p.id===party.rescueTargetId)||(s.prisonerHistory||[]).find(p=>p.id===party.rescueTargetId),cell=captive?.cellId?rooms.find(room=>room.id===captive.cellId):null,rescuePos=cell?{x:cell.x,y:cell.y}:captive?.position;
+          if(rescuePos){goal={x:rescuePos.x,y:rescuePos.y};if(distance(enemy.position,goal)<=1&&!party.missingAdventurerLocated){party.missingAdventurerLocated=true;recordPrisonerIntelDiscovery(s,captive,party.countryId||captive.countryId);party.retreatReason="The party found information about "+captive.name+" and is returning with its report.";for(const member of activeParty)member.retreating=true;b.log.unshift(party.retreatReason);break;}}
+        }
         if(objective==="grinding"||objective==="vengeance"){const mobs=(s.units||[]).filter(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position);if(mobs.length)goal=mobs.sort((a,z)=>distance(enemy.position,a.position)-distance(enemy.position,z.position))[0].position;}
         if(objective==="questing"&&party.quest){const q=party.quest,type=q.targetType||"core";if(type==="core")goal=core.position;else if(type==="demon_lord")goal=b.playerPosition;else if(type==="mob"){const mob=(s.units||[]).find(u=>u.status==="active"&&u.hp>0&&u.floorId===b.floorId&&u.position&&(!q.targetId||u.id===q.targetId||u.unitKey===q.targetId));if(mob)goal=mob.position;}else if(type==="room"){const room=rooms.find(r=>r.id===q.targetId||r.template===q.targetId||r.name===q.targetId);if(room)goal={x:room.x,y:room.y};}else if(type==="staircase"){const stair=(floor(s,b.floorId).stairs||[])[0]||rooms.find(r=>r.template==="staircase");if(stair)goal=stair.position||{x:stair.x,y:stair.y};}}
         let visibleAllies=visibleAlliesNow.length?visibleAlliesNow:sharedVisibleAllies;
         if(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")visibleAllies=[];
-        if(objective==="rescue_captive")visibleAllies=[];
+        if(objective==="rescue_captive"||objective==="find_missing_adventurer")visibleAllies=[];
         if(objective==="exploration"&&party.coreSaboteurId&&enemy.id!==party.coreSaboteurId&&!seesDemonNow){visibleAllies=[];goal=party.explorationTarget||chooseExploreTarget();}
         if(objective==="looting"&&party.lootTeamIds?.includes(enemy.id)){visibleAllies=[];const chests=rooms.filter(r=>["chest","secret_loot"].includes(r.template)&&!party.discoveries?.includes(r.id));if(chests.length){const chest=chests.sort((a,z)=>distance(enemy.position,a)-distance(enemy.position,z))[0];goal={x:chest.x,y:chest.y};}}
         if(forcedTauntTarget===player){visibleAllies=[];goal={...b.playerPosition};}
@@ -7748,7 +7957,7 @@
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonRoom,moveDungeonMarker,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
+    placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });

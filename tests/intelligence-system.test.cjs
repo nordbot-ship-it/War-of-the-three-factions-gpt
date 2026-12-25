@@ -267,6 +267,47 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
   assert.equal(E.getIntelligenceDashboard(state).reports.length, 0);
 });
 
+test("a country party can investigate a witnessed missing adventurer and update only its country's prisoner dossier", () => {
+  const state = createState();
+  const country = initializeCountry(state, 30000);
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const captive = {
+    id: "missing-lead-1",
+    capturedFromId: "missing-adventurer-1",
+    name: "Missing Adventurer",
+    countryId: country.id,
+    witnessCountryIds: [country.id],
+    captureWitnessed: true,
+    capturedDay: state.meta.day,
+    actualStatus: "held",
+    status: "prisoner",
+    cellId: "prison-cell-1"
+  };
+  state.prisonerHistory.push(captive);
+
+  const leads = E.getMissingAdventurerIntelTargets(state, country.id);
+  assert.equal(leads.length, 1);
+  assert.equal(leads[0].id, captive.id);
+  const mission = E.startAdventurerIntelOperation(state, {
+    countryId: country.id,
+    partyId: party.id,
+    targetType: "missing_adventurer",
+    targetId: captive.id,
+    targetName: captive.name,
+    durationDays: 2
+  });
+
+  state.meta.turn = mission.dueTurn;
+  state.meta.day = mission.startDay + mission.durationDays;
+  E.tickIntelOperations(state);
+
+  const countryIntel = state.world.intelligence.order.countries[country.id];
+  assert.equal(state.prisonerHistory[0].statusIntelByCountries[country.id].status, "held");
+  assert.ok(countryIntel.dossiers.prisoners[captive.id].facts.some(fact => fact.key === "prisoner_current_status"));
+  assert.equal(E.getIntelligenceDashboard(state).reports.length, 0, "country prisoner intelligence must not leak to the Demon Lord");
+  assert.equal(E.getMissingAdventurerIntelTargets(state, country.id).length, 0, "confirmed missing-adventurer leads disappear from the unresolved list");
+});
+
 test("guild guest Explore uses guild funds and delivers its report to the guild and its home country", () => {
   const state = createState();
   const country = initializeCountry(state, 30000);
