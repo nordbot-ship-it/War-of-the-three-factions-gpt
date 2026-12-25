@@ -859,9 +859,11 @@
     const key=normalizeDemonLordRace(race),eligibility=getDemonLordRaceEligibility(s,key),affinity=RACE_ELEMENTAL_AFFINITIES[key];
     if(!affinity)throw new Error(`No elemental affinity has been assigned to ${race}.`);
     if(!eligibility.eligible)throw new Error("You do not meet the requirements to choose "+key.replace(/_/g," ")+".");
+    const resourceBefore=demonLordResourceSnapshot(s.player);
     s.player.race=key;s.player.raceChosen=true;s.player.elementalAffinity=affinity;
     ensureDemonLordRaceProgress(s.player);
     refreshDemonLordCurrentLight(s);
+    refreshDemonLordDerivedResources(s.player,{previous:resourceBefore});
     addEvent(s,"race",`Demon Lord race chosen: ${key}; affinity is now ${affinity}.`);
     return {race:s.player.race,elementalAffinity:affinity,stats:Object.fromEntries(STAT_NAMES.map(stat=>[stat,effectiveDemonLordStatRank(s.player,stat)]))};
   }
