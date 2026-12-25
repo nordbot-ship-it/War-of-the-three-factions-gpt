@@ -286,15 +286,19 @@ When an attack passes its hit check, the defender's AI chooses whether to attemp
 Short Sword catalogue entries are now displayed and typed as Sword and Shield. Stable item IDs remain unchanged so existing saves continue to resolve their equipment.
 
 
-## Invading-party prisoner capture and rescue
+## Invading-party prisoner capture, custody, and rescue
 
-Only the Demon Lord can capture an invading human, and the target must be downed. Allied defenders do not capture invaders automatically; invading parties do not attempt to capture defenders.
+Only the Demon Lord can capture an invading human, and the target must be downed. A capture is first a **temporary battlefield capture**, not a permanent prisoner. A successful capture reserves one space in a Prison Cell, but the captive stays with the active engagement and is not shown in the Prisoners tab while surviving allies remain on the map.
 
-- Each invading-party engagement receives its own identity. A successful player capture records that identity on the prisoner, so only party members captured during that exact engagement are eligible for rescue.
-- Rescue becomes available when the invading party is no longer engaged with any defender. It is not gated by the raid ending, the combat instance ending, or unrelated enemies remaining elsewhere on the map.
-- A surviving, non-retreating party member must move onto the captive's exact tile. Reaching that tile consumes all of that member's remaining Battle Points for the turn.
-- The rescued member returns to the active party at 10% of maximum HP. Their wounds, injuries, and status effects are preserved.
-- Once the party regroups and begins a later engagement, captives from the previous engagement are no longer eligible. They remain prisoners unless separately recovered through another system.
+- A Prison Cell costs 3 Dungeon Points and 20 AP to place, and holds up to eight prisoners. Captures without a free reserved slot fail before spending Battle Points. Surrenders reserve capacity for the whole group before changing any member's status.
+- Each engagement has its own identity. A surviving party member can still rescue a temporary captive by reaching their exact battlefield tile; the rescuer spends all remaining Battle Points and the rescued adventurer returns at 10% maximum HP with wounds and status effects preserved.
+- At battle end, temporary captives transfer to permanent Prison Cell custody only after all surviving invaders have fled or otherwise left the map. If a reserved cell no longer exists or has no valid capacity at transfer, that captive is automatically executed and recorded as dead.
+- Permanent captives appear in the Prisoners tab. Existing save entries without a cell remain as legacy holding records; they are not discarded or counted against newly built cell capacity.
+- An invading party that reaches a Prison Cell can attempt a cell rescue. One or more active party members must reach the cell, no defenders may threaten it, and neither side may have recently engaged. After three consecutive safe global turns, every prisoner in that cell is released. Any interruption resets the progress. Rescued adventurers return at 10% maximum HP with their persistent injuries and effects retained.
+- Permanent prisoners have Will (initially 100) and Hunger (3/3). The Demon Lord can spend 20% of maximum AP to Break Will once globally per in-game day. Will loss starts at 10 and is adjusted by the Demon Lord/prisoner's Knowledge-rank difference, then randomized by ±20%. Force Vassal is available only after Demon Lord level 3 and race selection, and only at 0 Will; it enters the race's existing recruitment requirements or minigame and still obeys normal capacity and eligibility.
+- Each in-game day, every prisoner consumes one Vault item in the Food category if available. Beer and future Food-category items count; intelligence expedition rations do not. Without food, Hunger drops by one. At 0 Hunger the prisoner dies.
+- Ransom requires country intelligence and either at least one active vassal or Demon Lord level 10. The country creates the initial offer; accepting pays the Demon Lord and releases the captive, while rejection leaves them imprisoned. Counteroffers can request 10%, 20%, 50%, or 100% more money, or a ten-day truce; each receives a leader/personality/relationship/treasury-based acceptance roll. Voluntary release gives a stronger positive relationship reward than ransom.
+- A witnessed capture creates a 30-day uncertainty window for the host country and its allies. Without status intelligence, they presume the captive dead; this is a belief state, not the actual fate. Intelligence operations can investigate a missing adventurer and reveal held, released, executed, starved, or vassalized status. Discovering a witnessed forced vassalization triggers additional threat and relationship penalties. Execution consequences are also gated by whether the original capture was witnessed.
 
 ## Persistent named adventurers and parties
 
