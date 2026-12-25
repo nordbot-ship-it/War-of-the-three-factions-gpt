@@ -1013,8 +1013,13 @@
   const statKey=stat=>String(stat).toLowerCase();
   function combatStatRank(unit,stat) {
     const key=statKey(stat),cap=key[0].toUpperCase()+key.slice(1),stats=unit?.stats||{},ranks=unit?.statRanks||{};
+    // Demon Lord base ranks live in player.stats; generic statRanks can be stale on older saves.
+    if(unit?.id==="player"){
+      if(unit.raceChosen)return effectiveDemonLordStatRank(unit,cap);
+      const playerRank=String((typeof stats[cap]==="string"?stats[cap]:null)??ranks[cap]??ranks[key]??"E").toUpperCase();
+      return playerRank==="SS"?"S":playerRank;
+    }
     const raw=String(ranks[cap]??ranks[key]??unit?.[key+"StatRank"]??unit?.[key+"Rank"]??stats[cap+"Rank"]??(typeof stats[cap]==="string"?stats[cap]:null)??"E").toUpperCase();
-    if(unit?.id==="player"&&unit.raceChosen)return effectiveDemonLordStatRank(unit,cap);
     return raw==="SS"?"S":raw;
   }
   function combatStatPoints(unit,stat) {
@@ -1455,6 +1460,57 @@
     unit.maxStamina=unit.baseMaxStamina;
     if(!Number.isFinite(unit.stamina))unit.stamina=unit.maxStamina;
     unit.stamina=clamp(unit.stamina,0,effectiveMaxStamina(unit));
+    return unit;
+  }
+  function demonLordMaxHpFor(unit={}) {
+    const bodyRank=combatStatRank(unit,"body");
+    return Math.max(1,Math.round(100*demonLordStatRankMultiplier(unit,"Body",bodyRank)));
+  }
+  function demonLordResourceSnapshot(unit={}) {
+    return {
+      hp:Math.max(0,Number(unit.hp)||0),
+      maxHp:Math.max(1,Number(unit.maxHp)||demonLordMaxHpFor(unit)),
+      stamina:Math.max(0,Number(unit.stamina)||0),
+      maxStamina:effectiveMaxStamina(unit),
+      mana:Math.max(0,Number(unit.mana)||0),
+      maxMana:effectiveMaxMana(unit)
+    };
+  }
+  function refreshDemonLordDerivedResources(unit={},options={}) {
+    if(unit?.id!=="player")return unit;
+    const previous=options.previous||demonLordResourceSnapshot(unit),preserveRatio=options.preserveRatio===true;
+    const hpRatio=clamp(previous.hp/Math.max(1,previous.maxHp),0,1);
+    const staminaRatio=clamp(previous.stamina/Math.max(1,previous.maxStamina),0,1);
+    const manaRatio=clamp(previous.mana/Math.max(1,previous.maxMana),0,1);
+    const nextBaseHp=demonLordMaxHpFor(unit);
+    unit.baseMaxHp=nextBaseHp;
+    // Rescale body-part health with the Demon Lord's new Body-derived maximum.
+    if(unit.bodyParts&&typeof unit.bodyParts==="object"){
+      for(const [part,multiplier] of Object.entries(BODY_PARTS)){
+        const old=unit.bodyParts[part];
+        if(!old)continue;
+        const oldMax=Math.max(1,Number(old.maxHp)||Number(old.hp)||1),nextMax=Math.max(1,Math.round(nextBaseHp*multiplier));
+        unit.bodyParts[part]={...old,maxHp:nextMax,hp:Math.round(nextMax*clamp(Number(old.hp)||0,0,oldMax)/oldMax)};
+      }
+    }
+    initializeBodyParts(unit);
+    const wounds=woundTotals(unit),localized=localizedInjuryEffects(unit);
+    const nextMaxHp=Math.max(1,Math.floor(nextBaseHp*(1-wounds.healthPct)*localized.healthCapacityMultiplier));
+    unit.maxHp=nextMaxHp;
+    unit.hp=preserveRatio?Math.round(nextMaxHp*hpRatio):Math.round(previous.hp+(nextMaxHp-previous.maxHp));
+    unit.hp=clamp(unit.hp,0,nextMaxHp);
+
+    const nextBaseStamina=maxStaminaFor(unit);
+    unit.baseMaxStamina=nextBaseStamina;unit.maxStamina=nextBaseStamina;
+    const nextMaxStamina=effectiveMaxStamina(unit);
+    unit.stamina=preserveRatio?Math.round(nextMaxStamina*staminaRatio):Math.round(previous.stamina+(nextMaxStamina-previous.maxStamina));
+    unit.stamina=clamp(unit.stamina,0,nextMaxStamina);
+
+    const nextBaseMana=maxManaFor(unit);
+    unit.baseMaxMana=nextBaseMana;unit.maxMana=nextBaseMana;
+    const nextMaxMana=effectiveMaxMana(unit);
+    unit.mana=preserveRatio?Math.round(nextMaxMana*manaRatio):Math.round(previous.mana+(nextMaxMana-previous.maxMana));
+    unit.mana=clamp(unit.mana,0,nextMaxMana);
     return unit;
   }
   function staminaDamage(unit,amount) {
