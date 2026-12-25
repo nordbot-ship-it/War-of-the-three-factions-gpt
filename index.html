@@ -126,7 +126,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <script src="territories.js"></script>
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
-<script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-2"></script>
+<script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-3"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -1383,7 +1383,7 @@ function dispatchSelectedExpedition(){
    const origin=active?.currentTileId||state.startTerritoryId;
    window.WorldExpeditions.dispatchPlayer(state.world,tiles,{
     day,originTileId:origin,destinationTileId:selectedTileId,homeTileId:state.startTerritoryId,
-    members,name:"Demon Lord's Raiding Party"
+    countryId:state.world.countries?.territoryCountry?.[state.startTerritoryId]||null,faction:"chaos",members,name:"Demon Lord's Raiding Party"
    });
   }
   expeditionEstimateCacheKey="";renderGame();drawMap("game");
