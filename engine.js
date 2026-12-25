@@ -2648,6 +2648,10 @@
     const classes=Object.values(window.GameSkillCatalogue?.classes||{}),matching=classes.filter(c=>String(c.rank||"F").toUpperCase()===String(rank||"F").toUpperCase());
     return matching.length?matching[Math.floor(Math.random()*matching.length)]:null;
   }
+  function adventurerRoleForClass(cls){
+    const category=String(cls?.category||"Physical Fighter");
+    return ({"Tank":"tank","Physical Fighter":"melee","Melee Fighter":"melee","Ranged Fighter":"ranged","Mage":"mage","Healer":"healer","Support":"support"})[category]||"melee";
+  }
   function adventurerName(country,sequence){
     const pool=window.GameCharacterNameData?.[String(country?.origin||"Old English")];
     const firstNames=pool?.firstNames?.length?pool.firstNames:ADVENTURER_FIRST_NAME_FALLBACK;
@@ -2666,7 +2670,7 @@
       id,name:name.name,firstName:name.firstName,lastName:name.lastName,sex:Math.random()<.5?"Female":"Male",age:18+Math.floor(Math.random()*35),
       country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
       isAdventurer:true,isNamedAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
-      classId,className,role:cls?.category||"Physical Fighter",classRank:String(classRank).toUpperCase(),
+      classId,className,classCategory:cls?.category||"Physical Fighter",role:adventurerRoleForClass(cls),classRank:String(classRank).toUpperCase(),
       level:1,characterLevel:1,statRanks,rank:"F",overallRank:"F",morality:50,partyId:null,
       renown:0,fame:0,infamy:0,achievements:{sRankDemonLordClear:false},
       records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,timesCaptured:0,memberLosses:0},
