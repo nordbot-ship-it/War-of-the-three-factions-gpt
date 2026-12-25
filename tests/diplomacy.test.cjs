@@ -159,6 +159,14 @@ test("embassies and treaties are persistent and treaty processing is daily-guard
   assert.equal(treaty.accepted, true);
   assert.ok(state.world.diplomacy.treaties.some(item => item.countryId === country.id && item.type === "trade_agreement" && item.status === "active"));
 
+  const borders = E.applyDiplomacyAction(state, {
+    type: "propose_treaty", countryId: country.id, treatyType: "open_borders"
+  });
+  assert.equal(borders.accepted, true);
+  assert.equal(state.world.order.countries[country.name].permitsForeignAdventurers, true);
+  assert.equal(E.canAdventurersEnterCountry(state, "Test", country.name), true,
+    "Open Borders must connect to the existing bilateral foreign-adventurer access check");
+
   const bondBefore = E.getRelationship(state, leader.id, "player").bond;
   state.meta.day += 1;
   const tick = E.processDiplomacyTurn(state);
