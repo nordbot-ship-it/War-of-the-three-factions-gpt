@@ -117,7 +117,14 @@ test("a monster-only player expedition applies party injuries without replacing 
       speed: 20, baseSpeed: 20, position: { x: 4, y: 3 }, floorId: "floor-1"
     }
   ];
-  game.state.units = localUnits.map(unit => ({ ...unit }));
+  const reserveUnit = {
+    id: "reserve-monster", name: "Reserve Monster", unitKey: "wolf", status: "active",
+    hp: 55, maxHp: 55, damage: 8, count: 1, size: 1, totalSize: 1,
+    maxStack: 4, poise: 10, role: "tank", rank: "C", overallRank: "C",
+    speed: 20, baseSpeed: 20, position: { x: 2, y: 2 }, floorId: "floor-1"
+  };
+  game.state.units = [...localUnits.map(unit => ({ ...unit })), reserveUnit];
+  game.state.prisoners = [{ id: "saved-prisoner", name: "Saved Prisoner", status: "captured" }];
   const attackerMembers = game.sourceParty.memberIds.map(id => game.registry.adventurers[id]);
   const defenderMembers = localUnits.map(unit => ({ ...unit, _raidMemberType: "unit" }));
   const result = E.resolveWorldRaidBattle(game.state, {
@@ -137,5 +144,7 @@ test("a monster-only player expedition applies party injuries without replacing 
   assert.equal(game.state.player.hp, originalPlayer.hp, "a Demon Lord not travelling with the party must not take the party's damage");
   assert.ok(game.state.units.some(unit => unit.id === "player-monster-one"));
   assert.ok(game.state.units.some(unit => unit.id === "player-monster-two"));
+  assert.ok(game.state.units.some(unit => unit.id === "reserve-monster"), "units left at home must remain in the saved dungeon roster");
+  assert.equal(game.state.prisoners[0].id, "saved-prisoner", "a travelling-party battle must not clear dungeon prisoners");
   assert.ok(!game.state.combat?.active);
 });
