@@ -237,8 +237,9 @@
   function dispatchNPC(world,tiles,options={}){
     const day=Math.max(1,Math.floor(Number(options.day)||1)),e=ensure(world,day);
     const partyId=String(options.partyId||"");
+    let previousExpedition=null;
     if(partyId){
-      const previous=partyRecord(e,partyId);
+      const previous=partyRecord(e,partyId);previousExpedition=previous;
       if(previous&&["in_transit","encounter"].includes(previous.status))throw new Error("This party is already travelling or engaged.");
       if(previous&&day<=Number(previous.orderLockUntilDay||0))throw new Error("This party is recovering from its last expedition and cannot be redirected yet.");
     }
@@ -261,6 +262,7 @@
       orderLockUntilDay:0,membersSnapshot:members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
       createdDay:day
     };
+    if(previousExpedition){previousExpedition.status="archived";previousExpedition.missionStatus="superseded";previousExpedition.archivedDay=day;}
     e.parties[id]=expedition;
     queueEvent(e,{id:idFor(e,"event"),type:"arrival",priority:1,day:expedition.arrivalDay,expeditionId:id,routeVersion:1});
     scheduleConflicts(world,tiles,expedition,day);
