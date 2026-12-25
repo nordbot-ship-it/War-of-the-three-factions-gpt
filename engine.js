@@ -5072,13 +5072,13 @@
   }
   function applyPrisonerPoliticalConsequences(s,p,kind){
     if(!p?.captureWitnessed)return false;
-    const severe=kind==="vassalized",penalty=severe?12:6,registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties?.[p.partyId]||Object.values(registry.parties||{}).find(item=>(item.memberIds||[]).includes(p.capturedFromId)),ids=[...new Set([...(party?.memberIds||[]),p.capturedFromId].filter(Boolean))];
+    const severe=kind==="vassalized",penalty=severe?12:6,registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties?.[p.partyId]||Object.values(registry.parties||{}).find(item=>(item.memberIds||[]).includes(p.capturedFromId)),bonded=[...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])].filter(member=>member?.id&&member.id!==p.capturedFromId&&Number(getRelationship(s,member.id,p.capturedFromId).bond)>=40).map(member=>member.id),ids=[...new Set([...(party?.memberIds||[]),...bonded,p.capturedFromId].filter(Boolean))];
     for(const id of ids)if(id!=="player")adjustRelationship(s,id,"player",{trust:-penalty,bond:-Math.ceil(penalty*.5)},severe?"A witnessed prisoner was discovered as a forced vassal.":"A witnessed captive was executed.");
     const country=registry.countries?.[p.countryId],leader=registry.governmentHeads?.[country?.leaderId]||registry.adventurers?.[country?.leaderId],vassalId=p.vassalId||p.vassalizedById;
     if(leader&&leader.id!=="player")adjustRelationship(s,leader.id,"player",{trust:-penalty,bond:-Math.ceil(penalty*.5)});
-    if(severe&&vassalId){for(const id of ids)if(id!==vassalId){adjustRelationship(s,id,vassalId,{trust:-penalty,bond:-Math.ceil(penalty*.5)});adjustRelationship(s,vassalId,id,{trust:-Math.ceil(penalty*.5),bond:-Math.ceil(penalty*.5)});}}
+    if(severe&&vassalId){for(const id of [...ids,leader?.id].filter(Boolean))if(id!==vassalId){adjustRelationship(s,id,vassalId,{trust:-penalty,bond:-Math.ceil(penalty*.5)});adjustRelationship(s,vassalId,id,{trust:-Math.ceil(penalty*.5),bond:-Math.ceil(penalty*.5)});}}
     if(kind==="executed")try{recordOrderThreat(s,"dungeon_killings",{country:p.countryName||country?.name,character:p.name});}catch(error){}
-    if(severe)try{recordOrderThreat(s,"dungeon_killings",{country:p.countryName||country?.name,character:p.name,multiplier:1.5});}catch(error){}
+    if(severe)try{recordOrderThreat(s,"dungeon_killings",{country:p.countryName||country?.name,character:p.name,multiplier:2});}catch(error){}
     return true;
   }
   function finalizeTemporaryCaptives(s,battle){
