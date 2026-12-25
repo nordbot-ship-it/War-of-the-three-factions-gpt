@@ -132,6 +132,36 @@ test("race eligibility is checked independently of Knowledge; D and C reveal onl
   assert.equal(E.getDemonLordRaceEligibility(state, "fallen_angel").requirementsRevealed, true);
 });
 
+test("Demon Lord race disclosures follow current Knowledge rank after rank-ups and on saves with stale stat caches", () => {
+  const state = createState();
+  state.player.level = 3;
+  state.player.sp = 100;
+
+  // Trigger the generic cache before ranking up, matching normal engine/UI access.
+  assert.equal(E.characterStatRank(state.player, "Knowledge"), "E");
+  E.rankUpStat(state, "Knowledge");
+  assert.equal(state.player.stats.Knowledge, "D");
+  assert.equal(state.player.statRanks.Knowledge, "D");
+  assert.equal(E.getDemonLordRaceEligibility(state, "oni").requirementsRevealed, true);
+  assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, false);
+
+  E.rankUpStat(state, "Knowledge");
+  assert.equal(state.player.stats.Knowledge, "C");
+  assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, true);
+
+  E.rankUpStat(state, "Knowledge");
+  assert.equal(state.player.stats.Knowledge, "B");
+  for (const race of ["human", "oni", "demonic", "elf", "dwarf", "slime", "beast", "fairy", "vampiric", "dragon", "fallen_angel"]) {
+    assert.equal(E.getDemonLordRaceEligibility(state, race).requirementsRevealed, true, race + " requirements should be visible at B Knowledge");
+  }
+
+  // Older saves may retain a stale generic cache even though the canonical stat is B.
+  state.player.statRanks.Knowledge = "E";
+  const reloaded = E.load(E.save(state));
+  assert.equal(E.demonLordKnowledgeCodex(reloaded).rank, "B");
+  assert.equal(E.getDemonLordRaceEligibility(reloaded, "fallen_angel").requirementsRevealed, true);
+});
+
 test("standard races enforce their attribute requirements and race acceptance cannot bypass them", () => {
   const state = createState();
   state.player.level = 3;
