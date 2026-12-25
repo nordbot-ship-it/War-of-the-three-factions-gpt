@@ -56,15 +56,19 @@
   if(!from&&!to)return {trust:50,bond:10};
   if(from&&to){
    const a=factionOf(from.factionAlignment),b=factionOf(to.factionAlignment);
-   if(a===b)return {trust:60,bond:20};
-   if((a==="chaos"&&b==="order")||(a==="order"&&b==="chaos"))return {trust:5,bond:0};
-   if((a==="neutral"&&b==="order")||(a==="order"&&b==="neutral"))return {trust:34,bond:5};
-   return {trust:48,bond:10};
+   let result;
+   if(a===b)result={trust:60,bond:20};
+   else if((a==="chaos"&&b==="order")||(a==="order"&&b==="chaos"))result={trust:5,bond:0};
+   else if((a==="neutral"&&b==="order")||(a==="order"&&b==="neutral"))result={trust:34,bond:5};
+   else result={trust:48,bond:10};
+   const fromLeader=leaderFor(ctx,from),diplomacy=Number(fromLeader?.nationalLeadership?.traits?.diplomacy)||50;
+   result.trust=clamp(Math.round(result.trust+((diplomacy-50)*.08)),0,100);
+   return result;
   }
   const c=(from||to),f=factionOf(c.factionAlignment);
-  if(f==="order")return {trust:from?12:18,bond:1};
-  if(f==="chaos")return {trust:from?58:62,bond:15};
-  return {trust:from?50:55,bond:10};
+  let result=f==="order"?{trust:from?12:18,bond:1}:f==="chaos"?{trust:from?58:62,bond:15}:{trust:from?50:55,bond:10};
+  if(from){const leader=leaderFor(ctx,from),pragmatism=Number(leader?.nationalLeadership?.traits?.pragmatism)||50;result.trust=clamp(Math.round(result.trust+((pragmatism-50)*.06)),0,100)}
+  return result;
  }
  function fearRecord(ctx,fromId,toId){
   const key=String(fromId)+"::"+String(toId),stored=ctx.diplomacy?.fearRelations?.[key];
@@ -217,10 +221,10 @@
   const f=factionOf(country.factionAlignment);
   const alignmentChanged=diplomatic.originalFactionAlignment&&diplomatic.originalFactionAlignment!=="chaos"&&f==="chaos";
   const playerRelation='<div class="dip-section"><h3>National Leader ↔ Demon Lord</h3><div class="dip-two-col"><div class="dip-mini-card"><strong>'+esc(leader?.name||"Country leader")+' → Demon Lord</strong><span>How the ruler regards the player Demon Lord.</span><div class="dip-relationship-grid" style="margin-top:8px">'+trustBondFearCards(leaderToPlayer)+'</div></div><div class="dip-mini-card"><strong>Demon Lord → '+esc(leader?.name||"Country leader")+'</strong><span>The player character’s directional relationship toward this ruler.</span><div class="dip-relationship-grid" style="margin-top:8px">'+trustBondFearCards(playerToLeader)+'</div></div></div></div>';
-  const neighbors=(country.neighborIds||[]).map(id=>ctx.countries.find(c=>c.id===id)).filter(Boolean);
-  const rivalRows=neighbors.slice(0,6).map(n=>{
-   const r=relation(ctx,country.leaderId,n.leaderId);
-   return '<div class="dip-list-row"><div><strong>'+esc(n.name)+'</strong><p>'+esc(factionName(n.factionAlignment))+' · Leader relationship: '+esc(r.trustRank)+' Trust / '+esc(r.bondRank)+' Bond / '+esc(r.fearRank)+' Fear</p></div><button type="button" data-dip-country="'+esc(n.id)+'">View</button></div>';
+  const otherCountries=ctx.countries.filter(item=>item.id!==country.id);
+  const rivalRows=otherCountries.map(n=>{
+   const r=relation(ctx,country.leaderId,n.leaderId),bordering=(country.neighborIds||[]).includes(n.id);
+   return '<div class="dip-list-row"><div><strong>'+esc(n.name)+(bordering?' · Bordering':'')+'</strong><p>'+esc(factionName(n.factionAlignment))+' · Leader relationship: '+esc(r.trustRank)+' Trust / '+esc(r.bondRank)+' Bond / '+esc(r.fearRank)+' Fear</p></div><button type="button" data-dip-country="'+esc(n.id)+'">View</button></div>';
   }).join("");
   return '<div class="dip-panel dip-profile"><div class="dip-title-row"><div class="dip-emblem">'+(f==="chaos"?"♜":f==="order"?"⚖":"✧")+'</div><div style="min-width:0;flex:1"><h2>'+esc(country.name)+'</h2><div class="dip-subtitle">'+esc(country.origin||"Unknown origin")+' · '+esc(country.polityTitle||"Realm")+' · Capital: '+esc(country.capitalName||"Unknown")+'</div><div class="dip-pills"><span class="dip-pill '+f+'">'+esc(factionName(f))+'</span><span class="dip-pill">'+esc(countryStatus(country))+'</span><span class="dip-pill">'+esc(country.governmentType||"Government unknown")+'</span>'+(alignmentChanged?'<span class="dip-pill chaos">Former '+esc(factionName(diplomatic.originalFactionAlignment))+'</span>':'')+'</div></div></div>'+
    '<div class="dip-overview-grid"><div class="dip-stat"><span>Territories</span><b>'+number(country.territoryCount||country.territoryIds?.length)+'</b></div><div class="dip-stat"><span>Population</span><b>'+number(pop.total)+'</b></div><div class="dip-stat"><span>Adventurers</span><b>'+number(pop.total?((Number(pop.order)||0)+(Number(pop.neutral)||0)):0)+'</b></div><div class="dip-stat"><span>Autonomy</span><b>'+number(diplomatic.autonomy??100)+'%</b></div></div>'+
@@ -229,7 +233,7 @@
    '<div class="dip-section"><h3>Leader Traits</h3>'+renderTraitGrid(leader)+'</div>'+
    playerRelation+
    '<div class="dip-section"><h3>Bordering Countries</h3>'+renderNeighbors(ctx,country)+'</div>'+
-   '<div class="dip-section"><h3>National Relationships with Neighbors</h3>'+(rivalRows||'<div class="dip-empty">No neighboring country relationships are available.</div>')+'</div>'+
+   '<div class="dip-section"><h3>National Relationships with Other Country Leaders</h3>'+(rivalRows||'<div class="dip-empty">No neighboring country relationships are available.</div>')+'</div>'+
    '<div class="dip-section"><h3>Faction Population Composition</h3><div class="dip-two-col">'+[['Chaos',pop.chaos],['Order',pop.order],['Neutral',pop.neutral]].map(([name,value])=>'<div class="dip-mini-card"><strong>'+name+'</strong><span>'+number(value)+' people · '+(pop.total?((value/pop.total)*100).toFixed(1):"0.0")+'%</span></div>').join("")+'</div></div></div>';
  }
  function renderCountryActions(ctx,country){
