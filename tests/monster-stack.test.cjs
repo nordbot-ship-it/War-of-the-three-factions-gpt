@@ -178,6 +178,22 @@ test("monster stacks skip their strongest attribute at S and invest in the next 
   assert.equal(stack.statProgress.Body, 1);
 });
 
+test("a stack moves to its next strongest stat immediately after its strongest stat reaches S", () => {
+  const stack = {
+    rank: "A",
+    sp: 2,
+    statRanks: { Magic: "C", Mana: "D", Body: "A", Power: "A", Knowledge: "B" },
+    statInvestment: { Power: 99 },
+    statProgress: { Power: 99 }
+  };
+
+  const result = E.autoInvestCharacterSP(stack, 2, { stack: true });
+  assert.equal(result.spent, 2);
+  assert.deepEqual(result.invested.map(item => item.stat), ["Power", "Body"]);
+  assert.equal(stack.statRanks.Power, "S");
+  assert.equal(stack.statProgress.Body, 1);
+});
+
 test("a monster stack with every attribute at S keeps unspent SP instead of wasting it", () => {
   const stack = {
     rank: "S",
