@@ -280,12 +280,19 @@
       for(let start=0;start<ids.length;start+=batchSize){
         const records=await io.loadRecords(ids.slice(start,start+batchSize));
         recordsProcessed+=records.length;
+        let processedInBatch=0;
         for(const lord of records){
-          if(!lord||lord.status==="dead"||lord.status==="absorbed")continue;
-          if(Number(lord.scheduler?.lastSimulatedDay)>=nextDay)continue;
-          const outcome=await runLordStrategicCycle(lord,{...strategy,day:nextDay,seed:strategy.seed});
-          lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
-          activeProcessed++;
+          processedInBatch++;
+          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&Number(lord.scheduler?.lastSimulatedDay)<nextDay){
+            const outcome=await runLordStrategicCycle(lord,{...strategy,day:nextDay,seed:strategy.seed});
+            lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
+            activeProcessed++;
+          }
+          if(processedInBatch%5===0){
+            if(typeof strategy.onBatchProgress==="function")
+              strategy.onBatchProgress({day:nextDay,cohortId,processed:Math.min(start+processedInBatch,ids.length),total:ids.length});
+            await yieldToEventLoop();
+          }
         }
         if(records.length)await io.saveRecords(records);
         if(typeof strategy.onBatchSaved==="function")strategy.onBatchSaved(records);
