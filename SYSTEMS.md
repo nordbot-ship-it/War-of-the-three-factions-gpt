@@ -292,3 +292,12 @@ Combat observation adds only the directly encountered adversary roles or monster
 ### Implementation boundary
 
 The event/report store, vassal and adventurer timed operations, country/guild treasury debits, the real exploration-raid entry, and Knowledge-gated disclosure are implemented. The future world-event calendar, autonomous faction raid scheduler, full guild lifecycle, diplomacy/payment-for-secrets interface, and mature counterintelligence/misinformation systems are still future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
+
+
+### Additional report and guild-exploration details
+
+- A guild can fund both the timed guest scouting operation and a real dungeon combat raid through startGuildGuestExplorationRaid. The latter uses the same ORDER objective and raid engine but debits guild treasury rather than country intelligence funds. Returning surviving parties publish the resulting observations to the home country and their registered guild.
+- Dungeon reports list only features supported by recorded observations: rooms on visited tiles, traps actually attempted or detected, monsters present on explored tiles or otherwise identified, and loot/secret rooms that were found. A hidden room is not reported merely because its coordinates exist in the dungeon data.
+- Vassal field-report depth is influenced by both the Demon Lord's Knowledge (analysis) and the vassal's Knowledge (field observation). Human country and guild report depth is influenced by the party's average Knowledge.
+- Hidden world-event signals track discovery separately for the Demon Lord and each ORDER country. One faction finding a clue does not automatically reveal it to another. Future human AI can read only its own reports using getOrderIntelligenceDashboard(state, countryId); the Demon Lord UI uses getIntelligenceDashboard(state).
+- Intelligence ownership tags on event-feed entries prevent ORDER-only departures and report returns from appearing in the Demon Lord's event history.
