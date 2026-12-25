@@ -312,7 +312,7 @@ test("countries can offer a paid voluntary expedition contract that parties may 
       xpZone: true, lootPotential: 25, publicKnowledge: true
     }]
   });
-  const seed = findSeed("p1|request|country-request-1", value => value < 0.95);
+  const seed = findSeed("p1|request|country-request-1", value => value < 0.6);
   const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
   const scheduler = game.world.expeditions.scheduler;
   const request = scheduler.requests[0];
@@ -363,7 +363,7 @@ test("refusing an urgent voluntary defense request damages party reputation", ()
     type: "city_under_attack", day: 1, countryId: "c1", tileId: "B",
     important: true
   });
-  const seed = findSeed("p1|request|country-request-1", value => value > 0.2);
+  const seed = findSeed("p1|request|country-request-1", value => value > 0.5);
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
   const request = game.world.expeditions.scheduler.requests[0];
   assert.equal(request.type, "offer");
