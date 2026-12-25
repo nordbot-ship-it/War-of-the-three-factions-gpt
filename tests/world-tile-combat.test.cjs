@@ -5,7 +5,8 @@ const WorldTileCombat = require("../world-tile-combat.js");
 
 const tiles = [
   { id: "A", neighbors: ["B"], terrain: "plains" },
-  { id: "B", neighbors: ["A"], terrain: "plains" }
+  { id: "B", neighbors: ["A", "C"], terrain: "plains" },
+  { id: "C", neighbors: ["B"], terrain: "plains" }
 ];
 
 function relation(status) {
@@ -20,8 +21,8 @@ function setup(status) {
     countryId: "human-country",
     faction: "order",
     name: "ORDER Wayfarers",
-    originTileId: "A",
-    destinationTileId: "B",
+    originTileId: "C",
+    destinationTileId: "A",
     members: [
       { id: "human-1", name: "Human One", level: 8, overallRank: "C", classRank: "B", hp: 80, maxHp: 100, speed: 10 },
       { id: "human-2", name: "Human Two", level: 6, overallRank: "D", classRank: "C", hp: 70, maxHp: 100, speed: 10 }
@@ -33,7 +34,7 @@ function setup(status) {
     countryId: "player",
     faction: "chaos",
     originTileId: "A",
-    destinationTileId: "B",
+    destinationTileId: "C",
     homeTileId: "A",
     members: [
       { id: "player", name: "Demon Lord", level: 10, overallRank: "A", hp: 100, maxHp: 100, speed: 10 },
