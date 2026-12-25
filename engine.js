@@ -392,20 +392,34 @@
   const KILL_XP_RANK_MULTIPLIER=Object.freeze({
     F:0.5,E:0.75,D:1,C:1.25,B:1.5,A:2,S:3,"S+":4,SS:5,SSR:6
   });
-  const DEMON_LORD_KILL_BASE_XP=3000;
+  const DEMON_LORD_KILL_BASE_XP=Number(DEMON_LORD_BASE_DEFINITION.baseXP);
+  if(!Number.isFinite(DEMON_LORD_KILL_BASE_XP)||DEMON_LORD_KILL_BASE_XP<0)throw new Error("The Demon Lord creature profile must define baseXP.");
   function isDemonLordXPTarget(target={}) {
-    return target.isDemonLord===true||
+    const definitionId=String(target.creatureDefinitionId||"").toLowerCase();
+    return target.isDemonLord===true||definitionId==="demon_lord"||definitionId.startsWith("demon_lord_")||
       String(target.race||"").toLowerCase().replace(/[ -]/g,"_")==="demon_lord"||
       String(target.unitKey||"").toLowerCase()==="demon_lord";
   }
+  function creatureDefinitionForXP(target={}) {
+    const ids=[target.creatureDefinitionId,target.unitKey];
+    for(const id of ids){
+      const definition=id&&UNIT_CATALOG[String(id)];
+      if(definition&&Number.isFinite(Number(definition.baseXP)))return definition;
+    }
+    if(isDemonLordXPTarget(target)){
+      const definition=demonLordCreatureDefinition(target);
+      return Number.isFinite(Number(definition?.baseXP))?definition:DEMON_LORD_BASE_DEFINITION;
+    }
+    const humanAdventurer=target.isAdventurer===true||target.adventurer===true||
+      String(target.race||"").toLowerCase().replace(/[ _-]/g,"")==="human";
+    return humanAdventurer?HUMAN_BASE_DEFINITION:null;
+  }
   function calculateKillXP(target={}) {
-    const isHumanAdventurer=target.isAdventurer===true||target.adventurer===true||
-      (String(target.race||"").toLowerCase().replace(/[ _-]/g,"")==="human"&&
-       /adventurer/i.test(String(target.unitKey||target.type||target.role||"")));
+    const definition=creatureDefinitionForXP(target);
+    const definitionBaseXP=Number(definition?.baseXP);
     const listedBaseXP=Number(target.baseXP);
-    const hasListedBaseXP=target.baseXP!==undefined&&target.baseXP!==null&&target.baseXP!==""&&Number.isFinite(listedBaseXP)&&listedBaseXP>=0;
-    const baseXP=isDemonLordXPTarget(target)?DEMON_LORD_KILL_BASE_XP:
-      isHumanAdventurer?50:(hasListedBaseXP?listedBaseXP:10);
+    const baseXP=Number.isFinite(definitionBaseXP)&&definitionBaseXP>=0?definitionBaseXP:
+      target.baseXP!==undefined&&target.baseXP!==null&&target.baseXP!==""&&Number.isFinite(listedBaseXP)&&listedBaseXP>=0?listedBaseXP:10;
     const creatureKilledTotalXP=Math.max(0,Number(target.totalXP??target.totalXp??target.lifetimeXP??target.cumulativeXP)||0);
     const totalRank=String(target.overallRank??target.rank??"F").trim().toUpperCase();
     const rankMultiplier=KILL_XP_RANK_MULTIPLIER[totalRank]??KILL_XP_RANK_MULTIPLIER.F;
