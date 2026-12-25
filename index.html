@@ -102,9 +102,10 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 @media(max-width:760px){body.in-game>header{padding:7px 10px}body.in-game>#mainInterfaceNav{padding:4px 8px}body.in-game>main>#game.active{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;overflow-y:auto;padding:8px;gap:6px}body.in-game>main>#game.active>.panel:first-child{grid-column:1;grid-row:1;padding:7px;align-items:stretch}body.in-game>main>#game.active>.panel:first-child .mapwrap{width:100%;max-width:none;flex:0 0 auto;margin:0}body.in-game>main>#game.active>.panel:nth-child(2){grid-column:1;grid-row:2}body.in-game>main>#game.active>.panel:nth-child(3){grid-column:1;grid-row:3}.world-map-info .mapmodes{max-width:none}.world-map-info .mapmodes button{padding:8px 6px;font-size:11px}}#topStatus{font-size:18px;font-weight:800;letter-spacing:.01em}.mapmodes{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.mapmodes button{flex:1 1 125px;padding:9px 11px;background:#202b31;border:1px solid #62727a;color:#d8e0df;font-size:12px}.mapmodes button.active{background:#52656b;border-color:#e0c77b;color:#fff;box-shadow:inset 0 0 0 1px #e0c77b}.maplegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#ccc;margin:10px 0}.swatch{display:inline-block;width:10px;height:10px;border:1px solid #ddd;margin-right:4px}.swatch.you{background:#bd3939}.swatch.chaos{background:#241b27}.swatch.order{background:#e7e5d8}.swatch.neutral{background:#78878a}.mapnote{font-size:12px;color:#aeb9bb}.start-actions{display:grid;gap:10px;margin-top:12px}.start-actions button{width:100%}
 @media(min-width:600px){.factions{grid-template-columns:repeat(3,1fr)}.faction{min-height:125px}}.hidden{display:none!important}
 </style>
+<link rel="stylesheet" href="diplomacy.css?v=political-leadership-1">
 </head>
 <body>
-<header><div class="brand">DUNGEON BATTLE ROYALE</div><div class="small" id="topStatus">Turn 1 · Day 1</div></header><nav id="mainInterfaceNav" class="sectionnav hidden" aria-label="Main interfaces"><button type="button" data-main-view="world" aria-pressed="false">World</button><button type="button" data-main-view="dungeon" aria-pressed="false">Dungeon</button><button type="button" id="gameMenu" class="menu-icon" aria-label="Open game menu" title="Menu">☰</button></nav>
+<header><div class="brand">DUNGEON BATTLE ROYALE</div><div class="small" id="topStatus">Turn 1 · Day 1</div></header><nav id="mainInterfaceNav" class="sectionnav hidden" aria-label="Main interfaces"><button type="button" data-main-view="world" aria-pressed="false">World</button><button type="button" data-main-view="dungeon" aria-pressed="false">Dungeon</button><button type="button" data-main-view="diplomacy" aria-pressed="false">Diplomacy</button><button type="button" id="gameMenu" class="menu-icon" aria-label="Open game menu" title="Menu">☰</button></nav>
 <main>
 <section id="home" class="screen active"><div class="menu stack"><div class="small">A text-based, turn-based world simulation</div><h1>World of<br>Three Factions</h1><p>A shattered fantasy world. Three factions. Ten years to decide its fate.</p><button id="newGame">Play</button><button id="loadMenu">Load Save</button><div class="notice">Mythic Continents & Elemental Isles · 20,000 land-qualified territories.</div></div></section>
 <section id="faction" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Choose your faction</h1><p>Your choice determines your starting position and the rules that govern you.</p><p class="small" id="atlasStatus" role="status">Loading the world atlas and preparing 20,000 territories…</p><div class="factions"><button class="faction chaos" id="chooseChaos" disabled><strong>Chaos</strong><span>Demon Lords · Playable</span></button><button class="faction" disabled><strong>Law / Order</strong><span>Not yet playable</span></button><button class="faction" disabled><strong>Neutral</strong><span>Not yet playable</span></button></div></section>
@@ -115,6 +116,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
+<section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><div class="diplomacy-eyebrow">WORLD AFFAIRS</div><h1>Diplomacy</h1><p>Manage relationships, agreements, foreign aid and political vassalage.</p></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
 <section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=named-adventurers-current-main-20261225-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
@@ -991,10 +993,29 @@ function sendDungeonInit(){
  const start=tileById.get(state.startTerritoryId);
  const countryId=state.world?.countries?.territoryCountry?.[state.startTerritoryId]||'';
  const country=state.world?.countries?.countries?.find(item=>item.id===countryId)||null;
- const adventurerCountries=(state.world?.countries?.countries||[]).map(item=>({
-  id:item.id,name:item.displayName||item.name||item.id,origin:item.origin||null,
-  startingAdventurerPopulation:Math.max(0,Math.floor(Number(item.population?.adventurers)||0))
- }));
+ const countryAtlas=state.world?.countries;
+ if(countryAtlas&&!countryAtlas.neighborIndexVersion){
+  const neighbors=new Map((countryAtlas.countries||[]).map(item=>[item.id,new Set()]));
+  const territoryCountry=countryAtlas.territoryCountry||{};
+  for(const tile of tiles){
+   const from=territoryCountry[tile.id];if(!from||!neighbors.has(from))continue;
+   for(const adjacentId of tile.neighbors||[]){const to=territoryCountry[adjacentId];if(to&&to!==from&&neighbors.has(to))neighbors.get(from).add(to);}
+  }
+  for(const item of countryAtlas.countries||[])item.neighborIds=[...(neighbors.get(item.id)||[])].sort();
+  countryAtlas.neighborIndexVersion=1;
+ }
+ const adventurerCountries=(state.world?.countries?.countries||[]).map(item=>{
+  const population=item.population||{};
+  const alignmentRows=[['chaos',Number(population.chaos)||0],['order',Number(population.order)||0],['neutral',Number(population.neutral)||0]].sort((a,b)=>b[1]-a[1]);
+  const factionAlignment=alignmentRows[0][1]===alignmentRows[1][1]?'neutral':alignmentRows[0][0];
+  return {
+   id:item.id,name:item.displayName||item.name||item.id,origin:item.origin||null,
+   startingAdventurerPopulation:Math.max(0,Math.floor(Number(population.adventurers)||0)),
+   factionAlignment,neighborIds:item.neighborIds||[],territoryCount:item.territoryIds?.length||1,
+   polityTitle:item.polityTitle||'Realm',capitalName:item.capitalName||null,
+   population:{order:Number(population.order)||0,neutral:Number(population.neutral)||0,chaos:Number(population.chaos)||0,total:Number(population.total)||0}
+  };
+ });
  $('dungeonFrame').contentWindow.postMessage({
   type:'dungeon-init',engineState:state.dungeonState||null,
   day:state.day||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),
@@ -1035,7 +1056,9 @@ window.addEventListener('message',event=>{
   }else if(data.type==='dungeon-state'&&state?.started){
   state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
   state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
-  renderGame();drawMap('game');if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
+  renderGame();drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
+ }else if(data.type==='diplomacy-action-result'){
+  window.DiplomacyUI?.handleActionResult(data);
  }else if(data.type==='dungeon-init-failed'){
   dungeonInitializedForFrame=false;
   console.error('Dungeon initialization failed:',data.error);
@@ -1044,8 +1067,8 @@ window.addEventListener('message',event=>{
 // Also initiate the handshake after the listener is installed. This covers an
 // iframe that finished loading before the load listener was attached.
 requestDungeonReady();
-function show(id){if(id!=='game')closeCountryInfo();document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(inGame){document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===(id==='game'?'world':'dungeon');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(b.dataset.mainView==='world'?'game':'dungeon'));
+function show(id){if(id!=='game')closeCountryInfo();document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon'||id==='diplomacy';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(id==='diplomacy'){if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();setTimeout(()=>window.DiplomacyUI?.render(),0);}if(inGame){const activeView=id==='game'?'world':id==='dungeon'?'dungeon':'diplomacy';document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===activeView;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(({world:'game',dungeon:'dungeon',diplomacy:'diplomacy'})[b.dataset.mainView]||'game'));
 document.querySelectorAll('[data-map-mode]').forEach(b=>b.onclick=()=>setGameMapMode(b.dataset.mapMode));
 function setGameMapMode(mode){
  if(!['default','factions','naked'].includes(mode))return;
@@ -1386,6 +1409,8 @@ function openCountryInfo(){
  const populationBar='<div class="country-population-bar" role="img" aria-label="Country population: Order '+countryInfoNumber(order)+' ('+orderPct.toFixed(1)+' percent), Neutral '+countryInfoNumber(neutral)+' ('+neutralPct.toFixed(1)+' percent), Chaos '+countryInfoNumber(chaos)+' ('+chaosPct.toFixed(1)+' percent). Visual minimum widths when present: Order 10 percent, Neutral 10 percent, Chaos 5 percent."><div class="country-population-segment order" style="width:'+displayOrderPct+'%" title="Order: '+countryInfoNumber(order)+' · '+orderPct.toFixed(1)+'%"><span>'+countryInfoNumber(order)+'</span></div><div class="country-population-segment neutral" style="width:'+displayNeutralPct+'%" title="Neutral: '+countryInfoNumber(neutral)+' · '+neutralPct.toFixed(1)+'%"><span>'+countryInfoNumber(neutral)+'</span></div><div class="country-population-segment chaos" style="width:'+displayChaosPct+'%" title="Chaos: '+countryInfoNumber(chaos)+' · '+chaosPct.toFixed(1)+'%"><span>'+countryInfoNumber(chaos)+'</span></div></div>';
  const settlement=country.settlementNames||{},title=country.polityTitle||'Realm',displayName=window.GameCountryNaming.formatCountryName(country),capital=country.capitalName||'—';
  $('countryInfoContent').innerHTML='<div class="country-info-title-row"><div class="country-info-emblem">'+countryEmblemSvg(country)+'</div><div><h2 id="countryInfoTitle">'+htmlSafe(displayName)+'</h2><div class="country-polity-label">'+htmlSafe(title)+' · '+countryInfoNumber(country.territoryIds?.length||0)+' territories</div></div></div><p class="country-info-summary"><b>Origin:</b> '+htmlSafe(country.origin||'—')+' · <b>Capital:</b> '+htmlSafe(capital)+'</p><div class="country-info-grid"><div class="country-info-column"><section class="country-info-block"><h3>Population</h3>'+populationBar+'<p><b>Total population:</b> '+countryInfoNumber(total)+' · <b>Adventurers:</b> '+countryInfoNumber(p.adventurers??((Number(p.order)||0)+(Number(p.neutral)||0)))+'</p></section><section class="country-info-block"><h3>Settlement & Fortification Counts</h3><div class="country-structure-lines">Cities: '+countryInfoNumber(s.cities)+' · Ports: '+countryInfoNumber(s.ports)+' · Towns: '+countryInfoNumber(s.towns)+' · Villages: '+countryInfoNumber(s.villages)+'</div><div class="country-structure-lines">Castles: '+countryInfoNumber(s.castles)+' · Forts: '+countryInfoNumber(s.forts)+' · Watchtowers: '+countryInfoNumber(s.watchTowers)+'</div></section></div><div class="country-info-column"><section class="country-info-block"><h3>Named Settlements</h3><div class="country-named-grid">'+countryLocationMarkup('Cities',settlement.cities,htmlSafe)+countryLocationMarkup('Towns',settlement.towns,htmlSafe)+countryLocationMarkup('Ports',settlement.ports,htmlSafe)+countryLocationMarkup('Villages',settlement.villages,htmlSafe)+'</div></section><section class="country-info-block"><h3>Castles</h3><div class="country-named-grid">'+countryLocationMarkup('Castles',settlement.castles,htmlSafe)+'</div></section></div></div>';
+ $('countryInfoContent').insertAdjacentHTML('beforeend','<div class="country-info-diplomacy-action"><button type="button" id="countryOpenDiplomacy" class="primary">Open Diplomacy</button></div>');
+ $('countryOpenDiplomacy').onclick=()=>{const selectedCountry=countryForTerritory(selectedTileId);closeCountryInfo();if(selectedCountry){window.DiplomacyUI?.openCountry(selectedCountry.id);show('diplomacy');}};
  $('countryInfoModal').classList.remove('hidden');
  $('countryInfoClose').focus();
 }
@@ -1600,4 +1625,4 @@ async function boot(){
  }
 }
 boot();
-</script></body></html>
+</script><script src="diplomacy-ui.js?v=political-leadership-1"></script></body></html>
