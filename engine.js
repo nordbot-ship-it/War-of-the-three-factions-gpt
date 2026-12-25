@@ -7349,6 +7349,8 @@
     const defendingLeader=playerMember||defenderMembers.find(member=>String(member.id)===String(options.defenderLeaderId||""))||defenderMembers[0]||null;
     const livePlayerDungeon=targetKind==="player_dungeon";
     const livePlayerParty=targetKind==="player_party";
+    const defenderVassals=defenderMembers.filter(member=>member._raidMemberType==="vassal"||member.vassal===true);
+    const defenderVassalIds=new Set(defenderVassals.map(member=>String(member.id)));
     if(livePlayerDungeon){
       arena.dungeon=clone(s.dungeon);
       arena.units=(s.units||[]).filter(unit=>unit&&unit.status==="active"&&unit.hp>0).map(clone);
@@ -7377,7 +7379,7 @@
       guardian.currentFloorId=floorId;guardian.position={...throne};
       guardian.territory={...(guardian.territory||{}),id:targetSite?.tileId||options.destinationTileId||"world-dungeon",country:targetSite?.ownerCountryName||targetSite?.countryName||targetSite?.name||"Unknown Country"};
       arena.player=guardian;
-      const nonLeader=defenderMembers.filter(member=>member.id!==defendingLeader?.id&&String(member.id)!=="player");
+      const nonLeader=defenderMembers.filter(member=>member.id!==defendingLeader?.id&&String(member.id)!=="player"&&!defenderVassalIds.has(String(member.id)));
       const positions=[{x:7,y:8},{x:8,y:8},{x:7,y:7},{x:8,y:7},{x:6,y:8},{x:9,y:8},{x:7,y:6},{x:8,y:6}];
       const generated=[];
       if(nonLeader.length){
@@ -7399,8 +7401,13 @@
           },index,positions[index%positions.length]));
         }
       }
-      arena.units=generated;
-      arena.vassals=defenderMembers.filter(member=>member.vassal||member._raidMemberType==="vassal").map(member=>clone(member));
+      arena.vassals=defenderVassals.map(member=>clone(member));
+      const vassalProxies=defenderVassals.map((vassal,index)=>{
+        const proxy=vassalUnitFor(arena,vassal,positions[(generated.length+index)%positions.length]);
+        proxy.orders="chase";proxy.stackOrders="chase";proxy.floorId=floorId;
+        return proxy;
+      });
+      arena.units=[...generated,...vassalProxies];
     }
     for(const unit of arena.units||[]){
       unit.floorId=floorId;
@@ -7485,10 +7492,11 @@
     }
     const registry=arena.world?.order?.namedAdventurers;
     const defenderIds=defenderMembers.filter(member=>member.id&&member.id!=="player").map(member=>String(member.id));
-    const defenderCombatants=new Map((arena.units||[]).map(unit=>[String(unit.id),unit]));
+    const defenderCombatants=new Map((arena.units||[]).map(unit=>[String(unit.vassalId||unit.id),unit]));
     if(defendingLeader?.id&&String(defendingLeader.id)!=="player"&&arena.player.worldBattleSourceId)defenderCombatants.set(String(defendingLeader.id),arena.player);
     const defenderDeaths=[];
     for(const id of defenderIds){
+      if(defenderVassalIds.has(id))continue;
       const combatant=defenderCombatants.get(id),character=registry?.adventurers?.[id]||registry?.governmentHeads?.[id];
       if(!combatant||!character)continue;
       copyWorldBattleMember(character,combatant);
@@ -7525,6 +7533,9 @@
       log:(battle.log||[]).slice(0,18)
     };
     const defenderRoster=defenderMembers.map(member=>{
+      if(defenderVassalIds.has(String(member.id))){
+        return clone((arena.vassals||[]).find(vassal=>String(vassal.id)===String(member.id))||member);
+      }
       const combatant=defenderCombatants.get(String(member.id));
       return combatant?clone(combatant):clone(member);
     });
