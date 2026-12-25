@@ -153,6 +153,9 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   assert.equal(registry.totalPopulation, populationBefore - 1);
   assert.equal(registry.totalActive, activeBefore);
   assert.equal(registry.totalReserves, reservesBefore - 1);
+  assert.equal(new Set(country.adventurerIds).size, country.adventurerIds.length);
+  assert.deepEqual(new Set(country.adventurerIds), new Set(Object.values(registry.parties).flatMap(item => item.memberIds)));
+  assert.equal(country.activeAdventurerCount, country.adventurerIds.length);
   assert.equal(updated.memberIds.length, party.memberIds.length);
   assert.notEqual(updated.leaderId, leaderId, "the next living member should assume leadership");
   const replacement = updated.memberIds.map(id => registry.adventurers[id]).find(member => !originalMemberIds.has(member.id));
