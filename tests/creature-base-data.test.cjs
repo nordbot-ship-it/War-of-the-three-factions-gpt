@@ -41,12 +41,12 @@ function createState() {
 test("Human and Demon Lord canonical base profiles live in the creature catalogue", () => {
   assert.equal(templates.human.isBaseCharacterTemplate, true);
   assert.equal(templates.human.summonable, false);
-  assert.equal(units.human.baseXP, 50);
-  assert.equal(units.human.hp, 100);
-  assert.equal(units.human.damage, 8);
-  assert.equal(units.human.speed, 25);
-  assert.equal(units.human.range, 1);
-  assert.equal(units.human.size, 1);
+  assert.equal(templates.human.baseXP, 50);
+  assert.equal(templates.human.hp, 100);
+  assert.equal(templates.human.damage, 8);
+  assert.equal(templates.human.speed, 25);
+  assert.equal(templates.human.range, 1);
+  assert.equal(templates.human.size, 1);
 
   assert.equal(templates.demon_lord.isBaseCharacterTemplate, true);
   assert.equal(templates.demon_lord.isDemonLord, true);
