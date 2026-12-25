@@ -3288,10 +3288,10 @@
     country.intelTreasury-=cost;
     for(const partyId of raidPartyIds){const party=registry.parties[partyId];if(!party||party.status!=="active"||party.intelMissionId)throw new Error("A selected party became unavailable before dispatch.");party.status="on_raid";party.raidMissionId=operationId;for(const id of party.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=false;}}
     try{
-      const combat=startCombat(s,"ORDER Exploration Raid",{orderRaid:true,objective:"exploration",dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,orderRaidCostZenny:cost});
-      combat.partyState.raidPartyIds=raidPartyIds;combat.partyState.raidMissionId=operationId;combat.partyState.orderRaidCostZenny=cost;
+      startCombat(s,"ORDER Exploration Raid",{orderRaid:true,objective:"exploration",dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,orderRaidCostZenny:cost});
+      s.combat.partyState.raidPartyIds=raidPartyIds;s.combat.partyState.raidMissionId=operationId;s.combat.partyState.orderRaidCostZenny=cost;
       addEvent(s,"intelligence",raidPartyIds.length+" ORDER adventurer party/parties entered the dungeon to explore. "+cost+" Zenny was committed from "+country.name+"'s treasury.");
-      return clone(combat);
+      return clone(s.combat);
     }catch(error){
       country.intelTreasury+=cost;
       for(const partyId of raidPartyIds){const party=registry.parties[partyId];if(party?.raidMissionId===operationId){party.status="active";delete party.raidMissionId;for(const id of party.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=true;}}}
