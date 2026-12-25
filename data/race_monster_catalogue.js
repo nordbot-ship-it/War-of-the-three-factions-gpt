@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   const catalog = window.GameMonsterCatalog;
-  if (!catalog || !catalog.units) throw new Error("Base monster catalogue must load before race monster catalogue.");
+  if (!catalog || !catalog.units || !catalog.characterTemplates) throw new Error("Base monster and character catalogues must load before race monster catalogue.");
   const roleTemplates = {
     rat: catalog.units.rat.playstyle,
     orc: catalog.units.orc.playstyle,
@@ -21486,6 +21486,7 @@
     ["Predatory Instinct","Natural Endurance","Keen Reflexes","Lineage Resilience","Ancient Vitality"]
   ];
   for (const [baseId,unit] of Object.entries(catalog.units)) {
+    if(unit.isBaseCharacterTemplate===true)continue;
     unit.skillPools = unit.skillPools && typeof unit.skillPools === "object" ? unit.skillPools : {};
     unit.skillPools.passive = Array.isArray(unit.skillPools.passive) ? unit.skillPools.passive : [];
     unit.skillPools.active = Array.isArray(unit.skillPools.active) ? unit.skillPools.active : [];
@@ -21669,6 +21670,7 @@
     fallen_angel_abyssal: ["Abyssal Archseraph", "Void Seraph King", "Fallen God Seraph"]
   });
 
+  const characterTemplateIds = Object.keys(catalog.characterTemplates);
   const baseCreatureIds = Object.keys(catalog.units);
   const missingEvolutionNames = baseCreatureIds.filter(id => !Object.prototype.hasOwnProperty.call(evolutionNames, id));
   const unknownEvolutionNames = Object.keys(evolutionNames).filter(id => !catalog.units[id]);
@@ -21930,6 +21932,7 @@
     return skill;
   }
   for(const unit of Object.values(catalog.units)){
+    if(unit.isBaseCharacterTemplate===true)continue;
     assignCreaturePersonality(unit);
     const pools=unit.skillPools||{};
     for(const [kind,list] of Object.entries({passive:pools.passive||[],active:pools.active||[],ultimate:pools.ultimate||[]})){
@@ -21959,10 +21962,12 @@
   const raceBaseIds = baseCreatureIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
   const raceEvolutionIds = generatedEvolutionIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
   window.GameRaceMonsterCatalog = Object.freeze({
-    races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
+    races:Object.freeze(characterTemplateIds.map(id=>catalog.characterTemplates[id]).filter(unit=>unit?.isDemonLordRaceTemplate===true).sort((a,b)=>Number(a.demonLordRaceOrder)-Number(b.demonLordRaceOrder)).map(unit=>unit.demonLordRace)),
     creatureIds:Object.freeze([...raceBaseIds, ...raceEvolutionIds]),
+    characterTemplateIds:Object.freeze(characterTemplateIds),
     count:raceBaseIds.length + raceEvolutionIds.length,
     baseCreatureCount:raceBaseIds.length,
-    evolutionCount:raceEvolutionIds.length
+    evolutionCount:raceEvolutionIds.length,
+    characterTemplateCount:characterTemplateIds.length
   });
 })();
