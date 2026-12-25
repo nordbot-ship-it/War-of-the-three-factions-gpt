@@ -5085,7 +5085,7 @@
           try{recordOrderThreat(s,enemy.renowned||enemy.famous||enemy.legendary?"renowned_team_wipe":"dungeon_killings",{country,multiplier:enemy.renowned||enemy.famous||enemy.legendary?1:0.5,character:enemy.name});}catch(error){}
         }
       }
-      if(raidSuccess)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
+      if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
       syncPersistentRaidOutcome(s,b);
       recordCombatKnowledgeDiscoveries(s,b);
       if(b.partyState.objective==="exploration"&&b.partyState.orderRaid)recordDungeonExplorationIntel(s,{battle:b,countryId:b.partyState.countryId,dungeonId:b.partyState.dungeonId});
