@@ -80,6 +80,9 @@ test("new Demon Lords initialize all base data and resources from the catalogue"
   assert.equal(player.baseXP, templates.demon_lord.baseXP);
   assert.equal(player.species, templates.demon_lord.species);
   assert.equal(player.size, templates.demon_lord.size);
+  assert.equal(player.damage, templates.demon_lord.damage);
+  assert.equal(player.range, templates.demon_lord.range);
+  assert.equal(player.elementalAffinity, templates.demon_lord.elementalAffinity);
   assert.equal(player.hp, templates.demon_lord.baseResources.hp);
   assert.equal(player.maxHp, templates.demon_lord.baseResources.hp);
   assert.equal(player.maxStamina, 58);
@@ -98,6 +101,8 @@ test("selecting a Demon Lord race switches to its creature profile for identity,
   assert.equal(state.player.species, definition.species);
   assert.equal(state.player.size, definition.size);
   assert.equal(state.player.baseSpeed, definition.speed);
+  assert.equal(state.player.damage, definition.damage);
+  assert.equal(state.player.range, definition.range);
   assert.equal(state.player.elementalAffinity, definition.elementalAffinity);
   assert.equal(state.player.baseXP, definition.baseXP);
   assert.equal(state.player.maxHp, 210, "Oni's Body bonus should be applied to its 100 HP base");
