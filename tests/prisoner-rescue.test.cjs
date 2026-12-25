@@ -7,8 +7,10 @@ require("../data/monster_catalogue.js");
 require("../engine.js");
 const E = window.GameEngine;
 
-function combatState() {
+function combatState(withCell = true) {
   const state = E.createInitialState({ lat: 34.5794, lng: -118.1165 });
+  state.player.ap = 100;
+  if (withCell) E.placeRoom(state, "floor-1", "prison_cell", 2, 0);
   E.startCombat(state);
   state.combat.bp = 100;
   state.player.ap = 100;
@@ -59,7 +61,8 @@ test("only a downed invader can be captured and the prisoner is tagged to the cu
   const result = captureInvader(state, target);
   assert.equal(result.status, "captured");
   assert.ok(state.combat.partyState.engagementId);
-  assert.equal(state.prisoners[0].capturedInEngagementId, state.combat.partyState.engagementId);
+  assert.equal(state.prisoners.length, 0, "battlefield captives are not yet permanent prisoners");
+  assert.equal(state.combat.temporaryCaptives[0].capturedInEngagementId, state.combat.partyState.engagementId);
 });
 
 test("a disengaged invading party rescues its current-engagement captive on the same tile, spending all BP", () => {
@@ -81,6 +84,7 @@ test("a disengaged invading party rescues its current-engagement captive on the 
   assert.equal(captive.statusEffects[0].type, effectsBefore[0].type);
   assert.ok(captive.statusEffects[0].remainingTurns > 0, "the existing status effect remains applied");
   assert.equal(state.prisoners.some(p => p.capturedFromId === captive.id), false);
+  assert.equal(state.combat.temporaryCaptives.some(p => p.capturedFromId === captive.id), false, "the current-engagement rescue removes the temporary captive record");
   assert.equal(rescuer.turnBP, 0, "rescuer spends all remaining BP after reaching the captive's tile");
   assert.ok(state.combat.log.some(line => line.includes("rescued") && line.includes("10% HP")));
 });
@@ -94,6 +98,102 @@ test("a captive from a previous engagement is not eligible for rescue", () => {
   E.nextBattleTurn(state);
 
   assert.equal(captive.status, "captured");
-  assert.ok(state.prisoners.some(p => p.capturedFromId === captive.id));
+  assert.ok(state.combat.temporaryCaptives.some(p => p.capturedFromId === captive.id));
+  assert.equal(state.prisoners.some(p => p.capturedFromId === captive.id), false, "a captive is not permanent until the battle is cleared");
   assert.ok(rescuer.turnBP >= 0);
+});
+
+test("capture fails without a Prison Cell and does not spend Battle Points", () => {
+  const state = combatState(false);
+  const target = state.combat.enemies[0];
+  target.status = "downed";
+  target.hp = 0;
+  target.position = { x: 2, y: 2 };
+  state.combat.playerPosition = { x: 2, y: 2 };
+  const before = state.combat.bp;
+  assert.throws(() => E.combatCapture(state, target.id), /No Prison Cell has available capacity/);
+  assert.equal(state.combat.bp, before);
+  assert.equal(target.status, "downed");
+  assert.equal(state.prisoners.length, 0);
+  assert.equal(state.combat.temporaryCaptives, undefined);
+});
+
+test("each Prison Cell reserves at most eight captives and rejects the ninth before spending BP", () => {
+  const state = combatState();
+  const targets = state.combat.enemies.slice(0, 9);
+  for (const target of targets.slice(0, 8)) captureInvader(state, target);
+  assert.equal(state.combat.temporaryCaptives.length, 8);
+  const before = state.combat.bp;
+  const ninth = targets[8];
+  ninth.status = "downed";
+  ninth.hp = 0;
+  ninth.position = { x: 2, y: 2 };
+  state.combat.playerPosition = { x: 2, y: 2 };
+  assert.throws(() => E.combatCapture(state, ninth.id), /No Prison Cell has available capacity/);
+  assert.equal(state.combat.bp, before);
+  assert.equal(ninth.status, "downed");
+});
+
+test("temporary captives enter permanent custody only after every surviving enemy has fled", () => {
+  const state = combatState();
+  const captive = captureInvader(state);
+  const cell = state.dungeon.rooms.find(room => room.template === "prison_cell");
+  for (const member of state.combat.enemies) if (member.id !== captive.id) member.status = "escaped";
+
+  E.endBattle(state);
+
+  assert.equal(state.combat.active, false);
+  assert.equal(state.combat.temporaryCaptives.length, 0);
+  assert.equal(state.prisoners.length, 1);
+  assert.equal(state.prisoners[0].capturedFromId, captive.id);
+  assert.equal(state.prisoners[0].cellId, cell.id);
+  assert.equal(state.prisoners[0].will, 100);
+  assert.equal(state.prisoners[0].hunger, 3);
+});
+
+test("a captive is automatically executed if their reserved Prison Cell no longer exists at transfer", () => {
+  const state = combatState();
+  const captive = captureInvader(state);
+  state.dungeon.rooms = state.dungeon.rooms.filter(room => room.template !== "prison_cell");
+  for (const member of state.combat.enemies) if (member.id !== captive.id) member.status = "escaped";
+
+  E.endBattle(state);
+
+  assert.equal(state.prisoners.length, 0);
+  assert.equal(captive.status, "dead");
+  assert.equal(captive.executed, true);
+  assert.equal(state.prisonerHistory[0].actualStatus, "executed");
+});
+
+test("Break Will costs 20% max AP and is global once per in-game day", () => {
+  const state = E.createInitialState({ lat: 34.5794, lng: -118.1165 });
+  const prisoner = id => ({id, capturedFromId:id, name:id, status:"prisoner", will:100, hunger:3, cellId:"test-cell", character:{id, status:"captured", stats:{Knowledge:"F"}, maxHp:50}});
+  state.prisoners.push(prisoner("p1"),prisoner("p2"));
+  state.player.ap = 100;
+  state.player.apMax = 100;
+  state.player.stats.Knowledge = "F";
+  const originalRandom = Math.random;
+  Math.random = () => .5;
+  try {
+    const result = E.breakPrisonerWill(state, "p1");
+    assert.equal(result.apCost, 20);
+    assert.equal(result.willLoss, 10);
+    assert.equal(state.player.ap, 80);
+    assert.throws(() => E.breakPrisonerWill(state, "p2"), /only once per in-game day/);
+  } finally {
+    Math.random = originalRandom;
+  }
+});
+
+test("prisoners consume Food-category Vault items, and die after three missed meals", () => {
+  const state = E.createInitialState({ lat: 34.5794, lng: -118.1165 });
+  const prisoner = {id:"prisoner-food",capturedFromId:"food-target",name:"Food Test",status:"prisoner",cellId:"cell",will:100,hunger:3,character:{id:"food-target",status:"captured",maxHp:50,hp:0}};
+  state.prisoners.push(prisoner);
+  state.inventory.items.push({id:"beer",catalogId:"beer",category:"Food",count:1});
+  for (let i=0;i<3;i++) E.endTurn(state);
+  assert.equal(prisoner.hunger,3,"a Food-category item restores/maintains Hunger");
+  assert.equal(state.inventory.items.some(item=>item.catalogId==="beer"),false);
+  for (let i=0;i<9;i++) E.endTurn(state);
+  assert.equal(state.prisoners.some(item=>item.id===prisoner.id),false);
+  assert.equal(state.prisonerHistory.some(item=>item.capturedFromId==="food-target"&&item.actualStatus==="starved"),true);
 });
