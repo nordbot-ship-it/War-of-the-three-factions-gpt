@@ -7330,7 +7330,7 @@
   function resolveWorldRaidBattle(s,options={}){
     if(!s||!s.world)throw new Error("A saved world game state is required to resolve a world battle.");
     const attackerMembers=Array.isArray(options.attackerMembers)?options.attackerMembers.filter(member=>member&&member.id):[];
-    if(attackerMembers.length<2)throw new Error("A world battle needs at least two attacker party members.");
+    if(attackerMembers.length<1)throw new Error("A world battle needs at least one attacker combatant.");
     const targetSite=options.targetSite&&typeof options.targetSite==="object"?clone(options.targetSite):null;
     const defenderMembers=Array.isArray(options.defenderMembers)?options.defenderMembers.filter(member=>member&&member.id):[];
     const targetKind=String(options.targetKind||"dungeon");
