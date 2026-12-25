@@ -82,7 +82,7 @@
   if((from.neighborIds||[]).includes(to.id)){
    fear+=12;
    const ratio=Math.max(1,Number(to.territoryCount)||to.territoryIds?.length||1)/Math.max(1,Number(from.territoryCount)||from.territoryIds?.length||1);
-   if(ratio>=1.5)fear+=10;if(ratio>=2.5)fear+=8;if(a==="neutral"&&b==="order")fear+=8;
+   if(ratio>=1.5)fear+=10;if(ratio>=2.5)fear+=8;if(ratio>=4)fear+=16;if(a==="neutral"&&b==="order")fear+=8;
   }
   return clamp(fear,0,100);
  }
