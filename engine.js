@@ -3857,7 +3857,7 @@
   function startCombat(s, encounter="Dungeon Defense", options={}) {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
     if(options?.orderRaid){
-      const selection=evaluateOrderRaidSelection(s,{dungeonRank:options.dungeonRank,availableAdventurers:options.availableAdventurers||options.adventurers||[],distance:options.distance,partySize:options.partySize,objective:options.objective,specialConditions:options.specialConditions});
+      const selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:options.dungeonRank,availableAdventurers:options.availableAdventurers||options.adventurers||[],distance:options.distance,partySize:options.partySize,objective:options.objective,specialConditions:options.specialConditions});
       if(!selection.allowed)throw new Error(selection.quota.reason+" "+(selection.distance.allowed?"":"The dungeon is outside the permitted travel range."));
       options={...options,partySize:selection.partySize,adventurers:selection.roster};
     }
