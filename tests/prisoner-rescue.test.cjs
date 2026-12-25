@@ -197,3 +197,99 @@ test("prisoners consume Food-category Vault items, and die after three missed me
   assert.equal(state.prisoners.some(item=>item.id===prisoner.id),false);
   assert.equal(state.prisonerHistory.some(item=>item.capturedFromId==="food-target"&&item.actualStatus==="starved"),true);
 });
+
+function addRansomCountry(state) {
+  const systems = E.ensureOrderSystems(state);
+  const registry = systems.namedAdventurers;
+  registry.countries.test_country = {
+    id: "test_country",
+    name: "Test Country",
+    currentPopulation: 10000,
+    activePopulation: 5000,
+    partyIds: [],
+    ransomTreasury: 10000
+  };
+  state.world.intelligence = state.world.intelligence || {};
+  state.world.intelligence.demonLord = state.world.intelligence.demonLord || {};
+  state.world.intelligence.demonLord.dossiers = state.world.intelligence.demonLord.dossiers || {};
+  state.world.intelligence.demonLord.dossiers.countries = {
+    test_country: { level: 1, facts: [{ key: "capital", value: "Known" }] }
+  };
+  return registry.countries.test_country;
+}
+
+function addPermanentPrisoner(state, id = "prisoner-test") {
+  const prisoner = {
+    id, capturedFromId: id + "-target", name: "Test Captive",
+    status: "prisoner", countryId: "test_country", countryName: "Test Country",
+    cellId: "test-cell", will: 100, hunger: 3, rank: "F", level: 1,
+    character: { id: id + "-target", status: "captured", maxHp: 50, hp: 0, stats: { Knowledge: "F" } }
+  };
+  state.prisoners.push(prisoner);
+  return prisoner;
+}
+
+test("ransom access requires country intelligence AND a vassal or level 10", () => {
+  const state = E.createInitialState({ lat: 34.5794, lng: -118.1165 });
+  addRansomCountry(state);
+  const prisoner = addPermanentPrisoner(state);
+  state.player.level = 1;
+  assert.equal(E.canNegotiatePrisonerRansom(state, prisoner.id).allowed, false);
+  state.vassals.push({ id: "vassal-test", status: "active" });
+  assert.equal(E.canNegotiatePrisonerRansom(state, prisoner.id).allowed, true);
+  state.vassals = [];
+  state.player.level = 10;
+  assert.equal(E.canNegotiatePrisonerRansom(state, prisoner.id).allowed, true);
+  state.world.intelligence.demonLord.dossiers.countries = {};
+  assert.equal(E.canNegotiatePrisonerRansom(state, prisoner.id).allowed, false, "level 10 does not bypass the country-intelligence requirement");
+});
+
+test("rejecting ransom leaves the prisoner held; an accepted counteroffer pays and releases them", () => {
+  const state = E.createInitialState({ lat: 34.5794, lng: -118.1165 });
+  const country = addRansomCountry(state);
+  state.player.level = 10;
+  const prisoner = addPermanentPrisoner(state);
+  const first = E.requestPrisonerRansom(state, prisoner.id);
+  assert.ok(first.amount > 0);
+  E.rejectPrisonerRansom(state, prisoner.id);
+  assert.ok(state.prisoners.some(p => p.id === prisoner.id));
+  assert.equal(prisoner.ransomOffer.status, "rejected");
+
+  state.meta.day += 3;
+  const second = E.requestPrisonerRansom(state, prisoner.id);
+  const originalRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    const counter = E.counterPrisonerRansom(state, prisoner.id, "10");
+    assert.equal(counter.accepted, true);
+    assert.equal(prisoner.ransomOffer.amount, Math.round(second.amount * 1.1));
+  } finally {
+    Math.random = originalRandom;
+  }
+  const beforeGold = state.inventory.gold;
+  const result = E.acceptPrisonerRansom(state, prisoner.id);
+  assert.equal(result.amount, prisoner.ransomOffer.amount);
+  assert.equal(state.inventory.gold, beforeGold + result.amount);
+  assert.equal(state.prisoners.some(p => p.id === prisoner.id), false);
+  assert.equal(country.ransomTreasury < 10000, true);
+  assert.equal(state.prisonerHistory.find(p => p.id === prisoner.id).actualStatus, "ransomed");
+});
+
+test("an accepted ten-day truce frees the captive and blocks new raids from that country", () => {
+  const state = E.createInitialState({ lat: 34.5794, lng: -118.1165 });
+  addRansomCountry(state);
+  state.player.level = 10;
+  const prisoner = addPermanentPrisoner(state, "truce-prisoner");
+  E.requestPrisonerRansom(state, prisoner.id);
+  const originalRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    const result = E.counterPrisonerRansom(state, prisoner.id, "truce");
+    assert.equal(result.accepted, true);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(state.prisoners.some(p => p.id === prisoner.id), false);
+  assert.equal(state.world.prisonerTruces[0].expiresDay, state.meta.day + 10);
+  assert.throws(() => E.startOrderExplorationRaid(state, { countryId: "test_country" }), /ten-day prisoner truce/);
+});
