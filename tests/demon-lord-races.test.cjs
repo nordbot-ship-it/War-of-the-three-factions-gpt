@@ -235,6 +235,8 @@ test("standard races enforce their attribute requirements and race acceptance ca
   assert.equal(result.race, "oni");
   assert.equal(state.player.raceChosen, true);
   assert.equal(E.effectiveDemonLordStatRank(state.player, "Body"), "B");
+  assert.equal(state.player.maxHp, 210, "the Oni Body bonus should immediately raise maximum HP");
+  assert.equal(state.player.maxStamina, 121, "the Oni Body bonus should immediately raise maximum stamina");
 });
 
 test("Dragon requires 20 personal adventurer kills and five C-rank-or-higher kills within that total", () => {
