@@ -2252,7 +2252,7 @@
     addEvent(s,"crafting",`Crafted ${count} × ${r.name}.`);return clone(s.inventory);
   }
   const VASSAL_RACE_BASELINES=Object.freeze({
-    human:{hp:100,damage:8,speed:25,range:1,size:1,role:"melee"},slime:{hp:1000000,damage:0,speed:10,range:1,size:1,role:"tank"},
+    human:{hp:Number(HUMAN_BASE_DEFINITION.hp),damage:Number(HUMAN_BASE_DEFINITION.damage),speed:Number(HUMAN_BASE_DEFINITION.speed),range:Number(HUMAN_BASE_DEFINITION.range),size:Number(HUMAN_BASE_DEFINITION.size),role:HUMAN_BASE_DEFINITION.role},slime:{hp:1000000,damage:0,speed:10,range:1,size:1,role:"tank"},
     elf:{hp:88,damage:8,speed:42,range:2,size:1,role:"ranged"},
     dark_elf:{hp:92,damage:10,speed:38,range:2,size:1,role:"ranged"},
     dwarf:{hp:135,damage:10,speed:18,range:1,size:1.1,role:"tank"},
