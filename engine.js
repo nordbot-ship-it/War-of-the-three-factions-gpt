@@ -360,9 +360,11 @@
     if(i<0||i===DL_RANKS.length-1)throw new Error("That stat is already at its maximum rank.");
     const cost=DL_STAT_COST[current];
     if(s.player.sp<cost)throw new Error(`Not enough SP. ${cost} required.`);
+    const resourceBefore=demonLordResourceSnapshot(s.player);
     s.player.sp-=cost;s.player.stats[stat]=DL_RANKS[i+1];
     // Keep any generic character-stat cache synchronized with the Demon Lord's canonical stats.
     if(s.player.statRanks&&typeof s.player.statRanks==="object")s.player.statRanks[stat]=DL_RANKS[i+1];
+    refreshDemonLordDerivedResources(s.player,{previous:resourceBefore});
     addEvent(s,"leveling",`${stat} increased from ${current} to ${DL_RANKS[i+1]}.`,{stat,from:current,to:DL_RANKS[i+1],spCost:cost});
     return {stat,from:current,to:DL_RANKS[i+1],cost};
   }
@@ -3773,10 +3775,11 @@
     return root;
   }
   function knowledgeRankIndex(character){
-    // Demon Lord ranks are owned by player.stats; characterStatRank() may have
-    // populated a generic statRanks cache before the Demon Lord ranked up.
-    const current=character?.id==="player"?character?.stats?.Knowledge:character?.statRanks?.Knowledge||character?.stats?.Knowledge;
-    const rank=String(current||"E").toUpperCase();
+    // player.stats is authoritative after a Demon Lord rank-up. Older engine
+    // callers and saves may still provide Knowledge only through statRanks.
+    const canonical=String(character?.stats?.Knowledge||"").toUpperCase();
+    const legacy=String(character?.statRanks?.Knowledge||"").toUpperCase();
+    const rank=character?.id==="player"&&(!canonical||canonical==="E")&&INTEL_RANKS.includes(legacy)?legacy:(canonical||legacy||"E");
     return Math.max(0,INTEL_RANKS.indexOf(rank));
   }
   function knowledgeRankName(character){return INTEL_RANKS[Math.max(0,knowledgeRankIndex(character))]||"F";}
