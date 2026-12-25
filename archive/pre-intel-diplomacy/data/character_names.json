@@ -1,0 +1,180 @@
+{
+  "schema_version": "2.0.0",
+  "title": "Character, Nation and Settlement Name Dataset",
+  "description": "Sharded character names and original fantasy country, city, town, and castle names. Fantasy place entries are original inventions shaped by each origin's broad phonetic and historical-fantasy aesthetic.",
+  "target_counts": {
+    "first_name_per_origin": 1000,
+    "last_name_per_origin": 1000,
+    "country_name_per_origin": 50,
+    "city_name_per_origin": 45,
+    "town_name_per_origin": 60,
+    "castle_name_per_origin": 40
+  },
+  "counts_by_origin": {
+    "Japanese": {
+      "first_name": 1000,
+      "last_name": 1000,
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
+    },
+    "Korean": {
+      "first_name": 1000,
+      "last_name": 211,
+      "country_name": 50,
+      "city_name": 49,
+      "town_name": 60,
+      "castle_name": 40
+    },
+    "Old English": {
+      "first_name": 1000,
+      "last_name": 1000,
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
+    },
+    "Old German": {
+      "first_name": 1000,
+      "last_name": 1000,
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
+    },
+    "Italian": {
+      "first_name": 1000,
+      "last_name": 1000,
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
+    },
+    "Roman / Latin": {
+      "first_name": 1000,
+      "last_name": 1000,
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
+    },
+    "Old Greek": {
+      "first_name": 1000,
+      "last_name": 1000,
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
+    },
+    "Russian": {
+      "first_name": 1000,
+      "last_name": 1000,
+      "country_name": 50,
+      "city_name": 50,
+      "town_name": 60,
+      "castle_name": 40
+    }
+  },
+  "shards": {
+    "Japanese": "data/character_names/japanese.json",
+    "Korean": "data/character_names/korean.json",
+    "Old English": "data/character_names/old_english.json",
+    "Old German": "data/character_names/old_german.json",
+    "Italian": "data/character_names/italian.json",
+    "Roman / Latin": "data/character_names/roman_latin.json",
+    "Old Greek": "data/character_names/old_greek.json",
+    "Russian": "data/character_names/russian.json"
+  },
+  "notes": [
+    "Every origin retains its existing first-name and surname entries; the previous historical country-name entries were replaced.",
+    "Each origin contains original fantasy country, city, town, and castle name pools, with at least 50 country names, 45 city names, 60 town names, and 40 castle names.",
+    "Fantasy place names are invented, not presented as attested historical polities or real settlements. Their phonetic shapes are loosely inspired by each origin's naming aesthetic.",
+    "Political designations such as Kingdom, Empire, Imperium, Dynasty, Shogunate, or Tsardom are assigned separately from country names according to relative population and territory scale. They are never embedded as 'of [name]' prefixes."
+  ],
+  "sources": [
+    {
+      "id": "jmnedict",
+      "title": "JMnedict / Japanese proper names",
+      "url": "https://www.edrdg.org/enamdict/enamdict_doc.html",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "japanese_family_dataset",
+      "title": "Japanese Personal Name Dataset",
+      "url": "https://github.com/shuheilocale/japanese-personal-name-dataset",
+      "license": "Source attribution; verify original source terms"
+    },
+    {
+      "id": "korean_name_components",
+      "title": "Korean given-name/Hanja component corpus",
+      "url": "https://github.com/suhxnitiwari/baby-name-maker/blob/main/docs/name-sources.md",
+      "license": "Mixed source licensing; component-derived entries marked"
+    },
+    {
+      "id": "korean_supreme_court_names",
+      "title": "Korean Supreme Court popular given-name statistics",
+      "url": "https://github.com/sanginchun/names",
+      "license": "Source attribution; derived from Supreme Court registry statistics"
+    },
+    {
+      "id": "korean_name_atlas",
+      "title": "Korean Name Atlas: 2015 census surname index",
+      "url": "https://koreannameatlas.info/surnames/",
+      "license": "Site terms apply; counts trace to KOSIS"
+    },
+    {
+      "id": "medieval_old_english",
+      "title": "Medieval Names Archive: Old English names",
+      "url": "https://s-gabriel.net/names/engoldenglish.shtml",
+      "license": "Individual source articles retain their own rights"
+    },
+    {
+      "id": "npegl_old_german",
+      "title": "NPEGL Old High German",
+      "url": "https://www.sprakbanken.se/en/resources/npegl-ohg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "id": "wiktionary_italian",
+      "title": "Italian given names compiled from Wiktionary",
+      "url": "https://github.com/suhxnitiwari/baby-name-maker/blob/main/docs/name-sources.md",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "smashew_italian",
+      "title": "NameDatabases Italian surnames",
+      "url": "https://github.com/smashew/NameDatabases",
+      "license": "Unlicense / public domain"
+    },
+    {
+      "id": "wiktionary_russian",
+      "title": "Russian given names compiled from Wiktionary",
+      "url": "https://github.com/suhxnitiwari/baby-name-maker/blob/main/docs/name-sources.md",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "smashew_russian",
+      "title": "NameDatabases Russian surnames",
+      "url": "https://github.com/smashew/NameDatabases",
+      "license": "Unlicense / public domain"
+    },
+    {
+      "id": "roman_epigraphy",
+      "title": "Roman names from epigraphic databases",
+      "url": "https://www.winchesterrtt.com/roman-name-meanings",
+      "license": "CC BY-SA 4.0; underlying epigraphic sources include CC BY 4.0 and CC BY-SA 4.0"
+    },
+    {
+      "id": "lgpn",
+      "title": "Lexicon of Greek Personal Names",
+      "url": "https://www.lgpn.ox.ac.uk/",
+      "license": "CC BY 4.0"
+    },
+    {
+      "id": "original_fantasy_names",
+      "title": "Original fantasy place-name compositions",
+      "license": "Original creative text composed for this game"
+    }
+  ]
+}
