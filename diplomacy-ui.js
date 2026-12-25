@@ -123,6 +123,21 @@
   const trust=clamp(Number(value.trust)||0,0,100),bond=clamp(Number(value.bond)||0,0,100),fear=clamp(fearRecord(ctx,fromId,toId),0,100);
   return {trust,bond,fear,trustRank:rankName(trust,"trust"),bondRank:rankName(bond,"bond"),fearRank:fearName(fear)};
  }
+ function worldConflict(ctx,countryId){
+  const key=["player",String(countryId||"")].sort().join("::");
+  return ctx.diplomacy?.countryRelations?.[key]||{status:"peace",updatedDay:0};
+ }
+ function renderWorldBattleReports(ctx,country){
+  const reports=(ctx.inner?.world?.intelligence?.demonLord?.reports||[])
+   .filter(report=>report.type==="world_tile_battle"&&(report.targetCountryId===country.id||report.opponentCountryId===country.id))
+   .slice(0,8);
+  if(!reports.length)return '<div class="dip-empty">No world-battle intelligence has been received about this country.</div>';
+  const turn=Number(ctx.inner?.meta?.turn)||1;
+  return '<div class="dip-history-list">'+reports.map(report=>{
+   const age=Math.max(0,turn-(Number(report.turn)||turn));
+   return '<div class="dip-list-row"><div><strong>'+esc(report.title||"World Tile Battle")+' · '+esc(report.outcome||"unknown outcome")+'</strong><p>'+esc(report.summary||"No battle summary recorded.")+'</p><span class="dip-approval">Day '+number(report.day||0)+' · '+age+' turn(s) old · '+number(report.confidence||0)+'% confidence · '+(report.verified?"Verified":"Unverified")+'</span></div></div>';
+  }).join("")+'</div>';
+ }
  function rankName(value,type){
   const tiers=type==="trust"?[[0,9,"Hostile"],[10,24,"Disobedient"],[25,39,"Unreliable"],[40,54,"Neutral"],[55,69,"Reliable"],[70,84,"Loyal"],[85,100,"Devoted"]]:[[0,19,"Acquaintance"],[20,39,"Familiar"],[40,59,"Friendly"],[60,79,"Close"],[80,100,"Soul Bound"]];
   return tiers.find(([lo,hi])=>value>=lo&&value<=hi)?.[2]||"Neutral";
@@ -224,16 +239,17 @@
  }
  function renderActions(ctx,country){
   const dc=country.diplomatic||{},ap=Number(ctx.inner?.player?.ap)||0,inv=ctx.inner?.inventory||{};
-  const alreadyVassal=dc.subjectStatus==="vassal";
+  const alreadyVassal=dc.subjectStatus==="vassal",conflict=worldConflict(ctx,country.id),atWar=conflict.status==="war";
   const treatyOpts=Object.entries(treatyNames).filter(([type])=>type!=="vassalage").map(([type,name])=>'<option value="'+type+'">'+esc(name)+'</option>').join("");
   const maxResource={gold:1000,silver:500,copper:500,herb:50,iron:50,hide:50,wood:50};
   return '<div class="dip-action-grid">'+
    '<div class="dip-action-card"><label for="dipResource">Send resources · 5 AP</label><select id="dipResource"><option value="gold">Gold</option><option value="silver">Silver</option><option value="copper">Copper</option><option value="herb">Herbs</option><option value="iron">Iron</option><option value="hide">Hide</option><option value="wood">Wood</option></select><input id="dipResourceAmount" type="number" min="1" max="1000" value="100" aria-label="Amount to send"><button type="button" class="dip-button-primary" data-dip-action="send-resource" '+(ap<5?'disabled':'')+'>Send Aid</button></div>'+
    '<div class="dip-action-card"><label>Establish Embassy · 100 Gold + 10 AP</label><p>'+ (dc.embassy?'An embassy is already established.':'Permanent diplomatic presence; improves relations daily.')+'</p><button type="button" data-dip-action="establish-embassy" class="dip-button-purple" '+(dc.embassy||Number(inv.gold||0)<100||ap<10?'disabled':'')+'>Establish Embassy</button></div>'+
    '<div class="dip-action-card"><label for="dipTreaty">Propose Agreement · 8 AP</label><select id="dipTreaty">'+treatyOpts+'</select><button type="button" data-dip-action="propose-treaty" '+(ap<8?'disabled':'')+'>Propose Agreement</button></div>'+
+   '<div class="dip-action-card"><label>World Conflict · '+(atWar?'8 AP to declare / 5 AP to make peace':'8 AP to declare war')+'</label><p>'+(atWar?'Your country is currently at war with this realm. Route intersections between its expeditions and yours can produce tile battles.':'Peace is in effect. Expeditions do not attack this realm merely because its faction alignment differs.')+'</p><button type="button" data-dip-action="'+(atWar?'make-peace':'declare-war')+'" class="'+(atWar?'dip-button-primary':'dip-button-danger')+'" '+(ap<(atWar?5:8)?'disabled':'')+'>'+(atWar?'Make Peace':'Declare War')+'</button></div>'+
    '<div class="dip-action-card"><label>Political Vassalage · 15 AP</label><p>'+(alreadyVassal?'This country is already a Chaos vassal.':'A voluntary submission. Accepted vassalage changes its political faction alignment to Chaos.')+'</p><button type="button" data-dip-action="offer-vassalage" class="dip-button-purple" '+(alreadyVassal||ap<15?'disabled':'')+'>Offer Vassalage</button></div>'+
   '</div>'+
-  '<div class="dip-note" style="margin-top:9px">Resource aid is delivered immediately. An accepted protection pact does not change faction alignment; only accepted political vassalage does. War, troop dispatch and battle resolution are not part of this diplomacy release.</div>';
+  '<div class="dip-note" style="margin-top:9px">Resource aid is delivered immediately. Protection pacts remain political promises and do not declare war. War is a separate bilateral state; only an explicit declaration makes route encounters hostile. World-tile battle reports update intelligence and national leader relationships.</div>';
  }
  function renderProposals(ctx,country){
   const proposals=(ctx.diplomacy?.proposals||[]).filter(p=>p.status==="pending"&&(p.toCountryId==="player"||p.countryId===country?.id));
@@ -251,6 +267,7 @@
  }
  function renderCountryProfile(ctx,country){
   const leader=leaderFor(ctx,country),diplomatic=country.diplomatic||{},pop=factionPopulation(country),leaderToPlayer=relation(ctx,country.leaderId,"player"),playerToLeader=relation(ctx,"player",country.leaderId);
+  const conflict=worldConflict(ctx,country.id),worldConflictStatus=conflict.status==="war"?"At War":"Peace";
   const traits=leader?.nationalLeadership||{},goals=[traits.primaryGoal,...(traits.secondaryGoals||[])].filter(Boolean);
   const f=factionOf(country.factionAlignment);
   const alignmentChanged=diplomatic.originalFactionAlignment&&diplomatic.originalFactionAlignment!=="chaos"&&f==="chaos";
@@ -268,6 +285,8 @@
    playerRelation+
    '<div class="dip-section"><h3>Bordering Countries</h3>'+renderNeighbors(ctx,country)+'</div>'+
    '<div class="dip-section"><h3>National Relationships with Other Country Leaders</h3>'+(rivalRows||'<div class="dip-empty">No neighboring country relationships are available.</div>')+'</div>'+
+   '<div class="dip-section"><h3>World Conflict Status</h3><div class="dip-mini-card"><strong>'+worldConflictStatus+'</strong><span>Last changed day '+number(conflict.updatedDay||0)+'. Only explicit war status makes this country\'s travelling expeditions hostile to the Demon Lord. Faction alignment alone never starts a war.</span></div></div>'+
+   '<div class="dip-section"><h3>World-Battle Intelligence</h3>'+renderWorldBattleReports(ctx,country)+'</div>'+
    '<div class="dip-section"><h3>Faction Population Composition</h3><div class="dip-two-col">'+[['Chaos',pop.chaos],['Order',pop.order],['Neutral',pop.neutral]].map(([name,value])=>'<div class="dip-mini-card"><strong>'+name+'</strong><span>'+number(value)+' people · '+(pop.total?((value/pop.total)*100).toFixed(1):"0.0")+'%</span></div>').join("")+'</div></div></div>';
  }
  function renderCountryActions(ctx,country){
@@ -318,6 +337,8 @@
    if(action==="establish-embassy"){sendAction({type:"establish_embassy",countryId:selectedCountryId});return}
    if(action==="propose-treaty"){sendAction({type:"propose_treaty",countryId:selectedCountryId,treatyType:byId("dipTreaty")?.value||"trade_agreement"});return}
    if(action==="offer-vassalage"){sendAction({type:"offer_vassalage",countryId:selectedCountryId});return}
+   if(action==="declare-war"){sendAction({type:"declare_war",countryId:selectedCountryId});return}
+   if(action==="make-peace"){sendAction({type:"make_peace",countryId:selectedCountryId});return}
    if(action==="revoke-treaty"){sendAction({type:"revoke_treaty",countryId:selectedCountryId,treatyId:button.dataset.treatyId});return}
    if(action==="respond-accept"||action==="respond-reject"){sendAction({type:"respond_proposal",proposalId:button.dataset.proposalId,accept:action==="respond-accept"});return}
   };

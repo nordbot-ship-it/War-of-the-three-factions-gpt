@@ -374,3 +374,61 @@ test("dungeon exploration reports do not reveal hidden rooms that the party did 
   assert.ok(!roomFact?.value.includes("Sealed Treasury"));
   assert.ok(trapFact?.value.includes("Spike Floor"));
 });
+
+
+test("world tile battle results create owner-separated intelligence and update national leader fear", () => {
+  const state = createState();
+  const country = initializeCountry(state, 30000);
+  const leader = state.world.order.namedAdventurers.governmentHeads[country.leaderId] ||
+    state.world.order.namedAdventurers.adventurers[country.leaderId];
+  E.adjustDiplomacyFear(state, leader.id, "player", -30);
+  const before = E.getDiplomacyRelation(state, leader.id, "player");
+
+  const result = E.recordWorldTileBattle(state, {
+    id: "tile-battle-intel-test",
+    day: 4,
+    tileId: "FR-00042",
+    winnerExpeditionId: "player-expedition",
+    rounds: 3,
+    sides: [
+      {
+        expeditionId: "player-expedition",
+        kind: "player",
+        countryId: "player",
+        name: "Demon Lord Expedition",
+        casualties: 0,
+        survivors: 2,
+        memberUpdates: [
+          { memberId: "player", dead: false, hpRemaining: 82, maxHp: 100 }
+        ]
+      },
+      {
+        expeditionId: "order-expedition",
+        kind: "adventurer",
+        countryId: country.id,
+        name: "Test Country Party",
+        casualties: 1,
+        survivors: 1,
+        memberUpdates: []
+      }
+    ]
+  });
+
+  assert.equal(result.battle.winnerExpeditionId, "player-expedition");
+  assert.equal(state.player.hp, 82);
+  const demonReport = state.world.intelligence.demonLord.reports.find(report =>
+    report.type === "world_tile_battle" && report.targetCountryId === country.id
+  );
+  const countryReport = E.getOrderIntelligenceDashboard(state, country.id).reports.find(report =>
+    report.type === "world_tile_battle" && report.outcome === "defeat"
+  );
+  assert.ok(demonReport, "the Demon Lord should receive the opponent-country battle report");
+  assert.ok(countryReport, "the returning ORDER party should report to its own country's intelligence store");
+  assert.equal(demonReport.verified, true);
+  assert.equal(demonReport.tileId, "FR-00042");
+  assert.equal(E.getIntelligenceDashboard(state).reports.some(report => report.id === countryReport.id), false);
+
+  const after = E.getDiplomacyRelation(state, leader.id, "player");
+  assert.ok(after.fear > before.fear, "a battle witnessed by the country's side should update its leader's Fear assessment");
+  assert.ok(after.trust < before.trust, "a defeat should reduce the country's leader's Trust");
+});

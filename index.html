@@ -138,7 +138,7 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
-<div class="panel expedition-panel"><h2>World Expeditions</h2><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div></div>
+<div class="panel expedition-panel"><h2>World Expeditions</h2><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><p id="worldBattleSummary" class="small" aria-live="polite">No world tile battles have occurred.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div></div>
 </section>
 <section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><div class="diplomacy-eyebrow">WORLD AFFAIRS</div><h1>Diplomacy</h1><p>Manage relationships, agreements, foreign aid and political vassalage.</p></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
@@ -158,7 +158,8 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 <script src="territories.js"></script>
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
-<script src="world-expeditions.js?v=world-expeditions-party-picker-20261224-2"></script>
+<script src="world-expeditions.js?v=world-expeditions-party-picker-intel-war-20261224-4"></script>
+<script src="world-tile-combat.js?v=world-tile-combat-20261224-1"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -1094,8 +1095,22 @@ window.addEventListener('message',event=>{
   state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
   const reportedDay=Math.max(previousDay,Number(data.day)||previousDay);
   if(reportedDay>previousDay&&window.WorldExpeditions){
-   const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{playerMembers:getPlayerMarchRoster(playerExpedition())});
-   if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
+   const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{
+    playerMembers:getPlayerMarchRoster(playerExpedition()),
+    diplomacyRelations:state.dungeonState?.world?.diplomacy?.countryRelations||{}
+   });
+   for(const event of dailyResult.events.filter(item=>item.type==='encounter')){
+    try{
+     const battle=window.WorldTileCombat?.resolveEncounter(state.world,event.result.id,{day:reportedDay});
+     if(!battle)continue;
+     window.WorldExpeditions.completeEncounter(state.world,event.result.id,battle.completionOptions);
+     $('dungeonFrame')?.contentWindow?.postMessage({type:'world-tile-battle-result',battle},'*');
+    }catch(error){
+     console.error('World tile battle resolution failed:',error);
+     const status=$('expeditionStatus');
+     if(status)status.textContent='A world encounter needs attention: '+String(error?.message||error);
+    }
+   }
   }
   renderGame();drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
  }else if(data.type==='diplomacy-action-result'){
@@ -1246,6 +1261,7 @@ function expeditionNpcDispatch(options={},kind="adventurer"){
  return window.WorldExpeditions.dispatchNPC(state.world,tiles,{
   ...options,kind,day:options.day??state.day,partyId:options.partyId||null,
   countryId,faction:options.faction||country?.factionAlignment||null,
+  diplomacyRelations:state.dungeonState?.world?.diplomacy?.countryRelations||{},
   name:options.name||party?.name||"Adventurer Expedition",members,originTileId
  });
 }
@@ -1255,6 +1271,7 @@ window.FantasyWorldExpeditions=Object.freeze({
  dispatchNpcExpedition:options=>expeditionNpcDispatch(options,options?.kind||"npc"),
  getExpeditions:()=>state?.world?.expeditions?Object.values(state.world.expeditions.parties).map(item=>JSON.parse(JSON.stringify(item))):[],
  getVisibleMarkers:()=>state?.world?window.WorldExpeditions.getVisibleMarkers(state.world,state.day):[],
+ getBattles:()=>state?.world?.expeditions?.battles?JSON.parse(JSON.stringify(state.world.expeditions.battles)):[],
  canReceiveNewDestination:(expeditionId,day=state?.day)=>{const item=state?.world?.expeditions?.parties?.[expeditionId];return window.WorldExpeditions.canReceiveNewDestination(item,day);},
  completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:options.day??state.day})
 });
@@ -1352,9 +1369,9 @@ function startGame(){
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver;const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
 
 function getPlayerMarchRoster(expedition=playerExpedition()){
- const source=state?.dungeonState||{},player=source.player?{...source.player,id:"player",name:source.player.name||"Demon Lord",speed:source.player.speed??source.player.baseSpeed??10}:null;
- const units=(source.units||[]).filter(unit=>unit&&!unit.vassalId&&unit.status==="active"&&Number(unit.hp)>0);
- const vassals=(source.vassals||[]).filter(unit=>unit&&!["dead","released","defeated","captured","imprisoned"].includes(unit.status)&&(unit.hp===undefined||Number(unit.hp)>0));
+ const source=state?.dungeonState||{},player=source.player?{...source.player,id:"player",name:source.player.name||"Demon Lord",_raidMemberType:"player",speed:source.player.speed??source.player.baseSpeed??10}:null;
+ const units=(source.units||[]).filter(unit=>unit&&!unit.vassalId&&unit.status==="active"&&Number(unit.hp)>0).map(unit=>({...unit,_raidMemberType:"monster"}));
+ const vassals=(source.vassals||[]).filter(unit=>unit&&!["dead","released","defeated","captured","imprisoned"].includes(unit.status)&&(unit.hp===undefined||Number(unit.hp)>0)).map(unit=>({...unit,_raidMemberType:"vassal"}));
  const available=[player,...units,...vassals].filter(Boolean);
  if(!Array.isArray(expedition?.memberIds)||!expedition.memberIds.length)return available;
  const selected=new Set(expedition.memberIds.map(String));
@@ -1367,7 +1384,7 @@ function getExpeditionEstimate(membersOverride=null){
  if(!state?.world||!window.WorldExpeditions)return null;
  const active=playerExpedition(),origin=active?.currentTileId||active?.destinationTileId||state.startTerritoryId,destination=selectedTileId;
  if(!origin||!destination||origin===destination)return null;
- const roster=Array.isArray(membersOverride)?membersOverride:getPlayerMarchRoster(),speedSignature=roster.map(member=>String(member.id||member.name||"unit")+":"+window.WorldExpeditions.calculateMarchPoints([member])).join(",");
+ const roster=Array.isArray(membersOverride)?membersOverride:(active?.status==="in_transit"?getPlayerMarchRoster(active):getPlayerMarchRoster(null)),speedSignature=roster.map(member=>String(member.id||member.name||"unit")+":"+window.WorldExpeditions.calculateMarchPoints([member])).join(",");
  const key=[origin,destination,speedSignature].join("|");
  if(key===expeditionEstimateCacheKey)return expeditionEstimateCache;
  expeditionEstimateCacheKey=key;
@@ -1376,8 +1393,10 @@ function getExpeditionEstimate(membersOverride=null){
  return expeditionEstimateCache;
 }
 function renderExpeditionPanel(){
- const status=$("expeditionStatus"),estimate=$("expeditionEstimate"),dispatch=$("dispatchWorldExpedition"),recall=$("recallWorldExpedition");
+ const status=$("expeditionStatus"),estimate=$("expeditionEstimate"),dispatch=$("dispatchWorldExpedition"),recall=$("recallWorldExpedition"),battleSummary=$("worldBattleSummary");
  if(!status||!estimate||!dispatch||!recall)return;
+ const recentBattle=state?.world?.expeditions?.battles?.[0];
+ if(battleSummary)battleSummary.textContent=recentBattle?recentBattle.summary+' · Day '+recentBattle.day+' · '+recentBattle.sides.map(side=>side.name+': '+side.casualties+' losses').join(' / '):'No world tile battles have occurred.';
  if(!state?.started||!state.world||!window.WorldExpeditions){
   status.textContent="World expedition systems are initializing.";estimate.textContent="";dispatch.disabled=true;recall.disabled=true;return;
  }
@@ -1413,14 +1432,15 @@ function dispatchSelectedExpedition(membersOverride=null){
  const members=Array.isArray(membersOverride)?membersOverride:getPlayerMarchRoster();
  if(!members.length)throw new Error("Select at least one member for your raiding party.");
  if(active?.status==="encounter")throw new Error("Your raiding party must resolve its current encounter first.");
+ const diplomacyRelations=state.dungeonState?.world?.diplomacy?.countryRelations||{};
  if(active?.status==="in_transit"){
-  window.WorldExpeditions.redirectPlayer(state.world,tiles,selectedTileId,day,getPlayerMarchRoster(active));
+  window.WorldExpeditions.redirectPlayer(state.world,tiles,selectedTileId,day,getPlayerMarchRoster(active),{diplomacyRelations});
  }else{
   const origin=active?.currentTileId||state.startTerritoryId;
   window.WorldExpeditions.dispatchPlayer(state.world,tiles,{
    day,originTileId:origin,destinationTileId:selectedTileId,homeTileId:state.startTerritoryId,
-   countryId:state.world.countries?.territoryCountry?.[state.startTerritoryId]||null,faction:"chaos",
-   members,memberIds:members.map(member=>String(member.id)),name:"Demon Lord's Raiding Party"
+   countryId:"player",faction:"chaos",members,memberIds:members.map(member=>String(member.id)),
+   diplomacyRelations,name:"Demon Lord's Raiding Party"
   });
  }
  expeditionEstimateCacheKey="";renderGame();drawMap("game");
@@ -1432,7 +1452,7 @@ function raidPartyHtmlSafe(value){
 function raidMemberDescription(member){
  const id=String(member.id||"");
  if(id==="player")return "Demon Lord · expedition commander";
- const isVassal=!!(member.isVassal||member.vassalId||member.role||member.className);
+ const isVassal=member._raidMemberType==="vassal"||!!(member.isVassal||member.vassalId);
  const count=Math.max(1,Math.floor(Number(member.count)||1));
  const type=isVassal?"Vassal":"Monster stack";
  const race=member.race||member.unitKey||member.className||member.role||"Unknown";
@@ -1474,7 +1494,7 @@ function renderRaidPartySelection(){
  $("raidPartyClear").disabled=locked||!available.length;
  $("raidPartyInstructions").textContent=locked
   ?"Your party is already travelling. Its membership is locked; you can redirect the same party to a different destination."
-  :"Select the Demon Lord, monster stacks, and vassals you want in this expedition. Only checked members will travel.";
+   :"Active members start selected. Uncheck anyone you want to leave behind, or use Select All/Clear Selection. Only checked members will travel.";
  updateRaidPartySelectionSummary(available,locked);
  confirm.textContent=locked?"Confirm New Destination":"Send Raid Party";
 }
@@ -1529,7 +1549,7 @@ function confirmRaidPartySelection(){
 function recallPlayerExpedition(){
  if(!state?.started||!window.WorldExpeditions)return;
  try{
-  window.WorldExpeditions.recallPlayer(state.world,tiles,Number(state.day)||1,getPlayerMarchRoster());
+  window.WorldExpeditions.recallPlayer(state.world,tiles,Number(state.day)||1,getPlayerMarchRoster(),{diplomacyRelations:state.dungeonState?.world?.diplomacy?.countryRelations||{}});
   expeditionEstimateCacheKey="";renderGame();drawMap("game");
  }catch(error){alert("Recall failed: "+String(error?.message||error));}
 }
