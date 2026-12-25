@@ -63,14 +63,6 @@
   const scores={seek_chaos_protection:18,strengthen_chaos:10,undermine_order:7,secure_resources:5,preserve_nation:3,secure_trade:2,protect_subjects:4,maintain_autonomy:0,balance_powers:1,protect_independence:-2,undermine_rival:2,contain_chaos:-12,preserve_order:-8,maintain_unity:-2,secure_borders:0,strengthen_defenses:1,expand_influence:0};
   return leaderGoals(leader).reduce((sum,goal,index)=>sum+(scores[goal]||0)*(index===0?1:.45),0);
  }
- function leaderPairCompatibility(from,to){
-  const left=leaderGoals(leaderFor(ctxForRelation,from)),right=leaderGoals(leaderFor(ctxForRelation,to));
-  const shared=left.filter(goal=>right.includes(goal)).length,conflicts=[["strengthen_chaos","contain_chaos"],["preserve_order","undermine_order"]];
-  let tension=0;for(const [a,b] of conflicts)if((left.includes(a)&&right.includes(b))||(left.includes(b)&&right.includes(a)))tension++;
-  const fromCountry=ctxForRelation.countries.find(country=>country.leaderId===from),toCountry=ctxForRelation.countries.find(country=>country.leaderId===to);
-  const sharedNeighbors=(fromCountry?.neighborIds||[]).filter(id=>(toCountry?.neighborIds||[]).includes(id)).length;
-  return {trust:Math.min(16,shared*8)+Math.min(6,sharedNeighbors*2)-tension*12,bond:Math.min(20,shared*11)+Math.min(4,sharedNeighbors*2)-tension*8};
- }
  function defaultRelation(ctx,fromId,toId){
   const from=fromId==="player"?null:ctx.countries.find(c=>c.leaderId===fromId),to=toId==="player"?null:ctx.countries.find(c=>c.leaderId===toId);
   if(!from&&!to)return {trust:50,bond:10};
