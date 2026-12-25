@@ -2730,7 +2730,7 @@
       for(let i=0;i<fieldCount;i++)members.push(makePersistentAdventurer(s,registry,country,rollAdventurerClassRank()));
       partitionPersistentAdventurers(s,registry,record,members);
       registry.totalPopulation+=population;registry.totalActive+=fieldCount+1;registry.totalReserves+=record.reservePopulation;
-      const orderCountryRecord=o.countries[country.name];
+      const orderCountryRecord=orderCountry(s,country.name);
       if(orderCountryRecord){
         orderCountryRecord.adventurers.total=population;
         orderCountryRecord.adventurers.byRank={F:Math.max(0,population-1),E:0,D:0,C:0,B:0,A:0,S:1};
@@ -3821,6 +3821,7 @@
     for(const enemy of b.enemies||[]){
       const character=registry.adventurers?.[enemy.id]||registry.governmentHeads?.[enemy.id];
       if(!character)continue;
+      const previousOverallRank=normalizedAdventurerRank(character.overallRank||character.rank||"F");
       persistent.push({enemy,character});
       const partyId=character.partyId||enemy.partyId;
       if(partyId){if(!participants.has(partyId))participants.set(partyId,[]);participants.get(partyId).push(character.id);}
@@ -3828,6 +3829,13 @@
         if(enemy[key]!==undefined)character[key]=clone(enemy[key]);
       }
       ensureMorality(character);
+      const nextOverallRank=normalizedAdventurerRank(character.overallRank||character.rank||"F");
+      if(previousOverallRank!==nextOverallRank){
+        const country=registry.countries[character.countryId];
+        adjustCountryOrderRank(s,country,previousOverallRank,-1);
+        adjustCountryOrderRank(s,country,nextOverallRank,1);
+        syncCountryOrderAdventurers(s,country);
+      }
       if(["defeated","dead"].includes(enemy.status))deadIds.push(character.id);
       else {character.status=enemy.status==="escaped"?"active":(enemy.status||"active");character.lastDeployedTurn=s.meta?.turn||1;}
     }
