@@ -169,3 +169,20 @@ test("active journey events and partial player movement survive save serializati
   WorldExpeditions.processDay(loadedWorld, territories, 3, { playerMembers: [{ speed: 5 }] });
   assert.equal(WorldExpeditions.getPlayerExpedition(loadedWorld, 3).currentTileId, "C");
 });
+
+
+test("same-day arrival and departure on a shared territory are predicted as an encounter", () => {
+  const world = {};
+  const incoming = WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, partyId: "incoming", originTileId: "A", destinationTileId: "C",
+    members: [{ speed: 10 }], hostileToPartyIds: ["departing"]
+  });
+  const departing = WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, partyId: "departing", originTileId: "C", destinationTileId: "D",
+    members: [{ speed: 10 }]
+  });
+  const result = WorldExpeditions.processDay(world, territories, 2, {});
+  assert.ok(result.events.some(item => item.type === "encounter"));
+  assert.equal(world.expeditions.parties[incoming.id].status, "encounter");
+  assert.equal(world.expeditions.parties[departing.id].status, "encounter");
+});
