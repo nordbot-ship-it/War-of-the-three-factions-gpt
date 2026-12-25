@@ -283,7 +283,7 @@
         let processedInBatch=0;
         for(const lord of records){
           processedInBatch++;
-          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&Number(lord.scheduler?.lastSimulatedDay)<nextDay){
+          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&Math.max(0,Math.floor(Number(lord.scheduler?.lastSimulatedDay)||0))<nextDay){
             const outcome=await runLordStrategicCycle(lord,{...strategy,day:nextDay,seed:strategy.seed});
             lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
             activeProcessed++;
