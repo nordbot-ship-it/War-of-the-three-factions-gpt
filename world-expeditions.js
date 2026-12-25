@@ -43,7 +43,7 @@
   }
   function terrainCost(tile){
     const value=TERRAIN_COST[String(tile?.terrain||"plains").toLowerCase()];
-    return Number.isFinite(value)?value:1.25;
+    return value===Infinity?Infinity:(Number.isFinite(value)?value:1.25);
   }
   function edgeCost(world,from,to){
     if(!from||!to)return Infinity;
@@ -213,7 +213,7 @@
     }
   }
   function partyRecord(e,partyId){
-    return Object.values(e.parties).find(p=>p.kind==="npc"&&String(p.partyId||"")===String(partyId||"")&&["in_transit","arrived"].includes(p.status))||null;
+    return Object.values(e.parties).filter(p=>p.kind==="npc"&&String(p.partyId||"")===String(partyId||"")&&["in_transit","arrived","encounter"].includes(p.status)).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||String(b.id).localeCompare(String(a.id)))[0]||null;
   }
   function prepareRoute(world,tiles,origin,destination,day,marchPoints){
     const route=findRoute(tiles,world,origin,destination);
@@ -285,8 +285,9 @@
     return cloneRecord(expedition);
   }
   function dispatchPlayer(world,tiles,options={}){
-    const existing=getPlayerExpedition(world,options.day);
-    if(existing&&existing.status==="in_transit")throw new Error("Your raiding party is already travelling. Select a new destination to redirect it.");
+    const e=ensure(world,options.day),existing=getPlayerExpedition(world,options.day);
+    if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("Your raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
+    if(existing)delete e.parties[existing.id];
     return createPlayerRecord(world,tiles,options);
   }
   function redirectPlayer(world,tiles,destinationTileId,day,members){
@@ -296,6 +297,9 @@
     const origin=String(expedition.currentTileId||expedition.originTileId),destination=String(destinationTileId||"");
     const roster=Array.isArray(members)?members:[];
     const marchPoints=calculateMarchPoints(roster);
+    if(origin===destination){
+      expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.missionStatus="stopped";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;return cloneRecord(expedition);
+    }
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     expedition.routeVersion++;
     expedition.originTileId=origin;expedition.destinationTileId=destination;expedition.visibleTileId=origin;
