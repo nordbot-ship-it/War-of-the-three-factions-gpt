@@ -294,6 +294,8 @@
       hostilePartyIds:(options.hostilePartyIds||[]).map(String),
       hostileToCountryIds:(options.hostileToCountryIds||[]).map(String),
       hostileToFactionIds:(options.hostileToFactionIds||[]).map(String),
+      memberIds:[...new Set(members.map(member=>String(member?.id||"")).filter(Boolean))],
+      memberSnapshot:members.map(member=>({id:String(member?.id||""),name:String(member?.name||member?.unitKey||"Member"),count:Math.max(1,Number(member?.count)||1)})),
       createdDay:day
     };
     e.parties[id]=expedition;e.playerActiveId=id;
@@ -302,6 +304,7 @@
   }
   function dispatchPlayer(world,tiles,options={}){
     const e=ensure(world,options.day),existing=getPlayerExpedition(world,options.day);
+    if(!Array.isArray(options.members)||!options.members.length)throw new Error("Select at least one member for your raiding party before dispatching.");
     if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("Your raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
     if(existing){purgeExpeditionEvents(e,existing.id);delete e.parties[existing.id];}
     return createPlayerRecord(world,tiles,options);
