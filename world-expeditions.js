@@ -213,7 +213,7 @@
     }
   }
   function partyRecord(e,partyId){
-    return Object.values(e.parties).filter(p=>p.kind==="npc"&&String(p.partyId||"")===String(partyId||"")&&["in_transit","arrived","encounter"].includes(p.status)).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||String(b.id).localeCompare(String(a.id)))[0]||null;
+    return Object.values(e.parties).filter(p=>p.kind!=="player"&&String(p.partyId||"")===String(partyId||"")&&["in_transit","arrived","encounter"].includes(p.status)).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||(Number(String(b.id).split("-").pop())||0)-(Number(String(a.id).split("-").pop())||0))[0]||null;
   }
   function prepareRoute(world,tiles,origin,destination,day,marchPoints){
     const route=findRoute(tiles,world,origin,destination);
@@ -226,15 +226,15 @@
     const partyId=String(options.partyId||"");
     if(partyId){
       const previous=partyRecord(e,partyId);
-      if(previous&&previous.status==="in_transit")throw new Error("This party is already travelling.");
-      if(previous&&day<Number(previous.orderLockUntilDay||0))throw new Error("This party is recovering from its last expedition and cannot be redirected yet.");
+      if(previous&&["in_transit","encounter"].includes(previous.status))throw new Error("This party is already travelling or engaged.");
+      if(previous&&day<=Number(previous.orderLockUntilDay||0))throw new Error("This party is recovering from its last expedition and cannot be redirected yet.");
     }
     const origin=String(options.originTileId||""),destination=String(options.destinationTileId||"");
     const members=Array.isArray(options.members)?options.members:[];
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     const id=idFor(e,"expedition"),expedition={
-      id,kind:"npc",partyId:partyId||null,name:String(options.name||"Unknown Expedition"),
+      id,kind:String(options.kind||"npc"),partyId:partyId||null,name:String(options.name||"Unknown Expedition"),
       countryId:options.countryId||null,faction:options.faction||null,
       originTileId:origin,destinationTileId:destination,currentTileId:origin,visibleTileId:origin,
       route:prepared.route.path,legCosts:prepared.route.legCosts,totalRouteCost:prepared.route.cost,
@@ -365,14 +365,14 @@
       group.currentTileId=event.tileId;group.visibleTileId=event.tileId;
       group.encounterId=encounter.id;group.encounterDay=day;
     }
-    const player=groups.find(group=>group.kind==="player");
-    e.notices.unshift({id:idFor(e,"notice"),day,type:"encounter",text:"A hostile expedition intercepted your raiding party at "+event.tileId+"."});
+    const includesPlayer=groups.some(group=>group.kind==="player");
+    e.notices.unshift({id:idFor(e,"notice"),day,type:"encounter",text:includesPlayer?"A hostile expedition intercepted your raiding party at "+event.tileId+".":"Two hostile expeditions encountered one another at "+event.tileId+"."});
     if(e.notices.length>40)e.notices.length=40;
     return encounter;
   }
   function processArrival(world,event,day){
     const e=ensure(world,day),expedition=e.parties[event.expeditionId];
-    if(!expedition||expedition.kind!=="npc"||expedition.status!=="in_transit"||expedition.routeVersion!==event.routeVersion)return null;
+    if(!expedition||expedition.kind==="player"||expedition.status!=="in_transit"||expedition.routeVersion!==event.routeVersion)return null;
     if(Number(expedition.arrivalDay)>day)return null;
     expedition.currentTileId=expedition.destinationTileId;
     expedition.visibleTileId=expedition.destinationTileId;
@@ -409,7 +409,7 @@
   }
   function canReceiveNewDestination(expedition,day){
     if(!expedition||expedition.kind!=="npc"||expedition.status==="in_transit"||expedition.status==="encounter")return false;
-    return Number(day)>=Number(expedition.orderLockUntilDay||0);
+    return Number(day)>Number(expedition.orderLockUntilDay||0);
   }
   function getVisibleMarkers(world,day){
     const e=ensure(world,day);
@@ -433,7 +433,7 @@
       group.missionStatus=options.missionStatusByExpedition?.[id]||"ready";
       group.currentTileId=options.positionByExpedition?.[id]||encounter.tileId;
       group.visibleTileId=group.currentTileId;
-      if(group.kind==="npc")group.orderLockUntilDay=encounter.resolvedDay+deterministicCooldown(group.id,encounter.resolvedDay);
+      if(group.kind!=="player"){group.cooldownDays=deterministicCooldown(group.id,encounter.resolvedDay);group.orderLockUntilDay=encounter.resolvedDay+group.cooldownDays;}
     }
     return cloneRecord(encounter);
   }
