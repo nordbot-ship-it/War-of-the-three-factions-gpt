@@ -194,6 +194,13 @@ test("legacy Demon Lord saves migrate to 100 base HP while preserving health rat
   state.player.baseMaxHp = 1000;
   state.player.maxHp = 1000;
   state.player.hp = 500;
+  state.player.bodyParts = {
+    head:{maxHp:700,hp:700}, neck:{maxHp:500,hp:500}, torso:{maxHp:1000,hp:1000},
+    leftArm:{maxHp:600,hp:600}, rightArm:{maxHp:600,hp:600},
+    leftHand:{maxHp:300,hp:300}, rightHand:{maxHp:300,hp:300},
+    leftLeg:{maxHp:700,hp:700}, rightLeg:{maxHp:700,hp:700},
+    leftFoot:{maxHp:350,hp:350}, rightFoot:{maxHp:350,hp:350}
+  };
   state.player.baseMaxStamina = 58;
   state.player.maxStamina = 58;
   state.player.stamina = 58;
