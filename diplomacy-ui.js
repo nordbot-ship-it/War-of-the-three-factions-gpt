@@ -30,21 +30,58 @@
   vassalage:"The country recognizes Chaos sovereignty and becomes politically aligned with Chaos."
  };
  function currentState(){try{return typeof state!=="undefined"?state:null}catch{return null}}
+ function latestIntelFacts(dossier){
+  const facts=Array.isArray(dossier?.facts)?dossier.facts:[];
+  const byKey=new Map();
+  for(const fact of facts)if(fact?.key)byKey.set(String(fact.key),fact);
+  return [...byKey.values()];
+ }
+ function hasDirectContact(ctx,country){
+  const id=String(country?.id||"");
+  return !!(country?.diplomatic?.embassy||
+   (ctx.diplomacy?.treaties||[]).some(item=>String(item.countryId)===id)||
+   (ctx.diplomacy?.history||[]).some(item=>String(item.countryId)===id)||
+   (ctx.diplomacy?.proposals||[]).some(item=>String(item.countryId||item.fromCountryId)===id));
+ }
  function getContext(){
   const outer=currentState(),inner=outer?.dungeonState||null,world=inner?.world||{},registry=world?.order?.namedAdventurers||null,diplomacy=world?.diplomacy||null;
+  const intel=world?.intelligence?.demonLord||{},rawDossiers=intel.dossiers||{};
+  const countryDossiers={...(rawDossiers.countries||{})},partyDossiers={...(rawDossiers.parties||{})};
+  // Older saves may contain completed field reports without their matching dossier entry.
+  for(const report of intel.reports||[]){
+   const targetType=String(report.targetType||""),targetId=String(report.targetId||"");
+   if(!targetId||!Array.isArray(report.facts))continue;
+   const destination=targetType==="country"?countryDossiers:targetType==="party"?partyDossiers:null;
+   if(!destination)continue;
+   const hasIdentity=report.facts.some(f=>f?.key===(targetType==="country"?"country_identity":"party_identity"));
+   if(!hasIdentity)continue;
+   const previous=destination[targetId]||{id:targetId,name:report.title||targetId,level:0,facts:[],confidence:0,lastUpdatedTurn:0};
+   destination[targetId]={...previous,level:Math.max(Number(previous.level)||0,Number(report.intelligenceLevel)||1),confidence:Math.max(Number(previous.confidence)||0,Number(report.confidence)||0),lastUpdatedTurn:Math.max(Number(previous.lastUpdatedTurn)||0,Number(report.turn)||0),facts:[...(previous.facts||[]),...report.facts]};
+  }
   const mapCountries=outer?.world?.countries?.countries||[];
   const registryCountries=registry?.countries||{};
   const ids=new Set([...mapCountries.map(c=>String(c.id)),...Object.keys(registryCountries)]);
   const countries=[...ids].map(id=>{
    const map=mapCountries.find(c=>String(c.id)===id)||{};
    const record=registryCountries[id]||{};
+   const names=[map.displayName,map.name,record.name,record.displayName].filter(Boolean).map(value=>String(value).trim().toLowerCase());
+   const dossier=countryDossiers[id]||Object.values(countryDossiers).find(entry=>{
+    const identity=latestIntelFacts(entry).find(f=>f.key==="country_identity");
+    return !!identity&&names.includes(String(identity.value||"").trim().toLowerCase());
+   })||null,facts=latestIntelFacts(dossier);
+   const identity=facts.find(f=>f.key==="country_identity");
    const dc=diplomacy?.countries?.[id]||{};
-   return {...map,...record,id,name:map.displayName||map.name||record.name||id,displayName:map.displayName||map.name||record.name||id,
-    origin:map.origin||record.origin||"",population:map.population||{},territoryIds:map.territoryIds||[],
+   return {...map,...record,id,name:String(identity?.value||""),displayName:String(identity?.value||""),
+    origin:"",population:{},territoryIds:[],
     leaderId:record.leaderId||record.governmentHeadId||null,
-    factionAlignment:factionOf(dc.factionAlignment||record.factionAlignment||"neutral"),diplomatic:dc};
-  }).filter(c=>c.leaderId);
-  return {outer,inner,world,registry,diplomacy,countries};
+    factionAlignment:factionOf(dc.factionAlignment||record.factionAlignment||"neutral"),diplomatic:dc,
+    intelDossier:dossier,intelFacts:facts,intelName:String(identity?.value||"")};
+  }).filter(c=>c.leaderId&&c.intelName);
+  const knownParties=Object.entries(partyDossiers).map(([id,dossier])=>{
+   const facts=latestIntelFacts(dossier),identity=facts.find(f=>f.key==="party_identity");
+   return {id:String(id),name:String(identity?.value||""),dossier,facts};
+  }).filter(p=>p.name).sort((a,b)=>a.name.localeCompare(b.name));
+  return {outer,inner,world,registry,diplomacy,countries,intelDossiers:{countries:countryDossiers,parties:partyDossiers},knownParties};
  }
  function leaderFor(ctx,country){return ctx.registry?.governmentHeads?.[country.leaderId]||ctx.registry?.adventurers?.[country.leaderId]||null}
  function relationRecord(ctx,fromId,toId){
@@ -187,15 +224,12 @@
   if(target)target.innerHTML=bits.map(([k,v])=>'<span class="dip-resource">'+esc(k)+': <b>'+esc(v)+'</b></span>').join("");
  }
  function renderCountryList(ctx,selected){
-  const list=byId("diplomacyCountryList"),visible=ctx.countries.filter(c=>(c.name+" "+c.origin+" "+c.factionAlignment).toLowerCase().includes(searchText));
+  const list=byId("diplomacyCountryList"),visible=ctx.countries.filter(c=>c.name.toLowerCase().includes(searchText));
   if(!list)return;
-  if(!visible.length){list.innerHTML='<div class="dip-empty">No countries match that search.</div>';return}
-  list.innerHTML=visible.sort((a,b)=>{
-   const aa=countryOrder.indexOf(factionOf(a.factionAlignment)),bb=countryOrder.indexOf(factionOf(b.factionAlignment));
-   return aa-bb||a.name.localeCompare(b.name);
-  }).map(c=>{
-   const rel=relation(ctx,c.leaderId,"player"),f=factionOf(c.factionAlignment);
-   return '<div style="display:flex;gap:4px"><button type="button" style="flex:1" class="dip-country-row '+(selected?.id===c.id?"active":"")+'" data-dip-country="'+esc(c.id)+'"><span><span class="dip-country-name">'+esc(c.name)+'</span><span class="dip-country-meta">'+esc(c.origin||"Unknown origin")+' · '+esc(c.governmentType||"Government not recorded")+'</span></span><span class="dip-country-state '+f+'">'+esc(factionName(f))+'<br>'+esc(rel.trustRank)+'</span></button><button type="button" data-dip-info="'+esc(c.id)+'" aria-label="More info about '+esc(c.name)+'" title="More info">⋮</button></div>';
+  if(!visible.length){list.innerHTML='<div class="dip-empty">No identified countries match that search. Your character only sees countries confirmed by field intelligence.</div>';return}
+  list.innerHTML=visible.sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
+   const dossier=c.intelDossier||{},level=Math.max(1,Number(dossier.level)||1),confidence=Math.max(0,Number(dossier.confidence)||0);
+   return '<div><button type="button" style="width:100%" class="dip-country-row '+(selected?.id===c.id?"active":"")+'" data-dip-country="'+esc(c.id)+'"><span><span class="dip-country-name">'+esc(c.name)+'</span><span class="dip-country-meta">Field intelligence · Level '+level+'/5 · '+confidence+'% confidence</span></span><span class="dip-country-state">'+(hasDirectContact(ctx,c)?"Contact":"Intel")+'</span></button></div>';
   }).join("");
  }
  function renderTraitGrid(leader){
@@ -236,39 +270,46 @@
   '<div class="dip-note" style="margin-top:9px">Resource aid is delivered immediately. An accepted protection pact does not change faction alignment; only accepted political vassalage does. War, troop dispatch and battle resolution are not part of this diplomacy release.</div>';
  }
  function renderProposals(ctx,country){
-  const proposals=(ctx.diplomacy?.proposals||[]).filter(p=>p.status==="pending"&&(p.toCountryId==="player"||p.countryId===country?.id));
-  if(!proposals.length)return '<div class="dip-empty">No pending diplomatic proposals.</div>';
+  const knownIds=new Set(ctx.countries.map(c=>String(c.id)));
+  const proposals=(ctx.diplomacy?.proposals||[]).filter(p=>{
+   const id=String(p.countryId||p.fromCountryId||"");
+   return p.status==="pending"&&knownIds.has(id)&&(!country||id===String(country.id));
+  });
+  if(!proposals.length)return '<div class="dip-empty">No pending proposals from countries your character has identified.</div>';
   return '<div class="dip-proposal-list">'+proposals.map(p=>{
-   const from=ctx.countries.find(c=>c.id===p.countryId);
+   const from=ctx.countries.find(c=>c.id===String(p.countryId||p.fromCountryId));
    const isIncoming=p.toCountryId==="player";
-   return '<div class="dip-list-row"><div><strong>'+esc(p.title||label(p.type))+(p.secret?' · Secret':'')+'</strong><p>'+esc(p.description||"A diplomatic offer is awaiting a response.")+'<br>From: '+esc(from?.name||p.fromCountryId)+' · Expires day '+number(p.expiresDay)+'</p></div>'+(isIncoming?'<div class="dip-proposal-buttons"><button type="button" class="dip-button-primary" data-dip-action="respond-accept" data-proposal-id="'+esc(p.id)+'">Accept</button><button type="button" data-dip-action="respond-reject" data-proposal-id="'+esc(p.id)+'">Reject</button></div>':'<span class="dip-approval">Awaiting response</span>')+'</div>';
+   return '<div class="dip-list-row"><div><strong>'+esc(p.title||label(p.type))+(p.secret?' · Secret':'')+'</strong><p>'+esc(p.description||"A diplomatic offer is awaiting a response.")+'<br>From: '+esc(from?.name||"Unknown country")+' · Expires day '+number(p.expiresDay)+'</p></div>'+(isIncoming?'<div class="dip-proposal-buttons"><button type="button" class="dip-button-primary" data-dip-action="respond-accept" data-proposal-id="'+esc(p.id)+'">Accept</button><button type="button" data-dip-action="respond-reject" data-proposal-id="'+esc(p.id)+'">Reject</button></div>':'<span class="dip-approval">Awaiting response</span>')+'</div>';
   }).join("")+'</div>';
  }
  function renderHistory(ctx,country){
-  const history=(ctx.diplomacy?.history||[]).filter(h=>!country||h.countryId===country.id).slice(0,12);
-  if(!history.length)return '<div class="dip-empty">No diplomatic events have been recorded yet.</div>';
+  const knownIds=new Set(ctx.countries.map(c=>String(c.id)));
+  const history=(ctx.diplomacy?.history||[]).filter(h=>country?String(h.countryId)===String(country.id):knownIds.has(String(h.countryId))).slice(0,12);
+  if(!history.length)return '<div class="dip-empty">No diplomatic events have been recorded for countries your character knows.</div>';
   return '<div class="dip-history-list">'+history.map(h=>'<div class="dip-list-row"><div><strong>Day '+number(h.day)+' · '+esc(label(h.action||"diplomatic event"))+'</strong><p>'+esc(h.text||"Diplomatic event recorded.")+'</p></div></div>').join("")+'</div>';
  }
  function renderCountryProfile(ctx,country){
-  const leader=leaderFor(ctx,country),diplomatic=country.diplomatic||{},pop=factionPopulation(country),leaderToPlayer=relation(ctx,country.leaderId,"player"),playerToLeader=relation(ctx,"player",country.leaderId);
-  const traits=leader?.nationalLeadership||{},goals=[traits.primaryGoal,...(traits.secondaryGoals||[])].filter(Boolean);
-  const f=factionOf(country.factionAlignment);
-  const alignmentChanged=diplomatic.originalFactionAlignment&&diplomatic.originalFactionAlignment!=="chaos"&&f==="chaos";
-  const playerRelation='<div class="dip-section"><h3>National Leader ↔ Demon Lord</h3><div class="dip-two-col"><div class="dip-mini-card"><strong>'+esc(leader?.name||"Country leader")+' → Demon Lord</strong><span>How the ruler regards the player Demon Lord.</span><div class="dip-relationship-grid" style="margin-top:8px">'+trustBondFearCards(leaderToPlayer)+'</div></div><div class="dip-mini-card"><strong>Demon Lord → '+esc(leader?.name||"Country leader")+'</strong><span>The player character’s directional relationship toward this ruler.</span><div class="dip-relationship-grid" style="margin-top:8px">'+trustBondFearCards(playerToLeader)+'</div></div></div></div>';
-  const otherCountries=ctx.countries.filter(item=>item.id!==country.id);
-  const rivalRows=otherCountries.map(n=>{
-   const r=relation(ctx,country.leaderId,n.leaderId),bordering=(country.neighborIds||[]).includes(n.id);
-   return '<div class="dip-list-row"><div><strong>'+esc(n.name)+(bordering?' · Bordering':'')+'</strong><p>'+esc(factionName(n.factionAlignment))+' · Leader relationship: '+esc(r.trustRank)+' Trust / '+esc(r.bondRank)+' Bond / '+esc(r.fearRank)+' Fear</p></div><button type="button" data-dip-country="'+esc(n.id)+'">View</button></div>';
-  }).join("");
-  return '<div class="dip-panel dip-profile"><div class="dip-title-row"><div class="dip-emblem">'+(f==="chaos"?"♜":f==="order"?"⚖":"✧")+'</div><div style="min-width:0;flex:1"><h2>'+esc(country.name)+'</h2><div class="dip-subtitle">'+esc(country.origin||"Unknown origin")+' · '+esc(country.polityTitle||"Realm")+' · Capital: '+esc(country.capitalName||"Unknown")+'</div><div class="dip-pills"><span class="dip-pill '+f+'">'+esc(factionName(f))+'</span><span class="dip-pill">'+esc(countryStatus(country))+'</span><span class="dip-pill">'+esc(country.governmentType||"Government unknown")+'</span>'+(alignmentChanged?'<span class="dip-pill chaos">Former '+esc(factionName(diplomatic.originalFactionAlignment))+'</span>':'')+'</div></div></div>'+
-   '<div class="dip-overview-grid"><div class="dip-stat"><span>Territories</span><b>'+number(country.territoryCount||country.territoryIds?.length)+'</b></div><div class="dip-stat"><span>Population</span><b>'+number(pop.total)+'</b></div><div class="dip-stat"><span>Adventurers</span><b>'+number(pop.total?((Number(pop.order)||0)+(Number(pop.neutral)||0)):0)+'</b></div><div class="dip-stat"><span>Autonomy</span><b>'+number(diplomatic.autonomy??100)+'%</b></div></div>'+
-   '<div class="dip-section"><h3>National Leader</h3><div class="dip-two-col"><div class="dip-mini-card"><strong>'+esc(leader?.name||"Leader not found")+'</strong><span>S-Rank national leader · Level '+number(leader?.level||1)+' · '+esc(leader?.className||"Class unknown")+' · '+esc(leader?.status||"government")+'</span></div><div class="dip-mini-card"><strong>National loyalty</strong><span>'+number(diplomatic.loyalty??100)+'/100'+(diplomatic.subjectStatus==="vassal"?" · Subject loyalty":" · Independent government")+'</span></div></div></div>'+
-   '<div class="dip-section"><h3>Political Goals</h3><div class="dip-two-col">'+goals.map((goal,index)=>'<div class="dip-mini-card"><strong>'+(index===0?"Primary Objective":"Secondary Objective")+'</strong><span>'+esc(goalNames[goal]||label(goal))+'</span></div>').join("")+'</div></div>'+
-   '<div class="dip-section"><h3>Leader Traits</h3>'+renderTraitGrid(leader)+'</div>'+
-   playerRelation+
-   '<div class="dip-section"><h3>Bordering Countries</h3>'+renderNeighbors(ctx,country)+'</div>'+
-   '<div class="dip-section"><h3>National Relationships with Other Country Leaders</h3>'+(rivalRows||'<div class="dip-empty">No neighboring country relationships are available.</div>')+'</div>'+
-   '<div class="dip-section"><h3>Faction Population Composition</h3><div class="dip-two-col">'+[['Chaos',pop.chaos],['Order',pop.order],['Neutral',pop.neutral]].map(([name,value])=>'<div class="dip-mini-card"><strong>'+name+'</strong><span>'+number(value)+' people · '+(pop.total?((value/pop.total)*100).toFixed(1):"0.0")+'%</span></div>').join("")+'</div></div></div>';
+  const facts=country.intelFacts||latestIntelFacts(country.intelDossier),dossier=country.intelDossier||{};
+  const currentTurn=Number(ctx.inner?.meta?.turn)||1,updatedTurn=Number(dossier.lastUpdatedTurn)||0;
+  const age=updatedTurn?Math.max(0,currentTurn-updatedTurn):null;
+  const factsToShow=facts.filter(f=>!["country_identity","country_unconfirmed"].includes(f.key));
+  const factNames={adventurer_population:"Adventurer Population",active_roster:"Active Field Roster",government_head:"Identified Government Leader",notable_parties:"Observed Field Parties",member_observations:"Observed Adventurers"};
+  const factRows=factsToShow.map(f=>'<div class="dip-list-row"><div><strong>'+esc(factNames[f.key]||label(f.key))+'</strong><p>'+esc(f.value||"No details recorded.")+'</p><span class="dip-subtitle">Source: '+esc(f.source||"Field intelligence")+' · '+number(f.confidence??dossier.confidence)+'% confidence'+(f.turn?' · Turn '+number(f.turn):"")+'</span></div></div>').join("");
+  const leader=leaderFor(ctx,country),contact=hasDirectContact(ctx,country);
+  const relationshipPanel=contact&&leader?'<div class="dip-section"><h3>Personal Diplomatic Relationship</h3><div class="dip-two-col"><div class="dip-mini-card"><strong>'+esc(leader.name)+' → Demon Lord</strong><span>Recorded ruler-to-player relationship after diplomatic contact.</span><div class="dip-relationship-grid" style="margin-top:8px">'+trustBondFearCards(relation(ctx,country.leaderId,"player"))+'</div></div><div class="dip-mini-card"><strong>Demon Lord → '+esc(leader.name)+'</strong><span>Your character’s recorded relationship toward this ruler.</span><div class="dip-relationship-grid" style="margin-top:8px">'+trustBondFearCards(relation(ctx,"player",country.leaderId))+'</div></div></div></div>':'<div class="dip-section"><h3>Personal Diplomatic Relationship</h3><div class="dip-empty">No direct diplomatic contact is recorded. Personal Trust, Bond, and Fear remain unknown.</div></div>';
+  const status=contact&&(country.diplomatic?.subjectStatus==="vassal"||country.diplomatic?.protectionPact)?'<div class="dip-pills"><span class="dip-pill">'+esc(countryStatus(country))+'</span></div>':"";
+  return '<div class="dip-panel dip-profile"><div class="dip-title-row"><div class="dip-emblem">⌕</div><div style="min-width:0;flex:1"><h2>'+esc(country.name)+'</h2><div class="dip-subtitle">Confirmed country identity · Intelligence level '+Math.max(1,Number(dossier.level)||1)+'/5 · '+number(dossier.confidence)+'% confidence</div>'+status+'</div></div>'+
+   '<div class="dip-section"><h3>Field Intelligence Dossier</h3><p class="dip-subtitle">'+(age===null?"Update date unavailable":age===0?"Updated this world turn":"Last updated "+number(age)+" world turn(s) ago")+'. Information below is limited to facts actually returned by your intelligence operations.</p>'+(factRows||'<div class="dip-empty">The country has been identified, but no further details have been confirmed.</div>')+'</div>'+
+   relationshipPanel+'</div>';
+ }
+ function renderKnownParties(ctx){
+  const parties=ctx.knownParties||[];
+  if(!parties.length)return '<div class="dip-panel"><div class="dip-empty">No adventurer parties have been positively identified by your character yet. Parties appear here only after a field report confirms their identity.</div></div>';
+  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Adventurer Parties</h2><span class="dip-approval">'+number(parties.length)+' identified</span></div><div class="dip-section"><div class="dip-treaty-list">'+parties.map(p=>{
+   const level=Math.max(1,Number(p.dossier?.level)||1),confidence=Math.max(0,Number(p.dossier?.confidence)||0);
+   const rows=p.facts.filter(f=>f.key!=="party_identity").map(f=>'<div class="dip-list-row"><div><strong>'+esc(label(f.key))+'</strong><p>'+esc(f.value||"No details recorded.")+'</p><span class="dip-subtitle">Source: '+esc(f.source||"Field intelligence")+' · '+number(f.confidence??confidence)+'% confidence</span></div></div>').join("");
+   return '<div class="dip-country-card"><div class="dip-title-row"><div><h3>'+esc(p.name)+'</h3><span class="dip-subtitle">Intelligence level '+level+'/5 · '+confidence+'% confidence</span></div></div>'+(rows||'<div class="dip-empty">Identity confirmed; no further details are recorded.</div>')+'</div>';
+  }).join("")+'</div></div></div>';
  }
  function renderCountryActions(ctx,country){
   return '<div class="dip-panel"><div class="dip-panel-heading"><h3>Diplomatic Actions</h3><span class="dip-approval">'+number(ctx.inner?.player?.ap||0)+' AP available</span></div><div class="dip-section">'+renderActions(ctx,country)+'</div></div>'+
@@ -279,12 +320,15 @@
    '<div class="dip-panel"><div class="dip-panel-heading"><h3>Diplomatic History</h3></div><div class="dip-section">'+renderHistory(ctx,country)+'</div></div>';
  }
  function renderOverview(ctx){
+  const knownIds=new Set(ctx.countries.map(c=>String(c.id)));
   const records=ctx.countries.map(c=>{
-   const r=relation(ctx,c.leaderId,"player");
-   return '<div class="dip-list-row"><div><strong>'+esc(c.name)+'</strong><p>'+esc(factionName(c.factionAlignment))+' · '+esc(r.trustRank)+' Trust / '+esc(r.bondRank)+' Bond / '+esc(r.fearRank)+' Fear</p></div><button type="button" data-dip-country="'+esc(c.id)+'">Inspect</button></div>';
+   const dossier=c.intelDossier||{};
+   return '<div class="dip-list-row"><div><strong>'+esc(c.name)+'</strong><p>Field intelligence · Level '+Math.max(1,Number(dossier.level)||1)+'/5 · '+number(dossier.confidence)+'% confidence</p></div><button type="button" data-dip-country="'+esc(c.id)+'">Inspect</button></div>';
   }).join("");
-  const active=(ctx.diplomacy?.treaties||[]).filter(t=>t.status==="active").length,pending=(ctx.diplomacy?.proposals||[]).filter(p=>p.status==="pending").length,vassals=ctx.countries.filter(c=>c.diplomatic?.subjectStatus==="vassal").length;
-  return '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Diplomatic Summary</h2></div><div class="dip-section"><div class="dip-overview-grid"><div class="dip-stat"><span>Countries</span><b>'+number(ctx.countries.length)+'</b></div><div class="dip-stat"><span>Agreements</span><b>'+number(active)+'</b></div><div class="dip-stat"><span>Pending</span><b>'+number(pending)+'</b></div><div class="dip-stat"><span>Chaos Vassals</span><b>'+number(vassals)+'</b></div></div><p style="margin-top:12px">National leaders are the existing S-rank government heads. Each leader has their own strategic goals and directional relationship values.</p></div></div><div class="dip-panel"><div class="dip-panel-heading"><h2>Country Relations</h2></div><div class="dip-section"><div class="dip-treaty-list">'+(records||'<div class="dip-empty">No country records are available.</div>')+'</div></div></div></div>';
+  const active=(ctx.diplomacy?.treaties||[]).filter(t=>knownIds.has(String(t.countryId))&&t.status==="active").length;
+  const pending=(ctx.diplomacy?.proposals||[]).filter(p=>knownIds.has(String(p.countryId||p.fromCountryId))&&p.status==="pending").length;
+  const vassals=ctx.countries.filter(c=>c.diplomatic?.subjectStatus==="vassal").length;
+  return '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Intelligence-Limited Overview</h2></div><div class="dip-section"><div class="dip-overview-grid"><div class="dip-stat"><span>Known Countries</span><b>'+number(ctx.countries.length)+'</b></div><div class="dip-stat"><span>Known Parties</span><b>'+number(ctx.knownParties.length)+'</b></div><div class="dip-stat"><span>Known Agreements</span><b>'+number(active)+'</b></div><div class="dip-stat"><span>Pending Offers</span><b>'+number(pending)+'</b></div></div><p style="margin-top:12px">This overview includes only confirmed country and party dossiers held by your character. Unidentified world records are not shown.</p></div></div><div class="dip-panel"><div class="dip-panel-heading"><h2>Identified Countries</h2></div><div class="dip-section"><div class="dip-treaty-list">'+(records||'<div class="dip-empty">No countries have been identified yet. Complete a country intelligence expedition to add a dossier.</div>')+'</div></div></div></div>';
  }
  function render(ctxOverride){
   const ctx=ctxOverride||getContext(),content=byId("diplomacyContent");
@@ -296,9 +340,9 @@
   }
   const country=getSelected(ctx),pendingFlash=flashMessage?'<div class="dip-flash'+(flashError?' error':'')+'">'+esc(flashMessage)+'</div>':'';
   content.innerHTML=pendingFlash+renderRules()+
-   '<div class="dip-tabs"><button class="dip-tab '+(activeTab==="countries"?"active":"")+'" data-dip-tab="countries">Countries</button><button class="dip-tab '+(activeTab==="overview"?"active":"")+'" data-dip-tab="overview">Overview</button><button class="dip-tab '+(activeTab==="negotiations"?"active":"")+'" data-dip-tab="negotiations">Negotiations</button><button class="dip-tab '+(activeTab==="history"?"active":"")+'" data-dip-tab="history">History</button></div>'+
-   (activeTab==="overview"?renderOverview(ctx):activeTab==="negotiations"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>All Pending Offers</h2></div><div class="dip-section">'+renderProposals(ctx,null)+'</div></div>':activeTab==="history"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>All Diplomatic History</h2></div><div class="dip-section">'+renderHistory(ctx,null)+'</div></div>':
-   '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Countries</h2><span class="dip-approval">'+number(ctx.countries.length)+'</span></div><div class="dip-section"><input class="dip-country-search" id="dipCountrySearch" placeholder="Search by country, origin or faction" value="'+esc(searchText)+'"></div><div class="dip-country-list" id="diplomacyCountryList"></div></div><div class="dip-main">'+(country?renderCountryProfile(ctx,country)+renderCountryActions(ctx,country)+renderInboundAndEvents(ctx,country):'<div class="dip-empty">No countries are available.</div>')+'</div></div>');
+   '<div class="dip-tabs"><button class="dip-tab '+(activeTab==="countries"?"active":"")+'" data-dip-tab="countries">Known Countries</button><button class="dip-tab '+(activeTab==="parties"?"active":"")+'" data-dip-tab="parties">Known Parties</button><button class="dip-tab '+(activeTab==="overview"?"active":"")+'" data-dip-tab="overview">Overview</button><button class="dip-tab '+(activeTab==="negotiations"?"active":"")+'" data-dip-tab="negotiations">Negotiations</button><button class="dip-tab '+(activeTab==="history"?"active":"")+'" data-dip-tab="history">History</button></div>'+
+   (activeTab==="overview"?renderOverview(ctx):activeTab==="parties"?renderKnownParties(ctx):activeTab==="negotiations"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · Pending Offers</h2></div><div class="dip-section">'+renderProposals(ctx,null)+'</div></div>':activeTab==="history"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · History</h2></div><div class="dip-section">'+renderHistory(ctx,null)+'</div></div>':
+   '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Known Countries</h2><span class="dip-approval">'+number(ctx.countries.length)+'</span></div><div class="dip-section"><input class="dip-country-search" id="dipCountrySearch" placeholder="Search identified countries" value="'+esc(searchText)+'"></div><div class="dip-country-list" id="diplomacyCountryList"></div></div><div class="dip-main">'+(country?renderCountryProfile(ctx,country)+renderCountryActions(ctx,country)+renderInboundAndEvents(ctx,country):'<div class="dip-empty">Your character has not identified any countries yet. Use the Intel tab to send a field expedition; confirmed countries will appear here when reports return.</div>')+'</div></div>');
   if(activeTab==="countries")renderCountryList(ctx,country);
   bindContent(content);
  }
@@ -332,8 +376,12 @@
   };
  }
  function openCountry(countryId){
-  selectedCountryId=String(countryId);activeTab="countries";searchText="";flashMessage="";
-  render();
+  const ctx=getContext(),id=String(countryId);
+  activeTab="countries";searchText="";
+  if(!ctx.countries.some(country=>String(country.id)===id)){
+   selectedCountryId=null;flashMessage="Your character's intelligence has not identified that country yet.";flashError=false;render(ctx);return;
+  }
+  selectedCountryId=id;flashMessage="";flashError=false;render(ctx);
  }
  function handleActionResult(data){
   actionPending=false;
