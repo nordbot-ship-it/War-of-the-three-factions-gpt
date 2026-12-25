@@ -5188,8 +5188,8 @@
   function getMissingAdventurerIntelTargets(s,countryId=null){
     ensurePrisonerSystems(s);
     return (s.prisonerHistory||[]).filter(p=>p.captureWitnessed).filter(p=>{
-      const countries=countryId?[String(countryId)]:p.witnessCountryIds||[];
-      return countries.some(id=>!p.statusIntelByCountries?.[id]);
+      const witnesses=p.witnessCountryIds||[],countries=countryId?[String(countryId)]:witnesses;
+      return countries.some(id=>witnesses.includes(id)&&!p.statusIntelByCountries?.[id]);
     }).map(p=>({id:p.id,capturedFromId:p.capturedFromId,name:p.name,countryId:p.countryId,countryName:p.countryName,status:p.actualStatus||p.status,day:p.capturedDay||p.capturedAtDay||null})).sort((a,b)=>(Number(a.day)||0)-(Number(b.day)||0));
   }
   function advanceGlobalTurn(s) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
