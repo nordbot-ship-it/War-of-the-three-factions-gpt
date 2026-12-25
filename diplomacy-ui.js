@@ -195,7 +195,7 @@
    return aa-bb||a.name.localeCompare(b.name);
   }).map(c=>{
    const rel=relation(ctx,c.leaderId,"player"),f=factionOf(c.factionAlignment);
-   return '<button type="button" class="dip-country-row '+(selected?.id===c.id?"active":"")+'" data-dip-country="'+esc(c.id)+'"><span><span class="dip-country-name">'+esc(c.name)+'</span><span class="dip-country-meta">'+esc(c.origin||"Unknown origin")+' · '+esc(c.governmentType||"Government not recorded")+'</span></span><span class="dip-country-state '+f+'">'+esc(factionName(f))+'<br>'+esc(rel.trustRank)+'</span></button>';
+   return '<div style="display:flex;gap:4px"><button type="button" style="flex:1" class="dip-country-row '+(selected?.id===c.id?"active":"")+'" data-dip-country="'+esc(c.id)+'"><span><span class="dip-country-name">'+esc(c.name)+'</span><span class="dip-country-meta">'+esc(c.origin||"Unknown origin")+' · '+esc(c.governmentType||"Government not recorded")+'</span></span><span class="dip-country-state '+f+'">'+esc(factionName(f))+'<br>'+esc(rel.trustRank)+'</span></button><button type="button" data-dip-info="'+esc(c.id)+'" aria-label="More info about '+esc(c.name)+'" title="More info">⋮</button></div>';
   }).join("");
  }
  function renderTraitGrid(leader){
@@ -304,6 +304,7 @@
  }
  function bindContent(content){
   content.onclick=event=>{
+   const info=event.target.closest("[data-dip-info]");if(info){window.openCountryInfo(info.dataset.dipInfo);return}
    const countryButton=event.target.closest("[data-dip-country]");
    if(countryButton){selectedCountryId=countryButton.dataset.dipCountry;activeTab="countries";flashMessage="";render();return}
    const tab=event.target.closest("[data-dip-tab]");

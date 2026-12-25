@@ -102,6 +102,16 @@ body.in-game>main>#dungeon.active{overflow:hidden}
 body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 @media(max-width:760px){body.in-game>header{padding:7px 10px}body.in-game>#mainInterfaceNav{padding:4px 8px}body.in-game>main>#game.active{padding:8px;gap:6px}body.in-game>main>#game.active>.panel:first-child{padding:7px}.world-map-info .mapmodes{max-width:none}.world-map-info .mapmodes button{padding:8px 6px;font-size:11px}}#topStatus{font-size:18px;font-weight:800;letter-spacing:.01em}.mapmodes{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.mapmodes button{flex:1 1 125px;padding:9px 11px;background:#202b31;border:1px solid #62727a;color:#d8e0df;font-size:12px}.mapmodes button.active{background:#52656b;border-color:#e0c77b;color:#fff;box-shadow:inset 0 0 0 1px #e0c77b}.maplegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#ccc;margin:10px 0}.swatch{display:inline-block;width:10px;height:10px;border:1px solid #ddd;margin-right:4px}.swatch.you{background:#bd3939}.swatch.chaos{background:#241b27}.swatch.order{background:#e7e5d8}.swatch.neutral{background:#78878a}.mapnote{font-size:12px;color:#aeb9bb}.start-actions{display:grid;gap:10px;margin-top:12px}.start-actions button{width:100%}
 @media(min-width:600px){.factions{grid-template-columns:repeat(3,1fr)}.faction{min-height:125px}}.hidden{display:none!important}
+.raid-list,.expedition-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.raid-list .active{border-color:#f0c46c;background:#4a5a60}.raid-members{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-bottom:12px}.raid-members label{display:flex;gap:8px;padding:8px;border:1px solid #46545b;border-radius:8px}#raidName{padding:8px;background:#111;color:inherit;border:1px solid #62727a;border-radius:8px}
+@media(min-width:761px){
+body.in-game>main>#game.active{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);grid-template-rows:minmax(220px,1fr) auto;gap:8px;padding:8px 16px;overflow:auto}
+body.in-game>main>#game.active>.panel{margin:0;min-width:0}
+body.in-game>main>#game.active>.panel:first-child{grid-column:1/-1;min-height:0;padding:6px}
+body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:1 1 0;height:100%;aspect-ratio:auto;container-type:size}
+#gameMapWrap>#worldMap{inset:auto;left:0;top:calc((100cqh - 100cqw*941/1672)/2);width:100%;height:auto;aspect-ratio:1672/941}
+#game>.panel:not(:first-child){padding:8px 12px;font-size:12px}
+#game h2{margin:0;font-size:16px}#game #territoryName{margin:2px 0}#game .stats{display:flex;gap:6px;margin:4px 0}#game .stat{flex:1;padding:4px 8px}#game .stat b{font-size:14px}#game .row button{padding:6px 10px}
+}
 </style>
 <link rel="stylesheet" href="diplomacy.css?v=political-leadership-1">
 </head>
@@ -116,9 +126,9 @@ body.in-game>main>#dungeon.active #dungeonFrame{height:100%;border-radius:0}
 
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
-<div class="panel expedition-panel"><h2>World Expeditions</h2><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div></div>
 </section>
 <section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><div class="diplomacy-eyebrow">WORLD AFFAIRS</div><h1>Diplomacy</h1><p>Manage relationships, agreements, foreign aid and political vassalage.</p></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
+<div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
 <section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=perf-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
@@ -1087,7 +1097,7 @@ function setGameMapMode(mode){
  document.querySelectorAll('[data-map-mode]').forEach(b=>{const active=b.dataset.mapMode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
  drawMap('game');
 }
-$('newGame').onclick=()=>show('faction');$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openCountryInfo;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
+$('newGame').onclick=()=>show('faction');$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openRaidParties;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
 function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
@@ -1321,6 +1331,29 @@ function startGame(){
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver;const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
 
 function getPlayerMarchRoster(){
+ const all=getFullRoster(),active=playerExpedition(),busy=['in_transit','encounter'].includes(active?.status);
+ const ids=busy?active.memberIds:state?.world?.raidParties?.find(p=>p.id===state.world.raidPartyId)?.memberIds;
+ return ids?.length?all.filter(m=>ids.includes(String(m.id))):busy?all:[];
+}
+function renderRaidParties(){
+ const world=state.world,parties=world.raidParties||(world.raidParties=[]),current=parties.find(p=>p.id===world.raidPartyId),busy=['in_transit','encounter'].includes(playerExpedition()?.status);
+ const list=$('raidList'),members=$('raidMembers');list.innerHTML='';members.innerHTML='';$('raidNew').disabled=busy;
+ const refresh=()=>{expeditionEstimateCacheKey='';renderRaidParties();renderExpeditionPanel()};
+ const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=busy;b.onclick=fn;list.append(b);return b};
+ for(const p of parties)button(p.name+' ('+p.memberIds.length+')',()=>{world.raidPartyId=p.id;refresh()}).className=p===current?'active':'';
+ if(current)button('Disband '+current.name,()=>{world.raidParties=parties.filter(p=>p!==current);world.raidPartyId=null;refresh()});
+ if(!current){members.textContent='Form or choose a party to add members.';return}
+ for(const m of getFullRoster()){
+  const id=String(m.id),other=parties.find(p=>p!==current&&p.memberIds.includes(id)),label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.checked=current.memberIds.includes(id);box.disabled=busy||!!other;
+  box.onchange=()=>{current.memberIds=box.checked?[...current.memberIds,id]:current.memberIds.filter(x=>x!==id);refresh()};
+  label.append(box,(id==='player'?'Demon Lord':m.name||m.type||id)+(m.count>1?' ×'+m.count:'')+(other?' · in '+other.name:''));members.append(label);
+ }
+}
+function openRaidParties(){if(!state?.started||!state.world)return;renderRaidParties();renderExpeditionPanel();$('raidModal').classList.remove('hidden')}
+$('raidClose').onclick=()=>$('raidModal').classList.add('hidden');
+$('raidNew').onclick=()=>{const list=state.world.raidParties||(state.world.raidParties=[]),id='party-'+Date.now();list.push({id,name:$('raidName').value.trim()||'Raid Party '+(list.length+1),memberIds:[]});state.world.raidPartyId=id;$('raidName').value='';expeditionEstimateCacheKey='';renderRaidParties();renderExpeditionPanel()};
+function getFullRoster(){
  const source=state?.dungeonState||{},player=source.player?{...source.player,id:"player",speed:source.player.speed??source.player.baseSpeed??10}:null;
  const units=(source.units||[]).filter(unit=>unit&&!unit.vassalId&&unit.status==="active"&&Number(unit.hp)>0);
  const vassals=(source.vassals||[]).filter(unit=>unit&&!["dead","released","defeated","captured","imprisoned"].includes(unit.status)&&(unit.hp===undefined||Number(unit.hp)>0));
@@ -1370,7 +1403,7 @@ function renderExpeditionPanel(){
  }
  const origin=active?.currentTileId||state.startTerritoryId;
  dispatch.textContent=active?.status==="in_transit"?"Redirect to selected territory":"Dispatch to selected territory";
- dispatch.disabled=!selected||!summary||!!summary.error||selected.id===origin||active?.status==="encounter";
+ dispatch.disabled=!getPlayerMarchRoster().length||!selected||!summary||!!summary.error||selected.id===origin||active?.status==="encounter";
  recall.disabled=!active||active.status!=="in_transit"||active.currentTileId===active.homeTileId;
 }
 function dispatchSelectedExpedition(){
@@ -1485,6 +1518,7 @@ function drawMap(which){
  clearTimeout(wheelTimer);
  const canvas=$('worldMap');if(!canvas)return;const ctx=canvas.getContext('2d'),view=mapViews[which];
  const mode=which==='game'?gameMapMode:'default';
+ if(which==='game'&&canvas.offsetHeight){const crop=Math.max(0,(canvas.offsetHeight-canvas.parentElement.clientHeight)/2)*MAP_H/canvas.offsetHeight;view.ox=Math.min(0,Math.max(MAP_W*(1-view.scale),view.ox));view.oy=Math.min(crop,Math.max(MAP_H*(1-view.scale)-crop,view.oy))}
  const refs=[state?.world,state?.world?.tileSets,countryBorderPath,borderPath,pendingStart];
  const key=[which,mode,view.scale,view.ox,view.oy,state?.turn,state?.day,state?.globalTurn,state?.started,state?.startTerritoryId,artVersion,JSON.stringify(state?.world?.owners||null)].join('|');
  canvas.style.transform='';drawnView={...view};
@@ -1552,9 +1586,9 @@ function countryLocationMarkup(label,names,htmlSafe){
  const list=Array.isArray(names)?names:[];
  return '<div class="country-named-locations"><b>'+label+' ('+countryInfoNumber(list.length)+')</b><span>'+(list.length?list.map(htmlSafe).join(' · '):'—')+'</span></div>';
 }
-function openCountryInfo(){
- if(!state?.started||!selectedTileId)return;
- const country=countryForTerritory(selectedTileId);
+function openCountryInfo(countryId){
+ if(!state?.started)return;
+ const country=state.world?.countries?.countries?.find(c=>c.id===countryId);
  if(!country)return;
  const p=country.population||{},s=country.structures||{},order=Math.max(0,Number(p.order)||0),neutral=Math.max(0,Number(p.neutral)||0),chaos=Math.max(0,Number(p.chaos)||0),total=order+neutral+chaos||1,orderPct=order/total*100,neutralPct=neutral/total*100,chaosPct=chaos/total*100;
  const displayWidths={order:0,neutral:0,chaos:0},remaining=[{key:'order',population:order,minimum:10},{key:'neutral',population:neutral,minimum:10},{key:'chaos',population:chaos,minimum:5}].filter(f=>f.population>0);
@@ -1572,7 +1606,7 @@ function openCountryInfo(){
  const settlement=country.settlementNames||{},title=country.polityTitle||'Realm',displayName=window.GameCountryNaming.formatCountryName(country),capital=country.capitalName||'—';
  $('countryInfoContent').innerHTML='<div class="country-info-title-row"><div class="country-info-emblem">'+countryEmblemSvg(country)+'</div><div><h2 id="countryInfoTitle">'+htmlSafe(displayName)+'</h2><div class="country-polity-label">'+htmlSafe(title)+' · '+countryInfoNumber(country.territoryIds?.length||0)+' territories</div></div></div><p class="country-info-summary"><b>Origin:</b> '+htmlSafe(country.origin||'—')+' · <b>Capital:</b> '+htmlSafe(capital)+'</p><div class="country-info-grid"><div class="country-info-column"><section class="country-info-block"><h3>Population</h3>'+populationBar+'<p><b>Total population:</b> '+countryInfoNumber(total)+' · <b>Adventurers:</b> '+countryInfoNumber(p.adventurers??((Number(p.order)||0)+(Number(p.neutral)||0)))+'</p></section><section class="country-info-block"><h3>Settlement & Fortification Counts</h3><div class="country-structure-lines">Cities: '+countryInfoNumber(s.cities)+' · Ports: '+countryInfoNumber(s.ports)+' · Towns: '+countryInfoNumber(s.towns)+' · Villages: '+countryInfoNumber(s.villages)+'</div><div class="country-structure-lines">Castles: '+countryInfoNumber(s.castles)+' · Forts: '+countryInfoNumber(s.forts)+' · Watchtowers: '+countryInfoNumber(s.watchTowers)+'</div></section></div><div class="country-info-column"><section class="country-info-block"><h3>Named Settlements</h3><div class="country-named-grid">'+countryLocationMarkup('Cities',settlement.cities,htmlSafe)+countryLocationMarkup('Towns',settlement.towns,htmlSafe)+countryLocationMarkup('Ports',settlement.ports,htmlSafe)+countryLocationMarkup('Villages',settlement.villages,htmlSafe)+'</div></section><section class="country-info-block"><h3>Castles</h3><div class="country-named-grid">'+countryLocationMarkup('Castles',settlement.castles,htmlSafe)+'</div></section></div></div>';
  $('countryInfoContent').insertAdjacentHTML('beforeend','<div class="country-info-diplomacy-action"><button type="button" id="countryOpenDiplomacy" class="primary">Open Diplomacy</button></div>');
- $('countryOpenDiplomacy').onclick=()=>{const selectedCountry=countryForTerritory(selectedTileId);closeCountryInfo();if(selectedCountry){window.DiplomacyUI?.openCountry(selectedCountry.id);show('diplomacy');}};
+ $('countryOpenDiplomacy').onclick=()=>{const selectedCountry=country;closeCountryInfo();if(selectedCountry){window.DiplomacyUI?.openCountry(selectedCountry.id);show('diplomacy');}};
  $('countryInfoModal').classList.remove('hidden');
  $('countryInfoClose').focus();
 }
@@ -1646,8 +1680,8 @@ function updateClaimMarker(which){
   markerImage.dataset.markerType=markerType;
  }
  marker.dataset.markerType=markerType;
- marker.title=displayName+' · Open country information';
- marker.setAttribute('aria-label','Open country information for '+displayName);
+ marker.title=displayName+' · Form raid parties';
+ marker.setAttribute('aria-label','Form raid parties near '+displayName);
  marker.dataset.polityTier=String(country.polityTier??0);
  marker.style.left=px+'px';marker.style.top=py+'px';marker.hidden=false;
 }
@@ -1683,8 +1717,8 @@ function attachMapControls(){
   canvas.onpointercancel=()=>{drag=null;canvas.style.transform='';canvas.classList.remove('dragging')};
   canvas.onwheel=e=>{
    e.preventDefault();if(drag)return;
-   const which=activeMap(),wrap=canvas.parentElement,r=wrap.getBoundingClientRect(),w=wrap.clientWidth,ht=wrap.clientHeight,v=mapViews[which];
-   const cx=(e.clientX-r.left-wrap.clientLeft)*MAP_W/w,cy=(e.clientY-r.top-wrap.clientTop)*MAP_H/ht,wx=(cx-v.ox)/v.scale,wy=(cy-v.oy)/v.scale;
+   const which=activeMap(),wrap=canvas.parentElement,r=wrap.getBoundingClientRect(),w=canvas.offsetWidth,ht=canvas.offsetHeight,v=mapViews[which];
+   const cx=(e.clientX-r.left-wrap.clientLeft-canvas.offsetLeft)*MAP_W/w,cy=(e.clientY-r.top-wrap.clientTop-canvas.offsetTop)*MAP_H/ht,wx=(cx-v.ox)/v.scale,wy=(cy-v.oy)/v.scale;
    v.scale=Math.max(1,Math.min(20,v.scale*(e.deltaY<0?1.18:.85)));v.ox=cx-wx*v.scale;v.oy=cy-wy*v.scale;
    const d=drawnView||v,k=v.scale/d.scale;
    canvas.style.transform='translate('+((v.ox-d.ox*k)*w/MAP_W)+'px,'+((v.oy-d.oy*k)*ht/MAP_H)+'px) scale('+k+')';
@@ -1795,4 +1829,4 @@ async function boot(){
  }
 }
 boot();
-</script><script src="diplomacy-ui.js?v=independent-leader-relations-1"></script></body></html>
+</script><script src="diplomacy-ui.js?v=info-menu-1"></script></body></html>
