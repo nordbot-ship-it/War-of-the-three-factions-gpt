@@ -337,6 +337,16 @@ Demon Lord Knowledge determines which parts of the world and game rules can be u
 
 The level-3 race-selection screen is visible at every Knowledge rank. All eleven race choices are listed and may be previewed, but the engine checks their true eligibility regardless of Knowledge. Before the relevant disclosure rank, an ineligible selection shows only the generic message that the Demon Lord does not meet the requirements; the player cannot accept it. D Knowledge reveals requirements for the eight standard races, while C Knowledge reveals the three advanced-race requirements. The level-up screen always shows kill requirements and progress; the exact next-level XP threshold is shown at C Knowledge or higher. Dungeon optimization doctrine is not unlocked by Knowledge; strategy such as trap density, minion count, loot bait, or killing/allowing intruders must be learned through observation and experimentation.
 
+### Canonical Human and Demon Lord creature data
+
+Humans and Demon Lords use canonical base-character entries in `data/monster_catalogue.js`, alongside ordinary creature definitions. These entries are marked as non-summonable base character templates and are excluded from ordinary creature evolution generation.
+
+- Human base profile: 100 HP, 8 damage, speed 25, range 1, size 1, and **50 base kill XP**.
+- Demon Lord base profile: 100 HP, size 1, and **3,000 base kill XP**. The eleven selectable Demon Lord races each have their own creature-profile entry, including species, size, speed, elemental affinity, baseline resources, and racial stat effects.
+- New games, race selection, save loading, Human adventurer generation, and kill-XP calculations read those definitions rather than keeping separate copies of the base values.
+- Individual Human creature forms such as Scouts and Footmen continue to use their own catalogue `baseXP` values. Generic Human adventurers use the Human base profile's 50 XP.
+- Kill XP continues to use the existing formula: (base XP + the defeated creature's accumulated XP) × 10% × rank multiplier. Personal Demon Lord kills of another Demon Lord retain the existing 10× player reward multiplier.
+
 ### Demon Lord resource growth
 
 Every new Demon Lord begins with 100 maximum HP. Body rank increases maximum HP and maximum stamina; Magic rank increases maximum mana. These pools are recalculated immediately when the relevant stat is ranked up. A cap increase also increases the current pool by the same amount, preserving the character's absolute missing-resource amount rather than granting a full heal. Racial stat bonuses are included in the calculations after a race is selected. Legacy saves are normalized to the 100-HP base and their current HP, stamina, and mana percentages are preserved while their maxima are recalculated from current ranks.
