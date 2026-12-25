@@ -23,6 +23,7 @@
     e.version=VERSION;
     e.nextId=Math.max(1,Math.floor(Number(e.nextId)||1));
     e.parties=e.parties&&typeof e.parties==="object"?e.parties:{};
+    e.battles=Array.isArray(e.battles)?e.battles:[];
     e.playerActiveId=e.playerActiveId||null;
     e.events=Array.isArray(e.events)?e.events:[];
     e.encounters=Array.isArray(e.encounters)?e.encounters:[];
@@ -164,13 +165,29 @@
     return 3+(hash>>>0)%5;
   }
   function sameParty(a,b){return !!(a.partyId&&b.partyId&&String(a.partyId)===String(b.partyId));}
-  function explicitlyHostile(a,b){
+  function diplomacyRelationKey(a,b){return [String(a||"").trim(),String(b||"").trim()].sort().join("::");}
+  function explicitlyHostile(a,b,diplomacyRelations=null){
     if(!a||!b||a.id===b.id||sameParty(a,b))return false;
     const has=(arr,value)=>Array.isArray(arr)&&arr.some(item=>String(item).trim().toLowerCase()===String(value??"").trim().toLowerCase());
-    return has(a.hostileExpeditionIds,b.id)||has(b.hostileExpeditionIds,a.id)||
+    const explicit=has(a.hostileExpeditionIds,b.id)||has(b.hostileExpeditionIds,a.id)||
       has(a.hostilePartyIds,b.partyId)||has(b.hostilePartyIds,a.partyId)||
       has(a.hostileToCountryIds,b.countryId)||has(b.hostileToCountryIds,a.countryId)||
       has(a.hostileToFactionIds,b.faction)||has(b.hostileToFactionIds,a.faction);
+    if(explicit)return true;
+    const left=String(a.countryId||"").trim(),right=String(b.countryId||"").trim();
+    return !!(left&&right&&left!==right&&diplomacyRelations?.[diplomacyRelationKey(left,right)]?.status==="war");
+  }
+  function snapshotMember(member){
+    const m=member&&typeof member==="object"?member:{},id=String(m.id||"");
+    const memberType=id==="player"?"player":(m.overallRank||m.classRank||m.partyId)?"adventurer":m.vassalId?"vassal":"unit";
+    return {id:id||null,name:String(m.name||m.title||id||"Expedition member"),memberType,
+      race:String(m.race||m.unitKey||"human"),level:Math.max(1,Number(m.level||m.characterLevel)||1),
+      overallRank:String(m.overallRank||m.rank||"F").toUpperCase(),classRank:String(m.classRank||m.rank||"F").toUpperCase(),
+      statRanks:m.statRanks&&typeof m.statRanks==="object"?{...m.statRanks}:{},stats:m.stats&&typeof m.stats==="object"?{...m.stats}:{},
+      count:Math.max(1,Math.floor(Number(m.count)||1)),hp:Math.max(1,Number(m.hp)||Number(m.maxHp)||1),
+      maxHp:Math.max(1,Number(m.maxHp)||Number(m.hp)||1),weaponRating:Math.max(0,Number(m.weaponRating||m.equipment?.weapon?.rating||m.equipment?.weapon?.attack)||0),
+      armorRating:Math.max(0,Number(m.armorRating||m.equipment?.armor?.rating)||0),speed:speedForMember(m),
+      partyId:m.partyId||null,countryId:m.countryId||null,vassalId:m.vassalId||null,unitKey:m.unitKey||null};
   }
   function itineraryFor(expedition){
     if(Array.isArray(expedition.itinerary))return expedition.itinerary;
@@ -210,9 +227,9 @@
     const id=String(expeditionId);
     e.events=e.events.filter(event=>event.expeditionId!==id&&!(Array.isArray(event.expeditionIds)&&event.expeditionIds.map(String).includes(id)));
   }
-  function scheduleConflicts(world,tiles,expedition,day){
+  function scheduleConflicts(world,tiles,expedition,day,options={}){
     const e=ensure(world,day),existing=Object.values(e.parties).filter(other=>
-      other.id!==expedition.id&&other.status==="in_transit"&&other.routeVersion>0&&explicitlyHostile(expedition,other));
+      other.id!==expedition.id&&other.status==="in_transit"&&other.routeVersion>0&&explicitlyHostile(expedition,other,options.diplomacyRelations));
     for(const other of existing){
       const conflict=conflictBetween(expedition,other);
       if(!conflict||conflict.day<=day)continue;
@@ -259,13 +276,13 @@
       hostilePartyIds:(options.hostilePartyIds||[]).map(String),
       hostileToCountryIds:(options.hostileToCountryIds||[]).map(String),
       hostileToFactionIds:(options.hostileToFactionIds||[]).map(String),
-      orderLockUntilDay:0,membersSnapshot:members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
+      orderLockUntilDay:0,membersSnapshot:members.map(snapshotMember),
       createdDay:day
     };
     if(previousExpedition){previousExpedition.status="archived";previousExpedition.missionStatus="superseded";previousExpedition.archivedDay=day;}
     e.parties[id]=expedition;
     queueEvent(e,{id:idFor(e,"event"),type:"arrival",priority:1,day:expedition.arrivalDay,expeditionId:id,routeVersion:1});
-    scheduleConflicts(world,tiles,expedition,day);
+    scheduleConflicts(world,tiles,expedition,day,options);
     return cloneRecord(expedition);
   }
   function cloneRecord(record){
@@ -294,10 +311,10 @@
       hostilePartyIds:(options.hostilePartyIds||[]).map(String),
       hostileToCountryIds:(options.hostileToCountryIds||[]).map(String),
       hostileToFactionIds:(options.hostileToFactionIds||[]).map(String),
-      createdDay:day
+      membersSnapshot:members.map(snapshotMember),createdDay:day
     };
     e.parties[id]=expedition;e.playerActiveId=id;
-    scheduleConflicts(world,tiles,expedition,day);
+    scheduleConflicts(world,tiles,expedition,day,options);
     return cloneRecord(expedition);
   }
   function dispatchPlayer(world,tiles,options={}){
@@ -306,7 +323,7 @@
     if(existing){purgeExpeditionEvents(e,existing.id);delete e.parties[existing.id];}
     return createPlayerRecord(world,tiles,options);
   }
-  function redirectPlayer(world,tiles,destinationTileId,day,members){
+  function redirectPlayer(world,tiles,destinationTileId,day,members,options={}){
     const e=ensure(world,day),expedition=getPlayerExpedition(world,day);
     if(!expedition)throw new Error("You do not have an active raiding expedition.");
     if(expedition.status==="encounter")throw new Error("Your party is engaged in an encounter and cannot change its destination.");
@@ -325,10 +342,11 @@
     expedition.itinerary=prepared.timing.steps;expedition.routeIndex=0;expedition.edgeProgress=0;
     expedition.status="in_transit";expedition.missionStatus="travelling";
     expedition.redirectedDay=day;
-    scheduleConflicts(world,tiles,expedition,day);
+    expedition.membersSnapshot=roster.map(snapshotMember);
+    scheduleConflicts(world,tiles,expedition,day,options);
     return cloneRecord(expedition);
   }
-  function recallPlayer(world,tiles,day,members){
+  function recallPlayer(world,tiles,day,members,options={}){
     const expedition=getPlayerExpedition(world,day);
     if(!expedition)throw new Error("You do not have an active raiding expedition.");
     if(expedition.currentTileId===expedition.homeTileId){
@@ -337,7 +355,7 @@
       expedition.arrivalDay=day;expedition.itinerary=[];expedition.route=[expedition.currentTileId];expedition.legCosts=[];
       return cloneRecord(expedition);
     }
-    return redirectPlayer(world,tiles,expedition.homeTileId,day,members);
+    return redirectPlayer(world,tiles,expedition.homeTileId,day,members,options);
   }
   function movePlayerOneDay(world,tiles,expedition,day,members){
     if(!expedition||expedition.status!=="in_transit")return null;
@@ -365,14 +383,14 @@
     }
     return {moved,currentTileId:expedition.currentTileId,status:expedition.status,marchPoints:points};
   }
-  function processEncounter(world,event,day){
+  function processEncounter(world,event,day,options={}){
     const e=ensure(world,day),groups=(event.expeditionIds||[]).map(id=>e.parties[id]).filter(Boolean);
     if(groups.length!==2)return null;
     for(const group of groups){
       if(group.routeVersion!==event.routeVersions?.[group.id]||group.status!=="in_transit")return null;
       if(group.kind==="player"&&group.currentTileId!==event.tileId)return null;
     }
-    if(!explicitlyHostile(groups[0],groups[1]))return null;
+    if(!explicitlyHostile(groups[0],groups[1],options.diplomacyRelations))return null;
     const encounter={
       id:idFor(e,"encounter"),day,tileId:event.tileId,kind:event.kind||"shared-territory",
       expeditionIds:groups.map(group=>group.id),status:"pending",createdDay:day
@@ -408,6 +426,7 @@
     if(target<=e.lastProcessedDay)return {processed:false,day:target,playerMovement:null,events:[]};
     const results=[];
     for(let current=e.lastProcessedDay+1;current<=target;current++){
+      for(const expedition of Object.values(e.parties))if(expedition.status==="in_transit")scheduleConflicts(world,tiles,expedition,current,options);
       const player=getPlayerExpedition(world,current);
       let movement=null;
       if(player&&player.status==="in_transit"){
@@ -418,7 +437,7 @@
       while(e.events.length&&Number(e.events[0].day)<=current){
         const event=e.events.shift();
         let result=null;
-        if(event.type==="encounter")result=processEncounter(world,event,current);
+        if(event.type==="encounter")result=processEncounter(world,event,current,options);
         else if(event.type==="arrival")result=processArrival(world,event,current);
         if(result)due.push({type:event.type,result});
       }
@@ -446,7 +465,10 @@
   function completeEncounter(world,encounterId,options={}){
     const e=ensure(world,options.day),encounter=e.encounters.find(item=>item.id===String(encounterId));
     if(!encounter)return null;
+    if(encounter.status==="resolved"&&encounter.battleId)return cloneRecord(encounter);
     encounter.status=options.outcome||"resolved";encounter.resolvedDay=Math.max(1,Number(options.day)||1);
+    if(options.battleId)encounter.battleId=String(options.battleId);
+    if(options.battleResult){e.battles.unshift(cloneRecord(options.battleResult));if(e.battles.length>100)e.battles.length=100;}
     for(const id of encounter.expeditionIds){
       const group=e.parties[id];if(!group)continue;
       group.encounterId=null;group.status=options.statusByExpedition?.[id]||"arrived";
