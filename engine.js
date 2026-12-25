@@ -1202,12 +1202,18 @@
     return ["Power","Body","Knowledge","Magic","Mana"];
   }
   function autoInvestCharacterSP(character,amount=1,{stack=false}={}){
-    ensureCharacterStats(character);const points=Math.min(character.sp,Math.max(0,Math.floor(Number(amount)||0))),invested=[];
+    ensureCharacterStats(character);const startingSP=character.sp,points=Math.min(character.sp,Math.max(0,Math.floor(Number(amount)||0))),invested=[];
     for(let i=0;i<points;i++){
-      const stat=stack?CHARACTER_STAT_NAMES.slice().sort((a,b)=>combatStatValue(character,b,10).value-combatStatValue(character,a,10).value||CHARACTER_STAT_NAMES.indexOf(a)-CHARACTER_STAT_NAMES.indexOf(b))[0]:(characterStatPriority(character).find(name=>character.statRanks[name]!=="S")||"Power");
+      const availableStats=CHARACTER_STAT_NAMES.filter(name=>character.statRanks[name]!=="S");
+      const stat=stack
+        ?availableStats.slice().sort((a,b)=>combatStatValue(character,b,10).value-combatStatValue(character,a,10).value||CHARACTER_STAT_NAMES.indexOf(a)-CHARACTER_STAT_NAMES.indexOf(b))[0]
+        :(characterStatPriority(character).find(name=>availableStats.includes(name))||null);
+      // Stacks invest in their strongest eligible combat stat. If that stat reaches S,
+      // the next strongest non-maxed stat becomes the target. Never waste SP on an S stat.
+      if(!stat)break;
       const result=investCharacterStat(character,stat,1);invested.push({stat,advancements:result.advancements});
     }
-    return {spent:points,remainingSP:character.sp,invested,overallRank:syncCharacterOverallRank(character)};
+    return {spent:startingSP-character.sp,remainingSP:character.sp,invested,overallRank:syncCharacterOverallRank(character)};
   }
   function creatureStatRanksForDefinition(def){
     const rank=String(def?.rank||"E").toUpperCase();
