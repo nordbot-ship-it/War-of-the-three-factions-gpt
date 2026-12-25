@@ -314,9 +314,25 @@
     const threat=overallThreat(options.engineState||{},state,country.id);
     const origin=partyOrigin(world,party,country,options);
     const candidates=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id)&&siteMatchesMission(site,mission,party,registry,state,country.id,threat,world,day));
+    if(mission==="vengeance"&&vengeanceAllowed(state,country.id)){
+      const targetThreat=countryThreatState(state,country.id);
+      for(const expedition of activeExpeditions(world)){
+        if(!["player","rival_demon_lord"].includes(String(expedition.kind)))continue;
+        const demonLordId=expedition.kind==="player"?"player":String(expedition.partyId||expedition.id);
+        const matches=!targetThreat.targetDemonLordId||targetThreat.targetDemonLordId==="any"||String(targetThreat.targetDemonLordId)===demonLordId||String(targetThreat.targetDemonLordId)===String(expedition.id);
+        const tileId=expedition.kind==="player"?(expedition.currentTileId||expedition.visibleTileId||expedition.destinationTileId):(expedition.currentTileId||expedition.originTileId||expedition.destinationTileId);
+        if(!matches||!tileId)continue;
+        candidates.push({
+          id:"expedition-target-"+expedition.id,expeditionId:expedition.id,tileId:String(tileId),
+          name:expedition.name||"Demon Lord Raiding Party",ownerCountryId:expedition.countryId||null,
+          ownerFaction:expedition.faction||"chaos",ownerDemonLordId:demonLordId,
+          rank:expedition.rank||"E",resourceImpact:0,xpZone:false,lootPotential:0,knownToCountryIds:[country.id]
+        });
+      }
+    }
     let best=null,bestScore=-Infinity;
     for(const site of candidates){
-      if(HOSTILE_OBJECTIVES.has(mission)&&String(site.ownerCountryId||"")===String(country.id)&&!partyHasVendetta(party,site))continue;
+      if(HOSTILE_OBJECTIVES.has(mission)&&String(site.ownerCountryId||"")===String(country.id)&&!partyHasVendetta(party,site,registry))continue;
       const distance=estimateDistance(world,tiles,origin,site.tileId,options);
       if(!Number.isFinite(distance))continue;
       const rank=siteRankScore(site);
@@ -324,7 +340,7 @@
       if(mission==="grinding"&&site.xpZone)score+=35;
       if(mission==="looting")score+=Number(site.lootPotential||0)*0.6;
       if(mission==="exploration")score+=list(party.exploredDungeonIds).includes(site.id)?-100:12;
-      if(mission==="vengeance"&&partyHasVendetta(party,site))score+=40;
+      if(mission==="vengeance"&&partyHasVendetta(party,site,registry))score+=40;
       score+=roll(world,party.id+"|"+mission+"|"+site.id,day)*2;
       if(score>bestScore){bestScore=score;best=site;}
     }
@@ -339,7 +355,7 @@
       if(site)choices.push({mission,site,weight});
     }
     const chosen=weightedChoice(world,choices,party.id+"|independent",day);
-    return chosen?{mission:chosen.mission,site:chosen.site}:null;
+    return chosen?{mission:chosen.mission,site:chosen.site,targetExpeditionId:chosen.site.expeditionId||null}:null;
   }
   function weightedChoice(world,choices,key,day){
     const total=choices.reduce((sum,item)=>sum+Math.max(0,number(item.weight)),0);
@@ -367,7 +383,7 @@
       id:nextId(state,"country-request"),countryId:country.id,countryName:country.name,
       type,mission,urgent,createdDay:day,expiresDay:day+(urgent?3:6),status:"open",
       targetSiteId:site?.id||null,destinationTileId:target?.tileId||site?.tileId||null,
-      targetExpeditionId:target?.expeditionId||null,targetCountryId:target?.countryId||site?.ownerCountryId||null,
+      targetExpeditionId:target?.expeditionId||site?.expeditionId||null,targetCountryId:target?.countryId||site?.ownerCountryId||null,
       targetDemonLordId:target?.demonLordId||site?.ownerDemonLordId||null,
       rewardZenny:reward,eligiblePartyIds:eligible,declinedPartyIds:[],acceptedPartyId:null,
       reason:String(options.reason||"National expedition request"),
@@ -480,8 +496,8 @@
     const operation={
       id:operationId,expeditionId:expedition.id,partyId:party.id,countryId:country.id,
       requestId:missionInfo.requestId||null,mission:missionInfo.mission,targetSiteId:targetSite?.id||null,
-      targetExpeditionId:missionInfo.targetExpeditionId||null,targetCountryId:missionInfo.targetCountryId||targetSite?.ownerCountryId||null,
-      targetDemonLordId:missionInfo.targetDemonLordId||targetSite?.ownerDemonLordId||null,
+      targetExpeditionId:missionInfo.targetExpeditionId||targetSite?.expeditionId||null,targetCountryId:missionInfo.targetCountryId||targetSite?.ownerCountryId||null,
+      targetDemonLordId:missionInfo.targetDemonLordId||targetSite?.ownerDemonLordId||null,destinationTileId:String(destination),
       forced:!!missionInfo.forced,rewardZenny:Math.max(0,number(missionInfo.rewardZenny)),
       dispatchDay:day,expectedArrivalDay:number(expedition.arrivalDay,day+1),status:"in_transit",
       operationType:"adventurer_raid"
@@ -544,6 +560,30 @@
         if(request)request.preferredPartyId=chosenParty?.id||null;
       }
       country.nextRaidDecisionDay=day+4+(hash(country.id+"|raid-schedule|"+day)%5);
+    }
+  }
+  function processUrgentSignals(world,tiles,engineState,state,day,options){
+    const registry=registryOf(engineState);
+    for(const signal of state.events){
+      if(signal.processed||number(signal.day)>day)continue;
+      if(!["city_attacked","city_under_attack","settlement_attacked"].includes(signal.type))continue;
+      const tileId=signal.tileId?String(signal.tileId):null;
+      const mappedCountry=tileId?countryForTile(world,tileId):null;
+      const countryId=String(signal.countryId||mappedCountry?.id||"");
+      const country=registry?.countries?.[countryId];
+      if(!country){signal.processed=true;continue;}
+      const tileType=world?.tileSets?.[tileId];
+      const important=signal.important===true||signal.isCapital===true||["city","castle","fort"].includes(String(tileType||""));
+      if(!important||!tileId){signal.processed=true;continue;}
+      const candidates=availableParties(registry,country).sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry));
+      if(!candidates.length){signal.processed=true;continue;}
+      const traits=leaderTraits(registry,country),type=traits.aggression>=65?"demand":"offer";
+      const request=addRequest(world,engineState,state,country,"defend",{
+        tileId,expeditionId:signal.attackerExpeditionId||signal.expeditionId||null,
+        countryId:signal.attackerCountryId||null,demonLordId:signal.demonLordId||null
+      },day,{urgent:true,type,reason:"Emergency defence of an important settlement"});
+      if(request)request.preferredPartyId=candidates[0].id;
+      signal.processed=true;
     }
   }
   function processPartyRequests(world,tiles,engineState,state,country,party,day,options){
@@ -753,7 +793,7 @@
         if(!choice)continue;
         dispatchParty(world,engineState,state,country,party,{
           mission:choice.mission,targetSite:choice.site,targetCountryId:choice.site.ownerCountryId,
-          targetDemonLordId:choice.site.ownerDemonLordId,forced:false,rewardZenny:0
+          targetDemonLordId:choice.site.ownerDemonLordId,targetExpeditionId:choice.targetExpeditionId,forced:false,rewardZenny:0
         },day,options);
       }
     }
@@ -791,13 +831,25 @@
     if(current&&delta>0){
       current.value=clamp(number(current.value)+delta,0,100);
       current.lastEventDay=day;current.reason=reason;current.vengeanceEligible=current.value>=75;
-      current.targetDemonLordId=event.demonLordId||event.targetDemonLordId||event.ownerDemonLordId||"any";
+      const attacker=event.attackerExpeditionId||event.expeditionId?world?.expeditions?.parties?.[event.attackerExpeditionId||event.expeditionId]:null;
+      current.targetDemonLordId=event.demonLordId||event.targetDemonLordId||event.ownerDemonLordId||(attacker?.kind==="player"?"player":attacker?.partyId)||"any";
     }
     const record={id:nextId(state,"world-event"),day,type:kind,countryId:countryId||null,
       tileId:event.tileId?String(event.tileId):null,siteId:event.siteId||event.targetSiteId||null,
-      expeditionId:event.expeditionId||null,demonLordId:event.demonLordId||event.targetDemonLordId||null,
+      expeditionId:event.attackerExpeditionId||event.expeditionId||null,attackerExpeditionId:event.attackerExpeditionId||event.expeditionId||null,
+      attackerCountryId:event.attackerCountryId||event.sourceCountryId||null,
+      demonLordId:event.demonLordId||event.targetDemonLordId||null,important:event.important===true,isCapital:event.isCapital===true,
       partyId:event.partyId||null,delta,processed:false};
     state.events.unshift(record);if(state.events.length>100)state.events.length=100;
+    if(["beloved_party_lost","party_wiped","renowned_party_killed","famous_adventurer_killed"].includes(kind)&&record.demonLordId){
+      for(const party of Object.values(registryOf(engineState)?.parties||{})){
+        if(party.countryId!==countryId||party.id===record.partyId)continue;
+        party.vendettas=list(party.vendettas);
+        if(!party.vendettas.some(item=>String(item?.targetId||item)===String(record.demonLordId))){
+          party.vendettas.push({targetId:String(record.demonLordId),reason:"A beloved or famous party was lost",createdDay:day});
+        }
+      }
+    }
     if(engineState)logEvent(state,engineState,day,"threat_event","The world registered "+kind.replace(/_/g," ")+".",{countryId:countryId||null,tileId:record.tileId,delta});
     return clone(record);
   }
@@ -807,6 +859,10 @@
     if(!operation)return null;
     if(operation.status==="resolved"||operation.status==="completed")return clone(operation);
     const success=!!outcome.success,party=operation.partyId?registry?.parties?.[operation.partyId]:null,country=operation.countryId?registry?.countries?.[operation.countryId]:null;
+    if(operation.operationType==="rival_raid"){
+      const rival=state.rivalDemonLords.find(item=>item.id===operation.rivalId);
+      if(rival){rival.currentExpeditionId=null;rival.tileId=String(outcome.positionTileId||world?.expeditions?.parties?.[operation.expeditionId]?.destinationTileId||rival.tileId);rival.nextDecisionDay=day+8;}
+    }
     const site=operation.targetSiteId?state.dungeonSites.find(item=>item.id===operation.targetSiteId):null;
     if(party){
       party.records=object(party.records);
@@ -860,6 +916,7 @@
     for(let current=state.lastProcessedDay+1;current<=target;current++){
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
       processArrivals(world,engineState,state,current);
+      processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
       processCountryDecisions(world,tiles,engineState,state,current,runtimeOptions);
       processPartyDecisions(world,tiles,engineState,state,current,runtimeOptions);
       processMigrations(world,tiles,engineState,state,current,runtimeOptions);
