@@ -44,6 +44,46 @@ function skillIdsExist(unit) {
     ...(unit.unlockedUltimateSkillIds || [])].every(id => poolIds.has(id));
 }
 
+test("rival simulation units auto-evolve on XP while deferring raid profiles until hydration",()=>{
+  const state=E.createInitialState({id:"rival-evolution-test",country:"Test",lat:0,lng:0});
+  state.player.race="dragon";
+  state.player.stats.Creation="S";
+  state.world=state.world||{};
+  state.world.isRivalDemonLordSimulation=true;
+  E.summonUnit(state,"dragon_ancient",1,{x:1,y:1},true);
+  const unit=state.units[0];
+  assert.equal(unit.deferRaidProfile,true);
+  assert.equal(unit.raidProfilePending,true);
+  assert.deepEqual(unit.skillPools,{});
+  assert.deepEqual(unit.unlockedPassiveSkillIds,[]);
+  assert.deepEqual(unit.unlockedActiveSkillIds,[]);
+  assert.equal(unit.playstyle,undefined);
+  assert.equal(unit.personality,undefined);
+
+  unit.level=29;
+  E.grantCharacterXP(unit,0,{type:"alliedStack",stack:true});
+  unit.xp=Math.max(0,Number(unit.xpNext)-1);
+  unit.totalXP=unit.xp;
+  const gain=E.grantCharacterXP(unit,1,{type:"alliedStack",stack:true});
+  assert.equal(gain.level,30);
+  assert.equal(unit.unitKey,"dragon_ancient_evo1");
+  assert.equal(unit.evolution,1);
+  assert.equal(unit.deferRaidProfile,true);
+  assert.equal(unit.playstyle,undefined);
+  assert.deepEqual(unit.skillPools,{});
+  assert.deepEqual(unit.unlockedActiveSkillIds,[]);
+
+  const hydrated=E.hydrateRivalDemonLordRaidProfiles(state);
+  assert.equal(hydrated.hydrated,1);
+  assert.equal(unit.deferRaidProfile,false);
+  assert.equal(unit.raidProfilePending,undefined);
+  assert.ok(unit.playstyle&&typeof unit.playstyle==="object");
+  assert.ok(unit.personality);
+  assert.equal(unit.creatureSkillPools,true);
+  assert.ok(unit.skillPools.active.length>0);
+  assert.ok(unit.unlockedActiveSkillIds.length>0);
+  assert.equal(state.world.isRivalDemonLordSimulation,false);
+});
 test("S-rank creature evolves into S+, SS, and SSR at levels 30, 60, and 100", () => {
   const { unit } = summon("dragon_ancient", "dragon");
   const expected = [

@@ -429,20 +429,34 @@ test("kill XP reads canonical Human and Demon Lord base XP from creature definit
 });
 
 
-test("rival state initializes directly from the selected canonical Demon Lord race profile",()=>{
+test("rival Demon Lords keep their assigned race dormant until level 3",()=>{
   const record={
     id:"rival-race-test",name:"Rival Dragon",worldSeed:81,homeTerritoryId:"FR-00002",
-    race:"dragon",level:1,xp:0,totalXP:0,rank:"E",
+    race:"dragon",assignedRace:"dragon",level:1,xp:0,totalXP:0,rank:"E",
     stats:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
     territoryCount:1,territoryIds:["FR-00002"],ap:{maxPerTurn:100}
   };
   const state=E.createRivalDemonLordState(record,{country:"Test",countryId:"test",lat:0,lng:0});
   assert.equal(state.player.id,record.id);
+  assert.equal(state.player.assignedRace,"dragon");
+  assert.equal(state.player.race,"Demon Lord");
+  assert.equal(state.player.raceChosen,false);
+  assert.equal(state.player.assignedRacePending,true);
+  assert.equal(state.player.creatureDefinitionId,"demon_lord");
+  assert.equal(state.player.elementalAffinity,"dark");
+  assert.equal(state.player.baseXP,3000);
+  const preUnlockActions=E.getRivalDemonLordAvailableActions(state);
+  assert.ok(preUnlockActions.every(action=>!action.raceRequirement||action.raceRequirement==="always"),
+    "racially gated actions must stay unavailable before level 3");
+
+  state.player.level=3;
+  const activation=E.activateRivalAssignedDemonLordRace(state);
+  assert.equal(activation.activated,true);
   assert.equal(state.player.race,"dragon");
   assert.equal(state.player.raceChosen,true);
+  assert.equal(state.player.assignedRacePending,false);
   assert.equal(state.player.creatureDefinitionId,"demon_lord_dragon");
   assert.equal(state.player.elementalAffinity,"fire");
-  assert.equal(state.player.baseXP,3000);
 });
 
 test("rival dungeon construction and summoning actions use real engine AP costs",()=>{

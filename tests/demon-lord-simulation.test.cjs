@@ -1,16 +1,26 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const Simulation=require("../demon-lord-simulation.js");
-const CREATURE_DEFINITIONS=Object.fromEntries(Simulation.RACE_DISTRIBUTION.map(race=>[
-  "demon_lord_"+race.id,{
-    id:"demon_lord_"+race.id,isDemonLordRaceTemplate:true,race:race.id,species:race.id,
+const CREATURE_DEFINITIONS={
+  demon_lord:{
+    id:"demon_lord",isDemonLord:true,isBaseCharacterTemplate:true,race:"demon_lord",species:"demon_lord",
     rank:"E",baseXP:3000,hp:100,damage:8,speed:10,range:1,size:1,maxStack:1,
-    elementalAffinity:race.elementalAffinity,baseResources:{hp:100,stamina:100,mana:100},
+    elementalAffinity:"dark",attackElement:"dark",baseResources:{hp:100,stamina:100,mana:100},
     baseStatRanks:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
     humanStatEquivalencies:{Body:["Body","Power"],Magic:["Magic","Mana"],Knowledge:["Knowledge"]},
     demonLordStatBonuses:{}
-  }
-]));
+  },
+  ...Object.fromEntries(Simulation.RACE_DISTRIBUTION.map(race=>[
+    "demon_lord_"+race.id,{
+      id:"demon_lord_"+race.id,isDemonLordRaceTemplate:true,race:race.id,species:race.id,
+      rank:"E",baseXP:3000,hp:100,damage:8,speed:10,range:1,size:1,maxStack:1,
+      elementalAffinity:race.elementalAffinity,baseResources:{hp:100,stamina:100,mana:100},
+      baseStatRanks:{Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"},
+      humanStatEquivalencies:{Body:["Body","Power"],Magic:["Magic","Mana"],Knowledge:["Knowledge"]},
+      demonLordStatBonuses:{}
+    }
+  ]))
+};
 test("guaranteed race quotas total exactly 100 percent and produce exact counts for 4,999 rivals",()=>{
   assert.equal(Simulation.RACE_WEIGHT_TOTAL,100);
   assert.equal(Simulation.RACE_DISTRIBUTION.length,11);
@@ -46,6 +56,9 @@ test("Demon Lord AP maximum excludes the starting territory and nine-turn budget
   assert.equal(Simulation.getScheduledCohortForDay(2),"B");
   assert.equal(Simulation.getScheduledCohortForDay(3),"C");
   assert.equal(Simulation.getScheduledCohortForDay(4),"A");
+  assert.deepEqual(Array.from({length:9},(_,i)=>Simulation.getScheduledCohortForTurn(i+1)),
+    ["A1","A2","A3","B1","B2","B3","C1","C2","C3"]);
+  assert.equal(Simulation.getScheduledCohortForTurn(10),"A1");
 });
 test("level and territory changes adjust the remaining equivalent nine-turn budget",()=>{
   assert.equal(Simulation.adjustRemainingSimulationAP(2100,300,400,.5),2550);
@@ -66,6 +79,9 @@ test("cohort generation stores 4,999 records in one unified database index with 
     })
   });
   assert.deepEqual(result.index.cohortCounts,{A:1667,B:1666,C:1666});
+  assert.equal(Object.keys(result.index.subCohortIds).length,9);
+  assert.equal(Object.values(result.index.subCohortIds).reduce((sum,ids)=>sum+ids.length,0),4999);
+  for(const ids of Object.values(result.index.subCohortIds))assert.ok(ids.length>=555&&ids.length<=556);
   assert.equal(result.index.databaseId,"test-db");
   assert.equal(result.index.activeDemonLordCount,4999);
   assert.equal(result.records.length,4999);
@@ -78,8 +94,15 @@ test("cohort generation stores 4,999 records in one unified database index with 
     assert.ok(Simulation.PLAYSTYLES.some(style=>style.id===record.playstyle.id));
     assert.deepEqual(record.relationships,[]);
     assert.deepEqual(record.intelligence.knownTargets,[]);
-    assert.equal(record.creatureDefinitionId,"demon_lord_"+record.race);
+    assert.equal(record.assignedRace,record.race);
+    assert.equal(record.activeRace,"demon_lord");
+    assert.equal(record.raceChosen,false);
+    assert.equal(record.assignedRacePending,true);
+    assert.equal(record.creatureDefinitionId,"demon_lord");
+    assert.equal(record.assignedRaceDefinitionId,"demon_lord_"+record.race);
+    assert.equal(record.elementalAffinity,"dark");
     assert.equal(record.creatureBaseData.baseXP,3000);
+    assert.ok(["A1","A2","A3","B1","B2","B3","C1","C2","C3"].includes(record.subCohortId));
   }
 });
 test("strategic action selection prefers playstyle actions without excluding valid alternatives",()=>{
@@ -106,20 +129,18 @@ test("one aggregated strategic cycle spends AP and adjusts remaining AP when ter
   assert.ok(lord.ap.lastUnusedAP>0);
   assert.equal(lord.scheduler.lastSimulatedDay,1);
 });
-test("cohort scheduler loads and saves only the cohort due on each scheduled day",async()=>{
-  const loaded=[],saved=[];
-  const lord={id:"lord-b",status:"active",level:1,territoryIds:["B"],territoryCount:1,ap:{},
-    playstyle:{id:"general"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},scheduler:{}};
+test("global-turn scheduler loads and saves only the due sub-cohort",async()=>{
+  const loaded=[],saved=[],batchSaved=[];
+  const lord={id:"lord-a2",status:"active",level:1,territoryIds:["A2"],territoryCount:1,ap:{},cohortId:"A",subCohortId:"A2",playstyle:{id:"general"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},scheduler:{}};
+  const index={ready:true,lastProcessedGlobalTurn:1,subCohortIds:{A1:["lord-a1"],A2:["lord-a2"],A3:["lord-a3"],B1:["lord-b1"],B2:["lord-b2"],B3:["lord-b3"],C1:["lord-c1"],C2:["lord-c2"],C3:["lord-c3"]}};
+  const result=await Simulation.processDueCohorts(index,2,{loadRecords:async ids=>{loaded.push([...ids]);return [lord]},saveRecords:async records=>saved.push(records.map(item=>item.id))},{getAvailableActions:()=>[],onBatchSaved:records=>batchSaved.push(records.map(item=>item.id))});
+  assert.deepEqual(loaded,[["lord-a2"]]);assert.deepEqual(saved,[["lord-a2"]]);assert.deepEqual(batchSaved,[["lord-a2"]]);
+  assert.equal(result.cycles[0].globalTurn,2);assert.equal(result.cycles[0].day,1);assert.equal(result.cycles[0].cohortId,"A");assert.equal(result.cycles[0].subCohortId,"A2");
+  assert.equal(index.lastProcessedGlobalTurn,2);assert.equal(index.lastProcessedDay,1);assert.equal(lord.scheduler.lastSimulatedGlobalTurn,2);assert.equal(lord.scheduler.lastSimulatedSubCohort,"A2");
+});
+test("legacy day-based indexes continue from the next main cohort",async()=>{
+  const loaded=[];const lord={id:"lord-b",status:"active",level:1,territoryIds:["B"],territoryCount:1,ap:{},cohortId:"B",playstyle:{id:"general"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},scheduler:{}};
   const index={ready:true,lastProcessedDay:1,cohortIds:{A:["lord-a"],B:["lord-b"],C:["lord-c"]}};
-  const batchSaved=[];
-  const result=await Simulation.processDueCohorts(index,2,{
-    loadRecords:async ids=>{loaded.push([...ids]);return [lord]},
-    saveRecords:async records=>saved.push(records.map(item=>item.id))
-  },{getAvailableActions:()=>[],onBatchSaved:records=>batchSaved.push(records.map(item=>item.id))});
-  assert.deepEqual(loaded,[["lord-b"]]);
-  assert.deepEqual(saved,[["lord-b"]]);
-  assert.deepEqual(batchSaved,[["lord-b"]]);
-  assert.equal(result.cycles[0].cohortId,"B");
-  assert.equal(index.lastProcessedDay,2);
-  assert.equal(lord.scheduler.lastSimulatedDay,2);
+  const result=await Simulation.processDueCohorts(index,4,{loadRecords:async ids=>{loaded.push([...ids]);return [lord]},saveRecords:async()=>{}},{getAvailableActions:()=>[]});
+  assert.deepEqual(loaded,[["lord-b"]]);assert.equal(result.cycles[0].globalTurn,4);assert.equal(result.cycles[0].cohortId,"B");assert.equal(result.cycles[0].subCohortId,"B1");assert.equal(lord.scheduler.lastSimulatedGlobalTurn,4);
 });

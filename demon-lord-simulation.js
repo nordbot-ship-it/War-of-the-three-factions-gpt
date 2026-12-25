@@ -22,6 +22,7 @@
   const PERSONALITY_TRAITS=Object.freeze(["ambition","greed","aggression","caution","diplomacy","loyalty","deceitfulness","fearfulness","independence","pragmatism"]);
   const STAT_NAMES=Object.freeze(["Body","Magic","Knowledge","Creation","Alchemy"]);
   const COHORT_IDS=Object.freeze(["A","B","C"]);
+  const SUB_COHORT_IDS=Object.freeze(["A1","A2","A3","B1","B2","B3","C1","C2","C3"]);
   const SIMULATED_TURNS_PER_COHORT_CYCLE=9;
   const PLAYSTYLES=Object.freeze([
     Object.freeze({id:"fighter",name:"Fighter",preferredActions:Object.freeze(["personal_combat","frontline_deployment","lair_defense","personal_training"])}),
@@ -121,6 +122,14 @@
     const safeDay=Math.max(1,Math.floor(Number(day)||1));
     return COHORT_IDS[(safeDay-1)%COHORT_IDS.length];
   }
+  function getScheduledCohortForTurn(globalTurn){
+    const turn=Math.max(1,Math.floor(Number(globalTurn)||1));
+    return SUB_COHORT_IDS[(turn-1)%SUB_COHORT_IDS.length];
+  }
+  function getMainCohortForSubCohort(subCohortId){
+    const value=String(subCohortId||"");
+    return COHORT_IDS.includes(value)?value:(COHORT_IDS.includes(value.charAt(0))?value.charAt(0):null);
+  }
   function defaultLeadershipProfile(seed,id,day){
     const traits={};for(const key of PERSONALITY_TRAITS)traits[key]=20+Math.floor(randomUnit(seed,String(id)+"|personality|"+key)*61);
     const goals=["strengthen_chaos","undermine_order","secure_resources","expand_influence","maintain_autonomy","protect_subjects"];
@@ -134,9 +143,11 @@
     const raceId=options.raceByTerritory?.[String(tileId)]||options.raceId;
     const race=RACE_DISTRIBUTION.find(item=>item.id===raceId);
     if(!race)throw new Error("A guaranteed race assignment is required for "+id+".");
-    const creatureDefinitionId="demon_lord_"+race.id;
-    const definition=options.creatureDefinitions?.[creatureDefinitionId]||null;
-    if(!definition?.isDemonLordRaceTemplate)throw new Error("The canonical creature profile is missing for "+creatureDefinitionId+".");
+    const assignedRaceDefinitionId="demon_lord_"+race.id;
+    const assignedRaceDefinition=options.creatureDefinitions?.[assignedRaceDefinitionId]||null;
+    if(!assignedRaceDefinition?.isDemonLordRaceTemplate)throw new Error("The canonical assigned-race profile is missing for "+assignedRaceDefinitionId+".");
+    const definition=options.creatureDefinitions?.demon_lord||null;
+    if(!definition?.isDemonLord)throw new Error("The canonical unselected Demon Lord profile is missing.");
     const style=choosePlaystyle(seed,id);
     const leadership=typeof options.createLeadershipProfile==="function"
       ?options.createLeadershipProfile(id,tileId)
@@ -155,15 +166,21 @@
       hp:Number(definition.hp)||maxHP,damage:Number(definition.damage)||8,
       speed:Number(definition.speed)||10,range:Number(definition.range)||1,
       size:Number(definition.size)||1,maxStack:Number(definition.maxStack)||1,
-      elementalAffinity:definition.elementalAffinity||race.elementalAffinity,
-      attackElement:definition.attackElement||definition.elementalAffinity||race.elementalAffinity
+      elementalAffinity:definition.elementalAffinity||"dark",
+      attackElement:definition.attackElement||definition.elementalAffinity||"dark"
     };
+    const mainCohort=String(cohortId||"A");
+    const subCohort=String(options.subCohortId||mainCohort+"1");
     return {
-      schemaVersion:1,id,name:"Demon Lord "+String(tileId),
-      identity:{race:race.id,elementalAffinity:creatureBaseData.elementalAffinity,
-        creatureDefinitionId,raceSpawnWeight:race.weight,assignmentType:"guaranteed_quota"},
-      race:race.id,elementalAffinity:creatureBaseData.elementalAffinity,species:definition.species||race.id,
-      creatureDefinitionId,raceChosen:true,creatureBaseData,
+      schemaVersion:2,id,name:"Demon Lord "+String(tileId),
+      identity:{race:race.id,assignedRace:race.id,elementalAffinity:assignedRaceDefinition.elementalAffinity||race.elementalAffinity,
+        creatureDefinitionId:"demon_lord",assignedRaceDefinitionId,raceSpawnWeight:race.weight,
+        assignmentType:"guaranteed_quota",activationLevel:3},
+      race:race.id,assignedRace:race.id,activeRace:"demon_lord",
+      elementalAffinity:creatureBaseData.elementalAffinity,
+      assignedElementalAffinity:assignedRaceDefinition.elementalAffinity||race.elementalAffinity,
+      species:definition.species||"demon_lord",creatureDefinitionId:"demon_lord",
+      assignedRaceDefinitionId,raceChosen:false,assignedRacePending:true,creatureBaseData,
       level:1,xp:0,totalXP:0,rank:definition.rank||"E",stats:statRanks,
       statInvestments:Object.fromEntries(STAT_NAMES.map(name=>[name,0])),
       hp:maxHP,maxHp:maxHP,stamina:maxStamina,maxStamina,mana:maxMana,maxMana,
@@ -175,8 +192,8 @@
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
-      relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId,status:"active",
-      scheduler:{lastSimulatedGlobalTurn:0,lastSimulatedDay:0,nextSimulationGlobalTurn:null,pendingEvents:[]}
+      relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId:mainCohort,subCohortId:subCohort,status:"active",
+      scheduler:{lastSimulatedGlobalTurn:0,lastSimulatedDay:0,lastSimulatedSubCohort:null,nextSimulationGlobalTurn:null,pendingEvents:[]}
     };
   }
   function yieldToEventLoop(){return new Promise(resolve=>setTimeout(resolve,0));}
@@ -185,30 +202,39 @@
     const seed=Math.max(1,Math.floor(Number(options.seed)||1));
     const databaseId=String(options.databaseId||options.setId||("runtime_"+seed+"_"+Date.now()));
     const batchSize=Math.max(1,Math.floor(Number(options.batchSize)||50));
+    const globalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
     const sorted=[...territoryIds].sort((a,b)=>{
       const left=stableHash(seed+"|cohort-order|"+a),right=stableHash(seed+"|cohort-order|"+b);
       return left-right||a.localeCompare(b);
     });
     const raceAssignments=assignGuaranteedRaces(sorted,seed);
-    const cohortIds={A:[],B:[],C:[]},records=[],territoryToDemonLordId={};
+    const cohortIds={A:[],B:[],C:[]};
+    const subCohortIds=Object.fromEntries(SUB_COHORT_IDS.map(id=>[id,[]]));
+    const records=[],territoryToDemonLordId={};
     let processed=0;
     for(let i=0;i<sorted.length;i++){
       const tileId=sorted[i],cohortId=COHORT_IDS[i%COHORT_IDS.length];
-      const record=createRivalRecord(tileId,cohortId,seed,{...options,raceByTerritory:raceAssignments.raceByTerritory});
-      records.push(record);cohortIds[cohortId].push(record.id);territoryToDemonLordId[tileId]=record.id;
+      const cohortLocalIndex=Math.floor(i/COHORT_IDS.length);
+      const subCohortId=cohortId+String((cohortLocalIndex%3)+1);
+      const record=createRivalRecord(tileId,cohortId,seed,{...options,subCohortId,raceByTerritory:raceAssignments.raceByTerritory});
+      records.push(record);cohortIds[cohortId].push(record.id);subCohortIds[subCohortId].push(record.id);
+      territoryToDemonLordId[tileId]=record.id;
       processed++;
       if(typeof options.onProgress==="function"&&(processed===territoryIds.length||processed%batchSize===0))
-        options.onProgress({processed,total:territoryIds.length,cohortId});
+        options.onProgress({processed,total:territoryIds.length,cohortId,subCohortId});
       if(processed%batchSize===0)await yieldToEventLoop();
     }
     const counts=Object.fromEntries(RACE_DISTRIBUTION.map(race=>[race.id,0]));
     for(const record of records)counts[record.race]++;
     return {databaseId,records,index:{
-      schemaVersion:2,ready:true,status:"ready",databaseId,storageSetId:databaseId,
-      activeDemonLordCount:processed,cohortCounts:Object.fromEntries(COHORT_IDS.map(id=>[id,cohortIds[id].length])),
-      cohortIds,territoryToDemonLordId,raceCounts:counts,
+      schemaVersion:3,ready:true,status:"ready",databaseId,storageSetId:databaseId,
+      activeDemonLordCount:processed,
+      cohortCounts:Object.fromEntries(COHORT_IDS.map(id=>[id,cohortIds[id].length])),
+      subCohortCounts:Object.fromEntries(SUB_COHORT_IDS.map(id=>[id,subCohortIds[id].length])),
+      cohortIds,subCohortIds,territoryToDemonLordId,raceCounts:counts,
       raceDistribution:RACE_DISTRIBUTION.map(race=>({id:race.id,weight:race.weight})),
-      lastProcessedDay:Math.max(0,Math.floor(Number(options.day)||1)-1),lastProcessedCohort:null
+      lastProcessedGlobalTurn:globalTurn-1,lastProcessedDay:Math.floor((globalTurn-1)/3),
+      lastProcessedCohort:null,lastProcessedSubCohort:null
     }};
   }
   function recordKey(databaseId,lordId){
@@ -228,6 +254,7 @@
     const initialBudget=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
     let remainingAP=initialBudget,actionsTaken=0,guard=0;
     const history=[];
+    const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
     while(remainingAP>0&&guard++<maxActions){
       const available=await getAvailableActions(lord,{day:options.day,remainingAP,maximumAP,actionsTaken});
       const legal=(Array.isArray(available)?available:[]).filter(action=>{
@@ -236,7 +263,7 @@
       });
       if(!legal.length)break;
       const selected=chooseStrategicAction(legal,lord.playstyle?.id,lord.nationalLeadership||lord.personality,
-        options.seed||1,String(lord.id)+"|"+String(options.day||1)+"|"+actionsTaken);
+        options.seed||1,String(lord.id)+"|"+String(simulationGlobalTurn)+"|"+actionsTaken);
       if(!selected)break;
       const result=await executeAction(lord,selected,{day:options.day,remainingAP,maximumAP,actionsTaken});
       if(!result||result.success===false)break;
@@ -260,22 +287,37 @@
     lord.ap.lastUnusedAP=remainingAP;
     lord.ap.remainingSimulationAP=0;
     lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
-    lord.scheduler.lastSimulatedDay=Math.max(0,Math.floor(Number(options.day)||0));
+    lord.scheduler.lastSimulatedGlobalTurn=simulationGlobalTurn;
+    lord.scheduler.lastSimulatedDay=Math.ceil(simulationGlobalTurn/3);
+    lord.scheduler.lastSimulatedSubCohort=options.subCohortId||getScheduledCohortForTurn(simulationGlobalTurn);
     lord.scheduler.lastSimulationActionCount=actionsTaken;
     lord.scheduler.lastSimulationProgressFraction=initialBudget>0?Math.max(0,Math.min(1,1-remainingAP/initialBudget)):1;
     lord.scheduler.lastSimulationHistory=history.slice(-25);
-    return {lordId:lord.id,actionsTaken,remainingAPDiscarded:remainingAP,maximumAP,history};
+    return {lordId:lord.id,globalTurn:simulationGlobalTurn,actionsTaken,remainingAPDiscarded:remainingAP,maximumAP,history};
   }
-  async function processDueCohorts(index,targetDay,io={},strategy={}){
+  async function processDueCohorts(index,targetGlobalTurn,io={},strategy={}){
     if(!index||!index.ready)throw new Error("The unified Demon Lord database index is not ready.");
     if(typeof io.loadRecords!=="function"||typeof io.saveRecords!=="function")
       throw new Error("Cohort processing requires loadRecords and saveRecords database adapters.");
-    const endDay=Math.max(0,Math.floor(Number(targetDay)||0));
-    let nextDay=Math.max(1,Math.floor(Number(index.lastProcessedDay)||0)+1);
+    const endTurn=Math.max(0,Math.floor(Number(targetGlobalTurn)||0));
+    const legacyLastTurn=Math.max(0,Math.floor(Number(index.lastProcessedDay)||0)*3);
+    let nextTurn=Math.max(1,Math.floor(Number(index.lastProcessedGlobalTurn??legacyLastTurn)||0)+1);
+    if(!index.subCohortIds&&index.cohortIds){
+      index.subCohortIds=Object.fromEntries(SUB_COHORT_IDS.map(id=>[id,[]]));
+      for(const cohortId of COHORT_IDS){
+        const ids=Array.isArray(index.cohortIds[cohortId])?index.cohortIds[cohortId]:[];
+        ids.forEach((lordId,i)=>index.subCohortIds[cohortId+String((i%3)+1)].push(lordId));
+      }
+      index.subCohortCounts=Object.fromEntries(SUB_COHORT_IDS.map(id=>[id,index.subCohortIds[id].length]));
+      index.schemaVersion=Math.max(3,Math.floor(Number(index.schemaVersion)||0));
+    }
     const cycles=[];
     const batchSize=Math.max(1,Math.floor(Number(strategy.batchSize)||25));
-    while(nextDay<=endDay){
-      const cohortId=getScheduledCohortForDay(nextDay),ids=index.cohortIds?.[cohortId]||[];
+    while(nextTurn<=endTurn){
+      const subCohortId=getScheduledCohortForTurn(nextTurn);
+      const cohortId=getMainCohortForSubCohort(subCohortId);
+      const ids=Array.isArray(index.subCohortIds?.[subCohortId])?index.subCohortIds[subCohortId]:[];
+      const day=Math.ceil(nextTurn/3);
       const lordResults=[];let recordsProcessed=0,activeProcessed=0;
       for(let start=0;start<ids.length;start+=batchSize){
         const records=await io.loadRecords(ids.slice(start,start+batchSize));
@@ -283,32 +325,43 @@
         let processedInBatch=0;
         for(const lord of records){
           processedInBatch++;
-          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&Math.max(0,Math.floor(Number(lord.scheduler?.lastSimulatedDay)||0))<nextDay){
-            const outcome=await runLordStrategicCycle(lord,{...strategy,day:nextDay,seed:strategy.seed});
-            lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
+          if(lord){lord.cohortId=lord.cohortId||cohortId;lord.subCohortId=lord.subCohortId||subCohortId;}
+          const previousGlobalTurn=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedGlobalTurn)||0));
+          const previousDay=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedDay)||0));
+          const lastSimulatedTurn=previousGlobalTurn>0?previousGlobalTurn:previousDay*3;
+          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
+            const outcome=await runLordStrategicCycle(lord,{...strategy,day,globalTurn:nextTurn,subCohortId,seed:strategy.seed});
+            lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,
+              remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
             activeProcessed++;
           }
           if(processedInBatch%5===0){
             if(typeof strategy.onBatchProgress==="function")
-              strategy.onBatchProgress({day:nextDay,cohortId,processed:Math.min(start+processedInBatch,ids.length),total:ids.length});
+              strategy.onBatchProgress({day,globalTurn:nextTurn,cohortId,subCohortId,
+                processed:Math.min(start+processedInBatch,ids.length),total:ids.length});
             await yieldToEventLoop();
           }
         }
         if(records.length)await io.saveRecords(records);
         if(typeof strategy.onBatchSaved==="function")strategy.onBatchSaved(records);
-        if(typeof strategy.onBatchProgress==="function")strategy.onBatchProgress({day:nextDay,cohortId,processed:Math.min(start+batchSize,ids.length),total:ids.length});
+        if(typeof strategy.onBatchProgress==="function")strategy.onBatchProgress({day,globalTurn:nextTurn,cohortId,subCohortId,
+          processed:Math.min(start+batchSize,ids.length),total:ids.length});
       }
-      index.lastProcessedDay=nextDay;index.lastProcessedCohort=cohortId;
-      cycles.push({day:nextDay,cohortId,recordCount:recordsProcessed,activeProcessed,results:lordResults});
-      nextDay++;
+      index.lastProcessedGlobalTurn=nextTurn;
+      index.lastProcessedDay=day;
+      index.lastProcessedCohort=cohortId;
+      index.lastProcessedSubCohort=subCohortId;
+      cycles.push({day,globalTurn:nextTurn,cohortId,subCohortId,recordCount:recordsProcessed,activeProcessed,results:lordResults});
+      nextTurn++;
     }
-    return {processed:cycles.length>0,targetDay:endDay,cycles,lastProcessedDay:index.lastProcessedDay};
+    return {processed:cycles.length>0,targetGlobalTurn:endTurn,cycles,
+      lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay};
   }
   return Object.freeze({
-    VERSION:2,RACE_DISTRIBUTION,RACE_WEIGHT_TOTAL,PERSONALITY_TRAITS,STAT_NAMES,COHORT_IDS,
+    VERSION:3,RACE_DISTRIBUTION,RACE_WEIGHT_TOTAL,PERSONALITY_TRAITS,STAT_NAMES,COHORT_IDS,SUB_COHORT_IDS,
     SIMULATED_TURNS_PER_COHORT_CYCLE,PLAYSTYLES,stableHash,randomUnit,calculateRaceQuotas,
     assignGuaranteedRaces,choosePlaystyle,getMaximumAP,getSimulationAPBudget,
-    adjustRemainingSimulationAP,getPlaystyleActionShare,chooseStrategicAction,getScheduledCohortForDay,
+    adjustRemainingSimulationAP,getPlaystyleActionShare,chooseStrategicAction,getScheduledCohortForDay,getScheduledCohortForTurn,getMainCohortForSubCohort,
     createRivalRecord,generateCohorts,recordKey,legacyCohortKey,runLordStrategicCycle,processDueCohorts
   });
 });
