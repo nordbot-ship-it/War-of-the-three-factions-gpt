@@ -170,7 +170,18 @@ window.addEventListener('message',async event=>{
    $('resourceBar').textContent='Dungeon initialization failed: '+(error?.message||error);
    window.parent.postMessage({type:'dungeon-init-failed',error:String(error?.message||error)},'*');
   }
- }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
+ }else if(data.type==='diplomacy-action'&&embeddedInitialized&&state){
+   try{
+    const result=E.applyDiplomacyAction(state,data.action||{});
+    message=result?.message||'Diplomatic action completed.';
+    render();
+    window.parent.postMessage({type:'diplomacy-action-result',ok:true,result},'*');
+   }catch(error){
+    message=String(error?.message||error);
+    render();
+    window.parent.postMessage({type:'diplomacy-action-result',ok:false,message},'*');
+   }
+  }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
   act(()=>E.endTurn(state));
  }
 });
