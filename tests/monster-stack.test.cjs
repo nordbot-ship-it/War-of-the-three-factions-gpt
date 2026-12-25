@@ -144,3 +144,51 @@ test("combat summoning spends BP, not the world AP pool", () => {
   assert.equal(state.combat.bp, beforeBP - 5);
 });
 
+
+
+test("monster stacks automatically invest in their strongest non-maxed combat attribute", () => {
+  const stack = {
+    rank: "C",
+    sp: 1,
+    statRanks: { Magic: "C", Mana: "D", Body: "B", Power: "A", Knowledge: "E" },
+    statInvestment: {},
+    statProgress: {}
+  };
+
+  const result = E.autoInvestCharacterSP(stack, 1, { stack: true });
+  assert.equal(result.spent, 1);
+  assert.deepEqual(result.invested.map(item => item.stat), ["Power"]);
+  assert.equal(stack.statProgress.Power, 1);
+  assert.equal(stack.statProgress.Body, 0);
+});
+
+test("monster stacks skip their strongest attribute at S and invest in the next strongest", () => {
+  const stack = {
+    rank: "S",
+    sp: 1,
+    statRanks: { Magic: "C", Mana: "D", Body: "A", Power: "S", Knowledge: "B" },
+    statInvestment: {},
+    statProgress: {}
+  };
+
+  const result = E.autoInvestCharacterSP(stack, 1, { stack: true });
+  assert.equal(result.spent, 1);
+  assert.deepEqual(result.invested.map(item => item.stat), ["Body"]);
+  assert.equal(stack.statProgress.Power, 0, "an S-rank stat must not receive more SP");
+  assert.equal(stack.statProgress.Body, 1);
+});
+
+test("a monster stack with every attribute at S keeps unspent SP instead of wasting it", () => {
+  const stack = {
+    rank: "S",
+    sp: 1,
+    statRanks: { Magic: "S", Mana: "S", Body: "S", Power: "S", Knowledge: "S" },
+    statInvestment: {},
+    statProgress: {}
+  };
+
+  const result = E.autoInvestCharacterSP(stack, 1, { stack: true });
+  assert.equal(result.spent, 0);
+  assert.equal(result.remainingSP, 1);
+  assert.equal(stack.sp, 1);
+});
