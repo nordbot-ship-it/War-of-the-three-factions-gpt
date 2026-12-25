@@ -3080,6 +3080,262 @@
     o.dungeons[id]={...previous,...clone(values),estimatedRank:rank,intelligence:clamp(Number(values.intelligence??previous.intelligence)||0,0,100),knownFacts:Array.isArray(values.knownFacts)?values.knownFacts:previous.knownFacts,lastUpdatedTurn:s.meta.turn};
     return clone(o.dungeons[id]);
   }
+
+  const INTEL_RANKS=["F","E","D","C","B","A","S"];
+  function ensureIntelligenceSystems(s){
+    if(!s||typeof s!=="object")throw new Error("A game state is required for intelligence.");
+    s.world=s.world||{};
+    const root=s.world.intelligence||(s.world.intelligence={version:1,demonLord:{reports:[],dossiers:{dungeons:{},countries:{},parties:{}},codex:{lore:[],mechanics:[],bestiary:[]}},order:{countries:{},guilds:{}},operations:{},hiddenSignals:[],nextOperation:1});
+    root.version=1;
+    root.demonLord=root.demonLord||{reports:[],dossiers:{dungeons:{},countries:{},parties:{}},codex:{lore:[],mechanics:[],bestiary:[]}};
+    root.demonLord.reports=Array.isArray(root.demonLord.reports)?root.demonLord.reports:[];
+    root.demonLord.dossiers=root.demonLord.dossiers||{dungeons:{},countries:{},parties:{}};
+    for(const key of ["dungeons","countries","parties"])root.demonLord.dossiers[key]=root.demonLord.dossiers[key]||{};
+    root.demonLord.codex=root.demonLord.codex||{lore:[],mechanics:[],bestiary:[]};
+    for(const key of ["lore","mechanics","bestiary"])root.demonLord.codex[key]=Array.isArray(root.demonLord.codex[key])?root.demonLord.codex[key]:[];
+    root.order=root.order||{countries:{},guilds:{}};
+    root.order.countries=root.order.countries||{};
+    root.order.guilds=root.order.guilds||{};
+    root.operations=root.operations||{};
+    root.hiddenSignals=Array.isArray(root.hiddenSignals)?root.hiddenSignals:[];
+    root.nextOperation=Math.max(1,Math.floor(Number(root.nextOperation)||1));
+    s.inventory=s.inventory||{items:[],gold:0,silver:0,copper:0};
+    s.inventory.rations=Math.max(0,Math.floor(Number(s.inventory.rations)||0));
+    return root;
+  }
+  function knowledgeRankIndex(character){
+    try{return INTEL_RANKS.indexOf(characterStatRank(character,"Knowledge"));}catch(error){return Math.max(0,INTEL_RANKS.indexOf(String(character?.statRanks?.Knowledge||character?.stats?.Knowledge||"E").toUpperCase()));}
+  }
+  function knowledgeRankName(character){return INTEL_RANKS[Math.max(0,knowledgeRankIndex(character))]||"F";}
+  function addBoundedIntelReport(list,report,limit=100){list.unshift(clone(report));if(list.length>limit)list.length=limit;return report;}
+  function ensureOrderIntelCountry(s,countryId){
+    const root=ensureIntelligenceSystems(s),id=String(countryId||"").trim();
+    if(!id)throw new Error("A country identifier is required for an ORDER intelligence record.");
+    return root.order.countries[id]||(root.order.countries[id]={countryId:id,reports:[],dossiers:{dungeons:{},countries:{},parties:{}},codex:{bestiary:[],mechanics:[]},lastReportTurn:0});
+  }
+  function addDemonLordIntelReport(s,report){
+    const root=ensureIntelligenceSystems(s),entry={id:uid("intel-report"),turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:50,verified:false,...clone(report)};
+    addBoundedIntelReport(root.demonLord.reports,entry);return entry;
+  }
+  function addOrderIntelReport(s,countryId,report){
+    const owner=ensureOrderIntelCountry(s,countryId),entry={id:uid("order-intel-report"),turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:50,verified:false,...clone(report)};
+    addBoundedIntelReport(owner.reports,entry);owner.lastReportTurn=entry.turn;return entry;
+  }
+  function demonLordKnowledgeCodex(s){
+    const player=s.player||{},rank=knowledgeRankIndex(player),knownLore=[],mechanics=[];
+    knownLore.push({id:"manufactured_war",title:"The Manufactured War",text:"The three-faction conflict was deliberately started by an evil god. Demon Lords know the war is not a natural dispute, but the god's full purpose and the histories of the other factions remain obscured.",source:"Innate Demon Lord knowledge",turn:1,confidence:100,verified:true});
+    if(rank>=2)knownLore.push({id:"ordinary_world",title:"Before the Factions",text:"The world was ordinary before the divine intervention that began the current conflict.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:78,verified:false});
+    if(rank>=3)knownLore.push({id:"divine_test",title:"The Test",text:"The faction split is connected to a test imposed by the god, not a spontaneous evolution of the world's peoples.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:82,verified:false});
+    if(rank>=4)knownLore.push({id:"half_world_goal",title:"The God’s Intended Culling",text:"The god intends to exterminate roughly half of the world's population and uses the faction war as its indirect instrument.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:88,verified:false});
+    if(rank>=5)knownLore.push({id:"faction_test_outcomes",title:"The Three Responses",text:"Human test participants were transformed into Demon Lords; Neutral members refused the test; ORDER accepted the test and failed it.",source:"Deep Knowledge",turn:s.meta?.turn||1,confidence:92,verified:false});
+    if(rank>=6)knownLore.push({id:"erased_memories",title:"The Erased Lives",text:"ORDER and Neutral memories of their families and of events involving the Chaos faction were erased. They do not remember that Demon Lords were once human.",source:"Complete Knowledge",turn:s.meta?.turn||1,confidence:96,verified:false});
+    if(rank>=2)mechanics.push({id:"attribute_growth",title:"Attribute Growth",text:"Stat points are invested into attributes and change character capabilities. The full progression rules are not yet understood.",source:"Personal observation",turn:1,confidence:65,verified:false});
+    if(rank>=3)mechanics.push({id:"stat_investment",title:"Stat Investment",text:"Each attribute has its own rank progression. Investment is not interchangeable with class rank or overall combat rank.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:82,verified:false});
+    if(rank>=4)mechanics.push({id:"level_gates",title:"Progression Gates",text:"Level advancement and race selection are governed by separate requirements. Race selection becomes available at level 3; exact progression costs remain partially uncertain.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:86,verified:false});
+    if(rank>=5)mechanics.push({id:"vassal_expeditions",title:"Vassal Expedition Permission",text:"A loyal vassal at level 10 or higher can be sent beyond the Demon Lord's territory on an expedition, provided the vassal is supplied and properly equipped.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:90,verified:true});
+    if(rank>=6)mechanics.push({id:"progression_requirements",title:"Progression Requirements",text:"Detailed level requirements can now be interpreted from the Demon Lord's status and progression records. Dungeon optimization doctrine is still unknown and must be learned through experimentation.",source:"Complete Knowledge",turn:s.meta?.turn||1,confidence:94,verified:true});
+    return {rank:knowledgeRankName(player),rankIndex:rank,lore:knownLore,mechanics,bestiary:clone(ensureIntelligenceSystems(s).demonLord.codex.bestiary)};
+  }
+  function getAdventurerKnowledge(s,characterOrId){
+    const character=typeof characterOrId==="string"?getAdventurer(s,characterOrId):characterOrId;
+    if(!character)return {rank:"F",rankIndex:0,intelligenceBonus:0,lore:[],mechanics:[],bestiary:[]};
+    const rank=knowledgeRankIndex(character),mechanics=[];
+    if(rank>=2)mechanics.push({id:"field_observation",title:"Field Observation",text:"Direct sightings are more reliable than unverified tavern stories."});
+    if(rank>=3)mechanics.push({id:"monster_records",title:"Monster Records",text:"Monster types, observed behaviour, and weaknesses belong in field reports after direct encounters."});
+    if(rank>=4)mechanics.push({id:"dungeon_reports",title:"Dungeon Reports",text:"Room layouts, traps, and monster sightings should be reported separately from estimates."});
+    if(rank>=5)mechanics.push({id:"report_confidence",title:"Report Verification",text:"Corroborated reports should be distinguished from a single party's uncertain account."});
+    if(rank>=6)mechanics.push({id:"intelligence_analysis",title:"Intelligence Analysis",text:"Old reports must be checked against current party composition and dungeon conditions."});
+    return {rank:knowledgeRankName(character),rankIndex:rank,intelligenceBonus:rank*4,lore:[],mechanics,bestiary:[]};
+  }
+  function getIntelligenceDashboard(s){
+    const root=ensureIntelligenceSystems(s),knowledge=demonLordKnowledgeCodex(s),turn=Number(s.meta?.turn)||1;
+    const operations=Object.values(root.operations).filter(op=>op.owner==="demonLord"&&["active","returning"].includes(op.status)).map(op=>({...clone(op),turnsRemaining:Math.max(0,op.dueTurn-turn),daysRemaining:Math.max(0,Math.ceil((op.dueTurn-turn)/3))}));
+    const reports=root.demonLord.reports.map(report=>({...clone(report),ageTurns:Math.max(0,turn-Number(report.turn||turn)),freshness:turn-Number(report.turn||turn)>(Number(report.staleAfterTurns)||24)?"stale":"current"}));
+    return {knowledge,reports,operations,rations:Number(s.inventory?.rations)||0,zenny:Number(s.inventory?.gold)||0,ap:Number(s.player?.ap)||0};
+  }
+  function buyTravelRations(s,quantity=5){
+    ensureIntelligenceSystems(s);const count=Math.floor(Number(quantity));
+    if(!Number.isInteger(count)||count<1||count>100)throw new Error("Choose between 1 and 100 travel rations.");
+    const cost=count*5;if((Number(s.inventory.gold)||0)<cost)throw new Error("Not enough Zenny to purchase those rations.");
+    s.inventory.gold-=cost;s.inventory.rations+=count;
+    addEvent(s,"intelligence","Purchased "+count+" travel rations for "+cost+" Zenny.");
+    return {quantity:count,unitPrice:5,cost,totalRations:s.inventory.rations,zenny:s.inventory.gold};
+  }
+  function activeEquipment(item){return !!item&&(!(Number.isFinite(Number(item.durability)))||Number(item.durability)>0);}
+  function startDemonLordIntelOperation(s,options={}){
+    const root=ensureIntelligenceSystems(s),durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
+    if(!v||v.status!=="loyal")throw new Error("Choose one of your loyal vassals for the expedition.");
+    if(v.intelMissionId)throw new Error("That vassal is already away on an intelligence expedition.");
+    if(Math.floor(Number(v.level)||1)<10)throw new Error("This vassal is not yet capable of undertaking an expedition beyond your territory.");
+    const disguiseAsHuman=!!options.disguiseAsHuman,combatReady=options.combatReady!==false,nonHuman=!/human/i.test(String(v.race||""));
+    if(disguiseAsHuman&&nonHuman&&!activeEquipment(v.equipment?.helmet||v.equipment?.headCovering))throw new Error("A non-human vassal needs an intact helmet or head covering to pass as human.");
+    if(combatReady&&!activeEquipment(v.equipment?.weapon)&&!activeEquipment(v.equipment?.staff))throw new Error("A field expedition that may encounter combat requires an equipped weapon or staff.");
+    const targetType=["country","dungeon","guild","party","world"].includes(String(options.targetType||"world"))?String(options.targetType||"world"):"world";
+    const targetId=String(options.targetId||"world").trim()||"world",targetName=String(options.targetName||targetId).trim()||targetId,method=["scouting","infiltration","informant"].includes(options.method)?options.method:"scouting";
+    const apCost=Math.max(1,Math.floor(Number(options.apCost)||8+Math.floor(durationDays/2))),zennyCost=Math.max(0,Math.floor(Number(options.zennyCost)||25+durationDays*15)),rationsRequired=durationDays*2;
+    if((Number(s.player.ap)||0)<apCost)throw new Error("Not enough AP. Dispatching this vassal costs "+apCost+" AP.");
+    if((Number(s.inventory.gold)||0)<zennyCost)throw new Error("Not enough Zenny. This expedition requires "+zennyCost+" Zenny for travel and expenses.");
+    if((Number(s.inventory.rations)||0)<rationsRequired)throw new Error("Not enough food. This expedition needs "+rationsRequired+" travel rations for "+durationDays+" days.");
+    spendAP(s,apCost);s.inventory.gold-=zennyCost;s.inventory.rations-=rationsRequired;
+    const id=uid("demon-intel-operation"),operation={id,owner:"demonLord",actorId:v.id,actorName:v.name,ownerFaction:"Chaos",targetType,targetId,targetName,method,objective:"field_intelligence",disguiseAsHuman,combatReady,durationDays,rationsSpent:rationsRequired,apPaid:apCost,zennyPaid:zennyCost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",confidenceBase:clamp(50+knowledgeRankIndex(v)*4+(disguiseAsHuman?5:0),35,90)};
+    root.operations[id]=operation;v.intelMissionId=id;v.fieldLocation={type:"outside_territory",targetType,targetId,targetName,disguised:disguiseAsHuman};
+    addEvent(s,"intelligence",v.name+" departed on a "+durationDays+"-day "+method.replaceAll("_"," ")+" expedition. "+apCost+" AP, "+zennyCost+" Zenny, and "+rationsRequired+" rations were committed.");
+    return clone(operation);
+  }
+  function releaseIntelOperationVassal(s,operation){
+    const v=(s.vassals||[]).find(item=>item.id===operation.actorId);
+    if(v&&v.intelMissionId===operation.id){delete v.intelMissionId;v.fieldLocation={type:"home"};}
+    return v||null;
+  }
+  function reportHiddenSignalsForOperation(s,operation,ownerType,ownerId){
+    const root=ensureIntelligenceSystems(s),found=[];
+    for(const signal of root.hiddenSignals){
+      if(signal.discoveredTurn)continue;
+      const matches=signal.targetType==="world"||operation.targetType==="world"||String(signal.targetId||"")===String(operation.targetId||"")||String(signal.regionId||"")===String(operation.targetId||"");
+      if(!matches)continue;
+      const revealDay=Number(signal.startsOnDay)||Number(signal.signalDay)||0,daysUntil=revealDay-(Number(s.meta?.day)||1);
+      if(revealDay&&daysUntil>Math.max(7,operation.durationDays+2))continue;
+      const report={type:"world_event_warning",title:signal.publicTitle||"Unusual world conditions reported",summary:signal.clue||"A field source reported an impending change in the world's conditions.",source:operation.actorName||"Field intelligence",sourceType:ownerType,confidence:clamp(Number(operation.confidenceBase)||50,20,90),verified:false,eventWindow:{startsInDays:Math.max(0,daysUntil),durationDays:Math.max(1,Math.floor(Number(signal.durationDays)||1))},targetId:signal.targetId||signal.regionId||"world",staleAfterTurns:Math.max(3,Math.ceil((Math.max(1,daysUntil)+Math.max(1,Number(signal.durationDays)||1))*3))};
+      if(ownerType==="demonLord")addBoundedIntelReport(root.demonLord.reports,{id:uid("intel-report"),turn:s.meta.turn,day:s.meta.day,...report});
+      else addOrderIntelReport(s,ownerId,{...report,sourceType:"adventurer report"});
+      signal.discoveredTurn=s.meta.turn;signal.discoveredBy=operation.id;found.push(report);
+    }
+    return found;
+  }
+  function finishDemonLordIntelOperation(s,operation){
+    const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),rank=knowledgeRankIndex(v),confidence=clamp(Number(operation.confidenceBase||50)+rank*2,35,95);
+    const summary=operation.actorName+" returned from a "+operation.durationDays+"-day "+operation.method+" expedition. The route and target were surveyed; specific facts below reflect only what the vassal could observe.";
+    addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,targetType:operation.targetType,targetId:operation.targetId,staleAfterTurns:Math.max(12,operation.durationDays*9)});
+    const dossierType=operation.targetType==="dungeon"?"dungeons":"countries",dossier=root.demonLord.dossiers[dossierType],key=operation.targetId;
+    if(!dossier[key])dossier[key]={id:key,name:operation.targetName,level:0,facts:[],lastUpdatedTurn:s.meta.turn};
+    const entry=dossier[key];entry.level=Math.max(Number(entry.level)||0,Math.min(5,1+Math.floor(rank/2)+Math.floor(operation.durationDays/5)));entry.confidence=confidence;entry.lastUpdatedTurn=s.meta.turn;
+    entry.facts.push({key:"survey",value:summary,source:operation.actorName,turn:s.meta.turn,confidence,verified:false});if(entry.facts.length>20)entry.facts.splice(0,entry.facts.length-20);
+    const discoveries=reportHiddenSignalsForOperation(s,operation,"demonLord",null);
+    operation.discoveredSignals=discoveries.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;
+    addEvent(s,"intelligence",operation.actorName+" returned with "+discoveries.length+" world-event warning(s) and a "+confidence+"% confidence field report.");
+    return v;
+  }
+  function initializeCountryIntelTreasury(country){
+    if(country&&country.intelTreasury===undefined){const population=Math.max(0,Number(country.currentPopulation)||0);country.intelTreasury=clamp(Math.round(Math.sqrt(population)*10),500,30000);}
+    return country?Math.max(0,Number(country.intelTreasury)||0):0;
+  }
+  function registerIntelligenceGuild(s,options={}){
+    const root=ensureIntelligenceSystems(s),id=String(options.id||"").trim(),partyId=String(options.partyId||"").trim(),party=ensureOrderSystems(s).namedAdventurers.parties[partyId];
+    if(!id||!party)throw new Error("A guild identifier and an existing persistent party are required.");
+    const guild=root.order.guilds[id]||(root.order.guilds[id]={id,name:String(options.name||id),treasury:Math.max(0,Math.floor(Number(options.treasury)||0)),countryId:party.countryId,reports:[],createdTurn:s.meta?.turn||1});
+    if(options.treasury!==undefined)guild.treasury=Math.max(0,Math.floor(Number(options.treasury)||0));
+    party.guildId=id;party.guildName=guild.name;party.guildJoinedTurn=s.meta?.turn||1;return clone(guild);
+  }
+  function partyKnowledgeIndex(s,party){
+    const registry=ensureOrderSystems(s).namedAdventurers,ids=party?.memberIds||[];
+    if(!ids.length)return 0;
+    return Math.round(ids.reduce((sum,id)=>sum+knowledgeRankIndex(registry.adventurers[id]||registry.governmentHeads[id]),0)/ids.length);
+  }
+  function startAdventurerIntelOperation(s,options={}){
+    const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,countryId=String(options.countryId||s.player?.territory?.countryId||"").trim(),party=registry.parties[String(options.partyId||"")],country=registry.countries[countryId];
+    if(!country||!party||party.countryId!==countryId)throw new Error("Choose an available adventurer party from its home country.");
+    if(party.status!=="active"||party.intelMissionId||!(party.memberIds||[]).every(id=>{const c=registry.adventurers[id];return c&&c.status==="active"&&c.availableForAdventure!==false;}))throw new Error("That party is not available for an intelligence expedition.");
+    const source=options.source==="guild_guest"?"guild_guest":"country_scouting",guildId=String(options.guildId||party.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
+    if(source==="guild_guest"&&(!guild||party.guildId!==guildId))throw new Error("Guild guest exploration requires a party affiliated with a funded guild.");
+    const targetType=["dungeon","country","world","party","guild"].includes(String(options.targetType||"dungeon"))?String(options.targetType||"dungeon"):"dungeon",targetId=String(options.targetId||"unknown-dungeon").trim()||"unknown-dungeon",targetName=String(options.targetName||targetId).trim()||targetId;
+    const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),cost=Math.max(1,Math.floor(Number(options.cost)||80+durationDays*25)),wallet=source==="guild_guest"?guild:country;
+    if(source!=="guild_guest")initializeCountryIntelTreasury(country);
+    const availableFunds=Number(source==="guild_guest"?wallet.treasury:wallet.intelTreasury)||0;
+    if(availableFunds<cost)throw new Error("The "+(source==="guild_guest"?"guild":"country")+" treasury does not have the "+cost+" Zenny needed for this expedition.");
+    wallet[source==="guild_guest"?"treasury":"intelTreasury"]-=cost;
+    const id=uid("order-intel-operation"),members=(party.memberIds||[]).slice();
+    for(const memberId of members){const c=registry.adventurers[memberId];if(c)c.availableForAdventure=false;}
+    party.status="intel_mission";party.intelMissionId=id;
+    const operation={id,owner:"order",countryId,partyId:party.id,partyName:party.name,guildId:source==="guild_guest"?guildId:null,guildName:source==="guild_guest"?guild.name:null,source,objective:"exploration",targetType,targetId,targetName,durationDays,costZenny:cost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",memberIds:members,knowledgeRank:INTEL_RANKS[partyKnowledgeIndex(s,party)]||"F"};
+    root.operations[id]=operation;addEvent(s,"intelligence",party.name+" departed on a "+durationDays+"-day "+(source==="guild_guest"?"guild guest exploration":"country intelligence expedition")+" to survey "+targetName+". "+cost+" Zenny was committed.");
+    return clone(operation);
+  }
+  function finishAdventurerIntelOperation(s,operation){
+    const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties[operation.partyId],knowledge=partyKnowledgeIndex(s,party),confidence=clamp(45+knowledge*5+Math.min(10,operation.durationDays),40,90);
+    if(party){party.status="active";delete party.intelMissionId;party.lastIntelMissionTurn=s.meta.turn;}
+    for(const id of operation.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=true;}
+    const report={type:operation.source==="guild_guest"?"guild_guest_exploration":"dungeon_exploration",title:operation.targetName+" exploration report",summary:operation.partyName+" returned after "+operation.durationDays+" days. The party surveyed the target and submitted exploration findings.",source:operation.partyName,sourceType:operation.source==="guild_guest"?"guild guest":"adventurer party",confidence,verified:false,targetType:operation.targetType,targetId:operation.targetId,partyId:operation.partyId,guildId:operation.guildId||null,staleAfterTurns:Math.max(12,operation.durationDays*9)};
+    const dossierOwner=ensureOrderIntelCountry(s,operation.countryId),dossierType=operation.targetType==="dungeon"?"dungeons":"countries";
+    dossierOwner.dossiers[dossierType][operation.targetId]=dossierOwner.dossiers[dossierType][operation.targetId]||{id:operation.targetId,name:operation.targetName,level:0,facts:[]};
+    const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,1+Math.floor(knowledge/2)));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push({key:"expedition",value:report.summary,source:operation.partyName,turn:s.meta.turn,confidence,verified:false});if(dossier.facts.length>20)dossier.facts.splice(0,dossier.facts.length-20);
+    addOrderIntelReport(s,operation.countryId,report);
+    if(operation.source==="guild_guest"){const guild=root.order.guilds[operation.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
+    const found=reportHiddenSignalsForOperation(s,operation,"order",operation.countryId);
+    operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;
+    addEvent(s,"intelligence",party?.name+" returned with a "+confidence+"% confidence report"+(found.length?" and "+found.length+" world-event warning(s)":"")+".");
+    return report;
+  }
+  function startGuildGuestExplore(s,options={}){return startAdventurerIntelOperation(s,{...options,source:"guild_guest",objective:"exploration",targetType:options.targetType||"dungeon"});}
+  function tickIntelOperations(s){
+    const root=ensureIntelligenceSystems(s),turn=Number(s.meta?.turn)||1,completed=[];
+    for(const operation of Object.values(root.operations)){
+      if(operation.status!=="active"||turn<Number(operation.dueTurn||Infinity))continue;
+      if(operation.owner==="demonLord"){finishDemonLordIntelOperation(s,operation);completed.push(operation.id);}
+      else if(operation.owner==="order"){finishAdventurerIntelOperation(s,operation);completed.push(operation.id);}
+    }
+    return {completed};
+  }
+  function addHiddenWorldEventSignal(s,event={}){
+    const root=ensureIntelligenceSystems(s),id=String(event.id||uid("world-signal"));
+    if(root.hiddenSignals.some(signal=>signal.id===id))throw new Error("That hidden world-event signal already exists.");
+    const signal={id,targetType:event.targetType||"world",targetId:event.targetId||null,regionId:event.regionId||null,startsOnDay:Math.max(0,Math.floor(Number(event.startsOnDay)||0)),durationDays:Math.max(1,Math.floor(Number(event.durationDays)||1)),clue:String(event.clue||"A change in the world's conditions may be approaching."),publicTitle:event.publicTitle||"Unusual world conditions reported",createdTurn:s.meta?.turn||1,discoveredTurn:null};
+    root.hiddenSignals.push(signal);return {id,stored:true,hidden:true};
+  }
+  function shareDemonLordKnowledge(s,loreId,options={}){
+    const codex=demonLordKnowledgeCodex(s),fact=codex.lore.find(item=>item.id===String(loreId)),countryId=String(options.countryId||"").trim();
+    if(!fact)throw new Error("That piece of world knowledge has not been unlocked.");
+    if(!countryId)throw new Error("Choose a country to receive the message.");
+    const rumor={type:"unverified_claim",title:"A message from a Demon Lord",summary:"A Demon Lord claims: \""+fact.title+"\". "+fact.text,source:"Demon Lord testimony",sourceType:"deliberately shared claim",claimId:fact.id,confidence:clamp(Math.floor(Number(options.confidence)||25),5,55),verified:false,turn:s.meta?.turn||1,day:s.meta?.day||1,staleAfterTurns:60};
+    addOrderIntelReport(s,countryId,rumor);addEvent(s,"intelligence","A piece of Demon Lord knowledge was deliberately shared with a human country as an unverified claim.",{countryId,claimId:fact.id});
+    return clone(rumor);
+  }
+  function recordDungeonExplorationIntel(s,options={}){
+    const root=ensureIntelligenceSystems(s),b=options.battle||s.combat,partyState=b?.partyState||{},registry=ensureOrderSystems(s).namedAdventurers;
+    const surviving=(b?.enemies||[]).filter(member=>["active","escaped"].includes(member.status)&&registry.adventurers?.[member.id]);
+    if(!surviving.length)return null;
+    const partyId=surviving.find(member=>member.partyId)?.partyId||options.partyId||null,party=partyId?registry.parties[partyId]:null;
+    const countryId=String(options.countryId||surviving[0].countryId||party?.countryId||"").trim();if(!countryId)return null;
+    const dungeonId=String(partyState.dungeonId||options.dungeonId||"unknown-dungeon"),floorId=b.floorId||"floor-1",floorState=(s.dungeon?.floors||[]).find(f=>f.id===floorId);
+    const visited=new Set((partyState.visited||[]).map(tile=>typeof tile==="string"?tile:(tile.x+","+tile.y))),totalTiles=Math.max(1,(floorState?.width||10)*(floorState?.height||10)),knownTraps=[...(partyState.trapsAttempted||[]),...(partyState.trapsTriggered||[])],discoveries=(partyState.discoveries||[]).slice(0,30);
+    const memberKnowledge=party?partyKnowledgeIndex(s,party):0,coverage=clamp(visited.size/totalTiles,0,1),confidence=clamp(40+memberKnowledge*5+Math.round(coverage*20)+Math.min(10,surviving.length*2),35,95);
+    const facts=[{key:"floor_coverage",value:"Explored "+visited.size+" of "+totalTiles+" visible floor tiles ("+Math.round(coverage*100)+"%).",turn:s.meta.turn,confidence,verified:false}];
+    if(knownTraps.length)facts.push({key:"trap_observations",value:"The party recorded "+knownTraps.length+" trap-related observations.",turn:s.meta.turn,confidence:clamp(confidence+5,0,98),verified:false});
+    if(discoveries.length)facts.push({key:"room_discoveries",value:"The party reported "+discoveries.length+" room or site discoveries.",turn:s.meta.turn,confidence,verified:false});
+    const owner=ensureOrderIntelCountry(s,countryId),dossier=owner.dossiers.dungeons[dungeonId]||(owner.dossiers.dungeons[dungeonId]={id:dungeonId,name:dungeonId,level:0,facts:[]});
+    dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,1+Math.floor(memberKnowledge/2)+Math.floor(coverage*2)));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
+    const report=addOrderIntelReport(s,countryId,{type:"dungeon_exploration",title:dungeonId+" floor survey",summary:(party?.name||"An adventurer party")+" returned from an exploration raid with observations from "+visited.size+" floor tiles.",source:party?.name||"Adventurer party",sourceType:"returning raid party",confidence,verified:false,targetType:"dungeon",targetId:dungeonId,partyId,objective:"exploration",facts,staleAfterTurns:36});
+    if(party){party.intelligenceReports=Array.isArray(party.intelligenceReports)?party.intelligenceReports:[];party.intelligenceReports.unshift(report.id);if(party.intelligenceReports.length>20)party.intelligenceReports.length=20;}
+    const central=ensureOrderSystems(s).dungeons[dungeonId]||(ensureOrderSystems(s).dungeons[dungeonId]={estimatedRank:"E",intelligence:0,knownFacts:[],lastUpdatedTurn:s.meta.turn});
+    central.countryReports=central.countryReports||{};central.countryReports[countryId]={reportId:report.id,confidence,turn:s.meta.turn,coverage};
+    if(party?.guildId){const guild=root.order.guilds[party.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
+    return report;
+  }
+  function recordCombatKnowledgeDiscoveries(s,b=s.combat){
+    if(!b)return {demonLord:0,order:0};
+    const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers;let demonLord=0,order=0;
+    const observedHumans=(b.enemies||[]).filter(e=>e.isAdventurer||registry.adventurers?.[e.id]);
+    for(const enemy of observedHumans){
+      const role=String(enemy.className||enemy.role||"Unknown");
+      if(!root.demonLord.codex.bestiary.some(item=>item.id==="human:"+role.toLowerCase())){
+        root.demonLord.codex.bestiary.push({id:"human:"+role.toLowerCase(),kind:"human_adventurer",name:role,firstSeenTurn:s.meta.turn,source:"Direct combat observation",detail:"This adventurer role has been encountered. Its detailed abilities and counters remain unverified."});demonLord++;
+      }
+    }
+    const surviving=(b.enemies||[]).filter(e=>registry.adventurers?.[e.id]),countryId=String(surviving[0]?.countryId||registry.parties[surviving[0]?.partyId]?.countryId||"");
+    if(countryId){
+      const owner=ensureOrderIntelCountry(s,countryId),seen=new Set();
+      for(const unit of s.units||[]){
+        if(!unit||["dead","defeated","captured"].includes(unit.status))continue;
+        if(unit.lastDamagedTurn===undefined&&!(b.log||[]).some(line=>String(line).includes(unit.name)))continue;
+        const id=String(unit.unitKey||unit.race||unit.name||"unknown");
+        if(seen.has(id)||owner.codex.bestiary.some(item=>item.id===id))continue;
+        seen.add(id);owner.codex.bestiary.push({id,kind:"monster_sighting",name:unit.name||id,firstSeenTurn:s.meta.turn,source:"Direct dungeon encounter",detail:"This monster type has been encountered; reported behaviour is limited to observed actions."});
+        if(owner.codex.bestiary.length>100)owner.codex.bestiary.shift();order++;
+      }
+    }
+    return {demonLord,order};
+  }
+  function isOrderRaidingAllowed(s){return Number(s?.meta?.day||1)>=31;}
+
   function startOrderVengeance(s,options={}) {
     const o=ensureOrderSystems(s);if(o.vengeance?.active)throw new Error("A Vengeance operation is already active.");
     const ledger=Array.isArray(s.world.territoryLedger)?s.world.territoryLedger:[];
