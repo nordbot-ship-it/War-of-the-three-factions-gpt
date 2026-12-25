@@ -1034,6 +1034,7 @@
         }
       }else{
         adjustReputation(party,"reputation",number(outcome.reputationLoss,-3));
+        if(country&&operation.rewardZenny>0)country.raidTreasury=Math.min(number(country.raidTreasuryCap,Infinity),number(country.raidTreasury)+operation.rewardZenny);
         if(country&&operation.forced)adjustReputation(country,"reputation",-1);
         if(operation.mission==="vengeance"&&site)site.failedVengeanceRaids=Math.max(0,Math.floor(number(site.failedVengeanceRaids)))+1;
       }
