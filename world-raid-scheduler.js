@@ -705,6 +705,8 @@
       if(!request.declinedPartyIds.includes(party.id))request.declinedPartyIds.push(party.id);
       if(request.preferredPartyId===party.id)request.preferredPartyId=null;
       if(request.declinedPartyIds.length>=request.eligiblePartyIds.length)request.status="declined";
+    }else if(result===null&&request.preferredPartyId===party.id){
+      request.preferredPartyId=null;
     }
     return false;
   }
@@ -796,7 +798,6 @@
       const origin=partyOrigin(world,party,source,options),destination=countryAnchor(best,options);
       if(!origin||!destination||String(origin)===String(destination))continue;
       if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))continue;
-      if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))continue;
       const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
       if(typeof dispatch!=="function")continue;
       let expedition;
@@ -857,6 +858,10 @@
       }else if(["archived","cancelled","failed"].includes(expedition.status)){
         const party=registry?.parties?.[operation.partyId];
         releaseParty(registry,party,operation.id,expedition.currentTileId||expedition.originTileId);
+        if(party){
+          party.nextWorldDecisionDay=day+4;
+          schedulePartyDecision(state,party,party.nextWorldDecisionDay);
+        }
         operation.status="cancelled";operation.completedDay=day;
       }
     }
