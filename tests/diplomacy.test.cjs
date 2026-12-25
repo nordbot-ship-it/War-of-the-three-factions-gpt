@@ -88,30 +88,39 @@ test("national leadership traits and goals are assigned deterministically and re
   ));
 });
 
-test("national Trust and Bond use sparse directional character relationships while Fear is tracked separately", () => {
+test("leader Trust and Bond are personality/goal-driven across faction lines and remain sparse", () => {
   const state = createState();
   const registry = initialize(state);
   const neutral = registry.countries["neutral-country"];
   const order = registry.countries["order-country"];
-  const neutralLeader = neutral.leaderId;
-  const orderLeader = order.leaderId;
+  const neutralLeader = registry.governmentHeads[neutral.leaderId];
+  const orderLeader = registry.governmentHeads[order.leaderId];
 
   assert.equal(Object.keys(state.relationships).length, 0, "initialization must not materialize an all-pairs Trust/Bond matrix");
-  const neutralToOrder = E.getDiplomacyRelation(state, neutralLeader, orderLeader);
-  assert.ok(neutralToOrder.trust >= 31 && neutralToOrder.trust <= 37);
-  assert.equal(neutralToOrder.bond, 5);
-  assert.ok(neutralToOrder.fear >= 45, "a bordering Neutral leader should be wary of an Order neighbor");
-  const orderToNeutral = E.getDiplomacyRelation(state, orderLeader, neutralLeader);
-  assert.ok(orderToNeutral.trust >= 31 && orderToNeutral.trust <= 37);
-  assert.equal(orderToNeutral.bond, 5);
+  for (const leader of [neutralLeader, orderLeader]) {
+    leader.nationalLeadership.primaryGoal = "secure_shared_border";
+    leader.nationalLeadership.secondaryGoals = ["maintain_regional_peace"];
+    for (const trait of ["diplomacy", "pragmatism", "loyalty"]) leader.nationalLeadership.traits[trait] = 80;
+    for (const trait of ["deceitfulness", "aggression"]) leader.nationalLeadership.traits[trait] = 20;
+  }
 
-  const neutralToPlayer = E.getDiplomacyRelation(state, neutralLeader, "player");
-  const playerToNeutral = E.getDiplomacyRelation(state, "player", neutralLeader);
-  assert.ok(neutralToPlayer.trust >= 48 && neutralToPlayer.trust <= 52);
-  assert.equal(neutralToPlayer.bond, 10);
-  assert.ok(playerToNeutral.trust >= 53 && playerToNeutral.trust <= 57);
-  assert.equal(playerToNeutral.bond, 10);
-  assert.notEqual(neutralToPlayer.fear, playerToNeutral.fear);
+  const neutralToOrder = E.getDiplomacyRelation(state, neutralLeader.id, orderLeader.id);
+  assert.ok(neutralToOrder.trust > 60, "shared leadership goals can create trust across Neutral/Order alignment");
+  assert.ok(neutralToOrder.bond > 25, "shared goals and compatible leadership can build personal bond across faction lines");
+  assert.ok(neutralToOrder.fear >= 0 && neutralToOrder.fear <= 100);
+  const orderToNeutral = E.getDiplomacyRelation(state, orderLeader.id, neutralLeader.id);
+  assert.ok(orderToNeutral.trust >= 0 && orderToNeutral.trust <= 100);
+  assert.ok(orderToNeutral.bond >= 0 && orderToNeutral.bond <= 100);
+
+  neutralLeader.nationalLeadership.primaryGoal = "seek_chaos_protection";
+  neutralLeader.nationalLeadership.secondaryGoals = ["secure_trade"];
+  const neutralToPlayer = E.getDiplomacyRelation(state, neutralLeader.id, "player");
+  const playerToNeutral = E.getDiplomacyRelation(state, "player", neutralLeader.id);
+  assert.ok(neutralToPlayer.trust > 65, "a Neutral ruler whose goals favor Chaos protection can trust the Demon Lord");
+  assert.ok(neutralToPlayer.bond >= 0 && neutralToPlayer.bond <= 100);
+  assert.ok(playerToNeutral.trust > 55, "the Demon Lord's relationship toward the ruler is separately tracked");
+  assert.notEqual(neutralToPlayer.trust, playerToNeutral.trust, "Trust is directional");
+  assert.equal(playerToNeutral.fear, 0, "the Demon Lord does not store fear toward a foreign ruler");
   assert.ok(Object.keys(state.relationships).length <= 4, "only accessed directed character pairs should be materialized");
   assert.ok(Object.keys(state.world.diplomacy.fearRelations).length > 0);
 });
@@ -122,6 +131,7 @@ test("resource aid uses existing inventory and AP, then improves the correct dir
   const country = registry.countries["neutral-country"];
   state.inventory.gold = 250;
   const before = E.getDiplomacyRelation(state, country.leaderId, "player");
+  const reciprocalBefore = E.getDiplomacyRelation(state, "player", country.leaderId);
 
   const result = E.applyDiplomacyAction(state, {
     type: "send_resource", countryId: country.id, resource: "gold", amount: 100
@@ -134,7 +144,7 @@ test("resource aid uses existing inventory and AP, then improves the correct dir
   const after = E.getDiplomacyRelation(state, country.leaderId, "player");
   const reciprocal = E.getDiplomacyRelation(state, "player", country.leaderId);
   assert.ok(after.trust > before.trust);
-  assert.ok(reciprocal.trust > 55);
+  assert.ok(reciprocal.trust > reciprocalBefore.trust, "aid improves the reciprocal leader relationship without forcing the two directions to match");
 });
 
 test("embassies and treaties are persistent and treaty processing is daily-guarded", () => {
@@ -192,6 +202,15 @@ test("accepted Neutral vassalage changes political alignment to Chaos; a protect
   assert.equal(state.world.diplomacy.countries[neutral.id].factionAlignment, "chaos");
   assert.equal(state.world.diplomacy.countries[neutral.id].subjectStatus, "vassal");
   assert.equal(state.world.diplomacy.countries[neutral.id].protectionFaction, "chaos");
+  assert.deepEqual(state.world.diplomacy.countries[neutral.id].victoryProtection, {
+    faction: "chaos", reason: "political_vassalage", originalFactionAlignment: "neutral", appliedDay: 1
+  });
+  assert.deepEqual(state.world.diplomacy.rules.victoryOutcomes, {
+    chaos: { eliminates: ["order", "neutral"] },
+    order: { eliminates: ["chaos"] },
+    neutral: { eliminates: [] }
+  });
+  assert.equal(state.world.diplomacy.rules.minimumDeathsPercent, 50);
   assert.ok(state.world.diplomacy.treaties.some(item => item.countryId === neutral.id && item.type === "vassalage" && item.status === "active"));
 
   const other = registry.countries["chaos-country"];
