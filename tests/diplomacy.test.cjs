@@ -199,6 +199,41 @@ test("accepted Neutral vassalage changes political alignment to Chaos; a protect
   assert.equal(other.factionAlignment, "chaos", "a protection pact does not rewrite faction alignment");
 });
 
+test("an Order leader can privately cooperate with Chaos when a much larger neighboring kingdom is the greater fear", () => {
+  const state = createState();
+  const registry = initialize(state, [
+    {
+      id: "order-rival", name: "Great Order Rival", startingAdventurerPopulation: 50000,
+      factionAlignment: "order", neighborIds: ["order-country"], territoryCount: 900
+    }
+  ]);
+  const order = registry.countries["order-country"];
+  const rival = registry.countries["order-rival"];
+  order.neighborIds = [...new Set([...(order.neighborIds || []), rival.id])];
+  const leader = registry.governmentHeads[order.leaderId];
+  leader.nationalLeadership.traits.pragmatism = 100;
+  leader.nationalLeadership.traits.deceitfulness = 100;
+
+  const fearKey = order.leaderId + "::" + rival.leaderId;
+  delete state.world.diplomacy.fearRelations[fearKey];
+  const rivalFear = E.getDiplomacyRelation(state, order.leaderId, rival.leaderId).fear;
+  const chaosFear = E.getDiplomacyRelation(state, order.leaderId, "player").fear;
+  assert.ok(rivalFear > chaosFear, "a sufficiently stronger neighbor can be more frightening than Chaos");
+  E.adjustDiplomacyFear(state, order.leaderId, rival.leaderId, 100);
+
+  let secretOffer = null;
+  for (let attempt = 0; attempt < 16 && !secretOffer; attempt++) {
+    state.meta.day = 1 + attempt * 12;
+    E.processDiplomacyTurn(state);
+    secretOffer = state.world.diplomacy.proposals.find(proposal =>
+      proposal.countryId === order.id && proposal.type === "covert_trade" && proposal.status === "pending"
+    ) || null;
+  }
+  assert.ok(secretOffer, "a pragmatic and deceitful Order ruler should eventually seek covert cooperation");
+  assert.equal(secretOffer.secret, true);
+  assert.equal(secretOffer.toCountryId, "player");
+});
+
 test("diplomacy state and country leader identities survive save/load", () => {
   const state = createState();
   const registry = initialize(state);
