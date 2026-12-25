@@ -390,7 +390,7 @@ function vassals(){
  if(state.vassalChallenge&&!pausedDomination)return vassalChallengeMarkup();
  if(vassalProcessTargetId||vassalProcessResult)return vassalProcessMarkup();
  const stacks=state.units.filter(u=>!u.vassalId&&u.status==="active"&&u.floorId===selectedDungeonFloorId),friendly=state.units.filter(u=>!u.vassal&&!u.vassalId&&u.status==="active"&&u.unitKey);
- const captured=[...(state.combat?.active?[]:(state.combat?.enemies||[]).filter(u=>u.status==="captured"&&!u.vassalizedById)),...(state.prisoners||[]).filter(p=>Number(p.will??100)<=0).map(p=>p.character||vassalTargetLookup(p.capturedFromId)).filter(Boolean)];
+ const captured=[...(state.combat?.active?[]:(state.combat?.enemies||[]).filter(u=>u.status==="captured"&&!u.vassalizedById)),...((Number(state.player.level)>=3&&state.player.raceChosen===true)?(state.prisoners||[]).filter(p=>Number(p.will??100)<=0).map(p=>p.character||vassalTargetLookup(p.capturedFromId)).filter(Boolean):[])];
  const race=String(state.player.race||'').toLowerCase().replace(/[ -]/g,'_');
  let recruitable=[...friendly,...captured];
  if(race==='oni')recruitable=captured.filter(u=>E.vassalRecruitmentStatus(state,u).allowed);
@@ -828,7 +828,7 @@ function wire(){
  document.querySelectorAll('[data-prisoner-break]').forEach(button=>button.onclick=()=>act(()=>E.breakPrisonerWill(state,button.dataset.prisonerBreak)));
  document.querySelectorAll('[data-prisoner-release]').forEach(button=>button.onclick=()=>act(()=>E.voluntaryReleasePrisoner(state,button.dataset.prisonerRelease)));
  document.querySelectorAll('[data-prisoner-execute]').forEach(button=>button.onclick=()=>{if(window.confirm&&!window.confirm('Execute this prisoner?'))return;act(()=>E.executePrisoner(state,button.dataset.prisonerExecute))});
- document.querySelectorAll('[data-prisoner-vassal]').forEach(button=>button.onclick=()=>{vassalProcessTargetId=button.dataset.prisonerVassal;render()});
+ document.querySelectorAll('[data-prisoner-vassal]').forEach(button=>button.onclick=()=>{tab='vassals';vassalProcessTargetId=button.dataset.prisonerVassal;render()});
  document.querySelectorAll('[data-prisoner-ransom]').forEach(button=>button.onclick=()=>act(()=>E.requestPrisonerRansom(state,button.dataset.prisonerRansom)));
  document.querySelectorAll('[data-prisoner-ransom-accept]').forEach(button=>button.onclick=()=>act(()=>E.acceptPrisonerRansom(state,button.dataset.prisonerRansomAccept)));
  document.querySelectorAll('[data-prisoner-ransom-reject]').forEach(button=>button.onclick=()=>act(()=>E.rejectPrisonerRansom(state,button.dataset.prisonerRansomReject)));
