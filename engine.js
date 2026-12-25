@@ -3247,7 +3247,10 @@
   function leadershipValue(leader,key){return preferenceValue(leader?.playstyle?.party_leadership?.[key]??leader?.playstyle?.leadership?.[key]??leader?.playstyle?.[key]);}
   function raidPartyDoctrine(leader,objective="dungeon_clear",members=[]){
     const activeLeader=!!leader&&leader.status!=="defeated"&&leader.status!=="captured"&&leader.status!=="escaped"&&(Number(leader.hp??1)>0);
-    const value=key=>preferenceValue(leader?.playstyle?.party_leadership?.[key]??leader?.playstyle?.leadership?.[key]??leader?.playstyle?.[key]??50);
+    // Legacy generated leaders retain personality-based doctrine. Persistent named adventurers have
+    // no randomized personality, so this lookup is empty and their class playstyle/default applies.
+    const temperament={brave:{aggressiveness:76,caution:28,recklessness:58},cowardly:{aggressiveness:24,caution:86,recklessness:12},greedy:{aggressiveness:52,caution:48,objective_priority:72},smart:{tactical_intelligence:88,caution:58,formation_adaptation:86,objective_priority:78},dumb:{tactical_intelligence:18,recklessness:76},cautious:{caution:82,recklessness:18},bloodthirsty:{aggressiveness:94,caution:12,recklessness:88},loyal:{prisoner_rescue:70,objective_priority:65},protective:{caution:68,prisoner_rescue:88,formation_adaptation:72}}[leader?.personality]||{};
+    const value=key=>preferenceValue(leader?.playstyle?.party_leadership?.[key]??leader?.playstyle?.leadership?.[key]??leader?.playstyle?.[key]??temperament[key]);
     const profile={aggressiveness:value("aggressiveness"),caution:value("caution"),tacticalIntelligence:value("tactical_intelligence"),recklessness:value("recklessness"),formationAdaptation:value("formation_adaptation"),stealth:value("stealth_preference"),ambush:value("ambush_preference"),disruption:value("enemy_formation_disruption"),objectivePriority:value("objective_priority"),prisonerRescue:value("prisoner_rescue"),reinforcement:value("reinforcement_preference"),raidLeadership:value("raid_leadership")};
     let formation="balanced";
     if(objective==="rescue_captive")formation="rescue";
