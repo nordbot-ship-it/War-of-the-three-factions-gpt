@@ -167,6 +167,5 @@ test("active journey events and partial player movement survive save serializati
   assert.equal(loadedPlayer.currentTileId, "A");
   assert.ok(loadedPlayer.edgeProgress > 0);
   WorldExpeditions.processDay(loadedWorld, territories, 3, { playerMembers: [{ speed: 5 }] });
-  assert.ok(WorldExpeditions.getPlayerExpedition(loadedWorld, 3).currentTileId === "C" ||
-    WorldExpeditions.getPlayerExpedition(loadedWorld, 3).currentTileId === "A");
+  assert.equal(WorldExpeditions.getPlayerExpedition(loadedWorld, 3).currentTileId, "C");
 });
