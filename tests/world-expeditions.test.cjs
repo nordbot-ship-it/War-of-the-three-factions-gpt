@@ -175,7 +175,7 @@ test("same-day arrival and departure on a shared territory are predicted as an e
   const world = {};
   const incoming = WorldExpeditions.dispatchNPC(world, territories, {
     day: 1, partyId: "incoming", originTileId: "A", destinationTileId: "C",
-    members: [{ speed: 10 }], hostileToPartyIds: ["departing"]
+    members: [{ speed: 10 }], hostilePartyIds: ["departing"]
   });
   const departing = WorldExpeditions.dispatchNPC(world, territories, {
     day: 1, partyId: "departing", originTileId: "C", destinationTileId: "D",
