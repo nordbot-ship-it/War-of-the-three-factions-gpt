@@ -1,6 +1,6 @@
 ## Current task: Move the first character active skill to class level 1 and first passive to class level 10
 
-**Status:** Pre-code requirements recorded; implementation pending.  
+**Status:** Implemented and CI-verified. GitHub Actions run `51923866668`: 319 passed, 0 failed.  
 **Date:** 2026-12-26  
 **Task type:** Character class-skill progression milestone adjustment.  
 **Requirements source:** User instruction in this conversation.  
@@ -33,6 +33,18 @@
 - Relevant progression regression tests and configured repository test suite pass; no save-format change or migration is introduced.
 
 ---
+
+
+### Implementation and validation
+
+- `skill-system.js` — moved the first active unlock to class level 1 and the first passive to class level 10 for ordinary and S-rank classes. Specialization now grants the new class's level-1 active skill immediately; the first passive follows at new-class level 10.
+- Existing class skills are retained. Legacy characters who already have a skill of the corresponding kind for their current class do not receive a duplicate first-slot grant.
+- `tests/class-skill-retention.test.cjs` — added regression coverage for ordinary classes, S-rank later milestones, specialization, and legacy-save duplicate prevention.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md` — updated the documented progression rules.
+- Commits: requirements-first specification `2b55c2441fb2b63b5dbfa054bf491c91c40c5ad7`; code `bcac36f0da92485251bbd31a881c875087890810`; regression tests `ddaa6600b2aac06801e6587cad9191037a126ee6`; system documentation `4a97a4b4691b4d881394264c9a540c589b7673de`; design decision `bcf0c56a3c55777bf72ff63421b7dcee078ff130`.
+- GitHub Actions run `51923866668` on commit `bcf0c56a3c55777bf72ff63421b7dcee078ff130`: **success**, **319 passed, 0 failed**. JavaScript syntax checks and the embedded dungeon UI script syntax check passed.
+- No save-format change or migration.
+
 
 ## Current task: Add passive Demon Lord kill XP and full trap-owner XP
 
