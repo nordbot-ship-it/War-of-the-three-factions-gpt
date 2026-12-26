@@ -4924,6 +4924,237 @@
     distributeAcquiredIntelReport(s,{type:"country",id:String(countryId)},entry);
     return entry;
   }
+  function ensureIntelMarket(s){
+    const root=ensureIntelligenceSystems(s);
+    root.market=root.market&&typeof root.market==="object"?root.market:{};
+    root.market.quotes=root.market.quotes&&typeof root.market.quotes==="object"?root.market.quotes:{};
+    root.market.transactions=Array.isArray(root.market.transactions)?root.market.transactions:[];
+    root.market.deliveryLedger=root.market.deliveryLedger&&typeof root.market.deliveryLedger==="object"?root.market.deliveryLedger:{};
+    root.market.nextTransaction=Math.max(1,Math.floor(Number(root.market.nextTransaction)||1));
+    return root.market;
+  }
+  function intelOwnerRef(type,id){return type==="country"?{type:"country",id:String(id||"")}:{type:"player",id:"player"};}
+  function intelOwnerKey(owner){return owner?.type==="country"?"country:"+String(owner.id):"player";}
+  function sameIntelOwner(a,b){return !!a&&!!b&&a.type===b.type&&String(a.id)===String(b.id);}
+  function intelOwnerReports(s,owner){const root=ensureIntelligenceSystems(s);return owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).reports:root.demonLord.reports;}
+  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
+  function intelOwnerDossier(s,owner,type,id){
+    const bucket=intelDossierBucket(type);if(!bucket)return null;
+    const root=ensureIntelligenceSystems(s),dossiers=owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).dossiers:root.demonLord.dossiers;
+    dossiers[bucket]=dossiers[bucket]||{};return dossiers[bucket][String(id)]||null;
+  }
+  function intelOwnerDossierBucket(s,owner,type){
+    const bucket=intelDossierBucket(type);if(!bucket)return null;
+    const root=ensureIntelligenceSystems(s),dossiers=owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).dossiers:root.demonLord.dossiers;
+    dossiers[bucket]=dossiers[bucket]||{};return dossiers[bucket];
+  }
+  function intelCurrencyBalance(s,owner,currency){
+    if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper.");
+    if(owner?.type==="country"){
+      const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
+      if(!country)throw new Error("The country currency account no longer exists.");
+      initializeCountryIntelTreasury(country);
+      return Math.max(0,Math.floor(Number(currency==="gold"?country.intelTreasury:country[currency==="silver"?"intelSilver":"intelCopper"])||0));
+    }
+    ensureIntelligenceSystems(s);return Math.max(0,Math.floor(Number(s.inventory[currency])||0));
+  }
+  function changeIntelCurrency(s,owner,currency,delta){
+    const amount=Math.floor(Number(delta)||0),balance=intelCurrencyBalance(s,owner,currency);
+    if(amount<0&&balance<Math.abs(amount))throw new Error("Insufficient "+currency+" to complete the intelligence transaction.");
+    if(owner?.type==="country"){
+      const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
+      if(currency==="gold")country.intelTreasury=balance+amount;
+      else country[currency==="silver"?"intelSilver":"intelCopper"]=balance+amount;
+    }else s.inventory[currency]=balance+amount;
+    return balance+amount;
+  }
+  function intelOwnerKnowledgeIndex(s,owner){
+    if(owner?.type!=="country")return knowledgeRankIndex(s.player);
+    const registry=ensureOrderSystems(s).namedAdventurers,country=registry.countries[String(owner.id)];
+    const leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
+    return knowledgeRankIndex(leader);
+  }
+  function intelTargetProfile(s,type,id){
+    const registry=ensureOrderSystems(s).namedAdventurers,key=String(id||"");
+    if(type==="country"){
+      const country=registry.countries[key];if(!country)throw new Error("The selected intelligence target country does not exist.");
+      const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
+      if(!leader)throw new Error("The selected country has no identifiable ruler.");
+      return {name:country.name||key,morality:clamp(Number(leader.morality??50),0,100),leaderId:leader.id};
+    }
+    if(type==="party"){
+      const party=registry.parties[key];if(!party)throw new Error("The selected adventurer party does not exist.");
+      return {name:party.name||key,renown:Math.max(0,Number(party.renown)||0),infamy:Math.abs(Number(party.infamy)||0),partyId:key};
+    }
+    throw new Error("Intelligence can only be traded about a country/ruler or an adventurer party.");
+  }
+  function intelDossierQuality(dossier,reports){
+    const facts=Array.isArray(dossier?.facts)?dossier.facts:[];
+    const values=[...facts.map(f=>Number(f?.confidence)),...(reports||[]).map(r=>Number(r?.confidence))].filter(Number.isFinite);
+    return {level:clamp(Math.floor(Number(dossier?.level)||0),0,5),
+      confidence:clamp(Math.round(values.length?values.reduce((a,b)=>a+b,0)/values.length:Number(dossier?.confidence)||50),0,100),factCount:facts.length};
+  }
+  function calculateIntelTradePrice(s,owner,type,id,dossier,reports,currency){
+    const rank=intelOwnerKnowledgeIndex(s,owner),quality=intelDossierQuality(dossier,reports),target=intelTargetProfile(s,type,id);
+    const knowledgeMultiplier=1+rank*INTELLIGENCE_MARKET_PRICING.knowledgeRankStep;
+    const levelMultiplier=1+quality.level*INTELLIGENCE_MARKET_PRICING.dossierLevelStep;
+    const confidenceMultiplier=INTELLIGENCE_MARKET_PRICING.confidenceBase+quality.confidence/100;
+    const factMultiplier=1+quality.factCount*INTELLIGENCE_MARKET_PRICING.factStep;
+    let targetMultiplier=1,targetAdjustment={};
+    if(type==="party"){
+      const renownPremium=Math.min(2,target.renown/1000*INTELLIGENCE_MARKET_PRICING.partyRenownPerThousand);
+      const infamyPremium=Math.min(2,target.infamy/1000*INTELLIGENCE_MARKET_PRICING.partyInfamyPerThousand);
+      targetMultiplier=1+Math.min(INTELLIGENCE_MARKET_PRICING.partyNotorietyCap,renownPremium+infamyPremium);
+      targetAdjustment={renown:target.renown,infamy:target.infamy,renownPremium,infamyPremium};
+    }else{
+      const moralityDistance=Math.abs(target.morality-50),moralityPremium=moralityDistance/25*INTELLIGENCE_MARKET_PRICING.countryMoralityPerTwentyFive;
+      targetMultiplier=1+moralityPremium;targetAdjustment={morality:target.morality,moralityDistance,moralityPremium};
+    }
+    const raw=INTELLIGENCE_MARKET_PRICING.oneOffBase*knowledgeMultiplier*levelMultiplier*confidenceMultiplier*factMultiplier*targetMultiplier;
+    return {amount:Math.max(1,Math.ceil(raw)),currency,base:INTELLIGENCE_MARKET_PRICING.oneOffBase,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",
+      dossierLevel:quality.level,averageConfidence:quality.confidence,factCount:quality.factCount,knowledgeMultiplier,levelMultiplier,
+      confidenceMultiplier,factMultiplier,targetMultiplier,targetAdjustment};
+  }
+  function intelBundleForOwner(s,owner,type,id){
+    const dossier=intelOwnerDossier(s,owner,type,id),reports=intelOwnerReports(s,owner).filter(r=>String(r.targetType||"")===String(type)&&String(r.targetId||"")===String(id));
+    if(!dossier&&!reports.length)throw new Error("The selected counterparty has not acquired intelligence about that target.");
+    if(!reports.length&&!(dossier?.facts||[]).length)throw new Error("There is no acquired intelligence to trade about that target.");
+    return {dossier:dossier?clone(dossier):{id:String(id),name:intelTargetProfile(s,type,id).name,level:0,confidence:0,facts:[]},reports:clone(reports)};
+  }
+  function mergeIntelDossierCopy(s,recipient,type,id,sourceDossier,meta){
+    const bucket=intelOwnerDossierBucket(s,recipient,type);if(!bucket)return null;
+    const key=String(id),existing=bucket[key]||{id:key,name:sourceDossier.name||key,level:0,confidence:0,facts:[]};
+    const seen=new Set((existing.facts||[]).map(f=>[f.key,f.value,f.source,f.turn].join("|")));
+    for(const original of sourceDossier.facts||[]){
+      const fact={...clone(original),originalSourceOwner:original.originalSourceOwner||meta.sourceOwner};
+      const sig=[fact.key,fact.value,fact.source,fact.turn].join("|");
+      if(!seen.has(sig)){existing.facts.push(fact);seen.add(sig);}
+    }
+    existing.name=existing.name||sourceDossier.name||key;
+    existing.level=Math.max(Number(existing.level)||0,Number(sourceDossier.level)||0);
+    existing.confidence=Math.max(Number(existing.confidence)||0,Number(sourceDossier.confidence)||0);
+    existing.lastUpdatedTurn=Math.max(Number(existing.lastUpdatedTurn)||0,Number(sourceDossier.lastUpdatedTurn)||0);
+    existing.marketProvenance=Array.isArray(existing.marketProvenance)?existing.marketProvenance:[];
+    if(meta.transactionId&&!existing.marketProvenance.some(x=>x.transactionId===meta.transactionId))existing.marketProvenance.push({transactionId:meta.transactionId,sourceOwner:meta.sourceOwner,acquiredDay:meta.day});
+    bucket[key]=existing;return existing;
+  }
+  function copyIntelReportToOwner(s,recipient,report,deliveryKey,meta){
+    const market=ensureIntelMarket(s),ledgerKey=intelOwnerKey(recipient)+"|"+deliveryKey;
+    if(market.deliveryLedger[ledgerKey])return null;
+    const copy={...clone(report),id:uid("intel-copy"),originalReportId:report.id,acquiredAsCopy:true,marketDeliveryId:deliveryKey,
+      originalSourceOwner:report.originalSourceOwner||meta.sourceOwner,acquiredFromOwner:meta.sourceOwner,acquiredDay:meta.day,
+      marketTransactionId:meta.transactionId||null,agreementId:meta.agreementId||null};
+    addBoundedIntelReport(intelOwnerReports(s,recipient),copy);market.deliveryLedger[ledgerKey]=copy.id;return copy;
+  }
+  function deliverIntelReport(s,source,recipient,report,agreementId){
+    if(sameIntelOwner(source,recipient))return false;
+    const day=Number(s.meta?.day)||1,deliveryKey=String(agreementId)+":"+String(report.id);
+    const copy=copyIntelReportToOwner(s,recipient,report,deliveryKey,{sourceOwner:intelOwnerKey(source),day,agreementId});
+    if(report.targetType&&report.targetId&&Array.isArray(report.facts)){
+      mergeIntelDossierCopy(s,recipient,report.targetType,report.targetId,{
+        id:String(report.targetId),name:report.targetName||report.title||String(report.targetId),
+        level:Number(report.intelligenceLevel)||1,confidence:Number(report.confidence)||50,
+        lastUpdatedTurn:Number(report.turn)||Number(s.meta?.turn)||1,facts:report.facts
+      },{sourceOwner:intelOwnerKey(source),day});
+    }
+    return !!copy;
+  }
+  function distributeAcquiredIntelReport(s,source,report){
+    const treaties=s.world?.diplomacy?.treaties||[],day=Number(s.meta?.day)||1;
+    for(const treaty of treaties){
+      if(treaty.status!=="active"||day<Number(treaty.createdDay||1)||day>=Number(treaty.expiresDay||Infinity))continue;
+      const terms=treaty.terms||{};
+      if(treaty.type==="intelligence_sharing"){
+        const participants=Array.isArray(terms.participants)?terms.participants:[];
+        if(!participants.some(x=>sameIntelOwner(x,source)))continue;
+        const recipient=participants.find(x=>!sameIntelOwner(x,source));
+        if(recipient)deliverIntelReport(s,source,recipient,report,treaty.id);
+      }else if(treaty.type==="intelligence_supplier"&&sameIntelOwner(terms.supplier,source)&&day<Number(terms.paidThroughDay||0)){
+        if(terms.buyer)deliverIntelReport(s,source,terms.buyer,report,treaty.id);
+      }
+    }
+  }
+  function intelSharingRelationshipEligible(s,countryId){
+    const registry=ensureOrderSystems(s).namedAdventurers,country=registry.countries[String(countryId)];
+    const leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
+    if(!leader)return false;
+    return Number(getRelationship(s,leader.id,"player").bond)>=60&&Number(getRelationship(s,"player",leader.id).bond)>=60;
+  }
+  function intelSupplierWeeklyRate(s,supplier){
+    return INTELLIGENCE_MARKET_PRICING.supplierWeeklyBase+intelOwnerKnowledgeIndex(s,supplier)*INTELLIGENCE_MARKET_PRICING.supplierWeeklyKnowledgeStep;
+  }
+  function intelSupplierCharge(rate,days){return Math.max(1,Math.ceil(Math.max(0,Number(rate)||0)*Math.max(0,Number(days)||0)/7));}
+  function intelSupplierTerms(s,countryId,action){
+    const currency=String(action.currency||"gold");if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper for the supplier agreement.");
+    const supplier=action.supplierOwnerType==="country"?intelOwnerRef("country",countryId):intelOwnerRef("player","player");
+    const buyer=supplier.type==="country"?intelOwnerRef("player","player"):intelOwnerRef("country",countryId);
+    const rank=intelOwnerKnowledgeIndex(s,supplier),rate=intelSupplierWeeklyRate(s,supplier),startDay=Number(s.meta?.day)||1,expiresDay=startDay+90;
+    const firstCharge=intelSupplierCharge(rate,Math.min(7,expiresDay-startDay));
+    if(intelCurrencyBalance(s,buyer,currency)<firstCharge)throw new Error("The buyer cannot afford the first supplier payment of "+firstCharge+" "+currency+".");
+    return {supplier,buyer,currency,weeklyRate:rate,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",startDay,expiresDay,
+      nextPaymentDay:startDay+7,paidThroughDay:Math.min(expiresDay,startDay+7),lastPaymentDay:startDay,totalPaid:0,paymentHistory:[]};
+  }
+  function intelSupplierTakePayment(s,treaty,day,initial=false){
+    const terms=treaty.terms||{},days=Math.min(7,Math.max(0,Number(terms.expiresDay)-day));if(days<=0)return true;
+    const amount=intelSupplierCharge(terms.weeklyRate,days);
+    try{changeIntelCurrency(s,terms.buyer,terms.currency,-amount);}
+    catch(error){
+      treaty.status="payment_defaulted";treaty.endedDay=day;treaty.paymentFailureDay=day;
+      recordDiplomacyHistory(s,{countryId:treaty.countryId,action:"intel_supplier_payment_defaulted",text:"The Intelligence Supplier Agreement with "+(treaty.countryName||"the counterparty")+" ended because the buyer could not make its scheduled "+terms.currency+" payment."});
+      return false;
+    }
+    changeIntelCurrency(s,terms.supplier,terms.currency,amount);
+    terms.paidThroughDay=Math.min(Number(terms.expiresDay),day+days);terms.lastPaymentDay=day;terms.nextPaymentDay=day+7;
+    terms.totalPaid=(Number(terms.totalPaid)||0)+amount;terms.paymentHistory=Array.isArray(terms.paymentHistory)?terms.paymentHistory:[];
+    terms.paymentHistory.push({day,amount,currency:terms.currency,periodDays:days,initial:!!initial});return true;
+  }
+  function processIntelSupplierPayments(s,d,day){
+    for(const treaty of d.treaties||[]){
+      if(treaty.type!=="intelligence_supplier"||treaty.status!=="active")continue;
+      const terms=treaty.terms||{};
+      if(day>=Number(terms.expiresDay||treaty.expiresDay||0))continue;
+      if(day>=Number(terms.nextPaymentDay||Infinity))intelSupplierTakePayment(s,treaty,day,false);
+    }
+  }
+  function quoteIntelTrade(s,action){
+    const countryId=String(action.countryId||""),direction=action.direction==="sell"?"sell":"buy";
+    if(!ensureOrderSystems(s).namedAdventurers.countries[countryId])throw new Error("Select a valid country counterparty.");
+    const type=String(action.targetType||""),id=String(action.targetId||"");if(!id)throw new Error("Choose the country/ruler or adventurer party whose information you want to trade.");
+    const currency=String(action.currency||"gold");if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper.");
+    const seller=direction==="buy"?intelOwnerRef("country",countryId):intelOwnerRef("player","player");
+    const buyer=direction==="buy"?intelOwnerRef("player","player"):intelOwnerRef("country",countryId);
+    const bundle=intelBundleForOwner(s,seller,type,id),price=calculateIntelTradePrice(s,seller,type,id,bundle.dossier,bundle.reports,currency);
+    const market=ensureIntelMarket(s),day=Number(s.meta?.day)||1,quoteId=uid("intel-quote");
+    const quote={id:quoteId,countryId,direction,targetType:type,targetId:id,targetName:bundle.dossier.name||intelTargetProfile(s,type,id).name,
+      seller,buyer,currency,amount:price.amount,priceBreakdown:price,sourceReportIds:bundle.reports.map(r=>r.id),
+      sourceDossierLastUpdatedTurn:Number(bundle.dossier.lastUpdatedTurn)||0,createdDay:day,expiresDay:day+INTELLIGENCE_MARKET_PRICING.quoteLifetimeDays};
+    market.quotes[quoteId]=quote;
+    return {quote:clone(quote),buyerBalance:intelCurrencyBalance(s,buyer,currency),message:"The quoted price is "+quote.amount+" "+currency+" for "+quote.targetName+" intelligence."};
+  }
+  function completeIntelTrade(s,action){
+    const market=ensureIntelMarket(s),quote=market.quotes[String(action.quoteId||"")];
+    if(!quote)throw new Error("That intelligence quote is unavailable or has already been used.");
+    if(Number(s.meta?.day||1)>Number(quote.expiresDay))throw new Error("That intelligence quote has expired. Request a new quote.");
+    const current=intelBundleForOwner(s,quote.seller,quote.targetType,quote.targetId);
+    const price=calculateIntelTradePrice(s,quote.seller,quote.targetType,quote.targetId,current.dossier,current.reports,quote.currency);
+    if(price.amount!==quote.amount||Number(current.dossier.lastUpdatedTurn||0)!==Number(quote.sourceDossierLastUpdatedTurn||0))
+      throw new Error("The seller's dossier changed after the quote. Request a fresh price.");
+    if(intelCurrencyBalance(s,quote.buyer,quote.currency)<quote.amount)throw new Error("The buyer does not have enough "+quote.currency+".");
+    const transactionId="intel-transaction-"+market.nextTransaction++,day=Number(s.meta?.day)||1;
+    changeIntelCurrency(s,quote.buyer,quote.currency,-quote.amount);changeIntelCurrency(s,quote.seller,quote.currency,quote.amount);
+    const transaction={id:transactionId,quoteId:quote.id,day,direction:quote.direction,targetType:quote.targetType,targetId:quote.targetId,targetName:quote.targetName,
+      buyer:clone(quote.buyer),seller:clone(quote.seller),currency:quote.currency,amount:quote.amount,transferredReportIds:[],sourceDossierLastUpdatedTurn:quote.sourceDossierLastUpdatedTurn};
+    for(const report of current.reports){
+      const copy=copyIntelReportToOwner(s,quote.buyer,report,transactionId+":"+report.id,{sourceOwner:intelOwnerKey(quote.seller),day,transactionId});
+      if(copy)transaction.transferredReportIds.push(copy.id);
+    }
+    mergeIntelDossierCopy(s,quote.buyer,quote.targetType,quote.targetId,current.dossier,{sourceOwner:intelOwnerKey(quote.seller),day,transactionId});
+    market.transactions.unshift(transaction);if(market.transactions.length>250)market.transactions.length=250;
+    delete market.quotes[quote.id];
+    recordDiplomacyHistory(s,{countryId:quote.countryId,action:"intel_trade_completed",transactionId,currency:quote.currency,amount:quote.amount,
+      text:(quote.direction==="buy"?"Purchased":"Sold")+" intelligence about "+quote.targetName+" for "+quote.amount+" "+quote.currency+"."});
+    return {transaction:clone(transaction),message:(quote.direction==="buy"?"Purchased":"Sold")+" intelligence about "+quote.targetName+" for "+quote.amount+" "+quote.currency+"."};
+  }
   function demonLordKnowledgeCodex(s){
     const player=s.player||{},rank=knowledgeRankIndex(player),knownLore=[],mechanics=[];
     knownLore.push({id:"manufactured_war",title:"The Manufactured War",text:"The three-faction conflict was deliberately started by an evil god. Demon Lords know the war is not a natural dispute, but the god's full purpose and the histories of the other factions remain obscured.",source:"Innate Demon Lord knowledge",turn:1,confidence:100,verified:true});
