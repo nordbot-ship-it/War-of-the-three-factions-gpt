@@ -165,6 +165,31 @@ test("summoned monster stack veterancy survives save and load", () => {
   assert.ok(restored.veterancyPerks.some(perk => perk.id === "battle_hardened"));
 });
 
+test("national leader deceitfulness and loyalty drive diplomatic deception chance", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "alpha", name: "Alpha", origin: "Old English", factionAlignment: "order", startingAdventurerPopulation: 20000 },
+    { id: "beta", name: "Beta", origin: "Old English", factionAlignment: "neutral", startingAdventurerPopulation: 20000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const source = registry.countries.alpha;
+  const target = registry.countries.beta;
+  const leader = registry.governmentHeads[source.leaderId] || registry.adventurers[source.leaderId];
+  const targetLeader = registry.governmentHeads[target.leaderId] || registry.adventurers[target.leaderId];
+  leader.nationalLeadership = {
+    ...(leader.nationalLeadership || {}),
+    traits: { ...(leader.nationalLeadership?.traits || {}), deceitfulness: 100, loyalty: 0 }
+  };
+  E.adjustRelationship(state, leader.id, targetLeader.id, { trust: 20 });
+  const highChance = E.diplomacyDeceptionChance(state, leader.id, targetLeader.id);
+  leader.nationalLeadership.traits.deceitfulness = 0;
+  leader.nationalLeadership.traits.loyalty = 100;
+  E.adjustRelationship(state, leader.id, targetLeader.id, { trust: 100 });
+  const lowChance = E.diplomacyDeceptionChance(state, leader.id, targetLeader.id);
+  assert.ok(highChance > 0 && highChance <= 3.5);
+  assert.equal(lowChance, 0);
+});
+
 test("world autoresolve records participation to persistent named adventurers", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, [
