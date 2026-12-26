@@ -89,3 +89,34 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - No source/gameplay files or save data were changed.
 - No gameplay tests were run because this was documentation-only work.
 - Final read-back verification is recorded after the log commit.
+
+## 2026-12-25 — Specify dungeon trap detection and disarming
+
+**Status:** Requirements recorded and verified; gameplay implementation not started.  
+**Requirements source:** The user's explicit trap-mechanics message in the current conversation.  
+**Baseline inspected:** `main` at `f1f9df54cc8f8c6d35ad195f19db88da1ec85baa`.
+
+### Specification-first work completed
+
+- Updated `IMPLEMENTATION_SPEC.md` with the user's 10% per-turn adjacent detection chance, higher chance for sneaky classes/types and higher ranks, exceptional S-rank detection, party movement stop/disarm priority, two-combat-turn disarm costing all BP on both turns, per-character/per-monster evasion checks, 33% maximum-HP damage on failed checks, trap reuse, and post-trigger party knowledge.
+- Inspected `engine.js`, `SYSTEMS.md`, the monster/class catalogue loaders and data, existing monster-stack tests, and the CI Node test command.
+- Recorded actual repository integration points and planned source/test/documentation files in `IMPLEMENTATION_SPEC.md`.
+- Confirmed the current engine's trap resolution is an objective-level chance that damages only the moving invader for 15% max HP and marks the trap attempted for that party; it is not the requested detection/disarming system.
+- Confirmed `combatAttributes(unit).evasion` already provides a per-unit evasion percentage, and `normalizeUnitStack` represents monster count with per-creature `unitMaxHp` plus aggregate stack HP.
+- Identified unresolved balance choices (exact numeric rank and sneaky-type detection bonuses) without inventing values.
+
+### Specification commits and verification
+
+- Initial trap mechanics specification: `30a9205fc0de88c2e8948980a42b96b473a7e9da`.
+- Added verified repository paths and test plan: `46bcbf1d02403f9ce8a62b331bc137cc771d1106`.
+- Read `IMPLEMENTATION_SPEC.md` back from GitHub after the second commit and verified the task, core trap behavior, evasion source, acceptance criteria, and planned test path.
+
+### Validation and files
+
+- Documentation only; no gameplay source, save data, or test files were changed.
+- No gameplay tests were run because no gameplay code has been edited.
+- Exact class/rank detection modifier values and any needed party-memory persistence details remain open in the specification; do not fill these with arbitrary guesses.
+
+### Next step
+
+- Continue repository inspection and resolve the explicitly marked implementation details. Any further change to requirements, source files, or acceptance criteria must be recorded in the specification before dependent code edits.
