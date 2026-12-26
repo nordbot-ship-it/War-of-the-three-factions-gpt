@@ -76,6 +76,54 @@ test("new rival Lords are registered inactive, then become raid-eligible with th
   assert.equal(initialized.members[2]._raidMemberType, "unit");
 });
 
+test("the player-controlled world march uses the same level-10 and Vassal roster rules", () => {
+  const player = {
+    id: "player", name: "Player Demon Lord", status: "active", level: 9,
+    hp: 500, maxHp: 500, rank: "B", isDemonLord: true, isLeader: true
+  };
+  const vassals = Array.from({ length: 5 }, (_, index) => ({
+    id: "player-vassal-" + index, name: "Player Vassal " + index,
+    status: "loyal", hp: 100, maxHp: 100,
+    stackUnitId: "player-stack-" + index, stackGroupId: "player-stack-" + index
+  }));
+  const units = [];
+  for (let index = 0; index < 5; index++) {
+    const vassalId = "player-vassal-" + index;
+    units.push({
+      id: "vassal-unit-" + vassalId, vassal: true, vassalId,
+      status: "active", hp: 100, maxHp: 100, count: 1
+    });
+    units.push({
+      id: "player-stack-" + index, status: "active", hp: 180, maxHp: 180, count: 2,
+      vassalIds: [vassalId], vassalLeaderId: vassalId
+    });
+  }
+  units.push({ id: "player-unassigned-guard", status: "active", hp: 500, maxHp: 500, count: 20 });
+  const makeMarch = level => buildRivalDemonLordRaidMembers({
+    id: "player", name: "Player Demon Lord", status: "active", level,
+    hp: player.hp, maxHp: player.maxHp, rank: player.rank,
+    creatureBaseData: { baseResources: { hp: 500 }, damage: 20, speed: 10, size: 1 }
+  }, {
+    units, vassals, marching: true,
+    includeDemonLord: level >= 10,
+    includeUnattachedUnits: false,
+    leaderSource: { ...player, level }
+  });
+
+  const level9 = makeMarch(9);
+  assert.equal(level9.length, 10);
+  assert.equal(level9.some(member => member.id === "player"), false);
+  assert.equal(level9.filter(member => member._raidMemberType === "vassal").length, 5);
+  assert.equal(level9.filter(member => member.attachedVassalId).length, 5);
+  assert.equal(level9.some(member => member.id === "player-unassigned-guard"), false);
+
+  const level10 = makeMarch(10);
+  assert.equal(level10.length, 11);
+  assert.equal(level10.filter(member => member.id === "player").length, 1);
+  assert.equal(level10.filter(member => member._raidMemberType === "vassal").length, 5);
+  assert.equal(level10.filter(member => member.attachedVassalId).length, 5);
+});
+
 test("a living initialized Demon Lord can raid even before it has recruited a unit stack", () => {
   const actor = buildRivalDemonLordWorldRaidActor(makeLord({
     armies: { stacks: [] },
