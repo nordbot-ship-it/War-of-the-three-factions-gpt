@@ -271,7 +271,7 @@
     const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
     while(remainingAP>0&&guard++<maxActions){
       await yieldIfSliceUsed();
-      const available=await getAvailableActions(lord,{day:options.day,remainingAP,maximumAP,actionsTaken});
+      const available=await getAvailableActions(lord,{day:options.day,globalTurn:simulationGlobalTurn,cycleEndTurn:simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1,remainingAP,maximumAP,actionsTaken});
       const legal=(Array.isArray(available)?available:[]).filter(action=>{
         const cost=Number(action?.apCost??action?.cost??0);
         return action?.id&&(!Number.isFinite(cost)||cost<=0||cost<=remainingAP);
@@ -280,7 +280,7 @@
       const selected=chooseStrategicAction(legal,lord.playstyle?.id,lord.nationalLeadership||lord.personality,
         options.seed||1,String(lord.id)+"|"+String(simulationGlobalTurn)+"|"+actionsTaken);
       if(!selected)break;
-      const result=await executeAction(lord,selected,{day:options.day,remainingAP,maximumAP,actionsTaken});
+      const result=await executeAction(lord,selected,{day:options.day,globalTurn:simulationGlobalTurn,cycleEndTurn:simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1,remainingAP,maximumAP,actionsTaken});
       if(!result||result.success===false)break;
       const cost=Number(result.apCost??selected.apCost??selected.cost);
       if(!Number.isFinite(cost)||cost<=0)break;
