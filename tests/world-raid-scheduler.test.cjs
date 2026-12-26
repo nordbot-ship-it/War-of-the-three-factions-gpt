@@ -746,6 +746,55 @@ test("registered rival Demon Lords independently dispatch world raids from their
   assert.equal(expedition.destinationTileId, "D");
 });
 
+test("rival tactical hydration uses only the member IDs assigned to the current party", () => {
+  const game = fixture();
+  const state = Scheduler.ensure(game.world, 1);
+  const rivalId = "rival-party-hydration";
+  const fullRoster = [
+    { id: "rival-lord", name: "Rival Lord", status: "active", hp: 500, maxHp: 500, isDemonLord: true, isLeader: true },
+    { id: "vassal-a", status: "active", hp: 100, maxHp: 100, _raidMemberType: "vassal", vassalId: "vassal-a" },
+    { id: "stack-a", status: "active", hp: 100, maxHp: 100, count: 2, _raidMemberType: "unit", attachedVassalId: "vassal-a" },
+    { id: "vassal-b", status: "active", hp: 100, maxHp: 100, _raidMemberType: "vassal", vassalId: "vassal-b" },
+    { id: "stack-b", status: "active", hp: 100, maxHp: 100, count: 2, _raidMemberType: "unit", attachedVassalId: "vassal-b" },
+    { id: "vassal-c", status: "active", hp: 100, maxHp: 100, _raidMemberType: "vassal", vassalId: "vassal-c" },
+    { id: "stack-c", status: "active", hp: 100, maxHp: 100, count: 2, _raidMemberType: "unit", attachedVassalId: "vassal-c" }
+  ];
+  state.rivalDemonLords.push({
+    id: rivalId, name: "Rival Lord", tileId: "A", status: "active",
+    members: fullRoster, nextDecisionDay: 99
+  });
+  const expedition = Expeditions.dispatchNPC(game.world, game.tiles, {
+    day: 1, kind: "rival_demon_lord", demonLordId: rivalId,
+    partyId: rivalId + "::raid-party-2", raidPartySlot: 2,
+    originTileId: "A", destinationTileId: "D",
+    members: [fullRoster[3], fullRoster[4]]
+  });
+  const stored = game.world.expeditions.parties[expedition.id];
+  stored.status = "arrived";
+  state.pendingOperations["party-battle-op"] = {
+    id: "party-battle-op", operationType: "rival_raid", rivalId,
+    partyId: stored.partyId, raidPartySlot: 2, expeditionId: stored.id,
+    mission: "rival_attack", dispatchDay: 1, status: "awaiting_tactical_resolution"
+  };
+
+  let receivedIds = null;
+  Scheduler.processAutoBattles(game.world, game.engineState, state, 1, {
+    tiles: game.tiles,
+    resolveBattle: context => {
+      receivedIds = context.attackerMembers.map(member => String(member.id));
+      return {
+        success: false, outcome: "defeat", day: 1, combatRecordsApplied: true,
+        attackerRoster: context.attackerMembers.map(member => ({ ...member, hp: Math.max(1, member.hp - 10) })),
+        battleReport: { type: "party-subset", winner: "defender" }
+      };
+    }
+  });
+
+  assert.deepEqual(receivedIds, ["vassal-b", "stack-b"]);
+  assert.equal(state.pendingOperations["party-battle-op"].status, "resolved");
+  assert.equal(state.rivalDemonLords[0].tileId, "A", "a Vassal-only party must not move the Demon Lord");
+});
+
 test("autonomous rival dispatch deploys up to three non-overlapping Vassal parties to distinct targets", () => {
   const game = fixture();
   for (const [index, tileId] of ["B", "C", "D"].entries()) {
