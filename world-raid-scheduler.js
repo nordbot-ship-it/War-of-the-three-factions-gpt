@@ -1135,7 +1135,7 @@
     const slotId=rivalPartySlotId(rivalId,slot);
     return rivalExpeditions(world,rivalId).filter(expedition=>
       String(expedition.partyId||"")===slotId||
-      (slot===1&&String(expedition.partyId||"")===String(rivalId)&&!expedition.raidPartySlot)
+      (slot===1&&String(expedition.partyId||"")===String(rivalId))
     ).sort((a,b)=>number(b.createdDay)-number(a.createdDay)||String(b.id).localeCompare(String(a.id)))[0]||null;
   }
   function assignRivalDemonLordPartyMembers(world,rival){
@@ -1244,10 +1244,11 @@
         const target=targets[0];
         if(!target)continue;
         let expedition;
+        const dispatchPartyId=previous&&String(previous.partyId||"")===String(rival.id)?String(rival.id):partyId;
         const origin=String(previous?.currentTileId||rival.tileId);
         try{
           expedition=dispatch({
-            kind:"rival_demon_lord",partyId,demonLordId:String(rival.id),raidPartySlot:slot,
+            kind:"rival_demon_lord",partyId:dispatchPartyId,demonLordId:String(rival.id),raidPartySlot:slot,
             countryId:rival.countryId||null,faction:rival.faction||"chaos",
             name:(rival.name||"Rival Demon Lord")+" — Party "+slot,
             originTileId:origin,destinationTileId:String(target.tileId),members,
@@ -1261,7 +1262,7 @@
         if(expedition?.id){
           const opId=nextId(state,"world-operation");
           state.pendingOperations[opId]={
-            id:opId,operationType:"rival_raid",rivalId:rival.id,partyId,
+            id:opId,operationType:"rival_raid",rivalId:rival.id,partyId:dispatchPartyId,
             raidPartySlot:slot,expeditionId:expedition.id,mission:"rival_attack",
             targetSiteId:target.id,dispatchDay:day,status:"in_transit"
           };
