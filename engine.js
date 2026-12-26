@@ -5021,6 +5021,18 @@
     if(!reports.length&&!(dossier?.facts||[]).length)throw new Error("There is no acquired intelligence to trade about that target.");
     return {dossier:dossier?clone(dossier):{id:String(id),name:intelTargetProfile(s,type,id).name,level:0,confidence:0,facts:[]},reports:clone(reports)};
   }
+  function intelOwnerAlreadyHasBundle(s,owner,type,id,sourceBundle){
+    const recipientDossier=intelOwnerDossier(s,owner,type,id),recipientReports=intelOwnerReports(s,owner)
+      .filter(report=>String(report.targetType||"")===String(type)&&String(report.targetId||"")===String(id));
+    const reportIds=new Set(recipientReports.map(report=>String(report.originalReportId||report.id)));
+    const allReports=(sourceBundle.reports||[]).every(report=>reportIds.has(String(report.originalReportId||report.id)));
+    const factIds=new Set((recipientDossier?.facts||[]).map(fact=>[fact.key,fact.value,fact.source,fact.turn].join("|")));
+    const allFacts=(sourceBundle.dossier?.facts||[]).every(fact=>factIds.has([fact.key,fact.value,fact.source,fact.turn].join("|")));
+    const dossierCovered=Number(recipientDossier?.level||0)>=Number(sourceBundle.dossier?.level||0)&&
+      Number(recipientDossier?.confidence||0)>=Number(sourceBundle.dossier?.confidence||0)&&
+      Number(recipientDossier?.lastUpdatedTurn||0)>=Number(sourceBundle.dossier?.lastUpdatedTurn||0);
+    return allReports&&allFacts&&dossierCovered;
+  }
   function mergeIntelDossierCopy(s,recipient,type,id,sourceDossier,meta){
     const bucket=intelOwnerDossierBucket(s,recipient,type);if(!bucket)return null;
     const key=String(id),existing=bucket[key]||{id:key,name:sourceDossier.name||key,level:0,confidence:0,facts:[]};
@@ -5129,7 +5141,9 @@
     const currency=String(action.currency||"gold");if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper.");
     const seller=direction==="buy"?intelOwnerRef("country",countryId):intelOwnerRef("player","player");
     const buyer=direction==="buy"?intelOwnerRef("player","player"):intelOwnerRef("country",countryId);
-    const bundle=intelBundleForOwner(s,seller,type,id),price=calculateIntelTradePrice(s,seller,type,id,bundle.dossier,bundle.reports,currency);
+    const bundle=intelBundleForOwner(s,seller,type,id);
+    if(intelOwnerAlreadyHasBundle(s,buyer,type,id,bundle))throw new Error("The selected buyer already has this intelligence at the same or better quality.");
+    const price=calculateIntelTradePrice(s,seller,type,id,bundle.dossier,bundle.reports,currency);
     const market=ensureIntelMarket(s),day=Number(s.meta?.day)||1,quoteId=uid("intel-quote");
     const quote={id:quoteId,countryId,direction,targetType:type,targetId:id,targetName:bundle.dossier.name||intelTargetProfile(s,type,id).name,
       seller,buyer,currency,amount:price.amount,priceBreakdown:price,sourceReportIds:bundle.reports.map(r=>r.id),
@@ -5142,8 +5156,10 @@
     const market=ensureIntelMarket(s),quote=market.quotes[String(action.quoteId||"")];
     if(!quote)throw new Error("That intelligence quote is unavailable or has already been used.");
     if(String(action.countryId||"")!==String(quote.countryId))throw new Error("That quote belongs to a different diplomatic counterparty.");
-    if(Number(s.meta?.day||1)>Number(quote.expiresDay))throw new Error("That intelligence quote has expired. Request a new quote.");
+    if(Number(s.meta?.day||1)>=Number(quote.expiresDay))throw new Error("That intelligence quote has expired. Request a new quote.");
     const current=intelBundleForOwner(s,quote.seller,quote.targetType,quote.targetId);
+    if(intelOwnerAlreadyHasBundle(s,quote.buyer,quote.targetType,quote.targetId,current))
+      throw new Error("The buyer already has this intelligence at the same or better quality.");
     const price=calculateIntelTradePrice(s,quote.seller,quote.targetType,quote.targetId,current.dossier,current.reports,quote.currency);
     const currentReportIds=current.reports.map(report=>report.id);
     if(price.amount!==quote.amount||JSON.stringify(price)!==JSON.stringify(quote.priceBreakdown)||
@@ -5155,7 +5171,8 @@
     const transactionId="intel-transaction-"+market.nextTransaction++,day=Number(s.meta?.day)||1;
     changeIntelCurrency(s,quote.buyer,quote.currency,-quote.amount);changeIntelCurrency(s,quote.seller,quote.currency,quote.amount);
     const transaction={id:transactionId,quoteId:quote.id,day,direction:quote.direction,targetType:quote.targetType,targetId:quote.targetId,targetName:quote.targetName,
-      buyer:clone(quote.buyer),seller:clone(quote.seller),currency:quote.currency,amount:quote.amount,transferredReportIds:[],sourceDossierLastUpdatedTurn:quote.sourceDossierLastUpdatedTurn};
+      buyer:clone(quote.buyer),seller:clone(quote.seller),currency:quote.currency,amount:quote.amount,transferredReportIds:[],
+      sourceReportIds:current.reports.map(report=>report.id),sourceDossierLastUpdatedTurn:quote.sourceDossierLastUpdatedTurn};
     for(const report of current.reports){
       const copy=copyIntelReportToOwner(s,quote.buyer,report,transactionId+":"+report.id,{sourceOwner:intelOwnerKey(quote.seller),day,transactionId});
       if(copy)transaction.transferredReportIds.push(copy.id);
