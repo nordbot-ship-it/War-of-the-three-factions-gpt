@@ -5133,7 +5133,8 @@
     const market=ensureIntelMarket(s),day=Number(s.meta?.day)||1,quoteId=uid("intel-quote");
     const quote={id:quoteId,countryId,direction,targetType:type,targetId:id,targetName:bundle.dossier.name||intelTargetProfile(s,type,id).name,
       seller,buyer,currency,amount:price.amount,priceBreakdown:price,sourceReportIds:bundle.reports.map(r=>r.id),
-      sourceDossierLastUpdatedTurn:Number(bundle.dossier.lastUpdatedTurn)||0,createdDay:day,expiresDay:day+INTELLIGENCE_MARKET_PRICING.quoteLifetimeDays};
+      sourceDossierLastUpdatedTurn:Number(bundle.dossier.lastUpdatedTurn)||0,sourceDossierSignature:JSON.stringify(bundle.dossier),
+      createdDay:day,expiresDay:day+INTELLIGENCE_MARKET_PRICING.quoteLifetimeDays};
     market.quotes[quoteId]=quote;
     return {quote:clone(quote),buyerBalance:intelCurrencyBalance(s,buyer,currency),message:"The quoted price is "+quote.amount+" "+currency+" for "+quote.targetName+" intelligence."};
   }
@@ -5145,9 +5146,11 @@
     const current=intelBundleForOwner(s,quote.seller,quote.targetType,quote.targetId);
     const price=calculateIntelTradePrice(s,quote.seller,quote.targetType,quote.targetId,current.dossier,current.reports,quote.currency);
     const currentReportIds=current.reports.map(report=>report.id);
-    if(price.amount!==quote.amount||Number(current.dossier.lastUpdatedTurn||0)!==Number(quote.sourceDossierLastUpdatedTurn||0)||
-      JSON.stringify(currentReportIds)!==JSON.stringify(quote.sourceReportIds||[]))
-      throw new Error("The seller's dossier or report list changed after the quote. Request a fresh price.");
+    if(price.amount!==quote.amount||JSON.stringify(price)!==JSON.stringify(quote.priceBreakdown)||
+      Number(current.dossier.lastUpdatedTurn||0)!==Number(quote.sourceDossierLastUpdatedTurn||0)||
+      JSON.stringify(currentReportIds)!==JSON.stringify(quote.sourceReportIds||[])||
+      JSON.stringify(current.dossier)!==String(quote.sourceDossierSignature||""))
+      throw new Error("The seller's dossier, Knowledge rank, or report list changed after the quote. Request a fresh price.");
     if(intelCurrencyBalance(s,quote.buyer,quote.currency)<quote.amount)throw new Error("The buyer does not have enough "+quote.currency+".");
     const transactionId="intel-transaction-"+market.nextTransaction++,day=Number(s.meta?.day)||1;
     changeIntelCurrency(s,quote.buyer,quote.currency,-quote.amount);changeIntelCurrency(s,quote.seller,quote.currency,quote.amount);
