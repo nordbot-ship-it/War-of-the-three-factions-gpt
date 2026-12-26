@@ -1681,13 +1681,7 @@ async function ensureWorldRivalDemonLordActors(day=state?.day||1){
  const index=state?.world?.demonLordCohorts;
  if(!state?.started||!state.world||!index?.ready||!(index.databaseId||index.storageSetId)||!window.WorldRaidScheduler)return {registered:0,missing:0};
  const scheduler=window.WorldRaidScheduler.ensure(state.world,day);
- const ids=[...new Set([
-  ...Object.values(index.cohortIds||{}).flat(),
-  ...Object.values(index.subCohortIds||{}).flat(),
-  ...Object.values(index.territoryToDemonLordId||{})
- ].map(value=>String(value||"")).filter(Boolean))];
- const existingIds=new Set((scheduler.rivalDemonLords||[]).map(actor=>String(actor?.id||"")));
- const missingIds=ids.filter(id=>!existingIds.has(id));
+ const missingIds=getMissingRivalDemonLordIds(index,scheduler.rivalDemonLords||[]);
  const databaseId=index.databaseId||index.storageSetId;
  let registered=0;
  for(let start=0;start<missingIds.length;start+=50){
