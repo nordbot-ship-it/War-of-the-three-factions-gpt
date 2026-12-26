@@ -8922,10 +8922,25 @@
       lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}
     };
   }
+const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
+    "level","characterLevel","rank","overallRank","classRank",
+    "xp","totalXP","totalXp","xpNext","xpProgressionType","sp",
+    "statRanks","statInvestment","statProgress",
+    "evolution","evolutionMilestones","evolutionRootId","evolvesFrom","evolvesTo",
+    "unitKey","creatureDefinitionId","baseXP","name","role",
+    "elementalAffinity","attackElement","classProgression","classPersonality",
+    "creatureSkillPools","ultimateSkillId","skills","unlockedSkills","unlockedSkillIds",
+    "activeSkills","passiveSkills","veterancyBaseName"
+  ]);
+  function copyWorldBattleProgression(target,source){
+    if(!target||!source)return;
+    for(const key of WORLD_BATTLE_PROGRESSION_FIELDS)if(source[key]!==undefined)target[key]=clone(source[key]);
+  }
   function copyWorldBattleMember(character,combatant){
     if(!character||!combatant)return;
-    const fields=["status","hp","maxHp","level","characterLevel","rank","overallRank","statRanks","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","equipment","injuries","permanentlyInjured","wounds","bodyParts","availableForAdventure"];
+    const fields=["status","hp","maxHp","morality","conduct","records","achievements","equipment","injuries","permanentlyInjured","wounds","bodyParts","availableForAdventure"];
     for(const key of fields)if(combatant[key]!==undefined)character[key]=clone(combatant[key]);
+    copyWorldBattleProgression(character,combatant);
     if(["dead","defeated"].includes(combatant.status)){character.status="dead";character.availableForAdventure=false;}
     else if(combatant.status==="escaped"||combatant.status==="active"){character.status="active";character.availableForAdventure=true;}
     else character.availableForAdventure=false;
@@ -9226,7 +9241,7 @@
     }
     let injurySerial=0;
     function applySideCasualties(roster,profile,sideName){
-      const result={roster:[],deaths:[],deathCount:0,unitCountLost:0,injuries:0,survivors:0};
+      const result={roster:[],deaths:[],deathCount:0,unitCountLost:0,injuries:0,survivors:0,casualties:[]};
       for(const source of roster){
         const member=clone(source),oldCount=countOf(member);
         const oldMax=Math.max(1,Number(member.maxHp)||Number(member.hp)||30);
@@ -9236,6 +9251,7 @@
         else for(let unitIndex=0;unitIndex<oldCount;unitIndex++)if(rand()<profile.deathRate)deaths++;
         const remaining=Math.max(0,oldCount-deaths);
         result.deathCount+=deaths;result.unitCountLost+=deaths;
+        if(deaths>0)result.casualties.push({target:{...clone(source),count:1},count:deaths});
         if(deaths>0&&remaining===0){
           member.hp=0;
           member.status=(member._raidMemberType==="unit"||member._raidMemberType==="vassal"||member.vassal===true)?"defeated":"dead";
@@ -9273,6 +9289,176 @@
     }
     const attackerResult=applySideCasualties(attackerMembers,attackerLoss,"attacker");
     const defenderResult=applySideCasualties(defenderMembers,defenderLoss,"defender");
+    function worldBattleDemonLord(member){
+      return !!member&&(member.id==="player"||member._raidMemberType==="player"||isDemonLord(member));
+    }
+    function worldBattleVassal(member){
+      return !!member&&(member._raidMemberType==="vassal"||member.vassal===true||member.isVassal===true||!!member.vassalId);
+    }
+    function worldBattleSurvivor(member){
+      const status=String(member?.status||"").toLowerCase();
+      return !!member&&!["dead","defeated","captured","retired","combined"].includes(status)&&
+        Number(member.hp??1)>0&&countOf(member)>0;
+    }
+    function worldBattleProgressionType(member){
+      if(worldBattleDemonLord(member))return "demonLord";
+      if(worldBattleVassal(member))return "vassal";
+      if(member?._raidMemberType==="unit"||member?.stackRootId||member?.stackGroupId)return "alliedStack";
+      const explicit=String(member?.xpProgressionType||"");
+      if(XP_PROGRESSION_CURVES[explicit])return explicit;
+      if(member?.isNamedAdventurer===true||member?.isAdventurer===true||member?.adventurer===true||
+        String(member?.unitKey||"").toLowerCase().includes("adventurer")||
+        ["order","neutral"].includes(String(member?.faction||"").toLowerCase()))return "adventurer";
+      return "alliedStack";
+    }
+    function worldBattleProgressionOwnerKey(member,type){
+      if(type==="alliedStack")return "stack:"+String(member.stackRootId||member.stackGroupId||member.id);
+      if(type==="vassal")return "vassal:"+String(member.vassalId||member.id||"").replace(/^vassal-unit-/,"");
+      return type+":"+String(member.id||"");
+    }
+    function allocateWorldIntegerShares(total,recipients,weightFor){
+      const shares=new Map(recipients.map(member=>[member,0]));
+      const amount=Math.max(0,Math.floor(Number(total)||0));
+      if(!amount||!recipients.length)return shares;
+      const weighted=recipients.map((member,index)=>({
+        member,index,weight:Math.max(.000001,Number(weightFor(member))||.000001)
+      }));
+      const weightTotal=weighted.reduce((sum,item)=>sum+item.weight,0);
+      let assigned=0;
+      for(const item of weighted){
+        const exact=amount*item.weight/weightTotal;
+        const whole=Math.floor(exact);
+        item.remainder=exact-whole;
+        shares.set(item.member,whole);
+        assigned+=whole;
+      }
+      const remainderOrder=weighted.slice().sort((a,b)=>
+        b.remainder-a.remainder||
+        (String(a.member.id||"")<String(b.member.id||"")?-1:String(a.member.id||"")>String(b.member.id||"")?1:a.index-b.index));
+      for(let index=0;index<amount-assigned;index++){
+        const item=remainderOrder[index%remainderOrder.length];
+        shares.set(item.member,shares.get(item.member)+1);
+      }
+      return shares;
+    }
+    function allocateWorldXPhares(total,recipients,weightFor){
+      const shares=new Map(recipients.map(member=>[member,0]));
+      const amount=Math.max(0,Number(total)||0);
+      if(!(amount>0)||!recipients.length)return shares;
+      const weights=recipients.map(member=>Math.max(.000001,Number(weightFor(member))||.000001));
+      const weightTotal=weights.reduce((sum,value)=>sum+value,0);
+      recipients.forEach((member,index)=>shares.set(member,amount*weights[index]/weightTotal));
+      return shares;
+    }
+    function awardWorldBattleKillPool(recipientRoster,casualtyResult,recipientPower){
+      const survivors=(recipientRoster||[]).filter(worldBattleSurvivor);
+      const casualtyGroups=Array.isArray(casualtyResult?.casualties)?casualtyResult.casualties:[];
+      const totalKills=casualtyGroups.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item.count)||0)),0);
+      const totalXP=casualtyGroups.reduce((sum,item)=>{
+        const perKill=Math.max(0,Number(calculateKillXP({...item.target,count:1}))||0);
+        return sum+perKill*Math.max(0,Math.floor(Number(item.count)||0));
+      },0);
+      const powers=new Map((recipientPower?.unitBreakdown||[]).map(item=>[String(item.id),Math.max(.000001,Number(item.power)||.000001)]));
+      const combatPower=member=>powers.get(String(member.id))||Math.max(.000001,Number(unitPower(member).power)||.000001);
+      const nonLordWeight=member=>combatPower(member)*(worldBattleVassal(member)?2:1);
+      const killShares=new Map(survivors.map(member=>[member,0]));
+      const xpShares=new Map(survivors.map(member=>[member,0]));
+      const demonLords=survivors.filter(worldBattleDemonLord);
+      const others=survivors.filter(member=>!worldBattleDemonLord(member));
+      const distribute=(group,kills,xp,weightFor)=>{
+        if(!group.length)return;
+        const allocatedKills=allocateWorldIntegerShares(kills,group,weightFor);
+        const allocatedXP=allocateWorldXPhares(xp,group,weightFor);
+        for(const member of group){
+          killShares.set(member,(killShares.get(member)||0)+allocatedKills.get(member));
+          xpShares.set(member,(xpShares.get(member)||0)+allocatedXP.get(member));
+        }
+      };
+      if(demonLords.length&&others.length){
+        const lordKills=Math.round(totalKills*.6);
+        const lordXP=totalXP*.6;
+        distribute(demonLords,lordKills,lordXP,combatPower);
+        distribute(others,totalKills-lordKills,totalXP-lordXP,nonLordWeight);
+      }else{
+        const onlySurvivors=demonLords.length?demonLords:others;
+        distribute(onlySurvivors,totalKills,totalXP,demonLords.length?combatPower:nonLordWeight);
+      }
+
+      // Assign each integer kill once, preserving the defeated unit's identity for
+      // Veterancy victim-type, rank, and stronger-opponent calculations.
+      let casualtyIndex=0,casualtyRemaining=Math.max(0,Math.floor(Number(casualtyGroups[0]?.count)||0));
+      const nextVictim=()=>{
+        while(casualtyIndex<casualtyGroups.length&&casualtyRemaining<=0){
+          casualtyIndex++;
+          casualtyRemaining=Math.max(0,Math.floor(Number(casualtyGroups[casualtyIndex]?.count)||0));
+        }
+        if(casualtyIndex>=casualtyGroups.length)return null;
+        casualtyRemaining--;
+        return casualtyGroups[casualtyIndex].target;
+      };
+      for(const member of survivors){
+        const credits=killShares.get(member)||0;
+        for(let index=0;index<credits;index++){
+          const victim=nextVictim();
+          if(!victim)break;
+          recordVeterancyEvent(s,member,"kill",{target:victim,targetId:victim.id,label:"World autoresolve kill credit"});
+        }
+      }
+
+      // Fragments of a single ordinary stack are one progression owner. Aggregate
+      // their XP before invoking level-up so a split stack cannot level twice.
+      const progressionGroups=new Map();
+      const awards=[];
+      for(const member of survivors){
+        const type=worldBattleProgressionType(member);
+        const xp=Math.max(0,Number(xpShares.get(member))||0);
+        const kills=Math.max(0,Number(killShares.get(member))||0);
+        const basePower=combatPower(member);
+        const roleWeight=!worldBattleDemonLord(member)&&worldBattleVassal(member)?2:1;
+        const key=worldBattleProgressionOwnerKey(member,type);
+        let group=progressionGroups.get(key);
+        if(!group){
+          group={key,type,primary:member,members:[],xp:0,levelBefore:Math.max(1,Math.floor(Number(member.level)||1)),progressionResult:null};
+          progressionGroups.set(key,group);
+        }
+        group.members.push(member);group.xp+=xp;
+        awards.push({
+          member,memberId:String(member.id||""),memberName:String(member.name||member.id||"Unit"),
+          progressionOwner:key,progressionType:type,kills,xp,powerWeight:basePower,roleWeight,
+          totalWeight:basePower*roleWeight
+        });
+      }
+      for(const group of progressionGroups.values()){
+        if(group.xp>0){
+          group.progressionResult=grantCharacterXP(group.primary,group.xp,{
+            type:group.type,stack:group.type==="alliedStack"
+          });
+          for(const member of group.members)copyWorldBattleProgression(member,group.primary);
+        }
+        for(const award of awards.filter(item=>item.progressionOwner===group.key)){
+          award.levelBefore=group.levelBefore;
+          award.levelAfter=Math.max(1,Math.floor(Number(group.primary.level)||1));
+          award.levelsGained=group.progressionResult?.levelsGained||0;
+          award.totalOwnerXP=Number(group.primary.totalXP)||0;
+        }
+      }
+      const killsAssigned=awards.reduce((sum,item)=>sum+item.kills,0);
+      const xpAssigned=awards.reduce((sum,item)=>sum+item.xp,0);
+      return {
+        killsAvailable:totalKills,killsAssigned,unassignedKills:Math.max(0,totalKills-killsAssigned),
+        xpAvailable:totalXP,xpAssigned,unassignedXP:Math.max(0,totalXP-xpAssigned),
+        recipients:awards.map(item=>({
+          memberId:item.memberId,name:item.memberName,progressionType:item.progressionType,
+          progressionOwner:item.progressionOwner,kills:item.kills,xp:Math.round(item.xp*100)/100,
+          powerWeight:Math.round(item.powerWeight*100)/100,roleWeight:item.roleWeight,
+          totalWeight:Math.round(item.totalWeight*100)/100,
+          levelBefore:item.levelBefore,levelAfter:item.levelAfter,levelsGained:item.levelsGained,
+          totalOwnerXP:Math.round(item.totalOwnerXP*100)/100
+        }))
+      };
+    }
+    const attackerProgressionAwards=awardWorldBattleKillPool(attackerResult.roster,defenderResult,attacker);
+    const defenderProgressionAwards=awardWorldBattleKillPool(defenderResult.roster,attackerResult,defender);
     for(const member of attackerResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="attacker",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
     for(const member of defenderResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="defender",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
     if(winner==="attacker")for(const member of attackerResult.roster)if(!["dead","defeated"].includes(String(member.status||"").toLowerCase()))recordVeterancyEvent(s,member,"objective",{label:"World raid objective completed"});
@@ -9282,6 +9468,7 @@
       for(const key of ["hp","maxHp","count","unitMaxHp","injuries","wounds","injuryCount","availableForAdventure","veterancy","veterancyLevel","veterancyStars","veterancyXP","veterancySP","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancySkillState","veterancyPerks","veterancyModifiers","veterancyBaseName","displayName","classPersonality","playstyle"]){
         if(source[key]!==undefined)target[key]=clone(source[key]);
       }
+      copyWorldBattleProgression(target,source);
       if(includeStatus&&source.status!==undefined)target.status=source.status;
       if(["dead","defeated"].includes(String(source.status||"").toLowerCase())&&Number(source.hp)<=0){clearVeterancyOnDeath(target);clearVeterancyOnDeath(source);}
     }
@@ -9317,6 +9504,25 @@
     }
     persistRoster(attackerResult.roster);
     persistRoster(defenderResult.roster);
+    function mirrorWorldStackProgression(rosters){
+      const roots=new Map();
+      for(const member of rosters){
+        if(worldBattleProgressionType(member)!=="alliedStack")continue;
+        const rootId=String(member.stackRootId||member.stackGroupId||member.id||"");
+        if(rootId&&!roots.has(rootId))roots.set(rootId,member);
+      }
+      for(const [rootId,member] of roots){
+        const root=(s.units||[]).find(unit=>!unit.vassal&&String(unit.id)===rootId);
+        const source=root||member;
+        if(root&&root!==member)copyWorldBattleProgression(root,member);
+        for(const fragment of s.units||[]){
+          const fragmentRoot=String(fragment.stackRootId||fragment.stackGroupId||fragment.id||"");
+          if(!fragment.vassal&&fragmentRoot===rootId)copyWorldBattleProgression(fragment,source);
+        }
+      }
+    }
+    mirrorWorldStackProgression(attackerResult.roster);
+    mirrorWorldStackProgression(defenderResult.roster);
     const uniqueDeaths=[...new Set(persistentDeaths)];
     if(uniqueDeaths.length)recordAdventurerDeaths(s,uniqueDeaths,{dungeonId:targetSite?.id||"world-expedition-battle",witnessedByPartyMembers:true});
     if(s.player?.status==="dead"){
@@ -9347,6 +9553,7 @@
       estimatedAttackerWinChance:round(estimatedAttackerWinChance*100),
       roll:{randomA:round(randomA),randomB:round(randomB),variance:round(variance),powerEdge:round(powerLogRatio),adjustedEdge:round(adjustedEdge)},
       powerBreakdown:{attacker,defender},
+      progressionAwards:{attacker:attackerProgressionAwards,defender:defenderProgressionAwards},
       objectiveProgress:{roomsVisited:0,discoveries:0,enemyKills:0,lootCollected:[],questCompleted:false,rescueCompleted:false},
       wipedSide:attackerLoss.wipe?"attacker":defenderLoss.wipe?"defender":null,
       log:[
