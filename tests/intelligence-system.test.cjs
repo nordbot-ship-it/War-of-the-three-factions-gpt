@@ -32,7 +32,10 @@ test("Demon Lord level-up requirements stay visible while the XP threshold is ga
   const statsEnd = dungeonUiSource.indexOf("\nfunction isDwarfDemonLord", statsStart);
   assert.ok(statsStart >= 0 && statsEnd > statsStart, "Stats UI should be present.");
   const statsSource = dungeonUiSource.slice(statsStart, statsEnd);
-  assert.match(statsSource, /<h3>Level requirements<\/h3>/);
+  assert.match(statsSource, /<h3>Level Up Requirements<\/h3>/);
+  assert.match(statsSource, /stats-summary-row stats-summary-primary/);
+  assert.match(statsSource, /stats-summary-row stats-summary-secondary/);
+  assert.ok(statsSource.indexOf("${levelRequirements}") > statsSource.indexOf("stats-summary-secondary"));
   assert.doesNotMatch(statsSource, /knowledgeRank>=6/);
   assert.match(statsSource, /knowledgeRank>=3\?`<div class="label">Experience points:/);
   assert.match(statsSource, /<button id="levelUp"/);
