@@ -698,3 +698,49 @@ test("raids against rival-owned dungeons use the rival's actual roster and retur
   assert.equal(rival.members[0].hp,450);assert.equal(rival.members[1].hp,150);
 });
 
+
+test("registered rival Demon Lords independently dispatch world raids from their scheduler actor list", () => {
+  const game = fixture();
+  Scheduler.registerDungeon(game.world, {
+    id: "player-owned-lair",
+    tileId: "D",
+    name: "Demon Lord Lair",
+    ownerCountryId: "c2",
+    ownerDemonLordId: "player",
+    rank: "B",
+    resourceImpact: 100,
+    xpZone: true,
+    lootPotential: 75,
+    publicKnowledge: true
+  });
+  const actor = {
+    id: "rival-autonomous-1",
+    name: "Autonomous Rival",
+    countryId: "c1",
+    faction: "chaos",
+    tileId: "A",
+    status: "active",
+    nextDecisionDay: 1,
+    knownDungeonIds: ["player-owned-lair"],
+    members: [
+      { id: "rival-autonomous-1", name: "Autonomous Rival", status: "active", hp: 500, maxHp: 500, rank: "B", isDemonLord: true, isLeader: true, speed: 10 },
+      { id: "rival-autonomous-guard", name: "Autonomous Guard", status: "active", hp: 150, maxHp: 150, rank: "C", count: 2, speed: 8 }
+    ]
+  };
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  Scheduler.registerRivalDemonLord(game.world, { ...actor, name: "Refreshed Rival" });
+  const scheduler = Scheduler.ensure(game.world, 1);
+  assert.equal(scheduler.rivalDemonLords.length, 1, "registration must be idempotent by persistent Lord ID");
+
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(812));
+  const registered = scheduler.rivalDemonLords[0];
+  assert.ok(registered.currentExpeditionId, "the registered rival should receive its own raid decision");
+  const operation = Object.values(scheduler.pendingOperations).find(item =>
+    item.operationType === "rival_raid" && item.rivalId === actor.id
+  );
+  assert.ok(operation, "the autonomous dispatch should enter the existing rival raid operation pipeline");
+  const expedition = game.world.expeditions.parties[operation.expeditionId];
+  assert.equal(expedition.kind, "rival_demon_lord");
+  assert.equal(expedition.partyId, actor.id);
+  assert.equal(expedition.destinationTileId, "D");
+});
