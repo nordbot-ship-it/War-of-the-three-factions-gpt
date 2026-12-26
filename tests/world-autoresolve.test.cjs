@@ -186,7 +186,7 @@ test("equal power and a neutral roll produce a draw", () => {
   assert.equal(result.battleReport.attackerPower, result.battleReport.defenderPower);
 });
 
-test("veterancy, rank, level, equipment, HP, and injuries affect member power", () => {
+test("rank, level, equipment, HP, and injuries affect member power without a flat veterancy bonus", () => {
   const game = createWorldState();
   const experienced = simpleCombatant("experienced", {
     veterancy: 50, level: 8, rank: "C", overallRank: "C",
@@ -202,8 +202,9 @@ test("veterancy, rank, level, equipment, HP, and injuries affect member power", 
     random: () => 0.5
   });
   const member = result.battleReport.powerBreakdown.attacker.unitBreakdown[0];
-  assert.ok(member.veterancyMultiplier > member.levelMultiplier);
-  assert.ok(member.veterancyMultiplier > member.rankMultiplier);
+  assert.equal(member.veterancyMultiplier, 1);
+  assert.ok(member.levelMultiplier > 1);
+  assert.ok(member.rankMultiplier > 1);
   assert.ok(member.equipmentMultiplier > 1);
   assert.ok(result.battleReport.attackerPower > result.battleReport.defenderPower);
 
