@@ -1,3 +1,79 @@
+## Current task: Connect persistent rival Demon Lords to autonomous world raid scheduling
+
+**Status:** Pre-code requirements recorded; implementation pending.  
+**Date:** 2026-12-26  
+**Task type:** Rival Demon Lord unified-database to world-raid-scheduler registration and roster synchronization.  
+**Requirements source:** User request in “integration fixes 2”, section 4, and the supplied integration diagnosis.  
+**Verified pre-code main commit:** `7216b67da5d7acf51721962f80bf569ab6acf654` (“Fix field intelligence report test lookup”).  
+**Verified pre-code files:** `index.html` = `77d5d5e6005c34de8faf3cb0b1db50c9a4fbf5d7`; `rival-runner.js` = `be103e1735b1a458044197a1dda3f0ebc90faaf5`; `rival-worker.js` = `35e5a1bd87784c423584939ed03171c7eeb53780`; `world-raid-scheduler.js` = `c423a330c1e94b09bae7ca040fab8944fa916341`; `demon-lord-simulation.js` = `622b1e75e24c7a75660388007518061284e4f952`; `engine.js` = `868570292b97eefeb64c86ff356c4546298c917e`.  
+**Pre-code rule:** This requirements update must be committed and read back before editing gameplay/source code.
+
+### Repository-verified current behavior
+
+- `DemonLordSimulation.generateCohorts()` creates the persistent rival records and the cohort index.
+- `initializeRivalDemonLordCohorts()` writes the generated records to the unified IndexedDB database, stores the index under `state.world.demonLordCohorts`, and starts cohort processing. It does not register those generated records with the world raid scheduler.
+- `WorldRaidScheduler` maintains a separate `state.world.expeditions.scheduler.rivalDemonLords` actor list. `processRivalDemonLords()` only considers actors already in that list. Its registration API is `registerRivalDemonLord(world, actor)`; the page wrapper is `registerWorldRivalDemonLord(actor)`.
+- `prepareRivalDemonLordRaidProfilesForDay()` loads unified database records only for already-ready rival raid battles or rival-owned dungeon defenses. It creates an actor object for the battle-profile context but does not register that actor with the scheduler.
+- `rival-runner.js` persists each cohort batch through `io.saveRecords()`; its current `onBatchSaved` hook only discards cached simulation states. The same runner is used by the page and Web Worker.
+- The raid-profile bridge already hydrates the actual persistent simulation and roster when a battle is ready. That behavior must remain the source of truth for tactical battle participants and outcomes.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. Every generated persistent rival Demon Lord must automatically become an actor in the existing world raid scheduler. Do not leave registration as a manual helper-only operation.
+2. A registered rival must be able to make its own autonomous raid decisions through the existing `processRivalDemonLords()` world scheduler path.
+3. Scheduler actors must be backed by the real persistent Demon Lord records and their current unit/Vassal roster. Do not create a second authoritative Demon Lord or army database.
+4. Existing raid-profile behavior remains: when a raid is ready to resolve, load the real unified database record, hydrate its actual simulation roster, run the battle, and persist the result back to that record.
+5. Registration must happen for newly generated worlds and must also repair older saves whose unified Demon Lord database exists but whose scheduler actor list is empty or incomplete.
+
+### Integration requirements
+
+- Add one idempotent projection from a unified Demon Lord record to a lightweight world-raid actor: stable Lord ID, name, home territory, faction/country metadata, active/inactive status, living Demon Lord leader, and currently living unit/Vassal roster from the saved simulation/army record.
+- After generated records have been committed to the unified database and the index is installed in world state, register every generated Lord with `registerWorldRivalDemonLord()`.
+- A freshly generated Lord whose `scheduler.lastSimulatedGlobalTurn` is still zero must be present in the scheduler actor list but not yet eligible to launch a raid. Activate it after its first strategic cohort turn has been processed and its current roster has been saved. Dead, captured, absorbed, or otherwise unavailable records must not launch raids.
+- Refresh the scheduler actor projection whenever a cohort batch is saved, not only at initial generation. This must work both when rival turns run on the page and when they run in `rival-worker.js`.
+- Worker-to-page updates must send only the compact actor projections required by the scheduler, not full simulation saves or the full unified database records.
+- When updating an existing scheduler actor, preserve scheduler-owned runtime fields such as `nextDecisionDay`, `knownDungeonIds`, and `currentExpeditionId`. Do not reset a raid cooldown or interrupt an in-flight expedition merely because the underlying army record was refreshed.
+- For a loaded pre-integration save, identify missing Lord IDs from the cohort index and backfill only those missing scheduler actors by reading the unified database in bounded batches before the world raid scheduler processes the day. Repeated checks must not add duplicates or reload already-registered records.
+- Keep the scheduler roster a derived operational snapshot only. The unified Demon Lord record and its simulation remain authoritative; battle-resolution hydration and persistence must continue to use that source.
+- Preserve the existing target selection, expedition dispatch, daily dispatch limits, travel/encounter resolution, defender loading, and battle outcome handling. Do not add a parallel raid planner or a new attack-resolution system.
+
+### Explicit exclusions
+
+- Do not create a second persistent Demon Lord registry or make scheduler actors authoritative for Lord progression, army composition, equipment, XP, Veterancy, or simulation saves.
+- Do not change the existing raid target policy, raid frequency balance beyond deterministic initial scheduling needed to avoid synchronized first decisions, expedition travel rules, tactical battle mechanics, or the battle result bridge.
+- Do not alter Demon Lord cohort assignment, cohort turn cadence, strategic action selection, dungeon simulation, or save-format version.
+- Do not change the player Demon Lord, adventurer parties, country raids, migrations, or other world scheduler actor types except where required to keep the existing shared scheduler working.
+
+### Files expected to change
+
+- `index.html` — initial registration, idempotent actor synchronization, old-save backfill before daily scheduler processing, batch actor update handling, and script/worker cache keys.
+- `rival-runner.js` — record-to-actor projection and a compact batch-saved callback for page/worker execution.
+- `rival-worker.js` — forward compact saved-actor notifications to the main page.
+- `tests/rival-world-raid-integration.test.cjs` (new) and/or focused additions to `tests/world-raid-scheduler.test.cjs` — projection, idempotence, first-turn activation, snapshot refresh, and autonomous scheduling regressions.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md` — task requirements, completed work, actual validation, and commit references.
+- `DESIGN_DECISIONS.md` only if implementation confirms a durable cross-feature rule; do not add a new design decision merely to describe this integration wiring.
+
+### Acceptance criteria
+
+- After fresh cohort generation, every ID in the unified cohort index has exactly one corresponding scheduler actor.
+- Initial, not-yet-simulated Lords are registered but do not dispatch raids with an empty, uninitialized roster.
+- After a Lord's first cohort cycle saves, its scheduler actor becomes eligible and contains its real living Leader and living unit/Vassal roster.
+- Later cohort batch saves refresh changed roster/status data in both page-thread and Worker execution without duplicating actors.
+- An actor update preserves its existing cooldown, known dungeon IDs, and active expedition ID.
+- A legacy save with a ready unified cohort index and missing scheduler entries backfills the missing actors before `processRivalDemonLords()` runs; a second backfill pass performs no duplicate registration.
+- The scheduler can independently select and dispatch a registered, initialized rival against an eligible dungeon using the existing raid path.
+- A ready raid still hydrates the authoritative unified record, applies attacker/defender roster results, and saves the result back to the same record.
+- Existing world raid scheduler, world expedition, Demon Lord simulation, and configured repository regression suites pass.
+- No save-format version change, destructive migration, or second authoritative roster store is introduced.
+
+### Save and persistence impact
+
+- No save schema/version change is planned. Use the existing `state.world.expeditions.scheduler.rivalDemonLords` structure as a derived snapshot and the existing unified Demon Lord database as the source of truth.
+- Existing saves are repaired lazily by registering only missing actors from their already-persisted unified records.
+- All implementation claims and test counts must be based on actual committed operations and observed test/CI results.
+
+---
+
 ## Current task: Complete Vassal intelligence AI, prisoner interrogation, and Knowledge-versus-Knowledge intel depth
 
 **Status:** Pre-code requirements recorded; implementation pending.  
