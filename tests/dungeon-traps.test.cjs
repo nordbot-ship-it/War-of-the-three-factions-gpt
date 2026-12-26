@@ -1,0 +1,249 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = { GameItemCatalog: { get: () => null, list: () => [], register: () => null, createInstance: () => null } };
+require("../data/monster_catalogue.js");
+require("../engine.js");
+const E = window.GameEngine;
+
+function newState() {
+  return E.createInitialState({ id: "trap-test", country: "Trap Test", lat: 0, lng: 0 });
+}
+
+function addTrap(state, x = 2, y = 0, orientation = "horizontal") {
+  const definition = E.catalogs.rooms[orientation === "horizontal" ? "trap_corridor_horizontal" : "trap_corridor_vertical"];
+  const room = {
+    id: "trap-" + state.dungeon.rooms.length + "-" + x + "-" + y,
+    floorId: "floor-1",
+    template: orientation === "horizontal" ? "trap_corridor_horizontal" : "trap_corridor_vertical",
+    name: definition.name,
+    kind: "trap",
+    orientation,
+    x,
+    y,
+    dp: definition.dp,
+    apCost: definition.ap,
+    blocking: false,
+    hostile: true
+  };
+  state.dungeon.rooms.push(room);
+  const cell = state.dungeon.floors[0].cells.find(value => value.x === x && value.y === y);
+  if (cell) cell.room = room.id;
+  return room;
+}
+
+function stackUnit(overrides = {}) {
+  return {
+    id: "stack-test",
+    unitKey: "rat",
+    name: "Rat",
+    species: "rat",
+    race: "rat",
+    rank: "F",
+    role: "melee",
+    count: 4,
+    hp: 400,
+    maxHp: 400,
+    unitMaxHp: 100,
+    size: 10,
+    baseSpeed: 1,
+    pain: 100,
+    status: "active",
+    floorId: "floor-1",
+    position: { x: 1, y: 0 },
+    ...overrides
+  };
+}
+
+function withRandom(values, callback) {
+  const original = Math.random;
+  let index = 0;
+  Math.random = () => {
+    if (Array.isArray(values)) return values[index++] ?? values[values.length - 1] ?? 0;
+    return values;
+  };
+  try {
+    return callback(() => index);
+  } finally {
+    Math.random = original;
+  }
+}
+
+test("trap detection rank progression retains B, A, and S values and caps stealth at 99%", () => {
+  const expected = {
+    F: 10, E: 20, D: 30, C: 45, B: 65, A: 75,
+    S: 90, "S+": 93, SS: 95, SSR: 97, SSS: 99
+  };
+  for (const [rank, chance] of Object.entries(expected)) {
+    assert.equal(E.trapDetectionChance({ rank }), chance, rank + " rank chance");
+  }
+  assert.equal(E.trapDetectionChance({ rank: "F", className: "Rogue" }), 25);
+  assert.equal(E.trapDetectionChance({ rank: "B", className: "Assassin" }), 80);
+  assert.equal(E.trapDetectionChance({ rank: "SSS", className: "Rogue" }), 99);
+});
+
+test("stealth bonuses cover sneaky classes, creature identities, skills, and catalog profiles without stacking", () => {
+  assert.equal(E.trapDetectionBonus({ className: "Rogue" }), 15);
+  assert.equal(E.trapDetectionBonus({ className: "Assassin" }), 15);
+  assert.equal(E.trapDetectionBonus({ unitKey: "demonic_fiendling", name: "Imp" }), 15);
+  assert.equal(E.trapDetectionBonus({ unitKey: "vampiric_bat", name: "Vampiric Bat" }), 15);
+  assert.equal(E.trapDetectionBonus({ name: "Moonbow Scout", skillList: ["Quickstep"] }), 15);
+  assert.equal(E.trapDetectionBonus({ name: "Border Scout", skillList: ["Border Scout"] }), 10);
+  assert.equal(E.trapDetectionBonus({
+    name: "Catalog Stalker",
+    playstyle: { tactical: { stealth_preference: 60, ambush_preference: 60 } }
+  }), 15);
+});
+
+test("no detection chance or random roll is evaluated unless an active trap is orthogonally adjacent", () => {
+  const state = newState();
+  addTrap(state, 2, 0);
+  const observer = stackUnit({ count: 1, position: { x: 0, y: 0 } });
+  const knowledge = E.ensurePlayerTrapKnowledge(state);
+  withRandom(0, calls => {
+    const discovered = E.detectAdjacentDungeonTraps(
+      state, null, [observer], knowledge, "world:1", { floorId: "floor-1" }
+    );
+    assert.deepEqual(discovered, []);
+    assert.equal(calls(), 0);
+  });
+});
+
+test("each creature in a stack rolls independently and a failed turn check is not repeated", () => {
+  const state = newState();
+  const trap = addTrap(state, 2, 0);
+  const observer = stackUnit({ rank: "F", count: 4, position: { x: 1, y: 0 }, unitKey: "human", name: "Human" });
+  const knowledge = E.ensurePlayerTrapKnowledge(state);
+
+  withRandom([0.5, 0.5, 0.5, 0.5], calls => {
+    const first = E.detectAdjacentDungeonTraps(
+      state, null, [observer], knowledge, "world:1", { floorId: "floor-1" }
+    );
+    assert.equal(first.length, 0);
+    assert.equal(calls(), 4, "each of four members has a separate roll");
+
+    E.detectAdjacentDungeonTraps(
+      state, null, [observer], knowledge, "world:1", { floorId: "floor-1" }
+    );
+    assert.equal(calls(), 4, "the same member/trap pair is not rolled twice in one turn");
+
+    E.detectAdjacentDungeonTraps(
+      state, null, [observer], knowledge, "world:2", { floorId: "floor-1" }
+    );
+    assert.equal(calls(), 8, "the next eligible turn gets four new individual rolls");
+  });
+
+  assert.equal(knowledge.knownTrapIds.includes(trap.id), false);
+});
+
+test("one successful individual roll reveals the trap to that party without combining probabilities", () => {
+  const state = newState();
+  const trap = addTrap(state, 2, 0);
+  const observer = stackUnit({ rank: "F", count: 4, position: { x: 1, y: 0 }, unitKey: "human", name: "Human" });
+  const knowledge = E.ensurePlayerTrapKnowledge(state);
+
+  withRandom([0.05, 0.5, 0.5, 0.5], calls => {
+    const result = E.detectAdjacentDungeonTraps(
+      state, null, [observer], knowledge, "world:1", { floorId: "floor-1" }
+    );
+    assert.equal(calls(), 4, "all four members roll independently, even after the first success");
+    assert.equal(result.length, 1);
+    assert.equal(result[0].detectedBy.id, observer.id);
+  });
+  assert.deepEqual(knowledge.knownTrapIds, [trap.id]);
+});
+
+test("a trap damages each failed creature individually and remains active after triggering", () => {
+  const state = newState();
+  const trap = addTrap(state, 2, 0);
+  const stack = stackUnit();
+  const evasion = E.combatAttributes(stack).evasion;
+  assert.ok(evasion < 99, "the test stack has an evasion value the deterministic failing roll can beat");
+
+  const result = withRandom([0.99, 0, 0.99, 0], () =>
+    E.triggerDungeonTrap(state, null, stack, trap)
+  );
+
+  assert.equal(result.triggered, true);
+  assert.equal(result.failed, 2);
+  assert.equal(result.damage, 66);
+  assert.equal(stack.count, 4, "33% damage to each failed member must not incorrectly kill members");
+  assert.equal(stack.hp, 334);
+  assert.deepEqual(stack.individualHp, [100, 100, 67, 67]);
+  assert.equal(trap.template, "trap_corridor_horizontal", "triggering does not remove or disarm the trap");
+  assert.ok(E.ensurePlayerTrapKnowledge(state).knownTrapIds.includes(trap.id));
+  assert.equal(E.triggerDungeonTrap(state, null, stack, trap).triggered, false, "the same party remembers the triggered trap");
+});
+
+test("trap knowledge is isolated between separate invading parties", () => {
+  const state = newState();
+  const trap = addTrap(state, 2, 0);
+  const first = stackUnit({ id: "invader-a", partyId: "party-a", count: 1, hp: 100, maxHp: 100, unitMaxHp: 100 });
+  const second = stackUnit({ id: "invader-b", partyId: "party-b", count: 1, hp: 100, maxHp: 100, unitMaxHp: 100 });
+  const battle = {
+    active: true,
+    floorId: "floor-1",
+    enemies: [first, second],
+    partyState: { partyLeaderStates: {}, trapsAttempted: [], trapsTriggered: [] },
+    log: []
+  };
+
+  E.triggerDungeonTrap(state, battle, first, trap, { simultaneous: true });
+  assert.ok(battle.partyState.partyLeaderStates["party-a"].knownTrapIds.includes(trap.id));
+  assert.equal(battle.partyState.partyLeaderStates["party-b"]?.knownTrapIds?.includes(trap.id) || false, false);
+  assert.equal(E.triggerDungeonTrap(state, battle, first, trap).triggered, false);
+  assert.equal(E.triggerDungeonTrap(state, battle, second, trap).triggered, true);
+  assert.ok(battle.partyState.partyLeaderStates["party-b"].knownTrapIds.includes(trap.id));
+});
+
+test("manual disarming consumes all BP on two turns and converts the trap to a normal corridor", () => {
+  const state = newState();
+  const trap = addTrap(state, 2, 0, "horizontal");
+  const battle = {
+    active: true,
+    floorId: "floor-1",
+    turn: 1,
+    bp: 7,
+    playerPosition: { x: 1, y: 0 },
+    enemies: [],
+    partyState: {},
+    log: []
+  };
+  state.combat = battle;
+  state.player.position = { ...battle.playerPosition };
+  E.ensurePlayerTrapKnowledge(state).knownTrapIds.push(trap.id);
+
+  const started = E.disarmTrap(state, "player", trap.id);
+  assert.equal(started.bpSpent, 7);
+  assert.equal(battle.bp, 0);
+  assert.equal(battle.trapDisarmActions.player.startedTurn, 1);
+  assert.equal(trap.template, "trap_corridor_horizontal");
+
+  battle.turn = 2;
+  battle.bp = 4;
+  E.processCombatTrapAwareness(state, battle, [], []);
+
+  assert.equal(battle.bp, 0, "the second full turn also spends all available BP");
+  assert.equal(trap.template, "corridor_horizontal");
+  assert.equal(trap.kind, "path");
+  assert.equal(trap.disarmed, true);
+  assert.equal(battle.trapDisarmActions.player, undefined);
+});
+
+test("world movement stops when an individual detects an adjacent trap", () => {
+  const state = newState();
+  const trap = addTrap(state, 2, 0);
+  const summoned = E.summonUnit(state, "rat", 1, { x: 1, y: 0 }, true);
+  const stack = state.units.find(unit => unit.id === summoned.id);
+  const originalPosition = { ...stack.position };
+
+  const originalRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    assert.throws(() => E.moveUnitOnMap(state, stack.id, "right"), /detected a trap one tile away/i);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.deepEqual(stack.position, originalPosition);
+  assert.ok(E.ensurePlayerTrapKnowledge(state).knownTrapIds.includes(trap.id));
+});
