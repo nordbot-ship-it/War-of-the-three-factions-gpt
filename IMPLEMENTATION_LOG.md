@@ -177,3 +177,55 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 ### Next step
 
 - Resolve or implement the explicitly listed mapping gaps without silently selecting unrelated atlases. Then inspect the latest source locations immediately before editing and begin incremental code/test changes. The source-code gate is satisfied only for the complete spec commit above.
+
+
+## 2026-12-25 — Implement dungeon tile catalog and terrain atlas rendering
+
+**Status:** Core implementation committed and CI-verified; terrain mappings remain partial.  
+**Initial task baseline:** `20f8c309afb8b10c8d59641bb9d53aa34562b027`.  
+**Latest code/test baseline at validation:** `66f7700dd4d2df13995ef21ff402096d9154e1fb`.
+
+### Files changed
+
+- `engine.js`
+  - Replaced the active room catalog with the supported placeable templates.
+  - Added Breeding Chamber, Vault / Treasury, Barracks, Armory, Prison Cells, and Monster Den at 1 AP / 1 DP each.
+  - Preserved Prison Cells' eight-prisoner capacity.
+  - Added terrain-to-theme option data and a deterministic per-dungeon theme choice from the world seed.
+  - Passed/stored the starting territory terrain in the engine state.
+  - Added random art-variant values 0–7 to generated floor cells, placed rooms, newly added floors, and moved Entrance/Core cells.
+  - Updated rival dungeon construction and room/loot scoring to use the retained room catalog; added Vault to loot discovery/navigation.
+  - No save-format version or migration change.
+- `index.html` — passes the selected territory's terrain into dungeon initialization.
+- `dev.html` — renders from the new `*_all_tiles.webp` assets using all 18 icon columns and eight visual rows; removed the manual floor tileset selector. Unknown terrain displays an explicit unmapped message rather than using an unrelated atlas.
+- `tests/dungeon-tiles.test.cjs` — added catalog, costs, supported terrain groups, variant generation/movement, and legacy-save fallback tests.
+- `.github/workflows/tactical-skill-ai.yml` — added the new dungeon tile test to the configured Node test suite.
+- `SYSTEMS.md` — documents the active catalog, tile costs, terrain themes, variant persistence, and mapping gaps.
+- `IMPLEMENTATION_SPEC.md` — updated progress, verified commit list, and CI status.
+
+### Commits
+
+- `engine.js` room catalog / terrain helper / art variants / rival room changes — `b46271350f950d47304ca5a370e6d4cc9e238704`.
+- `engine.js` marker-move art randomization — `4a65e30efd65cd449931ff3690dd1f7d1e93cf25`.
+- `dev.html` atlas renderer and automatic theme display — `5130da1e8d4fce56dc3f6c4c5f2f10833606fae0`.
+- `index.html` starting-terrain handoff — `ce6ad8c9b2bf60b61bba8d4f8d19056dd9da18e4`.
+- `tests/dungeon-tiles.test.cjs` — `5ef6d2002cb9b9de38a64bd51d8fd9d77c86b0f4`.
+- `.github/workflows/tactical-skill-ai.yml` — `e27c26a1fd6023f4e0688d1c9485ca0e5f318eb1`.
+- `tests/dungeon-tiles.test.cjs` legacy-save terrain omission correction — `66f7700dd4d2df13995ef21ff402096d9154e1fb`.
+- `IMPLEMENTATION_SPEC.md` progress/readback record — `98b390ed38b4cec13aa43cac538d482ba5711d79`.
+- `SYSTEMS.md` dungeon tile system documentation — `5ef424d8d84b4fd5fa65fc92dc0b77fed9aa7b0d`.
+
+### Validation
+
+- GitHub Actions run **#898** for commit `66f7700dd4d2df13995ef21ff402096d9154e1fb` — **success**.
+  - `node --check` and the inline JavaScript syntax check in `index.html` — passed.
+  - Inline JavaScript syntax check in `dev.html` — passed.
+  - Configured Node test suite, including `tests/dungeon-tiles.test.cjs` — passed.
+- Read back the updated specification and system documentation from GitHub and verified the Wall mapping, 18 atlas columns, six room costs, eight variants, and unresolved terrain mappings.
+- Verified the active `ROOM_CATALOG` contains 15 placeable templates; base empty space and Entrance/Core remain floor cell types/markers.
+- Verified the save format remains at its existing version; optional art variants are additive and old saves without them remain loadable/renderable.
+
+### Remaining work
+
+- The recovered terrain-to-theme excerpt does not specify Tundra, Mesa, Lakeland, Riverland, Coastland, or Ocean. These remain deliberately unmapped; provide the missing terrain/theme groups before claiming complete automatic tileset coverage.
+- The previous trap detection/disarming implementation remains deferred and unchanged.
