@@ -378,6 +378,81 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage){
  });
 }
 
+function rivalIntelKnowledgeRank(character){
+ const ranks=['F','E','D','C','B','A','S'];
+ const raw=String(character?.stats?.Knowledge||character?.statRanks?.Knowledge||'F').toUpperCase();
+ return ranks.includes(raw)?raw:'F';
+}
+function rivalIntelAverageRank(characters){
+ const ranks=['F','E','D','C','B','A','S'];
+ const members=(characters||[]).filter(Boolean);
+ if(!members.length)return 'F';
+ const average=members.reduce((sum,character)=>sum+Math.max(0,ranks.indexOf(rivalIntelKnowledgeRank(character))),0)/members.length;
+ return ranks[Math.max(0,Math.min(6,Math.round(average)))];
+}
+function buildRivalDemonLordIntelTargets(){
+ const world=state?.world||{},order=world.order||{},registry=order.namedAdventurers||{};
+ const countries=registry.countries||{},adventurers=registry.adventurers||{},heads=registry.governmentHeads||{},parties=registry.parties||{};
+ const snapshots=[];
+ const countryRecords=Object.values(countries).filter(country=>country?.id||country?.name)
+  .sort((a,b)=>(Number(b.currentPopulation)||0)-(Number(a.currentPopulation)||0)).slice(0,5);
+ for(const country of countryRecords){
+  const headId=country.governmentHeadId||country.leaderId;
+  const head=heads[headId]||adventurers[headId];
+  const partyRecords=(country.partyIds||[]).map(id=>parties[id]).filter(Boolean);
+  const members=partyRecords.flatMap(party=>(party.memberIds||[]).map(id=>adventurers[id]).filter(Boolean));
+  const facts=[
+   {level:1,key:'country_identity',value:country.name||country.id},
+   {level:2,key:'adventurer_population',value:Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+' adventurers in the national pool'},
+   {level:2,key:'active_roster',value:Math.max(0,Number(country.activeAdventurerCount)||members.length)+' named field adventurers and '+partyRecords.length+' field parties'}
+  ];
+  if(head)facts.push({level:3,key:'government_head',value:(head.name||head.id)+' · '+(head.classRank||head.rank||'unknown')+' class rank'});
+  if(partyRecords.length)facts.push({level:4,key:'notable_parties',value:partyRecords.slice(0,5).map(p=>(p.name||p.id)+' ('+(p.overallRank||p.rank||'unknown')+')').join('; ')});
+  if(members.length)facts.push({level:5,key:'member_observations',value:members.slice(0,15).map(m=>(m.name||m.id)+' · '+(m.className||'unknown class')+' · '+(m.classRank||'F')+':'+Math.max(1,Number(m.level)||1)).join('; ')});
+  snapshots.push({targetType:'country',targetId:String(country.id||country.name),targetName:String(country.name||country.id),
+   knowledgeRank:rivalIntelKnowledgeRank(head),facts});
+ }
+ const partyRecords=Object.values(parties).filter(p=>p?.id).sort((a,b)=>(Number(b.renown)||0)-(Number(a.renown)||0)).slice(0,5);
+ for(const party of partyRecords){
+  const members=(party.memberIds||[]).map(id=>adventurers[id]||heads[id]).filter(Boolean);
+  const leader=adventurers[party.leaderId]||heads[party.leaderId];
+  const facts=[{level:1,key:'party_identity',value:party.name||party.id},
+   {level:1,key:'party_size',value:(party.memberIds||[]).length+' members'}];
+  if(leader)facts.push({level:2,key:'party_leader',value:(leader.name||leader.id)+' · '+(leader.className||'unknown class')});
+  facts.push({level:3,key:'party_strength',value:'Observed overall rank '+(party.overallRank||party.rank||'unknown')+'; guild '+(party.guildName||'independent')+'; renown '+Math.round(Number(party.renown)||0)});
+  if(members.length)facts.push({level:4,key:'party_members',value:members.slice(0,12).map(m=>(m.name||m.id)+' · '+(m.className||'unknown class')+' · '+(m.classRank||'F')+':'+Math.max(1,Number(m.level)||1)).join('; ')});
+  if(party.guildName)facts.push({level:5,key:'party_affiliation',value:'Affiliation confirmed: '+party.guildName});
+  snapshots.push({targetType:'party',targetId:String(party.id),targetName:String(party.name||party.id),
+   knowledgeRank:rivalIntelAverageRank(members.length?members:[leader]),facts});
+ }
+ const guilds=Object.values(world.intelligence?.order?.guilds||{}).filter(guild=>guild?.id)
+  .sort((a,b)=>(Number(b.treasury)||0)-(Number(a.treasury)||0)).slice(0,5);
+ for(const guild of guilds){
+  const affiliated=Object.values(parties).filter(p=>p.guildId===guild.id);
+  const members=[...new Set(affiliated.flatMap(p=>p.memberIds||[]))].map(id=>adventurers[id]||heads[id]).filter(Boolean);
+  const facts=[{level:1,key:'guild_identity',value:guild.name||guild.id},
+   {level:2,key:'guild_presence',value:affiliated.length+' affiliated adventurer parties identified'}];
+  if(affiliated.length)facts.push({level:3,key:'guild_parties',value:affiliated.slice(0,8).map(p=>(p.name||p.id)+' ('+(p.overallRank||p.rank||'unknown')+')').join('; ')});
+  facts.push({level:4,key:'guild_home_country',value:guild.countryId||'Unknown home country'});
+  snapshots.push({targetType:'guild',targetId:String(guild.id),targetName:String(guild.name||guild.id),
+   knowledgeRank:rivalIntelAverageRank(members),facts});
+ }
+ const dungeonRecords=Object.entries(order.dungeons||{}).filter(([id,dungeon])=>dungeon&&id)
+  .sort((a,b)=>String(a[1].name||a[0]).localeCompare(String(b[1].name||b[0]))).slice(0,5);
+ for(const [id,dungeon] of dungeonRecords){
+  const facts=[{level:1,key:'dungeon_identity',value:dungeon.name||id}];
+  if(dungeon.estimatedRank)facts.push({level:2,key:'estimated_danger',value:'Current independent estimate: '+dungeon.estimatedRank+' rank'});
+  if(Array.isArray(dungeon.knownFacts)&&dungeon.knownFacts.length)facts.push({level:3,key:'known_features',value:dungeon.knownFacts.slice(0,8).map(f=>typeof f==='string'?f:(f.summary||f.name||f.type||'Observed feature')).join('; ')});
+  const rank=dungeon.knowledgeRank||dungeon.ownerKnowledgeRank||dungeon.targetKnowledgeRank||'F';
+  snapshots.push({targetType:'dungeon',targetId:String(id),targetName:String(dungeon.name||id),knowledgeRank:String(rank).toUpperCase(),facts});
+ }
+ const headsList=Object.values(heads);
+ const worldFacts=[{level:1,key:'route_survey',value:'A wider-world survey identified '+Object.keys(countries).length+' countries, '+Object.keys(parties).length+' adventurer parties, and '+Object.keys(order.dungeons||{}).length+' recorded dungeons.'}];
+ if(countryRecords.length)worldFacts.push({level:2,key:'world_factions',value:countryRecords.map(country=>country.name||country.id).join('; ')});
+ snapshots.push({targetType:'world',targetId:'world',targetName:'The wider world',knowledgeRank:rivalIntelAverageRank(headsList),facts:worldFacts});
+ return snapshots;
+}
+
 async function processRivalDemonLordCohorts(targetGlobalTurn){
  const index=state?.world?.demonLordCohorts;
  if(!state?.started||!index?.ready||!(index.databaseId||index.storageSetId))return null;
@@ -394,8 +469,9 @@ async function processRivalDemonLordCohorts(targetGlobalTurn){
    const status=$("topStatus");
    if(status)status.textContent="Simulating rival Demon Lords · Turn "+progress.globalTurn+" · Sub-cohort "+progress.subCohortId+" · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
   };
-  const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed},showProgress,()=>runRivalTurns({
-   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,
+  const intelligenceTargets=buildRivalDemonLordIntelTargets();
+   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets},showProgress,()=>runRivalTurns({
+   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,intelligenceTargets,
    io:{loadRecords:ids=>loadDemonLordRecordsByIds(databaseId,ids),saveRecords:records=>saveDemonLordCohort(databaseId,records)}
   }));
   index.processing=false;
