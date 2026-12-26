@@ -4849,8 +4849,8 @@
   }
   function ensureVeterancyRecord(character){
     if(!character||typeof character!=="object")return null;
-    const hadXP=character.veterancyRecord&&Object.prototype.hasOwnProperty.call(character.veterancyRecord,"xp");
     const record=character.veterancyRecord&&typeof character.veterancyRecord==="object"?character.veterancyRecord:{};
+    const hasStoredStarCount=Object.prototype.hasOwnProperty.call(record,"stars");
     record.version=2;record.career={...veterancyCareerDefaults(),...(record.career||{})};
     for(const key of Object.keys(VETERANCY_CAREER_DEFAULTS))record.career[key]=Math.max(0,Math.floor(Number(record.career[key])||0));
     if(!record.career.kills)record.career.kills=Math.max(0,Math.floor(Number(character.kills)||Number(character.records?.kills)||0));
@@ -4862,8 +4862,8 @@
     if(!record.career.demonLordKills)record.career.demonLordKills=Math.max(0,Math.floor(Number(record.career.bossKills)||0));
     delete record.career.eliteKills;delete record.career.bossKills;delete record.career.deaths;delete record.career.woundsReceived;
     record.xp=Math.max(0,Number(record.xp??character.veterancyXP)||0);
-    record.stars=hadXP?Math.max(0,Math.min(10,Math.floor(Number(record.stars)||0))):veterancyStarCountForXP(record.xp);
-    record.veterancySP=Math.max(0,Math.floor(Number(record.veterancySP??character.veterancySP)||0));
+    record.stars=hasStoredStarCount?Math.max(0,Math.min(10,Math.floor(Number(record.stars)||0))):veterancyStarCountForXP(record.xp);
+    record.veterancySP=Math.max(0,Math.floor(Number(record.veterancySP??character.veterancySP??record.stars)||0));
     record.behaviorTotals={...VETERANCY_BEHAVIOR_DEFAULTS,...(record.behaviorTotals||{})};
     for(const key of Object.keys(VETERANCY_BEHAVIOR_DEFAULTS))record.behaviorTotals[key]=Number(record.behaviorTotals[key])||0;
     record.pendingBehaviorScores={...VETERANCY_BEHAVIOR_DEFAULTS,...(record.pendingBehaviorScores||{})};
