@@ -94,7 +94,8 @@ test("combat contribution earns Veterancy XP and each star grants five separate 
   assert.equal(summary.career.battlesWon, 3);
   assert.deepEqual(before, { level: hero.level, xp: hero.xp, totalXP: hero.totalXP });
   assert.equal(hero.veterancySP, 0, "non-Demon-Lord characters automatically invest Veterancy SP");
-  assert.equal(summary.statPointsPerStar, 5);\n  assert.equal(totalInvested() - beforeStatPoints, 5, "the class-based allocator invests all five points awarded for the star");
+  assert.equal(summary.statPointsPerStar, 5);
+  assert.equal(totalInvested() - beforeStatPoints, 5, "the class-based allocator invests all five points awarded for the star");
 });
 
 test("Demon Lord keeps Veterancy stat points available for manual investment", () => {
