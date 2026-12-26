@@ -26,19 +26,19 @@
   const SIMULATED_TURNS_PER_COHORT_CYCLE=9;
   const DUNGEON_TILESET_POOLS=Object.freeze({
     plains:Object.freeze(["forest","castle","town","factory"]),
-    forest:Object.freeze(["forest","castle","town","factory"]),
-    desert:Object.freeze(["castle","factory","cave","town"]),
-    mountains:Object.freeze(["cave","estate","castle"]),
-    hills:Object.freeze(["cave","estate","castle"]),
+    forest:Object.freeze(["forest"]),
+    desert:Object.freeze(["desert"]),
+    mountains:Object.freeze(["mountain"]),
+    hills:Object.freeze(["mountain"]),
     volcano:Object.freeze(["volcano"]),
-    arcane_rift:Object.freeze(["snow","town","cave"]),
+    arcane_rift:Object.freeze(["arcane_rift"]),
     tundra:Object.freeze(["snow"]),
-    mesa:Object.freeze(["town","factory","cave"]),
-    lakeland:Object.freeze(["forest","town"]),
-    riverland:Object.freeze(["forest","town"]),
-    coastland:Object.freeze(["town"])
+    mesa:Object.freeze(["mesa"]),
+    lakeland:Object.freeze(["lakeland"]),
+    riverland:Object.freeze(["riverland"]),
+    coastland:Object.freeze(["coastline"])
   });
-  const DUNGEON_TILESET_IDS=Object.freeze(["cave","forest","castle","estate","volcano","snow","factory","town"]);
+  const DUNGEON_TILESET_IDS=Object.freeze(["cave","forest","castle","estate","volcano","snow","factory","town","desert","mountain","arcane_rift","coastline","lakeland","mesa","riverland"]);
   function normalizeDungeonTerrain(value){
     const key=String(value||"plains").toLowerCase().trim().replace(/[ -]+/g,"_");
     return Object.prototype.hasOwnProperty.call(DUNGEON_TILESET_POOLS,key)?key:"plains";

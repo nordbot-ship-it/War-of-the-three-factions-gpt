@@ -103,30 +103,23 @@
     player.baseProfileStats=clone(definition.baseStats||{});
     return definition;
   }
-  const ROOM_CATALOG = {
-    corridor_horizontal:{name:"Horizontal Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"horizontal"},
-    corridor_vertical:{name:"Vertical Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"vertical"},
-    trap_corridor_horizontal:{name:"Horizontal Trap Corridor",dp:3,ap:18,kind:"trap",hostile:true,orientation:"horizontal"},
-    trap_corridor_vertical:{name:"Vertical Trap Corridor",dp:3,ap:18,kind:"trap",hostile:true,orientation:"vertical"},
-    wall:{name:"Wall",dp:0,ap:1,kind:"wall",hostile:false,blocking:true},
-    throne_room:{name:"Throne Room",dp:0,ap:0,kind:"special",hostile:false},
-    chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false},
-    prison_cell:{name:"Prison Cell",dp:3,ap:20,kind:"room",hostile:false,prisonerCapacity:8},
-    mud:{name:"Mud Terrain",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"mud"},
-    swamp:{name:"Swamp Terrain",dp:0,ap:6,kind:"terrain",hostile:false,terrain:"swamp"},
-    water:{name:"Shallow Water",dp:0,ap:5,kind:"terrain",hostile:false,terrain:"water"},
-    deep_water:{name:"Deep Water",dp:0,ap:8,kind:"terrain",hostile:false,terrain:"deep_water"},
-    rubble:{name:"Rubble Terrain",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"rubble"},
-    rough_terrain:{name:"Rough Ground",dp:0,ap:3,kind:"terrain",hostile:false,terrain:"rough_terrain"},
-    forest:{name:"Dense Forest",dp:0,ap:4,kind:"terrain",hostile:false,terrain:"forest"},
-    sand:{name:"Sand Terrain",dp:0,ap:3,kind:"terrain",hostile:false,terrain:"sand"},
-    guard_room:{name:"Guard Room",dp:2,ap:12,kind:"room",hostile:true},
-    trap_room:{name:"Trap Room",dp:3,ap:18,kind:"trap",hostile:true},
-    monster_den:{name:"Monster Den",dp:4,ap:20,kind:"room",hostile:true},
-    safe_room:{name:"Player Safe Room",dp:-50,ap:25,kind:"safe",hostile:false},
-    chest:{name:"Treasure Chest",dp:-1,ap:8,kind:"loot",hostile:false},
-    secret_loot:{name:"Secret Loot Room",dp:-15,ap:30,kind:"loot",hostile:false}
-  };
+  const ROOM_CATALOG = Object.freeze({
+    corridor_horizontal:{name:"Horizontal Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"horizontal",art:"corridor_h"},
+    corridor_vertical:{name:"Vertical Corridor",dp:0,ap:3,kind:"path",hostile:false,orientation:"vertical",art:"corridor_v"},
+    trap_corridor_horizontal:{name:"Horizontal Trap Corridor",dp:3,ap:18,kind:"trap",hostile:true,orientation:"horizontal",art:"trap_h"},
+    trap_corridor_vertical:{name:"Vertical Trap Corridor",dp:3,ap:18,kind:"trap",hostile:true,orientation:"vertical",art:"trap_v"},
+    wall:{name:"Wall",dp:0,ap:1,kind:"wall",hostile:false,blocking:true,art:"wall"},
+    throne_room:{name:"Throne Room",dp:0,ap:0,kind:"special",hostile:false,art:"throne"},
+    chamber:{name:"Empty Chamber",dp:0,ap:5,kind:"room",hostile:false,art:"chamber"},
+    prison_cell:{name:"Prison Cell",dp:3,ap:20,kind:"room",hostile:false,prisonerCapacity:8,art:"prison"},
+    monster_den:{name:"Monster Den",dp:5,ap:23,apRange:[14,32],dpRange:[3,8],kind:"room",hostile:true,art:"den"},
+    breeding_chamber:{name:"Breeding Chamber",dp:9,ap:31,apRange:[20,42],dpRange:[6,12],kind:"room",hostile:true,art:"breeding"},
+    vault:{name:"Vault / Treasury",dp:4,ap:27,apRange:[18,36],dpRange:[2,6],kind:"room",hostile:false,art:"vault"},
+    barracks:{name:"Barracks",dp:7,ap:23,apRange:[16,30],dpRange:[4,9],kind:"room",hostile:true,art:"barracks"},
+    armory:{name:"Armory",dp:7,ap:27,apRange:[18,35],dpRange:[4,9],kind:"room",hostile:false,art:"armory"},
+    safe_room:{name:"Safe Room",dp:-50,ap:25,kind:"safe",hostile:false,art:"safe"},
+    chest:{name:"Chest Room",dp:-1,ap:8,kind:"loot",hostile:false,art:"chest"}
+  });
   const RECIPES = window.GameItemCatalog.recipes;
   const CONDITION_CATALOG = {
     invader_limit_12:{name:"Limited Incursion",description:"No more than 12 invaders may enter at once.",dp:80,ap:100,approved:true},
@@ -217,7 +210,7 @@
     const cells = [];
     for (let y=0;y<10;y++) for (let x=0;x<10;x++) {
       const type = (x===0&&y===0)?"entrance":(x===9&&y===9)?"core":(x===8&&y===9)?"throne_room":(x===1&&y===0)?"corridor_horizontal":"empty";
-      cells.push({x,y,type,room:null,unitIds:[]});
+      cells.push({x,y,type,room:null,unitIds:[],artVariant:Math.floor(Math.random()*8)});
     }
     const state={
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
@@ -562,22 +555,55 @@
       }
     }return false;
   }
+  function dungeonRoomCostSeed(s,floorId,roomKey,x,y){
+    const sequence=Math.max(0,Number(s?.dungeon?.rooms?.length)||0);
+    return stableDemonLordSeed([
+      Number(s?.meta?.seed)||1,String(floorId),String(roomKey),Number(x)||0,Number(y)||0,sequence
+    ].join("|"));
+  }
+  function resolveRoomPlacementCosts(s,floorId,roomKey,x,y){
+    const definition=ROOM_CATALOG[roomKey];
+    if(!definition)throw new Error("Unknown room template.");
+    const seed=dungeonRoomCostSeed(s,floorId,roomKey,x,y);
+    const roll=(range,salt)=>{
+      if(!Array.isArray(range)||range.length<2)return null;
+      const min=Math.min(Number(range[0])||0,Number(range[1])||0);
+      const max=Math.max(Number(range[0])||0,Number(range[1])||0);
+      const value=(stableDemonLordSeed(seed+":"+salt)/4294967296);
+      return min+Math.floor(value*(max-min+1));
+    };
+    const apValue=roll(definition.apRange,"ap"),dpValue=roll(definition.dpRange,"dp");
+    return {
+      ap:Math.max(0,Number(apValue??definition.ap)||0),
+      dp:Number(dpValue??definition.dp)||0
+    };
+  }
+  function roomArtVariant(s,floorId,roomKey,x,y){
+    const seed=stableDemonLordSeed([
+      Number(s?.meta?.seed)||1,String(floorId),String(roomKey),Number(x)||0,Number(y)||0,
+      Math.max(0,Number(s?.dungeon?.rooms?.length)||0),"art"
+    ].join("|"));
+    return seed%8;
+  }
   function placeRoom(s,floorId,roomKey,x,y) {
     const def=ROOM_CATALOG[roomKey];if(!def)throw new Error("Unknown room template.");
     const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Room position is outside the floor.");
     if((x===f.entrance.x&&y===f.entrance.y)||(x===f.core.x&&y===f.core.y))throw new Error("The entrance and core cannot be replaced.");
     if(roomKey==="throne_room"&&s.dungeon.rooms.some(r=>r.template==="throne_room"))throw new Error("Only one Throne Room can exist in the dungeon.");
     if(s.dungeon.rooms.some(r=>r.floorId===floorId&&r.x===x&&r.y===y))throw new Error("That tile is already occupied.");
-    const nextDP=s.player.dpUsed+def.dp;
+    const costs=resolveRoomPlacementCosts(s,floorId,roomKey,x,y),nextDP=s.player.dpUsed+costs.dp;
     if(nextDP>s.player.dpCapacity)throw new Error("Dungeon Point capacity exceeded.");
-    spendAP(s,def.ap);
-    const room={id:uid("room"),floorId,template:roomKey,name:def.name,x,y,...(def.orientation?{orientation:def.orientation}:{}),dp:def.dp,apCost:def.ap,blocking:!!def.blocking,hostile:def.hostile};
+    spendAP(s,costs.ap);
+    const artVariant=roomArtVariant(s,floorId,roomKey,x,y);
+    const room={id:uid("room"),floorId,template:roomKey,name:def.name,x,y,
+      ...(def.orientation?{orientation:def.orientation}:{}),dp:costs.dp,apCost:costs.ap,
+      artVariant,blocking:!!def.blocking,hostile:def.hostile};
     s.dungeon.rooms.push(room);s.player.dpUsed=nextDP;cellAt(f,x,y).room=room.id;
     if(!pathExists(f,s.dungeon.rooms.filter(r=>r.floorId===floorId))) {
-      s.dungeon.rooms.pop();cellAt(f,x,y).room=null;s.player.dpUsed-=def.dp;s.player.ap+=def.ap;
+      s.dungeon.rooms.pop();cellAt(f,x,y).room=null;s.player.dpUsed-=costs.dp;s.player.ap+=costs.ap;
       throw new Error("That placement would break the required path between entrance and core.");
     }
-    addEvent(s,"dungeon",`${def.name} placed at (${x+1}, ${y+1}).`,{roomId:room.id});
+    addEvent(s,"dungeon",`${def.name} placed at (${x+1}, ${y+1}) for ${costs.ap} AP and ${costs.dp} DP.`,{roomId:room.id,artVariant,...costs});
     return clone(room);
   }
   function moveDungeonMarker(s,marker,x,y,floorId="floor-1") {
@@ -722,7 +748,7 @@
   function addFloor(s,name="New Floor") {
     if(s.dungeon.floors.length>=s.player.level)throw new Error("Your dungeon cannot have more floors than your Demon Lord level.");
     spendAP(s,1000);const id=uid("floor"),cells=[];
-    for(let y=0;y<10;y++)for(let x=0;x<10;x++)cells.push({x,y,type:x===0&&y===0?"stairs-up":x===9&&y===9?"stairs-down":"empty",room:null,unitIds:[]});
+    for(let y=0;y<10;y++)for(let x=0;x<10;x++)cells.push({x,y,type:x===0&&y===0?"stairs-up":x===9&&y===9?"stairs-down":"empty",room:null,unitIds:[],artVariant:Math.floor(Math.random()*8)});
     const previousFloor=s.dungeon.floors[s.dungeon.floors.length-1];
     const f={id,level:s.dungeon.floors.length+1,name,width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false,...(previousFloor?.tileSet?{tileSet:previousFloor.tileSet}:{}),...(s.dungeon.terrainType?{terrainType:s.dungeon.terrainType}:{})};
     s.dungeon.floors.push(f);addEvent(s,"dungeon",`${name} constructed for 1,000 AP.`);return clone(f);
@@ -1130,10 +1156,10 @@
     const dungeonTerrain=String(record.dungeon?.terrainType||territory.terrain||"plains").toLowerCase().trim().replace(/[ -]+/g,"_");
     const dungeonTileSet=String(record.dungeon?.tileSetId||"");
     const terrainTileSetPools={
-      plains:["forest","castle","town","factory"],forest:["forest","castle","town","factory"],
-      desert:["castle","factory","cave","town"],mountains:["cave","estate","castle"],hills:["cave","estate","castle"],
-      volcano:["volcano"],arcane_rift:["snow","town","cave"],tundra:["snow"],mesa:["town","factory","cave"],
-      lakeland:["forest","town"],riverland:["forest","town"],coastland:["town"]
+      plains:["forest","castle","town","factory"],forest:["forest"],
+      desert:["desert"],mountains:["mountain"],hills:["mountain"],
+      volcano:["volcano"],arcane_rift:["arcane_rift"],tundra:["snow"],mesa:["mesa"],
+      lakeland:["lakeland"],riverland:["riverland"],coastland:["coastline"]
     };
     const terrainPool=terrainTileSetPools[dungeonTerrain]||terrainTileSetPools.plains;
     const fallbackIndex=stableDemonLordSeed(String(record.id)+"|"+dungeonTerrain)%terrainPool.length;
@@ -1216,13 +1242,14 @@
   ]);
   const RIVAL_ROOM_SPOTS=Object.freeze({
     wall:[[4,1],[6,2],[5,6],[2,6]],
-    trap_room:[[4,2],[5,2],[4,5],[6,6],[1,5]],
     trap_corridor_horizontal:[[3,3],[5,3],[6,5]],
     trap_corridor_vertical:[[2,3],[6,4],[7,6]],
-    guard_room:[[3,1],[7,1],[7,3],[7,5],[4,6],[1,4]],
+    barracks:[[3,1],[7,1],[7,3],[7,5],[4,6],[1,4]],
+    armory:[[3,2],[6,2],[4,6],[6,6]],
     monster_den:[[6,5],[7,6],[5,6],[4,7]],
     chest:[[3,3],[6,3],[5,5],[7,7]],
-    secret_loot:[[2,3],[6,2],[5,7]],
+    vault:[[2,3],[6,2],[5,7]],
+    breeding_chamber:[[2,5],[6,5],[3,7]],
     prison_cell:[[1,2],[2,3],[6,7]],
     chamber:[[5,1],[6,5],[7,7]]
   });
@@ -1245,10 +1272,10 @@
     const greed=Math.max(0,Math.min(100,Number(traits.greed??50)));
     const aggression=Math.max(0,Math.min(100,Number(traits.aggression??50)));
     if(roomKey==="wall")return {id:"dungeon_misdirection",preferredFor:["trickster","mastermind"],weight:1+caution/250};
-    if(roomKey==="trap_room"||roomKey.startsWith("trap_corridor"))return {id:"trap_construction",preferredFor:["trickster","mastermind"],weight:1+caution/150+aggression/300};
-    if(roomKey==="chest"||roomKey==="secret_loot")return {id:"loot_bait",preferredFor:["trickster","mastermind"],weight:1+greed/100};
-    if(roomKey==="monster_den")return {id:"monster_den",preferredFor:["zerger","trickster","mastermind","general"],weight:1+aggression/180};
-    if(roomKey==="guard_room"||roomKey==="prison_cell")return {id:"guard_position",preferredFor:["fighter","head_on","general","crafter","mage"],weight:1+caution/200};
+    if(roomKey.startsWith("trap_corridor"))return {id:"trap_construction",preferredFor:["trickster","mastermind"],weight:1+caution/150+aggression/300};
+    if(roomKey==="chest"||roomKey==="vault")return {id:"loot_bait",preferredFor:["trickster","mastermind"],weight:1+greed/100};
+    if(roomKey==="monster_den"||roomKey==="breeding_chamber")return {id:"monster_den",preferredFor:["zerger","trickster","mastermind","general"],weight:1+aggression/180};
+    if(roomKey==="barracks"||roomKey==="armory"||roomKey==="prison_cell")return {id:"guard_position",preferredFor:["fighter","head_on","general","crafter","mage"],weight:1+caution/200};
     return {id:"efficient_layout",preferredFor:["crafter","general"],weight:1};
   }
   function rivalRoomPositions(s,floorId,roomKey,freePositions){
@@ -1266,7 +1293,7 @@
     const role=String(definition.role||"").toLowerCase();
     let targets;
     if(["tank","melee"].includes(role)){
-      targets=s.dungeon.rooms.filter(room=>room.floorId===floorId&&room.template==="guard_room");
+      targets=s.dungeon.rooms.filter(room=>room.floorId===floorId&&["barracks","armory"].includes(room.template));
       if(!targets.length)targets=[{x:3,y:1},{x:7,y:3},{x:7,y:5}];
     }else if(["mage","ranged","healer","support"].includes(role)){
       targets=s.dungeon.rooms.filter(room=>room.floorId===floorId&&["chamber","safe_room"].includes(room.template));
@@ -1300,23 +1327,27 @@
         if(plan.anchor&&!rivalDungeonCellCovered(s,floorId,plan.anchor.x,plan.anchor.y))continue;
         const next=plan.cells.find(item=>!rivalDungeonCellCovered(s,floorId,item.x,item.y));
         if(!next||!freePositions.some(item=>item.x===next.x&&item.y===next.y))continue;
-        const definition=ROOM_CATALOG[next.roomKey];
-        if(!definition||definition.ap>remaining||p.dpUsed+definition.dp>p.dpCapacity)continue;
+        const definition=ROOM_CATALOG[next.roomKey],costs=resolveRoomPlacementCosts(s,floorId,next.roomKey,next.x,next.y);
+        if(!definition||costs.ap>remaining||p.dpUsed+costs.dp>p.dpCapacity)continue;
         actions.push({id:plan.id,type:"place_room",roomKey:next.roomKey,floorId,x:next.x,y:next.y,
-          apCost:definition.ap,weight:plan.id==="main_route"?1.2:1,preferredFor:[...plan.preferredFor]});
+          apCost:costs.ap,dpCost:costs.dp,weight:plan.id==="main_route"?1.2:1,preferredFor:[...plan.preferredFor]});
       }
-      const roomKeys=["wall","trap_room","trap_corridor_horizontal","trap_corridor_vertical","guard_room","monster_den","chest","secret_loot","prison_cell","chamber"];
+      const roomKeys=["wall","trap_corridor_horizontal","trap_corridor_vertical","barracks","armory","monster_den","breeding_chamber","vault","chest","prison_cell","chamber"];
       for(const roomKey of roomKeys){
         const definition=ROOM_CATALOG[roomKey];
-        if(!definition||definition.ap>remaining||p.dpUsed+definition.dp>p.dpCapacity)continue;
+        if(!definition)continue;
         const preference=rivalRoomAction(roomKey,personality);
         let selectedPosition=null;
         for(const position of rivalRoomPositions(s,floorId,roomKey,freePositions)){
           try{placeRoom(rivalActionShadow(s),floorId,roomKey,position.x,position.y);selectedPosition=position;break;}
           catch(error){}
         }
-        if(selectedPosition)actions.push({id:preference.id,type:"place_room",roomKey,floorId,...selectedPosition,
-          apCost:definition.ap,weight:preference.weight||1,preferredFor:preference.preferredFor});
+        if(selectedPosition){
+          const costs=resolveRoomPlacementCosts(s,floorId,roomKey,selectedPosition.x,selectedPosition.y);
+          if(costs.ap<=remaining&&p.dpUsed+costs.dp<=p.dpCapacity)
+            actions.push({id:preference.id,type:"place_room",roomKey,floorId,...selectedPosition,
+              apCost:costs.ap,dpCost:costs.dp,weight:preference.weight||1,preferredFor:preference.preferredFor});
+        }
       }
       const groundFloor=currentFloor;
       if(groundFloor&&!groundFloor.lightingConfigured&&remaining>=100){
@@ -5042,6 +5073,8 @@
         unit.classPersonality=normalizePlaystyle(match.playstyle||match.ai_playstyle||{});
         const classPrefs=match.skill_preferences||match.skillPreferences||{};
         unit.classPersonality.skill_preferences={...classPrefs,...(unit.classPersonality.skill_preferences||{})};
+        const classTrapDetection=Number(match.starting_stats?.trapDetection??match.startingStats?.trapDetection);
+        if(Number.isFinite(classTrapDetection))unit.trapDetection=clamp(classTrapDetection,10,98);
       }else{
         unit.classPersonality=normalizePlaystyle(unit.classPersonality||unit.playstyle||{});
       }
@@ -6140,15 +6173,111 @@
     addEvent(session,"combat","You invaded "+b.rivalInvasion.rivalName+"'s persistent dungeon.",{rivalLordId,territoryId:options.territoryId||null,invasionId:b.rivalInvasion.invasionId});
     return session;
   }
-  function canDetectDungeonTraps(unit){
-    if(!unit)return false;
-    if(unit.canDetectTraps===true||unit.trapDetection===true||unit.traits?.trapDetection===true)return true;
-    const skills=[...(unit.skills||[]),...(unit.activeSkills||[]),...(unit.passiveSkills||[])];
-    return skills.some(skill=>{
-      const id=String(skill?.id||skill?.key||skill?.name||skill||"").toLowerCase().replace(/[ -]+/g,"_");
-      return id==="trap_detection"||id==="detect_traps";
-    });
+  const TRAP_EVASION_RANK_BONUS=Object.freeze({F:0,E:5,D:10,C:18,B:28,A:42,S:65,"S+":68,SS:70,SSR:72});
+  function isDungeonTrapRoom(room){
+    return !!room&&(/^trap_corridor_/.test(String(room.template||""))||String(room.template||"")==="trap_room");
   }
+  function trapDetectionChance(unit){
+    const raw=Number(unit?.trapDetection??unit?.baseStats?.trapDetection??unit?.stats?.trapDetection);
+    return clamp(Number.isFinite(raw)?raw:10,10,98);
+  }
+  function trapEvasionChance(unit){
+    const attributes=combatAttributes(unit||{});
+    const raw=Number(unit?.evasion??unit?.baseStats?.evasion??unit?.stats?.evasion??attributes?.evasion);
+    const fallback=String(unit?.role||"").toLowerCase()==="rogue"?62:
+      ["ranged","assassin","scout"].includes(String(unit?.role||"").toLowerCase())?52:
+      ["tank","melee"].includes(String(unit?.role||"").toLowerCase())?38:42;
+    const rank=String(unit?.rank??unit?.overallRank??"F").toUpperCase();
+    return clamp((Number.isFinite(raw)?raw:fallback)+(TRAP_EVASION_RANK_BONUS[rank]||0),0,98);
+  }
+  function trapKnowledgeForSide(b,side){
+    b.trapKnowledge=b.trapKnowledge&&typeof b.trapKnowledge==="object"?b.trapKnowledge:{};
+    const key=side==="enemy"?"enemyDiscoveredRoomIds":"playerDiscoveredRoomIds";
+    b.trapKnowledge[key]=Array.isArray(b.trapKnowledge[key])?b.trapKnowledge[key]:[];
+    if(b.rivalInvasion?.active&&side==="player"){
+      b.rivalInvasion.discoveredTrapRoomIds=Array.isArray(b.rivalInvasion.discoveredTrapRoomIds)
+        ?b.rivalInvasion.discoveredTrapRoomIds:[];
+      return b.rivalInvasion.discoveredTrapRoomIds;
+    }
+    return b.trapKnowledge[key];
+  }
+  function processAdjacentDungeonTrapDetection(s,b=s?.combat){
+    if(!s?.dungeon||!b?.active)return {detected:[]};
+    const ownerSide=b.rivalInvasion?.active?"enemy":"player";
+    const traps=(s.dungeon.rooms||[]).filter(room=>String(room.floorId)===String(b.floorId)&&isDungeonTrapRoom(room));
+    const sides=[
+      {side:"player",units:[s.player,...(s.units||[]).filter(unit=>unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId)]},
+      {side:"enemy",units:(b.enemies||[]).filter(unit=>unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId)}
+    ];
+    const detected=[];
+    for(const group of sides){
+      if(group.side===ownerSide)continue;
+      const known=new Set(trapKnowledgeForSide(b,group.side).map(String));
+      for(const unit of group.units){
+        if(!unit||unit.status!=="active"||Number(unit.hp)<=0||!unit.position)continue;
+        for(const trap of traps){
+          const trapId=String(trap.id);
+          if(known.has(trapId))continue;
+          const distance=Math.max(Math.abs(Number(unit.position.x)-Number(trap.x)),Math.abs(Number(unit.position.y)-Number(trap.y)));
+          if(distance!==1)continue;
+          if(b.rivalInvasion?.active&&group.side==="player"&&
+             !stealthLineOfSight(s,b,unit.position,{x:trap.x,y:trap.y},1))continue;
+          if(Math.random()*100>=trapDetectionChance(unit))continue;
+          known.add(trapId);
+          trapKnowledgeForSide(b,group.side).push(trapId);
+          detected.push({unitId:String(unit.id||"player"),trapRoomId:trapId,side:group.side});
+          if(group.side==="player"||!b.rivalInvasion?.active)
+            b.log.unshift((unit.name||"A creature")+" detected a nearby trap.");
+        }
+      }
+    }
+    if(b.rivalInvasion?.active)refreshRivalInvasionVisibility(s);
+    return {detected};
+  }
+  function resolveDungeonTrapEntry(s,b,unit,from,to,side=null){
+    if(!s?.dungeon||!b?.active||!unit||!from||!to)return {triggered:false,reason:"invalid"};
+    if(Number(from.x)===Number(to.x)&&Number(from.y)===Number(to.y))return {triggered:false,reason:"no_movement"};
+    const room=(s.dungeon.rooms||[]).find(item=>String(item.floorId)===String(b.floorId)&&
+      Number(item.x)===Number(to.x)&&Number(item.y)===Number(to.y)&&isDungeonTrapRoom(item));
+    if(!room)return {triggered:false,reason:"no_trap"};
+    const moverSide=side||(b.enemies?.includes(unit)?"enemy":"player");
+    const ownerSide=b.rivalInvasion?.active?"enemy":"player";
+    if(moverSide===ownerSide)return {triggered:false,reason:"owner"};
+    b.trapKnowledge=b.trapKnowledge&&typeof b.trapKnowledge==="object"?b.trapKnowledge:{};
+    b.trapKnowledge.attemptedUnitTrapKeys=Array.isArray(b.trapKnowledge.attemptedUnitTrapKeys)?b.trapKnowledge.attemptedUnitTrapKeys:[];
+    b.trapKnowledge.triggeredRoomIds=Array.isArray(b.trapKnowledge.triggeredRoomIds)?b.trapKnowledge.triggeredRoomIds:[];
+    b.trapKnowledge.avoidedUnitTrapKeys=Array.isArray(b.trapKnowledge.avoidedUnitTrapKeys)?b.trapKnowledge.avoidedUnitTrapKeys:[];
+    const trapId=String(room.id),attemptKey=trapId+"|"+String(unit.id||"player");
+    if(b.trapKnowledge.triggeredRoomIds.includes(trapId)||b.trapKnowledge.attemptedUnitTrapKeys.includes(attemptKey))
+      return {triggered:false,reason:"already_attempted"};
+    b.trapKnowledge.attemptedUnitTrapKeys.push(attemptKey);
+    if(b.partyState){
+      b.partyState.trapsAttempted=Array.isArray(b.partyState.trapsAttempted)?b.partyState.trapsAttempted:[];
+      if(!b.partyState.trapsAttempted.includes(trapId))b.partyState.trapsAttempted.push(trapId);
+    }
+    const evasion=trapEvasionChance(unit),roll=Math.random()*100;
+    if(roll<evasion){
+      b.trapKnowledge.avoidedUnitTrapKeys.push(attemptKey);
+      b.log.unshift((unit.name||"A creature")+" evaded a dungeon trap ("+Math.round(evasion)+"% evasion).");
+      return {triggered:false,evaded:true,trapRoomId:trapId,evasionChance:evasion};
+    }
+    b.trapKnowledge.triggeredRoomIds.push(trapId);
+    if(b.partyState){
+      b.partyState.trapsTriggered=Array.isArray(b.partyState.trapsTriggered)?b.partyState.trapsTriggered:[];
+      if(!b.partyState.trapsTriggered.includes(trapId))b.partyState.trapsTriggered.push(trapId);
+    }
+    const maxHp=Math.max(1,Number(unit.maxHp??unit.baseMaxHp)||1);
+    const damage=Math.max(1,Math.ceil(maxHp*.33));
+    const before=Math.max(0,Number(unit.hp)||0);
+    unit.hp=Math.max(0,before-damage);
+    unit.lastTrapDamage=damage;
+    if(unit.hp<=0&&unit!==s.player&&unit.status==="active"){
+      unit.status="downed";unit.downedHp=1;unit.downedAtTurn=b.turn;
+    }
+    b.log.unshift("A dungeon trap struck "+(unit.name||"a creature")+" for "+damage+" damage (33% of maximum HP).");
+    return {triggered:true,trapRoomId:trapId,damage,evasionChance:evasion};
+  }
+  function canDetectDungeonTraps(unit){return trapDetectionChance(unit)>0;}
   function refreshRivalInvasionVisibility(s){
     const b=s?.combat,info=b?.rivalInvasion;
     if(!info?.active)return null;
@@ -6169,20 +6298,9 @@
     }
     const mapped=new Set([...(info.mappedTiles||[]).map(String),...visible]);
     const discovered=new Set((info.discoveredTrapRoomIds||[]).map(String));
-    for(const room of s.dungeon.rooms||[]){
-      if(room.floorId!==b.floorId||!/^trap_corridor_/.test(String(room.template||"")))continue;
-      if(info.scoutedTrapRoomIds?.includes?.(String(room.id)))discovered.add(String(room.id));
-      if(discovered.has(String(room.id)))continue;
-      for(const observer of observers){
-        if(!canDetectDungeonTraps(observer.unit))continue;
-        const detectionRange=Math.max(1,Math.floor(Number(observer.unit.trapDetectionRange)||1));
-        const distance=Math.max(Math.abs(room.x-observer.position.x),Math.abs(room.y-observer.position.y));
-        if(distance>detectionRange||!visible.has(room.x+","+room.y))continue;
-        if(stealthLineOfSight(s,b,observer.position,{x:room.x,y:room.y},detectionRange)){
-          discovered.add(String(room.id));break;
-        }
-      }
-    }
+    for(const room of s.dungeon.rooms||[])
+      if(room.floorId===b.floorId&&info.scoutedTrapRoomIds?.includes?.(String(room.id)))discovered.add(String(room.id));
+    for(const id of trapKnowledgeForSide(b,"player"))discovered.add(String(id));
     info.visibleTiles=[...visible];
     info.mappedTiles=[...mapped];
     info.discoveredTrapRoomIds=[...discovered];
@@ -6276,11 +6394,15 @@
       if(profile.name!=="Super slow")throw new Error("Not enough Battle Points to move.");
       b.movementLockedNextTurn=true;b.movementLocked=true;b.bp=0;
       if(inPartyCombat)s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);
+      let trapFrom={x:b.playerPosition.x,y:b.playerPosition.y};
+      for(const next of path){resolveDungeonTrapEntry(s,b,s.player,trapFrom,next,"player");trapFrom={x:next.x,y:next.y};}
       b.playerPosition=path[path.length-1];s.player.position={...b.playerPosition};s.player.currentFloorId=b.floorId;s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);if(s.player.currentLightLevel>4)s.player.vampiricDarknessTurns=0;applyExtremeLightEffects(s,b,s.player);
       b.log.unshift("Demon Lord committed to an overlong movement, spending all remaining BP. Movement recovery will prevent movement next turn and halve that turn's BP.");
       return clone(b.playerPosition);
     }
     if(inPartyCombat){b.bp=Math.max(0,Math.round((b.bp-actualBPCost)*100)/100);s.player.stamina=Math.max(0,Number(s.player.stamina??effectiveMaxStamina(s.player))-staminaCost);}
+    let trapFrom={x:b.playerPosition.x,y:b.playerPosition.y};
+    for(const next of path){resolveDungeonTrapEntry(s,b,s.player,trapFrom,next,"player");trapFrom={x:next.x,y:next.y};}
     b.playerPosition=path[path.length-1];s.player.position={...b.playerPosition};s.player.currentFloorId=b.floorId;s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);if(s.player.currentLightLevel>4)s.player.vampiricDarknessTurns=0;
     b.log.unshift("Demon Lord "+(sprint?"dashed two tiles":"walked one tile")+(inPartyCombat?" · "+actualBPCost+" BP · "+staminaCost+" stamina.":" · exploration movement (no BP or stamina cost)."));
     return clone(b.playerPosition);
@@ -6980,6 +7102,7 @@
       b.log.unshift(unit.name+" used a "+key+" potion and restored "+(unit[key]-before)+" "+key+".");return true;
     };
     const allies=livingAllies(),enemies=livingEnemies();
+    processAdjacentDungeonTrapDetection(s,b);
     for(const unit of [s.player,...allies,...enemies])applyExtremeLightEffects(s,b,unit);
 
     const prepareMovementTurn=unit=>{const p=movementProfile(unit),baseBP=Number.isFinite(Number(unit.battlePoints))?Number(unit.battlePoints):p.bp,recovering=!!unit.movementLockedNextTurn;unit.turnBP=recovering?Math.floor(baseBP/2):baseBP;unit.turnBPMax=baseBP;unit.movementLocked=recovering;unit.movementLockedNextTurn=false;if(recovering)b.log.unshift(unit.name+" is movement-locked this turn and has half BP after overcommitting last turn.");};
@@ -6994,13 +7117,18 @@
         if(p.name!=="Super slow")return false;
         unit.turnBP=0;unit.movementLockedNextTurn=true;unit.movementLocked=true;
         unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
-        unit.position={x:next.x,y:next.y};unit.currentLightLevel=lightLevelAt(s,next,b.floorId);applyExtremeLightEffects(s,b,unit);
+        const trapFrom={x:unit.position.x,y:unit.position.y};
+        unit.position={x:next.x,y:next.y};
+        resolveDungeonTrapEntry(s,b,unit,trapFrom,next,b.enemies.includes(unit)?"enemy":"player");
+        unit.currentLightLevel=lightLevelAt(s,next,b.floorId);applyExtremeLightEffects(s,b,unit);
       for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={x:next.x,y:next.y};follower.floorId=unit.floorId;}
       return true;
       }
       unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-cost)*100)/100);
       unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
+      const trapFrom={x:unit.position.x,y:unit.position.y};
       unit.position={x:next.x,y:next.y};
+      resolveDungeonTrapEntry(s,b,unit,trapFrom,next,b.enemies.includes(unit)?"enemy":"player");
       for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={x:next.x,y:next.y};follower.floorId=unit.floorId;}
       return true;
     };
@@ -7021,7 +7149,18 @@
       const staminaCost=p.sprintStamina*Math.max(...terrains.map(v=>v.stamina));
       const plans=group.map(member=>{const profile=movementProfile(member);return {member,bpCost:profile.sprintBP*Math.max(...terrains.map(v=>v.bp)),staminaCost:profile.sprintStamina*Math.max(...terrains.map(v=>v.stamina))};});
       if(plans.some(plan=>Number(plan.member.stamina??effectiveMaxStamina(plan.member))<plan.staminaCost||(Number(plan.member.turnBP??movementProfile(plan.member).bp)<plan.bpCost&&movementProfile(plan.member).name!=="Super slow")))return false;
-      for(const plan of plans){const available=Number(plan.member.turnBP??movementProfile(plan.member).bp);if(available<plan.bpCost){plan.member.turnBP=0;plan.member.movementLockedNextTurn=true;plan.member.movementLocked=true;b.log.unshift(plan.member.name+" overcommitted its opening sprint and will lose movement next turn.");}else plan.member.turnBP=Math.max(0,Math.round((available-plan.bpCost)*100)/100);plan.member.stamina=Math.max(0,Number(plan.member.stamina??effectiveMaxStamina(plan.member))-plan.staminaCost);plan.member.position={...path[1]};}
+      for(const plan of plans){
+        const available=Number(plan.member.turnBP??movementProfile(plan.member).bp);
+        if(available<plan.bpCost){plan.member.turnBP=0;plan.member.movementLockedNextTurn=true;plan.member.movementLocked=true;b.log.unshift(plan.member.name+" overcommitted its opening sprint and will lose movement next turn.");}
+        else plan.member.turnBP=Math.max(0,Math.round((available-plan.bpCost)*100)/100);
+        plan.member.stamina=Math.max(0,Number(plan.member.stamina??effectiveMaxStamina(plan.member))-plan.staminaCost);
+        let trapFrom={...start};
+        for(const nextTile of path){
+          resolveDungeonTrapEntry(s,b,plan.member,trapFrom,nextTile,b.enemies.includes(plan.member)?"enemy":"player");
+          trapFrom={...nextTile};
+        }
+        plan.member.position={...path[1]};
+      }
       b.log.unshift((group.length>1?group.length+" "+unit.name+" party members":unit.name)+" opened combat with a two-tile sprint ("+side+") · "+bpCost+" BP each · "+staminaCost+" stamina each.");return true;
     };
     if(b.openingSprintPending){
@@ -7697,10 +7836,16 @@
       if(!found||party.discoveries.includes(found.id))return;
       party.discoveries.push(found.id);
       if(found.template==="chest"||found.template==="secret_loot"){const reward=rollDungeonChestLoot(s);party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn,reward});b.log.unshift("The human party looted "+found.name+": "+reward.label+".");}
-      if(/^trap_/.test(found.template)&&!party.trapsAttempted.includes(found.id)){
-        party.trapsAttempted.push(found.id);const trapChance=raidProfile.trapChance;
-        if(Math.random()<trapChance){party.trapsTriggered.push(found.id);const trapDamage=Math.max(1,Math.ceil((Number(e.maxHp)||1)*.15));e.hp=Math.max(0,(Number(e.hp)||0)-trapDamage);applyWound(e,trapDamage,"trap");if(e.hp<=0&&e.status!=="defeated"){e.status="defeated";e.icon="💀";e.killedByTrap=true;party.enemyKills=(party.enemyKills||0)+1;s.player.kills.players=(s.player.kills.players||0)+1;awardCombatKillXP(s,b,e,s.player);b.log.unshift(e.name+" was killed by a dungeon trap. The Demon Lord gained the kill XP.");}else b.log.unshift("A dungeon trap triggered against "+e.name+" for "+trapDamage+" damage ("+Math.round(trapChance*100)+"% objective risk).");}
-        else b.log.unshift("The party avoided a trap in "+found.name+" ("+Math.round(trapChance*100)+"% trigger chance).");
+      if(isDungeonTrapRoom(found)&&!party.trapsAttempted.includes(found.id)){
+        party.trapsAttempted.push(found.id);
+        const detection=trapDetectionChance(e),detected=Math.random()*100<detection,evasion=trapEvasionChance(e);
+        if(detected)b.log.unshift(e.name+" detected the trap in "+found.name+" ("+Math.round(detection)+"% detection).");
+        else if(Math.random()*100>=evasion){
+          party.trapsTriggered.push(found.id);const trapDamage=Math.max(1,Math.ceil((Number(e.maxHp)||1)*.33));
+          e.hp=Math.max(0,(Number(e.hp)||0)-trapDamage);
+          if(e.hp<=0&&e.status!=="defeated"){e.status="defeated";e.icon="💀";e.killedByTrap=true;party.enemyKills=(party.enemyKills||0)+1;s.player.kills.players=(s.player.kills.players||0)+1;awardCombatKillXP(s,b,e,s.player);b.log.unshift(e.name+" was killed by a dungeon trap. The Demon Lord gained the kill XP.");}
+          else b.log.unshift("A dungeon trap struck "+e.name+" for "+trapDamage+" damage (33% of maximum HP).");
+        }else b.log.unshift(e.name+" evaded a trap in "+found.name+" ("+Math.round(evasion)+"% evasion).");
       }
       if(objective==="questing"&&party.quest&&!party.questCompleted&&party.quest.targetType==="room"&&(found.id===party.quest.targetId||found.template===party.quest.targetId||!party.quest.targetId)){
         if(party.quest.action==="destroy")found.destroyed=true;
@@ -9301,7 +9446,7 @@
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,startRivalDemonLordInvasionCombat,refreshRivalInvasionVisibility,applyRivalInvasionCombatOutcome,refreshRivalInvasionDefenders,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,startRivalDemonLordInvasionCombat,refreshRivalInvasionVisibility,applyRivalInvasionCombatOutcome,refreshRivalInvasionDefenders,trapDetectionChance,trapEvasionChance,processAdjacentDungeonTrapDetection,resolveDungeonTrapEntry,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();

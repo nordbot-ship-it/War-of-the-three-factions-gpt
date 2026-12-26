@@ -74,6 +74,7 @@
   function elementFor(index,offset=0){return (index+offset)%7===6?null:ELEMENTS[(index+offset)%6];}
   function makeClassRoster(c) {
     const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
+    const trapDetection=Math.max(10,Math.min(98,Number(c?.starting_stats?.trapDetection??c?.startingStats?.trapDetection)||10));
     const active=ACTIVE_FORMS.map((form,i)=>{
       const actionType=category==="Tank"?(i===2?"control":[3,6,7,8,9].includes(i)?"support":"physical"):category==="Mage"?"spell":category==="Healer"?(i<3?"spell":"support"):category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
       const physical=actionType==="physical"||actionType==="ranged",spell=actionType==="spell",support=actionType==="support";
@@ -96,7 +97,7 @@
       {damageMultiplier:1.04},{healingMultiplier:1.05}
     ];
     const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
-    return {classId:id,className:name,category,rank,active,passive,skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
+    return {classId:id,className:name,category,rank,trapDetection,startingStats:{...(c?.starting_stats||c?.startingStats||{})},active,passive,skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
   }
   function build(catalogue) {
     const classes=Array.isArray(catalogue)?catalogue:Array.isArray(catalogue?.classes)?catalogue.classes:[];

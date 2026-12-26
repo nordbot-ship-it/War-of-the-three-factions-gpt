@@ -21408,6 +21408,7 @@
     } else if (lineage === "vampiric") {
       add("skill_preferences",{physical:5,spell:5,support:5});
     }
+    if(window.GameTrapDetectionStats?.apply)window.GameTrapDetectionStats.apply(unit);
     catalog.units[unit.id] = unit;
   }
 
@@ -21740,6 +21741,7 @@
           }
         }
       }
+      if(window.GameTrapDetectionStats?.apply)window.GameTrapDetectionStats.apply(evolved);
       evolved.description = `Evolution ${stage} of ${base.name}. ${base.description || "A stronger form of the original creature."}`;
       const basePassivePool = base.skillPools.passive;
       const baseUltimatePool = base.skillPools.ultimate;

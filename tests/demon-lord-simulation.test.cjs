@@ -147,12 +147,14 @@ test("legacy day-based indexes continue from the next main cohort",async()=>{
 
 test("terrain pools match the approved world-terrain to existing-artwork assignments",()=>{
   const expected={
-    plains:["forest","castle","town","factory"],forest:["forest","castle","town","factory"],
-    desert:["castle","factory","cave","town"],mountains:["cave","estate","castle"],hills:["cave","estate","castle"],
-    volcano:["volcano"],arcane_rift:["snow","town","cave"],tundra:["snow"],mesa:["town","factory","cave"],
-    lakeland:["forest","town"],riverland:["forest","town"],coastland:["town"]
+    plains:["forest","castle","town","factory"],forest:["forest"],
+    desert:["desert"],mountains:["mountain"],hills:["mountain"],
+    volcano:["volcano"],arcane_rift:["arcane_rift"],tundra:["snow"],mesa:["mesa"],
+    lakeland:["lakeland"],riverland:["riverland"],coastland:["coastline"]
   };
   assert.deepEqual(JSON.parse(JSON.stringify(Simulation.DUNGEON_TILESET_POOLS)),expected);
+  assert.deepEqual(JSON.parse(JSON.stringify(Simulation.DUNGEON_TILESET_IDS)).sort(),
+    ["arcane_rift","castle","cave","coastline","desert","estate","factory","forest","lakeland","mesa","mountain","riverland","snow","town","volcano"].sort());
   for(const [terrain,pool] of Object.entries(expected)){
     const chosen=Simulation.chooseDungeonTileset(terrain,7721,"lord-1","floor-1");
     assert.ok(pool.includes(chosen));
@@ -166,7 +168,7 @@ test("rival records persist their home-terrain dungeon tileset choice",()=>{
     raceByTerritory:{"FR-00001":"human"},terrainByTerritory:{"FR-00001":"desert"},creatureDefinitions:CREATURE_DEFINITIONS
   });
   assert.equal(record.dungeon.terrainType,"desert");
-  assert.ok(["castle","factory","cave","town"].includes(record.dungeon.tileSetId));
+  assert.equal(record.dungeon.tileSetId,"desert");
   assert.equal(record.dungeon.generated,false);
   assert.equal(record.dungeon.activeInvasionId,null);
 });
