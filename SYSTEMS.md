@@ -181,6 +181,16 @@ The tactical selector is connected to the invading-party combat executor. Each u
 The skill catalogue is generated from the 185-entry class catalogue by `skill-system.js` and remains separate from class progression and combat execution. Each class receives ten active skills and ten passive skills. Each of the six broad class categories has a separate pool of twenty ultimate skills.
 
 Human characters receive their class at class level 1. Unlocks are deterministic random selections from the eligible roster, without duplicates:
+- Class level 1: first active skill.
+- Class level 10: first passive skill.
+- Class levels 20, 30, and 40: three additional active skills.
+- Character level 50: non-S classes automatically roll a class one to three ranks higher. The former class is recorded at level 50; the new class begins at level 1 and grants its first active skill immediately.
+- New-class level 10 (character level 60): first passive for the new class.
+- New-class levels 20, 30, and 40 (character levels 70, 80, and 90): three additional active skills.
+- Character level 100: one ultimate from the current class's broad-category pool.
+- S-rank classes do not specialize. They receive their first active at level 1, first passive at level 10, additional passives at levels 50 and 55, active skills at 20, 30, 40, 60, 70, 80, and 90, and a category ultimate at 100.
+
+For existing saves, previously learned skills remain available. If a character already has an active or passive skill from the current class, that skill satisfies the corresponding first-slot unlock; reevaluating the new milestones does not duplicate the first skill.
 - Class level 5: first passive.
 - Class levels 10, 20, 30, and 40: four active skills.
 - Character level 50: non-S classes automatically roll a class one to three ranks higher. The former class is recorded at level 50; the new class begins at level 1 and grants its first passive immediately.
@@ -256,6 +266,16 @@ The tactical selector is connected to the invading-party combat executor. Each a
 The skill catalogue is generated from the 185-entry class catalogue by `skill-system.js` and remains separate from class progression and combat execution. Each class receives ten active skills and ten passive skills. Each of the six broad class categories has a separate pool of twenty ultimate skills.
 
 Human characters receive their class at class level 1. Unlocks are deterministic random selections from the eligible roster, without duplicates:
+- Class level 1: first active skill.
+- Class level 10: first passive skill.
+- Class levels 20, 30, and 40: three additional active skills.
+- Character level 50: non-S classes automatically roll a class one to three ranks higher. The former class is recorded at level 50; the new class begins at level 1 and grants its first active skill immediately.
+- New-class level 10 (character level 60): first passive for the new class.
+- New-class levels 20, 30, and 40 (character levels 70, 80, and 90): three additional active skills.
+- Character level 100: one ultimate from the current class's broad-category pool.
+- S-rank classes do not specialize. They receive their first active at level 1, first passive at level 10, additional passives at levels 50 and 55, active skills at 20, 30, 40, 60, 70, 80, and 90, and a category ultimate at 100.
+
+For existing saves, previously learned skills remain available. If a character already has an active or passive skill from the current class, that skill satisfies the corresponding first-slot unlock; reevaluating the new milestones does not duplicate the first skill.
 - Class level 5: first passive.
 - Class levels 10, 20, 30, and 40: four active skills.
 - Character level 50: non-S classes automatically roll a class one to three ranks higher. The former class is recorded at level 50; the new class begins at level 1 and grants its first passive immediately.
