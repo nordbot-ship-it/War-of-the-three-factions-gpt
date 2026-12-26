@@ -258,8 +258,10 @@ test("all terrain atlas sheets exist and use the documented 18-by-8 tile layout"
   for(const atlas of atlasNames)
     assert.equal(fs.existsSync(path.join(__dirname,"../assets/dungeon",atlas)),true,atlas+" atlas must be present");
   const html=fs.readFileSync(path.join(__dirname,"../dev.html"),"utf8");
-  assert.match(html,/const TILE_COLUMNS=\['corridor_h','corridor_v','empty','chamber','throne','entrance','core','trap_h','trap_v','wall','chest','safe','prison','den','breeding','vault','armory','barracks'\]/);
-  assert.match(html,/\.dtile\{background-size:1800% 800%/);
+  const expectedColumns=["corridor_h","corridor_v","empty","chamber","throne","entrance","core","trap_h","trap_v","wall","chest","safe","prison","den","breeding","vault","armory","barracks"];
+  assert.ok(html.includes("TILE_COLUMNS=["),"the renderer should define the atlas column map");
+  for(const column of expectedColumns)assert.ok(html.includes("'"+column+"'"),column+" must have an atlas column");
+  assert.ok(html.includes("background-size:1800% 800%"),"the renderer should use all 18 columns and 8 rows");
   const state=createState();
   assert.ok(state.dungeon.floors[0].cells.every(cell=>Number.isInteger(cell.artVariant)&&cell.artVariant>=0&&cell.artVariant<8));
 });

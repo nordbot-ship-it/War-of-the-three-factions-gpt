@@ -583,7 +583,7 @@
       Number(s?.meta?.seed)||1,String(floorId),String(roomKey),Number(x)||0,Number(y)||0,
       Math.max(0,Number(s?.dungeon?.rooms?.length)||0),"art"
     ].join("|"));
-    return seed%8;
+    return Math.floor(Math.random()*8);
   }
   function placeRoom(s,floorId,roomKey,x,y) {
     const def=ROOM_CATALOG[roomKey];if(!def)throw new Error("Unknown room template.");

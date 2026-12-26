@@ -1182,7 +1182,7 @@
     };
   }
 
-  const TRAP_DETECTION_RANK_BONUS=Object.freeze({F:0,E:0,D:8,C:16,B:24,A:32,S:45,"S+":48,SS:50,SSR:52});
+  const TRAP_DETECTION_RANK_BONUS=Object.freeze({F:0,E:5,D:12,C:20,B:30,A:40,S:55,"S+":58,SS:60,SSR:62});
   function calculateCreatureTrapDetection(definition={}){
     const rank=String(definition.rank||"E").toUpperCase();
     const role=String(definition.role||"").toLowerCase();
@@ -1191,8 +1191,10 @@
       .map(skill=>typeof skill==="string"?skill:skill?.name||skill?.id||"").join(" ").toLowerCase();
     const identity=name+" "+skillText;
     let value=10;
-    if(/rogue|assassin|thief|ninja|shadow|stalker|trapper|saboteur|scout|tracker|ranger|infiltrat|cutpurse|burglar|spy|sniper/.test(identity))value+=36;
-    else if(/craft|engineer|artific|alchem|tinker|mechan|demolition|locksmith|poison|schemer|trickster|survivalist|hunter/.test(identity))value+=26;
+    if(["rogue","assassin","thief","ninja","shadow","stalker","trapper","saboteur","scout","tracker","ranger","infiltrator","ambusher"].includes(role)||
+      /rogue|assassin|thief|ninja|shadow|stalker|trapper|saboteur|scout|tracker|ranger|infiltrat|cutpurse|burglar|spy|sniper|sneak|stealth/.test(identity))value+=36;
+    else if(["trickster","crafty","engineer","alchemist","tinkerer"].includes(role)||
+      /craft|engineer|artific|alchem|tinker|mechan|demolition|locksmith|poison|schemer|trickster|survivalist|hunter/.test(identity))value+=26;
     else if(role==="ranged"||role==="support")value+=6;
     else if(role==="melee")value+=3;
     const playstyle=definition.playstyle||{};
