@@ -5,10 +5,12 @@
 const WORLD_RAID_MEMBER_FIELDS = Object.freeze([
  "id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise",
  "rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily",
- "elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal",
+ "elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isVassal",
  "isDemonLord","isLeader","kills","veterancy","veterancyRecord","veterancyBaseName",
  "veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId",
- "stats","statRanks","statInvestment","statProgress","sp","skills"
+ "stats","statRanks","statInvestment","statProgress","sp","skills","activeSkills","stackUnitId",
+ "stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","attachedVassalId",
+ "injuries","wounds","statusEffects","availableForAdventure"
 ]);
 function snapshotWorldRaidMember(member, raidType) {
  const snapshot = {};
@@ -46,51 +48,165 @@ function getMissingRivalDemonLordIds(index, registeredActors = []) {
  const registeredIds = new Set((registeredActors || []).map(actor => String(actor?.id || "")).filter(Boolean));
  return [...new Set(indexedIds)].filter(id => !registeredIds.has(id));
 }
+function isLivingWorldRaidMember(member) {
+ return !!member &&
+  !["dead","defeated","captured","absorbed","retired","released","inactive"].includes(String(member.status || "active").toLowerCase()) &&
+  Number(member.hp ?? member.maxHp ?? 1) > 0 &&
+  Number(member.count ?? 1) > 0;
+}
+function isAvailableRivalVassal(vassal) {
+ const status = String(vassal?.status || "loyal").toLowerCase();
+ return !!vassal && ["loyal","active"].includes(status) &&
+  !vassal.intelMissionId && Number(vassal.hp ?? vassal.maxHp ?? 1) > 0;
+}
+function rivalVassalWorldRaidMember(vassal) {
+ const id = String(vassal.id);
+ const maxHp = Math.max(1, Number(vassal.maxHp) || Number(vassal.hp) || 1);
+ return snapshotWorldRaidMember({
+  ...vassal,
+  id,
+  name: String(vassal.name || "Vassal"),
+  status: "active",
+  hp: Math.max(0, Number(vassal.hp ?? maxHp) || 0),
+  maxHp,
+  count: 1,
+  size: Math.max(0.1, Number(vassal.size ?? vassal.baseCombatProfile?.size) || 1),
+  totalSize: Math.max(0.1, Number(vassal.size ?? vassal.baseCombatProfile?.size) || 1),
+  unitMaxHp: maxHp,
+  rank: String(vassal.rank || "F"),
+  overallRank: String(vassal.overallRank || vassal.rank || "F"),
+  level: Math.max(1, Math.floor(Number(vassal.level) || 1)),
+  unitKey: String(vassal.unitKey || ("vassal:" + id)),
+  role: String(vassal.role || vassal.className || vassal.baseCombatProfile?.role || "vassal"),
+  damage: Number(vassal.damage ?? vassal.baseCombatProfile?.damage) || 1,
+  speed: Number(vassal.speed ?? vassal.baseCombatProfile?.speed) || 1,
+  range: Number(vassal.range ?? vassal.baseCombatProfile?.range) || 1,
+  vassalId: id,
+  vassal: true,
+  isVassal: true,
+  stackUnitId: vassal.stackUnitId || null,
+  stackGroupId: vassal.stackGroupId || null
+ }, "vassal");
+}
+function attachedStackForRivalVassal(vassal, units, claimedStackIds) {
+ const vassalId = String(vassal?.id || "");
+ if (!vassalId) return null;
+ const available = (units || []).filter(unit =>
+  unit && !unit.vassal && !unit.vassalId && isLivingWorldRaidMember(unit)
+ );
+ const explicitId = String(vassal.stackUnitId || "");
+ let stack = explicitId ? available.find(unit => String(unit.id) === explicitId) : null;
+ if (!stack) {
+  const owned = available.filter(unit => {
+   const ids = Array.isArray(unit.vassalIds) ? unit.vassalIds.map(String) : [];
+   const directOwner = String(unit.vassalLeaderId || "") === vassalId || ids.includes(vassalId);
+   const sameGroup = vassal.stackGroupId &&
+    String(unit.stackGroupId || unit.stackRootId || unit.id) === String(vassal.stackGroupId);
+   return directOwner && (!vassal.stackGroupId || sameGroup);
+  });
+  if (owned.length === 1) stack = owned[0];
+ }
+ if (!stack || claimedStackIds.has(String(stack.id))) return null;
+ claimedStackIds.add(String(stack.id));
+ return snapshotWorldRaidMember({...stack, attachedVassalId: vassalId}, "unit");
+}
+// The same roster builder serves the world scheduler and the tactical raid bridge.
+// Marching rosters are restricted; home defenders retain their full local garrison.
+function buildRivalDemonLordRaidRoster(lord, options = {}) {
+ if (!lord?.id) throw new Error("A persistent rival Demon Lord record is required to build a raid roster.");
+ const units = Array.isArray(options.units) ? options.units :
+  (Array.isArray(lord.armies?.stacks) ? lord.armies.stacks : (Array.isArray(lord.army) ? lord.army : []));
+ const vassals = Array.isArray(options.vassals) ? options.vassals : (Array.isArray(lord.vassals) ? lord.vassals : []);
+ const marching = options.marching === true;
+ const includeDemonLord = options.includeDemonLord === undefined
+  ? (!marching || Math.max(1, Math.floor(Number(lord.level) || 1)) >= 10)
+  : options.includeDemonLord === true;
+ const includeUnattachedUnits = options.includeUnattachedUnits === undefined ? !marching : options.includeUnattachedUnits === true;
+ const leaderSource = options.leaderSource || lord;
+ const definition = lord.creatureBaseData || {};
+ const members = [];
+ const lordStatus = String(lord.status || leaderSource.status || "active").toLowerCase();
+ const leaderHp = Math.max(0, Number(leaderSource.hp ?? lord.hp ?? leaderSource.maxHp ?? lord.maxHp ?? definition.hp) || 0);
+ if (includeDemonLord && !["dead","defeated","captured","absorbed","retired"].includes(lordStatus) && leaderHp > 0) {
+  const leaderMaxHp = Math.max(1, Number(leaderSource.maxHp ?? lord.maxHp ?? definition.baseResources?.hp ?? definition.hp) || 1);
+  members.push(snapshotWorldRaidMember({
+   ...leaderSource,
+   id: String(lord.id),
+   name: String(lord.name || leaderSource.name || "Rival Demon Lord"),
+   status: "active",
+   hp: leaderHp,
+   maxHp: leaderMaxHp,
+   count: 1,
+   size: Number(definition.size) || Number(leaderSource.size) || 1,
+   totalSize: Number(definition.size) || Number(leaderSource.size) || 1,
+   maxStack: 1,
+   rank: String(leaderSource.rank || lord.rank || "E"),
+   overallRank: String(leaderSource.overallRank || leaderSource.rank || lord.rank || "E"),
+   level: Math.max(1, Math.floor(Number(lord.level ?? leaderSource.level) || 1)),
+   xp: Math.max(0, Number(lord.xp ?? leaderSource.xp) || 0),
+   totalXP: Math.max(0, Number(lord.totalXP ?? leaderSource.totalXP) || 0),
+   baseXP: Math.max(0, Number(definition.baseXP) || Number(leaderSource.baseXP) || 0),
+   unitKey: "demon_lord",
+   species: String(lord.species || "demon_lord"),
+   race: String(lord.activeRace || lord.race || leaderSource.race || "Demon Lord"),
+   raceFamily: String(lord.assignedRace || lord.race || "demon_lord"),
+   elementalAffinity: String(lord.activeElementalAffinity || lord.elementalAffinity || leaderSource.elementalAffinity || "dark"),
+   attackElement: String(lord.activeElementalAffinity || lord.elementalAffinity || leaderSource.attackElement || "dark"),
+   damage: Number(leaderSource.damage ?? definition.damage) || 8,
+   speed: Number(leaderSource.speed ?? definition.speed) || 10,
+   range: Number(leaderSource.range ?? definition.range) || 1,
+   role: "demon_lord",
+   isDemonLord: true,
+   isLeader: true,
+   equipment: leaderSource.equipment || lord.equipment || {},
+   skills: leaderSource.skills || lord.skills || [],
+   stats: leaderSource.stats || lord.stats || {},
+   statRanks: leaderSource.statRanks || leaderSource.stats || lord.stats || {},
+   statInvestment: leaderSource.statInvestment || lord.statInvestments || {},
+   veterancyRecord: leaderSource.veterancyRecord || lord.veterancyRecord,
+   veterancyRank: leaderSource.veterancyRank || lord.veterancyRank,
+   veterancyLevel: leaderSource.veterancyLevel || lord.veterancyLevel,
+   veterancyTitle: leaderSource.veterancyTitle || lord.veterancyTitle,
+   veterancyBadge: leaderSource.veterancyBadge || lord.veterancyBadge
+  }, "demon_lord"));
+ }
+ const claimedStackIds = new Set();
+ const attachedStackIds = new Set();
+ for (const vassal of vassals) {
+  if (!isAvailableRivalVassal(vassal)) continue;
+  members.push(rivalVassalWorldRaidMember(vassal));
+  const stack = attachedStackForRivalVassal(vassal, units, claimedStackIds);
+  if (stack) {
+   attachedStackIds.add(String(stack.id));
+   members.push(stack);
+  }
+ }
+ if (includeUnattachedUnits) {
+  for (const unit of units) {
+   if (!unit || unit.vassal || unit.vassalId || attachedStackIds.has(String(unit.id)) ||
+    !isLivingWorldRaidMember(unit)) continue;
+   members.push(snapshotWorldRaidMember(unit, "unit"));
+  }
+ }
+ return members;
+}
 function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
  const territoryId = String(lord.homeTerritoryId || lord.territoryIds?.[0] || "");
  if (!territoryId) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
- const definition = lord.creatureBaseData || {};
- const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? definition.hp) || 0);
- const leaderMaxHp = Math.max(1, Number(lord.maxHp ?? definition.baseResources?.hp ?? definition.hp) || 1);
- const leader = snapshotWorldRaidMember({
-  id, name: String(lord.name || "Rival Demon Lord"),
-  status: leaderHp > 0 && String(lord.status || "active") === "active" ? "active" : String(lord.status || "dead"),
-  hp: leaderHp, maxHp: leaderMaxHp, count: 1, size: Number(definition.size) || 1,
-  totalSize: Number(definition.size) || 1, maxStack: 1,
-  rank: String(lord.rank || "E"), overallRank: String(lord.overallRank || lord.rank || "E"),
-  level: Math.max(1, Math.floor(Number(lord.level) || 1)),
-  xp: Math.max(0, Number(lord.xp) || 0), totalXP: Math.max(0, Number(lord.totalXP) || 0),
-  baseXP: Math.max(0, Number(definition.baseXP) || 0), unitKey: "demon_lord",
-  species: String(lord.species || "demon_lord"), race: String(lord.activeRace || lord.race || "Demon Lord"),
-  raceFamily: String(lord.assignedRace || lord.race || "demon_lord"),
-  elementalAffinity: String(lord.activeElementalAffinity || lord.elementalAffinity || "dark"),
-  attackElement: String(lord.activeElementalAffinity || lord.elementalAffinity || "dark"),
-  damage: Number(definition.damage) || 8, speed: Number(definition.speed) || 10,
-  range: Number(definition.range) || 1, role: "demon_lord", isDemonLord: true,
-  isLeader: true, equipment: lord.equipment || {}, skills: lord.skills || [],
-  stats: lord.stats || {}, statRanks: lord.stats || {}, statInvestment: lord.statInvestments || {},
-  veterancy: lord.veterancy, veterancyRecord: lord.veterancyRecord,
-  veterancyRank: lord.veterancyRank, veterancyLevel: lord.veterancyLevel,
-  veterancyTitle: lord.veterancyTitle, veterancyBadge: lord.veterancyBadge
- }, "demon_lord");
- const stacks = Array.isArray(lord.armies?.stacks) ? lord.armies.stacks :
-  (Array.isArray(lord.army) ? lord.army : []);
- const livingUnits = stacks.filter(unit => unit &&
-  !["dead","defeated","captured","absorbed"].includes(String(unit.status || "active").toLowerCase()) &&
-  Number(unit.hp ?? 1) > 0 && Number(unit.count ?? 1) > 0)
-  .map(unit => snapshotWorldRaidMember(unit, unit.vassalId || unit.vassal ? "vassal" : "unit"));
+ const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? lord.creatureBaseData?.hp) || 0);
+ const members = buildRivalDemonLordRaidRoster(lord, { marching: true });
  const recordStatus = String(lord.status || "active").toLowerCase();
  const simulated = Math.max(0, Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn) || 0)) > 0;
  const isDead = recordStatus === "dead" || leaderHp <= 0;
- // Newly generated Lords are registered immediately but stay out of the raid
- // queue until their first cohort pass has produced a living unit roster.
- const isEligible = !isDead && recordStatus === "active" && simulated;
+ // New records wait for a strategic turn; after that only eligible march members
+ // are projected. Ordinary home-garrison stacks remain in the unified database.
+ const isEligible = !isDead && recordStatus === "active" && simulated && members.length > 0;
  const safeDay = Math.max(1, Math.floor(Number(day) || 1));
  return {
-  id, name: leader.name, countryId: lord.countryId || null, faction: "chaos",
-  tileId: territoryId, members: [leader, ...livingUnits],
+  id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
+  tileId: territoryId, members,
   knownDungeonIds: Array.isArray(lord.knownDungeonIds) ? [...lord.knownDungeonIds].map(String) : [],
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
