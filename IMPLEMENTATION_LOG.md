@@ -365,3 +365,63 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 ### Remaining work
 
 - None for the confirmed universal Veterancy world-power scope.
+
+## 2026-12-26 — Implement dungeon trap detection, disarming, and triggering
+
+**Status:** Implemented and regression-verified.  
+**Pre-code baseline:** `fecfd85002c824cf400f0ab3c0ddebbe6739a92a`.  
+**Final trap-mechanics engine commit:** `900ff53a50390d686241780c897c0f13b6baf96b`.  
+**Dedicated trap-suite commit:** `ddada2eb7ab69e37f0e7b1d1cd956b50ca0dab2b`.
+
+### Implemented behavior
+
+- Added the rank detection progression F 10%, E 20%, D 30%, C 45%, B 65%, A 75%, S 90%, S+ 93%, SS 95%, SSR 97%, and SSS 99%.
+- Added one strongest applicable stealth modifier: +15 percentage points for stealth-specialist classes/roles or stealthy creature identities/skills/catalogue profiles; +10 for Scout/Ranger/Pathfinder when no specialist modifier applies; final chance capped at 99%.
+- Detection evaluates only active, unknown traps that are orthogonally adjacent. Each living person or creature rolls independently, including each living member represented by a multi-creature stack. Repeated checks for the same member/trap pair are suppressed within one turn.
+- Integrated detection, known-trap blocking, and triggering with out-of-combat dungeon movement, combat movement, NPC adventurer party movement, and world-turn awareness. Removed the previous objective-wide trap activation/damage roll from the combat room-discovery hook.
+- Triggering uses each individual's existing evasion. Every failed roll applies 33% of that individual's current maximum HP, rounded up. Monster stacks preserve individual HP so a nonlethal hit to every creature does not incorrectly reduce the stack count; split and merge operations retain those HP values.
+- Trap triggering leaves the trap active and stores knowledge only in the discovering party's record. Invading parties have separate party-ID records and persistent party memory; the defending side has its own dungeon knowledge.
+- Added two-turn disarming: the chosen character spends all available BP on the first turn and all BP again on the following turn. Completion converts the trap into a normal corridor with matching orientation.
+- Added a defender-facing Disarm combat panel and automatic two-turn disarming behavior for invading parties that know an adjacent trap.
+- Preserved the existing Rogue Spy reconnaissance hand-back path so trap observations still enter party `knownTraps` and `sharedIntel`, even when the trap location was already recorded by detection or triggering.
+
+### Files changed
+
+- `engine.js` — detection, stealth classification, lazy checks, individual HP state, movement integration, party knowledge, triggering, disarming, and public API hooks.
+- `dev.html` — combat Disarm action, actor selection, BP/two-turn explanation, and event handler.
+- `tests/dungeon-traps.test.cjs` — rank and stealth chances, strongest-bonus priority, lazy checks, independent per-creature rolls, trigger damage, trap persistence, party isolation, disarming, world movement, and split/merge HP continuity.
+- `.github/workflows/tactical-skill-ai.yml` — includes the dedicated trap suite in the Node regression run.
+- `SYSTEMS.md` — documents the mechanics and final balance table.
+- `IMPLEMENTATION_SPEC.md` — updated from the pre-code specification to the implemented integration record.
+
+### Key commits
+
+- Pre-code task requirements: `1b3b18ec7df9eeb8cf2f245899e7766c41128520`.
+- Shared detection/trigger helpers: `914705d35f363b8ef7f7004ae7ccbef57184c06b`.
+- World movement integration: `86360866786930ca44042bd081bf833018bdc5be`.
+- Two-turn disarming and combat awareness: `853b5f8ec3244a09496540f332d359384a5656c1`.
+- Combat AI movement/trigger integration: `4431bdac4c91dd7fc1c26fb7e44709ba81531754`.
+- Defender combat movement and API exposure: `0bfe740b762142f99ef0b80146f7f8ea3e96bec0`.
+- Persistent trap memory and world/split integration: `34c0790a04d8cd5029a10e5d4ec91a79f744e8cd`, `e6dbf5ddf1bc82d0fd562d1c9691827b770c8a95`.
+- Combat Disarm UI: `17c7200a5868d2bd60efffa6101e41757f6e6a31`.
+- Individual stack HP and split/merge consistency: `17d0ca09ba7db8e1a318e1171024747dca0054a8`.
+- Spy intelligence compatibility: `f9486d5b31f6c93954bd8942c0ebe9d801cc5fab`.
+- Dedicated trap tests and final stack split/merge cases: `367f08ea71928fdde5119c2720b600a00e41874e`, `ddada2eb7ab69e37f0e7b1d1cd956b50ca0dab2b`.
+- CI workflow inclusion: `bd3e39986c109ac68b16dbe1b1826315528ac527`.
+- Final systems documentation: `3d28b6aa1bd761d0b46ff54140ce11fea5f3614b`.
+- Completed implementation specification: `6c5856bf93877404a45250ce1b9c76a66c53fe14`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run `51919894107`, on trap-suite commit `ddada2eb7ab69e37f0e7b1d1cd956b50ca0dab2b`: **success**.
+- Configured Node regression suite: **301 passed, 0 failed**.
+- JavaScript syntax check: passed.
+- Embedded `dev.html` script syntax check: passed.
+- A GitHub Pages build including the updated Disarm UI completed successfully on commit `367f08ea71928fdde5119c2720b600a00e41874e`.
+- Existing Spy reconnaissance regression is passing after preserving shared-intelligence records when the same trap is already known.
+- No save-format version change, migration, or destructive save rewrite.
+
+### Remaining work
+
+- None for the confirmed trap detection/disarming/triggering scope. Detection percentages and stealth categories are explicit implementation balance choices and can be rebalanced later without changing the party-isolation or independent-roll rules.
+
