@@ -1,3 +1,53 @@
+## 2026-12-26 — Allow three concurrent Demon Lord world parties
+
+**Status:** Implemented. All new three-party / multi-expedition regressions passed; the configured suite retains two known unrelated baseline failures.  
+**Requirements-first commit:** `d5922849e6b54d4ad05c8886be3e51235db07da1`.  
+**Latest source/test verification:** GitHub Actions run [#1141](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003166820): **362 passed, 2 failed** on source/test head `0d67e9d1ca0fc9a661ffddf4c7c91a965cdfd069`.  
+**Final cache/UI follow-ups:** `df354a3319046321c5427a28666fcfd476e0bc8d` and `6388a6ff7ae585ccda9d15c682eefbc22a528efa`.
+
+### Behavior implemented
+
+- Enforced a hard maximum of three deployed parties per Demon Lord in the central player and NPC expedition dispatch APIs. The count includes travel, encounter/tactical resolution, and parties stationed at a destination. Returned, archived, or superseded expeditions do not occupy a slot.
+- Player parties are separately identified by their raid-party IDs. Up to three can travel and remain stationed concurrently; each advances using its own saved member IDs and current member state. The player can select/create another party while one is deployed, redirect an existing party without consuming another slot, and free a slot by returning home.
+- Added centralized non-overlap checks so a character, Vassal, or attached stack cannot be sent in two of the same Demon Lord's deployed parties.
+- The player UI displays deployed count out of three, individual party deployment status, and routes for all travelling parties. Party membership is locked for a deployed party until it returns; the selector remains usable to switch/create other parties.
+- Rival scheduler records persist three non-overlapping party assignments. It distributes available Vassals and each one attached living stack across at most three groups, places the level-10+ Demon Lord in only the first group, and dispatches groups to distinct known territories. Fewer than three valid groups/targets result in fewer dispatches.
+- Rival party slots are reused only after that party's operation and cooldown finish. The previous expedition is archived before the slot is re-tasked. Legacy rivals with one old expedition keep its full roster in one slot while active; after its operation/cooldown completes, the legacy record is retired and the current roster is split across three slots.
+- Tactical hydration passes only each expedition's assigned member IDs. Battle results from multiple groups merge into the complete persistent simulation; Vassal-only groups do not move the at-home Demon Lord. Cohort actor refreshes preserve scheduler-owned assignments.
+- Existing saves remain readable. Legacy player expeditions already stationed at home are treated as returned; legacy rival expeditions are upgraded after their current deployment finishes. No save schema/version migration.
+
+### Files changed
+
+- `world-expeditions.js` — central cap, overlap guard, player party indexing, per-party movement/redirect/recall, return-state handling, and legacy slot recovery.
+- `world-raid-scheduler.js` — three rival party slots, group allocation, target reservation, legacy-slot upgrade, filtered tactical rosters, and Lord position handling.
+- `rival-runner.js` — preserve party-slot assignments during scheduler actor refresh.
+- `index.html` — multi-party player UI, separate route overlays and movement rosters, battle profile merge, and script cache refresh.
+- `rival-worker.js` — shared runner cache refresh.
+- `tests/world-expeditions.test.cjs` — three-slot player/NPC cap, parallel movement, overlap rejection, return/reuse, and legacy compatibility.
+- `tests/world-raid-scheduler.test.cjs` — three unique rival destinations, eight Vassals split across three parties, one-time Demon Lord placement, legacy upgrade, and party-specific battle hydration.
+- `tests/rival-world-raid-integration.test.cjs` — scheduler-owned party assignments survive actor refresh.
+- `SYSTEMS.md` — durable party deployment rules.
+
+### Key implementation commits
+
+- Requirements-first: `d5922849e6b54d4ad05c8886be3e51235db07da1`.
+- Expedition cap and multi-player expedition model: `8a6a4b6e4d12ef4fb00192969fd9c6d4de1b77fb`, `9842568177c46655f1b247cfbee6fbc72a9eff7c`, `bf6b67dc8692499a3f595949370c8f0c40ae0d48`, `c261cc91b711d639531c22892beb0635bb48e8ba`.
+- Rival party allocation/dispatch and slot reuse: `839125f08f05ac573a4f96dd7c31250e7a99eec0`, `de82d820a0f328f36f513910ccb7090c8b163826`, `64d8de2da9e3e5f123d848dc48211ddebf76b216`, `b72f1368ba584a23254e0e006b5c58c16b06c1ac`, `42044ef413b194981bd6bfd646b0b2a46b4e9f79`, `a92d747242a5e917420725d0f91e3cd68a9c9e1a`.
+- Runner assignment persistence: `515c7ae822c62f528fe420f58b2e80d0662ff4c3`.
+- Player UI and tactical battle-profile integration: `76bd221ccb5605fffe4dd9bfcccaa4ffc4f1e7ce`, `f7be196a5a5a34483f78fb09b7f4e8add97bf4a4`, `394ecd49740ad159a543cd89367c75086c557a62`, `df354a3319046321c5427a28666fcfd476e0bc8d`, `6388a6ff7ae585ccda9d15c682eefbc22a528efa`.
+- Player and NPC lifecycle tests: `ba9e8757bfd51015ae3e0d69454c2951e71d5c46`, `7ebcd2037be5294a760103ca41b08c9e80600bef`, `83278eeb79adc8151d92f94f31a3da5a6b45fe85`, `4bfeb0477a69d102b7ede4db84cc407e062f44e8`.
+- Rival three-party, non-overlap, legacy upgrade, and tactical tests: `e92a6ee3c3bd17af8cb7d7049162c8b62f54a0dd`, `2c7e83711055ca246615c7924d3d4e0ae1adbcaa`, `f5471ec55145225df77b0ad4899d16c499d2d748`, `24533438423eb94db7fcbf49e811682e1ea1e09c`, `98cf61cae4652b88aff278229b483b517ce41b93`.
+- System documentation: `8cbbd093f7f18ebb9aa7ef10e0509ed4c7198c3f`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #1141**: syntax checks passed; **362 passed, 2 failed**.
+- Every new multi-party test passed, including parallel movement for three player parties, the central player/NPC cap, duplicate-member prevention, slot reuse after cooldown, three unique rival targets with eight Vassals, Demon Lord appearing in exactly one group at level 10+, party-specific tactical hydration, no unintended Demon Lord movement on Vassal-only raids, and legacy rival upgrade after cooldown.
+- The two failures are the pre-existing intelligence-trading currency-balance and stale-quote-validation assertions. Both also fail on the pre-change baseline run [#1099](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52000156840); they are outside the files and behavior changed by this task.
+- The subsequent cache/UI follow-ups alter only browser cache identifiers and ability to switch/create parties while another is deployed. A final CI run is triggered by these documentation updates.
+
+---
+
 ## 2026-12-26 — Remove Vassal cap assumptions and require same-party escorts
 
 **Status:** Implemented; new march regressions passed. Full configured suite retains two unrelated baseline failures.  
