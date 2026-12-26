@@ -1349,6 +1349,11 @@
     s.units=Array.isArray(record.armies?.stacks)?clone(record.armies.stacks):[];
     for(const unit of s.units)if(!unit.vassal)deferRivalUnitRaidProfile(unit);
     s.vassals=Array.isArray(record.vassals)?clone(record.vassals):[];
+    s.prisoners=Array.isArray(record.prisoners)?clone(record.prisoners):[];
+    s.prisonerHistory=Array.isArray(record.prisonerHistory)?clone(record.prisonerHistory):[];
+    s.prisonerSystem=record.prisonerSystem&&typeof record.prisonerSystem==="object"?clone(record.prisonerSystem):{};
+    s.inventory.rations=Math.max(0,Math.floor(Number(record.resources?.food??record.resources?.rations)||0));
+    ensurePrisonerSystems(s);
     player.vassalIds=s.vassals.map(vassal=>String(vassal.id));
     ensureRelationships(s);
     ensureDemonLordRaceProgress(player);
@@ -1475,6 +1480,49 @@
       actions.push({id:"stealth_deployment",type:"configure_lighting",floorId,level:targetLightLevel,
         apCost:100,weight:race==="vampiric"?1.5:1,preferredFor:["ambusher","mastermind","trickster"]});
     }
+    const demonLordKnowledge=knowledgeRankIndex(p);
+    if(demonLordKnowledge>=5){
+      const targets=Array.isArray(s.world?.rivalDemonLordIntelTargets)&&s.world.rivalDemonLordIntelTargets.length
+        ?s.world.rivalDemonLordIntelTargets:[{targetType:"world",targetId:"world",targetName:"The wider world",knowledgeRank:"F",facts:[]}];
+      const methods=[
+        {method:"scouting",preferredFor:["general","intel_broker","mastermind"],weight:1},
+        {method:"infiltration",preferredFor:["ambusher","trickster","mastermind","intel_broker"],weight:1.05},
+        {method:"informant",preferredFor:["intel_broker","general"],weight:1.15}
+      ];
+      for(const vassal of s.vassals||[]){
+        if(vassal?.status!=="loyal"||vassal.intelMissionId||Math.floor(Number(vassal.level)||1)<10)continue;
+        if(!activeEquipment(vassal.equipment?.weapon||vassal.equipment?.Weapon)&&!activeEquipment(vassal.equipment?.staff||vassal.equipment?.Staff))continue;
+        for(const target of targets.slice(0,24)){
+          if(!target?.targetType||!["country","dungeon","guild","party","world"].includes(target.targetType)||!target.targetId)continue;
+          const dossierType=target.targetType==="country"?"countries":target.targetType==="dungeon"?"dungeons":target.targetType==="party"?"parties":target.targetType==="guild"?"guilds":"countries";
+          const prior=s.world?.intelligence?.demonLord?.dossiers?.[dossierType]?.[String(target.targetId)];
+          const daysSince=Number(s.meta?.turn||1)-Number(prior?.lastUpdatedTurn||0);
+          const novelty=!prior?.facts?.length?1.35:(daysSince>60?1.15:.8);
+          for(const durationDays of [2,3,5]){
+            const apCost=8+Math.floor(durationDays/2),zennyCost=25+durationDays*15,rationsRequired=durationDays*2;
+            const rationsPurchaseCount=Math.max(0,rationsRequired-(Number(s.inventory.rations)||0));
+            const totalGoldCost=zennyCost+rationsPurchaseCount*5;
+            if(apCost>remaining||totalGoldCost>(Number(s.inventory.gold)||0)||rationsPurchaseCount>100)continue;
+            for(const method of methods){
+              actions.push({id:"intel_operation",type:"intel_operation",vassalId:vassal.id,targetType:target.targetType,
+                targetId:String(target.targetId),targetName:String(target.targetName||target.name||target.targetId),
+                targetSnapshot:clone(target),method:method.method,durationDays,apCost,zennyCost,rationsPurchaseCount,
+                disguiseAsHuman:false,combatReady:true,weight:method.weight*novelty*(1+Math.max(0,knowledgeRankIndex(vassal)-knowledgeRankIndex({stats:{Knowledge:target.knowledgeRank||"F"}}))*.04),
+                preferredFor:method.preferredFor});
+            }
+          }
+        }
+      }
+    }
+    const interrogationAPCost=Math.max(1,Math.ceil(Math.max(1,Number(p.apMax)||100)*.2));
+    if(interrogationAPCost<=remaining){
+      for(const prisoner of s.prisoners||[]){
+        if(!prisoner||prisoner.interrogatedByDemonLord||prisoner.interrogationReportId)continue;
+        actions.push({id:"prisoner_interrogation",type:"interrogate_prisoner",prisonerId:prisoner.id,
+          apCost:interrogationAPCost,weight:1.1+knowledgeRankIndex(prisoner.character||prisoner.snapshot||prisoner)*.05,
+          preferredFor:["intel_broker","mastermind","general"]});
+      }
+    }
     return actions;
   }
   function executeRivalDemonLordAction(s,action){
@@ -1496,6 +1544,13 @@
     else if(action.type==="add_floor")result=addFloor(s);
     else if(action.type==="add_condition")result=addCondition(s,action.conditionKey);
     else if(action.type==="configure_lighting")result=configureFloorLighting(s,action.floorId,action.level);
+    else if(action.type==="intel_operation"){
+      if(Number(action.rationsPurchaseCount)>0)buyTravelRations(s,Math.floor(Number(action.rationsPurchaseCount)));
+      result=startDemonLordIntelOperation(s,{vassalId:action.vassalId,targetType:action.targetType,targetId:action.targetId,
+        targetName:action.targetName,targetSnapshot:action.targetSnapshot,method:action.method,durationDays:action.durationDays,
+        apCost:action.apCost,zennyCost:action.zennyCost,disguiseAsHuman:!!action.disguiseAsHuman,combatReady:action.combatReady!==false});
+    }
+    else if(action.type==="interrogate_prisoner")result=interrogatePrisoner(s,action.prisonerId,{apCost:action.apCost});
     else throw new Error("Unknown rival Demon Lord action type: "+action.type+".");
     const spent=before-(Number(s.player.ap)||0);
     if(spent<=0)throw new Error("A rival Demon Lord action did not consume AP.");
@@ -4910,13 +4965,16 @@
     if(disguiseAsHuman&&nonHuman&&!activeEquipment(v.equipment?.helmet||v.equipment?.Helmet||v.equipment?.headCovering||v.equipment?.HeadCovering))throw new Error("A non-human vassal needs an intact helmet or head covering to pass as human.");
     if(combatReady&&!activeEquipment(v.equipment?.weapon||v.equipment?.Weapon)&&!activeEquipment(v.equipment?.staff||v.equipment?.Staff))throw new Error("A field expedition that may encounter combat requires an equipped weapon or staff.");
     const targetType=["country","dungeon","guild","party","world"].includes(String(options.targetType||"world"))?String(options.targetType||"world"):"world";
-    const targetId=String(options.targetId||"world").trim()||"world",targetName=String(options.targetName||targetId).trim()||targetId,method=["scouting","infiltration","informant"].includes(options.method)?options.method:"scouting";
+    const targetId=String(options.targetId||"world").trim()||"world",targetName=String(options.targetName||targetId).trim()||targetId;
+    const requestedMethod=String(options.method||"scouting").toLowerCase();
+    const method=["spy","investigation","investigate"].includes(requestedMethod)?"scouting":(["scouting","infiltration","informant"].includes(requestedMethod)?requestedMethod:"scouting");
     const apCost=Math.max(1,Math.floor(Number(options.apCost)||8+Math.floor(durationDays/2))),zennyCost=Math.max(0,Math.floor(Number(options.zennyCost)||25+durationDays*15)),rationsRequired=durationDays*2;
     if((Number(s.player.ap)||0)<apCost)throw new Error("Not enough AP. Dispatching this vassal costs "+apCost+" AP.");
     if((Number(s.inventory.gold)||0)<zennyCost)throw new Error("Not enough Zenny. This expedition requires "+zennyCost+" Zenny for travel and expenses.");
     if((Number(s.inventory.rations)||0)<rationsRequired)throw new Error("Not enough food. This expedition needs "+rationsRequired+" travel rations for "+durationDays+" days.");
     spendAP(s,apCost);s.inventory.gold-=zennyCost;s.inventory.rations-=rationsRequired;
-    const id=uid("demon-intel-operation"),operation={id,owner:"demonLord",actorId:v.id,actorName:v.name,ownerFaction:"Chaos",targetType,targetId,targetName,method,objective:"field_intelligence",disguiseAsHuman,combatReady,durationDays,rationsSpent:rationsRequired,apPaid:apCost,zennyPaid:zennyCost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",confidenceBase:clamp(50+knowledgeRankIndex(v)*4+(disguiseAsHuman?5:0),35,90)};
+    const targetSnapshot=options.targetSnapshot&&typeof options.targetSnapshot==="object"?clone(options.targetSnapshot):null;
+    const id=uid("demon-intel-operation"),operation={id,owner:"demonLord",actorId:v.id,actorName:v.name,ownerFaction:"Chaos",targetType,targetId,targetName,method,objective:"field_intelligence",disguiseAsHuman,combatReady,durationDays,rationsSpent:rationsRequired,apPaid:apCost,zennyPaid:zennyCost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",confidenceBase:clamp(50+knowledgeRankIndex(v)*4+(disguiseAsHuman?5:0),35,90),targetSnapshot};
     root.operations[id]=operation;v.intelMissionId=id;v.fieldLocation={type:"outside_territory",targetType,targetId,targetName,disguised:disguiseAsHuman};
     addEvent(s,"intelligence",v.name+" departed on a "+durationDays+"-day "+method.replaceAll("_"," ")+" expedition. "+apCost+" AP, "+zennyCost+" Zenny, and "+rationsRequired+" rations were committed.",{knowledgeOwner:"demonLord"});
     return clone(operation);
@@ -4945,6 +5003,13 @@
   function collectDemonLordTargetFacts(s,operation,level,confidence){
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,facts=[],target=String(operation.targetId||"").toLowerCase(),targetName=String(operation.targetName||"").toLowerCase();
     const add=(key,value)=>facts.push({key,value:String(value),source:operation.actorName,turn:s.meta?.turn||1,confidence,verified:false});
+    if(Array.isArray(operation.targetSnapshot?.facts)){
+      for(const fact of operation.targetSnapshot.facts){
+        const minimumLevel=Math.max(1,Math.floor(Number(fact?.level)||1));
+        if(level>=minimumLevel&&fact?.key&&fact.value!==undefined&&fact.value!==null)add(String(fact.key),fact.value);
+      }
+      return facts;
+    }
     if(operation.targetType==="prisoner"||operation.targetType==="missing_adventurer"){
       const prisoner=(s.prisoners||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId)||(s.prisonerHistory||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId);
       if(prisoner){const discovery=recordPrisonerIntelDiscovery(s,prisoner,operation.countryId);const fate=discovery?.status||prisoner.actualStatus||prisoner.status||"unknown";add("missing_adventurer_identity",prisoner.name||operation.targetName);add("prisoner_current_status",["held","prisoner"].includes(fate)?"Alive · held in the dungeon":fate.replace(/_/g," "));if(level>=3&&prisoner.cellId){const cell=prisonCellRooms(s).find(room=>room.id===prisoner.cellId);if(cell)add("prisoner_location",cell.name+" · "+cell.x+","+cell.y);}}
@@ -4988,17 +5053,16 @@
     return facts;
   }
   function finishDemonLordIntelOperation(s,operation){
-    const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),rank=Math.round((vassalKnowledge+demonLordKnowledge)/2),confidence=clamp(Number(operation.confidenceBase||50)+Math.round((vassalKnowledge+demonLordKnowledge)*1.5),35,95);
-    const level=Math.min(5,1+Math.floor(rank/2)+Math.floor(operation.durationDays/5)),facts=collectDemonLordTargetFacts(s,operation,level,confidence);
+    const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),observerKnowledge=Math.round((vassalKnowledge+demonLordKnowledge)/2),targetKnowledge=demonLordIntelTargetKnowledgeIndex(s,operation),knowledge=intelligenceKnowledgeOutcome(observerKnowledge,targetKnowledge,operation.durationDays),level=knowledge.intelligenceLevel,confidence=knowledge.confidence,facts=collectDemonLordTargetFacts(s,operation,level,confidence);
     const summary=operation.actorName+" returned from a "+operation.durationDays+"-day "+operation.method+" expedition to "+operation.targetName+". The report contains "+facts.length+" observed fact(s); unvisited or unidentified details remain unknown.";
-    const report=addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,intelligenceLevel:level,targetType:operation.targetType,targetId:operation.targetId,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)});
+    const report=addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,intelligenceLevel:level,observerKnowledgeRank:knowledge.observerKnowledgeRank,targetKnowledgeRank:knowledge.targetKnowledgeRank,knowledgeAdvantage:knowledge.knowledgeAdvantage,targetType:operation.targetType,targetId:operation.targetId,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)});
     const dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":"countries",dossier=root.demonLord.dossiers[dossierType],key=operation.targetId;
     if(!dossier[key])dossier[key]={id:key,name:operation.targetName,level:0,facts:[],lastUpdatedTurn:s.meta.turn};
     const entry=dossier[key];entry.level=Math.max(Number(entry.level)||0,level);entry.confidence=confidence;entry.lastUpdatedTurn=s.meta.turn;entry.facts.push(...facts);
     if(!facts.length)entry.facts.push({key:"survey",value:summary,source:operation.actorName,turn:s.meta.turn,confidence,verified:false});
     if(entry.facts.length>30)entry.facts.splice(0,entry.facts.length-30);
     const discoveries=reportHiddenSignalsForOperation(s,operation,"demonLord",null);
-    operation.discoveredSignals=discoveries.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
+    operation.discoveredSignals=discoveries.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.observerKnowledgeRank=knowledge.observerKnowledgeRank;operation.targetKnowledgeRank=knowledge.targetKnowledgeRank;operation.knowledgeAdvantage=knowledge.knowledgeAdvantage;operation.reportId=report.id;operation.targetSnapshot=null;
     addEvent(s,"intelligence",operation.actorName+" returned with "+facts.length+" observed fact(s), "+discoveries.length+" world-event warning(s), and a "+confidence+"% confidence field report.",{knowledgeOwner:"demonLord",reportId:report.id});
     return v;
   }
@@ -5017,6 +5081,53 @@
     const registry=ensureOrderSystems(s).namedAdventurers,ids=party?.memberIds||[];
     if(!ids.length)return 0;
     return Math.round(ids.reduce((sum,id)=>sum+knowledgeRankIndex(registry.adventurers[id]||registry.governmentHeads[id]),0)/ids.length);
+  }
+  function intelligenceKnowledgeOutcome(observerRank,targetRank,durationDays=0){
+    const observer=clamp(Math.floor(Number(observerRank)||0),0,6),target=clamp(Math.floor(Number(targetRank)||0),0,6);
+    const duration=Math.max(0,Math.floor(Number(durationDays)||0)),advantage=observer-target;
+    return {observerKnowledgeRank:INTEL_RANKS[observer]||"F",targetKnowledgeRank:INTEL_RANKS[target]||"F",
+      knowledgeAdvantage:advantage,intelligenceLevel:clamp(1+advantage+Math.floor(duration/5),1,5),
+      confidence:clamp(50+advantage*7+Math.floor(duration/2),20,95)};
+  }
+  function demonLordIntelTargetKnowledgeIndex(s,operation){
+    const snapshot=operation?.targetSnapshot;
+    if(snapshot?.knowledgeRank!==undefined&&snapshot?.knowledgeRank!==null){
+      if(Number.isFinite(Number(snapshot.knowledgeRank)))return clamp(Math.floor(Number(snapshot.knowledgeRank)),0,6);
+      return knowledgeRankIndex({stats:{Knowledge:snapshot.knowledgeRank},statRanks:{Knowledge:snapshot.knowledgeRank}});
+    }
+    const id=String(operation?.targetId||""),registry=ensureOrderSystems(s).namedAdventurers;
+    if(operation?.targetType==="country"){
+      const country=registry.countries[id]||Object.values(registry.countries||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      const leaderId=country?.governmentHeadId||country?.leaderId,leader=registry.governmentHeads?.[leaderId]||registry.adventurers?.[leaderId];
+      return knowledgeRankIndex(leader);
+    }
+    if(operation?.targetType==="party"){
+      const party=registry.parties[id]||Object.values(registry.parties||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      return partyKnowledgeIndex(s,party);
+    }
+    if(operation?.targetType==="guild"){
+      const guild=ensureIntelligenceSystems(s).order.guilds[id]||Object.values(ensureIntelligenceSystems(s).order.guilds||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      const parties=Object.values(registry.parties||{}).filter(p=>p.guildId===id||guild&&p.guildId===guild.id);
+      const members=[...new Set(parties.flatMap(p=>p.memberIds||[]))].map(memberId=>registry.adventurers[memberId]||registry.governmentHeads[memberId]).filter(Boolean);
+      return members.length?Math.round(members.reduce((sum,member)=>sum+knowledgeRankIndex(member),0)/members.length):0;
+    }
+    if(operation?.targetType==="dungeon"){
+      const dungeon=ensureOrderSystems(s).dungeons[id]||Object.values(ensureOrderSystems(s).dungeons||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      const raw=dungeon?.knowledgeRank??dungeon?.ownerKnowledgeRank??dungeon?.targetKnowledgeRank;
+      if(raw!==undefined)return Number.isFinite(Number(raw))?clamp(Math.floor(Number(raw)),0,6):knowledgeRankIndex({stats:{Knowledge:raw}});
+      const ownerId=dungeon?.ownerDemonLordId||dungeon?.ownerId;
+      if(ownerId){const owner=findCharacter(s,String(ownerId));if(owner)return knowledgeRankIndex(owner);}
+      return 0;
+    }
+    if(operation?.targetType==="prisoner"||operation?.targetType==="missing_adventurer"){
+      const prisoner=(s.prisoners||[]).find(p=>p.id===id||p.capturedFromId===id)||(s.prisonerHistory||[]).find(p=>p.id===id||p.capturedFromId===id);
+      return knowledgeRankIndex(prisoner?.character||prisoner?.snapshot||findCharacter(s,prisoner?.capturedFromId));
+    }
+    if(operation?.targetType==="world"){
+      const heads=Object.values(registry.governmentHeads||{});
+      return heads.length?Math.round(heads.reduce((sum,head)=>sum+knowledgeRankIndex(head),0)/heads.length):0;
+    }
+    return 0;
   }
   function startAdventurerIntelOperation(s,options={}){
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,countryId=String(options.countryId||s.player?.territory?.countryId||"").trim(),party=registry.parties[String(options.partyId||"")],country=registry.countries[countryId];
@@ -6580,6 +6691,41 @@
     const maxAp=Math.max(1,Number(s.player.apMax)||100),cost=Math.max(1,Math.ceil(maxAp*.2));if(Number(s.player.ap)<cost)throw new Error("Not enough AP. Breaking Will costs "+cost+" AP (20% of maximum AP).");spendAP(s,cost);
     const difference=knowledgeRankIndex(s.player)-knowledgeRankIndex(p.character||p),standard=10*Math.max(.1,1+difference*.1),loss=Math.max(1,Math.round(standard*(.8+Math.random()*.4))),before=Number(p.will??100);p.will=clamp(before-loss,0,100);p.lastWillActionDay=day;system.lastWillActionDay=day;
     const entry=s.prisonerHistory.find(item=>item.id===p.id);if(entry){entry.will=p.will;entry.lastWillActionDay=day;}addEvent(s,"prisoner","The Demon Lord spent "+cost+" AP to break "+p.name+"'s Will by "+Math.min(before,loss)+" points ("+p.will+" remaining).",{prisonerId:p.id,knowledgeRankDifference:difference});return {prisonerId:p.id,apCost:cost,knowledgeRankDifference:difference,willLoss:Math.min(before,loss),will:p.will,day};
+  }
+  function interrogatePrisoner(s,id,options={}){
+    const prisoner=prisonerForAction(s,id),root=ensureIntelligenceSystems(s),system=ensurePrisonerSystems(s);
+    if(prisoner.interrogationReportId||prisoner.interrogatedByDemonLord)throw new Error("This prisoner has already been interrogated for intelligence.");
+    const apMax=Math.max(1,Number(s.player.apMax)||100),apCost=Math.max(1,Math.floor(Number(options.apCost)||Math.ceil(apMax*.2)));
+    if(Number(s.player.ap)<apCost)throw new Error("Not enough AP. Interrogation costs "+apCost+" AP.");
+    const character=prisoner.character||prisoner.snapshot||findCharacter(s,prisoner.capturedFromId)||{},targetKnowledge=knowledgeRankIndex(character);
+    const knowledge=intelligenceKnowledgeOutcome(knowledgeRankIndex(s.player),targetKnowledge,0),level=knowledge.intelligenceLevel,confidence=knowledge.confidence;
+    spendAP(s,apCost);
+    const facts=[],add=(key,value,minLevel=1)=>{if(level>=minLevel&&value!==undefined&&value!==null&&String(value)!=="")facts.push({key,value:String(value),source:"Prisoner interrogation",turn:s.meta?.turn||1,confidence,verified:false});};
+    const party=prisoner.partyId?ensureOrderSystems(s).namedAdventurers.parties[prisoner.partyId]:null;
+    const country=prisoner.countryId?ensureOrderSystems(s).namedAdventurers.countries[prisoner.countryId]:null;
+    add("prisoner_identity",prisoner.name||character.name||"Unknown captive");
+    add("prisoner_role",prisoner.role||character.role||"Adventurer",2);
+    add("prisoner_origin",prisoner.countryName||country?.name||prisoner.countryId,2);
+    add("prisoner_class",(character.className||character.class||character.classId||"Unknown class")+
+      " · "+String(character.overallRank||character.rank||prisoner.overallRank||prisoner.rank||"F")+" rank · level "+Math.max(1,Number(character.level||character.characterLevel||prisoner.level)||1),2);
+    if(party)add("prisoner_party",party.name||party.id,3);
+    if(character.guildName||party?.guildName)add("prisoner_guild",character.guildName||party.guildName,3);
+    add("prisoner_knowledge_rank",knowledge.targetKnowledgeRank,4);
+    const knownTargets=Array.isArray(character.knownTargets)?character.knownTargets:[];
+    if(knownTargets.length)add("prisoner_known_targets",knownTargets.slice(0,10).map(item=>typeof item==="string"?item:(item.name||item.id||item.targetName||"Known target")).join("; "),4);
+    const knownReports=Array.isArray(character.intelligence?.reports)?character.intelligence.reports:[];
+    if(knownReports.length)add("prisoner_disclosed_reports",knownReports.slice(0,8).map(item=>item.title||item.summary||item.targetName||"Known report").join("; "),5);
+    const report=addDemonLordIntelReport(s,{type:"prisoner_interrogation",title:(prisoner.name||"Prisoner")+" interrogation",summary:"Interrogation of "+(prisoner.name||"the captive")+" produced "+facts.length+" fact(s) at intelligence depth "+level+".",source:"Demon Lord interrogation",sourceType:"prisoner interrogation",confidence,verified:false,intelligenceLevel:level,observerKnowledgeRank:knowledge.observerKnowledgeRank,targetKnowledgeRank:knowledge.targetKnowledgeRank,knowledgeAdvantage:knowledge.knowledgeAdvantage,targetType:"prisoner",targetId:prisoner.id,facts,staleAfterTurns:90});
+    const dossier=root.demonLord.dossiers.prisoners||(root.demonLord.dossiers.prisoners={});
+    const entry=dossier[prisoner.id]||(dossier[prisoner.id]={id:prisoner.id,name:prisoner.name||"Prisoner",level:0,facts:[],lastUpdatedTurn:s.meta?.turn||1});
+    entry.name=prisoner.name||entry.name;entry.level=Math.max(Number(entry.level)||0,level);entry.confidence=confidence;entry.lastUpdatedTurn=s.meta?.turn||1;entry.facts.push(...facts);
+    if(entry.facts.length>30)entry.facts.splice(0,entry.facts.length-30);
+    prisoner.interrogatedByDemonLord=true;prisoner.interrogatedTurn=s.meta?.turn||1;prisoner.interrogatedDay=s.meta?.day||1;prisoner.interrogationReportId=report.id;
+    const history=(s.prisonerHistory||[]).find(item=>item.id===prisoner.id);
+    if(history){history.interrogatedByDemonLord=true;history.interrogatedTurn=prisoner.interrogatedTurn;history.interrogatedDay=prisoner.interrogatedDay;history.interrogationReportId=report.id;}
+    addEvent(s,"intelligence","The Demon Lord interrogated "+(prisoner.name||"a prisoner")+" for "+apCost+" AP and obtained "+facts.length+" intelligence fact(s) at "+confidence+"% confidence.",{prisonerId:prisoner.id,reportId:report.id,knowledgeAdvantage:knowledge.knowledgeAdvantage});
+    system.lastInterrogationTurn=s.meta?.turn||1;
+    return {prisonerId:prisoner.id,apCost,report:clone(report),intelligenceLevel:level,confidence,knowledgeAdvantage:knowledge.knowledgeAdvantage};
   }
   function releasePrisonerInternal(s,p,reason="released",scale=1){
     const character=p.character||p.snapshot||findCharacter(s,p.capturedFromId),targetId=p.capturedFromId||character?.id;setPrisonerFate(s,p,reason,{releasedDay:s.meta.day||1});
@@ -9727,8 +9873,8 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
