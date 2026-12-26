@@ -24,11 +24,15 @@ function syncRivalDemonLordRecordFromState(lord,sim){
   gold:Math.max(0,Number(sim.inventory?.gold)||0),
   silver:Math.max(0,Number(sim.inventory?.silver)||0),
   copper:Math.max(0,Number(sim.inventory?.copper)||0),
+  food:Math.max(0,Math.floor(Number(sim.inventory?.rations)||0)),
   materials:JSON.parse(JSON.stringify(sim.inventory?.materials||{})),
   inventoryItems:JSON.parse(JSON.stringify(sim.inventory?.items||[]))
  };
  lord.armies={stacks:JSON.parse(JSON.stringify(sim.units||[]))};
  lord.vassals=JSON.parse(JSON.stringify(sim.vassals||[]));
+ lord.prisoners=JSON.parse(JSON.stringify(sim.prisoners||[]));
+ lord.prisonerHistory=JSON.parse(JSON.stringify(sim.prisonerHistory||[]));
+ lord.prisonerSystem=JSON.parse(JSON.stringify(sim.prisonerSystem||{}));
  lord.territoryCount=Math.max(1,Math.floor(Number(p.territoryCount)||lord.territoryIds?.length||1));
  lord.dungeon={...(lord.dungeon||{}),generated:true,revision:Math.max(1,Number(lord.dungeon?.revision)||0)+1,
   floorCount:sim.dungeon?.floors?.length||1,roomCount:sim.dungeon?.rooms?.length||0,
