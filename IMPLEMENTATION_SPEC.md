@@ -8,11 +8,11 @@ When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve
 
 ## Current task: Replace dungeon tile art/catalog and assign tilesets by territory terrain
 
-**Status:** Core tile catalog/artwork implementation committed and CI-verified; terrain mapping remains partial pending the missing user-specified assignments.  
+**Status:** Core tile catalog/artwork implementation is committed and CI-verified; the user has now supplied the previously missing terrain-to-tileset assignments, and this follow-up completes that mapping.  
 **Task type:** Dungeon tile catalog, room placement, terrain-to-tileset selection, and tile-art rendering.  
-**Authorized by:** The user's explicit instructions in this conversation on 2026-12-25, including the follow-up correction adding Wall to the allowed tile list.  
-**Verified baseline:** Latest `main` commit inspected for this task: `20f8c309afb8b10c8d59641bb9d53aa34562b027`.  
-**Requirements source:** The user's request beginning “ok now i uploaded the new dungeon tiles to the game” and follow-up “i forgot to add wall to our list”.
+**Authorized by:** The original dungeon atlas instructions and the user's explicit terrain mapping update in this conversation on 2026-12-25.  
+**Verified baseline for this follow-up:** Latest `main` commit inspected: `0d59538fd9ace421020586c358c8aa2829b35092`.  
+**Requirements source:** The user's terrain/theme table and follow-up terrain instructions in this conversation.
 
 ### Confirmed requirements — USER-SPECIFIED
 
@@ -70,24 +70,44 @@ Where existing systems still refer to removed templates (for example rival dunge
 3. The selected dungeon tileset must be based on the starting/home territory's terrain and use the uploaded terrain atlas assets under `assets/dungeon/`.
 4. A selected theme/tileset must be retained consistently for the dungeon floors and across saves; no manual selection is required.
 
-**Terrain/theme mappings explicitly visible in the user's previously pasted mapping excerpt:**
-- `plains` and `forest` → forest, abandoned castle, destroyed village, factory.
-- `desert` → castle, factory, mines, village.
-- `mountains` and `hills` → mines, vampire, castle.
-- `volcano` → volcano.
-- `arcane_rift` → snowfield, village, mines.
+**Complete terrain/theme and atlas-selection mappings — USER-SPECIFIED in the 2026-12-25 follow-up:**
 
-Asset-name bindings for those theme labels are:
-- forest → `forest_all_tiles.webp`
-- abandoned castle → `castle_all_tiles.webp`
-- destroyed village / village → `town_all_tiles.webp`
-- factory → `factory_all_tiles.webp`
-- mines → `cave_all_tiles.webp`
-- vampire → `estate_all_tiles.webp`
-- snowfield → `snow_all_tiles.webp`
-- volcano → `volcano_all_tiles.webp`
+| Territory terrain | Possible dungeon themes / atlas choices | Additional rule |
+|---|---|---|
+| `plains` | Forest, Abandoned Castle, Destroyed Village, Factory | Add Riverland tileset as an additional choice for Plains only. |
+| `forest` | Forest, Abandoned Castle, Destroyed Village, Factory | Do not add Riverland solely because it is listed for Plains. |
+| `desert` | Castle, Factory, Village, Desert | Add Desert tileset and remove Mines from the available choices. |
+| `mountains` | Mines, Vampire Estate, Castle, Mountain | Add Mountain tileset. |
+| `hills` | Mines, Vampire Estate, Castle, Hills | Add Hills tileset. |
+| `volcano` | Volcano, Vampire Estate | Add Vampire Estate to the Volcano choices. |
+| `arcane_rift` | Snowfield, Arcane Rift, Castle | Remove Mines and Village; add Arcane Rift and Castle tilesets. |
+| `tundra` | Snow | Use the Snow tileset. |
+| `mesa` | Mesa, Castle | Use Mesa and Castle tilesets. |
+| `lakeland` | Lakeland, Town | Use Lakeland and Town tilesets. |
+| `riverland` | Riverland, Castle, Town | Use Riverland, Castle, and Town tilesets. |
+| `coastland` | Coastline, Town | Use Coastline and Town tilesets. |
+| `ocean` | None | Ocean is not a playable terrain and must not receive a dungeon tileset or enter playable-territory dungeon generation. |
 
-**Mapping gaps:** The pasted mapping text ends at the beginning of a `tundra` entry. Exact choices for `tundra`, `mesa`, `lakeland`, `riverland`, `coastland`, and `ocean` are not recoverable from the supplied excerpt. Do not invent choices for those terrain categories. The terrain selection path must handle these unresolved terrain types explicitly (for example, a clear unmapped state) rather than quietly falling back to a random unrelated theme. A complete fallback or the remaining theme mapping must be obtained before claiming all terrain types are covered.
+Keep terrain-to-theme eligibility separate from the atlas asset selected to render a theme. When more than one choice is listed, retain the existing deterministic per-dungeon selection policy so all floors use the same chosen atlas. A one-choice terrain uses that specified atlas.
+
+Known asset-name bindings from the existing atlas inventory:
+- Forest → `forest_all_tiles.webp`
+- Abandoned Castle / Castle → `castle_all_tiles.webp`
+- Destroyed Village / Village / Town → `town_all_tiles.webp`
+- Factory → `factory_all_tiles.webp`
+- Mines → `cave_all_tiles.webp`
+- Vampire Estate → `estate_all_tiles.webp`
+- Snowfield / Snow → `snow_all_tiles.webp`
+- Volcano → `volcano_all_tiles.webp`
+- Desert → `desert_all_tiles.webp`
+- Arcane Rift → `arcane_rift_all_tiles.webp`
+- Mountain → `mountain_all_tiles.webp`
+- Mesa → `mesa_all_tiles.webp`
+- Lakeland → `lakeland_all_tiles.webp`
+- Riverland → `riverland_all_tiles.webp`
+- Coastline → `coastline_all_tiles.webp`
+
+**Repository verification required before implementation:** The prior atlas inventory contains no separately named Hills atlas. Inspect the current `assets/dungeon/` directory and all asset paths on the latest `main` before editing. Do not silently substitute Mountain or another atlas for Hills. If no Hills atlas exists, record that specific missing-asset blocker and leave only the Hills atlas binding unresolved; implement and test all other confirmed terrain mappings. Ocean must be explicitly excluded, not treated as an ordinary unmapped playable terrain.
 
 #### 5. Eight visual variants per tile
 
@@ -152,6 +172,10 @@ Inspected latest `main` at `20f8c309afb8b10c8d59641bb9d53aa34562b027` and verifi
 - Exactly the 18 approved tile/icon types are available to the game's dungeon tile rendering/room placement system; no unlisted template is placed by a player or rival AI.
 - The original supported tile types render using the matching atlas icon columns, including the newly confirmed Wall tile.
 - Breeding Chamber, Vault/Treasury, Barracks, Armory, Prison Cells, and Monster Den are available and each costs exactly 1 AP and 1 DP.
+- Every listed playable terrain has exactly the user-approved theme/tileset choices, including the terrain-specific additions/removals; Plains and Forest are handled separately.
+- Desert excludes Mines and includes Desert; Arcane Rift excludes Mines and Village and includes Arcane Rift and Castle; Volcano includes Vampire Estate.
+- Tundra, Mesa, Lakeland, Riverland, and Coastland use the specified atlas choices.
+- Ocean is rejected/excluded from playable terrain dungeon initialization and is not assigned a fallback tileset.
 - The selected territory terrain is passed into dungeon initialization and automatically determines the tileset; no manual tileset control remains.
 - Every newly generated floor tile and every newly placed/re-placed room receives a random variant index in the range 0–7; the art remains stable across subsequent renders and saves.
 - Existing saves without art-variant data continue to load and render without changing save format/version.
@@ -174,7 +198,7 @@ Inspected latest `main` at `20f8c309afb8b10c8d59641bb9d53aa34562b027` and verifi
 
 ### Open blockers / implementation notes
 
-- The remaining terrain-to-theme choices listed under “Mapping gaps” are not present in the supplied mapping excerpt. Do not guess these mappings. If they are still unresolved when implementation reaches those terrain cases, implement only confirmed mappings and keep other terrain cases explicitly unmapped rather than selecting an unrelated atlas.
+- The user has now supplied the remaining terrain mappings. Verify whether a dedicated Hills atlas exists on the current branch. If absent, do not substitute another atlas; document and test the remaining Hills asset gap while completing every other terrain mapping.
 - The exact policy for selecting among multiple theme options in a terrain's group is not explicitly stated. Use one automatically selected theme per dungeon, derived from the starting territory terrain and the game's world seed, consistently across all floors; record this as an implementation default unless the user directs otherwise.
 - Preserve all current save formats and do not add a migration. New optional art-variant properties are additive; legacy missing variants should use a render-safe fallback without destructive rewriting.
 - The prior trap-detection/disarming task remains separately specified below and is deferred; this task does not authorize changes to its unresolved balance values or implementation.
