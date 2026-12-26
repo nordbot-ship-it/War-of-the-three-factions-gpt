@@ -1873,24 +1873,60 @@ function startGame(){
 }
 function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver||!!(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed));const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
 
+function getPlayerOutgoingMarchRoster(){
+ const source=state?.dungeonState||{},player=source.player;
+ if(!player)return [];
+ const lordRecord={
+  id:"player",name:String(player.name||"Demon Lord"),
+  level:Math.max(1,Math.floor(Number(player.level)||1)),
+  status:player.status||"active",hp:player.hp,maxHp:player.maxHp,
+  rank:player.rank||"E",overallRank:player.overallRank||player.rank||"E",
+  race:player.race||"Demon Lord",activeRace:player.race||"Demon Lord",
+  assignedRace:player.assignedRace||player.race||"demon_lord",
+  elementalAffinity:player.elementalAffinity||"dark",
+  creatureBaseData:{
+   baseResources:{hp:Math.max(1,Number(player.maxHp)||Number(player.hp)||100)},
+   hp:Math.max(1,Number(player.maxHp)||Number(player.hp)||100),
+   damage:Number(player.damage)||8,speed:Number(player.speed)||10,
+   range:Number(player.range)||1,size:Number(player.size)||1
+  }
+ };
+ return buildRivalDemonLordRaidMembers(lordRecord,{
+  units:source.units||[],vassals:source.vassals||[],marching:true,
+  includeDemonLord:Math.max(1,Math.floor(Number(player.level)||1))>=10,
+  includeUnattachedUnits:false,
+  leaderSource:{...player,id:"player"}
+ });
+}
 function getPlayerMarchRoster(){
- const all=getFullRoster(),active=playerExpedition(),busy=['in_transit','encounter'].includes(active?.status);
- const ids=busy?active.memberIds:state?.world?.raidParties?.find(p=>p.id===state.world.raidPartyId)?.memberIds;
- return ids?.length?all.filter(m=>ids.includes(String(m.id))):busy?all:[];
+ const all=getFullRoster(),active=playerExpedition(),busy=["in_transit","encounter"].includes(active?.status);
+ // Once the player has left home, preserve the saved departure roster through
+ // travel/encounter resolution. The level check applies when forming a new march.
+ if(busy){
+  return active.memberIds?.length?all.filter(member=>active.memberIds.includes(String(member.id))):all;
+ }
+ const ids=state?.world?.raidParties?.find(party=>party.id===state.world.raidPartyId)?.memberIds||[];
+ if(!ids.length)return [];
+ const eligibleIds=new Set(getPlayerOutgoingMarchRoster().map(member=>String(member.id)));
+ return all.filter(member=>ids.includes(String(member.id))&&eligibleIds.has(String(member.id)));
 }
 function renderRaidParties(){
- const world=state.world,parties=world.raidParties||(world.raidParties=[]),current=parties.find(p=>p.id===world.raidPartyId),busy=['in_transit','encounter'].includes(playerExpedition()?.status);
- const list=$('raidList'),members=$('raidMembers');list.innerHTML='';members.innerHTML='';$('raidNew').disabled=busy;
- const refresh=()=>{expeditionEstimateCacheKey='';renderRaidParties();renderExpeditionPanel()};
- const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=busy;b.onclick=fn;list.append(b);return b};
- for(const p of parties)button(p.name+' ('+p.memberIds.length+')',()=>{world.raidPartyId=p.id;refresh()}).className=p===current?'active':'';
- if(current)button('Disband '+current.name,()=>{world.raidParties=parties.filter(p=>p!==current);world.raidPartyId=null;refresh()});
- if(!current){members.textContent='Form or choose a party to add members.';return}
- for(const m of getFullRoster()){
-  const id=String(m.id),other=parties.find(p=>p!==current&&p.memberIds.includes(id)),label=document.createElement('label'),box=document.createElement('input');
-  box.type='checkbox';box.checked=current.memberIds.includes(id);box.disabled=busy||!!other;
-  box.onchange=()=>{current.memberIds=box.checked?[...current.memberIds,id]:current.memberIds.filter(x=>x!==id);refresh()};
-  label.append(box,(id==='player'?'Demon Lord':m.name||m.type||id)+(m.count>1?' ×'+m.count:'')+(other?' · in '+other.name:''));members.append(label);
+ const world=state.world,parties=world.raidParties||(world.raidParties=[]),current=parties.find(p=>p.id===world.raidPartyId),busy=["in_transit","encounter"].includes(playerExpedition()?.status);
+ const eligibleIds=new Set(getPlayerOutgoingMarchRoster().map(member=>String(member.id)));
+ if(current&&!busy)current.memberIds=current.memberIds.filter(id=>eligibleIds.has(String(id)));
+ const list=$("raidList"),members=$("raidMembers");list.innerHTML="";members.innerHTML="";$("raidNew").disabled=busy;
+ const refresh=()=>{expeditionEstimateCacheKey="";renderRaidParties();renderExpeditionPanel()};
+ const button=(text,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.disabled=busy;b.onclick=fn;list.append(b);return b;};
+ for(const party of parties)button(party.name+" ("+party.memberIds.length+")",()=>{world.raidPartyId=party.id;refresh()}).className=party===current?"active":"";
+ if(current)button("Disband "+current.name,()=>{world.raidParties=parties.filter(party=>party!==current);world.raidPartyId=null;refresh()});
+ if(!current){members.textContent="Form or choose a party to add members.";return;}
+ for(const member of getFullRoster()){
+  const id=String(member.id),other=parties.find(party=>party!==current&&party.memberIds.includes(id)),eligible=eligibleIds.has(id);
+  const label=document.createElement("label"),box=document.createElement("input");
+  box.type="checkbox";box.checked=current.memberIds.includes(id);box.disabled=busy||!!other||!eligible;
+  box.onchange=()=>{current.memberIds=box.checked?[...current.memberIds,id]:current.memberIds.filter(value=>value!==id);refresh();};
+  const restriction=!eligible?(id==="player"?" · Demon Lord requires level 10":" · Vassal or attached stack only"):"";
+  label.append(box,(id==="player"?"Demon Lord":member.name||member.type||id)+(member.count>1?" ×"+member.count:"")+(other?" · in "+other.name:"")+restriction);members.append(label);
  }
 }
 function openRaidParties(){if(!state?.started||!state.world)return;renderRaidParties();renderExpeditionPanel();$('raidModal').classList.remove('hidden')}
