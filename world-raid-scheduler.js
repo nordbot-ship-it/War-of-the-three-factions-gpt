@@ -1227,7 +1227,7 @@
         return !!owner&&includedVassals.has(owner);
       }
       return member._raidMemberType==="vassal"||
-        member._raidMemberType==="demon_lord";
+        member._raidMemberType==="demon_lord"||member.isDemonLord===true;
     });
   }
   function processRivalDemonLords(world,tiles,engineState,state,day,options){
