@@ -1,5 +1,53 @@
 # Implementation Log
 
+## 2026-12-26 — Connect unified rival Demon Lords to autonomous world raiding
+
+**Status:** Implemented and CI-verified.  
+**Pre-code baseline:** `7216b67da5d7acf51721962f80bf569ab6acf654`.  
+**Requirements-first commit:** `ff9a01052922500cf14527362d5c5ec229d6db4a`.  
+**Verified code/test head:** `0cb587c14015d24c1724f72d0b086f27badeb3e5`.
+
+### Behavior implemented
+
+- Generated rival Demon Lords are automatically registered in `state.world.expeditions.scheduler.rivalDemonLords` after their unified database records and cohort index are saved.
+- Added one shared record-to-actor projection. It includes the persistent Lord leader and living unit/Vassal stack roster, and keeps unprocessed records inactive until their first cohort cycle has been saved. A living initialized Lord can raid even before it has recruited a separate unit stack.
+- Every saved cohort batch refreshes actor snapshots. The same callback works on the main thread and in the Web Worker; the Worker sends only compact scheduler actor projections, not complete simulation saves.
+- Existing saves are repaired before the daily scheduler runs. The backfill reads only IDs missing from the scheduler actor list and processes them in batches of 50.
+- Actor refreshes preserve scheduler-owned `nextDecisionDay`, `knownDungeonIds`, and `currentExpeditionId`; registration is idempotent by persistent Lord ID.
+- Raid results refresh the scheduler actor immediately after the authoritative unified record is updated, including its current roster and dead/captured eligibility.
+- Existing raid targeting, dispatch, expedition travel, battle hydration, and save pipeline remain in use. No save schema/version change or second authoritative roster was introduced.
+
+### Files changed
+
+- `index.html` — initial registration, existing-save backfill, page/Worker actor updates, post-battle snapshot refresh, and cache keys.
+- `rival-runner.js` — compact actor projection, scheduler-field merge, and post-save callback shared by page and Worker execution.
+- `rival-worker.js` — posts compact saved-actor updates to the main page.
+- `tests/rival-world-raid-integration.test.cjs` — projection, first-turn activation, leader-only eligibility, dead/captured exclusions, scheduler-field preservation, and saved-batch callback tests.
+- `tests/world-raid-scheduler.test.cjs` — autonomous rival dispatch through the existing scheduler.
+- `.github/workflows/tactical-skill-ai.yml` — checks runner/Worker syntax and runs the new regression file.
+
+### Key commits
+
+- Requirements-first: `ff9a01052922500cf14527362d5c5ec229d6db4a`.
+- Actor projection: `9a315db77a41d73b55f741a69ff62c64d63a70ce`; worker update forwarding: `ed0981b2280bcdb8c221a9ae76dd724844eadfac`.
+- Fresh registration and legacy backfill: `731f4b39873141781b57d0568b04a104e1c8e7ab`.
+- Saved-actor callback wiring: `616d7432c2b00f407be7200816cf17cf27bc585a`.
+- Immediate post-battle actor refresh: `c5b336d0621e307a3740b99b1aa49dd57afc00a8`.
+- Leader-only eligibility and final tested cache versions: `a2aadeffcbbd85406df5dd6b057794d2e1574a62`, `0cb587c14015d24c1724f72d0b086f27badeb3e5`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run [#51995451796](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51995451796) on final tested code head `0cb587c14015d24c1724f72d0b086f27badeb3e5`: **success**.
+- Configured Node regression suite: **331 passed, 0 failed**.
+- JavaScript syntax checks passed for `rival-runner.js`, `rival-worker.js`, and embedded `index.html` and `dev.html` scripts.
+- No save-format version change or destructive migration.
+
+### Remaining work
+
+- None for this integration. The Pages build is tracked separately from the passing code/test workflow.
+
+---
+
 Chronological record of work actually performed. Add an entry when work is completed; do not backfill unverified work from memory.
 
 ## 2026-12-26 — Connect Vassal intelligence AI, prisoner interrogation, and Knowledge-based report depth
