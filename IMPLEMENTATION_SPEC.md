@@ -1,3 +1,82 @@
+## Current task: Enforce Demon Lord personal-march and Vassal-escort limits for rival world raids
+
+**Status:** Requirements captured; source implementation pending.  
+**Date:** 2026-12-26  
+**Task type:** Autonomous rival world raid party composition and territory-exit eligibility.  
+**Requirements source:** User clarification in “Integration Fixes 2”: Demon Lord level-10 personal marching threshold and one attached unit stack per Vassal.  
+**Verified pre-code main commit:** `7c36f77b6a54c4befc7f157399191bc74905433d` (“Specify intelligence market and diplomatic intel agreements”).  
+**Verified pre-code files:** `index.html` = `9a9444698b176dd52f1e8765dab46f16b1e6caf5`; `rival-runner.js` = `21dd1b4fef81f4abd1a0e8acb7e8ef908be9b3ec`; `engine.js` = `868570292b97eefeb64c86ff356c4546298c917e`; `world-raid-scheduler.js` = `c423a330c1e94b09bae7ca040fab8944fa916341`.  
+**Pre-code rule:** This task record is committed and read back before any gameplay/source-code edits.
+
+### Repository-verified current behavior and gaps
+
+- `buildRivalDemonLordWorldRaidActor()` currently puts the Demon Lord in every outgoing roster regardless of level and treats all living `lord.armies.stacks` as eligible to march.
+- It currently does not project the persistent `lord.vassals` as separate Vassal leaders. Instead, it includes Vassal proxy units from `armies.stacks`, which conflates the Vassal character with a unit stack.
+- It labels any stack having `vassalId` or `vassal` as a Vassal and includes all ordinary summoned stacks even when they are not attached to a Vassal.
+- The battle-profile bridge's `buildRivalDemonLordRaidRoster()` repeats the same unrestricted composition when loading an attacker for tactical resolution.
+- Engine Vassal records persist `stackUnitId` and `stackGroupId`; attached monster stacks expose `vassalIds` and/or `vassalLeaderId`. Each Vassal also has an in-simulation proxy unit keyed by `vassalId`; that proxy is the Vassal's combat representation and must not be counted as an additional attached monster stack.
+- The raid-profile result bridge must apply a separately represented Vassal's combat result to both its persistent `sim.vassals` record and its corresponding Vassal proxy in `sim.units`, while applying attached-stack outcomes to the real underlying stack.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. A Demon Lord must be **level 10 or higher** to personally leave its home territory and march with an outgoing world raid. Below level 10 the Demon Lord stays behind.
+2. Other units may leave the territory only when they are a Vassal or the single monster stack attached to a Vassal. Ordinary unassigned summoned stacks stay in the territory and must not be included in an outgoing raid.
+3. Each Vassal may contribute at most one attached monster stack to the outgoing army. Five Vassals therefore contribute at most five Vassal characters and five attached unit stacks.
+4. At level 10+, the Demon Lord may personally join the march as one additional party member. The expected maximum example for five Vassals is **1 Demon Lord + 5 Vassals + 5 attached unit stacks**. Below level 10 it is **5 Vassals + 5 attached unit stacks**, with the Demon Lord remaining at home.
+5. A Vassal without an eligible attached monster stack may still march as a Vassal. Dead/unavailable Vassals and dead/unavailable attached stacks do not travel.
+6. These are outgoing-territory/world-map march limits. A rival defending its own territory/dungeon may still use its local defenders; do not apply the level-10 departure restriction to a Demon Lord defending at home.
+
+### Integration requirements
+
+- Build one shared, deterministic outgoing-march roster from the persistent record:
+  - Include the Demon Lord only when its level is at least 10 and it is alive/available.
+  - Include each eligible living Vassal as one separate Vassal party member.
+  - For each Vassal, include at most its one explicitly attached, living non-Vassal monster stack. Resolve the stack using the Vassal's `stackUnitId`; use unambiguous Vassal ownership metadata only as a legacy fallback. Deduplicate stack IDs so a physical stack cannot be counted twice.
+  - Never include Vassal proxy units as separate monster stacks.
+  - Never include ordinary summoned stacks that are not attached to an eligible Vassal.
+- Use the exact same outgoing-march eligibility and roster composition for initial scheduler registration, post-cohort actor refreshes, legacy-save backfill, and the attacker roster loaded by the tactical raid bridge. Do not allow the bridge to reintroduce excluded members when the raid reaches battle resolution.
+- Keep defending rosters distinct from marching rosters. When a rival is defending its own territory/dungeon, preserve the existing local defense roster behavior, including its home Demon Lord and local units.
+- On battle result persistence, update the Vassal character record and its corresponding Vassal proxy coherently; update the attached monster stack by its real unit ID. Do not write a Vassal's status enum directly as a unit status or vice versa. Keep the existing authoritative unified Demon Lord database.
+- Preserve existing scheduler cooldowns, territory position, expedition locks, battle/tactical mechanics, XP, Veterancy, and save format. Do not delete or alter home garrison units merely because they are omitted from an outgoing march.
+
+### Explicit exclusions
+
+- Do not prevent Vassals from leaving when the Demon Lord is below level 10; the level-10 restriction applies only to the Demon Lord personally.
+- Do not require every Vassal to have an attached stack; a Vassal can march alone.
+- Do not allow one Vassal to bring multiple attached stacks or allow ordinary non-Vassal units to march without Vassal association.
+- Do not alter defender composition for an attack against the rival's own territory.
+- Do not alter the player Demon Lord's own march behavior in this task unless the same shared path is already explicitly used for player marches and the current user instruction requires it. This task is scoped to autonomous rival Demon Lord world raids.
+- Do not change existing target selection, raid scheduling/cooldowns, dispatch limits, route/travel rules, or combat resolution rules except to enforce this roster eligibility.
+
+### Files expected to change
+
+- `rival-runner.js` — shared persistent-record outgoing-march roster builder and scheduler actor projection.
+- `index.html` — use the same restricted roster for rival attackers at battle hydration; retain unrestricted/local defender roster; correctly synchronize Vassal and proxy battle outcomes.
+- `tests/rival-world-raid-integration.test.cjs` — level threshold, Vassal/stack composition, proxy exclusion, unassigned-unit exclusion, and one-stack-per-Vassal tests.
+- `tests/world-raid-scheduler.test.cjs` — outgoing roster passed through existing rival dispatch and defender behavior unaffected.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md` — requirements, results, commits, and CI verification.
+- `DESIGN_DECISIONS.md` — record the confirmed long-term territory-exit rule and Vassal stack attachment cap.
+
+### Acceptance criteria
+
+- A level-9 rival's outgoing world-raid actor roster does not contain the Demon Lord.
+- A level-10 rival's outgoing world-raid actor roster contains the Demon Lord exactly once.
+- With five living/available Vassals and five distinct attached living stacks, the level-9 march roster contains exactly ten members (five Vassals plus five stacks); the level-10 roster contains exactly eleven (one Demon Lord, five Vassals, five stacks).
+- Any unattached ordinary summons and every Vassal proxy are excluded from the outgoing roster.
+- A Vassal contributes no more than one attached stack; shared stack references do not duplicate a physical stack.
+- A Vassal without an attached stack remains eligible to march alone if alive/available.
+- Fresh registration, batch refresh, legacy backfill, and attacker battle hydration all produce the same outgoing roster rule.
+- A defender at home still has its Demon Lord and local garrison available regardless of the level-10 march threshold.
+- Battle outcomes persist to the correct Vassal record, Vassal proxy, and attached unit stack.
+- Existing configured CI regression suite passes. No save-format version change or destructive migration is introduced.
+
+### Save and persistence impact
+
+- No save schema/version change is planned. Use existing `lord.vassals`, `lord.armies.stacks`, `stackUnitId`, `stackGroupId`, `vassalIds`, and `vassalLeaderId` data.
+- Excluded garrison members remain in the authoritative unified record; only their outgoing expedition projection is restricted.
+
+---
+
 ## Current task: Intelligence market and diplomatic intelligence agreements
 
 **Status:** Requirements captured; source implementation is blocked pending confirmation of the one-off trade counterparty flow and currency-accounting rules.  
