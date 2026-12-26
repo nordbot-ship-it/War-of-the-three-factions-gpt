@@ -1,3 +1,57 @@
+## Current task: Reorganize Demon Lord Stats page layout
+
+**Status:** Requirements recorded; implementation pending.  
+**Date:** 2026-12-26  
+**Task type:** Stats page information hierarchy, compact summary metrics, and removal of selected UI sections.  
+**Requirements source:** Current user request in this conversation.  
+**Verified pre-code main commit:** `785fc4f01ce193d40f348af55138bda2ea84e01c`.  
+**Verified pre-code file blobs:** `IMPLEMENTATION_SPEC.md` = `bad99a5ad60f74697e14801acd358505d63ff551`; `IMPLEMENTATION_LOG.md` = `e15e491191c7ba098734fb61b4b16a6aad0cd0ae`; `SYSTEMS.md` = `32047da832f8cd8eade282d05512bded137f5d77`; `index.html` = `faf2580ff0040dedfa1d85cff7df918a942d70ea`; `dev.html` = `976ae6a512026baf5636e498e9f15aa9d4be65ff`.  
+**Pre-code rule:** Commit and verify this requirements record before editing gameplay/source files.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. Remove the entire **Mana Transfer** section from the Stats page.
+2. Remove the entire **Stamina, Mana & Rest** section from the Stats page (including its potion/rest controls and explanatory text). This is a UI removal only; do not delete underlying engine mechanics or alter resource regeneration/rest rules.
+3. Remove the **Stat Points** tile from the summary tiles at the top. Move the current Stat Points balance into the actual stats-allocation / Attributes card, placed at the very top of that card before the individual stats and investment controls.
+4. Move the **Level Up Requirements** card so it appears immediately underneath all top summary tiles (both summary rows), before the following Stats page sections.
+5. Make the small summary metric cards more compact by reducing padding, label/value sizing, and unnecessary whitespace.
+6. The first summary row must contain, in exactly this order: **Demon Lord Level**, **Territories Owned**, **XP**, **Stamina**, **Mana**.
+7. Directly beneath it, place a second summary row containing **Player Kills**, **Monster Kills**, and **Total Vassals**. Total Vassals displays the current count of the player's Vassal records.
+8. Preserve the existing values, level-requirement calculations, level-up action, stat-investment actions, wounds UI, race UI, character identity display, and other Stats page behavior not explicitly removed.
+
+### Implementation requirements
+
+- Edit the Stats page renderer in `dev.html`. The Stats content is rendered by the existing `stats()` function.
+- Use dedicated summary-row classes so the first five metrics are one row on normal desktop widths and remain readable/responsive on narrow screens. The second row has three metrics.
+- Compact only these summary metric boxes; do not globally shrink unrelated cards or stat displays elsewhere in the game.
+- Move Level Up Requirements as a distinct card immediately after the two summary rows.
+- Place an inline Stat Points balance at the top of the Attributes / Stats Allocation card, keeping the existing per-attribute `data-invest-stat` buttons and SP gating unchanged.
+- Remove Mana Transfer and Stamina/Mana/Rest markup from the Stats page. Keep their engine functions and game rules unchanged. Remove only now-unused UI wiring if it is safe to do so and does not affect any other screen.
+- Update the parent `index.html` iframe cache token for `dev.html` so players receive the refreshed Stats page.
+- Add focused tests for the Stats page layout/source structure if an appropriate existing UI test harness is available; otherwise verify the embedded page JavaScript syntax and the full configured test suite.
+- Update `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `SYSTEMS.md`. No save schema/version or gameplay-mechanics change.
+
+### Acceptance criteria
+
+- The Mana Transfer and Stamina, Mana & Rest cards no longer appear on the Stats page.
+- The first metric row reads Demon Lord Level, Territories Owned, XP, Stamina, Mana in that order.
+- The second metric row reads Player Kills, Monster Kills, Total Vassals in that order.
+- Top summary tiles are visibly denser, with no large empty padding areas, and work on desktop and narrow/mobile screens.
+- Level Up Requirements appears directly below both summary rows.
+- Stat Points is no longer a top summary tile and is visible at the top of the Attributes / Stats Allocation card.
+- Level-up requirements, level-up button, stat investment buttons, character identity, and wounds/race sections continue to work and display current state values.
+- Rest, mana transfer, stamina/mana consumables, and resource mechanics in the engine are untouched.
+- No save schema/version change.
+
+### Expected files
+
+- `dev.html` — Stats page renderer and scoped compact summary styles.
+- `index.html` — iframe cache token refresh.
+- UI/source tests, if an existing applicable harness is available.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — layout rule and implementation record.
+
+---
+
 ## Current task: Add player character creation before world setup
 
 **Status:** Implemented; all six new character-creation regressions pass. The full configured suite reports 368 passed and two unrelated pre-existing intelligence-market failures.  
