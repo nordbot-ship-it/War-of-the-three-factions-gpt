@@ -1,3 +1,51 @@
+## Current task: Remove Vassal-count cap assumptions and require Vassal escort pairing
+
+**Status:** Requirements recorded; implementation pending.  
+**Date:** 2026-12-26  
+**Task type:** Correct outgoing world-march party composition and player party-selection validation.  
+**Requirements source:** User clarification in the current conversation.  
+**Verified pre-code main commit:** `2f31d22c160a924852858c7f974a9838ca80bd32`.  
+**Verified pre-code file blobs:** `rival-runner.js` = `0b83c88d65d1eb9d8ea082bf0e8887cbc50de5e1`; `index.html` = `22084cb28afdeae691e47fa1970294142773982e`; `tests/rival-world-raid-integration.test.cjs` = `b2d4eef7ef26ee46049bf24409c62e4ec4d221a6`; `SYSTEMS.md` = `f919b94bef1be5c1d97ef3e8a90bbede0d39c1fa`; `IMPLEMENTATION_LOG.md` = `fa086584993a573156eaf244779394dc361f8fa0`; this specification = `183a1b3719731fecfcc8869ae6f6deabeee9acc9`.  
+**Pre-code rule:** Commit this requirements record and verify its contents before editing gameplay/source code.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. **There is no five-Vassal cap.** Any number of eligible Vassals may join an outgoing raid, subject only to their individual availability and the existing broader game rules. References to five Vassals in earlier implementation notes/tests were examples, not a maximum.
+2. Below Demon Lord level 10, the Demon Lord stays home, but eligible Vassals may still march. At level 10 or higher, the Demon Lord may march **alongside** eligible Vassals.
+3. A regular monster unit/stack may march only as the one attached stack of a Vassal who is also included in that same party. An attached stack cannot march by itself, cannot count the Demon Lord as its escort, and cannot be assigned to the Demon Lord.
+4. The party may never contain more regular attached stacks than Vassals. Each included Vassal can contribute at most one attached regular stack. A Vassal without an attached stack may still march.
+5. The same rules apply to player-controlled and autonomous rival Demon Lords. Home defense remains unrestricted, and an expedition already in transit/encounter retains its saved departure roster.
+
+### Implementation requirements
+
+- Keep the shared persistent-record march projection uncapped by a hard-coded Vassal count. All eligible Vassals must be included, with at most one distinct living attached stack per Vassal.
+- Add a reusable party-selection filter that retains an attached stack only when its `attachedVassalId` belongs to a Vassal member selected in that same party. A Demon Lord member never satisfies that escort requirement.
+- Apply the filter both when calculating the player's new march roster (the authoritative dispatch/redirect-after-arrival gate) and when sanitizing/rendering saved party selections.
+- In the party selector, an attached stack is selectable only after its matching Vassal is in the current party. Removing a Vassal removes that Vassal's attached stack from the current party. Vassals can be selected in any quantity; do not add a five-member or five-Vassal limit.
+- Preserve the saved member IDs of a player expedition that is already in transit or in an encounter. Do not change home-defense composition or battle outcome writeback.
+- Add regression coverage for more than five Vassals and for invalid selections where a stack is selected without its matching Vassal, including a party containing the Demon Lord but no eligible Vassal escort.
+- Update `SYSTEMS.md`, this specification, and `IMPLEMENTATION_LOG.md`. Bump the page and Worker cache identifiers for the shared runner change. No save-format or schema migration.
+
+### Acceptance criteria
+
+- Eight eligible Vassals with eight distinct attached living stacks produce 16 march members below level 10, and 17 at level 10+ (with the Demon Lord included exactly once).
+- No fixed Vassal-count cap is present.
+- Selecting the Demon Lord plus a regular stack but not that stack's Vassal excludes the regular stack.
+- Selecting a Vassal and its attached stack retains both; selecting multiple Vassals and only some of their attached stacks is allowed.
+- Removing a Vassal from a selected party also removes its attached stack; a party's selected regular-stack count never exceeds its selected Vassal count.
+- A Vassal's attached stack is never treated as attached to the Demon Lord.
+- Player and rival outgoing rosters obey the same rules; home defenders and already-departed player expeditions remain unchanged.
+
+### Expected files
+
+- `rival-runner.js` — shared party-selection filter and test export.
+- `index.html` — escort-aware saved-party sanitization, UI selection gating, and dispatch roster filtering.
+- `tests/rival-world-raid-integration.test.cjs` — no-cap and same-party escort pairing regressions.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, and `IMPLEMENTATION_LOG.md` — rule and implementation record.
+- Page/Worker references to `rival-runner.js` — cache-version bump.
+
+---
+
 ## Current task: Enforce Demon Lord personal-march and Vassal-escort limits for all world raids
 
 **Status:** Implemented and CI-verified for player-controlled and autonomous rival world raids.  
