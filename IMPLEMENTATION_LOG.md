@@ -83,6 +83,8 @@
 - JavaScript syntax checks passed for `rival-runner.js`, `rival-worker.js`, embedded `index.html`, and `dev.html`.
 - No save-format version change, destructive migration, or new authoritative roster store.
 
+- Pull request [#38](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/38) was opened from this documentation-only branch to request the configured repository workflow against the completed main-line engine/UI/test changes.
+
 ### Remaining work
 
 - None for the confirmed rival world-march composition limits.
