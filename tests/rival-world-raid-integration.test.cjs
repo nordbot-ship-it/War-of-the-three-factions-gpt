@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   runRivalTurns,
   buildRivalDemonLordWorldRaidActor,
+  buildRivalDemonLordRaidMembers,
   mergeRivalDemonLordWorldRaidActor
 } = require("../rival-runner.js");
 
@@ -52,20 +53,26 @@ test("new rival Lords are registered inactive, then become raid-eligible with th
   assert.equal(uninitialized.id, lord.id);
   assert.equal(uninitialized.tileId, "T-17");
   assert.equal(uninitialized.status, "inactive", "a newly generated record must not raid before its first cohort pass");
-  assert.deepEqual(uninitialized.members.map(member => member.id), [lord.id, "unit-living"]);
+  assert.deepEqual(uninitialized.members.map(member => member.id), [lord.id]);
   assert.equal(uninitialized.members[0].isDemonLord, true);
-  assert.equal(uninitialized.members[1]._raidMemberType, "unit");
   assert.ok(uninitialized.nextDecisionDay >= 5);
 
   lord.scheduler.lastSimulatedGlobalTurn = 1;
+  lord.vassals = [{
+    id: "vassal-1", name: "Loyal Vassal", status: "loyal", hp: 120, maxHp: 120,
+    level: 8, rank: "C", stackUnitId: "unit-living", stackGroupId: "unit-living"
+  }];
+  lord.armies.stacks.find(unit => unit.id === "unit-living").vassalIds = ["vassal-1"];
+  lord.armies.stacks.find(unit => unit.id === "unit-living").vassalLeaderId = "vassal-1";
   lord.armies.stacks.push({
-    id: "vassal-stack", name: "Loyal Vassal", status: "active", hp: 120, count: 1,
-    vassal: true, vassalId: "vassal-1"
+    id: "vassal-unit-vassal-1", name: "Vassal Proxy", status: "active", hp: 120, count: 1,
+    vassal: true, isVassal: true, vassalId: "vassal-1"
   });
   const initialized = buildRivalDemonLordWorldRaidActor(lord, 4);
   assert.equal(initialized.status, "active");
-  assert.deepEqual(initialized.members.map(member => member.id), [lord.id, "unit-living", "vassal-stack"]);
-  assert.equal(initialized.members[2]._raidMemberType, "vassal");
+  assert.deepEqual(initialized.members.map(member => member.id), [lord.id, "vassal-1", "unit-living"]);
+  assert.equal(initialized.members[1]._raidMemberType, "vassal");
+  assert.equal(initialized.members[2]._raidMemberType, "unit");
 });
 
 test("a living initialized Demon Lord can raid even before it has recruited a unit stack", () => {
@@ -118,8 +125,137 @@ test("derived actor refreshes preserve scheduler cooldown, dungeon knowledge, an
   assert.equal(refreshed.nextDecisionDay, 27);
   assert.deepEqual(refreshed.knownDungeonIds, existing.knownDungeonIds);
   assert.equal(refreshed.currentExpeditionId, "expedition-55");
-  assert.equal(refreshed.members.length, 2);
+  assert.equal(refreshed.members.length, 1);
   assert.equal(mergeRivalDemonLordWorldRaidActor(null, incoming).id, incoming.id);
+});
+
+
+test("five Vassals bring five Vassal leaders and at most five attached stacks; a level-9 Demon Lord stays home", () => {
+  const vassals = Array.from({ length: 5 }, (_, index) => ({
+    id: "vassal-" + (index + 1),
+    name: "Vassal " + (index + 1),
+    status: "loyal",
+    hp: 100,
+    maxHp: 100,
+    level: 10,
+    rank: "C",
+    stackUnitId: "attached-stack-" + (index + 1),
+    stackGroupId: "attached-stack-" + (index + 1)
+  }));
+  const stacks = [];
+  for (let index = 0; index < 5; index++) {
+    const id = "vassal-" + (index + 1);
+    const stackId = "attached-stack-" + (index + 1);
+    stacks.push({
+      id: "vassal-unit-" + id, name: "Vassal proxy " + (index + 1),
+      status: "active", hp: 100, maxHp: 100, count: 1, vassal: true, vassalId: id
+    });
+    stacks.push({
+      id: stackId, name: "Attached monster stack " + (index + 1),
+      status: "active", hp: 180, maxHp: 180, count: 3, stackGroupId: stackId,
+      vassalIds: [id], vassalLeaderId: id
+    });
+  }
+  stacks.push({
+    id: "unassigned-home-guard", name: "Unassigned Home Guard",
+    status: "active", hp: 500, maxHp: 500, count: 20
+  });
+  const lord = makeLord({
+    level: 9,
+    vassals,
+    armies: { stacks },
+    scheduler: { lastSimulatedGlobalTurn: 10 }
+  });
+  const actor = buildRivalDemonLordWorldRaidActor(lord, 12);
+  assert.equal(actor.status, "active");
+  assert.equal(actor.members.length, 10);
+  assert.equal(actor.members.some(member => member.id === lord.id), false);
+  assert.equal(actor.members.filter(member => member._raidMemberType === "vassal").length, 5);
+  assert.equal(actor.members.filter(member => member.attachedVassalId).length, 5);
+  assert.equal(actor.members.some(member => member.id.startsWith("vassal-unit-")), false);
+  assert.equal(actor.members.some(member => member.id === "unassigned-home-guard"), false);
+  assert.deepEqual(actor.members.map(member => member.id), [
+    "vassal-1", "attached-stack-1",
+    "vassal-2", "attached-stack-2",
+    "vassal-3", "attached-stack-3",
+    "vassal-4", "attached-stack-4",
+    "vassal-5", "attached-stack-5"
+  ]);
+});
+
+test("a level-10 Demon Lord joins the same five-Vassal march as exactly one additional member", () => {
+  const vassals = Array.from({ length: 5 }, (_, index) => ({
+    id: "vassal-" + (index + 1), status: "loyal", hp: 100, maxHp: 100,
+    stackUnitId: "stack-" + (index + 1), stackGroupId: "stack-" + (index + 1)
+  }));
+  const units = vassals.map((vassal, index) => ({
+    id: "stack-" + (index + 1), status: "active", hp: 100, maxHp: 100, count: 1,
+    vassalIds: [vassal.id], vassalLeaderId: vassal.id
+  }));
+  const actor = buildRivalDemonLordWorldRaidActor(makeLord({
+    level: 10, vassals, armies: { stacks: units }, scheduler: { lastSimulatedGlobalTurn: 10 }
+  }), 12);
+  assert.equal(actor.members.length, 11);
+  assert.equal(actor.members.filter(member => member._raidMemberType === "demon_lord").length, 1);
+  assert.equal(actor.members.filter(member => member._raidMemberType === "vassal").length, 5);
+  assert.equal(actor.members.filter(member => member.attachedVassalId).length, 5);
+});
+
+test("a Vassal without an attached stack can march, but dead Vassals and their stacks cannot", () => {
+  const lord = makeLord({
+    level: 9,
+    scheduler: { lastSimulatedGlobalTurn: 10 },
+    vassals: [
+      { id: "vassal-free", status: "loyal", hp: 90, maxHp: 90 },
+      { id: "vassal-dead", status: "dead", hp: 0, maxHp: 90, stackUnitId: "dead-stack" },
+      { id: "vassal-away", status: "loyal", hp: 90, maxHp: 90, intelMissionId: "intel-1", stackUnitId: "away-stack" }
+    ],
+    armies: { stacks: [
+      { id: "dead-stack", status: "active", hp: 90, maxHp: 90, count: 1, vassalLeaderId: "vassal-dead" },
+      { id: "away-stack", status: "active", hp: 90, maxHp: 90, count: 1, vassalLeaderId: "vassal-away" },
+      { id: "ordinary-stack", status: "active", hp: 90, maxHp: 90, count: 1 }
+    ] }
+  });
+  const actor = buildRivalDemonLordWorldRaidActor(lord, 12);
+  assert.deepEqual(actor.members.map(member => member.id), ["vassal-free"]);
+});
+
+test("a Vassal contributes only its exact attached stack; shared references never duplicate a stack", () => {
+  const lord = makeLord({
+    level: 9,
+    scheduler: { lastSimulatedGlobalTurn: 10 },
+    vassals: [
+      { id: "vassal-a", status: "loyal", hp: 100, stackUnitId: "shared-stack", stackGroupId: "group-a" },
+      { id: "vassal-b", status: "loyal", hp: 100, stackUnitId: "shared-stack", stackGroupId: "group-a" }
+    ],
+    armies: { stacks: [
+      { id: "shared-stack", status: "active", hp: 100, count: 2 },
+      { id: "other-stack-same-group", status: "active", hp: 100, count: 2, stackGroupId: "group-a", vassalIds: ["vassal-a"] }
+    ] }
+  });
+  const actor = buildRivalDemonLordWorldRaidActor(lord, 12);
+  assert.equal(actor.members.filter(member => member._raidMemberType === "vassal").length, 2);
+  assert.deepEqual(actor.members.filter(member => member._raidMemberType === "unit").map(member => member.id), ["shared-stack"]);
+  assert.equal(actor.members.filter(member => member.attachedVassalId).length, 1);
+});
+
+test("home defenders keep the Demon Lord and local garrison while outgoing marches remain restricted", () => {
+  const lord = makeLord({
+    level: 4,
+    vassals: [{ id: "vassal-home", status: "loyal", hp: 100, maxHp: 100 }],
+    armies: { stacks: [
+      { id: "vassal-unit-vassal-home", status: "active", hp: 100, maxHp: 100, count: 1, vassal: true, vassalId: "vassal-home" },
+      { id: "ordinary-home-stack", status: "active", hp: 100, maxHp: 100, count: 2 }
+    ] }
+  });
+  const marching = buildRivalDemonLordRaidMembers(lord, {
+    marching: true, units: lord.armies.stacks, vassals: lord.vassals
+  });
+  const defenders = buildRivalDemonLordRaidMembers(lord, {
+    marching: false, units: lord.armies.stacks, vassals: lord.vassals
+  });
+  assert.deepEqual(marching.map(member => member.id), ["vassal-home"]);
+  assert.deepEqual(defenders.map(member => member.id), [lord.id, "vassal-home", "ordinary-home-stack"]);
 });
 
 test("cohort batch saves publish only compact scheduler actor projections", async () => {
@@ -153,6 +289,6 @@ test("cohort batch saves publish only compact scheduler actor projections", asyn
   assert.equal(publishedActors.length, 1);
   assert.equal(publishedActors[0].id, lord.id);
   assert.equal(publishedActors[0].status, "active");
-  assert.deepEqual(publishedActors[0].members.map(member => member.id), [lord.id, "unit-living"]);
+  assert.deepEqual(publishedActors[0].members.map(member => member.id), [lord.id]);
   assert.equal(Object.hasOwn(publishedActors[0], "simulationState"), false);
 });
