@@ -1,6 +1,6 @@
 ## Current task: Add player character creation before world setup
 
-**Status:** Requirements recorded; implementation not started.  
+**Status:** Implemented; all six new character-creation regressions pass. The full configured suite reports 368 passed and two unrelated pre-existing intelligence-market failures.  
 **Date:** 2026-12-26  
 **Task type:** Initial player identity and starting active-skill selection, carried into the existing Demon Lord state and dungeon Stats page.  
 **Requirements source:** Current user request in this conversation.  
@@ -54,6 +54,25 @@
 - `dev.html` — dungeon Stats page identity/starting-skill display and initialization integration if needed.
 - `tests/player-character-creation.test.cjs` — profile validation/skill-source/initialization and persistence regressions.
 - `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — durable requirements and completion record.
+
+### Implementation completed
+
+- Added the Chaos character-creation screen between faction selection and starting-territory selection. It requires a trimmed name, an explicit Male/Female selection, and one radio-selected skill.
+- The screen awaits the dungeon iframe's loaded class catalogue and reads exactly ten active skills from the single S-rank `Aura Knight` roster. It renders each catalogue name and description and shows an error rather than substituting a different pool if the expected roster is unavailable.
+- The selected identity is retained through territory selection, copied into the parent game state, and sent with the existing `dungeon-init` start payload.
+- `GameEngine.createInitialState(start)` validates the submitted name, gender, class pool and skill ID. It stores both gender/sex aliases, the selected skill ID, the full skill definition, and exactly that one full definition in `player.activeSkills`.
+- The dungeon Stats page now reads and displays character name, gender and starting skill from the actual player state. The existing save serializer persists these player fields without a schema/version change; old/directly initialized states retain safe defaults.
+- Added six focused tests covering the shipped Aura Knight pool, successful initialization, save/load persistence, invalid input, legacy initialization, and integration of the UI/stat fields.
+
+**Files changed:** `index.html`, `engine.js`, `dev.html`, `tests/player-character-creation.test.cjs`, `.github/workflows/tactical-skill-ai.yml`, and `SYSTEMS.md`.
+
+**Implementation commits:** requirements-first `9e91f1aa1c9801055af87d95cb6b92736eb21f15`; character-creation UI `22232b907d379385a3d357a623d73c08e2f5278f`; initial player-state integration `2c6db5b7dba0ca2bcc1e804cb857aea9e69912dc`; Stats page `94992de40f814151193b4487a27e3eced833c124`; exact class-pool validation `f30bcc0b2726ac2b0e7fa7047dedc1bb5f90b3d4`, `64f283ec57b7f4d5cb0b7fc2d83275f1447eb90c`; tests and CI inclusion `b5ce856bca2509d1093517d32aed94b2519ec3af`, `458449d90563794bc7de8a35bcbd3e65993c13ae`; gameplay documentation `e8b6b461369faa0fe6c1e5963872051faeaa8cdf`.
+
+### Validation
+
+- GitHub Actions [Tactical skill AI checks run #1157](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52004405358): syntax checks passed; **370 tests, 368 passed, 2 failed**. All six new character-creation tests passed, including the actual compressed class catalogue and save/load round trip.
+- The two failing assertions are the existing intelligence-market currency-transfer and expired-quote tests, not touched by this change. The same two failures are recorded as pre-existing in the prior implementation baseline (run #1099 in the preceding log entries).
+- No save schema/version change.
 
 ---
 
