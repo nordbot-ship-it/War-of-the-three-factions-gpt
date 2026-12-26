@@ -5024,7 +5024,7 @@
     const precision=pref("precision"),flanking=pref("flanking"),control=pref("control");
     Object.assign(profile.formation,{frontline,backline,flanker:flanking,backstab:flanking});
     Object.assign(profile.movement,{close_distance:closeRange,maintain_distance:longRange,create_distance:longRange,flank:pref("moveFlank"),backstab:flanking,pursue:pref("moveAdvance"),disengage:pref("moveRetreat")});
-    Object.assign(profile.action_preferences,{attack:damage,use_skill:clamp((pref("skillPhysical")+pref("skillRanged")+pref("skillMagic")+pref("skillSupport))/4,0,100),use_spell:pref("skillMagic"),guard:support,retreat:pref("moveRetreat"),charge:pref("tacticalAggressive"),dodge:pref("survival")});
+    Object.assign(profile.action_preferences,{attack:damage,use_skill:clamp((pref("skillPhysical") + pref("skillRanged") + pref("skillMagic") + pref("skillSupport")) / 4, 0, 100),use_spell:pref("skillMagic"),guard:support,retreat:pref("moveRetreat"),charge:pref("tacticalAggressive"),dodge:pref("survival")});
     Object.assign(profile.target_preferences,{enemy_healer:pref("targetHealer"),enemy_support:pref("targetHealer"),enemy_mage:pref("targetMage"),enemy_leader:pref("targetLeader"),highest_threat:precision,lowest_health:pref("targetPriority"),vulnerable_enemy:precision});
     Object.assign(profile.teamwork,{assist_ally:support,protect_allies:support,heal_ally:healing,revive_ally:healing});
     Object.assign(profile.tactical,{objective_priority:pref("objectives"),enemy_formation_disruption:control,reinforcement_preference:pref("support")});
