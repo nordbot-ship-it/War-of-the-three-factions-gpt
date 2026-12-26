@@ -257,8 +257,8 @@
     const level=Math.max(1,Math.min(100,Math.floor(Number(totalLevel)||1)));
     const isS=roster.rank==="S",specialized=p.previousClasses.length>0;
     const classLevel=isS&&!specialized?level:(specialized?Math.max(1,level-50):Math.min(50,level));
-    const milestones=isS&&!specialized?[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[5,"passive"],[10,"active"],[20,"active"],[30,"active"],[40,"active"]];
-    for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
+    const milestones=isS&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
+    for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const firstUnlock=(at===1&&kind==="active")||(at===10&&kind==="passive");const priorSkills=kind==="active"?p.unlockedSkills:p.unlockedPassives;const alreadyHasKind=firstUnlock&&priorSkills.some(id=>findSkill(catalogue,id)?.classId===roster.classId);if(alreadyHasKind)continue;const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
     if(!isS&&level>=50&&p.previousClasses.length===0){rollSpecialization(unit,catalogue);return advance(unit,level,catalogue);}
     if(level>=100&&!p.unlockedUltimates.length){const pool=catalogue.ultimates[roster.category]||[];const u=pick(pool,hashSeed(unit.id+":ultimate:"+roster.category),p.unlockedUltimates);if(u)p.unlockedUltimates.push(u.id);}
@@ -286,9 +286,9 @@
     p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50});
     p.classUnlocks.push({classId:next.classId,level:1,specializedAt:50});
     p.currentClassId=next.classId;p.currentClassLevel=1;p.characterLevel=Math.max(50,Number(totalLevel)||50);
-    const skill=grant(unit,"passive",next,50,hashSeed(unit.id+":specialize:"+next.classId));
-    if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":specialization:passive";
-    return {progression:JSON.parse(JSON.stringify(p)),passive:skill};
+    const skill=grant(unit,"active",next,50,hashSeed(unit.id+":specialize:"+next.classId));
+    if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":1:active";
+    return {progression:JSON.parse(JSON.stringify(p)),active:skill};
   }
   function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
