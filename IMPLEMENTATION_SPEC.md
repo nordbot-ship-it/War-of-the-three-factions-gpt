@@ -1,6 +1,6 @@
 ## Current task: Add passive Demon Lord kill XP and full trap-owner XP
 
-**Status:** Implemented and CI-verified. GitHub Actions run #976: 314 passed, 0 failed.  
+**Status:** Implemented and CI-verified. GitHub Actions run #982: 315 passed, 0 failed.  
 **Date:** 2026-12-26  
 **Task type:** Passive Demon Lord XP for owned unit/Vassal kills, territory-sensitive percentage, and trap-owner kill XP.  
 **Requirements source:** User instructions in the current conversation on 2026-12-26.  
@@ -59,10 +59,10 @@
 ### Implementation commits and verified results
 
 - Pre-code requirements commit: `99138ea1ba795f53899038bb6599755983487202` (readback blob `56aed279519d6cedea8c3f65486ca6a523a9c9c6`).
-- Engine passive/trap XP implementation: `bc40eb6ad923c8f52ea5f5ff3b6f7a880efa38ea`; territory resolution correction: `23f859af92e5b73609394b4aad32d8e78fca52f3`.
-- Regression tests: `0c2c073f8f413e00eb55b98dd87ed1383887135b`, `f1517035897018f09473108488f3763c4a9dfaeb`, `44131f7a85b3867a3f0e10e2477cfeb322497546`, `fcf2420a0730415cfad316625afcea56abb3cf41`, final test-fixture correction `1429b75e7d762701f67bf58e67a3a5f424d4cc03`.
-- GitHub Actions run **#976**: **success**, **314 passed, 0 failed**.
-- GitHub Pages build **#2047**: **success**.
+- Engine passive/trap XP implementation: `bc40eb6ad923c8f52ea5f5ff3b6f7a880efa38ea`; territory resolution correction: `23f859af92e5b73609394b4aad32d8e78fca52f3`; explicit foreign owner precedence correction: `996c750003affd53d9bb09b6a8924fb595fefedf`.
+- Regression tests: `0c2c073f8f413e00eb55b98dd87ed1383887135b`, `f1517035897018f09473108488f3763c4a9dfaeb`, `44131f7a85b3867a3f0e10e2477cfeb322497546`, `fcf2420a0730415cfad316625afcea56abb3cf41`, `1429b75e7d762701f67bf58e67a3a5f424d4cc03`, final owner-precedence test `50af3f33964193140a8a65f690ba0dc1435f02fe`.
+- GitHub Actions run **#982**: **success**, **315 passed, 0 failed**.
+- GitHub Pages build **#2047**: **success** on the preceding tested integration; final owner-precedence build **#2053** was queued at time of record.
 - No save-format version change or migration.
 
 ### Save/persistence constraint
