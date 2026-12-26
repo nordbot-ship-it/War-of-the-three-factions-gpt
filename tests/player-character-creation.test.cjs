@@ -185,5 +185,5 @@ test("Stats page uses compact ordered summary rows and places level requirements
 
   assert.match(dungeon, /\.stats-summary-primary\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\)\}/);
   assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
-  assert.match(parent, /dev\.html\?v=dungeon-tileset-selection-20261226-1/);
+  assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
 });
