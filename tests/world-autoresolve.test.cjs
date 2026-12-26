@@ -819,4 +819,32 @@ test("external adventurer kills do not pay passive XP to the Demon Lord", () => 
   assert.equal(result.battleReport.progressionAwards.attacker.demonLordPassiveXP, 0);
   assert.equal(game.state.player.xp, 0);
 });
+test("an explicit foreign Demon Lord ledger owner overrides generic Chaos territory flags", () => {
+  const game = createWorldState();
+  game.state.player.xp = 0;
+  game.state.player.totalXP = 0;
+  const ownUnit = simpleCombatant("passive-explicit-foreign-ledger", {
+    unitKey: "slime", stackRootId: "passive-explicit-foreign-ledger",
+    damage: 5000
+  });
+  game.state.units = [{ ...ownUnit }];
+  game.state.world.territoryLedger.push({
+    id: "foreign-chaos-holding", owner: "player", faction: "Chaos",
+    demonLordOwned: true, ownerDemonLordId: "another-demon-lord"
+  });
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "passive-explicit-foreign-ledger", mission: "demon_party_hunt" },
+    attackerMembers: [{ ...ownUnit, _raidMemberType: "unit" }],
+    defenderMembers: [simpleCombatant("foreign-ledger-victim", {
+      baseXP: 4000, rank: "F", overallRank: "F", damage: 1
+    })],
+    targetKind: "party", mission: "demon_party_hunt",
+    battleTileId: "foreign-chaos-holding",
+    random: () => 0.5
+  });
+  const awards = result.battleReport.progressionAwards.attacker;
+  assert.equal(awards.demonLordPassiveRate, 0.01);
+  assert.equal(awards.demonLordPassiveXP,
+    E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 0.01);
+});
 
