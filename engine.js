@@ -4300,7 +4300,7 @@
     }
     if(type==="protection_pact")dc.protectionPact=true;
     const leaderId=country.leaderId;
-    if(leaderId){
+    if(leaderId&&!["intelligence_sharing","intelligence_supplier"].includes(type)){
       const relation=type==="cultural_exchange"?{trust:3,bond:4}:type==="vassalage"?{trust:2,bond:1}:{trust:3,bond:1};
       adjustRelationship(s,leaderId,"player",relation);adjustRelationship(s,"player",leaderId,{trust:2,bond:1});
       adjustDiplomacyFear(s,leaderId,"player",type==="vassalage"?0:-2);
