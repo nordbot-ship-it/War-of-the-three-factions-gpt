@@ -38,3 +38,20 @@ This document contains durable, confirmed project-wide decisions. Feature-specif
 ## Current recovery boundary
 
 The user has reported that a detailed final message in **Diplomacy System Design (4)**, sent after the PR 35 discussion, is missing from the recoverable conversation. The exact message is not available here. Its requirements must not be inferred from other chats, summaries, or assistant recollections. Any implementation depending on that message remains blocked until its source is recovered or the user provides the requirements again.
+
+## Mandatory pre-code documentation gate
+
+For every new implementation task, **the current task record must be updated and committed before any source-code or gameplay-code edits begin**.
+
+The required order is:
+
+1. Verify the latest `main` commit and inspect the existing project records.
+2. Use the explicit instructions in the current conversation as the source for the new task. If they are unavailable or incomplete, record that limitation rather than filling gaps from another chat or an assistant summary.
+3. Update `IMPLEMENTATION_SPEC.md` with the exact confirmed requirements, constraints, acceptance criteria, relevant files to inspect/change, planned tests, save/persistence impact, and any unresolved blockers.
+4. Commit the specification update to GitHub and verify the resulting commit and saved file contents.
+5. Only after step 4 is verified may source-code edits begin.
+6. As implementation progresses, update `IMPLEMENTATION_LOG.md` with actual changes, test results, and commit SHAs. Keep durable cross-feature rules in this file.
+
+If the requirements are not sufficiently recoverable to write an accurate specification, record the task as **BLOCKED** with the missing details identified. Do not begin dependent code changes. A code change must never precede the committed task specification.
+
+This gate applies to every implementation task, including follow-up work in a long-running feature and work resumed in a new conversation.
