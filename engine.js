@@ -1498,10 +1498,15 @@
   function autoInvestCharacterSP(character,amount=1,{stack=false}={}){
     ensureCharacterStats(character);const points=Math.min(character.sp,Math.max(0,Math.floor(Number(amount)||0))),invested=[];
     for(let i=0;i<points;i++){
-      const stat=stack?CHARACTER_STAT_NAMES.slice().sort((a,b)=>combatStatValue(character,b,10).value-combatStatValue(character,a,10).value||CHARACTER_STAT_NAMES.indexOf(a)-CHARACTER_STAT_NAMES.indexOf(b))[0]:(characterStatPriority(character).find(name=>character.statRanks[name]!=="S")||"Power");
+      const eligible=CHARACTER_STAT_NAMES.filter(name=>String(character.statRanks[name]||"F").toUpperCase()!=="S");
+      if(!eligible.length)break;
+      const stat=stack
+        ?eligible.slice().sort((a,b)=>combatStatValue(character,b,10).value-combatStatValue(character,a,10).value||CHARACTER_STAT_NAMES.indexOf(a)-CHARACTER_STAT_NAMES.indexOf(b))[0]
+        :characterStatPriority(character).find(name=>eligible.includes(name));
+      if(!stat)break;
       const result=investCharacterStat(character,stat,1);invested.push({stat,advancements:result.advancements});
     }
-    return {spent:points,remainingSP:character.sp,invested,overallRank:syncCharacterOverallRank(character)};
+    return {spent:invested.length,remainingSP:character.sp,invested,overallRank:syncCharacterOverallRank(character)};
   }
   function creatureStatRanksForDefinition(def){
     const rank=String(def?.rank||"E").toUpperCase();
