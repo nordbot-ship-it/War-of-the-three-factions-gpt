@@ -28,6 +28,16 @@
     e.encounters=Array.isArray(e.encounters)?e.encounters:[];
     e.notices=Array.isArray(e.notices)?e.notices:[];
     e.lastProcessedDay=Number.isFinite(Number(e.lastProcessedDay))?Number(e.lastProcessedDay):Math.max(1,Number(day)||1);
+    // Older player saves could leave an expedition marked arrived at home
+    // without the newer explicit returned mission state. Treat that as a freed slot.
+    for(const expedition of Object.values(e.parties)){
+      if(expedition?.kind==="player"&&expedition.status==="arrived"&&
+        expedition.homeTileId&&String(expedition.currentTileId||"")===String(expedition.homeTileId)&&
+        String(expedition.missionStatus||"")!=="returned"){
+        expedition.missionStatus="returned";
+        expedition.returnedDay=Number(expedition.returnedDay||expedition.arrivedDay||expedition.arrivalDay||day)||1;
+      }
+    }
     return e;
   }
   const MAX_DEMON_LORD_PARTIES=3;
