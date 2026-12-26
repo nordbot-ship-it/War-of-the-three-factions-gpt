@@ -557,7 +557,8 @@
       const owned=ledger.some(entry=>{
         const id=String(entry?.id||entry?.tileId||entry?.territoryId||"");
         if(id!==territoryId)return false;
-        if(String(entry?.ownerDemonLordId||entry?.demonLordId||entry?.ownerId||"")===lordId)return true;
+        const explicitLordOwner=String(entry?.ownerDemonLordId||entry?.demonLordId||entry?.ownerId||"");
+        if(explicitLordOwner)return explicitLordOwner===lordId;
         if(String(entry?.owner||"")===lordId)return true;
         return lordId==="player"&&(entry?.owner==="player"||String(entry?.faction||"").toLowerCase()==="chaos"||entry?.demonLordOwned===true);
       });
@@ -617,7 +618,7 @@
     const ownedVassal=!!vassal&&(s.vassals||[]).some(unit=>String(unit.id)===String(vassal.id));
     if((ownedUnit||ownedVassal)&&s.player?.status!=="dead"&&Number(s.player?.hp??1)>0&&!demonLordIsInCombat(s,b)){
       const shareRate=demonLordTerritoryKillShareRate(s,{
-        territoryOwnerDemonLordId:b?.targetSite?.ownerDemonLordId,
+        territoryOwnerDemonLordId:b?.dungeonOwnerDemonLordId||b?.targetSite?.ownerDemonLordId,
         battleTileId:b?.battleTileId,
         territoryId:b?.territoryId,
         targetSite:b?.targetSite
