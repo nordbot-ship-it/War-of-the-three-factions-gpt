@@ -447,3 +447,179 @@ test("dungeon exploration reports do not reveal hidden rooms that the party did 
   assert.ok(!roomFact?.value.includes("Sealed Treasury"));
   assert.ok(trapFact?.value.includes("Spike Floor"));
 });
+
+
+test("Vassal field intelligence uses Vassal and Demon Lord Knowledge against target Knowledge", () => {
+  const state = createState();
+  const vassal = addFieldVassal(state, {
+    id: "knowledge-contest-vassal",
+    knowledge: "S",
+    equipment: { weapon: { kind: "weapon", name: "Sword", durability: 100 } }
+  });
+  setKnowledge(state.player, "A");
+  state.player.ap = 100;
+  state.inventory.gold = 1000;
+  E.buyTravelRations(state, 6);
+
+  const mission = E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id,
+    targetType: "country",
+    targetId: "ranked-country",
+    targetName: "Ranked Country",
+    targetSnapshot: {
+      targetType: "country",
+      targetId: "ranked-country",
+      targetName: "Ranked Country",
+      knowledgeRank: "C",
+      facts: [
+        { level: 1, key: "public_identity", value: "Public identity" },
+        { level: 5, key: "deep_secret", value: "Deep secret" }
+      ]
+    },
+    durationDays: 2,
+    method: "spy",
+    combatReady: true
+  });
+  assert.equal(mission.method, "scouting", "Spy is an alias for the existing Scouting mission");
+
+  state.meta.turn = mission.dueTurn;
+  E.tickIntelOperations(state);
+  const report = E.getIntelligenceDashboard(state).reports.find(item => item.reportId === mission.reportId || item.id === mission.reportId);
+  assert.ok(report);
+  assert.equal(report.intelligenceLevel, 4, "average of A/S observer Knowledge minus C target Knowledge gives depth four");
+  assert.equal(report.knowledgeAdvantage, 3);
+  assert.equal(report.targetKnowledgeRank, "C");
+  assert.ok(report.facts.some(fact => fact.key === "public_identity"));
+  assert.equal(report.facts.some(fact => fact.key === "deep_secret"), false, "facts above the earned depth stay hidden");
+});
+
+test("high target Knowledge reduces Vassal field intelligence depth", () => {
+  const state = createState();
+  const vassal = addFieldVassal(state, {
+    id: "protected-target-vassal",
+    knowledge: "B",
+    equipment: { weapon: { kind: "weapon", name: "Sword", durability: 100 } }
+  });
+  setKnowledge(state.player, "A");
+  state.player.ap = 100;
+  state.inventory.gold = 1000;
+  E.buyTravelRations(state, 6);
+  const mission = E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id, targetType: "party", targetId: "high-knowledge-party",
+    targetName: "High Knowledge Party",
+    targetSnapshot: { targetType: "party", targetId: "high-knowledge-party", targetName: "High Knowledge Party",
+      knowledgeRank: "S", facts: [{ level: 1, key: "basic", value: "Basic" }, { level: 2, key: "secret", value: "Secret" }] },
+    durationDays: 2, method: "scouting", combatReady: true
+  });
+  state.meta.turn = mission.dueTurn;
+  E.tickIntelOperations(state);
+  const report = E.getIntelligenceDashboard(state).reports.find(item => item.id === mission.reportId);
+  assert.equal(report.intelligenceLevel, 1, "the target's S Knowledge defeats the lower observer average");
+  assert.equal(report.knowledgeAdvantage, -1);
+  assert.deepEqual(report.facts.map(fact => fact.key), ["basic"]);
+});
+
+test("the Demon Lord can interrogate a prisoner once, with Knowledge determining report depth", () => {
+  const state = createState();
+  state.player.stats.Knowledge = "S";
+  state.player.ap = 100;
+  state.player.apMax = 100;
+  const captive = {
+    id: "interrogation-captive",
+    capturedFromId: "interrogation-adventurer",
+    name: "Captured Scout",
+    role: "Scout",
+    level: 14,
+    rank: "B",
+    overallRank: "A",
+    countryId: "test-country",
+    countryName: "Test Country",
+    partyId: "test-party",
+    status: "prisoner",
+    will: 73,
+    character: {
+      id: "interrogation-adventurer",
+      name: "Captured Scout",
+      className: "Ranger",
+      rank: "B",
+      overallRank: "A",
+      level: 14,
+      statRanks: { Knowledge: "C" },
+      knownTargets: ["Old Crypt", "Northern Pass"]
+    }
+  };
+  state.prisoners.push(captive);
+  state.prisonerHistory.push({ id: captive.id, capturedFromId: captive.capturedFromId, name: captive.name, actualStatus: "held" });
+
+  const result = E.interrogatePrisoner(state, captive.id);
+  assert.equal(result.apCost, 20);
+  assert.equal(state.player.ap, 80);
+  assert.equal(captive.status, "prisoner");
+  assert.equal(captive.will, 73, "interrogation does not break Will");
+  assert.equal(result.intelligenceLevel, 4, "S Demon Lord Knowledge versus C captive Knowledge yields depth four");
+  assert.equal(result.knowledgeAdvantage, 3);
+  assert.ok(result.report.facts.some(fact => fact.key === "prisoner_identity"));
+  assert.ok(result.report.facts.some(fact => fact.key === "prisoner_known_targets"));
+  assert.equal(result.report.facts.some(fact => fact.key === "prisoner_disclosed_reports"), false);
+  assert.throws(() => E.interrogatePrisoner(state, captive.id), /already been interrogated/i);
+});
+
+test("rival AI selects a Vassal, operation, target and AP cost, buying only the missing travel rations", () => {
+  const state = createState();
+  setKnowledge(state.player, "A");
+  state.player.ap = 100;
+  state.player.apMax = 100;
+  state.inventory.gold = 1000;
+  const vassal = addFieldVassal(state, {
+    id: "ai-intel-vassal",
+    knowledge: "B",
+    equipment: { weapon: { kind: "weapon", name: "Bronze Sword", durability: 100 } }
+  });
+  state.world.rivalDemonLordIntelTargets = [{
+    targetType: "country",
+    targetId: "ai-target-country",
+    targetName: "AI Target Country",
+    knowledgeRank: "F",
+    facts: [{ level: 1, key: "country_identity", value: "AI Target Country" }]
+  }];
+
+  const actions = E.getRivalDemonLordAvailableActions(state, { remainingAP: 100, playstyleId: "intel_broker" });
+  const action = actions.find(item => item.type === "intel_operation" && item.vassalId === vassal.id &&
+    item.targetId === "ai-target-country" && item.method === "scouting" && item.durationDays === 2);
+  assert.ok(action, "AI action list should include a legal Scout/Investigation alias operation");
+  assert.equal(action.apCost, 9);
+  assert.equal(action.zennyCost, 55);
+  assert.equal(action.rationsPurchaseCount, 4);
+
+  const executed = E.executeRivalDemonLordAction(state, action);
+  assert.equal(executed.apCost, 9);
+  assert.equal(state.player.ap, 91);
+  assert.equal(state.inventory.rations, 0, "the four purchased rations are consumed by the two-day mission");
+  assert.equal(state.inventory.gold, 925, "Zenny is charged for rations and the operation");
+  const operation = state.world.intelligence.operations[Object.keys(state.world.intelligence.operations)[0]];
+  assert.equal(operation.actorId, vassal.id);
+  assert.equal(operation.method, "scouting");
+  assert.equal(operation.targetId, "ai-target-country");
+  assert.equal(vassal.intelMissionId, operation.id);
+});
+
+test("rival AI exposes prisoner interrogation as an AP-costed strategic action", () => {
+  const state = createState();
+  state.player.ap = 100;
+  state.player.apMax = 100;
+  state.prisoners.push({
+    id: "ai-prisoner",
+    name: "Captured Mage",
+    status: "prisoner",
+    will: 100,
+    character: { id: "ai-captured-mage", statRanks: { Knowledge: "B" } }
+  });
+  const action = E.getRivalDemonLordAvailableActions(state, { remainingAP: 100, playstyleId: "intel_broker" })
+    .find(item => item.type === "interrogate_prisoner");
+  assert.ok(action);
+  assert.equal(action.apCost, 20);
+  const result = E.executeRivalDemonLordAction(state, action);
+  assert.equal(result.apCost, 20);
+  assert.equal(state.prisoners[0].will, 100);
+  assert.equal(state.prisoners[0].status, "prisoner");
+});
