@@ -5,6 +5,26 @@ require("../data/monster_catalogue.js");
 require("../engine.js");
 const E = window.GameEngine;
 function setup(){const state=E.createInitialState({id:"vassal-test",country:"Test",lat:0,lng:0});state.player.level=3;state.player.raceChosen=true;state.player.race="elf";const [key]=Object.entries(E.catalogs.units).find(([,u])=>["F","E"].includes(u.rank)&&Number(u.size||1)<=1);const summoned=E.summonUnit(state,key,4,{x:1,y:1},true);const vassal=E.createVassal(state,{name:"Stack Vassal",race:"elf",method:"recruitment",level:4,rank:"D"});return {state,stack:state.units.find(u=>u.id===summoned.id),vassal};}
+test("Vassal Veterancy and stat investment persist on its combat proxy and sync back after battle XP",()=>{
+ const {state,vassal}=setup();
+ vassal.veterancyRecord={stars:2,xp:250,veterancySP:0,spAwardVersion:2,veterancySPAwardedTotal:10};
+ vassal.veterancyStars=2;vassal.veterancyLevel=2;
+ vassal.statRanks.Power="A";vassal.statInvestment.Power=4;vassal.statProgress.Power=4;
+ const loaded=E.load(E.save(state));
+ const savedVassal=loaded.vassals.find(v=>v.id===vassal.id);
+ const proxy=loaded.units.find(u=>u.vassalId===vassal.id);
+ assert.equal(proxy.isVassal,true);
+ assert.equal(proxy.veterancyRecord.stars,2);
+ assert.equal(proxy.veterancyStars,2);
+ assert.equal(proxy.statRanks.Power,"A");
+ assert.equal(proxy.statInvestment.Power,4);
+ assert.equal(proxy.statProgress.Power,4);
+ E.recordVeterancyEvent(loaded,proxy,"battle",{won:true,survived:true,label:"Vassal world battle"});
+ assert.equal(savedVassal.veterancyRecord.career.battles,1);
+ assert.equal(proxy.veterancyRecord.career.battles,1);
+ assert.equal(savedVassal.veterancyRecord.stars,proxy.veterancyRecord.stars);
+});
+
 test("unassigned vassals spawn in the Throne Room and remain independent",()=>{const {state,vassal}=setup(),proxy=state.units.find(u=>u.vassalId===vassal.id),throne=state.dungeon.rooms.find(r=>r.template==="throne_room");assert.deepEqual(proxy.position,{x:throne.x,y:throne.y});assert.equal(proxy.stackUnitId,null);assert.equal(vassal.stackUnitId,null);});
 test("assigned vassals join a monster stack and inherit its standing order",()=>{const {state,stack,vassal}=setup();E.setUnitOrder(state,stack.id,"chase");E.deployVassal(state,vassal.id,{unitId:stack.id});const proxy=state.units.find(u=>u.vassalId===vassal.id);const savedVassal=state.vassals.find(v=>v.id===vassal.id);assert.equal(savedVassal.stackUnitId,stack.id);assert.equal(savedVassal.stackGroupId,stack.stackGroupId);assert.equal(proxy.orders,"chase");assert.deepEqual(proxy.position,stack.position);assert.ok(stack.vassalIds.includes(vassal.id));});
 test("orders issued to a monster stack propagate to attached vassals",()=>{const {state,stack,vassal}=setup();E.deployVassal(state,vassal.id,{unitId:stack.id});E.setUnitOrder(state,stack.id,"ambush");assert.equal(state.units.find(u=>u.vassalId===vassal.id).orders,"ambush");assert.equal(state.vassals.find(v=>v.id===vassal.id).orders,"ambush");});
