@@ -190,6 +190,9 @@ test("every creature catalog Veteran pool upgrades its matching evolutionary ski
         const rootSource=root.skillPools.active[index];
         assert.equal(source.actionType, rootSource.actionType,
           "an evolved form must not change the action represented by its root skill");
+        assert.deepEqual((source.statusEffects || []).map(effect => effect.key),
+          (rootSource.statusEffects || []).map(effect => effect.key),
+          "creature titles must not inject unrelated status effects into the same source skill");
         assert.equal(upgraded.actionType, rootSource.actionType,
           "Veterancy must preserve the root ability's action type through every evolution");
         assert.equal(upgraded.affinity, source.affinity, "Veterancy must not change affinity");
