@@ -106,7 +106,10 @@ test("veterancy passives modify real combat checks and combat attributes", () =>
   const target = { id: "dummy", name: "Dummy", size: 1, hp: 100, maxHp: 100, status: "active" };
   const check = E.combatHitChance(hero, target, { category: "melee", distance: 1, range: 1 });
   assert.equal(check.modifiers.creaturePassiveAccuracy, 1.5);
-  assert.equal(E.combatAttributes(hero).bodyMultiplier, 1.03);
+  const baseline = makeHero({ size: 1, baseSpeed: 20, hp: 100, maxHp: 100, mana: 100, maxMana: 100 });
+  const baselineMultiplier = E.combatAttributes(baseline).bodyMultiplier;
+  const veteranMultiplier = E.combatAttributes(hero).bodyMultiplier;
+  assert.ok(Math.abs(veteranMultiplier / baselineMultiplier - 1.03) < 1e-9);
 });
 
 test("detached monster stack fragments use the root stack's single veterancy record", () => {
