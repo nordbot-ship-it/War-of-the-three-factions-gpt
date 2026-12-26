@@ -7905,13 +7905,18 @@
       const bucket={trap:"knownTraps",loot:"knownLoot",hidden_room:"knownHiddenRooms",enemy:"knownEnemies",stealthed_enemy:"knownEnemies"};
       for(const report of mission.reports||[]){
         const targetBucket=party[bucket[report.type]]||[];
-        if(!targetBucket.some(item=>item.id===report.id&&item.targetId===report.targetId)){
-          const shared={...clone(report),sharedTurn:b.turn,sharedBy:scout.id};
-          targetBucket.push(shared);party[bucket[report.type]]=targetBucket;party.sharedIntel.push(shared);
+        let shared=targetBucket.find(item=>item.id===report.id&&item.targetId===report.targetId);
+        const reportKey=report.key||[report.type,report.id,report.targetId||""].join(":");
+        if(!shared){
+          shared={...clone(report),key:reportKey,sharedTurn:b.turn,sharedBy:scout.id};
+          targetBucket.push(shared);party[bucket[report.type]]=targetBucket;
+        }
+        if(!party.sharedIntel.some(item=>(item.key||[item.type,item.id,item.targetId||""].join(":"))===reportKey)){
+          party.sharedIntel.push({...clone(shared),sharedTurn:b.turn,sharedBy:scout.id});
         }
         for(const member of enemyOrder){
           member.sharedIntel=Array.isArray(member.sharedIntel)?member.sharedIntel:[];
-          if(!member.sharedIntel.some(item=>item.key===report.key))member.sharedIntel.push(clone(report));
+          if(!member.sharedIntel.some(item=>(item.key||[item.type,item.id,item.targetId||""].join(":"))===reportKey))member.sharedIntel.push({...clone(report),key:reportKey});
           if(report.type==="stealthed_enemy"){
             const hiddenTarget=report.targetId==="demon-lord"?s.player:(s.units||[]).find(unit=>unit.id===report.targetId);
             if(hiddenTarget)revealStealthTo(member,hiddenTarget);
