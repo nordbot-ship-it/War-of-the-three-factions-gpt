@@ -5306,7 +5306,7 @@
     };
     const copyProgression=(source,target)=>{
       if(!source||!target)return;
-      for(const key of ["veterancyRecord","veterancyXP","veterancySP","veterancyStars","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyBaseName","veterancyPersonality","veterancySkillState","unlockedActiveSkillIds","statRanks","statInvestment","statProgress","sp"]){
+      for(const key of ["veterancyRecord","veterancyXP","veterancySP","veterancyStars","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyBaseName","veterancyPersonality","veterancySkillState","classPersonality","playstyle","unlockedActiveSkillIds","statRanks","statInvestment","statProgress","sp"]){
         if(source[key]!==undefined)target[key]=clone(source[key]);
       }
       target.veterancyRecord=clone(source.veterancyRecord);
