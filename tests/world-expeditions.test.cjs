@@ -332,6 +332,7 @@ test("a legacy player expedition is reused as the selected party instead of dupl
     homeTileId: "A", members: [{ id: "legacy-vassal", speed: 10 }]
   });
   delete world.expeditions.parties[legacy.id].raidPartyId;
+  world.raidPartyId = "custom-selected-party";
   const selected = WorldExpeditions.getPlayerExpedition(world, 1, "custom-selected-party");
   assert.equal(selected.id, legacy.id);
   assert.throws(() => WorldExpeditions.dispatchPlayer(world, territories, {
