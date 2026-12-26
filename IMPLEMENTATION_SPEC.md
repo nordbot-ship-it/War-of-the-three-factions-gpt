@@ -6,7 +6,7 @@ This file is the authoritative, exact specification for the currently active imp
 
 When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve durable cross-feature rules in `DESIGN_DECISIONS.md`.
 
-## Current task: Replace dungeon tile art/catalog and assign tilesets by territory terrain
+## Completed task: Replace dungeon tile art/catalog and assign tilesets by territory terrain
 
 **Status:** Core tile catalog/artwork implementation and all terrain mappings supported by uploaded atlas assets are committed and CI-verified; the dedicated Hills atlas remains outstanding because the repository does not contain that asset.  
 **Task type:** Dungeon tile catalog, room placement, terrain-to-tileset selection, and tile-art rendering.  
