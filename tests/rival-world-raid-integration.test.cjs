@@ -4,6 +4,7 @@ const {
   runRivalTurns,
   buildRivalDemonLordWorldRaidActor,
   buildRivalDemonLordRaidMembers,
+  applyRivalDemonLordRaidRosterToSimulation,
   mergeRivalDemonLordWorldRaidActor
 } = require("../rival-runner.js");
 
@@ -256,6 +257,37 @@ test("home defenders keep the Demon Lord and local garrison while outgoing march
   });
   assert.deepEqual(marching.map(member => member.id), ["vassal-home"]);
   assert.deepEqual(defenders.map(member => member.id), [lord.id, "vassal-home", "ordinary-home-stack"]);
+});
+
+test("battle results update the Vassal record, its proxy unit, and its attached stack independently", () => {
+  const sim = {
+    player: { id: "rival-demon-lord:T-17", hp: 500, status: "active" },
+    vassals: [{ id: "vassal-1", status: "loyal", hp: 100, maxHp: 100, level: 8 }],
+    units: [
+      { id: "vassal-unit-vassal-1", vassal: true, vassalId: "vassal-1", status: "active", hp: 100, maxHp: 100 },
+      { id: "attached-stack-1", status: "active", hp: 300, maxHp: 300, count: 3 }
+    ]
+  };
+  applyRivalDemonLordRaidRosterToSimulation(sim, [
+    { id: "rival-demon-lord:T-17", _raidMemberType: "demon_lord", hp: 450, maxHp: 500, status: "active" },
+    { id: "vassal-1", vassalId: "vassal-1", _raidMemberType: "vassal", hp: 60, maxHp: 100, status: "loyal" },
+    { id: "attached-stack-1", _raidMemberType: "unit", attachedVassalId: "vassal-1", hp: 210, maxHp: 300, count: 3, status: "active" }
+  ]);
+  assert.equal(sim.player.hp, 450);
+  assert.equal(sim.vassals[0].hp, 60);
+  assert.equal(sim.vassals[0].status, "loyal");
+  assert.equal(sim.units.find(unit => unit.vassalId === "vassal-1").hp, 60);
+  assert.equal(sim.units.find(unit => unit.vassalId === "vassal-1").status, "active");
+  assert.equal(sim.units.find(unit => unit.id === "attached-stack-1").hp, 210);
+
+  applyRivalDemonLordRaidRosterToSimulation(sim, [
+    { id: "vassal-1", vassalId: "vassal-1", _raidMemberType: "vassal", hp: 0, maxHp: 100, status: "defeated" },
+    { id: "attached-stack-1", _raidMemberType: "unit", hp: 0, maxHp: 300, count: 0, status: "defeated" }
+  ]);
+  assert.equal(sim.vassals[0].status, "dead");
+  assert.equal(sim.vassals[0].hp, 0);
+  assert.equal(sim.units.find(unit => unit.vassalId === "vassal-1").status, "defeated");
+  assert.equal(sim.units.find(unit => unit.id === "attached-stack-1").status, "defeated");
 });
 
 test("cohort batch saves publish only compact scheduler actor projections", async () => {
