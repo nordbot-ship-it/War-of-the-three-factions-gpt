@@ -92,6 +92,18 @@ test("dead or captured rival Lords never become autonomous world raid attackers"
   assert.equal(captured.status, "inactive");
 });
 
+test("legacy-save repair selects only missing persistent IDs and deduplicates index sources", () => {
+  const missing = require("../rival-runner.js").getMissingRivalDemonLordIds({
+    cohortIds: { A: ["rival-a", "rival-b"], B: ["rival-c"], C: [] },
+    subCohortIds: { A1: ["rival-a"], B1: ["rival-c", "rival-b"] },
+    territoryToDemonLordId: { T1: "rival-a", T2: "rival-b", T3: "rival-c" }
+  }, [{ id: "rival-a" }, { id: "rival-c" }]);
+  assert.deepEqual(missing, ["rival-b"]);
+  assert.deepEqual(require("../rival-runner.js").getMissingRivalDemonLordIds({
+    cohortIds: { A: ["rival-a"] }
+  }, [{ id: "rival-a" }]), []);
+});
+
 test("derived actor refreshes preserve scheduler cooldown, dungeon knowledge, and in-flight expedition", () => {
   const incoming = buildRivalDemonLordWorldRaidActor(makeLord({
     scheduler: { lastSimulatedGlobalTurn: 3 }
