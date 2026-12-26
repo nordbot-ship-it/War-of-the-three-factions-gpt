@@ -74,9 +74,10 @@
 
 ### Validation
 
-- GitHub Actions [Tactical skill AI checks run #1141](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003166820), source/test head `0d67e9d1ca0fc9a661ffddf4c7c91a965cdfd069`: **362 passed, 2 failed**; JavaScript syntax checks passed.
+- GitHub Actions [Tactical skill AI checks run #1146](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003396540), on final `main` head `47cd9e4ba1dc85d3d99d473053593aff2a5c2345`: JavaScript syntax checks passed; the full suite reported **362 passed, 2 failed** (364 total).
 - All new deployment-cap, independent player movement/recall, three-group rival dispatch, non-overlap, distinct-target, party-specific battle hydration, Demon Lord single-party placement, and legacy rival-upgrade tests passed.
-- The two failures are unrelated intelligence-trading assertions (currency balance and stale-quote validation). Both were already failing on the pre-change baseline and are unchanged by this task. The latest source-only follow-up after this run updates cache keys and player party-list interaction; the final CI run is being triggered by the documentation update.
+- The two failures are unrelated intelligence-trading assertions (currency balance and stale-quote validation). Both were already failing on the pre-change baseline in [run #1099](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52000156840), and neither touches this task's changed files or behavior.
+- GitHub Pages deployment [run #2215](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003395602) succeeded for the same final `main` head.
 - No save-format/version bump or destructive migration was made.
 
 ---
