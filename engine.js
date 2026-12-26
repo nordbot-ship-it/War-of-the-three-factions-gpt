@@ -659,6 +659,11 @@
     const from=unit.position||{x:0,y:0},to={x:from.x+delta[0],y:from.y+delta[1]},f=floor(s,unit.floorId||"floor-1");
     if(to.x<0||to.y<0||to.x>=f.width||to.y>=f.height)throw new Error("You cannot move beyond the floor.");
     const rule=movementTileRule(s,{floorId:f.id},from,to,delta[0],delta[1]);
+    const playerTrapKnowledge=ensurePlayerTrapKnowledge(s);
+    const detectedTraps=detectAdjacentDungeonTraps(s,null,[unit],playerTrapKnowledge,"world:"+String(s.meta?.turn||1),{floorId:f.id});
+    if(detectedTraps.length)throw new Error("Your stack detected a trap one tile away. The party knows its location and will not continue into it.");
+    const destinationTrap=activeDungeonTrapAt(s,f.id,to);
+    if(destinationTrap&&playerTrapKnowledge.knownTrapIds.includes(destinationTrap.id))throw new Error("Your party knows about that active trap. It must be disarmed or bypassed.");
     const profile=movementProfile(unit),terrain=movementTerrainProfile(s,{floorId:f.id},from,to),cost=profile.walkBP*terrain.bp,staminaCost=(rule?profile.emptyTileStamina:profile.walkStamina)*terrain.stamina;
     const occupants=s.units.filter(v=>v.status==="active"&&v.id!==unit.id&&v.floorId===f.id&&v.position?.x===to.x&&v.position?.y===to.y);
     const capacity=maxStackForSize(unitSize(unit));
@@ -671,6 +676,7 @@
     unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
     unit.position=to;
     for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={...to};follower.floorId=unit.floorId;}
+    if(destinationTrap)triggerDungeonTrap(s,null,unit,destinationTrap);
     addEvent(s,"dungeon",unit.name+" moved "+direction+" to ("+(to.x+1)+", "+(to.y+1)+") · "+cost+" BP · "+staminaCost+" stamina.");
     return clone(unit);
   }
@@ -687,8 +693,14 @@
     const external=s.units.filter(v=>v.status==="active"&&v.hp>0&&v.floorId===floorId&&!party.some(p=>p.id===v.id)&&v.position?.x===to.x&&v.position?.y===to.y);
     if(external.length)throw new Error("The destination is occupied by another unit stack.");
     const rule=movementTileRule(s,{floorId},from,to,delta[0],delta[1]);
+    const playerTrapKnowledge=ensurePlayerTrapKnowledge(s);
+    const detectedTraps=detectAdjacentDungeonTraps(s,null,party,playerTrapKnowledge,"world:"+String(s.meta?.turn||1),{floorId});
+    if(detectedTraps.length)throw new Error("The party detected a trap one tile away. Everyone stops before entering its corridor.");
+    const destinationTrap=activeDungeonTrapAt(s,floorId,to);
+    if(destinationTrap&&playerTrapKnowledge.knownTrapIds.includes(destinationTrap.id))throw new Error("Your party knows about that active trap. It must be disarmed or bypassed.");
     const plans=party.map(unit=>{const profile=movementProfile(unit),terrain=movementTerrainProfile(s,{floorId},from,to),cost=profile.walkBP*terrain.bp,staminaCost=(rule?profile.emptyTileStamina:profile.walkStamina)*terrain.stamina,available=Number(unit.worldBP??profile.bp),stamina=Number(unit.stamina??effectiveMaxStamina(unit));if(available<cost)throw new Error(unit.name+" does not have enough BP to keep the party together.");if(stamina<staminaCost)throw new Error(unit.name+" does not have enough stamina to keep the party together.");return {unit,cost,staminaCost,available,stamina};});
     for(const plan of plans){plan.unit.worldBP=Math.max(0,Math.round((plan.available-plan.cost)*100)/100);plan.unit.stamina=Math.max(0,plan.stamina-plan.staminaCost);plan.unit.position={...to};}
+    if(destinationTrap)for(const plan of plans)triggerDungeonTrap(s,null,plan.unit,destinationTrap,{simultaneous:true});
     const leftBehind=s.units.filter(v=>v.status==="active"&&v.hp>0&&v.floorId===floorId&&v.position?.x===from.x&&v.position?.y===from.y&&!party.some(p=>p.id===v.id));addEvent(s,"dungeon","Party moved "+direction+" together ("+party.length+" stacks) to ("+(to.x+1)+", "+(to.y+1)+")."+(leftBehind.length?" "+leftBehind.map(v=>v.name).join(", ")+" remained behind due to movement-preventing statuses.":""));
     return party.map(clone);
   }
@@ -1624,8 +1636,8 @@
     }
     return discovered;
   }
-  function triggerDungeonTrap(s,b,unit,trap){
-    if(!isActiveDungeonTrap(trap)||partyKnowsTrap(s,b,unit,trap.id))return {triggered:false,failed:0,damage:0};
+  function triggerDungeonTrap(s,b,unit,trap,options={}){
+    if(!isActiveDungeonTrap(trap)||(!options.simultaneous&&partyKnowsTrap(s,b,unit,trap.id)))return {triggered:false,failed:0,damage:0};
     const count=Math.max(1,Math.floor(Number(unit.count)||1));
     const totalMax=Math.max(1,Number(unit.maxHp)||Number(unit.hp)||1);
     const individualMax=Math.max(1,Number(unit.unitMaxHp)||totalMax/count);
@@ -8661,6 +8673,13 @@
     }else advanceGlobalTurn(s);
     s.player.ap=s.player.apMax;
     for(const u of s.units||[])if(u.status==="active")u.worldBP=movementProfile(u).bp;
+    if(!b?.active){
+      const floorGroups=new Map();
+      for(const unit of s.units||[])if(unit.status==="active"&&Number(unit.hp)>0&&unit.position){
+        const floorId=unit.floorId||"floor-1";if(!floorGroups.has(floorId))floorGroups.set(floorId,[]);floorGroups.get(floorId).push(unit);
+      }
+      for(const [floorId,members] of floorGroups)detectAdjacentDungeonTraps(s,null,members,ensurePlayerTrapKnowledge(s),"world:"+String(s.meta?.turn||1),{floorId});
+    }
     for(const u of s.units){if(["active","downed"].includes(u.status)){if(u.status==="active")u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.03));regenerateStamina(u,.05);regenerateMana(u,.05);}}
     regenerateStamina(s.player,.05);regenerateMana(s.player,.05);
     for(const v of s.vassals||[]){regenerateStamina(v,.05);regenerateMana(v,.05);}
