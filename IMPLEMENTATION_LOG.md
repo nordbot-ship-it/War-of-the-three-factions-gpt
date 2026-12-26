@@ -276,3 +276,51 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 
 ### Remaining work
 - Add `assets/dungeon/hills_all_tiles.webp` when the dedicated Hills tileset is available, then add it as the fourth Hills selection and extend the atlas-existence test.
+
+
+## 2026-12-25 — Integrate Veterancy and stat investment into world auto-battle power
+
+**Status:** Implemented and CI-verified.  
+**Initial verified baseline:** `0460912f2ae671e68f1f29c8b1bc90f91e218a67`.  
+**Final integration commit:** `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75`.
+
+### Files changed
+
+- `engine.js`
+  - Added the existing logarithmic star-based Veterancy percentage to world auto-battle power for participating Vassals and Demon Lords only. Ordinary stacks/adventurers remain at multiplier 1 for this component.
+  - Added a separate world-only stat factor derived from actual stat ranks and partial SP values across Body, Power, Magic, Mana and Knowledge. Each attribute is normalized relative to the member's overall-rank stat component; attributes with no actual data are omitted, and no-data members remain neutral.
+  - The world calculation reads `statInvestment` and `statProgress` as alternative/mirrored partial values, using the larger valid value if legacy fields conflict. This includes unspent remainder after a stat-rank advancement.
+  - Added the stat and Veterancy inputs to the auditable battle report power breakdown.
+  - Preserved normal tactical stat handling by keeping the aggregation local to world power rather than changing the shared tactical helper.
+  - Added Vassal proxy/persistent-profile Veterancy data continuity through creation, load, world battle XP application and roster persistence.
+- `tests/world-autoresolve.test.cjs`
+  - Added checks for Vassal/Demon Lord Veterancy percentage, no ordinary-unit Vet multiplier, rank and partial SP scaling, absent/stale progress fields, and different power for equivalent level-5 and level-10 five-Slime stacks.
+- `tests/vassal-stack.test.cjs`
+  - Added Vassal record/proxy save-load and one-time battle XP synchronization coverage.
+- `SYSTEMS.md`
+  - Documented the strategic power components and explicit tactical-simulation exclusions.
+- `IMPLEMENTATION_SPEC.md`
+  - Added the task requirements before source changes and recorded the completed implementation and validation.
+- `DESIGN_DECISIONS.md`
+  - Recorded the durable strategic-vs-tactical boundary and stat investment rule.
+
+### Key commits
+
+- Specification-first task requirements: `3cd85577698ff5cb6b6c96d08407a8d5f67be924`.
+- Engine integration: `dfa3e3e6cd87264bf6b9832958bb6b2c73535c86`.
+- World autoresolve tests: `f85a76206d3bfbf130eb41f7f2f72b76a993f771`.
+- Vassal test and fixture correction: `c69c5a1ce0647e746ae179999d148cca3a6a1046`, `7a8783f4127f63e83e989094797326d758517149`.
+- Stat-progress test: `e92dd3d8feb725d173dbfc56968d9dd037e0f7d6`.
+- Final stat aggregation isolation: `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75`.
+
+### Validation
+
+- GitHub Actions run **#922** for final integration commit `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75`: **success**.
+- JavaScript syntax checks: passed.
+- Configured regression suite: **290 passed, 0 failed**.
+- Existing no-flat-attribute Veterancy regression remained passing.
+- No save-format version change, migration or destructive save rewrite.
+
+### Remaining work
+
+- None for the confirmed scope of this task. Fine-tuning the percentage curve or per-attribute power impact is a later balance decision and was not changed here.
