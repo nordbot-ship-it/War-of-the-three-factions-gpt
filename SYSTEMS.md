@@ -29,6 +29,19 @@ The combat screen is a test harness, not the finished combat system. It uses a f
 ## Safety and persistence
 The deterministic engine validates and applies game-state changes. The browser prototype makes no network calls. Save slots use localStorage on the current browser/device; they do not sync across devices.
 
+## Dungeon tile catalog and terrain atlases
+
+The dungeon uses the uploaded `assets/dungeon/*_all_tiles.webp` atlases. Each atlas has the same 18 icon columns and eight visual variants per icon. The tile renderer binds the game tile types to these columns: horizontal/vertical corridors, empty space, empty chamber, Throne Room, Entrance, Core, horizontal/vertical trap corridors, Wall, Treasure Chest, Safe Room, Prison, Monster Den, Breeding Chamber, Vault, Armory, and Barracks.
+
+The active room-placement catalog contains only the supported placeable templates: horizontal/vertical corridors, horizontal/vertical trap corridors, Wall, Throne Room, Empty Chamber, Breeding Chamber, Vault / Treasury, Barracks, Armory, Prison Cells, Monster Den, Safe Room, and Treasure Chest. Empty floor space is a base cell type; Entrance and Core are movable floor markers rather than placeable room templates. Unsupported legacy room templates are not available for new player or rival construction. Legacy loot/room identifiers are still recognized where needed for compatibility with existing saves.
+
+Breeding Chamber, Vault, Barracks, Armory, Prison Cells, and Monster Den each cost **1 AP and 1 DP**. Prison Cells retain their eight-prisoner capacity. Existing costs for the other retained rooms are unchanged.
+
+The selected territory's terrain automatically determines the dungeon's atlas theme. Where a terrain has several approved theme choices, the world seed selects one theme for the dungeon, shared by all floors. The currently recorded mapping covers Plains and Forest (Forest / Abandoned Castle / Destroyed Village / Factory), Desert (Castle / Factory / Mines / Village), Mountains and Hills (Mines / Vampiric Estate / Castle), Volcano (Volcano), and Arcane Rift (Snowfield / Village / Mines). The remaining terrain mappings for Tundra, Mesa, Lakeland, Riverland, Coastland, and Ocean are not yet specified; these terrains are reported as unmapped rather than silently receiving an unrelated atlas.
+
+Newly generated floor cells, placed rooms, and moved Entrance/Core markers receive a random visual variant from 0–7. The variant is stored on the cell or room, so rendering does not reroll its appearance. Existing saves that do not have a stored variant use a stable render fallback; no save-format version change or migration is required.
+
+
 ## World expedition movement
 
 The world map now has a shared event-driven expedition layer in \`world-expeditions.js\`. It uses the existing 20,000-territory adjacency graph; it does not create another map or replace country ownership. Routes use weighted Dijkstra pathfinding with terrain traversal costs and road discounts. A party's daily March Points are derived from member speed, stack size, wounds, body-part injuries, pain, health, and movement-affecting status effects. The party average includes a small slowest-member bottleneck so one very fast member cannot make a severely injured group travel at full speed. A speed of 10 is the baseline of approximately one March Point per day.
