@@ -6,7 +6,17 @@
 - Field intelligence uses a rank contest: map Knowledge ranks F/E/D/C/B/A/S to 0..6; average Vassal and Demon Lord Knowledge; subtract target Knowledge; add one report-depth level per point of advantage plus one per five mission days; clamp depth to 1..5. Confidence is `clamp(50 + advantage × 7 + floor(durationDays / 2), 20, 95)`.
 - Target Knowledge comes from a country's government head, the average party members, the average affiliated guild members, dungeon owner/target Knowledge metadata, or the average available government heads for a world survey. Unknown Knowledge defaults to F. Facts remain gated by their required report depth.
 - Each held prisoner can be interrogated once. Interrogation costs 20% of maximum per-turn AP (minimum 1), compares Demon Lord Knowledge directly against captive Knowledge, clamps depth to 1..5, and produces a persistent report/dossier. It does not alter Will or prisoner status.
-- The intelligence-market feature (buying/selling secrets and diplomatic intelligence deals) is separate and remains deferred; the existing Informant Vassal method is not treated as a completed diplomacy trade system.
+- Intelligence trading and diplomatic intelligence agreements are distinct from Vassal Informant missions. Trading moves only reports/dossier facts the seller actually possesses; copies retain canonical report identity and original provenance, while the original owner remains authoritative.
+
+## Intelligence agreements, trading, and report provenance
+
+- The Diplomacy-screen country is the counterparty for one-off intelligence purchases/sales; target selection is separate and identifies a known country/ruler or adventurer party.
+- Intelligence Sharing Agreement is free, bilateral, and going-forward only for 90 in-game days. It is accepted only when both directional Bond values are at least 60 (Close or Soul Bound). It does not backfill reports and never auto-renews.
+- Intelligence Supplier Agreement is one-way for 90 days. The buyer prepays a Knowledge-scaled fee at activation and every seven days. A final partial period is prorated and rounded up. Failed payment terminates the agreement immediately; no credit/debt is recorded and no reports are delivered beyond the paid-through date.
+- Gold, silver, and copper remain separate denominations. Player currency uses inventory balances. Country intelligence treasury is its gold/Zenny balance; country silver and copper accounts are separate and begin at zero. No exchange rate is implied.
+- One-off quotes are engine-authoritative, target-specific, expire at the beginning of the next in-game day, and are revalidated against supplier Knowledge, dossier contents, report IDs, currency, target, counterparty, and buyer funds before funds or reports transfer.
+- Pricing bases and multipliers stay centralized in `INTELLIGENCE_MARKET_PRICING`. Price rises with supplier Knowledge, dossier level, average confidence/fact count, party renown/absolute infamy, and the absolute distance of a country's ruler morality from 50.
+- Shared/purchased reports carry canonical original-report IDs, immediate-source IDs, source-owner provenance, acquisition owner/day, and contract/transaction references. A recipient gets at most one copy of a canonical report; a copy is not reissued to its original source. Dossier facts are deduplicated and merges never reduce the recipient's recorded level, confidence, or update turn. Original report owners remain authoritative.
 
 ## Character class skill progression opening milestones
 
