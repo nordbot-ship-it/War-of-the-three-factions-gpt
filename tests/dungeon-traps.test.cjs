@@ -331,7 +331,7 @@ test("a trap awards XP for an individual killed inside a surviving stack", () =>
   assert.equal(result.killedIndividuals, 1);
   assert.equal(result.defeated, false);
   assert.equal(invader.count, 3);
-  assert.equal(invader.hp, 267);
+  assert.equal(invader.hp, 300, "the killed 1-HP member contributes only its remaining 1 HP to stack damage");
   assert.equal(result.trapOwnerXP, expectedXP);
   assert.equal(state.player.xp, expectedXP,
     "the owner receives exactly one full kill reward even though the stack survives");
