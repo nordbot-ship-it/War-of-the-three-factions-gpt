@@ -476,7 +476,7 @@ test("world battle kill and XP pools favor power, Vassals, and the Demon Lord an
 
   const defeatedPack = simpleCombatant("defeated-mob-pack", {
     count: 15, totalSize: 15, hp: 1500, maxHp: 1500, unitMaxHp: 100,
-    damage: 1, baseXP: 2000, rank: "F", overallRank: "F"
+    damage: 1, baseXP: 4000, rank: "F", overallRank: "F"
   });
   const result = E.resolveWorldRaidBattle(game.state, {
     operation: { id: "weighted-world-kill-credit", mission: "demon_party_hunt" },
@@ -574,7 +574,7 @@ test("world battle XP advances creature evolution and mirrors one shared stack p
   const result = E.resolveWorldRaidBattle(game.state, {
     operation: { id: "world-slime-evolution", mission: "demon_party_hunt" },
     attackerMembers: [{ ...fragment }],
-    defenderMembers: [simpleCombatant("evolution-xp-victim", { baseXP: 100000, damage: 1 })],
+    defenderMembers: [simpleCombatant("evolution-xp-victim", { baseXP: 200000, damage: 1 })],
     targetKind: "party",
     mission: "demon_party_hunt",
     random: () => 0.5
@@ -622,7 +622,7 @@ test("world battle progression persists named adventurer levels and class skill 
     const result = E.resolveWorldRaidBattle(game.state, {
       operation: { id: "world-adventurer-xp", mission: "demon_party_hunt" },
       attackerMembers: [{ ...adventurer }],
-      defenderMembers: [simpleCombatant("adventurer-xp-victim", { baseXP: 10000, damage: 1 })],
+      defenderMembers: [simpleCombatant("adventurer-xp-victim", { baseXP: 20000, damage: 1 })],
       targetKind: "party",
       mission: "demon_party_hunt",
       random: () => 0.5
