@@ -193,6 +193,49 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
  }
  return members;
 }
+function applyRivalDemonLordRaidRosterToSimulation(sim, members) {
+ const byId = new Map((members || []).map(member => [String(member.id), member]));
+ const byVassalId = new Map((members || []).filter(member => member?.vassalId)
+  .map(member => [String(member.vassalId), member]));
+ const fields = [
+  "hp","maxHp","count","unitMaxHp","level","xp","totalXP","rank","overallRank","kills",
+  "veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel",
+  "veterancyTitle","veterancyBadge","injuries","wounds","equipment","statRanks",
+  "statInvestment","statProgress","sp","records","availableForAdventure","skills","activeSkills",
+  "unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds"
+ ];
+ const applyFields = (target, source) => {
+  if (!target || !source) return;
+  for (const key of fields) if (source[key] !== undefined) target[key] = JSON.parse(JSON.stringify(source[key]));
+ };
+ const defeated = source => !source ||
+  ["dead","defeated","captured"].includes(String(source.status || "").toLowerCase()) ||
+  Number(source.hp) <= 0;
+ applyFields(sim?.player, byId.get(String(sim?.player?.id)));
+ for (const unit of sim?.units || []) {
+  if (unit.vassal || unit.vassalId) {
+   const source = byVassalId.get(String(unit.vassalId || ""));
+   if (!source) continue;
+   applyFields(unit, source);
+   unit.status = defeated(source) ? "defeated" : "active";
+  } else {
+   const source = byId.get(String(unit.id));
+   if (!source) continue;
+   applyFields(unit, source);
+   unit.status = defeated(source) ? "defeated" : "active";
+  }
+  if (Number(unit.hp) <= 0 && unit.status === "active") unit.status = "defeated";
+ }
+ for (const vassal of sim?.vassals || []) {
+  const source = byVassalId.get(String(vassal.id)) || byId.get(String(vassal.id));
+  if (!source) continue;
+  applyFields(vassal, source);
+  vassal.status = defeated(source)
+   ? (String(source.status || "").toLowerCase() === "captured" ? "captured" : "dead")
+   : "loyal";
+ }
+ return {updatedVassals: (sim?.vassals || []).filter(v => byVassalId.has(String(v.id))).length};
+}
 function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
@@ -332,4 +375,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
