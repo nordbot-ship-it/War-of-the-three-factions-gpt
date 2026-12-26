@@ -62,3 +62,22 @@ Use these labels in this file and in implementation notes:
 - **REPOSITORY-VERIFIED:** Directly inspected in the current repository baseline.
 - **HISTORICAL CONTEXT:** From older project conversations or prior records; useful context, but not proof of the current instruction.
 - **UNVERIFIED / ASSUMPTION:** Not established. Never implement it as though it were confirmed.
+
+## Mandatory pre-code gate — confirmed 2026-12-25
+
+This requirement was explicitly added by the user and applies to every future implementation task.
+
+**No source-code or gameplay-code edits may begin until the task's specification has been updated, committed to GitHub, and verified.**
+
+Required sequence:
+
+1. Inspect the latest `main` commit and the existing project records.
+2. Extract requirements only from explicit instructions in the current conversation and confirmed repository decisions.
+3. Update this file with the task's confirmed requirements, constraints, acceptance criteria, relevant files, planned tests, save/persistence impact, and unresolved blockers.
+4. Commit the specification update and read it back from GitHub to verify it is saved.
+5. Only then begin source-code changes.
+6. Record implementation progress, actual changed files, test results, and commit SHAs in `IMPLEMENTATION_LOG.md`.
+
+When an instruction is missing or cannot be retrieved, write the task as **BLOCKED** and identify exactly what is unknown. Do not start code that depends on the missing requirements, and do not replace them with details from another chat, summaries, or assumptions.
+
+This rule applies to new tasks, incremental follow-up work, and work resumed in another conversation.
