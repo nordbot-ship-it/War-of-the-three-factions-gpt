@@ -342,8 +342,9 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
      else if(lord.status==="captured")lord.status="active";
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
      syncRivalDemonLordRecordFromState(lord,sim);lord.simulationState=engine.save(sim);changed.push(lord);
-    }
-    if(Array.isArray(actor.members))actor.members=summarizeRivalRaidRoster(actor.members);
+     const refreshedActor=buildRivalDemonLordWorldRaidActor(lord,day);
+     Object.assign(actor,mergeRivalDemonLordWorldRaidActor(actor,refreshedActor));
+    }else if(Array.isArray(actor.members))actor.members=summarizeRivalRaidRoster(actor.members);
    }
    if(changed.length)await saveDemonLordCohort(databaseId,changed);
    return {loaded:contexts.size,saved:changed.length};
