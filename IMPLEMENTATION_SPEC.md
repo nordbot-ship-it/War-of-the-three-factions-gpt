@@ -8,7 +8,7 @@ When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve
 
 ## Current task: Replace dungeon tile art/catalog and assign tilesets by territory terrain
 
-**Status:** Requirements recorded; implementation has not started.  
+**Status:** Core tile catalog/artwork implementation committed and CI-verified; terrain mapping remains partial pending the missing user-specified assignments.  
 **Task type:** Dungeon tile catalog, room placement, terrain-to-tileset selection, and tile-art rendering.  
 **Authorized by:** The user's explicit instructions in this conversation on 2026-12-25, including the follow-up correction adding Wall to the allowed tile list.  
 **Verified baseline:** Latest `main` commit inspected for this task: `20f8c309afb8b10c8d59641bb9d53aa34562b027`.  
@@ -157,6 +157,20 @@ Inspected latest `main` at `20f8c309afb8b10c8d59641bb9d53aa34562b027` and verifi
 - Existing saves without art-variant data continue to load and render without changing save format/version.
 - All unsupported legacy templates are removed from active placement and rival construction, and remaining gameplay paths no longer depend on those removed templates.
 - Relevant new tests pass, existing regression tests pass, and both embedded HTML scripts pass syntax checks.
+
+### Implementation progress — 2026-12-25
+
+**Verified current code commits:**
+- `engine.js` catalog, terrain helper, tile/room art-variant fields, and rival construction updates: `b46271350f950d47304ca5a370e6d4cc9e238704`.
+- `engine.js` random art assignment on moved entrance/core markers: `4a65e30efd65cd449931ff3690dd1f7d1e93cf25`.
+- `dev.html` renderer now uses the 18-column/eight-variant `*_all_tiles.webp` atlases and has no manual floor tileset selector: `5130da1e8d4fce56dc3f6c4c5f2f10833606fae0`.
+- `index.html` passes the selected territory terrain into dungeon initialization: `ce6ad8c9b2bf60b61bba8d4f8d19056dd9da18e4`.
+- Added `tests/dungeon-tiles.test.cjs`: `5ef6d2002cb9b9de38a64bd51d8fd9d77c86b0f4`, then corrected the old-save case to remove terrain too: `66f7700dd4d2df13995ef21ff402096d9154e1fb`.
+- Added the dungeon tile test file to the Node CI command: `e27c26a1fd6023f4e0688d1c9485ca0e5f318eb1`.
+
+**Verified automated validation:** GitHub Actions run #898 for commit `66f7700dd4d2df13995ef21ff402096d9154e1fb` completed successfully. The engine/inline world script syntax check, dungeon UI inline script syntax check, and configured Node test suite all passed.
+
+**Current implementation notes:** The active catalog has 15 placeable room templates. Empty space, Entrance, and Core remain floor-cell types/markers, bringing the full rendered atlas coverage to the 18 approved icon columns. New and newly placed tiles store optional `artVariant` values from 0 through 7; older saves without this field render with a stable deterministic fallback. No save-format version change or save migration was made.
 
 ### Open blockers / implementation notes
 
