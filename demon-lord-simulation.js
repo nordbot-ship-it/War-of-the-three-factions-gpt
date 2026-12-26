@@ -188,7 +188,7 @@
       playstyle:{id:style.id,name:style.name,preferredActions:[...style.preferredActions],preferredActionShare:.65,otherActionShare:.35},
       worldSeed:Math.max(1,Math.floor(Number(seed)||1)),homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
-      armies:{stacks:[]},vassals:[],
+      armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
