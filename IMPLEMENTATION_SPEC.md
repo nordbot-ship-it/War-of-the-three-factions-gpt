@@ -1,3 +1,71 @@
+## Current task: Complete Vassal intelligence AI, prisoner interrogation, and Knowledge-versus-Knowledge intel depth
+
+**Status:** Pre-code requirements recorded; implementation pending.  
+**Date:** 2026-12-26  
+**Task type:** Vassal field-intelligence AI, prisoner interrogation, target selection, AP/resource budgeting, and Knowledge-based report depth.  
+**Requirements source:** User clarification in this conversation.  
+**Verified pre-code main commit:** `87e34b9abb98191d5f4b1015050f8e5967bb1875`.  
+**Verified pre-code files:** `engine.js` = `13b7cbb2ed7a112ee40d028ba506f826e0e7d88e`; `demon-lord-simulation.js` = `de978b76abb20d492cdaee338dc12a50e63895f7`; `rival-runner.js` = `a5814950d99ca09130446ca66021b48513c2ff3a`; `rival-worker.js` = `8549b529a081443e8aff69840650cfe143c4ec99`; `tests/intelligence-system.test.cjs` = `a65ba3bb4b9e6bfc2ce0a11f4a040a83318f56b0`; `index.html` = `6e055c56f47b16710fdb7ee4e7a92a360385f22a`; this specification blob = `90b58bcfaf93f3157be5c185002fa0c84cdfeea1`.  
+**Pre-code rule:** Commit and verify this requirements update before editing gameplay/source code.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. **Scouting is the existing Spy/Investigation function.** Do not create separate Spy or Investigation mission types. The existing Vassal operation methods remain Scouting, Infiltration, and Informant.
+2. The Demon Lord AI must autonomously select:
+   - Which available operation method to use.
+   - Which eligible loyal Vassal to send.
+   - Which target to investigate (country, dungeon, guild, party, or the wider world).
+   - How long to spend on the operation and its AP cost.
+   - It must check that the Vassal, Knowledge gate, equipment, AP, Zenny, and travel rations make the dispatch legal.
+3. Prisoners held in the Demon Lord's cells can be interrogated for intelligence. Interrogation creates a persistent Demon Lord intelligence report and prisoner dossier. It is distinct from breaking Will: it does not reduce Will or change prisoner status.
+4. Knowledge is resolved as a rank-versus-rank contest:
+   - Higher Vassal Knowledge increases the amount/depth of information a field expedition can discover.
+   - Higher Demon Lord Knowledge improves the information he receives/analyses from Vassal Informant/field reports and improves interrogation results.
+   - Higher target Knowledge reduces the amount/depth of information obtained.
+5. Keep the existing reports, dossiers, confidence, mission duration, resource costs, and persistence model. Do not create parallel intelligence databases.
+
+### Integration requirements
+
+- Preserve the existing legal Vassal mission rules: loyal Vassal, level 10+, Demon Lord Knowledge gate, required field equipment when combat-ready, disguise requirements when used, mission lock, and existing duration/cost formulas.
+- Treat Scout/Spy/Investigation as one `scouting` method in both manual and AI paths.
+- Rival AI must use the same `startDemonLordIntelOperation` and `tickIntelOperations` operation/report pipeline as the player. Cohort processing must advance the rival simulation's global turn, complete due missions, release Vassals, and persist reports before saving the Demon Lord record.
+- Provide rival AI with a compact shared-world intelligence target snapshot so its targets can be real countries, dungeons, guilds, and parties rather than only a generic world placeholder. Reports must use the selected target snapshot and its target Knowledge rank; do not persist the entire global world registry into each Demon Lord simulation save.
+- Persist rival prisoners, interrogation state, and resulting intelligence reports through the unified Demon Lord record.
+- Use the existing playstyle/personality-weighted strategic action chooser. `intel_operation` and prisoner interrogation must be legal actions for eligible AIs; Intel Broker should strongly prefer them, while other playstyles may still choose them where appropriate.
+- Existing resource accounting applies: Vassal missions cost AP, Zenny, and 2 rations per day. If a rival AI has insufficient rations but sufficient Zenny, it may purchase the shortfall through the existing 5-Zenny-per-ration purchase path before dispatch. Do not invent a second ration system.
+- AI mission duration candidates: 2, 3, or 5 days. AP uses the existing formula `8 + floor(durationDays / 2)`; Zenny uses the existing formula `25 + durationDays * 15`. Rations remain `2 * durationDays`. These are implementation choices using the existing cost schedule.
+- Interrogation AP cost: 20% of the Demon Lord's maximum per-turn AP (minimum 1), reusing the established prisoner-action cost scale. Limit to one completed interrogation per prisoner; no Will loss or prisoner-status change.
+
+### Knowledge calculation policy — IMPLEMENTATION CHOICE
+
+- Rank indices use the existing order F=0, E=1, D=2, C=3, B=4, A=5, S=6.
+- For a Vassal field mission (including the Informant method), the effective observer rank is the rounded average of the Vassal's Knowledge rank and the Demon Lord's Knowledge rank. Subtract the target's Knowledge rank to obtain the Knowledge advantage.
+- Field report depth is `clamp(1 + knowledgeAdvantage + floor(durationDays / 5), 1, 5)`.
+- For prisoner interrogation, Knowledge advantage is the Demon Lord's Knowledge rank minus the prisoner's Knowledge rank; depth is `clamp(1 + knowledgeAdvantage, 1, 5)`.
+- Confidence is derived from the same advantage: `clamp(50 + knowledgeAdvantage * 7 + floor(durationDays / 2), 20, 95)` for field operations and `clamp(50 + knowledgeAdvantage * 7, 20, 95)` for interrogation.
+- Target Knowledge sources: country government head; party average member Knowledge; guild average affiliated-member Knowledge; dungeon's recorded owner/target Knowledge metadata; wider-world average of available government-head Knowledge. Use the target snapshot's rank when supplied. Missing target Knowledge defaults to F rather than inventing hidden information.
+- Facts remain gated by report depth. The system must never report unvisited/unknown target details merely because the global record contains them; only include target-snapshot facts explicitly marked as discoverable at the returned depth.
+
+### Explicit exclusions
+
+- Do not create new Spy or Investigation methods.
+- Do not add intelligence buying/selling, diplomatic intelligence treaties, personality-driven bargaining, world conquest, autonomous military raids, army deployment, or territory expansion in this task. The existing Informant field-operation method is included; the separate diplomatic intelligence-market feature remains a distinct later integration.
+- Do not change Vassal recruitment rules, combat, prisoner Will, ransom, execution, or save format/version.
+
+### Acceptance criteria
+
+- Spy and Investigation aliases still dispatch the existing Scouting method; there are no duplicate methods.
+- Rival AI can generate and execute legal intelligence actions, choosing a Vassal, method, valid target, duration, AP cost, Zenny cost, and ration purchase when required.
+- Ineligible Vassals, insufficient AP/Zenny/rations, missing required equipment, or insufficient Demon Lord Knowledge never result in a mission being dispatched.
+- A rival Vassal expedition becomes active, marks the Vassal away, completes after its due global turn, returns the Vassal home, and persists a report/dossier before the cohort record is saved.
+- The AI can interrogate an eligible held prisoner, spends the stated AP cost exactly once, creates a report/dossier, and does not change prisoner Will or status. A prisoner cannot be interrogated repeatedly for duplicate intel.
+- Field report depth rises with Vassal/Demon Lord Knowledge advantage and falls with target Knowledge; interrogation depth rises with Demon Lord Knowledge and falls with prisoner Knowledge.
+- Country, dungeon, guild, party, and world target snapshots resolve the correct target Knowledge and only expose facts allowed by report depth.
+- Rival Vassals, prisoners, active operations, and reports survive simulation save/load and unified-record round trips.
+- Existing intelligence, prisoner, Demon Lord simulation, and configured repository regression suites pass. No save-format version change or destructive migration is introduced.
+
+---
+
 ## Current task: Move the first character active skill to class level 1 and first passive to class level 10
 
 **Status:** Implemented and CI-verified. GitHub Actions run `51923866668`: 319 passed, 0 failed.  
