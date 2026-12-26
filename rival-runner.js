@@ -96,6 +96,9 @@ function attachedStackForRivalVassal(vassal, units, claimedStackIds) {
  );
  const explicitId = String(vassal.stackUnitId || "");
  let stack = explicitId ? available.find(unit => String(unit.id) === explicitId) : null;
+ // If the Vassal explicitly names a stack, a dead/missing stack does not grant
+ // permission to substitute another stack from its group.
+ if (explicitId && !stack) return null;
  if (!stack) {
   const owned = available.filter(unit => {
    const ids = Array.isArray(unit.vassalIds) ? unit.vassalIds.map(String) : [];
