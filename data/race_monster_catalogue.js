@@ -21941,6 +21941,67 @@
     unit.creatureSkillPools=true;
   }
 
+  // Veterancy upgrades are derived from the creature's own active skills at each
+  // evolution stage. They retain the source action, affinity, range, resources and
+  // tactical identity; only the original effect is strengthened.
+  const VETERANCY_UPGRADE_TIERS = Object.freeze([
+    {tier:1,key:"tier1",roman:"I",multiplier:1.2},
+    {tier:2,key:"tier2",roman:"II",multiplier:1.4},
+    {tier:3,key:"tier3",roman:"III",multiplier:1.6}
+  ]);
+  for(const baseId of baseCreatureIds){
+    const root=catalog.units[baseId];
+    if(!root?.creatureSkillPools)continue;
+    const sourceForms=[root,catalog.units[baseId+"_evo1"],catalog.units[baseId+"_evo2"]];
+    root.skillPools.veteran={};
+    for(const tier of VETERANCY_UPGRADE_TIERS){
+      const sourceForm=sourceForms[tier.tier-1];
+      const sources=Array.isArray(sourceForm?.skillPools?.active)?sourceForm.skillPools.active:[];
+      if(sources.length!==10)throw new Error("Creature "+baseId+" is missing its ten source active skills for Veterancy Tier "+tier.tier+".");
+      root.skillPools.veteran[tier.key]=sources.map((source,index)=>{
+        const skill=JSON.parse(JSON.stringify(source));
+        const id=baseId+"_veteran_t"+tier.tier+"_"+(index+1);
+        skill.id=id;
+        skill.name=source.name+" · Veteran "+tier.roman;
+        skill.type="active";
+        skill.kind="active";
+        skill.veterancyUpgrade=true;
+        skill.veterancyTier=tier.tier;
+        skill.upgradeOfSkillId=source.id;
+        skill.sourceSkillId=source.id;
+        skill.baseSkillId=source.sourceSkillId||source.id;
+        skill.upgradeMultiplier=tier.multiplier;
+        for(const field of ["damageMultiplier","baseDamage","baseHealing","baseShield","lifestealPercent"]){
+          const amount=Number(source[field]);
+          if(Number.isFinite(amount)&&amount>0){
+            const scaled=amount*tier.multiplier;
+            skill[field]=["baseDamage","baseHealing","baseShield"].includes(field)
+              ?Math.max(Math.ceil(amount)+1,Math.round(scaled))
+              :Math.round(scaled*100)/100;
+          }
+        }
+        skill.statusEffects=(Array.isArray(source.statusEffects)?source.statusEffects:[]).map(effect=>{
+          const upgraded={...effect};
+          if(Number(effect.amount)>0)upgraded.amount=Math.max(Math.ceil(Number(effect.amount))+1,Math.round(Number(effect.amount)*tier.multiplier));
+          if(Number(effect.duration)>0)upgraded.duration=Number(effect.duration)+tier.tier;
+          if(Number(effect.chance)>0&&Number(effect.chance)<1)upgraded.chance=Math.min(1,Math.round((Number(effect.chance)+tier.tier*0.04)*100)/100);
+          return upgraded;
+        });
+        skill.affinity=source.affinity??null;
+        skill.actionType=source.actionType;
+        skill.range=source.range;
+        skill.resource=source.resource;
+        skill.staminaCost=source.staminaCost;
+        skill.manaCost=source.manaCost;
+        skill.bpCost=source.bpCost;
+        skill.accuracy=Math.min(100,(Number(source.accuracy)||0)+tier.tier*2);
+        skill.tags=[...new Set([...(Array.isArray(source.tags)?source.tags:[]),"veterancy_upgrade"])];
+        skill.description="Veteran "+tier.roman+" upgrade of "+source.name+". Preserves its original "+(source.affinity?source.affinity+" affinity ":"")+"combat action while strengthening its effects.";
+        return skill;
+      });
+    }
+  }
+
   // Validate every chain: 0 -> 1 -> 2 -> 3, with no successor after stage 3.
   for (const baseId of baseCreatureIds) {
     let expectedParent = baseId;
