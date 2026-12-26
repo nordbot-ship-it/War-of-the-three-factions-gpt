@@ -286,6 +286,45 @@ test("NPC Demon Lord parties have the same three-slot cap and cannot share membe
   }), /three parties deployed/i);
 });
 
+test("NPC Demon Lord parties reject the same Vassal in more than one deployed group", () => {
+  const world = {};
+  WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-overlap",
+    partyId: "rival-overlap::raid-party-1", raidPartySlot: 1,
+    originTileId: "A", destinationTileId: "B",
+    members: [{ id: "shared-rival-vassal", speed: 10 }]
+  });
+  assert.throws(() => WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-overlap",
+    partyId: "rival-overlap::raid-party-2", raidPartySlot: 2,
+    originTileId: "A", destinationTileId: "C",
+    members: [{ id: "shared-rival-vassal", speed: 10 }]
+  }), /same member in more than one party/i);
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "rival-overlap", 1), 1);
+});
+
+test("a rival reuses an arrived slot after cooldown without increasing its deployment count", () => {
+  const world = {};
+  const first = WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-reuse",
+    partyId: "rival-reuse::raid-party-1", raidPartySlot: 1,
+    originTileId: "A", destinationTileId: "C",
+    members: [{ id: "first-vassal", speed: 10 }]
+  });
+  WorldExpeditions.processDay(world, territories, first.arrivalDay, {});
+  const arrived = world.expeditions.parties[first.id];
+  const nextDay = arrived.orderLockUntilDay + 1;
+  const second = WorldExpeditions.dispatchNPC(world, territories, {
+    day: nextDay, kind: "rival_demon_lord", demonLordId: "rival-reuse",
+    partyId: "rival-reuse::raid-party-1", raidPartySlot: 1,
+    originTileId: "C", destinationTileId: "D",
+    members: [{ id: "replacement-vassal", speed: 10 }]
+  });
+  assert.equal(world.expeditions.parties[first.id].status, "archived");
+  assert.deepEqual(second.memberIds, ["replacement-vassal"]);
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "rival-reuse", nextDay), 1);
+});
+
 test("a legacy player expedition is reused as the selected party instead of duplicated", () => {
   const world = {};
   const legacy = WorldExpeditions.dispatchPlayer(world, territories, {
