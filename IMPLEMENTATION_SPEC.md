@@ -6,6 +6,166 @@ This file is the authoritative, exact specification for the currently active imp
 
 When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve durable cross-feature rules in `DESIGN_DECISIONS.md`.
 
+## Current task: Replace dungeon tile art/catalog and assign tilesets by territory terrain
+
+**Status:** Requirements recorded; implementation has not started.  
+**Task type:** Dungeon tile catalog, room placement, terrain-to-tileset selection, and tile-art rendering.  
+**Authorized by:** The user's explicit instructions in this conversation on 2026-12-25, including the follow-up correction adding Wall to the allowed tile list.  
+**Verified baseline:** Latest `main` commit inspected for this task: `20f8c309afb8b10c8d59641bb9d53aa34562b027`.  
+**Requirements source:** The user's request beginning “ok now i uploaded the new dungeon tiles to the game” and follow-up “i forgot to add wall to our list”.
+
+### Confirmed requirements — USER-SPECIFIED
+
+#### 1. Allowed dungeon tile/room types
+
+Only the following tile types are to exist in the active dungeon tile/room catalog and placement UI. Any other tile/room type not in this list must be removed from active gameplay/placement because it has no icon in the uploaded art.
+
+| Game tile / template | Atlas icon column |
+|---|---|
+| Horizontal corridor (`corridor_horizontal`) | `corridor_h` |
+| Vertical corridor (`corridor_vertical`) | `corridor_v` |
+| Empty space (base floor cell, `empty`) | `empty` |
+| Empty chamber (`chamber`) | `chamber` |
+| Throne Room (`throne_room`) | `throne` |
+| Entrance marker | `entrance` |
+| Core marker / Core Room | `core` |
+| Horizontal trap corridor (`trap_corridor_horizontal`) | `trap_h` |
+| Vertical trap corridor (`trap_corridor_vertical`) | `trap_v` |
+| Wall (`wall`) | `wall` |
+| Treasure Chest (`chest`) | `chest` |
+| Safe Room (`safe_room`) | `safe` |
+| Breeding Chamber (`breeding_chamber`) | `breeding` |
+| Vault / Treasury (`vault`) | `vault` |
+| Barracks (`barracks`) | `barracks` |
+| Armory (`armory`) | `armory` |
+| Prison Cells (retain the existing `prison_cell` template key for prisoner-system integration) | `prison` |
+| Monster Den (`monster_den`) | `den` |
+
+The user explicitly added **Wall** in a follow-up correction; it is included in the allowed list.
+
+The atlas distinguishes the base **empty space** tile from a placed **empty chamber** room. Entrance and Core are existing floor markers rather than ordinary placeable room templates; preserve those roles while binding their visuals to the matching atlas columns.
+
+#### 2. New room costs
+
+The following six room types must each have **1 AP cost and 1 DP cost** for now:
+- Breeding Chamber
+- Vault / Treasury
+- Barracks
+- Armory
+- Prison Cells
+- Monster Den
+
+This includes changing the existing Prison Cell and Monster Den costs to AP = 1 and DP = 1. Keep the existing `prison_cell` key so current prisoner capacity/custody logic continues to identify the room. Do not change costs for the other retained tile types unless required by a separately approved decision.
+
+#### 3. Remove unsupported tile types
+
+Remove all non-listed room/tile definitions from the active catalog and placement UI, and audit automated dungeon construction so it cannot continue generating unsupported templates. Repository inspection shows old catalog entries such as `trap_room`, `guard_room`, `secret_loot`, `mud`, `swamp`, `water`, `deep_water`, `rubble`, `rough_terrain`, `forest`, and `sand`; these are not in the approved icon list.
+
+Where existing systems still refer to removed templates (for example rival dungeon construction, hidden-loot discovery, guard-room encounters, movement, or room reporting), update those code paths so they use only retained room types and do not silently recreate unsupported tile types. Preserve the distinct functional systems (loot, encounters, prisoner cells, safe resting, traps, corridor movement) where they can be implemented using the retained tiles. Do not create replacement tile types that are absent from the art.
+
+#### 4. Terrain-driven tileset selection
+
+1. The world territory's actual terrain determines the dungeon tileset automatically.
+2. Remove the manual per-floor tileset selector; players should not manually override the tileset.
+3. The selected dungeon tileset must be based on the starting/home territory's terrain and use the uploaded terrain atlas assets under `assets/dungeon/`.
+4. A selected theme/tileset must be retained consistently for the dungeon floors and across saves; no manual selection is required.
+
+**Terrain/theme mappings explicitly visible in the user's previously pasted mapping excerpt:**
+- `plains` and `forest` → forest, abandoned castle, destroyed village, factory.
+- `desert` → castle, factory, mines, village.
+- `mountains` and `hills` → mines, vampire, castle.
+- `volcano` → volcano.
+- `arcane_rift` → snowfield, village, mines.
+
+Asset-name bindings for those theme labels are:
+- forest → `forest_all_tiles.webp`
+- abandoned castle → `castle_all_tiles.webp`
+- destroyed village / village → `town_all_tiles.webp`
+- factory → `factory_all_tiles.webp`
+- mines → `cave_all_tiles.webp`
+- vampire → `estate_all_tiles.webp`
+- snowfield → `snow_all_tiles.webp`
+- volcano → `volcano_all_tiles.webp`
+
+**Mapping gaps:** The pasted mapping text ends at the beginning of a `tundra` entry. Exact choices for `tundra`, `mesa`, `lakeland`, `riverland`, `coastland`, and `ocean` are not recoverable from the supplied excerpt. Do not invent choices for those terrain categories. The terrain selection path must handle these unresolved terrain types explicitly (for example, a clear unmapped state) rather than quietly falling back to a random unrelated theme. A complete fallback or the remaining theme mapping must be obtained before claiming all terrain types are covered.
+
+#### 5. Eight visual variants per tile
+
+1. The new atlas images contain the listed tile-icon columns with eight numbered visual variants.
+2. Whenever a floor tile is generated or a room/tile is placed, select one of the **eight** variants for that tile's icon at random.
+3. Use the correct icon column for the tile type and the selected dungeon tileset.
+4. Preserve the chosen visual variant for that tile while it remains placed; do not re-roll its art on each render.
+5. A newly placed/re-placed room receives a new random variant. Existing saves that do not yet have a stored variant must continue to render safely without a save-format migration.
+
+### Repository inspection findings — REPOSITORY-VERIFIED
+
+Inspected latest `main` at `20f8c309afb8b10c8d59641bb9d53aa34562b027` and verified the following:
+
+- `assets/dungeon/` currently contains 15 atlas files:
+  - `arcane_rift_all_tiles.webp`
+  - `castle_all_tiles.webp`
+  - `cave_all_tiles.webp`
+  - `coastline_all_tiles.webp`
+  - `desert_all_tiles.webp`
+  - `estate_all_tiles.webp`
+  - `factory_all_tiles.webp`
+  - `forest_all_tiles.webp`
+  - `lakeland_all_tiles.webp`
+  - `mesa_all_tiles.webp`
+  - `mountain_all_tiles.webp`
+  - `riverland_all_tiles.webp`
+  - `snow_all_tiles.webp`
+  - `town_all_tiles.webp`
+  - `volcano_all_tiles.webp`
+- The uploaded atlas layout visually shows the 18 icon columns in the table above and eight numbered variants. All listed atlas types share this layout.
+- `dev.html` owns the dungeon screen's tile rendering and manual floor tileset control.
+  - Current `TILE_SETS` exposes only eight legacy themes.
+  - Current `TILE_COLUMNS` has 12 columns and omits the six newly requested room icons.
+  - Current `tileArtStyle` points to legacy `assets/dungeon/<theme>.webp` files and selects among only three variants using a coordinate hash. These paths/variant assumptions do not match the new `*_all_tiles.webp` atlas files.
+  - The floor UI exposes a manual `floorTileSet` selector and saves its selection in `floor.tileSet`.
+  - The room placement dropdown uses `E.catalogs.rooms`, so removing old templates from `ROOM_CATALOG` removes them from the active placement list.
+- `engine.js` owns `ROOM_CATALOG`, room placement/removal, floor creation, and rival dungeon construction.
+  - Existing `prison_cell` currently has DP 3 / AP 20 and `monster_den` currently has DP 4 / AP 20; both must become 1 / 1.
+  - The catalog contains unsupported definitions including `trap_room`, `guard_room`, `secret_loot`, and terrain pseudo-rooms.
+  - Rival dungeon room selection currently includes unsupported templates and must be updated.
+  - Existing logic contains room-name/template checks for guards, secret loot, chests, prisons, safe rooms, and monster dens; each affected path must be audited before deleting catalog entries.
+  - Floor cells are created in `createInitialState`; floors can also be added through `addFloor`; rooms are placed through `placeRoom` and moved through `moveDungeonRoom`.
+- `index.html` owns the outer world map and the selected territory's terrain.
+  - `sendDungeonInit` currently passes starting territory ID/country data to the embedded dungeon screen but omits the selected territory's terrain.
+  - The terrain ID is available from the selected world tile via `tileById.get(state.startTerritoryId).terrain`.
+  - The dungeon engine state is included in the existing save payload, so optional per-tile variant fields can persist additively without changing the save format version.
+- `terrain_data.js` lists terrain IDs including plains, forest, riverland, desert, mountains, hills, coastland, volcano, arcane_rift, tundra, lakeland, and mesa. `index.html` additionally defines ocean as a terrain type.
+- `tools/make_dungeon_tiles.py` is a legacy generator for the old 12-column, three-variant `<theme>.webp` atlases; the new uploaded `*_all_tiles.webp` assets are already present. Do not overwrite the new assets with the legacy generator.
+- The existing GitHub Actions workflow runs the Node test suite through an explicit `node --test` list and syntax-checks the inline scripts in `index.html` and `dev.html`.
+
+### Planned implementation files
+
+- `engine.js` — trim the active room catalog to the approved tile types, add the six requested room definitions/costs, update rival dungeon generation and every remaining reference to removed templates, store per-tile art variants additively, and derive the tileset from the passed starting-territory terrain using only approved theme mappings.
+- `index.html` — pass the selected starting territory's terrain into dungeon initialization.
+- `dev.html` — map all approved templates/markers to the 18 atlas columns, render from `assets/dungeon/<theme>_all_tiles.webp`, use all eight persisted variants, and remove manual tileset selection.
+- `tests/dungeon-tiles.test.cjs` — verify the supported catalog, six room AP/DP costs, terrain-to-theme behavior, and eight-variant persistence/fallback behavior.
+- `.github/workflows/tactical-skill-ai.yml` — include the new dungeon tile tests in the Node test run.
+- `SYSTEMS.md` — document the approved tile catalog, territory-driven tileset selection, and eight-variant rendering behavior.
+
+### Acceptance criteria
+
+- Exactly the 18 approved tile/icon types are available to the game's dungeon tile rendering/room placement system; no unlisted template is placed by a player or rival AI.
+- The original supported tile types render using the matching atlas icon columns, including the newly confirmed Wall tile.
+- Breeding Chamber, Vault/Treasury, Barracks, Armory, Prison Cells, and Monster Den are available and each costs exactly 1 AP and 1 DP.
+- The selected territory terrain is passed into dungeon initialization and automatically determines the tileset; no manual tileset control remains.
+- Every newly generated floor tile and every newly placed/re-placed room receives a random variant index in the range 0–7; the art remains stable across subsequent renders and saves.
+- Existing saves without art-variant data continue to load and render without changing save format/version.
+- All unsupported legacy templates are removed from active placement and rival construction, and remaining gameplay paths no longer depend on those removed templates.
+- Relevant new tests pass, existing regression tests pass, and both embedded HTML scripts pass syntax checks.
+
+### Open blockers / implementation notes
+
+- The remaining terrain-to-theme choices listed under “Mapping gaps” are not present in the supplied mapping excerpt. Do not guess these mappings. If they are still unresolved when implementation reaches those terrain cases, implement only confirmed mappings and keep other terrain cases explicitly unmapped rather than selecting an unrelated atlas.
+- The exact policy for selecting among multiple theme options in a terrain's group is not explicitly stated. Use one automatically selected theme per dungeon, derived from the starting territory terrain and the game's world seed, consistently across all floors; record this as an implementation default unless the user directs otherwise.
+- Preserve all current save formats and do not add a migration. New optional art-variant properties are additive; legacy missing variants should use a render-safe fallback without destructive rewriting.
+- The prior trap-detection/disarming task remains separately specified below and is deferred; this task does not authorize changes to its unresolved balance values or implementation.
+
+
 ## Deferred task: Implement dungeon trap detection, avoidance, disarming, and triggering
 
 **Status:** Specified; implementation has not started.  
