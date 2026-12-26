@@ -72,6 +72,15 @@ test("monster stacks invest into their strongest uncapped stat and keep SP when 
 test("combat contribution earns Veterancy XP and each star grants five separate stat points", () => {
   const hero = makeHero();
   const before = { level: hero.level, xp: hero.xp, totalXP: hero.totalXP };
+  E.ensureCharacterStats(hero);
+  const totalInvested = () => E.CHARACTER_STAT_NAMES.reduce((total, stat) => {
+    const rank = hero.statRanks[stat] || "F";
+    const index = E.CHARACTER_STAT_RANKS.indexOf(rank);
+    const completedRanks = E.CHARACTER_STAT_RANKS.slice(0, Math.max(0, index))
+      .reduce((sum, previousRank) => sum + (E.CHARACTER_STAT_ADVANCE_COST[previousRank] || 0), 0);
+    return total + completedRanks + (hero.statProgress[stat] || 0);
+  }, 0);
+  const beforeStatPoints = totalInvested();
 
   for (let i = 0; i < 3; i++) E.recordVeterancyEvent(null, hero, "battle", { won: true, survived: true, label: "Test battle" });
 
@@ -85,7 +94,7 @@ test("combat contribution earns Veterancy XP and each star grants five separate 
   assert.equal(summary.career.battlesWon, 3);
   assert.deepEqual(before, { level: hero.level, xp: hero.xp, totalXP: hero.totalXP });
   assert.equal(hero.veterancySP, 0, "non-Demon-Lord characters automatically invest Veterancy SP");
-  assert.equal(hero.statProgress.Power, 5, "the class-based allocator invests all five points awarded for the star");
+  assert.equal(summary.statPointsPerStar, 5);\n  assert.equal(totalInvested() - beforeStatPoints, 5, "the class-based allocator invests all five points awarded for the star");
 });
 
 test("Demon Lord keeps Veterancy stat points available for manual investment", () => {
@@ -95,10 +104,11 @@ test("Demon Lord keeps Veterancy stat points available for manual investment", (
     statInvestment: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 } };
   for (let i = 0; i < 3; i++) E.recordVeterancyEvent(null, dl, "battle", { won: true, survived: true });
   assert.equal(E.getVeterancySummary(dl).stars, 1);
-  assert.equal(dl.veterancySP, 1);
-  const invested = E.investVeterancyStat(dl, "Power", 1);
-  assert.equal(invested.remainingVeterancySP, 0);
-  assert.equal(dl.statProgress.Power, 1);
+  assert.equal(dl.veterancySP, 5);
+  const invested = E.investVeterancyStat(dl, "Power", 3);
+  assert.equal(invested.spentVeterancySP, 3);
+  assert.equal(invested.remainingVeterancySP, 2);
+  assert.equal(dl.statProgress.Power, 3);
 });
 
 test("legacy Veterancy records are topped up to five stat points per earned star exactly once", () => {
