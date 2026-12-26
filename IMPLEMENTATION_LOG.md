@@ -1,3 +1,51 @@
+## 2026-12-26 — Enforce Demon Lord personal-march and Vassal escort limits
+
+**Status:** Implemented and CI-verified.  
+**Pre-code baseline:** `7c36f77b6a54c4befc7f157399191bc74905433d`.  
+**Requirements-first commit:** `e7013c6445b575855b95c006f3ce1dbeee83382e`.  
+**Verified source/test head:** `f2241de939f25dc4c2ffa00292f1446c99e670f5`.
+
+### Behavior implemented
+
+- Rival Demon Lords personally join an outgoing world-map march only at level 10 or higher. Below level 10, the Demon Lord remains at home.
+- Outgoing rosters include eligible living Vassals and at most one exact attached living monster stack per Vassal. A Vassal without a stack may still march. Unattached ordinary summoned units and Vassal proxy units are excluded.
+- Five Vassals with five distinct attached stacks produce exactly **10 march members** below Demon Lord level 10. At level 10+, the same roster contains exactly **11 members**: one Demon Lord, five Vassals, and five attached stacks.
+- Exact `stackUnitId` is used when available. Legacy Vassal ownership metadata is accepted only if it unambiguously identifies one attached stack. Duplicate stack IDs are not added twice.
+- The tactical battle bridge now uses the restricted roster for an outgoing rival attacker, but retains the full local Demon Lord and home garrison when that rival is defending its own territory/dungeon.
+- Battle results write back separately to the Demon Lord, Vassal record, Vassal proxy, and attached monster stack. The Demon Lord's captured status is preserved; excluded garrison members remain in the unified record.
+- Existing raid target selection, cooldowns, dispatch limits, travel, player march behavior, and save format are unchanged.
+
+### Files changed
+
+- `rival-runner.js` — shared outgoing-march roster projection and battle-result synchronization.
+- `index.html` — attacker-vs-defender roster selection and persistent result write-back.
+- `rival-worker.js` — refreshed runner cache version.
+- `tests/rival-world-raid-integration.test.cjs` — level thresholds, 5+5 and 1+5+5 compositions, proxy/unassigned-stack exclusions, Vassal-alone/dead/away cases, deduplication, defender composition, and battle-result persistence.
+- `tests/world-raid-scheduler.test.cjs` — verifies the real autonomous scheduler dispatches the restricted Vassal march roster.
+- `SYSTEMS.md` — documented the confirmed territory-exit and Vassal escort limits.
+
+### Key commits
+
+- Requirements-first: `e7013c6445b575855b95c006f3ce1dbeee83382e`.
+- Shared outgoing roster and march limits: `910cb33ac4e6e390fe875a5addf11e0854dc6214`, `9dfb29839110f5e25c78d0c16c7def6dd6f88950`, `7f3555f987499d0ad53c85038ccb81e852310ffa`.
+- Attacker/defender roster bridge: `948c8e4314758e4abdee459547a86f5fa84c0ae4`.
+- Vassal/proxy/stack result synchronization: `260b08a5208c02bf7f35d8e6a64a23ef09f009b4`, `a316e1d537d97ca71e93bbd34d3fe41fdd40b8e7`, `68cd38c2ae4f99f71a88af925cad6e119b88b855`.
+- Composition and real dispatch tests: `ee1682f93732010c4273e5081f1668c492e44793`, `035070693b5eba9c0a0e622b535c1d098021eb82`, `ca57cd4169b976d499dab5c10c20f40732c9ba46`.
+- Final tested cache version: `f2241de939f25dc4c2ffa00292f1446c99e670f5`; SYSTEMS documentation: `5673a3b4c1e24d2be4352b46fa5bffb73908be20`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run [#51997314405](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51997314405) on final tested source/test head `f2241de939f25dc4c2ffa00292f1446c99e670f5`: **success**.
+- Configured Node regression suite: **339 passed, 0 failed**.
+- JavaScript syntax checks passed for `rival-runner.js`, `rival-worker.js`, embedded `index.html`, and `dev.html`.
+- No save-format version change, destructive migration, or new authoritative roster store.
+
+### Remaining work
+
+- None for the confirmed rival world-march composition limits.
+
+---
+
 # Implementation Log
 
 ## 2026-12-26 — Connect unified rival Demon Lords to autonomous world raiding
