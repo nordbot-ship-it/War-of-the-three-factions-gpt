@@ -548,7 +548,7 @@
   function demonLordTerritoryKillShareRate(s,context={},assumeHomeWhenUnspecified=false){
     const lordId=String(s?.player?.id||"player");
     const explicitOwner=context?.territoryOwnerDemonLordId??context?.targetSite?.ownerDemonLordId??context?.ownerDemonLordId??context?.dungeonOwnerDemonLordId;
-    if(explicitOwner!==undefined&&explicitOwner!==null&&String(explicitOwner)!=="")return String(explicitOwner)===lordId?.02:.01;
+    if(explicitOwner!==undefined&&explicitOwner!==null&&String(explicitOwner)!=="")return String(explicitOwner)===lordId ? .02 : .01;
     if(context?.targetKind==="player_dungeon"||context?.targetSite?.id==="player-dungeon")return .02;
     const territoryId=String(context?.battleTileId||context?.battleTile?.id||context?.territoryId||context?.targetSite?.tileId||context?.targetSite?.territoryId||context?.destinationTileId||"");
     if(territoryId){
@@ -561,9 +561,9 @@
         if(String(entry?.owner||"")===lordId)return true;
         return lordId==="player"&&(entry?.owner==="player"||String(entry?.faction||"").toLowerCase()==="chaos"||entry?.demonLordOwned===true);
       });
-      return owned?.02:.01;
+      return owned ? .02 : .01;
     }
-    return assumeHomeWhenUnspecified?.02:.01;
+    return assumeHomeWhenUnspecified ? .02 : .01;
   }
   function awardDemonLordXPToOwner(s,owner,amount,source=""){
     if(!owner||!(Number(amount)>0))return {awarded:false,xp:0};
@@ -617,7 +617,7 @@
     const ownedVassal=!!vassal&&(s.vassals||[]).some(unit=>String(unit.id)===String(vassal.id));
     if((ownedUnit||ownedVassal)&&s.player?.status!=="dead"&&Number(s.player?.hp??1)>0&&!demonLordIsInCombat(s,b)){
       const shareRate=demonLordTerritoryKillShareRate(s,{
-        territoryOwnerDemonLordId:b?.dungeonOwnerDemonLordId,
+        territoryOwnerDemonLordId:b?.targetSite?.ownerDemonLordId,
         battleTileId:b?.battleTileId,
         territoryId:b?.territoryId,
         targetSite:b?.targetSite
@@ -9688,7 +9688,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       estimatedAttackerWinChance:round(estimatedAttackerWinChance*100),
       roll:{randomA:round(randomA),randomB:round(randomB),variance:round(variance),powerEdge:round(powerLogRatio),adjustedEdge:round(adjustedEdge)},
       powerBreakdown:{attacker,defender},
-      territoryOwnerDemonLordId:String(options.targetSite?.ownerDemonLordId||s.player?.territory?.id||""),
+      territoryOwnerDemonLordId:String(options.targetSite?.ownerDemonLordId||options.territoryOwnerDemonLordId||""),
       progressionAwards:{attacker:attackerProgressionAwards,defender:defenderProgressionAwards},
       objectiveProgress:{roomsVisited:0,discoveries:0,enemyKills:0,lootCollected:[],questCompleted:false,rescueCompleted:false},
       wipedSide:attackerLoss.wipe?"attacker":defenderLoss.wipe?"defender":null,
