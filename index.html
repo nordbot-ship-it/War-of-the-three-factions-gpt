@@ -131,7 +131,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=rival-race-lazy-profiles-20261225-1" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=rival-raid-profile-hydration-20261226-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -139,7 +139,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
 <script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
-<script src="world-raid-scheduler.js?v=prisoner-management-20261225-1"></script>
+<script src="world-raid-scheduler.js?v=rival-raid-profiles-20261226-1"></script>
 <script src="demon-lord-simulation.js?v=nine-subcohort-turn-scheduler-20261225-1"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
@@ -296,6 +296,91 @@ function syncRivalDemonLordRecordFromState(lord,sim){
   conditionCount:sim.dungeon?.conditions?.length||0};
  lord.simulationState=sim.contentSavedByEngine||null;
 }
+
+function copyRivalRaidData(value){return value===undefined?undefined:JSON.parse(JSON.stringify(value));}
+function buildRivalDemonLordRaidRoster(lord,sim){
+ const leader=copyRivalRaidData(sim.player||{});
+ leader.id=String(lord.id);leader.name=String(lord.name||leader.name||"Rival Demon Lord");
+ leader.status=Number(leader.hp)>0?"active":"dead";leader.isDemonLord=true;leader.isLeader=true;leader._raidMemberType="demon_lord";
+ leader.rank=String(leader.rank||lord.rank||"E");leader.overallRank=leader.overallRank||leader.rank;
+ const units=(sim.units||[]).filter(unit=>unit&&!["dead","defeated","captured"].includes(String(unit.status||"active"))&&Number(unit.hp)>0&&Number(unit.count??1)>0)
+  .map(unit=>({...copyRivalRaidData(unit),_raidMemberType:unit.vassalId?"vassal":"unit"}));
+ return [leader,...units];
+}
+function summarizeRivalRaidRoster(members){
+ const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise","rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isDemonLord","isLeader","kills","veterancy","equipment","position","floorId"];
+ return (members||[]).map(member=>{const out={};for(const key of fields)if(member?.[key]!==undefined)out[key]=copyRivalRaidData(member[key]);return out;});
+}
+function applyRivalRaidRosterToSimulation(sim,members){
+ const byId=new Map((members||[]).map(member=>[String(member.id),member]));
+ const byVassalId=new Map((members||[]).filter(member=>member?.vassalId).map(member=>[String(member.vassalId),member]));
+ const fields=["status","hp","maxHp","count","unitMaxHp","level","xp","totalXP","rank","overallRank","kills","veterancy","injuries","wounds","equipment","statRanks","statInvestment","statProgress","sp","records","availableForAdventure"];
+ const apply=(target,source)=>{if(!target||!source)return;for(const key of fields)if(source[key]!==undefined)target[key]=copyRivalRaidData(source[key]);if(Number(target.hp)<=0&&target.status==="active")target.status="defeated";};
+ apply(sim.player,byId.get(String(sim.player?.id)));
+ for(const unit of sim.units||[])apply(unit,byId.get(String(unit.id))||byVassalId.get(String(unit.vassalId||"")));
+ for(const vassal of sim.vassals||[])apply(vassal,byVassalId.get(String(vassal.id)));
+}
+async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
+ const index=state?.world?.demonLordCohorts,scheduler=state?.world?.expeditions?.scheduler;
+ const noOp={getRivalDemonLordActor:()=>null,onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
+ if(!index?.ready||!(index.databaseId||index.storageSetId)||!scheduler)return noOp;
+ const expeditions=state.world.expeditions?.parties||{},encounters=state.world.expeditions?.encounters||[];
+ const knownLordIds=new Set([...Object.values(index.cohortIds||{}).flat(),...Object.values(index.subCohortIds||{}).flat(),...Object.values(index.territoryToDemonLordId||{})].map(String));
+ const ids=new Set(),addLordId=id=>{const key=String(id||"");if(key&&knownLordIds.has(key))ids.add(key);};
+ for(const operation of Object.values(scheduler.pendingOperations||{})){
+  if(!operation||["resolved","completed","cancelled"].includes(String(operation.status||"")))continue;
+  const expedition=expeditions[String(operation.expeditionId||"")];
+  const ready=operation.status==="awaiting_tactical_resolution"||["arrived","encounter"].includes(String(expedition?.status||""));
+  if(!ready)continue;
+  if(operation.operationType==="rival_raid"&&operation.rivalId)addLordId(operation.rivalId);
+  let targetExpeditionId=operation.targetExpeditionId||null;
+  if(!targetExpeditionId&&operation.encounterId){
+   const encounter=encounters.find(item=>String(item.id)===String(operation.encounterId));
+   targetExpeditionId=(encounter?.expeditionIds||[]).find(id=>String(id)!==String(operation.expeditionId))||null;
+  }
+  const targetExpedition=targetExpeditionId?expeditions[String(targetExpeditionId)]:null;
+  if(targetExpedition?.kind==="rival_demon_lord"&&targetExpedition.partyId)addLordId(targetExpedition.partyId);
+  const site=operation.targetSiteId?(scheduler.dungeonSites||[]).find(item=>String(item.id)===String(operation.targetSiteId)):operation.targetSiteSnapshot;
+  if(site?.ownerDemonLordId)addLordId(site.ownerDemonLordId);
+ }
+ if(!ids.size)return noOp;
+ if(!engine?.load||!engine?.hydrateRivalDemonLordRaidProfiles||!engine?.prepareRivalDemonLordSimulationState||!engine?.createRivalDemonLordState)
+  throw new Error("The rival Demon Lord raid-profile hydrator is unavailable.");
+ const databaseId=index.databaseId||index.storageSetId,records=await loadDemonLordRecordsByIds(databaseId,[...ids]),contexts=new Map();
+ for(const lord of records){
+  if(!lord?.id)continue;
+  const sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{country:"Chaos",countryId:"chaos",lat:0,lng:0});
+  engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+  engine.hydrateRivalDemonLordRaidProfiles(sim);
+  const members=buildRivalDemonLordRaidRoster(lord,sim);
+  const existing=(scheduler.rivalDemonLords||[]).find(item=>String(item.id)===String(lord.id));
+  const actor=existing||{id:String(lord.id),name:String(lord.name||"Rival Demon Lord"),countryId:lord.countryId||null,faction:"chaos",
+   tileId:String(lord.homeTerritoryId||lord.territoryIds?.[0]||""),status:lord.status||"active",nextDecisionDay:Math.max(day,Number(lord.nextDecisionDay)||day+1),knownDungeonIds:[]};
+  actor.members=members;contexts.set(String(lord.id),{lord,sim,actor,raidResolved:false,latestRoster:members});
+ }
+ return {
+  getRivalDemonLordActor:id=>contexts.get(String(id))?.actor||null,
+  onRivalRaidRosterUpdated:(id,roster)=>{const context=contexts.get(String(id));if(context){context.raidResolved=true;context.latestRoster=copyRivalRaidData(roster||[]);}},
+  finish:async()=>{
+   const changed=[];
+   for(const {lord,sim,actor,raidResolved,latestRoster} of contexts.values()){
+    if(raidResolved){
+     applyRivalRaidRosterToSimulation(sim,Array.isArray(actor.members)?actor.members:latestRoster);
+     const player=sim.player||{};
+     if(["dead","defeated"].includes(String(player.status||""))||Number(player.hp)<=0)lord.status="dead";
+     else if(String(player.status||"")==="captured")lord.status="captured";
+     else if(lord.status==="captured")lord.status="active";
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     syncRivalDemonLordRecordFromState(lord,sim);lord.simulationState=engine.save(sim);changed.push(lord);
+    }
+    if(Array.isArray(actor.members))actor.members=summarizeRivalRaidRoster(actor.members);
+   }
+   if(changed.length)await saveDemonLordCohort(databaseId,changed);
+   return {loaded:contexts.size,saved:changed.length};
+  }
+ };
+}
+
 async function processRivalDemonLordCohorts(targetGlobalTurn){
  const index=state?.world?.demonLordCohorts;
  if(!state?.started||!index?.ready||!(index.databaseId||index.storageSetId))return null;
@@ -1270,7 +1355,7 @@ setInterval(()=>{
 // origins, where that read throws a SecurityError and prevents the message
 // listener below from ever being installed. The iframe load event and ready
 // handshake are sufficient.
-window.addEventListener('message',event=>{
+window.addEventListener('message',async event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
  const data=event.data;
  if(data.type==='dungeon-ready'){
@@ -1295,24 +1380,32 @@ window.addEventListener('message',event=>{
    if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
    if(window.WorldRaidScheduler&&state.dungeonState){
     try{
-     window.WorldRaidScheduler.processDay(state.world,state.dungeonState,tiles,reportedDay,{
-      seed:state.seed,startTerritoryId:state.startTerritoryId,
+     state.world.rivalRaidProfileProcessing=true;
+     try{
+      const raidEngine=$('dungeonFrame')?.contentWindow?.GameEngine;
+      const raidProfiles=await prepareRivalDemonLordRaidProfilesForDay(reportedDay,raidEngine);
+      try{
+       window.WorldRaidScheduler.processDay(state.world,state.dungeonState,tiles,reportedDay,{
+       seed:state.seed,startTerritoryId:state.startTerritoryId,
       startCountryId:state.world?.countries?.territoryCountry?.[state.startTerritoryId]||null,
       countryAnchor:getCountryAnchorTerritory,expeditionsApi:window.WorldExpeditions,dailyDispatchLimit:3,
       dispatchNPC:options=>options?.kind==='rival_demon_lord'
         ?window.FantasyWorldExpeditions.dispatchRivalDemonLord(options)
         :window.FantasyWorldExpeditions.dispatchNpcExpedition(options),
-       getPlayerMembers:()=>{
+        getPlayerMembers:()=>{
          const game=state.dungeonState||{},unitIds=new Set((game.units||[]).map(member=>String(member.id))),vassalIds=new Set((game.vassals||[]).map(member=>String(member.id)));
          return getPlayerMarchRoster().map(member=>({...member,_raidMemberType:String(member.id)==="player"?"player":vassalIds.has(String(member.id))?"vassal":unitIds.has(String(member.id))?"unit":"member"}));
         },
-       completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
-       resolveBattle:context=>{
-        const engine=$('dungeonFrame')?.contentWindow?.GameEngine;
-        if(!engine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
-        return engine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24});
-       }
-      });
+        getRivalDemonLordActor:id=>raidProfiles.getRivalDemonLordActor(id),
+        onRivalRaidRosterUpdated:(id,roster)=>raidProfiles.onRivalRaidRosterUpdated(id,roster),
+        completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
+        resolveBattle:context=>{
+         if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
+         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24});
+        }
+       });
+      }finally{await raidProfiles.finish();}
+     }finally{delete state.world.rivalRaidProfileProcessing;}
      $('dungeonFrame').contentWindow.postMessage({
       type:'dungeon-world-raid-state-sync',
       world:state.dungeonState.world,
@@ -1346,7 +1439,7 @@ function setGameMapMode(mode){
  drawMap('game');
 }
 $('newGame').onclick=()=>show('faction');$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openRaidParties;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
-function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
+function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.rivalRaidProfileProcessing){alert('The world cannot advance while a rival raid is loading or resolving.');return;}if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
  if(x>.79&&y<.25)return regions[4];
