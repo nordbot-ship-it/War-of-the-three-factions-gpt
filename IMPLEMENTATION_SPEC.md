@@ -1,3 +1,81 @@
+## Current task: Add passive Demon Lord kill XP and full trap-owner XP
+
+**Status:** Authorized for implementation; no source edits have begun for this follow-up.  
+**Date:** 2026-12-26  
+**Task type:** Passive Demon Lord XP for owned unit/Vassal kills, territory-sensitive percentage, and trap-owner kill XP.  
+**Requirements source:** User instructions in the current conversation on 2026-12-26.  
+**Verified latest main commit:** `2c074ba5219bc572368b4373a8f0403a0fbcccbf`.  
+**Verified current file blobs:** `engine.js` = `0cc2fedd32be1bb629a3d23f00e6e667f94164dc`; `IMPLEMENTATION_SPEC.md` = `f58c29a28b1a55a86ae43fe53176ff94e4613e71`; `IMPLEMENTATION_LOG.md` = `8fe258f61fdd62fc4dc49d0fce4ade4dc4c5e5ce`; `DESIGN_DECISIONS.md` = `100ef27f70a082be6c02882ce9d66c6803adae5c`; `SYSTEMS.md` = `3b06afa974df5a36be1af587d5e3db7f9203357b`.  
+**Pre-code rule:** Commit this specification update and verify its contents before editing any gameplay/source file.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. If the Demon Lord is **not participating in a calculated battle**, his own surviving ordinary units and Vassals still earn their normal allocated XP and Veterancy from their credited kills. In addition, the Demon Lord receives passive XP for each kill credited to one of his own units or Vassals:
+   - **2% of that victim's normal kill XP** when the battle is on the earning Demon Lord's own territory.
+   - **1% of that victim's normal kill XP** when the battle is on the world map or another person's territory.
+   - This passive Demon Lord share does **not** award the Demon Lord Veterancy.
+2. If the earning Demon Lord **is participating in the same battle**, do not calculate this additional 1%/2% share. The existing 60% Demon Lord battle allocation is his share instead. The existing rule that only survivors receive the battle allocation still applies.
+3. A trap that kills an individual creature/adventurer awards **100% of that individual's normal kill XP to the Demon Lord who owns the trap/dungeon**. It must not credit the opposing raider as the killer or grant the trap-owner's XP to the wrong Demon Lord.
+4. Trap deaths must be counted per individual killed inside a stack, not only when the entire stack is wiped. A trap that removes one member from a surviving stack still awards that one member's full kill XP to the trap owner.
+5. These passive/trap XP awards must not be converted into Veterancy kill events. Normal Veterancy kill credit continues to go only to surviving battle combatants through the existing allocated-kill system.
+
+### Integration rules — EXISTING SYSTEMS TO PRESERVE
+
+- Keep the existing Demon Lord 60% battle share when the Lord is actually present and survives with other combatants. Do not stack passive XP on top of it for that same Lord in that same battle.
+- When no Demon Lord participates, keep the existing behavior that allocates 100% of the ordinary battle kill/XP pool among eligible surviving combatants. The Lord's 1%/2% passive royalty is a separate additional XP award; it does not reduce the units'/Vassals' allocated XP and does not alter their kill credits.
+- Only unit/Vassal kills belonging to the relevant Demon Lord's own state/army generate that Lord's passive share. Do not pay the player's Lord for kills made by unrelated ORDER adventurers or another Demon Lord's army.
+- Use the existing per-victim `calculateKillXP()` result as the base for each 1%/2% passive share and each 100% trap award. Respect the target's normal base XP, lifetime XP, and rank multiplier. Do not apply the player's personal 10× Demon Lord kill bonus to trap kills.
+- Trap XP is a full owner award, not a combatant allocation. It must be awarded exactly once per individual death, independently of who is attacking or which side the dead troop belonged to.
+- Continue to use the current Demon Lord XP award path (the existing player XP function) so Demon Lord-specific level requirements are not bypassed by character XP leveling.
+
+### Territory determination — REPOSITORY-VERIFIED / IMPLEMENTATION POLICY
+
+- The current engine stores the Demon Lord home territory at `s.player.territory.id`. The world battle receives `battleTileId` and may receive `targetSite.tileId` and `targetSite.ownerDemonLordId`.
+- The existing territory ownership ledger is `s.world.territoryLedger`; existing territory logic recognizes player/Demon-Lord ownership using `owner === "player"`, `faction === "Chaos"`, or `demonLordOwned`.
+- Award the 2% rate only when the current battle location is affirmatively identified as belonging to the earning Demon Lord: exact match to the Lord's home territory ID, an owned ledger territory, or explicit `ownerDemonLordId` matching that Lord. Otherwise use 1%.
+- A calculated battle with missing/unrecognized location metadata defaults to 1%, never 2%.
+- Tactical combat in the current Lord-owned dungeon uses that dungeon's owner ID. Trap rooms should carry their owner Demon Lord ID when created; legacy trap records with no owner ID are interpreted as belonging to the current dungeon owner, not the invading party.
+- If a foreign trap-owner ID is available, reward that owner only. Do not silently fall back to the raiding Demon Lord when the explicit owner differs.
+
+### Planned implementation
+
+- `engine.js`:
+  - Detect whether the earning Demon Lord's own ID is among either battle roster.
+  - Resolve whether an allocated kill recipient is an owned unit or Vassal by matching to persistent `s.units` / `s.vassals` records; exclude foreign adventurers and unrelated rosters.
+  - While distributing each whole kill to its credited recipient, accumulate an additional passive Demon Lord XP amount only for owned unit/Vassal kills when the Lord is absent. Compute 2% or 1% from each actual victim's `calculateKillXP()` value and apply through the existing Demon Lord XP path. Report it separately from Veterancy and combatant XP.
+  - Add explicit trap ownership to newly placed trap rooms and resolve the actual owner when a trap triggers.
+  - Detect each individual's trap-caused death in `individualHp` stacks as well as single-creature targets. Award 100% normal XP per dead individual to the trap owner, once, without issuing a Veterancy kill event or the personal 10× bonus.
+- `tests/world-autoresolve.test.cjs`:
+  - No Lord present + own ordinary unit gets 1% on world map/foreign territory and 2% on Lord-owned territory.
+  - No Lord present + own Vassal gets the same territory-based share.
+  - The Lord does not receive passive XP or passive Veterancy when present in the same battle; his existing 60% share is preserved.
+  - Unrelated external adventurer/other-Lord kills do not pay this Lord.
+  - Passive XP is additive; unit/Vassal XP and kill/Veterancy credits remain unchanged.
+- `tests/dungeon-traps.test.cjs`:
+  - A trap kill grants exactly 100% of the normal victim kill XP to its owner, not the raider.
+  - A trap killing one individual from a surviving stack awards exactly one individual kill reward.
+  - A multi-individual trap death awards once per individual and never duplicates XP.
+  - Trap kills do not create a Veterancy kill event or trigger the player's personal 10× Demon Lord kill multiplier.
+  - Explicit foreign trap ownership is respected; legacy traps default to current dungeon owner.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: document passive Lord XP, territory rates, the no-double-share condition, and trap-owner XP after tests pass.
+- `IMPLEMENTATION_LOG.md`: record actual code, tests, commit SHAs, CI results, and remaining integration constraints.
+
+### Acceptance criteria
+
+- Passive Demon Lord XP = sum of `calculateKillXP(victim) × 0.02` for qualifying owned unit/Vassal credited kills in owned territory, or `× 0.01` elsewhere, only when that Demon Lord is absent from both sides' rosters.
+- The Demon Lord receives zero passive share for a battle in which he participates; the existing 60% battle allocation remains the only battle share.
+- Passive Demon Lord XP never increments his Veterancy career kill count, Veterancy XP, or stars.
+- The same qualified kills still grant the allocated XP and Veterancy to surviving combatants normally; passive XP is additive.
+- Foreign units/adventurers and another Demon Lord's rosters cannot create passive XP for this Demon Lord.
+- Each trap-caused individual death awards exactly 100% of its normal kill XP to the trap's owner, irrespective of whether other members in that stack survive.
+- Trap XP is not accidentally awarded to the raider, is never multiplied by the player's personal Demon Lord 10× kill bonus, and does not create an extra Veterancy kill event.
+- No save format change or migration. Legacy traps are supported through a safe owner fallback to the current dungeon owner.
+
+### Save/persistence constraint
+
+No save schema/version change or destructive migration. Reuse existing XP fields and dungeon room ownership data; add owner identity to new trap records and lazily infer the current dungeon owner for legacy traps.
+
+
 ## Current task: Award allocated kills, Veterancy, and normal XP in calculated world battles
 
 **Status:** Implemented and CI-verified. GitHub Actions run #966 (attempt 2): 306 passed, 0 failed. Allocation weights and survivor-side rules are explicit initial implementation choices.  
