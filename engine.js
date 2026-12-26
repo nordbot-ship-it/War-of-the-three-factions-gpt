@@ -4908,7 +4908,8 @@
     record.lastUpdatedTurn=Math.max(0,Math.floor(Number(metadata.turn)||0));
     record.history.push({type:"xp",turn:record.lastUpdatedTurn,label:String(label||"Combat contribution").slice(0,80),xp:Math.round(gain*100)/100,starsGained});
     if(record.history.length>VETERANCY_HISTORY_LIMIT)record.history.splice(0,record.history.length-VETERANCY_HISTORY_LIMIT);
-    applyVeterancyState(character);
+    character.veterancyXP=record.xp;character.veterancyStars=record.stars;character.veterancySP=record.veterancySP;
+    if(starsGained>0)applyVeterancyState(character);
     return {awarded:gain,starsGained,totalXP:record.xp,stars:record.stars,veterancySP:record.veterancySP};
   }
   function investVeterancyStat(character,stat,amount=1){
@@ -5014,6 +5015,7 @@
       const delta=Number(pending[key])||0;
       if(delta){totals[key]=Number(totals[key]||0)+delta;pending[key]=0;changed=true;}
     }
+    if(changed)applyVeterancyState(character);
     return changed?clone(totals):null;
   }
   function veterancyPersonalityForBehaviorScores(scores={}){
