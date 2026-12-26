@@ -725,7 +725,7 @@ test("registered rival Demon Lords independently dispatch world raids from their
     knownDungeonIds: ["player-owned-lair"],
     members: [
       { id: "rival-autonomous-1", name: "Autonomous Rival", status: "active", hp: 500, maxHp: 500, rank: "B", isDemonLord: true, isLeader: true, speed: 10 },
-      { id: "rival-autonomous-guard", name: "Autonomous Guard", status: "active", hp: 150, maxHp: 150, rank: "C", count: 2, speed: 8 }
+      { id: "rival-autonomous-vassal", name: "Autonomous Vassal", status: "active", hp: 150, maxHp: 150, rank: "C", count: 1, speed: 8, vassal: true, isVassal: true, _raidMemberType: "vassal", vassalId: "rival-autonomous-vassal" }
     ]
   };
   Scheduler.registerRivalDemonLord(game.world, actor);
@@ -836,6 +836,7 @@ test("autonomous rival dispatch deploys up to three non-overlapping Vassal parti
     homeTerritoryId: "A",
     status: "active",
     level: 9,
+    knownDungeonIds: ["march-target-lair-0", "march-target-lair-1", "march-target-lair-2"],
     hp: 500,
     maxHp: 500,
     rank: "B",
@@ -905,7 +906,9 @@ test("a level-10 autonomous rival assigns the Demon Lord to exactly one of three
   }));
   const record = {
     id: "rival-level10-lord", name: "Level Ten Lord", homeTerritoryId: "A",
-    status: "active", level: 10, hp: 500, maxHp: 500, rank: "A",
+    status: "active", level: 10,
+    knownDungeonIds: ["high-level-target-0", "high-level-target-1", "high-level-target-2"],
+    hp: 500, maxHp: 500, rank: "A",
     creatureBaseData: { baseResources: { hp: 500 }, damage: 20, speed: 10, size: 1 },
     vassals, armies: { stacks }, scheduler: { lastSimulatedGlobalTurn: 3 }
   };
