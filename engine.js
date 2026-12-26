@@ -230,6 +230,26 @@
     if (!start || !Number.isFinite(start.lat) || !Number.isFinite(start.lng))
       throw new Error("A valid starting territory is required.");
     const demonLordBase=DEMON_LORD_BASE_DEFINITION;
+    const suppliedProfile=start.playerProfile&&typeof start.playerProfile==="object"?start.playerProfile:null;
+    let playerName=demonLordBase.name||"Demon Lord",playerGender="",startingSkill=null;
+    if(suppliedProfile){
+      playerName=String(suppliedProfile.name||"").trim();
+      playerGender=String(suppliedProfile.gender||suppliedProfile.sex||"");
+      if(!playerName)throw new Error("Player character creation requires a non-empty character name.");
+      if(!["Male","Female"].includes(playerGender))throw new Error("Player character creation requires Male or Female.");
+      const classMatches=Object.values(window.GameSkillCatalogue?.classes||{}).filter(entry=>{
+        const className=String(entry?.className||"").trim().replace(/^s[ -]*rank\\s+/i,"").toLowerCase();
+        return className==="aura knight"&&String(entry?.rank||"").toUpperCase()==="S";
+      });
+      if(classMatches.length!==1)throw new Error("The S-rank Aura Knight active-skill catalogue is unavailable or ambiguous.");
+      const auraKnightActive=classMatches[0].active;
+      if(!Array.isArray(auraKnightActive)||auraKnightActive.length!==10||auraKnightActive.some(skill=>skill?.kind!=="active"))
+        throw new Error("The S-rank Aura Knight must provide exactly ten active skills.");
+      const requestedSkillId=String(suppliedProfile.startingSkillId||"");
+      startingSkill=auraKnightActive.find(skill=>String(skill?.id||"")===requestedSkillId)||null;
+      if(!startingSkill)throw new Error("The selected starting skill is not in the S-rank Aura Knight active-skill pool.");
+      startingSkill=clone(startingSkill);
+    }
     const initialPlayer={id:"player",creatureDefinitionId:demonLordBase.id,isDemonLord:true,
       race:"Demon Lord",raceChosen:false,species:demonLordBase.species,baseSpeed:demonLordBase.speed,
       rank:demonLordBase.rank||"E",size:Number(demonLordBase.size)||1,stats:initialDemonLordStatRanks(demonLordBase)};
@@ -241,7 +261,7 @@
     }
     const state={
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
-      player:{id:"player",name:demonLordBase.name||"Demon Lord",creatureDefinitionId:demonLordBase.id,isDemonLord:true,
+      player:{id:"player",name:playerName,gender:playerGender,sex:playerGender,startingSkillId:startingSkill?.id||null,startingSkill,creatureDefinitionId:demonLordBase.id,isDemonLord:true,
         baseXP:Number(demonLordBase.baseXP),faction:"Chaos",race:"Demon Lord",raceChosen:false,rank:demonLordBase.rank||"E",
         species:demonLordBase.species,baseSpeed:demonLordBase.speed,size:Number(demonLordBase.size)||1,totalSize:Number(demonLordBase.size)||1,
         maxStack:5,poise:(Number(demonLordBase.size)||1)*10,battlePoints:battlePointsForSize(demonLordBase.size),
@@ -251,7 +271,7 @@
         elementalAffinity:demonLordBase.elementalAffinity||"dark",attackElement:demonLordBase.attackElement||null,elementalAttacks:[],
         stats:initialPlayer.stats,
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,countryId:start.countryId||null,lat:start.lat,lng:start.lng,terrain:start.terrain||null},
-        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
+        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:startingSkill?[clone(startingSkill)]:[],equipment:{},vassalIds:[],territoryCount:1},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false}],rooms:[{id:"throne-room-default",floorId:"floor-1",template:"throne_room",name:"Throne Room",x:8,y:9,dp:0,apCost:0,blocking:false,hostile:false,artVariant:randomDungeonArtVariant()}],lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
       units:[],vassals:[],inventory:{items:[],offerPool:[],materials:{herb:5,iron:5,hide:5,wood:5},gold:0,silver:0,copper:0},
       prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
