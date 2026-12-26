@@ -1561,6 +1561,51 @@
     if(unit?.attackElement||unit?.elementalAffinity)value*=m.elementalDamageMultiplier;
     return value;
   }
+  function applyCreatureVeterancySkillReplacements(character,rootDefinition=null){
+    if(!character?.creatureSkillPools||!Array.isArray(character.unlockedActiveSkillIds))return [];
+    const currentDef=UNIT_CATALOG[character.unitKey];
+    if(!currentDef)return [];
+    const rootId=currentDef.evolutionRootId||currentDef.id;
+    const rootDef=rootDefinition||UNIT_CATALOG[rootId];
+    const pools=rootDef?.skillPools?.veteran;
+    if(!pools)return [];
+    const veteranSkills=Object.values(pools).flat().filter(skill=>skill?.id&&skill?.sourceSkillId);
+    const veteranById=new Map(veteranSkills.map(skill=>[skill.id,skill]));
+    const sourceIds=character.unlockedActiveSkillIds.map(id=>veteranById.get(id)?.sourceSkillId||id);
+    const stars=Math.max(0,Math.floor(Number(character.veterancyRecord?.stars??character.veterancyStars)||0));
+    const level=Math.max(1,Math.floor(Number(character.level)||1));
+    const evolutionStage=Number.isInteger(currentDef.evolution)?currentDef.evolution:Math.max(0,Math.floor(Number(character.evolution)||0));
+    const definitions=[
+      {tier:1,key:"tier1",starsRequired:3,minimumLevel:40,requiredEvolution:0},
+      {tier:2,key:"tier2",starsRequired:6,minimumLevel:40,requiredEvolution:1},
+      {tier:3,key:"tier3",starsRequired:10,minimumLevel:60,requiredEvolution:2}
+    ];
+    const equipped=[];
+    for(const tier of definitions){
+      if(stars<tier.starsRequired||level<tier.minimumLevel||evolutionStage<tier.requiredEvolution)continue;
+      const bySource=new Map((Array.isArray(pools[tier.key])?pools[tier.key]:[]).map(skill=>[skill.sourceSkillId,skill]));
+      for(let index=0;index<sourceIds.length;index++){
+        const upgrade=bySource.get(sourceIds[index]);
+        if(!upgrade)continue;
+        sourceIds[index]=upgrade.id;
+        equipped.push({tier:tier.tier,sourceSkillId:upgrade.sourceSkillId,skillId:upgrade.id});
+      }
+    }
+    character.unlockedActiveSkillIds=sourceIds;
+    const activePool=Array.isArray(character.skillPools?.active)?character.skillPools.active:[];
+    const merged=new Map(activePool.map(skill=>[skill.id,skill]));
+    for(const skill of veteranSkills)merged.set(skill.id,skill);
+    character.skillPools={...(character.skillPools||{}),active:[...merged.values()]};
+    character.veterancySkillState={
+      equippedSkillIds:equipped.map(item=>item.skillId),
+      tiers:definitions.map(tier=>({
+        tier:tier.tier,
+        ready:stars>=tier.starsRequired&&level>=tier.minimumLevel&&evolutionStage>=tier.requiredEvolution,
+        equipped:equipped.filter(item=>item.tier===tier.tier).length
+      }))
+    };
+    return equipped;
+  }
   function ensureCreatureSkillState(character,def=UNIT_CATALOG[character?.unitKey]){
     if(!character||!def||!def.creatureSkillPools)return null;
     const rootId=def.evolutionRootId||def.id;
@@ -1578,9 +1623,13 @@
     const allowedActiveIds=new Set(activePools.flat().map(skill=>skill.id));
     const rootPassiveIds=new Set(rootPassive.map(skill=>skill.id));
     const rootUltimateIds=new Set(rootUltimate.map(skill=>skill.id));
+    const veteranSkillList=Object.values(rootDef.skillPools.veteran||{}).flat();
+    const veteranSkillById=new Map(veteranSkillList.filter(skill=>skill?.id).map(skill=>[skill.id,skill]));
     const basePrefix=rootId+"_evo";
     const normalizeLegacyId=value=>{
       if(typeof value!=="string")return null;
+      const veteranSource=veteranSkillById.get(value)?.sourceSkillId;
+      if(veteranSource)return veteranSource;
       if(allowedActiveIds.has(value)||rootPassiveIds.has(value)||rootUltimateIds.has(value))return value;
       if(value.startsWith(basePrefix)){
         const match=value.slice(basePrefix.length).match(/^[123]_(passive|active|ultimate)_(\d+)$/);
@@ -1616,7 +1665,7 @@
     character.unlockedPassiveSkillIds=passive;
     character.skillPools={
       passive:clone(rootPassive),
-      active:clone(activePools.flat()),
+      active:[...clone(activePools.flat()),...clone(veteranSkillList)],
       ultimate:clone(rootUltimate)
     };
     character.playstyle=clone(def.playstyle||character.playstyle||{});
@@ -1632,6 +1681,7 @@
       character.unlockedUltimateSkillIds=[];
       delete character.selectedUltimateSkillId;
     }
+    applyCreatureVeterancySkillReplacements(character,rootDef);
     return {
       active:character.unlockedActiveSkillIds.slice(),
       passive:character.unlockedPassiveSkillIds.slice(),
@@ -1764,6 +1814,7 @@
     const investment=autoInvestCharacterSP(character,1,{stack}),evolutionMilestones=recordEvolutionMilestones(character);
     const evolvedForms=advanceCreatureEvolution(character);
     const unlockedUltimateSkillId=unlockCreatureUltimate(character);
+    if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
     if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue&&character.classProgression)window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
     return {level:character.level,spGained:1,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
   }
@@ -4821,6 +4872,7 @@
   }
 
   const VETERANCY_HISTORY_LIMIT=60;
+  const VETERANCY_SP_PER_STAR=5;
   // Initial balance defaults only; the design transcript defines ten stars and the
   // contribution types, but does not set numeric XP thresholds or award weights.
   const VETERANCY_XP_THRESHOLDS=Object.freeze([100,250,450,700,1000,1350,1750,2200,2700,3250]);
@@ -4855,7 +4907,7 @@
     if(!character||typeof character!=="object")return null;
     const record=character.veterancyRecord&&typeof character.veterancyRecord==="object"?character.veterancyRecord:{};
     const hasStoredStarCount=Object.prototype.hasOwnProperty.call(record,"stars");
-    record.version=2;record.career={...veterancyCareerDefaults(),...(record.career||{})};
+    record.version=3;record.career={...veterancyCareerDefaults(),...(record.career||{})};
     for(const key of Object.keys(VETERANCY_CAREER_DEFAULTS))record.career[key]=Math.max(0,Math.floor(Number(record.career[key])||0));
     if(!record.career.kills)record.career.kills=Math.max(0,Math.floor(Number(character.kills)||Number(character.records?.kills)||0));
     if(!record.career.battlesWon)record.career.battlesWon=Math.max(0,Math.floor(Number(character.records?.raidsCompleted)||0));
@@ -4868,6 +4920,17 @@
     record.xp=Math.max(0,Number(record.xp??character.veterancyXP)||0);
     record.stars=hasStoredStarCount?Math.max(0,Math.min(10,Math.floor(Number(record.stars)||0))):veterancyStarCountForXP(record.xp);
     record.veterancySP=Math.max(0,Math.floor(Number(record.veterancySP??character.veterancySP??record.stars)||0));
+    const needsSPMigration=Number(record.spAwardVersion||0)<2;
+    if(needsSPMigration){
+      // Earlier builds awarded one Veterancy SP per star. Existing invested points
+      // remain invested; top up four more per earned star to reach five total.
+      record.veterancySP+=record.stars*(VETERANCY_SP_PER_STAR-1);
+      record.spAwardVersion=2;
+      record.veterancySPAwardedTotal=record.stars*VETERANCY_SP_PER_STAR;
+    }else{
+      record.spAwardVersion=2;
+      record.veterancySPAwardedTotal=Math.max(0,Math.floor(Number(record.veterancySPAwardedTotal)||record.stars*VETERANCY_SP_PER_STAR));
+    }
     record.behaviorTotals={...VETERANCY_BEHAVIOR_DEFAULTS,...(record.behaviorTotals||{})};
     for(const key of Object.keys(VETERANCY_BEHAVIOR_DEFAULTS))record.behaviorTotals[key]=Number(record.behaviorTotals[key])||0;
     record.pendingBehaviorScores={...VETERANCY_BEHAVIOR_DEFAULTS,...(record.pendingBehaviorScores||{})};
@@ -4877,6 +4940,7 @@
     record.lastUpdatedTurn=Math.max(0,Math.floor(Number(record.lastUpdatedTurn)||0));
     record.specialization=record.specialization&&typeof record.specialization==="object"?record.specialization:null;
     character.veterancyRecord=record;character.veterancySP=record.veterancySP;
+    if(needsSPMigration&&record.veterancySP>0)autoInvestVeterancySP(character);
     return record;
   }
   function isVeterancyEligible(character){
@@ -4901,7 +4965,8 @@
     const previousStars=record.stars;record.xp+=gain;
     const nextStars=veterancyStarCountForXP(record.xp),starsGained=Math.max(0,nextStars-previousStars);
     if(starsGained){
-      record.stars=nextStars;record.veterancySP+=starsGained;
+      record.stars=nextStars;record.veterancySP+=starsGained*VETERANCY_SP_PER_STAR;
+      record.veterancySPAwardedTotal=(Number(record.veterancySPAwardedTotal)||previousStars*VETERANCY_SP_PER_STAR)+starsGained*VETERANCY_SP_PER_STAR;
       character.veterancySP=record.veterancySP;
       autoInvestVeterancySP(character);
     }
@@ -5055,6 +5120,7 @@
     if(character.veterancyBaseName===undefined)character.veterancyBaseName=String(character.name||character.unitKey||"Unknown").replace(/^(?:Recruit|Blooded|Seasoned|Veteran|Elite|Legendary|Mythic)\s+/i,"");
     if(!record.specialization?.displayName){character.name=character.veterancyBaseName;character.displayName=character.name;}
     else{character.name=record.specialization.displayName;character.displayName=character.name;}
+    if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
     return character;
   }
   function veterancyNextRankRequirements(characterOrRecord){
@@ -5118,20 +5184,25 @@
     const level=Math.max(1,Math.floor(Number(levelValue??character?.level)||1));
     const definition=character?.unitKey?UNIT_CATALOG[character.unitKey]:null;
     const evolutionStage=Number.isInteger(definition?.evolution)?Number(definition.evolution):Math.max(0,Math.floor(Number(character?.evolution)||0));
-    return [
+    const definitions=[
       {tier:1,starsRequired:3,activeSkills:4,replaces:"Evolution 0 active skills",minimumLevel:40,requiredEvolution:0},
       {tier:2,starsRequired:6,activeSkills:2,replaces:"Evolution 1 active skills",minimumLevel:40,requiredEvolution:1},
       {tier:3,starsRequired:10,activeSkills:2,replaces:"Evolution 2 active skills",minimumLevel:60,requiredEvolution:2}
-    ].map(tier=>{
+    ];
+    return definitions.map(tier=>{
       const starReady=stars>=tier.starsRequired,levelReady=level>=tier.minimumLevel;
       const evolutionReady=!definition||evolutionStage>=tier.requiredEvolution;
-      return {...tier,starReady,levelReady,evolutionReady,status:!starReady?"locked":!levelReady||!evolutionReady?"pending":"ready"};
+      const skillPool=definition?.skillPools?.veteran?.["tier"+tier.tier];
+      const supported=!!(character?.creatureSkillPools&&Array.isArray(skillPool)&&skillPool.length>0);
+      const status=!starReady?"locked":!levelReady||!evolutionReady?"pending":supported?"ready":"unsupported";
+      const equipped=Number(character?.veterancySkillState?.tiers?.find(item=>item.tier===tier.tier)?.equipped)||0;
+      return {...tier,starReady,levelReady,evolutionReady,supported,equipped,status};
     });
   }
   function getVeterancySummary(character){
     if(!character)return null;const record=ensureVeterancyRecord(character);if(!record)return null;applyVeterancyState(character);
     const next=veterancyNextRankRequirements(record);
-    return {rank:record.rank,rankIndex:record.rankIndex,stars:record.stars,xp:record.xp,xpForNextStar:next.requiredXP,remainingXP:next.remainingXP,veterancySP:record.veterancySP,career:clone(record.career),behaviorTotals:clone(record.behaviorTotals),pendingBehaviorScores:clone(record.pendingBehaviorScores),skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
+    return {rank:record.rank,rankIndex:record.rankIndex,stars:record.stars,xp:record.xp,xpForNextStar:next.requiredXP,remainingXP:next.remainingXP,veterancySP:record.veterancySP,statPointsPerStar:VETERANCY_SP_PER_STAR,veterancySPAwardedTotal:record.veterancySPAwardedTotal||0,career:clone(record.career),behaviorTotals:clone(record.behaviorTotals),pendingBehaviorScores:clone(record.pendingBehaviorScores),skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
   }
   function diplomacyDeceptionChance(s,actorLeaderId,targetLeaderId){
     const actor=diplomacyLeader(s,actorLeaderId),target=diplomacyLeader(s,targetLeaderId);
@@ -8704,7 +8775,7 @@
     ensureOrderSystems(s);ensureRelationships(s);ensureDemonLordRaceProgress(s.player);refreshDemonLordCurrentLight(s);refreshDemonLordDerivedResources(s.player,{preserveRatio:true});assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
