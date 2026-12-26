@@ -1074,3 +1074,38 @@ test("one-day intelligence quotes expire at the beginning of the next world day"
   assert.equal(state.inventory.gold, beforeGold);
   assert.equal(state.world.intelligence.market.transactions.length, 0);
 });
+
+
+test("Intelligence Supplier Agreement supports the Demon Lord as supplier and a country buyer", () => {
+  const state = createState();
+  const countries = initializeMarketWorld(state);
+  const buyer = countries["market-supplier"];
+  const buyerLeader = setStrongDiplomaticAcceptance(state, buyer);
+  buyerLeader.stats = { ...(buyerLeader.stats || {}), Knowledge: "B" };
+  buyerLeader.statRanks = { ...(buyerLeader.statRanks || {}), Knowledge: "B" };
+  setKnowledge(state.player, "S");
+  state.player.ap = 100;
+  state.player.apMax = 100;
+  state.inventory.silver = 500;
+  buyer.intelSilver = 500;
+
+  const result = E.applyDiplomacyAction(state, {
+    type: "propose_treaty",
+    countryId: buyer.id,
+    treatyType: "intelligence_supplier",
+    supplierOwnerType: "player",
+    currency: "silver"
+  });
+  assert.equal(result.accepted, true);
+  const treaty = state.world.diplomacy.treaties.find(item => item.id === result.treaty.id);
+  assert.equal(treaty.terms.supplier.type, "player");
+  assert.equal(treaty.terms.buyer.type, "country");
+  assert.equal(treaty.terms.supplierKnowledgeRank, "S");
+  assert.equal(treaty.terms.weeklyRate, 70);
+  assert.equal(state.inventory.silver, 570, "The player receives the first supplier payment.");
+  assert.equal(buyer.intelSilver, 430, "The country buyer pays the selected denomination.");
+
+  const report = createDemonLordIntelReport(state, "market-third", "Third Realm");
+  assert.ok(state.world.intelligence.order.countries[buyer.id].reports.some(item => item.originalReportId === report.id),
+    "The supplier delivers newly acquired Demon Lord reports to the country buyer.");
+});
