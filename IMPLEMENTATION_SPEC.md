@@ -76,7 +76,7 @@
 
 ## Current task: Complete Vassal intelligence AI, prisoner interrogation, and Knowledge-versus-Knowledge intel depth
 
-**Status:** Pre-code requirements recorded; implementation pending.  
+**Status:** Implemented and CI-verified. GitHub Actions run `51994772057`: 325 passed, 0 failed.  
 **Date:** 2026-12-26  
 **Task type:** Vassal field-intelligence AI, prisoner interrogation, target selection, AP/resource budgeting, and Knowledge-based report depth.  
 **Requirements source:** User clarification in this conversation.  
@@ -139,6 +139,49 @@
 - Country, dungeon, guild, party, and world target snapshots resolve the correct target Knowledge and only expose facts allowed by report depth.
 - Rival Vassals, prisoners, active operations, and reports survive simulation save/load and unified-record round trips.
 - Existing intelligence, prisoner, Demon Lord simulation, and configured repository regression suites pass. No save-format version change or destructive migration is introduced.
+
+
+### Implemented
+
+- `engine.js`
+  - Preserved the existing Scouting, Infiltration, and Informant methods. Normalized Spy/Investigation/Investigate aliases to Scouting rather than creating duplicate mission types.
+  - Added compact target snapshots to existing field operations. Report facts are gated by each fact's minimum discovery depth.
+  - Added the shared Knowledge contest helper. Field observer Knowledge is the rounded average of Vassal and Demon Lord Knowledge; target Knowledge is subtracted. Depth is clamped to 1–5 and confidence uses the same advantage.
+  - Added target Knowledge resolution for country government heads, parties, guild affiliates, dungeon owner/target metadata, prisoners, and world government-head averages. Unknown target rank defaults to F.
+  - Added one-time prisoner interrogation for 20% of maximum per-turn AP (minimum 1). It creates a persistent report and prisoner dossier, records the interrogation flag in prisoner history, and does not reduce Will or alter prisoner status.
+  - Added strategic AI candidates and execution for Vassal field operations and prisoner interrogation. AI chooses an available loyal level-10+ Vassal, existing method, target snapshot, duration, and legal resource/AP costs. Missing travel rations can be purchased using the existing five-Zenny-per-ration purchase path.
+  - Added prisoner and ration loading to rival simulation hydration.
+- `demon-lord-simulation.js` — passes the cohort global-turn window to action callbacks; includes persistent prisoner defaults and gives Intel Broker playstyle a preference for interrogation.
+- `rival-runner.js` — injects compact target snapshots, advances each cohort's simulation clock, completes due Vassal operations, returns Vassals, and saves intelligence/prisoner/ration state with the unified Demon Lord record.
+- `index.html` — builds compact snapshots for country, party, guild, dungeon, and world targets and supplies them to the rival worker or page fallback.
+- `rival-worker.js` — passes the snapshots into the shared rival runner.
+- `tests/intelligence-system.test.cjs` — covers Knowledge-vs-Knowledge, high target Knowledge suppression, one-time interrogation with no Will/status change, autonomous operation/Vassal/target/AP selection, ration purchasing, and save/load persistence.
+- `tests/demon-lord-simulation.test.cjs` — verifies the strategic action callback receives the cohort's global-turn window.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md` — document the implemented workflow and Knowledge formulas.
+- Cache-version query strings were updated for the changed engine, simulation, and runner scripts.
+
+### Implementation commits
+
+- Pre-code requirements: `918d9ccb2c6262cf3bb02d8af3e0924693bca1ee`.
+- Engine dispatch, Knowledge calculations, AI actions, and interrogation: `4695fbb2475c32c25b536e128e1293126d5761b4`.
+- Cohort turn context and timed operation completion: `0491cedc70a04db1b1b4910ae5d59cc81dbd5189`, `689daaa8376bef08879e16bb0af450ff03ba89b7`.
+- Rival prisoner/ration persistence and shared target bridge: `aa3fd9f10ea2c39c662e58d0859d7f11d80a943f`, `9556e2a4a5f58cf808fc2c113ad075fd36585790`, `1e5ccae70c3b4a22051a5d3fdfe95f2779831f55`, `4adecf79f0d03ad98e9a8674ca899d3100a01888`.
+- AI preference and regression coverage: `cae8724c9b110ac754798d58a5d00958e77432a4`, `8d724e36c11ca0078ab0420f2cc3cfae2d76402a`, `cae323a49828fdf03ba0d4d1e60bf12394ebecb7`, `7216b67da5d7acf51721962f80bf569ab6acf654`, `fe325527d9df94d2827850f5350d45ddec8b9ae6`.
+- Cache version updates: `0fa3c2e0afdc3aeedc5726a82f0feeba0d7df831`, `5bc87d7c8d3579973ff161eba3683cb8d80b2617`, `1457407ee3d4097cbc15483e993f6c66af0071fe`.
+- Documentation: `f42e83fc9a69a72d0253c200f724a73458ad8439`, `07c41b2452f5da18f47c44375b5fac72280d62fb`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run `51994772057` on commit `07c41b2452f5da18f47c44375b5fac72280d62fb`: **success**, **325 passed, 0 failed**.
+- JavaScript syntax checks passed for engine, simulation, world, diplomacy, and supporting scripts. Embedded `index.html` and `dev.html` scripts passed syntax checks.
+- GitHub Pages build and deployment run `51994771514`: **success** on the same commit.
+- No save-format version change, destructive migration, or new intelligence database was introduced.
+
+### Deferred work
+
+- Separate intelligence buying/selling, intelligence trade, and diplomatic intelligence deals remain deferred. The existing Informant Vassal method is implemented as a field operation, not as an intelligence-market/diplomatic deal.
+- No separate Spy or Investigation operation was created; those labels map to Scouting.
+
 
 ---
 
