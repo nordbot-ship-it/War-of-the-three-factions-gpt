@@ -308,13 +308,13 @@ function buildRivalDemonLordRaidRoster(lord,sim){
  return [leader,...units];
 }
 function summarizeRivalRaidRoster(members){
- const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise","rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isDemonLord","isLeader","kills","veterancy","equipment","position","floorId"];
+ const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise","rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isDemonLord","isLeader","kills","veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId"];
  return (members||[]).map(member=>{const out={};for(const key of fields)if(member?.[key]!==undefined)out[key]=copyRivalRaidData(member[key]);return out;});
 }
 function applyRivalRaidRosterToSimulation(sim,members){
  const byId=new Map((members||[]).map(member=>[String(member.id),member]));
  const byVassalId=new Map((members||[]).filter(member=>member?.vassalId).map(member=>[String(member.vassalId),member]));
- const fields=["status","hp","maxHp","count","unitMaxHp","level","xp","totalXP","rank","overallRank","kills","veterancy","injuries","wounds","equipment","statRanks","statInvestment","statProgress","sp","records","availableForAdventure"];
+ const fields=["status","hp","maxHp","count","unitMaxHp","level","xp","totalXP","rank","overallRank","kills","veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","injuries","wounds","equipment","statRanks","statInvestment","statProgress","sp","records","availableForAdventure"];
  const apply=(target,source)=>{if(!target||!source)return;for(const key of fields)if(source[key]!==undefined)target[key]=copyRivalRaidData(source[key]);if(Number(target.hp)<=0&&target.status==="active")target.status="defeated";};
  apply(sim.player,byId.get(String(sim.player?.id)));
  for(const unit of sim.units||[])apply(unit,byId.get(String(unit.id))||byVassalId.get(String(unit.vassalId||"")));
@@ -333,6 +333,7 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
   const ready=operation.status==="awaiting_tactical_resolution"||["arrived","encounter"].includes(String(expedition?.status||""));
   if(!ready)continue;
   if(operation.operationType==="rival_raid"&&operation.rivalId)addLordId(operation.rivalId);
+  if(operation.targetDemonLordId)addLordId(operation.targetDemonLordId);
   let targetExpeditionId=operation.targetExpeditionId||null;
   if(!targetExpeditionId&&operation.encounterId){
    const encounter=encounters.find(item=>String(item.id)===String(operation.encounterId));
@@ -340,7 +341,10 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
   }
   const targetExpedition=targetExpeditionId?expeditions[String(targetExpeditionId)]:null;
   if(targetExpedition?.kind==="rival_demon_lord"&&targetExpedition.partyId)addLordId(targetExpedition.partyId);
-  const site=operation.targetSiteId?(scheduler.dungeonSites||[]).find(item=>String(item.id)===String(operation.targetSiteId)):operation.targetSiteSnapshot;
+  const targetSiteId=String(operation.targetSiteId||"");
+  const worldSites=Array.isArray(state.world.dungeonSites)?state.world.dungeonSites:[];
+  const engineSites=Object.entries(state.dungeonState?.world?.order?.dungeons||{}).map(([id,site])=>({...site,id:site?.id||id}));
+  const site=[...(scheduler.dungeonSites||[]),...worldSites,...engineSites].find(item=>String(item?.id)===targetSiteId)||operation.targetSiteSnapshot;
   if(site?.ownerDemonLordId)addLordId(site.ownerDemonLordId);
  }
  if(!ids.size)return noOp;
