@@ -737,6 +737,10 @@ test("Intelligence Sharing Agreement requires mutual Close-or-higher Bond and sh
   const supplier = countries["market-supplier"];
   const leader = state.world.order.namedAdventurers.governmentHeads[supplier.leaderId];
 
+  // Older country intelligence exists before the agreement; it must not be copied retroactively.
+  const oldReport = createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
+  assert.equal(state.world.intelligence.demonLord.reports.some(item => item.originalReportId === oldReport.id), false);
+
   // A one-way Bond of 60 is not sufficient; both directions must qualify.
   setBondScore(state, leader.id, "player", 60);
   setBondScore(state, "player", leader.id, 59);
@@ -764,7 +768,7 @@ test("Intelligence Sharing Agreement requires mutual Close-or-higher Bond and sh
   assert.equal(state.world.intelligence.order.countries[supplier.id].reports.length, beforeCountryReports,
     "The agreement does not retroactively copy the country's older reports.");
 
-  const countryReport = createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
+  const countryReport = createCountryIntelReport(state, supplier.id, "country", "market-third", "Third Realm");
   const playerCopy = state.world.intelligence.demonLord.reports.find(item => item.originalReportId === countryReport.id);
   assert.ok(playerCopy, "New country reports should be shared with the Demon Lord.");
   assert.equal(playerCopy.originalSourceOwner, "country:market-supplier");
@@ -814,8 +818,8 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   assert.ok(delivered, "The paid supplier should deliver the seller's new report.");
 
   const nextInvoiceDay = treaty.terms.nextPaymentDay;
-  state.meta.day = nextInvoiceDay;
-  // A report acquired on an invoice day first settles the invoice, then checks delivery eligibility.
+  state.meta.day = nextInvoiceDay - 1;
+  // Finishing a report on the invoice day first settles the invoice, then checks delivery eligibility.
   state.meta.turn += 1;
   state.inventory.gold = Math.max(0, state.inventory.gold);
   const reportAtRenewal = createCountryIntelReport(state, supplier.id, "country", "market-third", "Third Realm");
@@ -825,7 +829,7 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
 
   // Payment default ends delivery without creating debt or transferring the next report.
   const unpaidDay = treaty.terms.nextPaymentDay;
-  state.meta.day = unpaidDay;
+  state.meta.day = unpaidDay - 1;
   state.meta.turn += 1;
   state.inventory.gold = 0;
   const beforeCopies = state.world.intelligence.demonLord.reports.length;
@@ -882,7 +886,8 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
     targetId: "market-third",
     currency: "silver"
   });
-  const countrySilver = Number(supplier.intelSilver) || 0;
+  supplier.intelSilver = 500;
+  const countrySilver = supplier.intelSilver;
   const sale = E.applyDiplomacyAction(state, {
     type: "complete_intel_trade",
     countryId: supplier.id,
@@ -891,6 +896,9 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   assert.equal(supplier.intelSilver, countrySilver + sellQuote.quote.amount);
   assert.ok(state.world.intelligence.order.countries[supplier.id].reports.some(item => item.originalReportId === lordReport.id));
   assert.equal(supplier.intelTreasury, countryBalance, "Gold is not converted when a sale uses silver.");
+  const restored = E.load(E.save(state));
+  assert.ok(restored.world.intelligence.market.transactions.some(item => item.id === sale.transaction.id));
+  assert.ok(restored.world.intelligence.order.countries[supplier.id].dossiers.countries["market-third"].marketProvenance.length > 0);
 });
 
 test("intel market prices increase with supplier Knowledge, dossier confidence, party notoriety, and ruler morality extremes", () => {
@@ -929,13 +937,14 @@ test("intel market prices increase with supplier Knowledge, dossier confidence, 
   assert.ok(extremeMoralityQuote.quote.amount > neutralMoralityQuote.quote.amount);
 
   const targetParty = E.getAdventurerParties(state, target.id)[0];
-  const partyReport = createCountryIntelReport(state, supplier.id, "party", targetParty.id, targetParty.name);
+  const targetPartyRecord = state.world.order.namedAdventurers.parties[targetParty.id];
+  const partyReport = createCountryIntelReport(state, supplier.id, "party", targetPartyRecord.id, targetPartyRecord.name);
   const obscureQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
     targetType: "party", targetId: targetParty.id, currency: "gold"
   });
-  targetParty.renown = 2000;
-  targetParty.infamy = -2000;
+  targetPartyRecord.renown = 2000;
+  targetPartyRecord.infamy = -2000;
   const notoriousQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
     targetType: "party", targetId: targetParty.id, currency: "gold"
