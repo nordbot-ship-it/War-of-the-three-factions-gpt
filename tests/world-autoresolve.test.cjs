@@ -239,28 +239,78 @@ test("rank, level, equipment, HP, and injuries affect member power without a fla
   assert.ok(conditionResult.battleReport.powerBreakdown.defender.unitBreakdown[0].injuryMultiplier < 1);
 });
 
-test("only Vassals and a participating Demon Lord receive the aggregate Veterancy power increase", () => {
-  const regular = worldPowerFor(simpleCombatant("regular-veteran", {
-    veterancyRecord: { stars: 10 }
+test("every combatant category receives the same Veterancy power multiplier for earned stars", () => {
+  const regularStack = worldPowerFor(simpleCombatant("regular-monster-stack", {
+    unitKey: "rat", stackRootId: "regular-monster-stack", veterancyRecord: { stars: 3 }
+  }));
+  const regularUnit = worldPowerFor(simpleCombatant("regular-unit-veteran", {
+    unitKey: "wolf", veterancyStars: 3
+  }));
+  const adventurer = worldPowerFor(simpleCombatant("regular-adventurer-veteran", {
+    isAdventurer: true, veterancyLevel: 3
   }));
   const vassal = worldPowerFor(simpleCombatant("veteran-vassal", {
     vassal: true, vassalId: "vassal-veteran", veterancyRecord: { stars: 3 }
   }));
   const demonLord = worldPowerFor(simpleCombatant("veteran-demon-lord", {
-    isDemonLord: true, race: "Demon Lord", veterancyStars: 10
+    isDemonLord: true, race: "Demon Lord", veterancyStars: 3
+  }));
+  const zeroStar = worldPowerFor(simpleCombatant("zero-star-monster", {
+    unitKey: "rat", veterancyRecord: { stars: 0, xp: 99 }
+  }));
+  const noProgress = worldPowerFor(simpleCombatant("no-veterancy-monster", {
+    unitKey: "rat", veterancy: 50
   }));
   const curve = stars => Math.round((1 + Math.min(1.4, Math.log1p(stars) * 0.42)) * 100) / 100;
 
-  assert.equal(regular.veterancyEligible, false);
-  assert.equal(regular.veterancyMultiplier, 1);
-  assert.equal(regular.veterancyStars, 0);
-  assert.equal(vassal.veterancyEligible, true);
-  assert.equal(vassal.veterancyStars, 3);
-  assert.equal(vassal.veterancyMultiplier, curve(3));
-  assert.equal(demonLord.veterancyEligible, true);
-  assert.equal(demonLord.veterancyStars, 10);
-  assert.equal(demonLord.veterancyMultiplier, curve(10));
-  assert.ok(demonLord.veterancyMultiplier > vassal.veterancyMultiplier);
+  for (const member of [regularStack, regularUnit, adventurer, vassal, demonLord]) {
+    assert.equal(member.veterancyEligible, true);
+    assert.equal(member.veterancyStars, 3);
+    assert.equal(member.veterancyMultiplier, curve(3));
+  }
+  assert.equal(zeroStar.veterancyEligible, false);
+  assert.equal(zeroStar.veterancyMultiplier, 1);
+  assert.equal(noProgress.veterancyEligible, false);
+  assert.equal(noProgress.veterancyMultiplier, 1);
+});
+
+test("ordinary split creature stacks earn world-battle Veterancy on their shared root record", () => {
+  const game = createWorldState();
+  const root = simpleCombatant("world-rat-root", {
+    unitKey: "rat", stackRootId: "world-rat-root", stackGroupId: "world-rat-root",
+    count: 2, totalSize: 2, hp: 200, maxHp: 200, unitMaxHp: 100, damage: 80
+  });
+  const fragment = {
+    ...root, id: "world-rat-fragment", stackRootId: root.id, stackGroupId: root.id,
+    count: 1, totalSize: 1, hp: 100, maxHp: 100
+  };
+  game.state.units = [root, fragment];
+
+  for (let battle = 1; battle <= 3; battle++) {
+    const currentFragment = game.state.units.find(unit => unit.id === fragment.id);
+    E.resolveWorldRaidBattle(game.state, {
+      operation: { id: "ordinary-stack-veterancy-" + battle, mission: "demon_party_hunt" },
+      attackerMembers: [{ ...currentFragment }],
+      defenderMembers: [simpleCombatant("weak-defender-" + battle)],
+      targetKind: "party",
+      mission: "demon_party_hunt",
+      random: () => 0.5
+    });
+  }
+
+  const savedRoot = game.state.units.find(unit => unit.id === root.id);
+  const savedFragment = game.state.units.find(unit => unit.id === fragment.id);
+  assert.equal(savedRoot.veterancyRecord.career.battles, 3);
+  assert.equal(savedFragment.veterancyRecord.career.battles, 3);
+  assert.ok(savedRoot.veterancyRecord.xp >= 100);
+  assert.ok(savedRoot.veterancyRecord.stars >= 1);
+  assert.equal(savedFragment.veterancyRecord.stars, savedRoot.veterancyRecord.stars);
+  assert.equal(savedFragment.veterancyRecord.xp, savedRoot.veterancyRecord.xp);
+
+  const calculated = worldPowerFor({ ...savedFragment });
+  const expected = Math.round((1 + Math.min(1.4, Math.log1p(savedRoot.veterancyRecord.stars) * 0.42)) * 100) / 100;
+  assert.equal(calculated.veterancyMultiplier, expected);
+  assert.equal(calculated.veterancyEligible, true);
 });
 
 test("stat ranks and partial SP investments increase world power for units, Vassals and Demon Lords", () => {
