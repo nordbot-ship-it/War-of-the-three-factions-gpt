@@ -5012,9 +5012,9 @@
     character.veterancyBadge="★".repeat(stars)+"☆".repeat(10-stars);
     character.veterancyXP=record.xp;character.veterancySP=record.veterancySP;
     delete character.veterancyPerks;delete character.veterancyModifiers;delete record.powerScore;
-    const hasLearnedBehavior=Object.values(record.behaviorTotals||{}).some(value=>Number(value)!==0);
-    character.veterancyPersonality=hasLearnedBehavior?veterancyPersonalityForBehaviorScores(record.behaviorTotals):normalizePlaystyle(character.classPersonality||{});
     if(!character.classPersonality||typeof character.classPersonality!=="object")character.classPersonality=normalizePlaystyle(character.playstyle||{});
+    const hasLearnedBehavior=Object.values(record.behaviorTotals||{}).some(value=>Number(value)!==0);
+    character.veterancyPersonality=hasLearnedBehavior?veterancyPersonalityForBehaviorScores(record.behaviorTotals):normalizePlaystyle(character.classPersonality);
     character.playstyle=averagePlaystyleProfiles(character.classPersonality,character.veterancyPersonality);
     // Veterancy changes identity only when a data-defined specialization has been earned.
     if(character.veterancyBaseName===undefined)character.veterancyBaseName=String(character.name||character.unitKey||"Unknown").replace(/^(?:Recruit|Blooded|Seasoned|Veteran|Elite|Legendary|Mythic)\s+/i,"");
@@ -6010,6 +6010,7 @@
       }
     }
     for(const unit of s.units||[])if(["dead","defeated"].includes(String(unit.status||"").toLowerCase())&&Number(unit.hp)<=0)clearVeterancyOnDeath(unit);
+    if(["dead","defeated"].includes(String(s.player?.status||"").toLowerCase())&&Number(s.player?.hp)<=0)clearVeterancyOnDeath(s.player);
     for(const enemy of b.enemies||[])if(["dead","defeated"].includes(String(enemy.status||"").toLowerCase())&&Number(enemy.hp)<=0)clearVeterancyOnDeath(enemy);
     if(b.playerContributedToCombat)recordVeterancyEvent(s,s.player,"battle",{won:!!b.defeat,survived:s.player.status!=="dead"&&Number(s.player.hp)>0,label:"Demon Lord personal combat"});
     b.globalTurnFinalized=true;
