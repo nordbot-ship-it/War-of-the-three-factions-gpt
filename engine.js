@@ -5040,9 +5040,12 @@
     bucket[key]=existing;return existing;
   }
   function copyIntelReportToOwner(s,recipient,report,deliveryKey,meta){
-    const market=ensureIntelMarket(s),ledgerKey=intelOwnerKey(recipient)+"|"+String(report.originalReportId||report.id);
+    const market=ensureIntelMarket(s),originalReportId=String(report.originalReportId||report.id),recipientKey=intelOwnerKey(recipient);
+    if(report.originalSourceOwner===recipientKey)return null;
+    const ledgerKey=recipientKey+"|"+originalReportId;
     if(market.deliveryLedger[ledgerKey])return null;
-    const copy={...clone(report),id:uid("intel-copy"),originalReportId:report.id,acquiredAsCopy:true,marketDeliveryId:deliveryKey,
+    const copy={...clone(report),id:uid("intel-copy"),originalReportId,immediateSourceReportId:report.id,
+      acquiredAsCopy:true,marketDeliveryId:deliveryKey,
       originalSourceOwner:report.originalSourceOwner||meta.sourceOwner,acquiredFromOwner:meta.sourceOwner,acquiredDay:meta.day,
       marketTransactionId:meta.transactionId||null,agreementId:meta.agreementId||null};
     addBoundedIntelReport(intelOwnerReports(s,recipient),copy);market.deliveryLedger[ledgerKey]=copy.id;return copy;
