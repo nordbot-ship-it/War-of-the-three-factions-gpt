@@ -276,6 +276,9 @@ test("stat ranks and partial SP investments increase world power for units, Vass
   const progressOnly = worldPowerFor(simpleCombatant("stat-progress-only", {
     statRanks: { ...ranks }, statProgress: { Power: 20 }
   }));
+  const investmentAheadOfStaleProgress = worldPowerFor(simpleCombatant("stat-investment-ahead", {
+    statRanks: { ...ranks }, statInvestment: { Power: 20 }, statProgress: { Power: 0 }
+  }));
   const progressAfterRankUp = worldPowerFor(simpleCombatant("stat-progress-after-rank-up", {
     statRanks: { ...ranks }, statInvestment: { ...points, Power: 0 },
     statProgress: { ...points, Power: 20 }
@@ -288,6 +291,8 @@ test("stat ranks and partial SP investments increase world power for units, Vass
   assert.ok(invested.statPowerMultiplier > baseline.statPowerMultiplier);
   assert.ok(progressOnly.statPowerMultiplier > baseline.statPowerMultiplier,
     "partial investment is read when statInvestment is absent");
+  assert.ok(investmentAheadOfStaleProgress.statPowerMultiplier > baseline.statPowerMultiplier,
+    "a stale zero statProgress must not hide a higher saved statInvestment value");
   assert.ok(progressAfterRankUp.statPowerMultiplier > baseline.statPowerMultiplier,
     "partial progress left after a rank advancement is not lost when statInvestment is zero");
   assert.ok(ranked.statPowerMultiplier > baseline.statPowerMultiplier,
