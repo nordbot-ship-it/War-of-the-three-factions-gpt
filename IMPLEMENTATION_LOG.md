@@ -469,3 +469,52 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 ### Remaining work
 
 - None for the confirmed calculated world-battle kill/XP allocation and persistence scope. The 60% Demon Lord reserve and 2× Vassal weight are initial tunable balance values.
+
+
+## 2026-12-26 — Add passive Demon Lord kill XP and full trap-owner kill XP
+
+**Status:** Implemented and CI-verified.  
+**Pre-code specification commit:** `99138ea1ba795f53899038bb6599755983487202`.  
+**Verified specification readback blob:** `56aed279519d6cedea8c3f65486ca6a523a9c9c6`.
+
+### Behavior implemented
+
+- Calculated battles award the absent Demon Lord a passive XP royalty on each kill credited to his own persistent unit or Vassal: 2% of the existing per-victim `calculateKillXP()` value for explicitly Lord-owned territory, otherwise 1%.
+- The passive XP is additive. It does not reduce the surviving combatant's XP share or Veterancy kill credit, and it never gives the Lord Veterancy.
+- A Lord whose ID appears in either battle roster receives no additional 1%/2% passive payment from that battle; the existing 60% Demon Lord battle-pool allocation remains his reward.
+- External named adventurers, unrelated units, and Vassals not in the Lord's persistent owner records do not generate this Lord's passive royalty.
+- New trap rooms record `ownerDemonLordId`. Trap triggers count each individual death in a stack, including partial-stack kills, and grant 100% of the normal kill XP for each killed individual to the trap/dungeon owner.
+- Trap-owner XP does not award Veterancy and does not run through the personal-kill 10× Demon Lord bonus. Legacy traps without an owner ID use the current dungeon owner; explicitly foreign owner IDs can be resolved through the provided owner reference rather than paying the raider's Lord.
+
+### Files changed
+
+- `engine.js` — territory-sensitive passive Lord XP, battle-presence suppression, owned-killer validation, trap ownership metadata, individual trap-death accounting, and owner XP awards.
+- `tests/world-autoresolve.test.cjs` — home-territory 2%, outside-territory 1%, Vassal passive share, unrelated adventurer exclusion, and no extra share when the Lord participates.
+- `tests/dungeon-traps.test.cjs` — full XP to trap owner, partial-stack individual kill rewards, explicit foreign owner routing, and owner ID on newly placed traps.
+- `SYSTEMS.md` — documented passive royalty and trap-owner XP.
+- `DESIGN_DECISIONS.md` — recorded the durable ownership and reward rules.
+- `IMPLEMENTATION_SPEC.md` — marked the current task complete with verified acceptance results.
+
+### Key commits
+
+- Pre-code requirements specification: `99138ea1ba795f53899038bb6599755983487202`.
+- Initial engine implementation: `bc40eb6ad923c8f52ea5f5ff3b6f7a880efa38ea`.
+- Territory resolution correction: `23f859af92e5b73609394b4aad32d8e78fca52f3`.
+- Passive-royalty regressions: `0c2c073f8f413e00eb55b98dd87ed1383887135b`.
+- Trap-owner regression tests: `f1517035897018f09473108488f3763c4a9dfaeb`.
+- Partial-stack deterministic kill fixture: `44131f7a85b3867a3f0e10e2477cfeb322497546`.
+- XP assertions using the existing kill-XP formula: `fcf2420a0730415cfad316625afcea56abb3cf41`.
+- Final overkill/stack-HP fixture correction: `1429b75e7d762701f67bf58e67a3a5f424d4cc03`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run **#976** on final feature/test commit `1429b75e7d762701f67bf58e67a3a5f424d4cc03`: **success**.
+- Configured Node regression suite: **314 passed, 0 failed**.
+- JavaScript syntax checks and embedded `dev.html` script syntax check passed.
+- GitHub Pages build **#2047** on the final feature/test commit completed successfully.
+- No save-format version change, migration, or destructive save rewrite.
+
+### Remaining work
+
+- None for the confirmed passive Demon Lord kill share and trap-owner XP scope. Territory ownership that cannot be positively verified uses the 1% outside-territory rate, by design.
+
