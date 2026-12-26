@@ -1,3 +1,10 @@
+## Character class skill progression opening milestones
+
+- Every human class progression grants its first active skill at class level 1 and its first passive skill at class level 10. This applies to S-rank classes as well as ordinary classes.
+- A non-S-rank character who specializes at character level 50 begins the new class at class level 1 and receives that class's first active skill immediately; the new class's first passive is awarded at new-class level 10 (character level 60).
+- Later active/passive milestones and the level-100 ultimate remain unchanged.
+- Previously learned class skills are never revoked. Existing active/passive skills already earned for a class satisfy the corresponding first-slot unlock after the schedule change, preventing duplicate grants in older saves.
+
 # Design Decisions and Development Rules
 
 This document contains durable, confirmed project-wide decisions. Feature-specific game mechanics remain documented alongside their owning system (for example, `SYSTEMS.md`) and in the current `IMPLEMENTATION_SPEC.md` while under active development. Do not use this file to promote assumptions into decisions.
