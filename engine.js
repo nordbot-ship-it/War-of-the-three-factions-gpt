@@ -4971,7 +4971,8 @@
         if(!targetLeader||targetLeader.status==="dead"||targetLeader.status==="retired")continue;
         const key=String(country.id)+"->"+String(target.id),leadership=leader.nationalLeadership||(leader.nationalLeadership={});
         leadership.deceptionCooldowns=leadership.deceptionCooldowns||{};
-        if(day-(Number(leadership.deceptionCooldowns[key])||0)<90)continue;
+        const lastSuccessfulLieDay=Number(leadership.deceptionCooldowns[key])||0;
+        if(lastSuccessfulLieDay>0&&day-lastSuccessfulLieDay<90)continue;
         const chance=diplomacyDeceptionChance(s,leader.id,targetLeader.id);if(chance<=0)continue;
         const roll=(diplomacySeed(s,key+"|leader-deception|"+day)%10000)/100;
         if(roll>=chance)continue;
