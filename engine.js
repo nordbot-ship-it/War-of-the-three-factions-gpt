@@ -5035,11 +5035,12 @@
     existing.confidence=Math.max(Number(existing.confidence)||0,Number(sourceDossier.confidence)||0);
     existing.lastUpdatedTurn=Math.max(Number(existing.lastUpdatedTurn)||0,Number(sourceDossier.lastUpdatedTurn)||0);
     existing.marketProvenance=Array.isArray(existing.marketProvenance)?existing.marketProvenance:[];
-    if(meta.transactionId&&!existing.marketProvenance.some(x=>x.transactionId===meta.transactionId))existing.marketProvenance.push({transactionId:meta.transactionId,sourceOwner:meta.sourceOwner,acquiredDay:meta.day});
+    const provenanceId=meta.transactionId||meta.agreementId||null;
+    if(provenanceId&&!existing.marketProvenance.some(x=>x.id===provenanceId))existing.marketProvenance.push({id:provenanceId,type:meta.transactionId?"purchase":"agreement",sourceOwner:meta.sourceOwner,acquiredDay:meta.day});
     bucket[key]=existing;return existing;
   }
   function copyIntelReportToOwner(s,recipient,report,deliveryKey,meta){
-    const market=ensureIntelMarket(s),ledgerKey=intelOwnerKey(recipient)+"|"+deliveryKey;
+    const market=ensureIntelMarket(s),ledgerKey=intelOwnerKey(recipient)+"|"+String(report.originalReportId||report.id);
     if(market.deliveryLedger[ledgerKey])return null;
     const copy={...clone(report),id:uid("intel-copy"),originalReportId:report.id,acquiredAsCopy:true,marketDeliveryId:deliveryKey,
       originalSourceOwner:report.originalSourceOwner||meta.sourceOwner,acquiredFromOwner:meta.sourceOwner,acquiredDay:meta.day,
@@ -5055,12 +5056,14 @@
         id:String(report.targetId),name:report.targetName||report.title||String(report.targetId),
         level:Number(report.intelligenceLevel)||1,confidence:Number(report.confidence)||50,
         lastUpdatedTurn:Number(report.turn)||Number(s.meta?.turn)||1,facts:report.facts
-      },{sourceOwner:intelOwnerKey(source),day});
+      },{sourceOwner:intelOwnerKey(source),day,agreementId});
     }
     return !!copy;
   }
   function distributeAcquiredIntelReport(s,source,report){
-    const treaties=s.world?.diplomacy?.treaties||[],day=Number(s.meta?.day)||1;
+    const day=Number(s.meta?.day)||1,diplomacy=diplomacyState(s);
+    processIntelSupplierPayments(s,diplomacy,day);
+    const treaties=diplomacy.treaties||[];
     for(const treaty of treaties){
       if(treaty.status!=="active"||day<Number(treaty.createdDay||1)||day>=Number(treaty.expiresDay||Infinity))continue;
       const terms=treaty.terms||{};
@@ -5134,11 +5137,14 @@
   function completeIntelTrade(s,action){
     const market=ensureIntelMarket(s),quote=market.quotes[String(action.quoteId||"")];
     if(!quote)throw new Error("That intelligence quote is unavailable or has already been used.");
+    if(String(action.countryId||"")!==String(quote.countryId))throw new Error("That quote belongs to a different diplomatic counterparty.");
     if(Number(s.meta?.day||1)>Number(quote.expiresDay))throw new Error("That intelligence quote has expired. Request a new quote.");
     const current=intelBundleForOwner(s,quote.seller,quote.targetType,quote.targetId);
     const price=calculateIntelTradePrice(s,quote.seller,quote.targetType,quote.targetId,current.dossier,current.reports,quote.currency);
-    if(price.amount!==quote.amount||Number(current.dossier.lastUpdatedTurn||0)!==Number(quote.sourceDossierLastUpdatedTurn||0))
-      throw new Error("The seller's dossier changed after the quote. Request a fresh price.");
+    const currentReportIds=current.reports.map(report=>report.id);
+    if(price.amount!==quote.amount||Number(current.dossier.lastUpdatedTurn||0)!==Number(quote.sourceDossierLastUpdatedTurn||0)||
+      JSON.stringify(currentReportIds)!==JSON.stringify(quote.sourceReportIds||[]))
+      throw new Error("The seller's dossier or report list changed after the quote. Request a fresh price.");
     if(intelCurrencyBalance(s,quote.buyer,quote.currency)<quote.amount)throw new Error("The buyer does not have enough "+quote.currency+".");
     const transactionId="intel-transaction-"+market.nextTransaction++,day=Number(s.meta?.day)||1;
     changeIntelCurrency(s,quote.buyer,quote.currency,-quote.amount);changeIntelCurrency(s,quote.seller,quote.currency,quote.amount);
