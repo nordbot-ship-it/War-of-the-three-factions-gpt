@@ -123,6 +123,18 @@ test("units with no learned veterancy behavior retain their class playstyle", ()
   assert.equal(unit.playstyle.movement.pursue, 100);
 });
 
+test("death clears veterancy identity but preserves ordinary level and stat progression", () => {
+  const hero = makeHero({ level: 21, xp: 456, sp: 7, veterancyBaseName: "Career Hero", veterancyRank: "Veteran", veterancyTitle: "Veteran", veterancyBadge: "⚜", veterancyRecord: { career: { kills: 25 } }, veterancyPersonality: { action_preferences: { attack: 90 } } });
+  assert.equal(E.clearVeterancyOnDeath(hero), true);
+  assert.equal(hero.veterancyRecord, undefined);
+  assert.equal(hero.veterancyPersonality, undefined);
+  assert.equal(hero.veterancyRank, undefined);
+  assert.equal(hero.name, "Career Hero");
+  assert.equal(hero.level, 21);
+  assert.equal(hero.xp, 456);
+  assert.equal(hero.sp, 7);
+});
+
 test("veterancy promotion does not apply passive perks or flat attribute bonuses", () => {
   const hero = makeHero({
     size: 1, baseSpeed: 20, hp: 100, maxHp: 100, mana: 100, maxMana: 100,
