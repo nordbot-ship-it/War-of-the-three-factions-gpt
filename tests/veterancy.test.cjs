@@ -158,6 +158,83 @@ test("creature Veterancy tiers equip stronger versions of the creature's own ski
   assert.equal(pools.tier3.length, 10);
 });
 
+test("every creature catalog Veteran pool upgrades its matching evolutionary skill without changing affinity or action", () => {
+  const units = E.catalogs.units;
+  const roots = Object.values(units).filter(unit =>
+    unit?.creatureSkillPools && Number(unit.evolution) === 0 && (unit.evolutionRootId || unit.id) === unit.id
+  );
+  assert.ok(roots.length >= 100, "all race and base creature roots should have Veterancy pools");
+  const output = skill => {
+    if (skill.actionType === "support") {
+      const direct = Math.max(Number(skill.baseHealing) || 0, Number(skill.baseShield) || 0);
+      if (direct > 0) return direct;
+      return (skill.statusEffects || []).reduce((sum, effect) =>
+        sum + (Number(effect.amount) || 0) + (Number(effect.duration) || 0) + (Number(effect.chance) || 0), 0);
+    }
+    return Math.max(Number(skill.damageMultiplier) || 0, Number(skill.baseDamage) || 0);
+  };
+  for (const root of roots) {
+    let previousTier = null;
+    for (let tier = 1; tier <= 3; tier++) {
+      const key = "tier" + tier;
+      const stage = tier - 1;
+      const form = stage === 0 ? root : units[root.id + "_evo" + stage];
+      const sourcePool = form?.skillPools?.active || [];
+      const veteranPool = root.skillPools?.veteran?.[key] || [];
+      assert.equal(sourcePool.length, 10, root.id + " tier " + tier + " source pool");
+      assert.equal(veteranPool.length, 10, root.id + " tier " + tier + " veteran pool");
+      for (let index = 0; index < 10; index++) {
+        const source = sourcePool[index];
+        const upgraded = veteranPool[index];
+        assert.equal(upgraded.upgradeOfSkillId, source.id);
+        assert.equal(upgraded.actionType, source.actionType);
+        assert.equal(upgraded.affinity, source.affinity, "Veterancy must not change affinity");
+        assert.equal(upgraded.range, source.range);
+        assert.equal(upgraded.resource, source.resource);
+        assert.equal(upgraded.staminaCost, source.staminaCost);
+        assert.equal(upgraded.manaCost, source.manaCost);
+        assert.equal(upgraded.bpCost, source.bpCost);
+        assert.ok(output(upgraded) > output(source), root.id + " " + upgraded.name + " must outperform its source");
+        if (previousTier) {
+          assert.ok(output(upgraded) > output(previousTier[index]),
+            root.id + " " + upgraded.name + " must not regress below the preceding Veteran tier");
+        }
+      }
+      previousTier = veteranPool;
+    }
+  }
+});
+
+test("evolved creatures retain and equip each Veteran tier on its own evolution slots", () => {
+  const state = createState();
+  const stack = E.summonUnit(state, "rat", 1, { x: 1, y: 1 }, true);
+  const root = E.catalogs.units.rat;
+  const evo1 = E.catalogs.units.rat_evo1;
+  const evo2 = E.catalogs.units.rat_evo2;
+  stack.level = 60;
+  stack.veterancyRecord = { stars: 10, xp: 3250, veterancySP: 0, spAwardVersion: 2, career: {} };
+  stack.unitKey = evo2.id;
+  stack.evolution = 2;
+  stack.unlockedActiveSkillIds = [
+    ...root.skillPools.active.slice(0, 4).map(skill => skill.id),
+    ...evo1.skillPools.active.slice(0, 2).map(skill => skill.id),
+    ...evo2.skillPools.active.slice(0, 2).map(skill => skill.id)
+  ];
+  stack.skillPools.active = [
+    ...root.skillPools.active,
+    ...evo1.skillPools.active,
+    ...evo2.skillPools.active
+  ];
+  E.applyCreatureVeterancySkillReplacements(stack);
+  const equipped = window.GameSkillSystem.getUnlockedSkills(stack, window.GameSkillCatalogue || {});
+  assert.equal(equipped.length, 8, "Veterancy must replace existing slots instead of creating new ones");
+  assert.equal(equipped.filter(skill => skill.veterancyTier === 1).length, 4);
+  assert.equal(equipped.filter(skill => skill.veterancyTier === 2).length, 2);
+  assert.equal(equipped.filter(skill => skill.veterancyTier === 3).length, 2);
+  const tiers = E.getVeterancySummary(stack).skillTiers;
+  assert.ok(tiers.every(tier => tier.status === "ready"), "evolved forms should resolve Veterancy pools through their root catalog entry");
+});
+
 test("non-creature skill replacement tiers do not report ready without a Veteran skill pool", () => {
   const hero = makeHero({ level: 60, veterancyRecord: { stars: 10, xp: 3250, veterancySP: 0, spAwardVersion: 2 } });
   const tiers = E.getVeterancySummary(hero).skillTiers;
