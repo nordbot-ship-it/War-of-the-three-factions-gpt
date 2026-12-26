@@ -72,6 +72,35 @@ Do not replace the per-character checks with one aggregate stack roll. Do not ca
 - Relevant tests cover detection probability inputs/eligibility, party movement blocking, disarm duration and BP cost, per-member evasion and damage, trap reuse, and post-trigger party knowledge.
 - No gameplay implementation begins until the current implementation and relevant tests have been inspected and the specification's file/test plan is grounded in the repository.
 
+### Repository inspection findings — REPOSITORY-VERIFIED
+
+The following files and behaviors were inspected at the verified baseline `f1f9df54cc8f8c6d35ad195f19db88da1ec85baa`:
+
+- **`engine.js` is the primary implementation file for dungeon and combat behavior.**
+  - `ROOM_CATALOG` defines `trap_corridor_horizontal`, `trap_corridor_vertical`, and `trap_room` (approximately lines 106–125).
+  - `moveUnitOnMap` and `moveUnitPartyOnMap` are out-of-combat dungeon map movement APIs (approximately lines 622–670).
+  - `normalizeUnitStack` stores monster stack count, per-creature `unitMaxHp`, aggregate `hp`, and aggregate `maxHp` (approximately lines 757–775).
+  - `RANK_INDEX` defines the order F, E, D, C, B, A, S, S+, SS, SSR, SSS; `rankFactor` currently scales by 12% per index step (approximately lines 1470–1477).
+  - `movementTileRule` uses trap-corridor orientation metadata when enforcing corridor direction (approximately lines 2185–2199).
+  - `combatAttributes(unit).evasion` already provides a per-unit evasion percentage clamped from 1 to 100 and accounts for Body stat, size, wounds, localized injuries, perception penalties, pain, and status effects (approximately lines 2206–2219). This is the existing evasion value to evaluate as the basis for trap-evasion checks.
+  - `startCombat` initializes the invading party's shared `partyState`, including `discoveries`, `trapsAttempted`, and `trapsTriggered` (approximately lines 5736–5865).
+  - `prepareMovementTurn` and `spendUnitMovement` allocate and spend each unit's turn BP (approximately lines 6600–6640).
+  - `recordPartyRoomDiscovery` (approximately line 7318) currently handles trap entry. It uses objective-level `raidProfile.trapChance`; on a trigger it damages only the single moving member `e` for 15% of that member's max HP. It records the trap in `trapsAttempted`, which prevents the same party from attempting that trap again. This does not satisfy the new per-character detection, per-stack evasion, 33%-max-HP damage, or reusable-trap requirements.
+  - The invading party's `routeStep` and exploration movement logic (approximately lines 7040–7060 and 7720–7785) choose and execute movement. `recordPartyRoomDiscovery` is called after movement.
+  - `party.knownTraps` is initialized and populated by the existing Rogue Spy reconnaissance/report-sharing system (approximately lines 7430–7525). That is scouting intelligence, not the requested adjacent-per-turn character detection mechanic.
+- **`data/race_monster_catalogue.js`** contains race-specific creature definitions, including the Cinder Imp (`oni_imp`) and its evasion stat. **`data/monster_catalogue.js`** contains base monster definitions.
+- **`class-catalogue.js`** loads the 185-class compressed catalogue; **`skill-system.js`** builds the class skill/playstyle catalogue. **`SYSTEMS.md`** documents class playstyle preferences and existing trap avoidance/path-scoring behavior, but does not document the requested per-character adjacent detection and disarming system.
+- **Tests:** `tests/monster-stack.test.cjs` covers stack behavior and stack HP foundations; no dedicated dungeon-trap test file exists. `.github/workflows/tactical-skill-ai.yml` runs the Node test suite with `node --test` and will need the new trap test file added.
+
+### Planned implementation files
+
+- `engine.js` — integrate per-turn adjacent detection, party stop/priority, two-turn disarming with full BP consumption, per-member evasion rolls and damage, trap reuse, and post-trigger party knowledge using the current dungeon/combat architecture.
+- `tests/dungeon-traps.test.cjs` — add focused regression tests for each acceptance criterion, including monster stack individual rolls and HP accounting.
+- `SYSTEMS.md` — document the implemented trap detection, disarming, triggering, and party-memory behavior once verified.
+- `.github/workflows/tactical-skill-ai.yml` — include the new tests in the automated Node test command.
+
+No source/gameplay files have been edited. File paths above are verified; additional integration points may be added to the plan only after inspecting their actual use.
+
 ### Repository inspection required before implementation
 
 Inspect the latest `main` implementation to identify the actual files and systems responsible for:
