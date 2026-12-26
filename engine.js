@@ -4936,7 +4936,10 @@
       else if(event==="death"){if(record.deathRecorded)continue;record.deathRecorded=true;career.deaths++;}
       else return {recorded:false,reason:"unknown_event"};
       record.lastUpdatedTurn=Math.max(0,Math.floor(Number(s?.meta?.turn)||Number(s?.meta?.day)||0));
-      record.history.push({type:event,turn:record.lastUpdatedTurn,targetId:metadata.targetId||metadata.target?.id||null,label:String(metadata.label||event.replace(/_/g," ")).slice(0,80),won:metadata.won===true||undefined,survived:metadata.survived===true||undefined});
+      const historyEntry={type:event,turn:record.lastUpdatedTurn,targetId:metadata.targetId||metadata.target?.id||null,label:String(metadata.label||event.replace(/_/g," ")).slice(0,80)};
+      if(metadata.won===true)historyEntry.won=true;
+      if(metadata.survived===true)historyEntry.survived=true;
+      record.history.push(historyEntry);
       if(record.history.length>VETERANCY_HISTORY_LIMIT)record.history.splice(0,record.history.length-VETERANCY_HISTORY_LIMIT);
       const nextRank=veterancyRankIndexForCareer(career);
       if(nextRank>previousRank){for(let index=previousRank+1;index<=nextRank;index++)record.history.push({type:"promotion",turn:record.lastUpdatedTurn,rank:VETERANCY_RANKS[index].name});if(record.history.length>VETERANCY_HISTORY_LIMIT)record.history.splice(0,record.history.length-VETERANCY_HISTORY_LIMIT);}
