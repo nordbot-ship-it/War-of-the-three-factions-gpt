@@ -1,6 +1,6 @@
 ## Current task: Award allocated kills, Veterancy, and normal XP in calculated world battles
 
-**Status:** Authorized for implementation; allocation weights and survivor-side rules are fixed below as explicit implementation choices. No gameplay source edits have begun.  
+**Status:** Implementation committed; dedicated CI validation pending. Allocation weights and survivor-side rules are explicit initial implementation choices.  
 **Date:** 2026-12-26  
 **Task type:** Calculated world-battle kill credit, ordinary XP progression, and persistence.  
 **Requirements source:** User instructions in the current conversation on 2026-12-26.  
@@ -36,20 +36,20 @@ The user specified the priority order but not numerical weights. Use the followi
 ### Repository-verified implementation details
 
 - `resolveWorldRaidBattle()` currently calculates both sides' pre-battle `unitBreakdown` using `unitPower()`, determines per-side unit losses in `applySideCasualties()`, and awards only battle/objective Veterancy events after casualties.
-- `applySideCasualties()` knows the exact unit-count loss for each roster member, including full-stack wipeouts, but currently returns only aggregate loss totals and the modified roster. Preserve per-member casualty counts for target-specific XP and kill credit.
+- `applySideCasualties()` now preserves per-member casualty counts, including complete stack wipeouts, and retains a per-unit target snapshot for XP and Veterancy credit.
 - `calculateKillXP()` already supplies the standard per-kill XP amount.
 - `grantCharacterXP()` calls `levelUpCharacter()`; the latter grants SP, performs normal auto-investment, records creature evolution milestones, advances creature evolution, unlocks creature ultimate progression, and advances class progression when applicable.
 - `recordVeterancyEvent(s, member, "kill", metadata)` increments career kill counters and applies existing Veterancy XP, stronger-opponent bonuses, and repeated-target diminishing returns.
-- World-roster persistence currently copies condition and Veterancy state but omits ordinary progression fields. Update it so awards survive persistence for the player/Demon Lord, Vassals and their unit proxies, ordinary unit/stack roots and fragments, and named adventurers/government heads.
+- World-roster persistence now copies ordinary progression fields as well as combat condition and Veterancy for the player/Demon Lord, Vassals and proxies, ordinary units/stack roots and fragments, and named adventurers/government heads. Evolved creature profile and skill-unlock fields are included so the new form persists after leveling.
 - Ordinary split stacks use one shared stack-root Veterancy owner. Do not create independent XP or Veterancy progression for fragments of the same stack.
 
 ### Implemented files
 
 - `engine.js` — preserve per-member casualties; allocate kill and XP pools to surviving roster members using the policy above; call existing XP and Veterancy progression; synchronize and persist level/SP/stat/evolution/class progression; expose an auditable, compact progression-awards breakdown in the world battle report.
 - `tests/world-autoresolve.test.cjs` — cover weighted allocation, the Demon Lord reserved share, Vassal premium, integer kill conservation, both-side casualty attribution, surviving-only eligibility, target-based XP, ordinary level/SP/stat progression, evolution/class progression where fixtures permit, and persistence for player/Vassal/ordinary stack/adventurer categories.
-- `SYSTEMS.md` — document calculated-battle kill/XP attribution and the initial allocation weights after they are verified.
-- `DESIGN_DECISIONS.md` — record the durable strategic reward-allocation rule and tactical/world boundary after implementation is verified.
-- `IMPLEMENTATION_LOG.md` — record actual code/test/doc changes, commits, CI, and any limitations.
+- `SYSTEMS.md` — documents calculated-battle kill/XP attribution and the initial allocation weights.
+- `DESIGN_DECISIONS.md` — records the durable strategic reward-allocation rule and tactical/world boundary.
+- `IMPLEMENTATION_LOG.md` — records actual code/test/doc changes, commits, CI, and any limitations.
 
 ### Integration notes
 
@@ -71,6 +71,15 @@ The user specified the priority order but not numerical weights. Use the followi
 - Normal XP causes the existing progression engine to perform level-ups and all attached level progression; the world battle route no longer stops at Veterancy-only progression.
 - XP/level/SP/stat/evolution/class progression persists correctly to the original world entities, including shared stack roots and fragments, Vassal proxies, player Demon Lord, and named adventurer records.
 - No save schema/migration change; no tactical combat simulation or tactical kill ownership is introduced.
+
+### Implementation commits and current validation
+
+- Specification-first requirements: `be3060ee3d7d97810dfd7e0ef9c45f03374e1a76` (verified readback blob `652a8a33983240694fac2952bc3fc0eadc808a8e`).
+- Engine casualty allocation and XP integration: `69e6a6ffbc82a5222dc73e6561998b6753eb81b4`.
+- Creature/profile progression persistence extension: `5af3b379c6acae1ce93d744e035293f91babd568`.
+- World-autoresolve regression tests: `2f1d8fb8bdf63cfc9d86a6375d6a4803954590d6`, fixture refinements `436d147f0f6b4811dd02358cd0ce0c08fd0fdf72`.
+- The updated engine and tests have workflow runs **#959** and **#960** queued. Earlier run **#957** passed 301 tests but predated these new regression tests and is not the final validation for this task.
+- No save-format version change, migration or destructive save rewrite.
 
 ### Save/persistence constraint
 
