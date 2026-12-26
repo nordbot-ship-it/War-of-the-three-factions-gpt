@@ -141,12 +141,13 @@ test("one successful individual roll reveals the trap to that party without comb
   const trap = addTrap(state, 2, 0);
   const observer = stackUnit({ rank: "F", count: 4, position: { x: 1, y: 0 }, unitKey: "human", name: "Human" });
   const knowledge = E.ensurePlayerTrapKnowledge(state);
+  const battleLog = { floorId: "floor-1", log: [] };
 
-  withRandom([0.05, 0.5, 0.5, 0.5], calls => {
+  withRandom([0.5, 0.5, 0.5, 0.05], calls => {
     const result = E.detectAdjacentDungeonTraps(
-      state, null, [observer], knowledge, "world:1", { floorId: "floor-1" }
+      state, battleLog, [observer], knowledge, "world:1", { floorId: "floor-1" }
     );
-    assert.equal(calls(), 4, "all four members roll independently, even after the first success");
+    assert.equal(calls(), 4, "all four members roll independently, even when the last member detects the trap");
     assert.equal(result.length, 1);
     assert.equal(result[0].detectedBy.id, observer.id);
   });
