@@ -72,9 +72,9 @@ This file is the authoritative, exact specification for the currently active imp
 
 When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve durable cross-feature rules in `DESIGN_DECISIONS.md`.
 
-## Current task: Integrate Veterancy and actual stat investment into world auto-battle power
+## Completed task: Integrate Veterancy and actual stat investment into world auto-battle power
 
-**Status:** Requirements specified; source implementation not started.  
+**Status:** Implemented and CI-verified on 2026-12-25; final integration commit `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75` passed GitHub Actions run #922.  
 **Task type:** World autoresolve power calculation, Veterancy integration, attribute investment integration, and Vassal combat-proxy data continuity.  
 **Authorized by:** The user's explicit integration-fix instructions in this conversation on 2026-12-25.  
 **Verified baseline:** Latest `main` commit inspected: `0460912f2ae671e68f1f29c8b1bc90f91e218a67`.  
@@ -157,6 +157,47 @@ Inspected at `main` commit `0460912f2ae671e68f1f29c8b1bc90f91e218a67`:
 - Existing world autoresolve behavior (single roll, no tactical clock advancement, existing casualty and condition persistence) remains intact.
 - No save-format version change, migration or destructive persistence rewrite. New mirrored fields are additive and old saves without them remain valid.
 - The full configured Node regression suite and syntax checks pass.
+
+### Implementation progress — 2026-12-25
+
+**Status:** Complete. Final code commit `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75`; final configured validation run #922 succeeded.
+
+#### Implemented
+
+- `engine.js`
+  - Replaced the world autoresolver's zero Veterancy score with earned star count for Vassals and Demon Lords actually present in the combat roster; retained the existing logarithmic/capped percentage curve.
+  - Kept ordinary monster stacks and regular adventurers at a Veterancy multiplier of exactly 1, even when they carry Veterancy metadata.
+  - Added a world-only average stat-power factor from actual Body, Power, Magic, Mana and Knowledge rank/investment values, normalized against the stat helper's overall-rank component to avoid double counting the overall-rank multiplier already present in world power.
+  - Read both `statInvestment` and `statProgress` safely for world power, choosing the higher non-negative partial value where legacy/proxy fields disagree. This avoids losing remainder points after a rank advancement and avoids changing the shared tactical stat helper.
+  - Added per-member Veterancy eligibility/star/multiplier and per-attribute rank/partial-SP detail to the battle power breakdown.
+  - Copied Vassal Veterancy state to its combat proxy, hydrated it on load, routed Vassal world-battle Veterancy awards through the persistent Vassal record, mirrored the result to the proxy, and persisted it back to both records.
+  - Preserved the existing Vassal race/level/rank base combat calculation and the world resolver's single power roll.
+- `tests/world-autoresolve.test.cjs`
+  - Added coverage for eligible/ineligible Veterancy, ten-star curve, actual stat ranks, partial investment and progress-only/stale-field cases, all combatant categories, and five level-10 Slimes outperforming an otherwise comparable level-5 stack.
+  - Retained and updated the neutral behavior assertion for combatants without stat data.
+- `tests/vassal-stack.test.cjs`
+  - Added save/load proxy coverage for Vassal Veterancy/stat data and verified battle XP updates the persistent Vassal and proxy once.
+- `SYSTEMS.md`
+  - Documented the strategic power formula, special Veterancy eligibility, stat investment for all combatants, and the tactical effects deliberately not simulated.
+- `world-raid-scheduler.js` required no changes; inspection confirmed the resolver's roster persistence path updates the persistent Vassal record.
+
+#### Key commits
+
+- Task specification, written and verified before source changes: `3cd85577698ff5cb6b6c96d08407a8d5f67be924`.
+- Engine world-power and Vassal integration: `dfa3e3e6cd87264bf6b9832958bb6b2c73535c86`.
+- World autoresolve regression tests: `f85a76206d3bfbf130eb41f7f2f72b76a993f771`.
+- Vassal proxy persistence regression and fixture correction: `c69c5a1ce0647e746ae179999d148cca3a6a1046`, `7a8783f4127f63e83e989094797326d758517149`.
+- World stat-progress fallback tests: `ca456a08e245bf2391415a89376a4cb1fc77a56f`, `e92dd3d8feb725d173dbfc56968d9dd037e0f7d6`.
+- Final world-only stat reconciliation refinement: `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75`.
+
+#### Validation
+
+- GitHub Actions run **#922** on `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75`: **success**.
+- `node --check` for JavaScript source and inline `index.html` scripts: passed.
+- Inline `dev.html` JavaScript syntax check: passed.
+- Configured Node regression suite: **290 passed, 0 failed**.
+- Existing `tests/veterancy.test.cjs` no-flat-attribute / no-passive-bonus regression remained passing.
+- No save-format version change, migration or destructive persistence change was made.
 
 ### Save/persistence constraint
 
