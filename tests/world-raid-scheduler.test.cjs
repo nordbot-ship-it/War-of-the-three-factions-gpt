@@ -669,3 +669,32 @@ test("one autoresolved interception resolves both hostile expedition operations 
   assert.equal(expA.status, "arrived");
   assert.equal(expB.status, "arrived");
 });
+
+
+test("raids against rival-owned dungeons use the rival's actual roster and return updated combat results", () => {
+  const game=fixture({partyNextDecisionDay:1,dungeonSites:[{id:"rival-owned-site",tileId:"C",name:"Rival Lair",ownerCountryId:"c2",ownerDemonLordId:"rival-1",rank:"B",resourceImpact:100,xpZone:true,lootPotential:35,publicKnowledge:true}]});
+  const first=Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(61));
+  assert.equal(first.dispatches.length,1);
+  const expeditionId=first.dispatches[0].expeditionId,arrivalDay=game.world.expeditions.parties[expeditionId].arrivalDay;
+  game.setDay(arrivalDay);Expeditions.processDay(game.world,game.tiles,arrivalDay,{});
+  const rival={id:"rival-1",name:"Rival Lord",leaderId:"rival-1",members:[
+   {id:"rival-1",name:"Rival Lord",status:"active",hp:500,maxHp:500,rank:"A",isDemonLord:true,isLeader:true},
+   {id:"rival-unit-1",name:"Rival Guardian",status:"active",hp:180,maxHp:180,rank:"B",count:2}
+  ]};
+  let battleCalls=0,updatedId=null,updatedRole=null;
+  Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay,{
+   ...game.schedulerOptions(61),
+   getRivalDemonLordActor:id=>String(id)==="rival-1"?rival:null,
+   onRivalRaidRosterUpdated:(id,roster,role)=>{updatedId=id;updatedRole=role;assert.equal(roster.length,2);},
+   resolveBattle:context=>{
+    battleCalls++;assert.equal(context.targetKind,"dungeon");assert.equal(context.targetSite.id,"rival-owned-site");
+    assert.equal(context.defenderPartyId,"rival-1");assert.equal(context.defenderLeaderId,"rival-1");assert.equal(context.defenderMembers.length,2);
+    return {success:false,outcome:"defeat",day:arrivalDay,combatRecordsApplied:true,
+     defenderRoster:context.defenderMembers.map(member=>member.id==="rival-1"?{...member,hp:450}:{...member,hp:150}),
+     battleReport:{type:"rival-defender-test",winner:"defender"}};
+   }
+  });
+  assert.equal(battleCalls,1);assert.equal(updatedId,"rival-1");assert.equal(updatedRole,"defender");
+  assert.equal(rival.members[0].hp,450);assert.equal(rival.members[1].hp,150);
+});
+
