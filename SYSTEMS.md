@@ -244,29 +244,56 @@ Skills carry one of the six elemental affinities or no affinity, individual accu
 Passive skills apply their recorded bonuses when unlocked. Human invader AI executes unlocked offensive and support skills as real combat actions, with class preference weighting, threat-aware hostile targeting, recipient-aware healing/shielding/cleansing/buffing, weapon/staff scaling, per-skill accuracy, status application, and shared BP/resource costs.
 
 
-## Veterancy and persistent career progression
+## Veterancy and unified combat specialization
 
-Veterancy is a persistent career system for named adventurers and monster stacks. It is separate from level, XP, class rank, overall rank, and stat-rank progression. It does not use Knowledge or XP as promotion requirements. Veterancy persists through save/load, class changes and creature evolution for living units. It is not transferable: when a monster, adventurer or other eligible unit dies, its Veterancy record, learned profile, title and veteran skill state are cleared. Replacement adventurers start with no Veterancy.
+Veterancy is a shared, lifetime combat-experience progression for named adventurers, monster stacks, vassals and the Demon Lord. It is separate from ordinary level/XP, class rank, overall rank, stat rank and creature evolution. It is personal battlefield experience: traps or a vassal's actions do not grant the Demon Lord personal Veterancy. A monster stack is one progression entity; its stack root owns the shared Veterancy record and split fragments mirror that record.
 
-The current rank thresholds are:
+### Ten-star progression
 
-| Rank | Required career criteria |
-|---|---|
-| Unblooded | Starting rank; no requirements |
-| Blooded | 3 confirmed kills; 1 battle survived |
-| Seasoned | 10 confirmed kills; 5 battles survived; 2 victories |
-| Veteran | 25 confirmed kills; 10 battles survived; 5 victories; 3 vassal kills |
-| Elite | 50 confirmed kills; 20 battles survived; 10 victories; 8 vassal kills |
-| Legendary | 100 confirmed kills; 40 battles survived; 20 victories; 3 Demon Lord kills |
-| Mythic | 200 confirmed kills; 75 battles survived; 40 victories; 10 Demon Lord kills; 10 objectives completed |
+Veterancy has ten stars. Combat participation, survival, victories, actual kills, fighting stronger opponents, damage dealt, damage absorbed, healing, support, shielding, buffs, debuffs, crowd control and objectives contribute Veterancy XP. Repeated kills of the same weak target have diminishing rewards. Kill and normal XP credit remain with the actual killer; assists do not receive kill XP. Vassal kills and Demon Lord kills are separately classified by target identity, not by rank labels.
 
-**Threshold caveat:** these numerical thresholds are the values currently in code. They have not yet been checked against the full earlier veterancy design discussion and should not be treated as confirmed final values.
+The implementation's initial tunable XP thresholds are:
 
-The next rank and each individual current/required value are displayed on the adventurer detail panel. A confirmed kill is credited to the actual killer only. Vassal kills are counted by vassal identity, not by the target's overall rank; Demon Lord kills are counted by Demon Lord identity, not generic boss/leader flags. Assisting units receive neither kill credit nor the killer's XP. A monster stack earns and stores career events as one collective root stack; splitting it does not create independent veterancy. Tactical battles and world autoresolves record participation, victory, survival, and objective completion. Wounds and deaths are not veterancy metrics. A small bounded event history is retained on each record.
+| Star | Cumulative Veterancy XP |
+|---:|---:|
+| 1 | 100 |
+| 2 | 250 |
+| 3 | 450 |
+| 4 | 700 |
+| 5 | 1,000 |
+| 6 | 1,350 |
+| 7 | 1,750 |
+| 8 | 2,200 |
+| 9 | 2,700 |
+| 10 | 3,250 |
 
-Promotion rewards are intended to be new veterancy skills that replace the previous veterancy skill, rather than stacking generic passive perks or flat attribute bonuses. The previous passive-perk and attribute-bonus implementation has been removed. The exact veterancy skill replacement chain still needs to be restored from the original design discussion; it is not implemented by this progression patch. Evolved monsters retain the same stack career record, title, and learned behavioural profile.
+**Balance caveat:** the discussion defined the ten-star structure and what actions should contribute, but did not set these numeric thresholds or contribution weights. They are provisional constants in `VETERANCY_XP_THRESHOLDS` and `VETERANCY_CONTRIBUTION_XP`, not previously approved final balance values.
 
-Career events generate the veterancy personality profile: aggressive combat history increases offensive/leader-targeting preferences; sustained survival increases caution and self-preservation; rescues improve teamwork; and completed objectives increase objective focus. This profile feeds the AI rather than creating a randomized replacement personality.
+Each star awards one separate Veterancy SP. This is not ordinary level-up SP and does not grant a flat attribute bonus or a passive perk. The points use the existing attribute investment/rank thresholds and investment multiplier. Monsters invest into their strongest uncapped combat attribute, then move to the next strongest after an attribute reaches S. Named adventurers and vassals use class/role stat priorities. The Demon Lord retains the Veterancy SP for manual investment. If all eligible attributes are capped, unused SP remains available.
+
+### Learned behavior and identity
+
+Combat behavior is stored as lifetime running totals, not calculated from only the latest battle. Action contributions accumulate into pending values during the encounter and are committed to persistent totals when the battle record is written. The tracked categories include long-range and close-range engagement, frontline/backline positioning, precision targeting, flanking, support, healing, damage, control, survival and objectives. These totals generate a learned Veterancy playstyle which feeds the actual AI.
+
+Class playstyle, innate personality and learned Veterancy behavior remain separate influences. The effective class/Veterancy profile is the arithmetic average of the two preference profiles on the shared 0–100 scale. A new unit with no learned behavior mirrors its class profile, so an empty history does not dilute its starting tactics. Morality remains a separate social axis.
+
+### Veteran active-skill tiers
+
+Stars and stat points can be earned before the skill unlock level. The current tier gate metadata is:
+
+| Tier | Stars | Active skills replaced | Gate |
+|---|---:|---:|---|
+| Veteran Tier 1 | 3 | 4 Evolution 0 actives | Level 40 |
+| Veteran Tier 2 | 6 | 2 Evolution 1 actives | Level 40 and Evolution 1 available |
+| Veteran Tier 3 | 10 | 2 Evolution 2 actives | Level 60 and Evolution 2 available |
+
+Existing passive skills and ultimates remain. Veteran rewards are active-skill replacements, not additional passives or extra active slots. A unit that earns the stars early remains pending until the corresponding level/evolution gate is met.
+
+**Implementation limitation:** star progress, stat-point awards, cumulative behavior records, and the skill-tier requirement/pending state are implemented. The actual class- and creature-specific veteran replacement skill pools and the application that swaps each old active ID for its new veteran skill are not yet integrated. The UI therefore shows tier eligibility, not a claim that those new skills are already installed. No replacement skill names or combat values are fabricated.
+
+### Persistence and death
+
+Living characters retain Veterancy through save/load, class changes and creature evolution. Monster stacks keep one shared root record across splits and evolution. Veterancy is not transferable: when a monster, adventurer, vassal or Demon Lord dies, the Veterancy record, learned profile, title and veteran skill state are cleared. Replacement adventurers start with no Veterancy. Wounds and deaths are not Veterancy counters.
 
 ## Combat personality composition and resource behavior
 
