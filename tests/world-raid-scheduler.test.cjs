@@ -880,6 +880,79 @@ test("autonomous rival dispatch deploys up to three non-overlapping Vassal parti
   assert.equal(new Set(operations.map(item => item.targetSiteId)).size, 3);
 });
 
+test("a legacy single rival expedition stays intact until cooldown, then upgrades to three groups", () => {
+  const game = fixture();
+  for (const [index, tileId] of ["B", "C", "D"].entries()) {
+    Scheduler.registerDungeon(game.world, {
+      id: "legacy-upgrade-target-" + index,
+      tileId,
+      name: "Legacy Upgrade Target " + index,
+      ownerCountryId: "c2",
+      ownerDemonLordId: "player",
+      rank: "B",
+      resourceImpact: 100,
+      xpZone: true,
+      lootPotential: 80 - index,
+      publicKnowledge: true
+    });
+  }
+  const vassals = Array.from({ length: 8 }, (_, index) => ({
+    id: "legacy-vassal-" + index, status: "loyal", hp: 100, maxHp: 100,
+    stackUnitId: "legacy-stack-" + index
+  }));
+  const stacks = vassals.map(vassal => ({
+    id: vassal.stackUnitId, status: "active", hp: 100, maxHp: 100, count: 2,
+    vassalLeaderId: vassal.id, vassalIds: [vassal.id]
+  }));
+  const record = {
+    id: "legacy-rival", name: "Legacy Rival", homeTerritoryId: "A",
+    status: "active", level: 9,
+    knownDungeonIds: ["legacy-upgrade-target-0", "legacy-upgrade-target-1", "legacy-upgrade-target-2"],
+    hp: 500, maxHp: 500, rank: "B",
+    creatureBaseData: { baseResources: { hp: 500 }, damage: 20, speed: 10, size: 1 },
+    vassals, armies: { stacks }, scheduler: { lastSimulatedGlobalTurn: 2 }
+  };
+  const actor = buildRivalDemonLordWorldRaidActor(record, 1);
+  const legacy = Expeditions.dispatchNPC(game.world, game.tiles, {
+    day: 1, kind: "rival_demon_lord", demonLordId: record.id, partyId: record.id,
+    originTileId: "A", destinationTileId: "B", members: actor.members
+  });
+  actor.currentExpeditionId = legacy.id;
+  actor.nextDecisionDay = 1;
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  const state = Scheduler.ensure(game.world, 1);
+  state.lastProcessedDay = 0;
+
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, {
+    ...game.schedulerOptions(815),
+    dispatchNPC: options => Expeditions.dispatchNPC(game.world, game.tiles, { ...options, day: 1 })
+  });
+  assert.equal(Expeditions.countDeployedExpeditions(game.world, record.id, 1), 1);
+  assert.equal(Object.values(game.world.expeditions.parties).filter(expedition=>
+    expedition.kind === "rival_demon_lord" && expedition.demonLordId === record.id &&
+    ["in_transit", "encounter", "arrived"].includes(expedition.status)
+  ).length, 1, "the old full roster must not be duplicated while its expedition is active");
+
+  const oldRecord = game.world.expeditions.parties[legacy.id];
+  oldRecord.status = "arrived";
+  oldRecord.missionStatus = "arrived";
+  oldRecord.orderLockUntilDay = 1;
+  const rivalActor = state.rivalDemonLords.find(item => item.id === record.id);
+  rivalActor.nextDecisionDay = 2;
+  state.lastProcessedDay = 1;
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 2, {
+    ...game.schedulerOptions(815),
+    dispatchNPC: options => Expeditions.dispatchNPC(game.world, game.tiles, { ...options, day: 2 })
+  });
+  assert.equal(oldRecord.status, "archived");
+  const deployed = Expeditions.getDeployedExpeditions(game.world, record.id, 2);
+  assert.equal(deployed.length, 3);
+  assert.equal(new Set(deployed.map(expedition => expedition.raidPartySlot)).size, 3);
+  const memberIds = deployed.flatMap(expedition => expedition.memberIds || []);
+  assert.equal(memberIds.length, 16);
+  assert.equal(new Set(memberIds).size, 16);
+});
+
 test("a level-10 autonomous rival assigns the Demon Lord to exactly one of three parties", () => {
   const game = fixture();
   for (const [index, tileId] of ["B", "C", "D"].entries()) {
