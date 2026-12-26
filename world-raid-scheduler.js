@@ -956,6 +956,14 @@
           defenderMembers=defenderActor.members;
         }
       }
+      // Rival-owned dungeons defend with the owner's hydrated roster, not a rank-only placeholder.
+      if(!targetExpedition&&targetKind!=="player_dungeon"&&site?.ownerDemonLordId&&typeof options.getRivalDemonLordActor==="function"){
+        const rival=options.getRivalDemonLordActor(String(site.ownerDemonLordId));
+        if(rival&&Array.isArray(rival.members)&&rival.members.length){
+          defenderActor={kind:"party",members:rival.members,partyId:String(rival.id||site.ownerDemonLordId),rival};
+          defenderMembers=rival.members.filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
+        }
+      }
       if(targetKind==="player_dungeon")defenderMembers=[];
       if(targetKind==="player_party"&&defenderMembers.length<1){
         operation.autoResolveAttemptDay=day;
@@ -1029,16 +1037,14 @@
           const updated=new Map(list(outcome.attackerRoster).map(member=>[String(member.id),member]));
           attackerRival.members=list(attackerRival.members).map(member=>updated.get(String(member.id))||member);
           if(attackerRival.members.length&&attackerRival.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))attackerRival.status="inactive";
+          if(typeof options.onRivalRaidRosterUpdated==="function")options.onRivalRaidRosterUpdated(String(attackerRival.id),outcome.attackerRoster,"attacker");
         }
       }
       if(outcome.defenderRoster&&defenderActor?.rival){
         const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
         defenderActor.rival.members=list(defenderActor.rival.members).map(member=>updated.get(String(member.id))||member);
-      }
-      if(outcome.defenderRoster&&defenderActor?.rival){
-        const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
-        defenderActor.rival.members=list(defenderActor.rival.members).map(member=>updated.get(String(member.id))||member);
         if(defenderActor.rival.members.length&&defenderActor.rival.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))defenderActor.rival.status="inactive";
+        if(typeof options.onRivalRaidRosterUpdated==="function")options.onRivalRaidRosterUpdated(String(defenderActor.rival.id),outcome.defenderRoster,"defender");
       }
       if(outcome.defenderRoster&&defenderActor?.party){
         const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
