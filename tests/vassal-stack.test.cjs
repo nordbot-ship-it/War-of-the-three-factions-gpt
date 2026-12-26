@@ -6,7 +6,8 @@ require("../engine.js");
 const E = window.GameEngine;
 function setup(){const state=E.createInitialState({id:"vassal-test",country:"Test",lat:0,lng:0});state.player.level=3;state.player.raceChosen=true;state.player.race="elf";const [key]=Object.entries(E.catalogs.units).find(([,u])=>["F","E"].includes(u.rank)&&Number(u.size||1)<=1);const summoned=E.summonUnit(state,key,4,{x:1,y:1},true);const vassal=E.createVassal(state,{name:"Stack Vassal",race:"elf",method:"recruitment",level:4,rank:"D"});return {state,stack:state.units.find(u=>u.id===summoned.id),vassal};}
 test("Vassal Veterancy and stat investment persist on its combat proxy and sync back after battle XP",()=>{
- const {state,vassal}=setup();
+ const {state,vassal:createdVassal}=setup();
+ const vassal=state.vassals.find(item=>item.id===createdVassal.id);
  vassal.veterancyRecord={stars:2,xp:250,veterancySP:0,spAwardVersion:2,veterancySPAwardedTotal:10};
  vassal.veterancyStars=2;vassal.veterancyLevel=2;
  vassal.statRanks.Power="A";vassal.statInvestment.Power=4;vassal.statProgress.Power=4;
