@@ -1,3 +1,33 @@
+## 2026-12-26 — Restore dungeon atlas display and add manual tileset selection
+
+**Status:** Implemented. All new dungeon-atlas tests and the cache-token integration check pass. Latest CI run [#1175](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52005297550) reported **375 tests, 372 passed, 3 failed**: one unrelated tactical Slime preference assertion plus the two previously known intelligence-market failures.  
+**Requirements-first commit:** `5e4ff8b4d9d4746f2d6bb6303fb6ffa474b8f590`.  
+**Implementation commits:** `1fed76f4f2b83db45276e38641586d17bb3cf66d`, `c0564593dd60c8587aa2b6ce939eee884377c2ac`, `d1f8d7565a58e24a965e309b19c223eaf49c968a`, `9c592c71d18cff65f16a6ef798a855983ded067d`, `3f58c573d2f63dc69ca5a93719898db6141aacfb`, `b82baa067f50e41abd672657b33935f4ed00f098`.
+
+### Behavior implemented
+
+- Centralized the fifteen atlas IDs and names, matching all fifteen `assets/dungeon/*_all_tiles.webp` files.
+- Added a persistent Dungeon Floor selector for Automatic (terrain) or any existing atlas. Manual choice overrides terrain without changing terrain data and applies to all dungeon floors.
+- `getDungeonTileset` honors a valid `state.dungeon.tilesetId` override, retains seeded terrain-based automatic pools, and returns Forest as the safe atlas fallback when terrain metadata is absent/unrecognized. Explicit Ocean remains invalid.
+- Dungeon atlas image URLs now resolve against the embedded `dev.html` document base URL and include a cache-busting token. Atlas images are preloaded; a failed selected atlas switches to Forest and displays a status notice.
+- Refreshed parent iframe and engine script cache tokens.
+- Added regression coverage for asset presence, manual overrides, save/load persistence, Automatic restoration, fallback behavior, Ocean exclusion, and UI/source integration.
+
+### Files changed
+
+- `engine.js` — atlas catalogue, manual override precedence and safe fallback.
+- `dev.html` — theme selector, asset URL resolution/preload/error handling, and engine cache token.
+- `index.html` — dungeon iframe cache token.
+- `tests/dungeon-tiles.test.cjs` — four additional atlas-selection/display regression tests and updated fallback assertions.
+- `tests/player-character-creation.test.cjs` — updated iframe cache-token expectation.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md` — documented selection and fallback behavior.
+
+### Remaining work
+
+- No implementation work remains for the requested atlas display/manual selection scope. A dedicated Hills atlas remains unavailable; it is not offered as a selectable theme.
+
+---
+
 ## 2026-12-26 — Add Chaos player character creation
 
 **Status:** Implemented. All six new character-creation regressions pass; the configured suite retains two unrelated pre-existing intelligence-market failures.  
