@@ -395,6 +395,39 @@ Intelligence is event-driven and separated by knowledge owner. Demon Lord report
 - startGuildGuestExplore(state, options) uses the same exploration pipeline but requires the party to belong to a registered guild and spends that guild's treasury. registerIntelligenceGuild is an integration hook for the guild system; it associates a party with a guild record and an explicit starting treasury. The full guild lifecycle and contract system remain separate work.
 - Initial tunable costs: country scouting is 80 + 25 × days Zenny; guild guest Explore uses the same default; a direct exploration raid is 40 + 3 × deployed adventurers Zenny. The country intelligence treasury is seeded once from its registered population and then persists. These are balancing defaults, not free information buttons.
 
+### Dungeon trap detection, disarming, and triggering
+
+Trap corridors use the same horizontal/vertical movement rules as ordinary corridors. Detection is checked lazily: a party only evaluates trap-detection chance when at least one living member is orthogonally adjacent to an active, still-unknown trap. If no unknown trap is adjacent, the engine does not calculate detection chance or spend random rolls on that turn.
+
+Every living individual checks independently. Rank is the base percentage; one strongest applicable stealth modifier is added, with a 99% cap. A party does not combine its members' chances into one group percentage. A stack with multiple creatures performs one separate detection roll per living creature.
+
+| Rank | Base detection |
+|---|---:|
+| F | 10% |
+| E | 20% |
+| D | 30% |
+| C | 45% |
+| B | 65% |
+| A | 75% |
+| S | 90% |
+| S+ | 93% |
+| SS | 95% |
+| SSR | 97% |
+| SSS | 99% |
+
+Stealth modifiers are:
+- +15 percentage points for dedicated stealth classes/roles such as Rogue, Assassin, Thief, Ninja, Shadow, Stalker, Infiltrator, and Spy.
+- +10 percentage points for Scout, Ranger, and Pathfinder roles when no stronger stealth classification applies.
+- +15 percentage points for creature types with stealth/ambush identities or profiles, including Imps/Cinder Imps, Rats, Bats, Goblins, Kobolds, and Dark Elves. Creature-catalogue definitions with both stealth and ambush preference at 55 or higher, or explicit stealth, ambush, burrowing, concealment, smoke, shadow, or mist abilities, also receive the specialist bonus.
+
+Bonuses do not stack. A Scout with a stronger stealth ability receives the +15 specialist modifier rather than +10. The check uses the member's own rank, class/role and creature profile.
+
+When an individual detects a trap, that location becomes known to that party; unrelated parties keep their own knowledge and continue making their own checks. A party stops repeating detection checks for a trap it already knows. The knowledge is retained in the defending side's dungeon state or the invading party's persistent party record. Rogue Spy reconnaissance can also return trap observations to the party intelligence feed.
+
+Entering an unknown active trap triggers it. Each living person/creature rolls its existing individual evasion independently. Every failed evasion deals 33% of that individual's current maximum HP (rounded up to whole HP); successful evasion takes no trap damage. Multi-creature stacks retain per-creature HP so partial trap damage does not incorrectly count a still-living creature as a casualty. The stack count changes only when an individual reaches zero HP. Triggering records the trap for the party but does not consume, disable, or remove it; another party can encounter it later.
+
+A discovered trap tile cannot be blindly traversed. A defending character can manually select a known adjacent trap in the combat Disarm panel. Disarming consumes all of that character's available Battle Points on each of two consecutive combat turns. Completion replaces the trap room with a normal corridor of the same orientation. Invading parties automatically pause and disarm a known adjacent trap using a party member over the same two-turn process. A party may instead route around the trap.
+
 ### Demon Lord vassal expeditions
 
 startDemonLordIntelOperation(state, options) dispatches one loyal vassal as a persistent field operation. A vassal cannot be away on two operations, redeployed into the dungeon, or released until the mission returns. The player must have sufficient AP, Zenny, and food before dispatch. Costs are paid once at departure and the report is delivered only at the due turn.
