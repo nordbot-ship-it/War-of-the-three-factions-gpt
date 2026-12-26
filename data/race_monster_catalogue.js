@@ -21916,7 +21916,7 @@
     skill.staminaCost=skill.resource==="stamina"?Math.round((7+index*0.65+stage*1.5)*(ultimate?1.5:1)):0;
     skill.manaCost=skill.resource==="mana"?Math.round((8+index*0.8+stage*1.5)*(ultimate?1.6:1)):0;
     skill.bpCost=ultimate?4:2+(index%3===2?1:0);
-    skill.statusEffects=creatureStatusEffect(name,unit,kind);
+    skill.statusEffects=creatureStatusEffect(rootSourceSkill?.name||name,unit,kind);
     skill.tags=[...new Set(effectTags)];
     skill.damageMultiplier=null;skill.baseDamage=0;skill.baseHealing=0;skill.baseShield=0;
     if(actionType==="physical"||actionType==="ranged"){
