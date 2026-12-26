@@ -8,7 +8,7 @@ When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve
 
 ## Current task: Replace dungeon tile art/catalog and assign tilesets by territory terrain
 
-**Status:** Core tile catalog/artwork implementation is committed and CI-verified; the user has now supplied the previously missing terrain-to-tileset assignments, and this follow-up completes that mapping.  
+**Status:** Core tile catalog/artwork implementation and all terrain mappings supported by uploaded atlas assets are committed and CI-verified; the dedicated Hills atlas remains outstanding because the repository does not contain that asset.  
 **Task type:** Dungeon tile catalog, room placement, terrain-to-tileset selection, and tile-art rendering.  
 **Authorized by:** The original dungeon atlas instructions and the user's explicit terrain mapping update in this conversation on 2026-12-25.  
 **Verified baseline for this follow-up:** Latest `main` commit inspected: `0d59538fd9ace421020586c358c8aa2829b35092`.  
@@ -109,6 +109,18 @@ Known asset-name bindings from the existing atlas inventory:
 
 **Repository verification required before implementation:** The prior atlas inventory contains no separately named Hills atlas. Inspect the current `assets/dungeon/` directory and all asset paths on the latest `main` before editing. Do not silently substitute Mountain or another atlas for Hills. If no Hills atlas exists, record that specific missing-asset blocker and leave only the Hills atlas binding unresolved; implement and test all other confirmed terrain mappings. Ocean must be explicitly excluded, not treated as an ordinary unmapped playable terrain.
 
+### Follow-up repository verification — 2026-12-25
+
+The follow-up started from latest `main` commit `0d59538fd9ace421020586c358c8aa2829b35092`; the required specification-first update was committed and verified as `37849b8d2872e04cfcf15990190deb442e3a50b9` before source edits.
+
+- `engine.js` contains `DUNGEON_TILESET_OPTIONS` and `getDungeonTileset(state)`. Theme choice is deterministic from the world seed using the existing modulo-based selection; all floors share the selected theme.
+- `dev.html` contains atlas display labels for the existing terrain atlas IDs and builds the image URL as `assets/dungeon/<theme>_all_tiles.webp`. The UI can describe the missing dedicated Hills atlas without changing tile rendering.
+- The full recursive repository tree contains 488 paths and no path with “hill” in its name. `assets/dungeon/` contains the 15 atlases previously inventoried, but no `hills_all_tiles.webp`. The Hills-specific atlas choice therefore cannot safely be rendered yet.
+- `terrain_data.js` encodes Plains, Forest, Desert, Mountains, Hills, Volcano, Arcane Rift, Tundra, Mesa, Lakeland, Riverland, and Coastland as playable terrain codes. Ocean exists only as a water-class descriptor in `index.html` and is not among the playable terrain codes.
+- `tests/dungeon-tiles.test.cjs` already existed and was already included in `.github/workflows/tactical-skill-ai.yml`; no workflow edit or `index.html` terrain handoff change is necessary for this follow-up.
+- No save fields, save version, migration, or persistence behavior need to change.
+
+
 #### 5. Eight visual variants per tile
 
 1. The new atlas images contain the listed tile-icon columns with eight numbered visual variants.
@@ -202,6 +214,20 @@ Inspected latest `main` at `20f8c309afb8b10c8d59641bb9d53aa34562b027` and verifi
 - The exact policy for selecting among multiple theme options in a terrain's group is not explicitly stated. Use one automatically selected theme per dungeon, derived from the starting territory terrain and the game's world seed, consistently across all floors; record this as an implementation default unless the user directs otherwise.
 - Preserve all current save formats and do not add a migration. New optional art-variant properties are additive; legacy missing variants should use a render-safe fallback without destructive rewriting.
 - The prior trap-detection/disarming task remains separately specified below and is deferred; this task does not authorize changes to its unresolved balance values or implementation.
+
+
+### Follow-up implementation progress — 2026-12-25
+
+**Terrain mapping implementation commits:**
+- `engine.js` complete playable-terrain choices and Ocean exclusion by omission from the map: `68f359b51250270307a513c9d3e195baf9f2adc0`.
+- `tests/dungeon-tiles.test.cjs` full terrain matrix, per-choice atlas-file existence, Plains/Forest separation, Desert/Arcane Rift exclusions, Volcano Estate choice, and Ocean exclusion: `747dc5769a366a34bc8148885c3bb8bcd141c4ec`.
+- `dev.html` explicit notice when a Hills dungeon lacks its dedicated atlas: `9c0adbc24565f8758319aa337fc48d7e0ca822fb`.
+- `SYSTEMS.md` updated terrain/theme table and missing Hills asset note: `8118735735090f065df2bf5b1fa700772c788a8f`.
+
+**Validation:** GitHub Actions workflow run `51915343200` for commit `8118735735090f065df2bf5b1fa700772c788a8f` completed successfully. Engine syntax, embedded `index.html` script syntax, embedded `dev.html` script syntax, and the configured Node regression suite all passed.
+
+**Remaining limitation:** A dedicated `hills_all_tiles.webp` file is not present anywhere in the repository. Hills continues to select only the existing Mines / Vampiric Estate / Abandoned Castle atlas choices. The dungeon UI clearly identifies the missing dedicated Hills atlas; no other atlas is falsely substituted for it. Add the Hills atlas asset in a later task to enable the fourth Hills-specific option.
+
 
 
 ## Deferred task: Implement dungeon trap detection, avoidance, disarming, and triggering
@@ -358,16 +384,3 @@ The original documentation bootstrap created the project implementation records 
 The exact missing final instruction from Diplomacy System Design (4) remains unavailable. The user has now independently supplied the trap-detection mechanics in the current conversation; only the trap requirements written under the current task above are authorized for implementation. Do not infer any of the still-missing dungeon-artwork or unused-tile requirements from other chats, summaries, or assistant recollections.
 
 ## Mandatory pre-code documentation gate
-
-For every implementation task, the current task record must be updated, committed, and verified before any source-code or gameplay-code edits begin.
-
-Required sequence:
-
-1. Inspect the latest `main` commit and existing project records.
-2. Extract requirements only from explicit instructions in the current conversation and confirmed repository decisions.
-3. Update this file with confirmed requirements, constraints, acceptance criteria, relevant repository files, planned tests, save/persistence impact, and unresolved blockers.
-4. Commit this specification update and read it back from GitHub to verify its contents.
-5. Only after successful verification may source-code changes begin.
-6. Update `IMPLEMENTATION_LOG.md` with actual work, changed files, tests, and commit SHAs as implementation progresses.
-
-If a necessary instruction cannot be retrieved, mark the dependent work **BLOCKED** and do not guess or implement it. Never substitute details from another conversation or an incomplete summary.
