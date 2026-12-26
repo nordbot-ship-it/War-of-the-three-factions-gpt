@@ -1,6 +1,6 @@
 ## Current task: Restore dungeon tile atlas display and allow free theme selection
 
-**Status:** Requirements recorded; implementation not started.  
+**Status:** Implemented. All dungeon-atlas and manual-theme regressions pass; latest CI run reports 372 passed and 3 unrelated failures (two intelligence-market assertions and one tactical Slime preference assertion).  
 **Date:** 2026-12-26  
 **Task type:** Repair atlas visibility and add a persistent player-selected dungeon tileset independent of territory terrain.  
 **Requirements source:** Current user request in this conversation.  
@@ -56,6 +56,26 @@
 - `tests/dungeon-tiles.test.cjs` and/or new focused UI test — atlas availability, override/automatic/fallback behavior and UI wiring.
 - `index.html` — refresh iframe cache token if needed for updated dungeon UI.
 - `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — documented behavior and verification.
+
+### Implementation completed
+
+- Added a central catalogue of all fifteen atlas IDs that correspond to real files in `assets/dungeon`. The selector is generated from that catalogue, so it cannot offer a nonexistent Hills theme.
+- Updated `getDungeonTileset(state)` to honor `state.dungeon.tilesetId` before terrain rules. Automatic mode keeps the existing terrain/seed pools; missing or unrecognized terrain uses the valid Forest fallback. Explicit Ocean remains invalid.
+- Added the Dungeon Floor theme selector for Automatic (terrain) and all fifteen atlas choices. Manual selection changes `state.dungeon.tilesetId`, applies globally to every floor, and is persisted by the existing dungeon save serializer without a schema change.
+- Changed atlas background URLs to resolve against `document.baseURI` inside the dungeon iframe and include a cache-busting token. Added image preloading and a visible load-error notice; failed non-Forest atlases switch to the Forest fallback.
+- Refreshed both the engine script cache token and parent dungeon iframe token.
+- Extended `tests/dungeon-tiles.test.cjs` to cover all checked-in assets, manual override precedence, save/load persistence, returning to Automatic, missing-terrain fallback, Ocean exclusion, and UI/url/error-handling integration. Updated the existing player-creation/UI regression's expected iframe cache token.
+
+**Files changed:** `engine.js`, `dev.html`, `index.html`, `tests/dungeon-tiles.test.cjs`, `tests/player-character-creation.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, and `IMPLEMENTATION_LOG.md`.
+
+**Key commits:** requirements-first `5e4ff8b4d9d4746f2d6bb6303fb6ffa474b8f590`; engine atlas catalogue/override/fallback `1fed76f4f2b83db45276e38641586d17bb3cf66d`; dungeon selector/asset resolution `c0564593dd60c8587aa2b6ce939eee884377c2ac`; parent iframe cache refresh `d1f8d7565a58e24a965e309b19c223eaf49c968a`; atlas regressions `9c592c71d18cff65f16a6ef798a855983ded067d`; integration cache-token regression `3f58c573d2f63dc69ca5a93719898db6141aacfb`; systems documentation `b82baa067f50e41abd672657b33935f4ed00f098`.
+
+### Validation
+
+- GitHub Actions [Tactical skill AI checks run #1175](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52005297550): **375 tests, 372 passed, 3 failed**. All new dungeon-atlas tests passed, and the Stats-page layout/cache-token regression passed after refreshing its expected iframe cache version.
+- The three failures in that run were an existing tactical Uncaring Slime skill-preference assertion and the two previously recorded intelligence-market currency/expired-quote assertions; they are unrelated to dungeon atlas selection.
+- JavaScript/embedded-script syntax validation completed without a syntax error.
+- No save schema/version change or migration.
 
 ---
 
