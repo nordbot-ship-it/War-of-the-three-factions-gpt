@@ -1,4 +1,84 @@
 // Rival Demon Lord turn logic, shared by the game page and rival-worker.js.
+// Compact projection from the authoritative unified Demon Lord record to the
+// world scheduler's operational actor snapshot. Tactical battles still hydrate
+// the full simulation from the unified database when a raid is ready to resolve.
+const WORLD_RAID_MEMBER_FIELDS = Object.freeze([
+ "id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise",
+ "rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily",
+ "elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal",
+ "isDemonLord","isLeader","kills","veterancy","veterancyRecord","veterancyBaseName",
+ "veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId",
+ "stats","statRanks","statInvestment","statProgress","sp","skills"
+]);
+function snapshotWorldRaidMember(member, raidType) {
+ const snapshot = {};
+ for (const key of WORLD_RAID_MEMBER_FIELDS) {
+  if (member?.[key] !== undefined) snapshot[key] = JSON.parse(JSON.stringify(member[key]));
+ }
+ if (raidType) snapshot._raidMemberType = raidType;
+ return snapshot;
+}
+function worldRaidDecisionOffset(id) {
+ let hash = 2166136261;
+ for (const character of String(id)) {
+  hash ^= character.charCodeAt(0);
+  hash = Math.imul(hash, 16777619);
+ }
+ return (hash >>> 0) % 5;
+}
+function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
+ if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
+ const id = String(lord.id);
+ const territoryId = String(lord.homeTerritoryId || lord.territoryIds?.[0] || "");
+ if (!territoryId) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
+ const definition = lord.creatureBaseData || {};
+ const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? definition.hp) || 0);
+ const leaderMaxHp = Math.max(1, Number(lord.maxHp ?? definition.baseResources?.hp ?? definition.hp) || 1);
+ const leader = snapshotWorldRaidMember({
+  id, name: String(lord.name || "Rival Demon Lord"),
+  status: leaderHp > 0 && String(lord.status || "active") === "active" ? "active" : String(lord.status || "dead"),
+  hp: leaderHp, maxHp: leaderMaxHp, count: 1, size: Number(definition.size) || 1,
+  totalSize: Number(definition.size) || 1, maxStack: 1,
+  rank: String(lord.rank || "E"), overallRank: String(lord.overallRank || lord.rank || "E"),
+  level: Math.max(1, Math.floor(Number(lord.level) || 1)),
+  xp: Math.max(0, Number(lord.xp) || 0), totalXP: Math.max(0, Number(lord.totalXP) || 0),
+  baseXP: Math.max(0, Number(definition.baseXP) || 0), unitKey: "demon_lord",
+  species: String(lord.species || "demon_lord"), race: String(lord.activeRace || lord.race || "Demon Lord"),
+  raceFamily: String(lord.assignedRace || lord.race || "demon_lord"),
+  elementalAffinity: String(lord.activeElementalAffinity || lord.elementalAffinity || "dark"),
+  attackElement: String(lord.activeElementalAffinity || lord.elementalAffinity || "dark"),
+  damage: Number(definition.damage) || 8, speed: Number(definition.speed) || 10,
+  range: Number(definition.range) || 1, role: "demon_lord", isDemonLord: true,
+  isLeader: true, equipment: lord.equipment || {}, skills: lord.skills || [],
+  stats: lord.stats || {}, statRanks: lord.stats || {}, statInvestment: lord.statInvestments || {},
+  veterancy: lord.veterancy, veterancyRecord: lord.veterancyRecord,
+  veterancyRank: lord.veterancyRank, veterancyLevel: lord.veterancyLevel,
+  veterancyTitle: lord.veterancyTitle, veterancyBadge: lord.veterancyBadge
+ }, "demon_lord");
+ const stacks = Array.isArray(lord.armies?.stacks) ? lord.armies.stacks :
+  (Array.isArray(lord.army) ? lord.army : []);
+ const livingUnits = stacks.filter(unit => unit &&
+  !["dead","defeated","captured","absorbed"].includes(String(unit.status || "active").toLowerCase()) &&
+  Number(unit.hp ?? 1) > 0 && Number(unit.count ?? 1) > 0)
+  .map(unit => snapshotWorldRaidMember(unit, unit.vassalId || unit.vassal ? "vassal" : "unit"));
+ const recordStatus = String(lord.status || "active").toLowerCase();
+ const simulated = Math.max(0, Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn) || 0)) > 0;
+ const isDead = recordStatus === "dead" || leaderHp <= 0;
+ // Newly generated Lords are registered immediately but stay out of the raid
+ // queue until their first cohort pass has produced a living unit roster.
+ const isEligible = !isDead && recordStatus === "active" && simulated && livingUnits.length > 0;
+ const safeDay = Math.max(1, Math.floor(Number(day) || 1));
+ return {
+  id, name: leader.name, countryId: lord.countryId || null, faction: "chaos",
+  tileId: territoryId, members: [leader, ...livingUnits],
+  knownDungeonIds: Array.isArray(lord.knownDungeonIds) ? [...lord.knownDungeonIds].map(String) : [],
+  status: isDead ? "dead" : isEligible ? "active" : "inactive",
+  nextDecisionDay: Math.max(safeDay + 1,
+   Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
+  currentExpeditionId: lord.activeExpeditionId || null
+ };
+}
+
 function syncRivalDemonLordRecordFromState(lord,sim){
  const p=sim.player;
  lord.assignedRace=String(p.assignedRace||lord.assignedRace||lord.race||"");
@@ -45,7 +125,13 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
   const strategy={
    seed,batchSize:50,maxActions:1000,
    onBatchProgress:onProgress,
-   onBatchSaved:records=>{for(const lord of records||[])runtimeStates.delete(lord?.id);},
+   onBatchSaved:records=>{
+    for(const lord of records||[])runtimeStates.delete(lord?.id);
+    if(typeof onRecordsSaved==="function"){
+     const savedActors=(records||[]).filter(Boolean).map(lord=>buildRivalDemonLordWorldRaidActor(lord,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)));
+     if(savedActors.length)onRecordsSaved(savedActors);
+    }
+   },
    getAvailableActions:(lord,context)=>{
     let sim=runtimeStates.get(lord.id);
     if(!sim){
@@ -106,3 +192,5 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
   };
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
 }
+
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor};
