@@ -8929,8 +8929,13 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     "evolution","evolutionMilestones","evolutionRootId","evolvesFrom","evolvesTo",
     "unitKey","creatureDefinitionId","baseXP","name","role",
     "elementalAffinity","attackElement","classProgression","classPersonality",
-    "creatureSkillPools","ultimateSkillId","skills","unlockedSkills","unlockedSkillIds",
-    "activeSkills","passiveSkills","veterancyBaseName"
+    "creatureSkillPools","skillPools","ultimateSkillId","selectedUltimateSkillId",
+    "unlockedUltimateSkillIds","unlockedActiveSkillIds","unlockedPassiveSkillIds",
+    "skills","unlockedSkills","unlockedSkillIds","activeSkills","passiveSkills",
+    "veterancySkillState","personality","personalityProfileVersion","icon","damage",
+    "size","totalSize","maxStack","poise","baseStats","physicalResistance","magicalResistance",
+    "magicAttackMultiplier","lifestealPercent","attackEffects","racialCombatTraits",
+    "veterancyBaseName"
   ]);
   function copyWorldBattleProgression(target,source){
     if(!target||!source)return;
