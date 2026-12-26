@@ -148,17 +148,17 @@ test("Demon Lord race disclosures follow current Knowledge rank after rank-ups a
 
   // Trigger the generic cache before ranking up, matching normal engine/UI access.
   assert.equal(E.characterStatRank(state.player, "Knowledge"), "E");
-  E.rankUpStat(state, "Knowledge");
+  E.investDemonLordStat(state, "Knowledge", 2);
   assert.equal(state.player.stats.Knowledge, "D");
   assert.equal(state.player.statRanks.Knowledge, "D");
   assert.equal(E.getDemonLordRaceEligibility(state, "oni").requirementsRevealed, true);
   assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, false);
 
-  E.rankUpStat(state, "Knowledge");
+  E.investDemonLordStat(state, "Knowledge", 5);
   assert.equal(state.player.stats.Knowledge, "C");
   assert.equal(E.getDemonLordRaceEligibility(state, "dragon").requirementsRevealed, true);
 
-  E.rankUpStat(state, "Knowledge");
+  E.investDemonLordStat(state, "Knowledge", 10);
   assert.equal(state.player.stats.Knowledge, "B");
   for (const race of ["human", "oni", "demonic", "elf", "dwarf", "slime", "beast", "fairy", "vampiric", "dragon", "fallen_angel"]) {
     assert.equal(E.getDemonLordRaceEligibility(state, race).requirementsRevealed, true, race + " requirements should be visible at B Knowledge");
@@ -183,14 +183,17 @@ test("every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resou
   state.player.stamina = 30;
   state.player.mana = 30;
 
-  E.rankUpStat(state, "Body");
+  state.player.sp = 4;
+  E.investDemonLordStat(state, "Body", 1);
+  E.investDemonLordStat(state, "Body", 1);
   assert.equal(state.player.stats.Body, "D");
   assert.equal(state.player.maxHp, 125);
   assert.equal(state.player.hp, 105, "Body rank-up should preserve absolute missing HP while adding the cap increase");
   assert.ok(state.player.maxStamina > originalStamina);
   assert.equal(state.player.stamina, 30 + (state.player.maxStamina - originalStamina));
 
-  E.rankUpStat(state, "Magic");
+  E.investDemonLordStat(state, "Magic", 1);
+  E.investDemonLordStat(state, "Magic", 1);
   assert.equal(state.player.stats.Magic, "D");
   assert.ok(state.player.maxMana > originalMana);
   assert.equal(state.player.mana, 30 + (state.player.maxMana - originalMana));
@@ -497,4 +500,43 @@ test("rival dungeon construction and summoning actions use real engine AP costs"
   const currency=E.executeRivalDemonLordAction(state,currencyAction);
   assert.equal(beforeCurrencyAP-state.player.ap,currency.apCost);
   assert.ok(state.inventory.gold>beforeGold,"currency crafting should increase the rival treasury");
+});
+
+test("Demon Lord attribute investment spends one SP per click, affects pending stats, and auto-ranks at thresholds", () => {
+  const state = createState();
+  state.player.sp = 2;
+  const before = E.combatAttributes(state.player).bodyMultiplier;
+  const first = E.investDemonLordStat(state, "Body", 1);
+  assert.equal(state.player.sp, 1);
+  assert.equal(state.player.stats.Body, "E");
+  assert.equal(first.investment, 1);
+  assert.equal(E.demonLordStatInvestment(state, "Body").required, 2);
+  assert.ok(E.combatAttributes(state.player).bodyMultiplier > before);
+  const second = E.investDemonLordStat(state, "Body", 1);
+  assert.equal(state.player.sp, 0);
+  assert.equal(state.player.stats.Body, "D");
+  assert.equal(second.investment, 0);
+  assert.deepEqual(second.advancements.map(item => [item.from, item.to]), [["E", "D"]]);
+
+  const partial = createState();
+  partial.player.sp = 1;
+  E.investDemonLordStat(partial, "Magic", 1);
+  const loaded = E.load(E.save(partial));
+  assert.equal(E.demonLordStatInvestment(loaded, "Magic").invested, 1);
+});
+
+test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks", () => {
+  assert.ok(ui.includes("data-invest-stat="));
+  assert.ok(ui.includes("Invest +1 SP"));
+  assert.ok(ui.includes("SP invested"));
+  const attributes = ui.slice(ui.indexOf("<h3>Attributes</h3>"), ui.indexOf("<h3>Level requirements</h3>"));
+  const requirements = ui.slice(ui.indexOf("<h3>Level requirements</h3>"), ui.indexOf("<h3>Development controls</h3>"));
+  assert.ok(attributes.includes("${progress.required?"), "stat SP thresholds must remain visible at every Knowledge rank");
+  assert.ok(requirements.includes("Player kills:"));
+  assert.ok(requirements.includes("Monster kills:"));
+  assert.ok(requirements.includes("knowledgeRank>=3?"));
+  assert.ok(requirements.includes("Experience points:"));
+  assert.ok(!requirements.includes("undisclosed"));
+  assert.ok(requirements.indexOf("Player kills:") < requirements.indexOf("knowledgeRank>=3?"), "only XP should be behind the Knowledge gate");
+  assert.ok(ui.includes("u.isNamedAdventurer===true||u.isAdventurer===true"), "resource temperament is an adventurer-only control");
 });

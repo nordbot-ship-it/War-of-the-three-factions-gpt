@@ -291,3 +291,40 @@ test("a deployment containing multiple persistent parties preserves separate com
   }
   assert.ok([...stacks.values()].every(partyIds => partyIds.size === 1), "separate parties must not be mixed into the same combat stack");
 });
+
+test("active roster adventurers retain SP, stat investment, and partial rank progress after a raid", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 20000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const party = E.getAdventurerParties(state, "test-country")[0];
+  const members = party.memberIds.slice(0, 2).map(id => registry.adventurers[id]);
+  const tracked = members[0];
+  members.forEach((member, index) => {
+    member.role = index === 0 ? "tank" : "melee";
+    member.formation = "frontline";
+    member.behaviors = ["frontline", "defensive"];
+  });
+  tracked.sp = 5;
+  tracked.statInvestment = { Magic: 0, Mana: 0, Body: 0, Power: 17, Knowledge: 0 };
+  tracked.statProgress = { Magic: 0, Mana: 0, Body: 0, Power: 17, Knowledge: 0 };
+  tracked.resourcePersonality = "reservist";
+  E.startCombat(state, "Roster Stat Persistence Test", { adventurers: members, partySize: members.length });
+  const combatCopy = state.combat.enemies.find(enemy => enemy.id === tracked.id);
+  assert.ok(combatCopy);
+  combatCopy.sp = 4;
+  combatCopy.statInvestment.Power = 23;
+  combatCopy.statProgress.Power = 23;
+  combatCopy.resourcePersonality = "explosive";
+  combatCopy.status = "escaped";
+  for (const enemy of state.combat.enemies) enemy.status = "escaped";
+  E.endBattle(state);
+  assert.equal(registry.adventurers[tracked.id].sp, 4);
+  assert.equal(registry.adventurers[tracked.id].statInvestment.Power, 23);
+  assert.equal(registry.adventurers[tracked.id].statProgress.Power, 23);
+  assert.equal(registry.adventurers[tracked.id].resourcePersonality, "explosive");
+  const restored = E.load(E.save(state));
+  const restoredMember = restored.world.order.namedAdventurers.adventurers[tracked.id];
+  assert.equal(restoredMember.statInvestment.Power, 23);
+  assert.equal(restoredMember.statProgress.Power, 23);
+  assert.equal(restoredMember.resourcePersonality, "explosive");
+});

@@ -476,3 +476,33 @@ test("world autoresolve records participation to persistent named adventurers", 
   assert.equal(hero.veterancyRecord.career.battles, 1);
   assert.equal(hero.veterancyRecord.career.battlesSurvived, 1);
 });
+
+test("allied monster stacks ignore resource conservation and Veterancy-derived resource preferences", () => {
+  const monster = {
+    id: "resource-blind-monster",
+    unitKey: "rat",
+    creatureSkillPools: true,
+    isAdventurer: false,
+    resourcePersonality: "reservist",
+    classPersonality: { survival: { resource_conservation: 100 } },
+    veterancyPersonality: { survival: { resource_conservation: 100 } },
+    playstyle: { survival: { resource_conservation: 100 } }
+  };
+  assert.equal(E.resourceConservationScore(monster), 0);
+  assert.equal(E.resourceConservationScore({ vassal: true, resourcePersonality: "reservist" }), 0);
+});
+
+test("adventurer resource management uses its own temperament or class profile, never Veterancy", () => {
+  const hero = makeHero({
+    classPersonality: { survival: { resource_conservation: 80 } },
+    veterancyPersonality: { survival: { resource_conservation: 0 } },
+    playstyle: { survival: { resource_conservation: 40 } }
+  });
+  assert.equal(E.resourceConservationScore(hero), 80);
+  hero.resourcePersonality = "explosive";
+  assert.equal(E.resourceConservationScore(hero), 0);
+  hero.resourcePersonality = "balanced";
+  assert.equal(E.resourceConservationScore(hero), 50);
+  hero.resourcePersonality = "reservist";
+  assert.equal(E.resourceConservationScore(hero), 100);
+});

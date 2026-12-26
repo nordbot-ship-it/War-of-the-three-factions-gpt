@@ -21842,7 +21842,6 @@
       Object.assign(unit.playstyle.skill_preferences,{tank:0,physical_fighter:100,ranged_fighter:0,physical:100,ranged:0,spell:0,support:0,offensive:100,defensive:0,control:0,healing:0,shielding:0,buff:0});
       Object.assign(unit.playstyle.party_leadership,{raid_leadership:0,aggressiveness:100,caution:0,tactical_intelligence:0,recklessness:100,formation_adaptation:0,stealth_preference:0,ambush_preference:0,enemy_formation_disruption:0,prisoner_protection_no_capture:0,prisoner_rescue:0,objective_priority:0,reinforcement_preference:0});
     }
-    unit.resourcePersonality=unit.personality==="explosive"?"explosive":unit.personality==="reservist"?"reservist":"balanced";
     unit.personalityProfileVersion=1;
     unit.personalitySeed=creatureHash(unit.id+":profile");
     delete unit.playstyleTemplate;

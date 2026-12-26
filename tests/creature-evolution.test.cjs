@@ -331,7 +331,6 @@ const PERSONALITIES = new Set([
   "bloodthirsty","cautious","protective","proud","curious","explosive",
   "reservist","simple","uncaring"
 ]);
-const RESOURCE_PERSONALITIES = new Set(["balanced","explosive","reservist"]);
 const PLAYSTYLE_GROUPS = {
   formation:["frontline","midline","backline","flanker","backstab"],
   movement:["close_distance","maintain_distance","create_distance","split_from_stack","flank","backstab","pursue","disengage","return_to_formation","protect_position"],
@@ -350,7 +349,7 @@ test("every base creature and evolution has a complete playstyle and personality
 
   for (const form of units) {
     assert.ok(PERSONALITIES.has(form.personality), form.id + " personality archetype");
-    assert.ok(RESOURCE_PERSONALITIES.has(form.resourcePersonality), form.id + " resource personality");
+    assert.equal(Object.prototype.hasOwnProperty.call(form,"resourcePersonality"), false, form.id + " creatures must not define resource-conservation personalities");
     assert.equal(form.personalityProfileVersion, 1, form.id + " profile version");
     for (const [group, keys] of Object.entries(PLAYSTYLE_GROUPS)) {
       const values = form.playstyle?.[group];
@@ -498,9 +497,24 @@ test("creature active skill executes in combat and applies damage", () => {
 
   E.startCombat(state, "Creature Skill Test", { partySize: 2 });
   const enemies = state.combat.enemies;
-  const hpBefore = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
-  E.nextBattleTurn(state);
-  const hpAfter = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
+  const target = enemies[0];
+  target.position = { x: unit.position.x + 1, y: unit.position.y };
+  target.stamina = 0; // Prevent random dodge, block, or parry reactions.
+  target.evasion = 0;
+  skill.accuracy = 100;
+  for (const enemy of enemies) if (enemy !== target) enemy.status = "defeated";
+  unit.turnBP = 10;
+  const hpBefore = target.hp;
+  const originalRandom = Math.random;
+  let hpAfter;
+  try {
+    // Fix the combat roll so this test covers skill execution, not hit-roll variance.
+    Math.random = () => 0.5;
+    E.nextBattleTurn(state);
+    hpAfter = target.hp;
+  } finally {
+    Math.random = originalRandom;
+  }
 
   assert.ok(state.combat.log.some(line => line.includes("used " + skill.name)), "creature should execute its unlocked skill");
   assert.ok(hpAfter < hpBefore, "creature skill should damage an invader");
