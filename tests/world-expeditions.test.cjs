@@ -224,6 +224,22 @@ test("player dispatch persists only the selected member identities", () => {
   assert.deepEqual(expedition.memberSnapshot.map(member => member.id), ["player", "unit-2"]);
 });
 
+test("legacy player expedition already stationed at home is treated as returned", () => {
+  const world = {};
+  const expedition = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, originTileId: "A", destinationTileId: "C",
+    homeTileId: "A", members: [{ id: "legacy-returned-vassal", speed: 10 }]
+  });
+  const record = world.expeditions.parties[expedition.id];
+  record.status = "arrived";
+  record.currentTileId = "A";
+  record.missionStatus = "arrived";
+  delete record.returnedDay;
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", 1), 0);
+  assert.equal(record.missionStatus, "returned");
+  assert.equal(record.returnedDay, 1);
+});
+
 test("one Demon Lord may deploy three independent player parties but not a fourth", () => {
   const world = {};
   const parties = ["raid-a", "raid-b", "raid-c"].map((raidPartyId, index) =>
