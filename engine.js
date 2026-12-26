@@ -8980,9 +8980,7 @@
       visit(equipment);
       return clampBattle(score,0,60);
     }
-    const isVassalMember=member=>!!member&&(member.vassal===true||member.isVassal===true||!!member.vassalId||member._raidMemberType==="vassal");
     function veterancyScore(member){
-      if(!isDemonLord(member)&&!isVassalMember(member))return 0;
       return clampBattle(Math.floor(Number(member?.veterancyRecord?.stars??member?.veterancyStars??member?.veterancyLevel)||0),0,10);
     }
     function worldStatPowerProfile(member){
@@ -9039,7 +9037,7 @@
       const baseXP=Math.max(0,Number(member.baseXP)||0);
       const baseTypePower=Math.max(1,(10+attack*2.2+Math.sqrt(unitMaxHp)*2.1+defense*.9+Math.min(8,baseXP*.015))*clampBattle(Math.sqrt(size),.7,1.8)*count);
       const vet=veterancyScore(member);
-      const veterancyEligible=isDemonLord(member)||isVassalMember(member);
+      const veterancyEligible=vet>0;
       const veterancyMultiplier=1+Math.min(1.4,Math.log1p(vet)*.42);
       const statProfile=worldStatPowerProfile(member),statPowerMultiplier=statProfile.multiplier;
       const level=Math.max(1,Number(member.level)||Number(member.characterLevel)||1);
