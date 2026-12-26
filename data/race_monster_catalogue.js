@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   const catalog = window.GameMonsterCatalog;
-  if (!catalog || !catalog.units) throw new Error("Base monster catalogue must load before race monster catalogue.");
+  if (!catalog || !catalog.units || !catalog.characterTemplates) throw new Error("Base monster and character catalogues must load before race monster catalogue.");
   const roleTemplates = {
     rat: catalog.units.rat.playstyle,
     orc: catalog.units.orc.playstyle,
@@ -21358,6 +21358,7 @@
       }
     };
     const lineage = unit.raceSummonRequirement;
+    unit.raceFamily=String(unit.raceFamily||lineage||unit.race||"");
     // Race-specific combat identity metadata. These values are stored on the
     // catalogue unit; lifesteal and resistance multipliers still need combat
     // resolution hooks before they become active combat effects.
@@ -21485,6 +21486,7 @@
     ["Predatory Instinct","Natural Endurance","Keen Reflexes","Lineage Resilience","Ancient Vitality"]
   ];
   for (const [baseId,unit] of Object.entries(catalog.units)) {
+    if(unit.isBaseCharacterTemplate===true)continue;
     unit.skillPools = unit.skillPools && typeof unit.skillPools === "object" ? unit.skillPools : {};
     unit.skillPools.passive = Array.isArray(unit.skillPools.passive) ? unit.skillPools.passive : [];
     unit.skillPools.active = Array.isArray(unit.skillPools.active) ? unit.skillPools.active : [];
@@ -21668,6 +21670,7 @@
     fallen_angel_abyssal: ["Abyssal Archseraph", "Void Seraph King", "Fallen God Seraph"]
   });
 
+  const characterTemplateIds = Object.keys(catalog.characterTemplates);
   const baseCreatureIds = Object.keys(catalog.units);
   const missingEvolutionNames = baseCreatureIds.filter(id => !Object.prototype.hasOwnProperty.call(evolutionNames, id));
   const unknownEvolutionNames = Object.keys(evolutionNames).filter(id => !catalog.units[id]);
@@ -21839,7 +21842,6 @@
       Object.assign(unit.playstyle.skill_preferences,{tank:0,physical_fighter:100,ranged_fighter:0,physical:100,ranged:0,spell:0,support:0,offensive:100,defensive:0,control:0,healing:0,shielding:0,buff:0});
       Object.assign(unit.playstyle.party_leadership,{raid_leadership:0,aggressiveness:100,caution:0,tactical_intelligence:0,recklessness:100,formation_adaptation:0,stealth_preference:0,ambush_preference:0,enemy_formation_disruption:0,prisoner_protection_no_capture:0,prisoner_rescue:0,objective_priority:0,reinforcement_preference:0});
     }
-    unit.resourcePersonality=unit.personality==="explosive"?"explosive":unit.personality==="reservist"?"reservist":"balanced";
     unit.personalityProfileVersion=1;
     unit.personalitySeed=creatureHash(unit.id+":profile");
     delete unit.playstyleTemplate;
@@ -21865,7 +21867,14 @@
     return effects;
   }
   function hydrateCreatureSkill(skill,unit,index,kind) {
-    const name=String(skill.name||"Creature Skill"),value=name.toLowerCase(),stage=Math.max(0,Number(unit.evolution)||0),ultimate=kind==="ultimate";
+    const name=String(skill.name||"Creature Skill"),stage=Math.max(0,Number(unit.evolution)||0),ultimate=kind==="ultimate";
+    const rootId=String(unit.evolutionRootId||unit.id||"");
+    const rootDefinition=catalog.units[rootId]||unit;
+    const rootActiveIndex=Math.max(0,Math.floor(Number(index)||0));
+    const rootSourceSkill=kind==="active"?(rootDefinition.skillPools?.active||[])[rootActiveIndex]:null;
+    // Evolved display names include creature titles (e.g. "Wyrmguard"), which
+    // must never change how the original ability itself is classified.
+    const value=String(rootSourceSkill?.name||name).toLowerCase();
     skill.type=kind;skill.kind=kind;skill.effectSchemaVersion=1;
     if(kind==="passive"){
       const modifiers={damageMultiplier:0,physicalDamageMultiplier:0,magicDamageMultiplier:0,elementalDamageMultiplier:0,damageReduction:0,accuracy:0,evasion:0,healingMultiplier:0,healingReceivedMultiplier:0,staminaCostMultiplier:0,manaCostMultiplier:0,statusResistance:0};
@@ -21889,7 +21898,8 @@
     const control=/root|bind|snare|entangle|trap|pinning|stun|freeze|frost|slow|cripple|suppress|fear|taunt|mark|weaken|curse|hex|disorient|silence|suffocate|challenge/.test(value);
     const spell=/bolt|blast|arcane|magic|elemental|fire|flame|frost|ice|lightning|storm|void|shadow|nova|meteor|spirit|soul|curse|hex|breath|beam|wave|eruption|acid|spit|venom|corrosive/.test(value)||unit.role==="mage";
     const ranged=!support&&!spell&&(unit.role==="ranged"||/shot|arrow|volley|bow|spear throw|scattershot|projectile/.test(value));
-    const actionType=support?"support":control&&!spell&&!ranged?"control":spell?"spell":ranged?"ranged":"physical";
+    const inferredActionType=support?"support":control&&!spell&&!ranged?"control":spell?"spell":ranged?"ranged":"physical";
+    const actionType=rootSourceSkill?.actionType||inferredActionType;
     const basePower=Math.max(8,Number(unit.damage)||Number(unit.baseStats?.magic)||12);
     const rankBonus=Math.max(0,["F","E","D","C","B","A","S"].indexOf(String(unit.rank||"F").toUpperCase()))*0.025;
     const scale=(ultimate?2.05:1)+(stage*0.12);
@@ -21905,7 +21915,7 @@
     skill.staminaCost=skill.resource==="stamina"?Math.round((7+index*0.65+stage*1.5)*(ultimate?1.5:1)):0;
     skill.manaCost=skill.resource==="mana"?Math.round((8+index*0.8+stage*1.5)*(ultimate?1.6:1)):0;
     skill.bpCost=ultimate?4:2+(index%3===2?1:0);
-    skill.statusEffects=creatureStatusEffect(name,unit,kind);
+    skill.statusEffects=creatureStatusEffect(rootSourceSkill?.name||name,unit,kind);
     skill.tags=[...new Set(effectTags)];
     skill.damageMultiplier=null;skill.baseDamage=0;skill.baseHealing=0;skill.baseShield=0;
     if(actionType==="physical"||actionType==="ranged"){
@@ -21929,12 +21939,102 @@
     return skill;
   }
   for(const unit of Object.values(catalog.units)){
+    if(unit.isBaseCharacterTemplate===true)continue;
     assignCreaturePersonality(unit);
     const pools=unit.skillPools||{};
     for(const [kind,list] of Object.entries({passive:pools.passive||[],active:pools.active||[],ultimate:pools.ultimate||[]})){
       list.forEach((skill,index)=>hydrateCreatureSkill(skill,unit,index,kind));
     }
     unit.creatureSkillPools=true;
+  }
+
+  // Veterancy upgrades are derived from the creature's own active skills at each
+  // evolution stage. They retain the source action, affinity, range, resources and
+  // tactical identity; only the original effect is strengthened.
+  const VETERANCY_UPGRADE_TIERS = Object.freeze([
+    {tier:1,key:"tier1",roman:"I",multiplier:1.2},
+    {tier:2,key:"tier2",roman:"II",multiplier:1.4},
+    {tier:3,key:"tier3",roman:"III",multiplier:1.6}
+  ]);
+  for(const baseId of baseCreatureIds){
+    const root=catalog.units[baseId];
+    if(!root?.creatureSkillPools)continue;
+    const sourceForms=[root,catalog.units[baseId+"_evo1"],catalog.units[baseId+"_evo2"]];
+    root.skillPools.veteran=[];
+    for(const tier of VETERANCY_UPGRADE_TIERS){
+      const sourceForm=sourceForms[tier.tier-1];
+      const sources=Array.isArray(sourceForm?.skillPools?.active)?sourceForm.skillPools.active:[];
+      if(sources.length!==10)throw new Error("Creature "+baseId+" is missing its ten source active skills for Veterancy Tier "+tier.tier+".");
+      const tierSkills=sources.map((source,index)=>{
+        const skill=JSON.parse(JSON.stringify(source));
+        const id=baseId+"_veteran_t"+tier.tier+"_"+(index+1);
+        skill.id=id;
+        skill.name=source.name+" · Veteran "+tier.roman;
+        skill.type="active";
+        skill.kind="active";
+        skill.veterancyUpgrade=true;
+        skill.veterancyTier=tier.tier;
+        skill.upgradeOfSkillId=source.id;
+        skill.sourceSkillId=source.id;
+        skill.baseSkillId=root.skillPools.active[index]?.id||source.sourceSkillId||source.id;
+        skill.upgradeMultiplier=tier.multiplier;
+        for(const field of ["damageMultiplier","baseDamage","baseHealing","baseShield","lifestealPercent"]){
+          const amount=Number(source[field]);
+          if(Number.isFinite(amount)&&amount>0){
+            const scaled=amount*tier.multiplier;
+            skill[field]=["baseDamage","baseHealing","baseShield"].includes(field)
+              ?Math.max(Math.ceil(amount)+1,Math.round(scaled))
+              :Math.round(scaled*100)/100;
+          }
+        }
+        skill.statusEffects=(Array.isArray(source.statusEffects)?source.statusEffects:[]).map(effect=>{
+          const upgraded={...effect};
+          if(Number(effect.amount)>0)upgraded.amount=Math.max(Math.ceil(Number(effect.amount))+1,Math.round(Number(effect.amount)*tier.multiplier));
+          if(Number(effect.duration)>0)upgraded.duration=Number(effect.duration)+tier.tier;
+          if(Number(effect.chance)>0&&Number(effect.chance)<1)upgraded.chance=Math.min(1,Math.round((Number(effect.chance)+tier.tier*0.04)*100)/100);
+          return upgraded;
+        });
+        skill.affinity=source.affinity??null;
+        skill.actionType=source.actionType;
+        skill.range=source.range;
+        skill.resource=source.resource;
+        skill.staminaCost=source.staminaCost;
+        skill.manaCost=source.manaCost;
+        skill.bpCost=source.bpCost;
+        skill.accuracy=Math.min(100,(Number(source.accuracy)||0)+tier.tier*2);
+        skill.tags=[...new Set([...(Array.isArray(source.tags)?source.tags:[]),"veterancy_upgrade"])];
+        skill.description="Veteran "+tier.roman+" upgrade of "+source.name+". Preserves its original "+(source.affinity?source.affinity+" affinity ":"")+"combat action while strengthening its effects.";
+        const previous=root.skillPools.veteran.find(existing=>
+          existing.veterancyTier===tier.tier-1&&existing.baseSkillId===skill.baseSkillId
+        );
+        if(previous){
+          const outputFields=source.actionType==="support"?["baseHealing","baseShield"]:["damageMultiplier","baseDamage"];
+          const priorOutput=Math.max(...outputFields.map(field=>Number(previous[field])||0));
+          const currentOutput=Math.max(...outputFields.map(field=>Number(skill[field])||0));
+          if(priorOutput>0&&currentOutput<=priorOutput){
+            const field=outputFields.slice().sort((a,b)=>(Number(skill[b])||0)-(Number(skill[a])||0))[0];
+            skill[field]=field==="damageMultiplier"
+              ?Math.round((priorOutput+Math.max(0.05,priorOutput*0.05))*100)/100
+              :Math.max(Math.ceil(priorOutput)+1,Math.round(priorOutput*1.05));
+            skill.upgradeMultiplier=Math.max(tier.multiplier,Number(previous.upgradeMultiplier||0)*1.05);
+          }
+          skill.statusEffects=skill.statusEffects.map((effect,effectIndex)=>{
+            const prior=previous.statusEffects?.[effectIndex];
+            if(!prior)return effect;
+            const upgraded={...effect};
+            if(Number(prior.amount)>0&&Number(upgraded.amount)<=Number(prior.amount))
+              upgraded.amount=Math.max(Math.ceil(Number(prior.amount))+1,Math.round(Number(prior.amount)*1.05));
+            if(Number(prior.duration)>0&&Number(upgraded.duration)<=Number(prior.duration))
+              upgraded.duration=Number(prior.duration)+1;
+            if(Number(prior.chance)>0&&Number(upgraded.chance)<Number(prior.chance))
+              upgraded.chance=Number(prior.chance);
+            return upgraded;
+          });
+        }
+        return skill;
+      });
+      root.skillPools.veteran.push(...tierSkills);
+    }
   }
 
   // Validate every chain: 0 -> 1 -> 2 -> 3, with no successor after stage 3.
@@ -21954,12 +22054,16 @@
       throw new Error("Invalid stage-0 root for " + baseId);
     }
   }
-  const raceEvolutionIds = generatedEvolutionIds.filter(id => catalog.units[id].raceSummonRequirement !== "always");
+  const isRaceFamilyCreature = unit => !!unit && String(unit.raceFamily || unit.raceSummonRequirement || "always") !== "always";
+  const raceBaseIds = baseCreatureIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
+  const raceEvolutionIds = generatedEvolutionIds.filter(id => isRaceFamilyCreature(catalog.units[id]));
   window.GameRaceMonsterCatalog = Object.freeze({
-    races:Object.freeze(["human","oni","demonic","elf","dwarf","slime","beast","fairy","vampiric","dragon","fallen_angel"]),
-    creatureIds:Object.freeze([...entries.map(entry => entry.id), ...raceEvolutionIds]),
-    count:entries.length + raceEvolutionIds.length,
-    baseCreatureCount:entries.length,
-    evolutionCount:raceEvolutionIds.length
+    races:Object.freeze(characterTemplateIds.map(id=>catalog.characterTemplates[id]).filter(unit=>unit?.isDemonLordRaceTemplate===true).sort((a,b)=>Number(a.demonLordRaceOrder)-Number(b.demonLordRaceOrder)).map(unit=>unit.demonLordRace)),
+    creatureIds:Object.freeze([...raceBaseIds, ...raceEvolutionIds]),
+    characterTemplateIds:Object.freeze(characterTemplateIds),
+    count:raceBaseIds.length + raceEvolutionIds.length,
+    baseCreatureCount:raceBaseIds.length,
+    evolutionCount:raceEvolutionIds.length,
+    characterTemplateCount:characterTemplateIds.length
   });
 })();

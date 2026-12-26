@@ -112,8 +112,9 @@ body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:1 1 0;height:100
 #game>.panel:not(:first-child){padding:8px 12px;font-size:12px}
 #game h2{margin:0;font-size:16px}#game #territoryName{margin:2px 0}#game .stats{display:flex;gap:6px;margin:4px 0}#game .stat{flex:1;padding:4px 8px}#game .stat b{font-size:14px}#game .row button{padding:6px 10px}
 }
+body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-height:28px;flex:0 0 28px;padding:3px 12px}body.in-game>#mainInterfaceNav button{min-height:0;height:21px;padding:0 14px;line-height:19px;font-size:13px;display:flex;align-items:center;justify-content:center}
 </style>
-<link rel="stylesheet" href="diplomacy.css?v=political-leadership-1">
+<link rel="stylesheet" href="diplomacy.css?v=diplomacy-coin-icons-20261225-1">
 </head>
 <body>
 <header><div class="brand">DUNGEON BATTLE ROYALE</div><div class="small" id="topStatus">Turn 1 · Day 1</div></header><nav id="mainInterfaceNav" class="sectionnav hidden" aria-label="Main interfaces"><button type="button" data-main-view="world" aria-pressed="false">World</button><button type="button" data-main-view="dungeon" aria-pressed="false">Dungeon</button><button type="button" data-main-view="diplomacy" aria-pressed="false">Diplomacy</button><button type="button" id="gameMenu" class="menu-icon" aria-label="Open game menu" title="Menu">☰</button></nav>
@@ -127,10 +128,10 @@ body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:1 1 0;height:100
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
-<section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><div class="diplomacy-eyebrow">WORLD AFFAIRS</div><h1>Diplomacy</h1><p>Manage relationships, agreements, foreign aid and political vassalage.</p></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
+<section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=engine-api-sync-2" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=rival-raid-profile-hydration-20261226-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -138,6 +139,8 @@ body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:1 1 0;height:100
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
 <script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
+<script src="world-raid-scheduler.js?v=rival-raid-profiles-20261226-1"></script>
+<script src="demon-lord-simulation.js?v=cohort-veterancy-refresh-20261225-1"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -202,6 +205,318 @@ async function readSaveByKey(key){
  const raw=localStorage.getItem(key);
  return raw?JSON.parse(raw):null;
 }
+
+function demonLordRecordKey(databaseId,lordId){return window.DemonLordSimulation.recordKey(databaseId,lordId);}
+function demonLordLegacyCohortKey(databaseId,cohortId){return window.DemonLordSimulation.legacyCohortKey(databaseId,cohortId);}
+function makeDemonLordDatabaseId(prefix){return String(prefix||"demons")+"_"+Date.now().toString(36)+"_"+Math.floor(Math.random()*1e9).toString(36);}
+async function writeDemonLordDatabase(databaseId,records){
+ if(!databaseId||!Array.isArray(records))throw new Error("A unified Demon Lord database ID and record array are required.");
+ const db=await openSaveDatabase();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
+  for(const record of records){
+   if(!record?.id)throw new Error("A Demon Lord database record is missing its ID.");
+   store.put({id:demonLordRecordKey(databaseId,record.id),value:record});
+  }
+  tx.oncomplete=()=>resolve(true);
+  tx.onerror=()=>reject(tx.error||new Error("Could not write the unified Demon Lord database."));
+  tx.onabort=()=>reject(tx.error||new Error("Unified Demon Lord database write was aborted."));
+ });
+}
+async function loadDemonLordCohort(databaseId,index,cohortId){
+ const ids=index?.cohortIds?.[cohortId];
+ if(!Array.isArray(ids))throw new Error("The requested Demon Lord cohort assignment is missing.");
+ const db=await openSaveDatabase(),records=[];
+ for(let start=0;start<ids.length;start+=250){
+  const batch=await Promise.all(ids.slice(start,start+250).map(id=>saveDbGet(db,demonLordRecordKey(databaseId,id))));
+  for(let i=0;i<batch.length;i++){
+   if(!batch[i])throw new Error("A Demon Lord record is missing from the unified database: "+ids[start+i]);
+   records.push(batch[i]);
+  }
+ }
+ return records;
+}
+async function saveDemonLordCohort(databaseId,records){await writeDemonLordDatabase(databaseId,records);}
+
+async function loadDemonLordRecordsByIds(databaseId,ids){
+ if(!Array.isArray(ids)||!ids.length)return [];
+ const db=await openSaveDatabase();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(SAVE_DB_STORE,"readonly"),store=tx.objectStore(SAVE_DB_STORE),values=new Array(ids.length);
+  let missing=null;
+  ids.forEach((id,index)=>{
+   const request=store.get(demonLordRecordKey(databaseId,id));
+   request.onsuccess=()=>{
+    values[index]=request.result?.value??null;
+    if(!values[index]&&!missing)missing=String(id);
+   };
+   request.onerror=()=>reject(request.error||new Error("Could not load Demon Lord record "+id+"."));
+  });
+  tx.oncomplete=()=>{
+   if(missing)reject(new Error("A Demon Lord record is missing from the unified database: "+missing));
+   else resolve(values);
+  };
+  tx.onerror=()=>reject(tx.error||new Error("Could not read a cohort batch from the unified Demon Lord database."));
+  tx.onabort=()=>reject(tx.error||new Error("Demon Lord cohort batch read was aborted."));
+ });
+}
+function syncRivalDemonLordRecordFromState(lord,sim){
+ const p=sim.player;
+ lord.assignedRace=String(p.assignedRace||lord.assignedRace||lord.race||"");
+ lord.activeRace=String(p.race||"Demon Lord");
+ lord.raceChosen=p.raceChosen===true;
+ lord.assignedRacePending=p.assignedRacePending===true;
+ lord.activeCreatureDefinitionId=String(p.creatureDefinitionId||"demon_lord");
+ lord.activeElementalAffinity=String(p.elementalAffinity||"dark");
+ lord.level=Math.max(1,Math.floor(Number(p.level)||1));
+ lord.xp=Math.max(0,Number(p.xp)||0);lord.totalXP=Math.max(lord.xp,Number(p.totalXP)||0);
+ lord.rank=String(p.rank||lord.rank||"E");lord.stats={...(p.stats||lord.stats||{})};
+ lord.hp=Math.max(0,Number(p.hp)||0);lord.maxHp=Math.max(1,Number(p.maxHp)||1);
+ lord.stamina=Math.max(0,Number(p.stamina)||0);lord.maxStamina=Math.max(1,Number(p.maxStamina)||1);
+ lord.mana=Math.max(0,Number(p.mana)||0);lord.maxMana=Math.max(1,Number(p.maxMana)||1);
+ lord.sp=Math.max(0,Number(p.sp)||0);
+ lord.equipment=JSON.parse(JSON.stringify(p.equipment||{}));
+ lord.injuries=JSON.parse(JSON.stringify(p.injuries||[]));
+ lord.skills=JSON.parse(JSON.stringify(p.skills||[]));
+ lord.relationships=JSON.parse(JSON.stringify(sim.relationships||{}));
+ lord.intelligence=JSON.parse(JSON.stringify(sim.world?.intelligence?.demonLord||lord.intelligence||{knownTargets:[],reports:[]}));
+ lord.resources={
+  ...(lord.resources||{}),
+  gold:Math.max(0,Number(sim.inventory?.gold)||0),
+  silver:Math.max(0,Number(sim.inventory?.silver)||0),
+  copper:Math.max(0,Number(sim.inventory?.copper)||0),
+  materials:JSON.parse(JSON.stringify(sim.inventory?.materials||{})),
+  inventoryItems:JSON.parse(JSON.stringify(sim.inventory?.items||[]))
+ };
+ lord.armies={stacks:JSON.parse(JSON.stringify(sim.units||[]))};
+ lord.vassals=JSON.parse(JSON.stringify(sim.vassals||[]));
+ lord.territoryCount=Math.max(1,Math.floor(Number(p.territoryCount)||lord.territoryIds?.length||1));
+ lord.dungeon={...(lord.dungeon||{}),generated:true,revision:Math.max(1,Number(lord.dungeon?.revision)||0)+1,
+  floorCount:sim.dungeon?.floors?.length||1,roomCount:sim.dungeon?.rooms?.length||0,
+  conditionCount:sim.dungeon?.conditions?.length||0};
+ lord.simulationState=sim.contentSavedByEngine||null;
+}
+
+function copyRivalRaidData(value){return value===undefined?undefined:JSON.parse(JSON.stringify(value));}
+function buildRivalDemonLordRaidRoster(lord,sim){
+ const leader=copyRivalRaidData(sim.player||{});
+ leader.id=String(lord.id);leader.name=String(lord.name||leader.name||"Rival Demon Lord");
+ leader.status=Number(leader.hp)>0?"active":"dead";leader.isDemonLord=true;leader.isLeader=true;leader._raidMemberType="demon_lord";
+ leader.rank=String(leader.rank||lord.rank||"E");leader.overallRank=leader.overallRank||leader.rank;
+ const units=(sim.units||[]).filter(unit=>unit&&!["dead","defeated","captured"].includes(String(unit.status||"active"))&&Number(unit.hp)>0&&Number(unit.count??1)>0)
+  .map(unit=>({...copyRivalRaidData(unit),_raidMemberType:unit.vassalId?"vassal":"unit"}));
+ return [leader,...units];
+}
+function summarizeRivalRaidRoster(members){
+ const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise","rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isDemonLord","isLeader","kills","veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId"];
+ return (members||[]).map(member=>{const out={};for(const key of fields)if(member?.[key]!==undefined)out[key]=copyRivalRaidData(member[key]);return out;});
+}
+function applyRivalRaidRosterToSimulation(sim,members){
+ const byId=new Map((members||[]).map(member=>[String(member.id),member]));
+ const byVassalId=new Map((members||[]).filter(member=>member?.vassalId).map(member=>[String(member.vassalId),member]));
+ const fields=["status","hp","maxHp","count","unitMaxHp","level","xp","totalXP","rank","overallRank","kills","veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","injuries","wounds","equipment","statRanks","statInvestment","statProgress","sp","records","availableForAdventure"];
+ const apply=(target,source)=>{if(!target||!source)return;for(const key of fields)if(source[key]!==undefined)target[key]=copyRivalRaidData(source[key]);if(Number(target.hp)<=0&&target.status==="active")target.status="defeated";};
+ apply(sim.player,byId.get(String(sim.player?.id)));
+ for(const unit of sim.units||[])apply(unit,byId.get(String(unit.id))||byVassalId.get(String(unit.vassalId||"")));
+ for(const vassal of sim.vassals||[])apply(vassal,byVassalId.get(String(vassal.id)));
+}
+async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
+ const index=state?.world?.demonLordCohorts,scheduler=state?.world?.expeditions?.scheduler;
+ const noOp={getRivalDemonLordActor:()=>null,onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
+ if(!index?.ready||!(index.databaseId||index.storageSetId)||!scheduler)return noOp;
+ const expeditions=state.world.expeditions?.parties||{},encounters=state.world.expeditions?.encounters||[];
+ const knownLordIds=new Set([...Object.values(index.cohortIds||{}).flat(),...Object.values(index.subCohortIds||{}).flat(),...Object.values(index.territoryToDemonLordId||{})].map(String));
+ const ids=new Set(),addLordId=id=>{const key=String(id||"");if(key&&knownLordIds.has(key))ids.add(key);};
+ for(const operation of Object.values(scheduler.pendingOperations||{})){
+  if(!operation||["resolved","completed","cancelled"].includes(String(operation.status||"")))continue;
+  const expedition=expeditions[String(operation.expeditionId||"")];
+  const ready=operation.status==="awaiting_tactical_resolution"||["arrived","encounter"].includes(String(expedition?.status||""));
+  if(!ready)continue;
+  if(operation.operationType==="rival_raid"&&operation.rivalId)addLordId(operation.rivalId);
+  if(operation.targetDemonLordId)addLordId(operation.targetDemonLordId);
+  let targetExpeditionId=operation.targetExpeditionId||null;
+  if(!targetExpeditionId&&operation.encounterId){
+   const encounter=encounters.find(item=>String(item.id)===String(operation.encounterId));
+   targetExpeditionId=(encounter?.expeditionIds||[]).find(id=>String(id)!==String(operation.expeditionId))||null;
+  }
+  const targetExpedition=targetExpeditionId?expeditions[String(targetExpeditionId)]:null;
+  if(targetExpedition?.kind==="rival_demon_lord"&&targetExpedition.partyId)addLordId(targetExpedition.partyId);
+  const targetSiteId=String(operation.targetSiteId||"");
+  const worldSites=Array.isArray(state.world.dungeonSites)?state.world.dungeonSites:[];
+  const engineSites=Object.entries(state.dungeonState?.world?.order?.dungeons||{}).map(([id,site])=>({...site,id:site?.id||id}));
+  const site=[...(scheduler.dungeonSites||[]),...worldSites,...engineSites].find(item=>String(item?.id)===targetSiteId)||operation.targetSiteSnapshot;
+  if(site?.ownerDemonLordId)addLordId(site.ownerDemonLordId);
+ }
+ if(!ids.size)return noOp;
+ if(!engine?.load||!engine?.hydrateRivalDemonLordRaidProfiles||!engine?.prepareRivalDemonLordSimulationState||!engine?.createRivalDemonLordState)
+  throw new Error("The rival Demon Lord raid-profile hydrator is unavailable.");
+ const databaseId=index.databaseId||index.storageSetId,records=await loadDemonLordRecordsByIds(databaseId,[...ids]),contexts=new Map();
+ for(const lord of records){
+  if(!lord?.id)continue;
+  const sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{country:"Chaos",countryId:"chaos",lat:0,lng:0});
+  engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+  engine.hydrateRivalDemonLordRaidProfiles(sim);
+  const members=buildRivalDemonLordRaidRoster(lord,sim);
+  const existing=(scheduler.rivalDemonLords||[]).find(item=>String(item.id)===String(lord.id));
+  const actor=existing||{id:String(lord.id),name:String(lord.name||"Rival Demon Lord"),countryId:lord.countryId||null,faction:"chaos",
+   tileId:String(lord.homeTerritoryId||lord.territoryIds?.[0]||""),status:lord.status||"active",nextDecisionDay:Math.max(day,Number(lord.nextDecisionDay)||day+1),knownDungeonIds:[]};
+  actor.members=members;contexts.set(String(lord.id),{lord,sim,actor,raidResolved:false,latestRoster:members});
+ }
+ return {
+  getRivalDemonLordActor:id=>contexts.get(String(id))?.actor||null,
+  onRivalRaidRosterUpdated:(id,roster)=>{const context=contexts.get(String(id));if(context){context.raidResolved=true;context.latestRoster=copyRivalRaidData(roster||[]);}},
+  finish:async()=>{
+   const changed=[];
+   for(const {lord,sim,actor,raidResolved,latestRoster} of contexts.values()){
+    if(raidResolved){
+     applyRivalRaidRosterToSimulation(sim,Array.isArray(actor.members)?actor.members:latestRoster);
+     const player=sim.player||{};
+     if(["dead","defeated"].includes(String(player.status||""))||Number(player.hp)<=0)lord.status="dead";
+     else if(String(player.status||"")==="captured")lord.status="captured";
+     else if(lord.status==="captured")lord.status="active";
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     syncRivalDemonLordRecordFromState(lord,sim);lord.simulationState=engine.save(sim);changed.push(lord);
+    }
+    if(Array.isArray(actor.members))actor.members=summarizeRivalRaidRoster(actor.members);
+   }
+   if(changed.length)await saveDemonLordCohort(databaseId,changed);
+   return {loaded:contexts.size,saved:changed.length};
+  }
+ };
+}
+
+async function processRivalDemonLordCohorts(targetGlobalTurn){
+ const index=state?.world?.demonLordCohorts;
+ if(!state?.started||!index?.ready||!(index.databaseId||index.storageSetId))return null;
+ if(rivalDemonLordProcessingPromise)return rivalDemonLordProcessingPromise;
+ const engine=$("dungeonFrame")?.contentWindow?.GameEngine;
+ const simulation=window.DemonLordSimulation;
+ if(!engine?.createRivalDemonLordState||!engine?.prepareRivalDemonLordSimulationState||!engine?.getRivalDemonLordAvailableActions||!engine?.executeRivalDemonLordAction||!engine?.refreshRivalDemonLordUnitVeterancy||!simulation?.processDueCohorts)
+  throw new Error("The rival Demon Lord action engine is unavailable.");
+ const databaseId=index.databaseId||index.storageSetId;
+ const runtimeStates=new Map();
+ index.processing=true;index.processingFailed=false;delete index.lastProcessingError;
+ renderGame();
+ rivalDemonLordProcessingPromise=(async()=>{
+  const io={
+   loadRecords:ids=>loadDemonLordRecordsByIds(databaseId,ids),
+   saveRecords:records=>saveDemonLordCohort(databaseId,records)
+  };
+  const strategy={
+   seed:state.seed,batchSize:50,maxActions:1000,
+   onBatchProgress:progress=>{
+    const status=$("topStatus");
+    if(status)status.textContent="Simulating rival Demon Lords · Turn "+progress.globalTurn+" · Sub-cohort "+progress.subCohortId+" · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
+   },
+   onBatchSaved:records=>{for(const lord of records||[])runtimeStates.delete(lord?.id);},
+   getAvailableActions:(lord,context)=>{
+    let sim=runtimeStates.get(lord.id);
+    if(!sim){
+     sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{
+      country:"Chaos",countryId:"chaos",lat:0,lng:0
+     });
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     runtimeStates.set(lord.id,sim);
+    }
+    sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
+    sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
+    const actions=engine.getRivalDemonLordAvailableActions(sim,{
+     remainingAP:context.remainingAP,playstyleId:lord.playstyle?.id
+    });
+    lord.simulationState=engine.save(sim);
+    return actions;
+   },
+   executeAction:(lord,action,context)=>{
+    const sim=runtimeStates.get(lord.id);
+    if(!sim)throw new Error("Rival Demon Lord simulation state was not initialized for "+lord.id+".");
+    sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
+    sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
+    const result=engine.executeRivalDemonLordAction(sim,action);
+    syncRivalDemonLordRecordFromState(lord,sim);
+    lord.simulationState=engine.save(sim);
+    return result;
+   },
+   onLordTurnEnd:(lord,turn)=>{
+    let sim=runtimeStates.get(lord.id);
+    if(!sim){
+     sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{
+      country:"Chaos",countryId:"chaos",lat:0,lng:0
+     });
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     runtimeStates.set(lord.id,sim);
+    }
+    const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
+    syncRivalDemonLordRecordFromState(lord,sim);
+    lord.simulationState=engine.save(sim);
+    return refreshed;
+   }
+  };
+  const result=await simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
+  index.processing=false;
+  index.lastProcessingError=null;
+  renderGame();
+  if($("game")?.classList.contains("active"))drawMap("game");
+  if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error("Autosave after rival processing failed:",error));
+  return result;
+ })().catch(error=>{
+  index.processing=false;index.processingFailed=true;index.lastProcessingError=String(error?.message||error);
+  console.error("Rival Demon Lord cohort processing failed:",error);
+  renderGame();
+  alert("Rival Demon Lord simulation paused because an action failed: "+String(error?.message||error)+". The world clock and saving are locked so no cohort is silently skipped. Reloading the save will retry unfinished cohort work.");
+  throw error;
+ }).finally(()=>{rivalDemonLordProcessingPromise=null;});
+ return rivalDemonLordProcessingPromise;
+}
+
+async function migrateLegacyDemonLordCohortSet(sourceId,targetId,index){
+ const db=await openSaveDatabase(),records=[];
+ for(const cohortId of ["A","B","C"]){
+  const file=await saveDbGet(db,demonLordLegacyCohortKey(sourceId,cohortId));
+  if(!file)continue;
+  if(file.cohortId!==cohortId||!Array.isArray(file.records))throw new Error("A legacy Demon Lord cohort record is malformed: "+cohortId);
+  records.push(...file.records);
+ }
+ if(records.length!==Number(index?.activeDemonLordCount||0))
+  throw new Error("The legacy Demon Lord cohort set is incomplete; expected "+Number(index?.activeDemonLordCount||0)+" Lords and found "+records.length+".");
+ await writeDemonLordDatabase(targetId,records);
+ return records.length;
+}
+async function copyDemonLordDatabase(sourceId,targetId,index){
+ if(!sourceId||!targetId)throw new Error("Both source and destination Demon Lord database IDs are required.");
+ const db=await openSaveDatabase();
+ const firstId=["A","B","C"].flatMap(id=>index?.cohortIds?.[id]||[])[0];
+ const firstRecord=firstId?await saveDbGet(db,demonLordRecordKey(sourceId,firstId)):null;
+ if(!firstRecord){await migrateLegacyDemonLordCohortSet(sourceId,targetId,index);return true;}
+ const sourcePrefix="demonlord_record:"+String(sourceId)+":",targetPrefix="demonlord_record:"+String(targetId)+":";
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
+  const request=store.openCursor(IDBKeyRange.bound(sourcePrefix,sourcePrefix+"\uffff"));
+  request.onsuccess=()=>{
+   const cursor=request.result;if(!cursor)return;
+   const suffix=String(cursor.key).slice(sourcePrefix.length);
+   store.put({id:targetPrefix+suffix,value:cursor.value.value});cursor.continue();
+  };
+  request.onerror=()=>reject(request.error||new Error("Could not read Demon Lord database records for copying."));
+  tx.oncomplete=()=>resolve(true);
+  tx.onerror=()=>reject(tx.error||new Error("Could not copy the unified Demon Lord database."));
+  tx.onabort=()=>reject(tx.error||new Error("Unified Demon Lord database copy was aborted."));
+ });
+ return true;
+}
+async function deleteDemonLordDatabase(databaseId){
+ if(!databaseId)return;
+ const db=await openSaveDatabase(),prefix="demonlord_record:"+String(databaseId)+":";
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
+  const request=store.openCursor(IDBKeyRange.bound(prefix,prefix+"\uffff"));
+  request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;cursor.delete();cursor.continue();};
+  request.onerror=()=>reject(request.error||new Error("Could not enumerate Demon Lord database records for deletion."));
+  tx.oncomplete=()=>resolve(true);
+  tx.onerror=()=>reject(tx.error||new Error("Could not delete the unified Demon Lord database."));
+  tx.onabort=()=>reject(tx.error||new Error("Unified Demon Lord database deletion was aborted."));
+ });
+}
+
 async function writeSaveByKey(key,value){
  await ensureSaveStorage();
  if(saveStorageMode==='IndexedDB'){
@@ -215,6 +530,8 @@ async function writeSaveByKey(key,value){
 const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@6118cce9fd0163b81d7760ebf8c07a692555407d/world_map_game.jpg';
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let expeditionEstimateCacheKey='',expeditionEstimateCache=null;
+let demonLordCohortInitializationPromise=null;
+let rivalDemonLordProcessingPromise=null;
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 const TERRAIN_TYPES={
  plains:{id:'plains',name:'Plains',class:'land',description:'Open, mostly level grassland with few natural obstacles.'},
@@ -1056,7 +1373,7 @@ setInterval(()=>{
 // origins, where that read throws a SecurityError and prevents the message
 // listener below from ever being installed. The iframe load event and ready
 // handshake are sufficient.
-window.addEventListener('message',event=>{
+window.addEventListener('message',async event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
  const data=event.data;
  if(data.type==='dungeon-ready'){
@@ -1064,18 +1381,60 @@ window.addEventListener('message',event=>{
   if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();
  }else if(data.type==='dungeon-initialized'){
   dungeonInitializedForFrame=true;
+  if(state?.started&&!state.world?.demonLordCohorts?.ready&&state.world?.demonLordCohorts?.status!=="failed")initializeRivalDemonLordCohorts().catch(()=>{});
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
  }else if(data.type==='dungeon-save-request'&&state?.started){requestSaveGame();
   }else if(data.type==='dungeon-save-snapshot'&&state?.started){state.dungeonState=data.engineState;state.globalTurn=Number(data.globalTurn)||state.globalTurn;state.day=Number(data.day)||state.day;state.turn=((state.globalTurn-1)%3)+1;state.level=data.engineState?.player?.level??state.level;state.ap=data.engineState?.player?.ap??state.ap;state.apMax=data.engineState?.player?.apMax??state.apMax;const slot=pendingSaveSlot; if(slot)saveWorldAndDungeonToSlot(slot).catch(error=>console.error('Save failed:',error));
   }else if(data.type==='dungeon-state'&&state?.started){
   const previousDay=Number(state.day)||1;
-  state.dungeonState=data.engineState;state.globalTurn=data.globalTurn;state.gameOver=data.engineState.gameOver||null;
-  state.day=data.day;state.turn=((data.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
+  const previousGlobalTurn=Math.max(0,Math.floor(Number(state.globalTurn)||0));
+  state.dungeonState=data.engineState;
+  state.globalTurn=Math.max(previousGlobalTurn,Math.floor(Number(data.globalTurn)||previousGlobalTurn));
+  state.gameOver=data.engineState.gameOver||null;
+  state.day=data.day;state.turn=((state.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
   const reportedDay=Math.max(previousDay,Number(data.day)||previousDay);
   if(reportedDay>previousDay&&window.WorldExpeditions){
    const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{playerMembers:getPlayerMarchRoster()});
    if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
+   if(window.WorldRaidScheduler&&state.dungeonState){
+    try{
+     state.world.rivalRaidProfileProcessing=true;
+     try{
+      const raidEngine=$('dungeonFrame')?.contentWindow?.GameEngine;
+      const raidProfiles=await prepareRivalDemonLordRaidProfilesForDay(reportedDay,raidEngine);
+      try{
+       window.WorldRaidScheduler.processDay(state.world,state.dungeonState,tiles,reportedDay,{
+       seed:state.seed,startTerritoryId:state.startTerritoryId,
+      startCountryId:state.world?.countries?.territoryCountry?.[state.startTerritoryId]||null,
+      countryAnchor:getCountryAnchorTerritory,expeditionsApi:window.WorldExpeditions,dailyDispatchLimit:3,
+      dispatchNPC:options=>options?.kind==='rival_demon_lord'
+        ?window.FantasyWorldExpeditions.dispatchRivalDemonLord(options)
+        :window.FantasyWorldExpeditions.dispatchNpcExpedition(options),
+        getPlayerMembers:()=>{
+         const game=state.dungeonState||{},unitIds=new Set((game.units||[]).map(member=>String(member.id))),vassalIds=new Set((game.vassals||[]).map(member=>String(member.id)));
+         return getPlayerMarchRoster().map(member=>({...member,_raidMemberType:String(member.id)==="player"?"player":vassalIds.has(String(member.id))?"vassal":unitIds.has(String(member.id))?"unit":"member"}));
+        },
+        getRivalDemonLordActor:id=>raidProfiles.getRivalDemonLordActor(id),
+        onRivalRaidRosterUpdated:(id,roster)=>raidProfiles.onRivalRaidRosterUpdated(id,roster),
+        completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
+        resolveBattle:context=>{
+         if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
+         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24});
+        }
+       });
+      }finally{await raidProfiles.finish();}
+     }finally{delete state.world.rivalRaidProfileProcessing;}
+     $('dungeonFrame').contentWindow.postMessage({
+      type:'dungeon-world-raid-state-sync',
+      world:state.dungeonState.world,
+      relationships:state.dungeonState.relationships,
+      events:state.dungeonState.events
+     },'*');
+    }catch(error){console.error('World raid scheduler failed:',error);}
+   }
   }
+  if(state.globalTurn>previousGlobalTurn&&state.world?.demonLordCohorts?.ready)
+   processRivalDemonLordCohorts(state.globalTurn).catch(()=>{});
   renderGame();if($('game').classList.contains('active'))drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
  }else if(data.type==='diplomacy-action-result'){
   window.DiplomacyUI?.handleActionResult(data);
@@ -1087,7 +1446,7 @@ window.addEventListener('message',event=>{
 // Also initiate the handshake after the listener is installed. This covers an
 // iframe that finished loading before the load listener was attached.
 requestDungeonReady();
-function show(id){if(id!=='game')closeCountryInfo();document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon'||id==='diplomacy';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(id==='diplomacy'){if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();setTimeout(()=>window.DiplomacyUI?.render(),0);}if(inGame){const activeView=id==='game'?'world':id==='dungeon'?'dungeon':'diplomacy';document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===activeView;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
+function show(id){if(id!=='game')closeCountryInfo();document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon'||id==='diplomacy';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();}if(id==='diplomacy'){window.DiplomacyUI?.enter?.();if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();setTimeout(()=>window.DiplomacyUI?.render(),0);}if(inGame){const activeView=id==='game'?'world':id==='dungeon'?'dungeon':'diplomacy';document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===activeView;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(({world:'game',dungeon:'dungeon',diplomacy:'diplomacy'})[b.dataset.mainView]||'game'));
 document.querySelectorAll('[data-map-mode]').forEach(b=>b.onclick=()=>setGameMapMode(b.dataset.mapMode));
 function setGameMapMode(mode){
@@ -1098,7 +1457,7 @@ function setGameMapMode(mode){
  drawMap('game');
 }
 $('newGame').onclick=()=>show('faction');$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginSetup();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openRaidParties;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
-function advanceTurn(){if(!state?.started||state.gameOver)return;if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
+function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.rivalRaidProfileProcessing){alert('The world cannot advance while a rival raid is loading or resolving.');return;}if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
  if(x>.79&&y<.25)return regions[4];
@@ -1213,6 +1572,41 @@ function getCountryAnchorTerritory(countryId){
  const fortified=ids.find(id=>["castle","city","fort"].includes(state?.world?.tileSets?.[id])&&tileById.has(id));
  return fortified||ids.find(id=>tileById.has(id))||null;
 }
+function syncWorldRaidStateToDungeon(){
+ if(!state?.started||!state.dungeonState)return false;
+ $('dungeonFrame')?.contentWindow?.postMessage({
+  type:'dungeon-world-raid-state-sync',
+  world:state.dungeonState.world,
+  relationships:state.dungeonState.relationships,
+  events:state.dungeonState.events
+ },'*');
+ return true;
+}
+function recordWorldRaidEvent(event={}){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ const result=window.WorldRaidScheduler.recordEvent(state.world,state.dungeonState,event);
+ syncWorldRaidStateToDungeon();
+ return result;
+}
+function resolveWorldRaidOperation(operationId,outcome={}){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ const result=window.WorldRaidScheduler.resolveOperation(state.world,state.dungeonState,operationId,{...outcome,day:outcome.day??state.day});
+ syncWorldRaidStateToDungeon();
+ if(result){renderGame();if($('game').classList.contains('active'))drawMap('game');}
+ return result;
+}
+function registerWorldDungeon(site){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ return window.WorldRaidScheduler.registerDungeon(state.world,site);
+}
+function registerWorldAdventurerParty(party){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ return window.WorldRaidScheduler.registerParty(state.world,party,state.day);
+}
+function registerWorldRivalDemonLord(actor){
+ if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+ return window.WorldRaidScheduler.registerRivalDemonLord(state.world,actor);
+}
 function expeditionNpcDispatch(options={},kind="adventurer"){
  if(!state?.started||!state.world)throw new Error("Start a world before dispatching an NPC expedition.");
  const registry=state.dungeonState?.world?.order?.namedAdventurers;
@@ -1235,7 +1629,13 @@ window.FantasyWorldExpeditions=Object.freeze({
  getExpeditions:()=>state?.world?.expeditions?Object.values(state.world.expeditions.parties).map(item=>JSON.parse(JSON.stringify(item))):[],
  getVisibleMarkers:()=>state?.world?window.WorldExpeditions.getVisibleMarkers(state.world,state.day):[],
  canReceiveNewDestination:(expeditionId,day=state?.day)=>{const item=state?.world?.expeditions?.parties?.[expeditionId];return window.WorldExpeditions.canReceiveNewDestination(item,day);},
- completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:options.day??state.day})
+ completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:options.day??state.day}),
+ recordRaidEvent:recordWorldRaidEvent,
+ resolveRaidOperation:resolveWorldRaidOperation,
+ registerDungeon:registerWorldDungeon,
+ registerAdventurerParty:registerWorldAdventurerParty,
+ registerRivalDemonLord:registerWorldRivalDemonLord,
+ getRaidSchedulerState:()=>state?.world?.expeditions?.scheduler?JSON.parse(JSON.stringify(state.world.expeditions.scheduler)):null
 });
 function beginSetup(){if(!mapReady)return;state={version:7,faction:'Chaos',seed:Math.floor(Math.random()*1e9),started:false};pendingStart=null;selectedTileId=null;mapViews.setup={scale:1,ox:0,oy:0};$('claimTerritoryBtn').hidden=true;show('setup');drawMap('setup')}
 function buildTestOwnership(startId,seed){
@@ -1300,6 +1700,48 @@ function buildTestOwnership(startId,seed){
  assignCountryStatistics(world);
  return world;
 }
+
+async function initializeRivalDemonLordCohorts(){
+ if(!state?.started||!state.world)return null;
+ const existing=state.world.demonLordCohorts;
+ if(existing?.ready&&(existing.databaseId||existing.storageSetId))return existing;
+ if(existing?.status==="failed")throw new Error(existing.error||"Rival Demon Lord initialization previously failed.");
+ if(demonLordCohortInitializationPromise)return demonLordCohortInitializationPromise;
+ demonLordCohortInitializationPromise=(async()=>{
+  const generator=window.DemonLordSimulation,engine=$("dungeonFrame")?.contentWindow?.GameEngine;
+  if(!generator?.generateCohorts||typeof engine?.createDemonLordLeadershipProfile!=="function")
+   throw new Error("The Demon Lord cohort generator or personality system is unavailable.");
+  const territoryIds=tiles.filter(tile=>state.world.owners?.[tile.id]==="chaos").map(tile=>String(tile.id));
+  const setId=makeDemonLordDatabaseId("runtime_"+state.seed);
+  state.world.demonLordCohorts={schemaVersion:3,ready:false,status:"generating",databaseId:null,storageSetId:null,activeDemonLordCount:territoryIds.length,cohortCounts:{A:0,B:0,C:0},subCohortCounts:{A1:0,A2:0,A3:0,B1:0,B2:0,B3:0,C1:0,C2:0,C3:0}};
+  renderGame();
+  const generated=await generator.generateCohorts({
+   territoryIds,seed:state.seed,databaseId:setId,batchSize:50,day:state.day||1,globalTurn:Math.max(1,Number(state.globalTurn)||1),
+   creatureDefinitions:engine.catalogs?.characterTemplates||{},
+   createLeadershipProfile:id=>engine.createDemonLordLeadershipProfile(state.seed,id,state.day||1),
+   onProgress:progress=>{
+    const status=$("topStatus");
+    if(status)status.textContent="Creating rival Demon Lords · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
+   }
+  });
+  await writeDemonLordDatabase(setId,generated.records);
+  generated.index.databaseId=setId;generated.index.storageSetId=setId;
+  state.world.demonLordCohorts=generated.index;
+  state.world.demonLordCohorts.initializedAtGlobalTurn=Number(state.globalTurn)||1;
+  await processRivalDemonLordCohorts(Math.max(1,Number(state.globalTurn)||1));
+  renderGame();
+  if($("game")?.classList.contains("active"))drawMap("game");
+  return state.world.demonLordCohorts;
+ })().catch(error=>{
+  if(state?.world)state.world.demonLordCohorts={...(state.world.demonLordCohorts||{}),schemaVersion:1,ready:false,status:"failed",error:String(error?.message||error)};
+  renderGame();
+  console.error("Rival Demon Lord generation failed:",error);
+  alert("Rival Demon Lord initialization failed: "+String(error?.message||error)+". The game clock and saving remain disabled to avoid an incomplete world.");
+  throw error;
+ }).finally(()=>{demonLordCohortInitializationPromise=null;});
+ return demonLordCohortInitializationPromise;
+}
+
 function startGame(){
  if(!pendingStart)return;
  const startId=pendingStart.id,seed=state.seed;
@@ -1311,6 +1753,7 @@ function startGame(){
  setTimeout(()=>{
   try{
    state.world=buildTestOwnership(startId,seed);
+   state.world.demonLordCohorts={schemaVersion:2,ready:false,status:"initializing",databaseId:null,storageSetId:null,activeDemonLordCount:4999,cohortCounts:{A:0,B:0,C:0}};
    window.WorldExpeditions?.ensure(state.world,1);
    countryBorderPath=null;
    renderGame();
@@ -1328,7 +1771,7 @@ function startGame(){
   }
  },40);
 }
-function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver;const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
+function renderGame(){if(!state)return;$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver||!!(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed));const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
 
 function getPlayerMarchRoster(){
  const all=getFullRoster(),active=playerExpedition(),busy=['in_transit','encounter'].includes(active?.status);
@@ -1747,10 +2190,11 @@ function createSaveSnapshot(){
  const frame=$('dungeonFrame'),engine=frame?.contentWindow?.GameEngine;
  if(!state.dungeonState||!engine?.save)throw new Error('The dungeon is still initializing. Please wait a moment, then save again.');
  const dungeonState=JSON.parse(engine.save(state.dungeonState));
- return {saveFormat:'three-factions-world-state',saveFormatVersion:2,version:7,faction:state.faction||'Chaos',seed:state.seed,started:true,day:state.day||1,turn:state.turn||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),level:state.level||1,ap:state.ap??100,apMax:state.apMax||100,territory:state.territory,startTerritoryId:state.startTerritoryId,created:state.created,gameOver:state.gameOver||null,world:state.world?JSON.parse(JSON.stringify(state.world)):null,dungeonState};
+ return {saveFormat:'three-factions-world-state',saveFormatVersion:3,version:7,faction:state.faction||'Chaos',seed:state.seed,started:true,day:state.day||1,turn:state.turn||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),level:state.level||1,ap:state.ap??100,apMax:state.apMax||100,territory:state.territory,startTerritoryId:state.startTerritoryId,created:state.created,gameOver:state.gameOver||null,world:state.world?JSON.parse(JSON.stringify(state.world)):null,dungeonState};
 }
 function requestSaveGame(){
  if(!state?.started){alert('Start a game before saving.');return}
+ if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('Saving is unavailable until rival Demon Lord simulation is complete.');return}
  const choice=prompt('Save to slot 1, 2, or 3?','1');
  if(!['1','2','3'].includes(choice))return;
  pendingSaveSlot=Number(choice);
@@ -1763,36 +2207,73 @@ function requestSaveGame(){
 }
 async function saveWorldAndDungeonToSlot(slot){
  if(!state?.started||![1,2,3].includes(Number(slot)))return;
+ let copiedSetId=null;
  try{
-  const save=createSaveSnapshot();
-  const storage=await writeSaveByKey('threefactions_save_'+slot,save);
-  pendingSaveSlot=null;
-  alert('Saved the complete game (world and dungeon) to Save Slot '+slot+'.'+(storage==='IndexedDB'?'':' Using browser storage fallback.'));
+  const key="threefactions_save_"+slot,previous=await readSaveByKey(key),save=createSaveSnapshot();
+  const sourceSetId=save.world?.demonLordCohorts?.databaseId||save.world?.demonLordCohorts?.storageSetId;
+  if(save.world?.demonLordCohorts&&!save.world.demonLordCohorts.ready)throw new Error("Rival Demon Lord processing must finish before saving.");
+  if(sourceSetId){
+   copiedSetId=makeDemonLordDatabaseId("save_"+slot+"_"+save.seed);
+   await copyDemonLordDatabase(sourceSetId,copiedSetId,save.world.demonLordCohorts);
+   save.world.demonLordCohorts.databaseId=copiedSetId;save.world.demonLordCohorts.storageSetId=copiedSetId;
+  }
+  const storage=await writeSaveByKey(key,save);pendingSaveSlot=null;
+  const oldSetId=previous?.world?.demonLordCohorts?.storageSetId;
+  if(oldSetId&&oldSetId!==sourceSetId&&oldSetId!==copiedSetId)await deleteDemonLordDatabase(oldSetId).catch(error=>console.warn("Old cohort snapshot cleanup failed.",error));
+  alert("Saved the complete game (world, dungeon, and rival Demon Lord cohorts) to Save Slot "+slot+"."+(storage==="IndexedDB"?"":" Using browser storage fallback."));
  }catch(error){
-  pendingSaveSlot=null;
-  console.error('Could not save complete game state:',error);
-  alert('Save failed: '+error.message);
+  if(copiedSetId)await deleteDemonLordDatabase(copiedSetId).catch(()=>{});
+  pendingSaveSlot=null;console.error("Could not save complete game state:",error);alert("Save failed: "+error.message);
  }
 }
 async function autoSaveGame(){
  if(autosaveInFlight)return;
+ if(state?.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed))return;
  const globalTurn=Number(state?.globalTurn)||0;if(!globalTurn||globalTurn%7!==0)return;
- autosaveInFlight=true;
+ autosaveInFlight=true;let copiedSetId=null;
  try{
   await ensureSaveStorage();
   const existing=[];
-  for(let i=1;i<=3;i++){const save=await readSaveByKey('threefactions_autosave_'+i);if(save)existing.push({slot:i,save});}
+  for(let i=1;i<=3;i++){const save=await readSaveByKey("threefactions_autosave_"+i);if(save)existing.push({slot:i,save});}
   if(existing.some(item=>Number(item.save.globalTurn)===globalTurn&&item.save.seed===state.seed))return;
   const save=createSaveSnapshot(),now=new Date();save.autosaveAt=now.toISOString();save.autosaveLabel=now.toLocaleString();save.autosaveTurn=globalTurn;
   let target=1;for(let i=1;i<=3;i++)if(!existing.some(item=>item.slot===i)){target=i;break}
   if(existing.length>=3)target=existing.reduce((old,item)=>Number(item.save.autosaveAt?Date.parse(item.save.autosaveAt):0)<Number(old.save.autosaveAt?Date.parse(old.save.autosaveAt):0)?item:old).slot;
-  await writeSaveByKey('threefactions_autosave_'+target,save);
-  console.info('Autosaved world progress at global turn '+globalTurn+' ('+save.autosaveLabel+').');
- }catch(error){console.error('Autosave failed:',error)}
- finally{autosaveInFlight=false;}
+  const previous=existing.find(item=>item.slot===target)?.save,sourceSetId=save.world?.demonLordCohorts?.databaseId||save.world?.demonLordCohorts?.storageSetId;
+  if(sourceSetId){
+   copiedSetId=makeDemonLordDatabaseId("autosave_"+target+"_"+save.seed);
+   await copyDemonLordDatabase(sourceSetId,copiedSetId,save.world.demonLordCohorts);
+   save.world.demonLordCohorts.databaseId=copiedSetId;save.world.demonLordCohorts.storageSetId=copiedSetId;
+  }
+  await writeSaveByKey("threefactions_autosave_"+target,save);
+  const oldSetId=previous?.world?.demonLordCohorts?.storageSetId;
+  if(oldSetId&&oldSetId!==sourceSetId&&oldSetId!==copiedSetId)await deleteDemonLordDatabase(oldSetId).catch(error=>console.warn("Old autosave cohort cleanup failed.",error));
+  console.info("Autosaved world progress at global turn "+globalTurn+" ("+save.autosaveLabel+").");
+ }catch(error){
+  if(copiedSetId)await deleteDemonLordDatabase(copiedSetId).catch(()=>{});
+  console.error("Autosave failed:",error);
+ }finally{autosaveInFlight=false;}
 }
-function loadSaveData(saved){
- state=migrateSave(saved);selectedTileId=null;state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));state.dungeonState=state.dungeonState||null;countryBorderPath=null;ensureWorld();renderGame();sendDungeonInit();show('game');drawMap('game');
+async function loadSaveData(saved){
+ try{
+  const loaded=JSON.parse(JSON.stringify(migrateSave(saved)));
+  const sourceSetId=loaded.world?.demonLordCohorts?.databaseId||loaded.world?.demonLordCohorts?.storageSetId;
+  if(loaded.world?.demonLordCohorts?.ready&&sourceSetId){
+   const runtimeSetId=makeDemonLordDatabaseId("loaded_"+loaded.seed);
+   await copyDemonLordDatabase(sourceSetId,runtimeSetId,loaded.world.demonLordCohorts);
+   loaded.world.demonLordCohorts.databaseId=runtimeSetId;loaded.world.demonLordCohorts.storageSetId=runtimeSetId;
+  }else if(loaded.world){
+   loaded.world.demonLordCohorts={schemaVersion:1,ready:false,status:"initializing",storageSetId:null};
+  }
+  state=loaded;selectedTileId=null;
+  state.globalTurn=Number(state.globalTurn)||((Math.max(1,state.day||1)-1)*3+(state.turn||1));
+  state.dungeonState=state.dungeonState||null;countryBorderPath=null;
+  ensureWorld();renderGame();sendDungeonInit();show("game");drawMap("game");
+ }catch(error){
+  console.error("Could not load Demon Lord cohort data:",error);
+  alert("The save could not be loaded because its rival Demon Lord cohort data is unavailable: "+String(error?.message||error));
+  show("saves");
+ }
 }
 async function renderSaves(){
  await ensureSaveStorage();
@@ -1829,4 +2310,4 @@ async function boot(){
  }
 }
 boot();
-</script><script src="diplomacy-ui.js?v=info-menu-1"></script></body></html>
+</script><script src="diplomacy-ui.js?v=diplomacy-ui-cleanup-20261225-1"></script></body></html>

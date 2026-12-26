@@ -44,6 +44,46 @@ function skillIdsExist(unit) {
     ...(unit.unlockedUltimateSkillIds || [])].every(id => poolIds.has(id));
 }
 
+test("rival simulation units auto-evolve on XP while deferring raid profiles until hydration",()=>{
+  const state=E.createInitialState({id:"rival-evolution-test",country:"Test",lat:0,lng:0});
+  state.player.race="dragon";
+  state.player.stats.Creation="S";
+  state.world=state.world||{};
+  state.world.isRivalDemonLordSimulation=true;
+  E.summonUnit(state,"dragon_ancient",1,{x:1,y:1},true);
+  const unit=state.units[0];
+  assert.equal(unit.deferRaidProfile,true);
+  assert.equal(unit.raidProfilePending,true);
+  assert.deepEqual(unit.skillPools,{});
+  assert.deepEqual(unit.unlockedPassiveSkillIds,[]);
+  assert.deepEqual(unit.unlockedActiveSkillIds,[]);
+  assert.equal(unit.playstyle,undefined);
+  assert.equal(unit.personality,undefined);
+
+  unit.level=29;
+  E.grantCharacterXP(unit,0,{type:"alliedStack",stack:true});
+  unit.xp=Math.max(0,Number(unit.xpNext)-1);
+  unit.totalXP=unit.xp;
+  const gain=E.grantCharacterXP(unit,1,{type:"alliedStack",stack:true});
+  assert.equal(gain.level,30);
+  assert.equal(unit.unitKey,"dragon_ancient_evo1");
+  assert.equal(unit.evolution,1);
+  assert.equal(unit.deferRaidProfile,true);
+  assert.equal(unit.playstyle,undefined);
+  assert.deepEqual(unit.skillPools,{});
+  assert.deepEqual(unit.unlockedActiveSkillIds,[]);
+
+  const hydrated=E.hydrateRivalDemonLordRaidProfiles(state);
+  assert.equal(hydrated.hydrated,1);
+  assert.equal(unit.deferRaidProfile,false);
+  assert.equal(unit.raidProfilePending,undefined);
+  assert.ok(unit.playstyle&&typeof unit.playstyle==="object");
+  assert.ok(unit.personality);
+  assert.equal(unit.creatureSkillPools,true);
+  assert.ok(unit.skillPools.active.length>0);
+  assert.ok(unit.unlockedActiveSkillIds.length>0);
+  assert.equal(state.world.isRivalDemonLordSimulation,false);
+});
 test("S-rank creature evolves into S+, SS, and SSR at levels 30, 60, and 100", () => {
   const { unit } = summon("dragon_ancient", "dragon");
   const expected = [
@@ -291,7 +331,6 @@ const PERSONALITIES = new Set([
   "bloodthirsty","cautious","protective","proud","curious","explosive",
   "reservist","simple","uncaring"
 ]);
-const RESOURCE_PERSONALITIES = new Set(["balanced","explosive","reservist"]);
 const PLAYSTYLE_GROUPS = {
   formation:["frontline","midline","backline","flanker","backstab"],
   movement:["close_distance","maintain_distance","create_distance","split_from_stack","flank","backstab","pursue","disengage","return_to_formation","protect_position"],
@@ -310,7 +349,7 @@ test("every base creature and evolution has a complete playstyle and personality
 
   for (const form of units) {
     assert.ok(PERSONALITIES.has(form.personality), form.id + " personality archetype");
-    assert.ok(RESOURCE_PERSONALITIES.has(form.resourcePersonality), form.id + " resource personality");
+    assert.equal(Object.prototype.hasOwnProperty.call(form,"resourcePersonality"), false, form.id + " creatures must not define resource-conservation personalities");
     assert.equal(form.personalityProfileVersion, 1, form.id + " profile version");
     for (const [group, keys] of Object.entries(PLAYSTYLE_GROUPS)) {
       const values = form.playstyle?.[group];
@@ -458,9 +497,24 @@ test("creature active skill executes in combat and applies damage", () => {
 
   E.startCombat(state, "Creature Skill Test", { partySize: 2 });
   const enemies = state.combat.enemies;
-  const hpBefore = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
-  E.nextBattleTurn(state);
-  const hpAfter = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
+  const target = enemies[0];
+  target.position = { x: unit.position.x + 1, y: unit.position.y };
+  target.stamina = 0; // Prevent random dodge, block, or parry reactions.
+  target.evasion = 0;
+  skill.accuracy = 100;
+  for (const enemy of enemies) if (enemy !== target) enemy.status = "defeated";
+  unit.turnBP = 10;
+  const hpBefore = target.hp;
+  const originalRandom = Math.random;
+  let hpAfter;
+  try {
+    // Fix the combat roll so this test covers skill execution, not hit-roll variance.
+    Math.random = () => 0.5;
+    E.nextBattleTurn(state);
+    hpAfter = target.hp;
+  } finally {
+    Math.random = originalRandom;
+  }
 
   assert.ok(state.combat.log.some(line => line.includes("used " + skill.name)), "creature should execute its unlocked skill");
   assert.ok(hpAfter < hpBefore, "creature skill should damage an invader");
@@ -510,3 +564,25 @@ test("creature personality and skill pools rehydrate on save load", () => {
   assert.equal(restored.creatureSkillPools, true);
   assert.equal(restored.skillPools.active.length, 10);
 });
+
+
+test("selected creature skills stay fixed across rival raid-profile deferral and hydration", () => {
+  const state=E.createInitialState({id:"rival-hydration-stability",country:"Test",lat:0,lng:0});
+  state.player.race="dragon";state.player.stats.Creation="S";state.world=state.world||{};state.world.isRivalDemonLordSimulation=true;
+  E.summonUnit(state,"dragon_ancient",1,{x:1,y:1},true);
+  const unit=state.units[0];assert.equal(unit.deferRaidProfile,true);
+  E.hydrateRivalDemonLordRaidProfiles(state);
+  E.recordVeterancyEvent(state,unit,"kill",{targetRank:"F",targetId:"raid-kill"});
+  const career=JSON.parse(JSON.stringify(unit.veterancyRecord));
+  const active=[...unit.unlockedActiveSkillIds],passive=[...unit.unlockedPassiveSkillIds];
+  assert.equal(active.length,4);assert.equal(passive.length,1);
+  E.prepareRivalDemonLordSimulationState(state,"dragon");
+  assert.equal(unit.deferRaidProfile,true);assert.deepEqual(unit.skillPools,{});
+  assert.equal(unit.classPersonality,undefined);assert.equal(unit.veterancyPersonality,undefined);assert.equal(unit.veterancyPerks,undefined);
+  assert.deepEqual(unit.veterancyRecord,career);
+  assert.deepEqual(unit.unlockedActiveSkillIds,active);assert.deepEqual(unit.unlockedPassiveSkillIds,passive);
+  E.hydrateRivalDemonLordRaidProfiles(state);
+  assert.deepEqual(unit.unlockedActiveSkillIds,active);assert.deepEqual(unit.unlockedPassiveSkillIds,passive);
+  assert.deepEqual(unit.veterancyRecord,career);assert.ok(unit.veterancyPersonality&&unit.classPersonality);
+});
+

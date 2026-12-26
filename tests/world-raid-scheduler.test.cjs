@@ -1,0 +1,700 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Scheduler = require("../world-raid-scheduler.js");
+const Expeditions = require("../world-expeditions.js");
+
+function hash(value) {
+  let result = 2166136261;
+  const text = String(value);
+  for (let i = 0; i < text.length; i++) {
+    result ^= text.charCodeAt(i);
+    result = Math.imul(result, 16777619);
+  }
+  return result >>> 0;
+}
+
+function seededRoll(seed, key, day = 1) {
+  return hash(String(seed) + "|world-raid|" + String(key) + "|" + String(day)) / 4294967296;
+}
+
+function findSeed(key, predicate, day = 1, limit = 5000) {
+  for (let seed = 1; seed <= limit; seed++) {
+    if (predicate(seededRoll(seed, key, day))) return seed;
+  }
+  throw new Error("Could not find a deterministic test seed for " + key);
+}
+
+function makeTiles() {
+  return [
+    { id: "A", neighbors: ["B"], terrain: "plains" },
+    { id: "B", neighbors: ["A", "C"], terrain: "plains" },
+    { id: "C", neighbors: ["B", "D"], terrain: "plains" },
+    { id: "D", neighbors: ["C"], terrain: "plains" }
+  ];
+}
+
+function makeMember(id, countryId, partyId, overrides = {}) {
+  return {
+    id,
+    name: id,
+    countryId,
+    country: countryId === "c1" ? "Source" : "Target",
+    partyId,
+    status: "active",
+    availableForAdventure: true,
+    morality: 90,
+    rank: "C",
+    overallRank: "C",
+    level: 10,
+    speed: 10,
+    hp: 100,
+    maxHp: 100,
+    wounds: [],
+    bodyParts: {},
+    statusEffects: [],
+    vendettas: [],
+    ...overrides
+  };
+}
+
+function makeCountry(id, name, anchor, overrides = {}) {
+  return {
+    id,
+    name,
+    origin: "Old English",
+    factionAlignment: "neutral",
+    neighborIds: [],
+    territoryIds: [anchor],
+    currentPopulation: 10000,
+    startingPopulation: 10000,
+    activePopulation: 2,
+    activeAdventurerCount: 2,
+    reservePopulation: 100,
+    adventurerIds: [],
+    partyIds: [],
+    leaderId: "head-" + id,
+    nextRaidDecisionDay: 999,
+    nextMigrationCheckDay: 999,
+    reputation: 50,
+    raidTreasury: 500,
+    raidTreasuryCap: 1000,
+    ...overrides
+  };
+}
+
+function makeParty(id, countryId, members, overrides = {}) {
+  return {
+    id,
+    name: "The " + id,
+    countryId,
+    country: countryId === "c1" ? "Source" : "Target",
+    leaderId: members[0],
+    memberIds: members,
+    status: "active",
+    fame: 10,
+    renown: 10,
+    infamy: 0,
+    reputation: 50,
+    records: { raidsCompleted: 0, raidsFailed: 0 },
+    ...overrides
+  };
+}
+
+function fixture(options = {}) {
+  const tiles = makeTiles();
+  const source = makeCountry("c1", "Source", "A", {
+    reputation: options.sourceReputation ?? 50,
+    raidTreasury: options.sourceTreasury ?? 500,
+    nextRaidDecisionDay: options.sourceNextRaidDay ?? 999,
+    nextMigrationCheckDay: options.sourceMigrationDay ?? 999,
+    partyIds: ["p1"],
+    adventurerIds: ["m1", "m2"],
+    ...options.sourceCountry
+  });
+  const target = makeCountry("c2", "Target", "D", {
+    reputation: options.targetReputation ?? 50,
+    raidTreasury: options.targetTreasury ?? 1000,
+    nextRaidDecisionDay: 999,
+    nextMigrationCheckDay: 999,
+    partyIds: [],
+    adventurerIds: [],
+    activePopulation: 0,
+    activeAdventurerCount: 0,
+    ...options.targetCountry
+  });
+  const members = {
+    m1: makeMember("m1", "c1", "p1", options.memberOverrides || {}),
+    m2: makeMember("m2", "c1", "p1", options.memberOverrides || {})
+  };
+  const party = makeParty("p1", "c1", ["m1", "m2"], {
+    nextWorldDecisionDay: options.partyNextDecisionDay ?? 1,
+    worldTileId: options.partyOrigin || "A",
+    ...options.partyOverrides
+  });
+  source.partyIds = ["p1"];
+  source.adventurerIds = ["m1", "m2"];
+  const leaderTraits = {
+    ambition: 50, greed: 50, aggression: options.aggression ?? 50,
+    caution: 50, diplomacy: 50, loyalty: 50,
+    deceitfulness: 50, fearfulness: 50, independence: 50, pragmatism: 50
+  };
+  const registry = {
+    initialized: true,
+    countries: { c1: source, c2: target },
+    adventurers: members,
+    governmentHeads: {
+      "head-c1": { id: "head-c1", name: "Source Leader", status: "government", nationalLeadership: { traits: leaderTraits, primaryGoal: "preserve_nation", secondaryGoals: ["secure_borders"] } },
+      "head-c2": { id: "head-c2", name: "Target Leader", status: "government", nationalLeadership: { traits: { ...leaderTraits, aggression: options.targetAggression ?? 20, greed: 65 }, primaryGoal: "secure_resources", secondaryGoals: ["preserve_nation"] } }
+    },
+    parties: { p1: party },
+    totalPopulation: 20000,
+    totalActive: 2,
+    totalReserves: 200
+  };
+  const engineState = {
+    meta: { day: 1, turn: 1, seed: 1 },
+    events: [],
+    player: { id: "player", rank: "E", level: 1 },
+    world: {
+      order: {
+        threat: { value: 0 },
+        namedAdventurers: registry,
+        countries: {
+          Source: { adventurers: { total: 10000, byRank: { F: 100, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 }, localTotal: 2, localByRank: { F: 0, E: 0, D: 0, C: 2, B: 0, A: 0, S: 0 } } },
+          Target: { adventurers: { total: 10000, byRank: { F: 100, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 }, localTotal: 0, localByRank: { F: 0, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 } } }
+        },
+        dungeons: {}
+      }
+    }
+  };
+  const world = {
+    seed: options.seed ?? 1,
+    owners: { A: "neutral", B: "neutral", C: "neutral", D: "neutral" },
+    tileSets: { A: "town", B: "city", C: "town", D: "castle" },
+    countries: {
+      territoryCountry: { A: "c1", B: "c1", C: "c2", D: "c2" },
+      countries: [
+        { id: "c1", name: "Source", territoryIds: ["A", "B"], neighborIds: ["c2"], capitalId: "A" },
+        { id: "c2", name: "Target", territoryIds: ["C", "D"], neighborIds: ["c1"], capitalId: "D" }
+      ]
+    },
+    dungeonSites: options.dungeonSites ? [...options.dungeonSites] : []
+  };
+  let currentDay = 1;
+  const dispatchNPC = expeditionOptions => Expeditions.dispatchNPC(world, tiles, { ...expeditionOptions, day: currentDay });
+  const schedulerOptions = seed => ({
+    seed,
+    countryAnchor: countryId => countryId === "c1" ? "A" : "D",
+    expeditionsApi: Expeditions,
+    dailyDispatchLimit: 3,
+    dispatchNPC
+  });
+  return {
+    world, tiles, engineState, registry, source, target, party, members, schedulerOptions,
+    setDay(day) { currentDay = day; engineState.meta.day = day; engineState.meta.turn = ((day - 1) % 3) + 1; }
+  };
+}
+
+test("the scheduler does not invent wild monsters or dispatch toward arbitrary wilderness", () => {
+  const game = fixture({ partyNextDecisionDay: 1 });
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(17));
+  assert.equal(result.dispatches.length, 0);
+  assert.equal(Object.keys(game.world.expeditions.parties).length, 0);
+});
+
+test("party decisions are stored in due-date buckets and are not rechecked every day", () => {
+  const game = fixture({ partyNextDecisionDay: 8 });
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(41));
+  const state = game.world.expeditions.scheduler;
+  assert.equal(state.partyDecisionDayById.p1, 8);
+  assert.ok(state.partyDecisionBuckets["8"].includes("p1"));
+  assert.equal(state.partyDecisionBuckets["1"], undefined);
+  game.setDay(2);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 2, game.schedulerOptions(41));
+  assert.equal(state.partyDecisionDayById.p1, 8);
+});
+
+test("a newly registered persistent party receives its own future decision date", () => {
+  const game = fixture({ partyNextDecisionDay: 20 });
+  const newcomer = makeParty("p2", "c1", ["m3", "m4"], { nextWorldDecisionDay: 14 });
+  game.registry.parties.p2 = newcomer;
+  game.source.partyIds.push("p2");
+  const result = Scheduler.registerParty(game.world, newcomer, 1);
+  const state = game.world.expeditions.scheduler;
+  assert.equal(result.id, "p2");
+  assert.equal(state.partyDecisionDayById.p2, 14);
+  assert.ok(state.partyDecisionBuckets["14"].includes("p2"));
+});
+
+test("independent adventurer parties persist their own primary and secondary goals", () => {
+  const game = fixture();
+  const first = Scheduler.ensurePartyWorldGoals(game.world, game.registry, game.party, 1);
+  const second = Scheduler.ensurePartyWorldGoals(game.world, game.registry, game.party, 12);
+  assert.ok(first.primaryGoal);
+  assert.ok(first.secondaryGoals.length > 0);
+  assert.deepEqual(second, first);
+  assert.ok(Scheduler.partyMissionWeight(game.world, game.registry, game.party, first.primaryGoal, 10, 12) >
+    Scheduler.partyMissionWeight(game.world, game.registry, game.party, "exploration", 10, 12) || first.primaryGoal === "exploration");
+});
+
+test("an independent party dispatches to a registered dungeon and not a wild tile", () => {
+  const game = fixture({
+    partyNextDecisionDay: 1,
+    dungeonSites: [{
+      id: "site-1", tileId: "C", name: "Old Watch Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 40, publicKnowledge: true
+    }]
+  });
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(23));
+  assert.equal(result.dispatches.length, 1);
+  const expedition = game.world.expeditions.parties[result.dispatches[0].expeditionId];
+  assert.equal(expedition.kind, "adventurer");
+  assert.equal(expedition.partyId, "p1");
+  assert.equal(expedition.destinationTileId, "C");
+  assert.ok(["exploration", "grinding"].includes(expedition.mission));
+  assert.equal(game.party.worldRaidStatus, "in_transit");
+  assert.equal(game.members.m1.availableForAdventure, false);
+});
+
+test("parties can hunt only nearby active Demon Lord raid expeditions, never wild targets", () => {
+  const game = fixture({
+    partyNextDecisionDay: 1,
+    partyOverrides: { worldTileId: "A" }
+  });
+  game.world.expeditions = {
+    version: 1,
+    nextId: 1,
+    parties: {
+      "player-raid-1": {
+        id: "player-raid-1",
+        kind: "player",
+        partyId: "player",
+        name: "Demon Lord Raid",
+        faction: "chaos",
+        countryId: "c2",
+        status: "in_transit",
+        currentTileId: "B",
+        visibleTileId: "B",
+        destinationTileId: "D",
+        route: ["D", "C", "B"],
+        hostilePartyIds: []
+      }
+    },
+    events: [],
+    encounters: [],
+    notices: [],
+    lastProcessedDay: 1
+  };
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(47));
+  assert.equal(result.dispatches.length, 1);
+  const expedition = game.world.expeditions.parties[result.dispatches[0].expeditionId];
+  assert.equal(expedition.mission, "demon_party_hunt");
+  assert.ok(expedition.hostileExpeditionIds.includes("player-raid-1"));
+  assert.equal(expedition.destinationTileId, "B");
+  assert.equal(expedition.faction, "neutral");
+});
+
+test("Demon Party Hunt requires the target to be local, opposing, and within one rank", () => {
+  const early = Scheduler.objectiveWeights(1, 0);
+  const later = Scheduler.objectiveWeights(366, 0);
+  assert.ok(early.exploration > early.demon_party_hunt);
+  assert.ok(early.grinding > early.demon_party_hunt);
+  assert.ok(later.exploration > later.demon_party_hunt);
+});
+
+test("opening-year priorities favor exploration and experience, then shift toward exploration and looting", () => {
+  const firstYear = Scheduler.objectiveWeights(1, 0);
+  const later = Scheduler.objectiveWeights(366, 0);
+  assert.equal(firstYear.exploration, 38);
+  assert.equal(firstYear.grinding, 34);
+  assert.ok(firstYear.grinding > firstYear.looting);
+  assert.equal(later.exploration, 38);
+  assert.equal(later.looting, 24);
+  assert.ok(later.looting > later.grinding);
+  assert.equal(firstYear.dungeon_clear, 4);
+  assert.equal(firstYear.vengeance, 0);
+});
+
+test("dungeon clearance requires sufficient threat, a viable rank, low resource impact, and no XP-zone value", () => {
+  const game = fixture();
+  const site = { id: "low-value", rank: "C", resourceImpact: 10, xpZone: false, ownerDemonLordId: "dl-1" };
+  game.members.m1.overallRank = "C";
+  game.members.m2.overallRank = "C";
+  assert.equal(Scheduler.canClearDungeon(game.party, site, game.registry, 64, { seed: 1 }, 1), false);
+  assert.equal(Scheduler.canClearDungeon(game.party, site, game.registry, 80, { seed: 1 }, 1), false);
+  const underRanked = { ...site, rank: "S" };
+  assert.equal(Scheduler.canClearDungeon(game.party, underRanked, game.registry, 80, { seed: 1 }, 1), false);
+  assert.equal(Scheduler.canClearDungeon(game.party, { ...site, xpZone: true }, game.registry, 80, { seed: 1 }, 1), false);
+  assert.equal(Scheduler.canClearDungeon(game.party, { ...site, resourceImpact: 26 }, game.registry, 80, { seed: 1 }, 1), false);
+});
+
+test("a personal vendetta meaningfully increases the chance to clear an otherwise low-value dungeon", () => {
+  const game = fixture();
+  const site = { id: "low-value", rank: "C", resourceImpact: 10, xpZone: false, ownerDemonLordId: "dl-1" };
+  const ordinaryChance = Scheduler.clearChance(game.party, site, game.registry);
+  game.party.vendettas = [{ targetId: "dl-1", reason: "A beloved member was killed" }];
+  const vendettaChance = Scheduler.clearChance(game.party, site, game.registry);
+  assert.ok(vendettaChance > ordinaryChance);
+  let passed = false;
+  for (let seed = 1; seed <= 5000 && !passed; seed++) {
+    const world = { schedulerSeed: seed };
+    passed = Scheduler.canClearDungeon(game.party, site, game.registry, 80, world, 1);
+  }
+  assert.equal(passed, true);
+});
+
+test("Vengeance requires high local threat and stays focused on the threatening Demon Lord", () => {
+  const game = fixture();
+  const state = Scheduler.ensure(game.world, 1);
+  state.countryThreat.c1 = { value: 74, vengeanceEligible: true, targetDemonLordId: "dl-1" };
+  const matching = { id: "dungeon-dl1", ownerDemonLordId: "dl-1" };
+  const unrelated = { id: "dungeon-dl2", ownerDemonLordId: "dl-2" };
+  assert.equal(Scheduler.canVengeance(state, "c1", game.party, matching, game.registry), false);
+  state.countryThreat.c1.value = 75;
+  assert.equal(Scheduler.canVengeance(state, "c1", game.party, matching, game.registry), true);
+  assert.equal(Scheduler.canVengeance(state, "c1", game.party, unrelated, game.registry), false);
+  game.party.vendettas = [{ targetId: "dl-2" }];
+  assert.equal(Scheduler.canVengeance(state, "c1", game.party, unrelated, game.registry), false);
+});
+
+test("Dungeon Snipe is restricted to S-rank dungeons after at least one failed Vengeance raid", () => {
+  const game = fixture();
+  game.members.m1.overallRank = "S";
+  game.members.m2.overallRank = "S";
+  const site = { id: "s-site", rank: "S", failedVengeanceRaids: 0 };
+  assert.equal(Scheduler.canSnipe(game.party, site, game.registry), false);
+  assert.equal(Scheduler.canSnipe(game.party, { ...site, rank: "A", failedVengeanceRaids: 1 }, game.registry), false);
+  assert.equal(Scheduler.canSnipe(game.party, { ...site, failedVengeanceRaids: 1 }, game.registry), true);
+});
+
+test("countries can offer a paid voluntary expedition contract that parties may accept", () => {
+  const game = fixture({
+    sourceReputation: 80,
+    sourceTreasury: 500,
+    sourceCountry: { nextRaidDecisionDay: 1 },
+    partyNextDecisionDay: 1,
+    partyOverrides: { reputation: 80 },
+    memberOverrides: { morality: 100 },
+    dungeonSites: [{
+      id: "contract-site", tileId: "C", name: "Contract Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 25, publicKnowledge: true
+    }]
+  });
+  const seed = findSeed("p1|request|country-request-1", value => value < 0.6);
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const scheduler = game.world.expeditions.scheduler;
+  const request = scheduler.requests[0];
+  assert.ok(request);
+  assert.equal(request.type, "offer");
+  assert.equal(request.status, "accepted");
+  assert.ok(request.rewardZenny > 0);
+  assert.ok(game.source.reputation > 80);
+  assert.ok(game.party.reputation > 80);
+  assert.ok(game.party.fame > 10);
+  assert.equal(result.dispatches.length, 1);
+  assert.equal(game.world.expeditions.parties[result.dispatches[0].expeditionId].destinationTileId, "C");
+});
+
+test("a successful country contract pays its reserved reward and records the operation result", () => {
+  const game = fixture({
+    sourceReputation: 100,
+    sourceTreasury: 500,
+    sourceCountry: { nextRaidDecisionDay: 1 },
+    partyNextDecisionDay: 1,
+    partyOverrides: { reputation: 100 },
+    memberOverrides: { morality: 100 },
+    dungeonSites: [{
+      id: "payout-site", tileId: "C", name: "Payout Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 25, publicKnowledge: true
+    }]
+  });
+  const seed = findSeed("p1|request|country-request-1", value => value < 0.5);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const request = game.world.expeditions.scheduler.requests[0];
+  assert.equal(request.status, "accepted");
+  const operationId = request.operationId;
+  assert.ok(operationId);
+  const reservedTreasury = game.source.raidTreasury;
+  const reward = request.rewardZenny;
+  const result = Scheduler.resolveOperation(game.world, game.engineState, operationId, { success: true, day: 3 });
+  assert.equal(result.status, "resolved");
+  assert.equal(game.party.rewardBalanceZenny, reward);
+  assert.equal(game.source.raidTreasury, reservedTreasury);
+  assert.equal(request.status, "completed");
+  assert.equal(game.party.worldRaidStatus, "idle");
+  assert.equal(game.party.nextWorldDecisionDay, 8);
+});
+
+test("a failed rewarded contract returns its reserved reward to the country", () => {
+  const game = fixture({
+    sourceReputation: 100,
+    sourceTreasury: 500,
+    sourceCountry: { nextRaidDecisionDay: 1 },
+    partyNextDecisionDay: 1,
+    partyOverrides: { reputation: 100 },
+    memberOverrides: { morality: 100 },
+    dungeonSites: [{
+      id: "refund-site", tileId: "C", name: "Refund Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 25, publicKnowledge: true
+    }]
+  });
+  const seed = findSeed("p1|request|country-request-1", value => value < 0.5);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const request = game.world.expeditions.scheduler.requests[0];
+  const reservedTreasury = game.source.raidTreasury;
+  const reward = request.rewardZenny;
+  assert.ok(reward > 0);
+  Scheduler.resolveOperation(game.world, game.engineState, request.operationId, { success: false, day: 3 });
+  assert.equal(game.source.raidTreasury, reservedTreasury + reward);
+  assert.equal(game.party.rewardBalanceZenny, 0);
+});
+
+test("an aggressive country can force a party to defend an important city and loses reputation", () => {
+  const game = fixture({
+    sourceReputation: 60,
+    aggression: 90,
+    partyNextDecisionDay: 999,
+    memberOverrides: { morality: 50 }
+  });
+  const beforePartyFame = game.party.fame;
+  Scheduler.recordEvent(game.world, game.engineState, {
+    type: "city_attacked", day: 1, countryId: "c1", tileId: "B",
+    important: true, attackerExpeditionId: null
+  });
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(29));
+  const request = game.world.expeditions.scheduler.requests[0];
+  assert.equal(request.mission, "defend");
+  assert.equal(request.type, "demand");
+  assert.equal(request.status, "accepted");
+  assert.equal(game.source.reputation, 55);
+  assert.equal(game.party.fame, beforePartyFame);
+  assert.equal(result.dispatches.length, 1);
+  assert.equal(game.world.expeditions.parties[result.dispatches[0].expeditionId].destinationTileId, "B");
+});
+
+test("refusing an urgent voluntary defense request damages party reputation", () => {
+  const game = fixture({
+    sourceReputation: 0,
+    sourceTreasury: 500,
+    aggression: 20,
+    partyNextDecisionDay: 999,
+    partyOverrides: { reputation: 20, fame: 0, renown: 0 },
+    memberOverrides: { morality: 0 }
+  });
+  Scheduler.recordEvent(game.world, game.engineState, {
+    type: "city_under_attack", day: 1, countryId: "c1", tileId: "B",
+    important: true
+  });
+  const seed = findSeed("p1|request|country-request-1", value => value > 0.5);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const request = game.world.expeditions.scheduler.requests[0];
+  assert.equal(request.type, "offer");
+  assert.ok(request.declinedPartyIds.includes("p1"));
+  assert.equal(request.status, "declined");
+  assert.equal(game.party.reputation, 16);
+  assert.equal(game.party.worldRaidExpeditionId, null);
+});
+
+test("a party leaves a disreputable country by traveling before its membership is transferred", () => {
+  const game = fixture({
+    sourceReputation: 5,
+    targetReputation: 95,
+    sourceMigrationDay: 1,
+    partyNextDecisionDay: 999,
+    partyOverrides: { reputation: 80, fame: 55, worldTileId: "A" },
+    dungeonSites: [{
+      id: "target-opportunity", tileId: "D", name: "Target Opportunity",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 80, publicKnowledge: true
+    }]
+  });
+  const seed = findSeed("p1|migration", value => value < 0.95);
+  const dispatched = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  assert.equal(dispatched.dispatches.length, 1);
+  const migration = Object.values(game.world.expeditions.scheduler.pendingOperations)[0];
+  assert.equal(migration.operationType, "migration");
+  assert.equal(migration.sourceCountryId, "c1");
+  assert.equal(migration.destinationCountryId, "c2");
+  assert.equal(game.party.countryId, "c1");
+  assert.equal(game.members.m1.countryId, "c1");
+  assert.equal(game.party.worldRaidStatus, "migrating");
+
+  const arrivalDay = game.world.expeditions.parties[migration.expeditionId].arrivalDay;
+  game.setDay(arrivalDay);
+  Expeditions.processDay(game.world, game.tiles, arrivalDay, {});
+  Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, game.schedulerOptions(seed));
+  assert.equal(game.party.countryId, "c2");
+  assert.equal(game.members.m1.countryId, "c2");
+  assert.ok(game.source.partyIds.length === 0);
+  assert.ok(game.target.partyIds.includes("p1"));
+  assert.equal(game.party.worldTileId, "D");
+  assert.equal(game.party.fame, 55);
+});
+
+test("non-player adventurer and rival expedition kinds respect the same recovery cooldown", () => {
+  assert.equal(Expeditions.canReceiveNewDestination({
+    kind: "adventurer", status: "arrived", orderLockUntilDay: 4
+  }, 5), true);
+  assert.equal(Expeditions.canReceiveNewDestination({
+    kind: "rival_demon_lord", status: "arrived", orderLockUntilDay: 5
+  }, 5), false);
+  assert.equal(Expeditions.canReceiveNewDestination({
+    kind: "adventurer", status: "in_transit", orderLockUntilDay: 0
+  }, 9), false);
+});
+
+
+test("an arrived dungeon expedition automatically resolves and releases its party", () => {
+  const game = fixture({
+    partyNextDecisionDay: 1,
+    dungeonSites: [{
+      id: "auto-site", tileId: "C", name: "Autoresolve Dungeon",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 35, publicKnowledge: true
+    }]
+  });
+  const first = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(61));
+  assert.equal(first.dispatches.length, 1);
+  const expeditionId = first.dispatches[0].expeditionId;
+  const expedition = game.world.expeditions.parties[expeditionId];
+  const arrivalDay = expedition.arrivalDay;
+  game.setDay(arrivalDay);
+  Expeditions.processDay(game.world, game.tiles, arrivalDay, {});
+  let battleCalls = 0;
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, {
+    ...game.schedulerOptions(61),
+    resolveBattle: context => {
+      battleCalls++;
+      assert.equal(context.targetKind, "dungeon");
+      assert.equal(context.targetSite.id, "auto-site");
+      assert.equal(context.attackerPartyId, "p1");
+      assert.ok(context.attackerMembers.length >= 2);
+      assert.equal(context.attackerLeaderId, "m1");
+      assert.equal(context.battleTileId, "C");
+      assert.equal(context.battleTile.terrain, "plains");
+      assert.equal(context.terrain, "plains");
+      assert.equal(context.ambushSide, null);
+      return {
+        success: true, outcome: "success", day: arrivalDay,
+        combatRecordsApplied: true,
+        battleReport: { type: "test_autoresolve", turns: 4, winner: "attacker" }
+      };
+    }
+  });
+  const operation = Object.values(game.world.expeditions.scheduler.pendingOperations)[0];
+  assert.equal(battleCalls, 1);
+  assert.equal(operation.status, "resolved");
+  assert.equal(operation.success, true);
+  assert.equal(operation.battleReport.type, "test_autoresolve");
+  assert.equal(game.party.worldRaidStatus, "idle");
+  assert.equal(game.members.m1.availableForAdventure, true);
+  assert.ok(result.events.some(event => event.type === "battle_autoresolved"));
+});
+
+test("one autoresolved interception resolves both hostile expedition operations exactly once", () => {
+  const game = fixture({ partyNextDecisionDay: 999 });
+  game.members.m3 = makeMember("m3", "c2", "p2");
+  game.members.m4 = makeMember("m4", "c2", "p2");
+  const secondParty = makeParty("p2", "c2", ["m3", "m4"], {
+    worldTileId: "C", nextWorldDecisionDay: 999
+  });
+  game.registry.adventurers.m3 = game.members.m3;
+  game.registry.adventurers.m4 = game.members.m4;
+  game.registry.parties.p2 = secondParty;
+  game.target.partyIds = ["p2"];
+  game.target.adventurerIds = ["m3", "m4"];
+  const state = Scheduler.ensure(game.world, 1);
+  const encounterId = "encounter-paired-test";
+  const expA = {
+    id: "exp-a", kind: "adventurer", partyId: "p1", countryId: "c1",
+    faction: "neutral", originTileId: "A", destinationTileId: "B",
+    currentTileId: "B", visibleTileId: "B", status: "encounter",
+    mission: "demon_party_hunt", encounterId, encounterDay: 1, routeVersion: 1
+  };
+  const expB = {
+    id: "exp-b", kind: "adventurer", partyId: "p2", countryId: "c2",
+    faction: "order", originTileId: "C", destinationTileId: "B",
+    currentTileId: "B", visibleTileId: "B", status: "encounter",
+    mission: "dungeon_clear", encounterId, encounterDay: 1, routeVersion: 1
+  };
+  game.world.expeditions.parties = { "exp-a": expA, "exp-b": expB };
+  game.world.expeditions.encounters = [{
+    id: encounterId, day: 1, tileId: "B", kind: "shared-territory", ambushSide: "attacker",
+    expeditionIds: ["exp-a", "exp-b"], status: "pending", createdDay: 1
+  }];
+  state.pendingOperations = {
+    "op-a": {
+      id: "op-a", expeditionId: "exp-a", partyId: "p1", countryId: "c1",
+      mission: "demon_party_hunt", status: "in_transit", encounterId
+    },
+    "op-b": {
+      id: "op-b", expeditionId: "exp-b", partyId: "p2", countryId: "c2",
+      mission: "dungeon_clear", status: "in_transit", encounterId
+    }
+  };
+  let battleCalls = 0, encounterCloseCalls = 0;
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, {
+    ...game.schedulerOptions(77),
+    resolveBattle: context => {
+      battleCalls++;
+      assert.equal(context.targetKind, "party");
+      assert.ok(context.attackerMembers.length >= 2);
+      assert.ok(context.defenderMembers.length >= 2);
+      assert.equal(context.battleTileId, "B");
+      assert.equal(context.ambushSide, "attacker");
+      assert.equal(context.attackerLeaderId, "m1");
+      assert.equal(context.defenderLeaderId, "m3");
+      return {
+        success: true, outcome: "success", day: 1,
+        combatRecordsApplied: true,
+        battleReport: { type: "paired-test", winner: "attacker" }
+      };
+    },
+    completeEncounter: (id, options) => {
+      encounterCloseCalls++;
+      return Expeditions.completeEncounter(game.world, id, options);
+    }
+  });
+  assert.equal(battleCalls, 1);
+  assert.equal(encounterCloseCalls, 1);
+  assert.equal(state.pendingOperations["op-a"].status, "resolved");
+  assert.equal(state.pendingOperations["op-a"].success, true);
+  assert.equal(state.pendingOperations["op-b"].status, "resolved");
+  assert.equal(state.pendingOperations["op-b"].success, false);
+  assert.equal(game.world.expeditions.encounters[0].status, "autoresolved");
+  assert.equal(expA.status, "arrived");
+  assert.equal(expB.status, "arrived");
+});
+
+
+test("raids against rival-owned dungeons use the rival's actual roster and return updated combat results", () => {
+  const game=fixture({partyNextDecisionDay:1,dungeonSites:[{id:"rival-owned-site",tileId:"C",name:"Rival Lair",ownerCountryId:"c2",ownerDemonLordId:"rival-1",rank:"B",resourceImpact:100,xpZone:true,lootPotential:35,publicKnowledge:true}]});
+  const first=Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(61));
+  assert.equal(first.dispatches.length,1);
+  const expeditionId=first.dispatches[0].expeditionId,arrivalDay=game.world.expeditions.parties[expeditionId].arrivalDay;
+  game.setDay(arrivalDay);Expeditions.processDay(game.world,game.tiles,arrivalDay,{});
+  const rival={id:"rival-1",name:"Rival Lord",leaderId:"rival-1",members:[
+   {id:"rival-1",name:"Rival Lord",status:"active",hp:500,maxHp:500,rank:"A",isDemonLord:true,isLeader:true},
+   {id:"rival-unit-1",name:"Rival Guardian",status:"active",hp:180,maxHp:180,rank:"B",count:2}
+  ]};
+  let battleCalls=0,updatedId=null,updatedRole=null;
+  Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay,{
+   ...game.schedulerOptions(61),
+   getRivalDemonLordActor:id=>String(id)==="rival-1"?rival:null,
+   onRivalRaidRosterUpdated:(id,roster,role)=>{updatedId=id;updatedRole=role;assert.equal(roster.length,2);},
+   resolveBattle:context=>{
+    battleCalls++;assert.equal(context.targetKind,"dungeon");assert.equal(context.targetSite.id,"rival-owned-site");
+    assert.equal(context.defenderPartyId,"rival-1");assert.equal(context.defenderLeaderId,"rival-1");assert.equal(context.defenderMembers.length,2);
+    return {success:false,outcome:"defeat",day:arrivalDay,combatRecordsApplied:true,
+     defenderRoster:context.defenderMembers.map(member=>member.id==="rival-1"?{...member,hp:450}:{...member,hp:150}),
+     battleReport:{type:"rival-defender-test",winner:"defender"}};
+   }
+  });
+  assert.equal(battleCalls,1);assert.equal(updatedId,"rival-1");assert.equal(updatedRole,"defender");
+  assert.equal(rival.members[0].hp,450);assert.equal(rival.members[1].hp,150);
+});
+

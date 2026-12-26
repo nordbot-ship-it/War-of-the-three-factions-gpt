@@ -9,6 +9,7 @@
       creationRankRequirement: "Preserves the existing Creation-rank summon gate; this is separate from raceSummonRequirement.",
       playstyle: "Uses the same 0-100 preference groups as class combat profiles."
     },
+    characterTemplates: {},
     units: {
   "slime": {
     "id": "slime",
@@ -16,12 +17,14 @@
     "rank": "F",
     "role": "support",
     "race": "slime",
+    "species": "slime",
+    "raceFamily": "slime",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "F",
     "baseXP": 10,
     "bp": 1,
     "ap": 1,
-    "hp": 1000000,
+    "hp": 10,
     "damage": 0,
     "size": 0.2,
     "icon": "🟢",
@@ -29,7 +32,7 @@
     "attackElement": "water",
     "description": "A weak but adaptable general unit.",
     "baseStats": {
-      "hp": 1000000,
+      "hp": 10,
       "damage": 0,
       "size": 0.2
     },
@@ -150,7 +153,9 @@
     "name": "Rat",
     "rank": "F",
     "role": "melee",
-    "race": "rat",
+    "race": "beast",
+    "species": "rat",
+    "raceFamily": "beast",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "F",
     "baseXP": 10,
@@ -285,7 +290,9 @@
     "name": "Bat",
     "rank": "E",
     "role": "ranged",
-    "race": "bat",
+    "race": "beast",
+    "species": "bat",
+    "raceFamily": "beast",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "E",
     "baseXP": 45,
@@ -420,7 +427,9 @@
     "name": "Wolf",
     "rank": "E",
     "role": "melee",
-    "race": "wolf",
+    "race": "beast",
+    "species": "wolf",
+    "raceFamily": "beast",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "E",
     "baseXP": 52,
@@ -555,7 +564,9 @@
     "name": "Goblin",
     "rank": "E",
     "role": "melee",
-    "race": "goblin",
+    "race": "fairy",
+    "species": "goblin",
+    "raceFamily": "fairy",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "E",
     "baseXP": 53,
@@ -690,7 +701,9 @@
     "name": "Kobold",
     "rank": "D",
     "role": "ranged",
-    "race": "kobold",
+    "race": "beast",
+    "species": "kobold",
+    "raceFamily": "beast",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "D",
     "baseXP": 135,
@@ -825,7 +838,9 @@
     "name": "Orc",
     "rank": "D",
     "role": "tank",
-    "race": "orc",
+    "race": "oni",
+    "species": "orc",
+    "raceFamily": "oni",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "D",
     "baseXP": 165,
@@ -960,7 +975,9 @@
     "name": "Dark Elf",
     "rank": "C",
     "role": "ranged",
-    "race": "dark_elf",
+    "race": "elf",
+    "species": "dark_elf",
+    "raceFamily": "elf",
     "raceSummonRequirement": "always",
     "creationRankRequirement": "C",
     "baseXP": 350,
@@ -1099,5 +1116,69 @@
     unit.evolvesFrom = null;
     unit.evolvesTo = null;
     unit.evolutionRootId = unit.id;
+  }
+
+  // Canonical base-character profiles live beside ordinary creature definitions.
+  // These are catalogue records, not summonable dungeon units and do not evolve.
+  const demonLordBaseStatRanks = Object.freeze({Body:"E",Magic:"E",Knowledge:"E",Creation:"E",Alchemy:"E"});
+  const demonLordHumanStatEquivalencies = Object.freeze({Body:["Body","Power"],Magic:["Magic","Mana"],Knowledge:["Knowledge"]});
+
+  const baseCharacterTemplates = {
+    human: {
+      id:"human", name:"Human", rank:"E", role:"melee", race:"human", species:"human",
+      raceFamily:"human", baseXP:50, hp:65, damage:8, speed:25, range:1, size:1,
+      maxStack:1, elementalAffinity:"earth", attackElement:"earth",
+      description:"Canonical Human base profile used by human adventurers and their XP rewards.",
+      baseStats:{hp:65,damage:8,speed:25,range:1,size:1},
+      isBaseCharacterTemplate:true, summonable:false
+    },
+    demon_lord: {
+      id:"demon_lord", name:"Demon Lord", rank:"E", role:"melee", race:"demon_lord",
+      species:"demon_lord", raceFamily:"demon_lord", baseXP:3000, hp:100, damage:8,
+      speed:10, range:1, size:1, maxStack:1, elementalAffinity:"dark", attackElement:"dark",
+      baseResources:{hp:100,stamina:100,mana:100},
+      baseStatRanks:{...demonLordBaseStatRanks},humanStatEquivalencies:demonLordHumanStatEquivalencies,
+      baseStats:{hp:100,damage:8,speed:10,range:1,stamina:100,mana:100,size:1},
+      isBaseCharacterTemplate:true, isDemonLord:true, summonable:false
+    }
+  };
+
+  const demonLordRaceProfiles = [
+    {race:"human",name:"Human Demon Lord",species:"human",size:1,speed:25,affinity:"earth",bonuses:{}},
+    {race:"oni",name:"Oni Demon Lord",species:"orc",size:1.2,speed:22,affinity:"fire",bonuses:{Body:1}},
+    {race:"demonic",name:"Demonic Demon Lord",species:"demon",size:1,speed:10,affinity:"dark",bonuses:{Magic:1}},
+    {race:"elf",name:"Elf Demon Lord",species:"elf",size:1,speed:42,affinity:"air",bonuses:{Knowledge:1}},
+    {race:"dwarf",name:"Dwarf Demon Lord",species:"dwarf",size:1.1,speed:18,affinity:"earth",bonuses:{Alchemy:1}},
+    {race:"slime",name:"Slime Demon Lord",species:"slime",size:1,speed:10,affinity:"water",bonuses:{}},
+    {race:"beast",name:"Beast Demon Lord",species:"wolf",size:1,speed:25,affinity:"earth",bonuses:{}},
+    {race:"fairy",name:"Fairy Demon Lord",species:"fairy",size:.6,speed:52,affinity:"air",bonuses:{}},
+    {race:"vampiric",name:"Vampiric Demon Lord",species:"vampire",size:1,speed:36,affinity:"dark",bonuses:{Body:"environmental",Magic:"environmental"}},
+    {race:"dragon",name:"Dragon Demon Lord",species:"dragon",size:2,speed:35,affinity:"fire",bonuses:{Body:"environmental",Magic:"environmental"}},
+    {race:"fallen_angel",name:"Fallen Angel Demon Lord",species:"fallen_angel",size:1,speed:32,affinity:"light",bonuses:{Magic:"environmental",Knowledge:"environmental"}}
+  ];
+
+  for (let index=0;index<demonLordRaceProfiles.length;index++) {
+    const profile=demonLordRaceProfiles[index],id="demon_lord_"+profile.race;
+    baseCharacterTemplates[id]={
+      id,name:profile.name,rank:"E",role:"melee",race:profile.race,species:profile.species,
+      raceFamily:"demon_lord",demonLordRace:profile.race,demonLordRaceOrder:index,
+      demonLordStatBonuses:{...profile.bonuses},baseXP:3000,hp:100,damage:8,
+      speed:profile.speed,range:1,size:profile.size,maxStack:1,
+      elementalAffinity:profile.affinity,attackElement:profile.affinity,
+      baseResources:{hp:100,stamina:100,mana:100},
+      baseStatRanks:{...demonLordBaseStatRanks},humanStatEquivalencies:demonLordHumanStatEquivalencies,
+      baseStats:{hp:100,damage:8,speed:profile.speed,range:1,stamina:100,mana:100,size:profile.size},
+      isBaseCharacterTemplate:true,isDemonLord:true,isDemonLordRaceTemplate:true,
+      summonable:false,
+      description:"Canonical Demon Lord base profile for the "+profile.race.replace(/_/g," ")+" race."
+    };
+  }
+
+  for (const [id,definition] of Object.entries(baseCharacterTemplates)) {
+    if (window.GameMonsterCatalog.units[id]||window.GameMonsterCatalog.characterTemplates[id]) throw new Error("Duplicate base-character creature definition: "+id);
+    window.GameMonsterCatalog.characterTemplates[id]={
+      evolution:null,evolvesFrom:null,evolvesTo:null,evolutionRootId:null,
+      ...definition
+    };
   }
 })();

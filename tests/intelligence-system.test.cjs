@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 
 global.window = {
   GameItemCatalog: {
@@ -24,6 +25,30 @@ require("../data/monster_catalogue.js");
 require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
+const dungeonUiSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
+
+test("Demon Lord level-up requirements stay visible while the XP threshold is gated at C Knowledge", () => {
+  const statsStart = dungeonUiSource.indexOf("function stats()");
+  const statsEnd = dungeonUiSource.indexOf("\nfunction isDwarfDemonLord", statsStart);
+  assert.ok(statsStart >= 0 && statsEnd > statsStart, "Stats UI should be present.");
+  const statsSource = dungeonUiSource.slice(statsStart, statsEnd);
+  assert.match(statsSource, /<h3>Level requirements<\/h3>/);
+  assert.doesNotMatch(statsSource, /knowledgeRank>=6/);
+  assert.match(statsSource, /knowledgeRank>=3\?`<div class="label">Experience points:/);
+  assert.match(statsSource, /<button id="levelUp"/);
+  assert.match(dungeonUiSource, /on\('levelUp',\(\)=>act\(\(\)=>E\.levelUp\(state\)\)\)/);
+});
+
+test("Demon Lord can level up once current XP and kill requirements are satisfied", () => {
+  const state = createState();
+  state.player.xp = state.player.xpNext;
+  const ready = E.checkLevelRequirements(state);
+  assert.equal(ready.canLevel, true);
+  const result = E.levelUp(state);
+  assert.equal(result.level, 2);
+  assert.equal(state.player.level, 2);
+  assert.equal(state.player.sp, 15);
+});
 
 function createState() {
   return E.createInitialState({ id: "intelligence-test", country: "Test", countryId: "test-country", lat: 0, lng: 0 });
@@ -66,6 +91,13 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.deepEqual(base.lore.map(item => item.id), ["manufactured_war"]);
   assert.equal(base.mechanics.length, 0);
 
+  setKnowledge(state.player, "D");
+  assert.ok(!E.demonLordKnowledgeCodex(state).mechanics.some(item => item.id === "progression_requirements"));
+  setKnowledge(state.player, "C");
+  const cRankKnowledge = E.demonLordKnowledgeCodex(state);
+  const progressionInsight = cRankKnowledge.mechanics.find(item => item.id === "progression_requirements");
+  assert.ok(progressionInsight, "C-rank Knowledge should reveal the next-level XP threshold.");
+  assert.match(progressionInsight.text, /C-rank Knowledge reveals the exact experience threshold/i);
   setKnowledge(state.player, "S");
   const deep = E.demonLordKnowledgeCodex(state);
   assert.ok(deep.lore.some(item => item.id === "half_world_goal"));
@@ -73,7 +105,7 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.ok(deep.lore.some(item => item.id === "erased_memories"));
   assert.ok(deep.mechanics.some(item => item.id === "vassal_expeditions"));
   assert.ok(deep.mechanics.some(item => item.id === "progression_requirements"));
-  assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /optimization doctrine is still unknown/i);
+  assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /C-rank Knowledge reveals the exact experience threshold/i);
 
   const country = initializeCountry(state, 30000);
   const party = E.getAdventurerParties(state, country.id)[0];
@@ -233,6 +265,47 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
   const countryIntel = state.world.intelligence.order.countries[country.id];
   assert.ok(countryIntel.reports.some(report => report.partyId === party.id));
   assert.equal(E.getIntelligenceDashboard(state).reports.length, 0);
+});
+
+test("a country party can investigate a witnessed missing adventurer and update only its country's prisoner dossier", () => {
+  const state = createState();
+  const country = initializeCountry(state, 30000);
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const captive = {
+    id: "missing-lead-1",
+    capturedFromId: "missing-adventurer-1",
+    name: "Missing Adventurer",
+    countryId: country.id,
+    witnessCountryIds: [country.id],
+    captureWitnessed: true,
+    capturedDay: state.meta.day,
+    actualStatus: "held",
+    status: "prisoner",
+    cellId: "prison-cell-1"
+  };
+  state.prisonerHistory.push(captive);
+
+  const leads = E.getMissingAdventurerIntelTargets(state, country.id);
+  assert.equal(leads.length, 1);
+  assert.equal(leads[0].id, captive.id);
+  const mission = E.startAdventurerIntelOperation(state, {
+    countryId: country.id,
+    partyId: party.id,
+    targetType: "missing_adventurer",
+    targetId: captive.id,
+    targetName: captive.name,
+    durationDays: 2
+  });
+
+  state.meta.turn = mission.dueTurn;
+  state.meta.day = mission.startDay + mission.durationDays;
+  E.tickIntelOperations(state);
+
+  const countryIntel = state.world.intelligence.order.countries[country.id];
+  assert.equal(state.prisonerHistory[0].statusIntelByCountries[country.id].status, "held");
+  assert.ok(countryIntel.dossiers.prisoners[captive.id].facts.some(fact => fact.key === "prisoner_current_status"));
+  assert.equal(E.getIntelligenceDashboard(state).reports.length, 0, "country prisoner intelligence must not leak to the Demon Lord");
+  assert.equal(E.getMissingAdventurerIntelTargets(state, country.id).length, 0, "confirmed missing-adventurer leads disappear from the unresolved list");
 });
 
 test("guild guest Explore uses guild funds and delivers its report to the guild and its home country", () => {

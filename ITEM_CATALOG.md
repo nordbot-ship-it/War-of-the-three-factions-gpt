@@ -10,6 +10,7 @@ The game's central item source is `items.js`. `dev.html` loads it before `engine
 - 34 complete standard armor-set records, each linked to its three armor-piece IDs.
 - 14 named exclusive weapons and armor sets.
 - Existing game consumables, crafting definitions, traps, currency, and basic materials.
+- Food-category consumables include Beer and the Ration Pack; all Food-category Vault items can satisfy prisoner meals.
 
 Staff records use `kind: "staff"` and `staffEffectRating`; the spell itself retains its separate weapon rating. Wand records remain weapon records. Armor set records use `kind: "armor-set"`; their `pieces` array points to the individual slot records.
 

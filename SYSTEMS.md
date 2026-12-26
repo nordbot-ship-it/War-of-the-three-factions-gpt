@@ -17,7 +17,7 @@ The world Diplomacy screen uses the existing generated countries and persistent 
 
 National faction alignment is initialized from the country’s generated population majority (Chaos, Order, or Neutral), but faction alignment does not dictate the ruler’s personal relationships. Directional leader-to-leader and leader-to-Demon-Lord Trust/Bond use the existing character relationship records; Fear is stored separately as a directional political value. Initial Trust/Bond is derived from the leaders’ traits, goals, shared interests and conflicting priorities. Fear reflects the observer’s fearfulness, geographic proximity, and perceived power of the other leader or Demon Lord. A Neutral ruler can therefore trust Chaos and seek its protection while surrounded by Order countries; an Order ruler can privately cooperate with Chaos when a neighboring kingdom is the greater threat. Relationship defaults do not hard-lock opposing factions into hostility. Values remain directional and sparse: the system does not materialize a full character relationship matrix, and it tracks these political relationships only among national S-rank leaders and the player Demon Lord.
 
-Available first-release actions are resource aid, embassy establishment, trade agreements, open borders, cultural exchange, mutual assistance, protection pacts, political vassalage, proposal responses, and treaty termination. Existing resources and AP are spent through the current inventory and action-point systems. Open Borders uses the existing foreign-adventurer permission API. Treaty effects and country proposals are persistent and processed once per in-game day. Neutral leaders can ask Chaos for protection when a neighboring power is more frightening than the Demon Lord; pragmatic/deceitful Order leaders can privately offer cooperation when a stronger neighboring country is the greater threat. Resource aid is delivered through existing currencies and materials. Military deployments and soldier transfers are reserved for the future war/military system.
+Available first-release actions are resource aid, embassy establishment, trade agreements, open borders, cultural exchange, mutual assistance, protection pacts, political vassalage, proposal responses, and treaty termination. Existing resources and AP are spent through the current inventory and action-point systems. Open Borders uses the existing foreign-adventurer permission API. Treaty effects and country proposals are persistent and processed once per in-game day. Neutral leaders can ask Chaos for protection when a neighboring power is more frightening than the Demon Lord; pragmatic/deceitful Order leaders can privately offer cooperation when a stronger neighboring country is the greater threat. National leaders' deception and loyalty traits also drive a low-probability secret broken-promise system between neighboring countries; resulting lies/betrayals affect directional Trust/Bond and remain hidden in the diplomatic secret ledger until an intelligence/discovery feature exposes them. Resource aid is delivered through existing currencies and materials. Military deployments and soldier transfers are reserved for the future war/military system.
 
 The faction survival rules are recorded as world diplomacy rules: if Chaos eliminates Order, remaining Order and Neutral populations are eliminated; if Order eliminates Chaos, all Chaos population is eliminated; if Neutral wins, all three factions survive. At least 50% of the world population must die by game end or every faction loses and all sides die. Accepted Chaos political vassalage changes the subject country’s political faction alignment to Chaos and records an explicit Chaos victory-protection marker, so that country is counted with Chaos rather than being eliminated as Neutral/Order if Chaos wins. A protection pact alone does not change faction alignment or grant vassal victory protection. The diplomacy prototype records these rules but does not replace or implement the separate world victory resolver.
 
@@ -41,7 +41,39 @@ Dispatch-time route itineraries are compared for same-territory/same-day interse
 
 The player's expedition state, NPC route itineraries, arrival queue, cooldowns, and pending encounters live under the existing \`world.expeditions\` save object. Existing saves gain this field additively; the save format and dungeon state are not migrated or rewritten. The day scheduler is called by the outer map only when the embedded engine reports that the in-game day has changed (once per three 8-hour turns). The daily step processes the player party and due events, not all 20,000 tiles or all NPC parties.
 
-**Current integration boundary:** player dispatch, redirect, recall, route display, NPC dispatch APIs, scheduled arrival, and pending encounter records are implemented and covered by the world-expedition tests. The repository still does not contain the autonomous faction/rival raid decision scheduler, a world-map battle resolver, or a finished bridge that turns a pending map encounter into a full tactical dungeon battle. These are intentionally not fabricated from faction labels: the next integration must use the existing country leadership, directional Trust/Bond/Fear, raid objectives, and combat engine. The world travel layer does not simulate NPC food, supplies, fatigue, or strategic retreat; detailed tactical retreat behavior remains the responsibility of the existing combat system.
+**Current integration boundary:** player dispatch, redirect, recall, route display, NPC dispatch APIs, scheduled arrival, pending encounter records, the autonomous country/party raid scheduler, and automatic world-battle power rolls are connected. When an operation arrives at a dungeon or meets an explicitly hostile expedition, the scheduler invokes GameEngine.resolveWorldRaidBattle through the outer-map bridge. The resolver calculates each side's power ranking and makes one controlled roll; it does not launch a temporary tactical arena or advance tactical turns. A paired expedition encounter resolves both sides from the same roll. A missing resolver or calculation error leaves the operation waiting rather than silently declaring a result.
+
+Each battle explicitly assigns attacker and defender roles. The defender normally receives the tile's terrain multiplier; when the attacker is marked as the ambusher, the attacker temporarily takes the defender role for terrain and receives that bonus instead. A Demon Lord leading a side gives that side a substantial command multiplier. A Demon Lord defending their own lair also receives a home-court multiplier, and installed trap rooms add defensive power. Current starting coefficients are deliberately tunable: Demon Lord leadership ×1.65, lair home court ×1.25, terrain modifiers by tile type, and +5% defender power per lair trap up to +35%.
+
+Power is built from unit count and base creature/unit strength, veterancy, level, rank, equipment, current HP, injuries, and unlocked combat skills. Veterancy is the strongest individual quality multiplier. Party composition, leadership, and morale provide smaller group adjustments. Stamina, mana, and status effects are not read or changed by the autoresolver. HP and injury records are persisted for affected members. The seven attacker-perspective outcomes are Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat, and Wipe; a Domination has no deaths on the winning side, while Wipe means the losing party is entirely killed. The battle report records both sides' power breakdowns, terrain/home-court/trap modifiers, estimated odds, the random variance, outcomes, deaths, and injuries.
+
+The player's lair defense uses the actual player, active units, vassals, and installed trap rooms. An interception of the player's travelling party uses only the selected expedition roster and leaves home reserves and unrelated prisoners alone. Party-on-party encounters use persistent rosters on both sides. Remote country dungeons use a supplied defender roster when available, otherwise a lightweight rank-based garrison; their full custom dungeon layouts and bespoke guardian rosters are not yet loaded from a country-owned dungeon simulation. The precise power weights, terrain coefficients, garrison templates, and casualty rates remain balance values to refine with playtesting.
+
+The resolver does not create wild monster encounters. Dungeon targets must be registered world sites; Demon Lord party targets must be actual active expeditions. Rival Demon Lord movement requires actors registered through registerRivalDemonLord; the game does not yet automatically populate a full persistent rival Demon Lord roster. The world travel layer also does not simulate NPC food, supplies, fatigue, or strategic retreat.
+## Autonomous world raid scheduler
+
+The outer map loads `world-raid-scheduler.js` above the shared movement layer. It runs once when the embedded engine advances to a new in-game day (one daily boundary after three 8-hour turns), after the expedition movement/events have been processed. It does not reevaluate all 20,000 territories each turn. Country and party decision dates are staggered in a persistent due-date queue: existing parties are scheduled once when the scheduler initializes, then only parties due that day are evaluated. New parties can be added with `registerAdventurerParty(party)` or picked up during their country's next roster evaluation. A configurable default cap of three NPC launches per day limits world-map activity spikes.
+
+The scheduler has two independent decision layers:
+
+- **National leadership** decides what the country wants accomplished. It uses the leader's national goals and traits, local/global threat, and available parties to create a paid voluntary offer or a forced demand. A polite offer raises country reputation; a forced conscription lowers it. Reward offers use the country's persistent raid treasury.
+- **Adventurer parties** maintain their own persistent primary and secondary world goals. Their independent mission preferences are influenced by member morality, party fame/renown/infamy, prior raid records, and vendettas. Parties evaluate country requests separately from their own goals. Accepting a voluntary offer raises party reputation, fame, and renown; refusing an urgent request lowers party reputation. Coercive demands dispatch the party without granting the voluntary-contract fame bonus.
+
+Country and party reputation are stored additively on the existing persistent named-adventurer country/party records. Scheduler state (requests, pending operations, history, threat, dungeon-site registrations, launch limits, and registered rival Demon Lords) is stored additively under `world.expeditions.scheduler`. Existing saves receive the new objects when the scheduler is first initialized; no save-format migration is required.
+
+Countries with reputation at or below 25 periodically evaluate whether their available parties would be better served elsewhere. The destination score considers reputation, leadership aggression/diplomacy, raid treasury, and known dungeon opportunities. A departing party follows a real world route; its country, party roster, and member affiliation are transferred only when the migration expedition arrives. Parties retain their identity, members, fame, and morality.
+
+World targets are deliberately restricted to registered dungeon sites and actual Demon Lord raiding expeditions. The scheduler does **not** create wild monster encounters or send parties to hunt mobs in open wilderness. A dungeon must have a real world tile ID and be registered through `window.FantasyWorldExpeditions.registerDungeon(site)`, stored in `world.dungeonSites`, or present in the ORDER dungeon registry with a `tileId`/`territoryId`. The existing player's starting dungeon is registered as a high-resource XP site; it is not automatically eligible for Dungeon Clear.
+
+Opening-year mission weights favor Exploration and Grinding/experience. After day 365, Exploration remains a major priority while Looting increases and Grinding declines. Other missions remain possible at lower weights:
+- **Dungeon Clear:** local/global threat must be at least 65; the party must be within one rank of the dungeon; the dungeon must not be an XP zone and its resource impact must be 25 or lower. Only then does a small party-specific chance apply, increased by a personal vendetta and fame.
+- **Vengeance:** requires local country threat of at least 75 and a matching threatening Demon Lord or party vendetta. City/settlement raids and the loss of a beloved or high-fame party can generate the threat that motivates retaliation.
+- **Dungeon Snipe:** requires an S-rank dungeon, at least one failed Vengeance raid recorded against that site, and an S-rank party.
+- **Exploration, Grinding, Looting, and Questing:** require a known, registered dungeon site appropriate to that objective. **Demon Party Hunt** can target only an actual active player/rival Demon Lord expedition within 12 route-cost units, and only when the party is not the same faction and is within one rank of the target. Neutral/ORDER parties therefore hunt actual Demon Lord raids locally or hunt monsters in dungeons; no wild mobs are generated.
+
+Important-city attacks can create urgent defense requests. Settlement/combat systems can report world events through `window.FantasyWorldExpeditions.recordRaidEvent(event)`; the scheduler records threat and vendettas from these reported events. New persistent parties and dungeon sites can be registered through `registerAdventurerParty(party)` and `registerDungeon(site)`. Arrived operations automatically enter the tactical autoresolver; they remain in `awaiting_tactical_resolution` only when the engine bridge is unavailable or a simulation fails. Battle summaries are saved under `world.expeditions.scheduler.pendingOperations[id].battleReport` and included in world events.
+
+Registered rival Demon Lords can be added through `registerRivalDemonLord(actor)`; this enables their staggered target selection and dispatch. It does not fabricate Demon Lord identities or armies while an actual persistent rival roster is still absent.
 
 ## Known unfinished systems
 - Full dungeon pathfinding, blocking rooms, stairs, and multi-floor editing.
@@ -51,7 +83,7 @@ The player's expedition state, NPC route itineraries, arrival queue, cooldowns, 
 - Invading-party objective AI is implemented in the combat prototype: Dungeon Clear (default), Grinding, Vengeance, Looting, Exploration, Questing, and Dungeon Snipe. Objectives influence navigation, target selection, retreat thresholds, trap risk, loot priorities, and party splitting.
 - Objective AI is currently exercised in the combat prototype and automated Node tests; it is not yet connected to world-map raid generation or long-running faction simulation.
 - Remaining combat AI work includes deeper role coordination, complete floor-to-floor exploration, full quest/staircase transitions, trap variety, and integration with world simulation.
-- Autonomous country and rival Demon Lord raid decisions, world-map battle resolution, and long-running faction simulation. Shared event-driven expedition movement and player travel controls are implemented, but the AI scheduler and battle bridge are not yet connected.
+- Refinement of power-roll coefficients, casualty rates, terrain bonuses, and remote dungeon defender rosters/layouts, plus the full long-running faction simulation. Rival Demon Lord decision-making still requires persistent rival actors to be registered.
 
 ### Raid goal and leader succession
 
@@ -103,7 +135,7 @@ Characters receive a hidden disloyalty profile when first initialized. Ten perce
 - **Broken Promises** are recorded as hidden deceptions. The engine supports false detection, concealed detection, stealth sabotage, trap-damage transfer, diplomatic lies, and loot theft as distinct recorded deception kinds. Victims lose Trust and Bond toward the liar. Loot theft also records the stolen amount.
 - A character's history of betrayal, abandonment, and broken promises, their permanent rotten tendencies, and their relationships influence how readily they accept Demon Lord offers.
 
-The public engine API exposes hidden-profile evaluation and event-recording hooks so stealth, trap, diplomacy, and loot systems can apply the appropriate consequence when those systems resolve the corresponding event. Deception hooks are in place, but the individual stealth/trap/diplomacy/loot event pipelines are not all connected yet.
+The public engine API exposes hidden-profile evaluation and event-recording hooks so stealth, trap, diplomacy, and loot systems can apply the appropriate consequence when those systems resolve the corresponding event. National leaders also have explicit `deceitfulness` and `loyalty` traits. Once per in-game day, adjacent national leaders can secretly break a diplomatic promise to the neighboring country's leader; the probability rises with deceitfulness, falls with loyalty and higher Trust, and is capped at 3.5% per eligible day. A leader can attempt the same neighbor-directed deception only once per 90 days. Each event calls the broken-promise relationship/morality consequences and is stored in the diplomacy secret ledger rather than public history. This models diplomatic betrayal without declaring war or automatically starting combat.
 
 
 **Asymmetric capture doctrine:** invading raiders do not seek to capture defending pawns; their intent is to kill. Defender-side units may choose to capture invading pawns when their capture preference, orders, and tactical situation support it. This distinction must be respected by future raid AI target/action selection. External reinforcement arrival remains deferred until the world raid scheduler exists.
@@ -212,6 +244,65 @@ Skills carry one of the six elemental affinities or no affinity, individual accu
 Passive skills apply their recorded bonuses when unlocked. Human invader AI executes unlocked offensive and support skills as real combat actions, with class preference weighting, threat-aware hostile targeting, recipient-aware healing/shielding/cleansing/buffing, weapon/staff scaling, per-skill accuracy, status application, and shared BP/resource costs.
 
 
+## Veterancy and unified combat specialization
+
+Veterancy is a shared, lifetime combat-experience progression for named adventurers, monster stacks, vassals and the Demon Lord. It is separate from ordinary level/XP, class rank, overall rank, stat rank and creature evolution. It is personal battlefield experience: traps or a vassal's actions do not grant the Demon Lord personal Veterancy. A monster stack is one progression entity; its stack root owns the shared Veterancy record and split fragments mirror that record.
+
+### Ten-star progression
+
+Veterancy has ten stars. Combat participation, survival, victories, actual kills, fighting stronger opponents, damage dealt, damage absorbed, healing, support, shielding, buffs, debuffs, crowd control and objectives contribute Veterancy XP. Repeated kills of the same weak target have diminishing rewards. Kill and normal XP credit remain with the actual killer; assists do not receive kill XP. Vassal kills and Demon Lord kills are separately classified by target identity, not by rank labels.
+
+The implementation's initial tunable XP thresholds are:
+
+| Star | Cumulative Veterancy XP |
+|---:|---:|
+| 1 | 100 |
+| 2 | 250 |
+| 3 | 450 |
+| 4 | 700 |
+| 5 | 1,000 |
+| 6 | 1,350 |
+| 7 | 1,750 |
+| 8 | 2,200 |
+| 9 | 2,700 |
+| 10 | 3,250 |
+
+**Balance caveat:** the discussion defined the ten-star structure and what actions should contribute, but did not set these numeric thresholds or contribution weights. They are provisional constants in `VETERANCY_XP_THRESHOLDS` and `VETERANCY_CONTRIBUTION_XP`, not previously approved final balance values.
+
+Each star awards **five** separate Veterancy stat points. These are not ordinary level-up SP and do not grant a flat attribute bonus or a passive perk. The points use the existing attribute investment/rank thresholds and investment multiplier. Monsters invest into their strongest uncapped combat attribute, then move to the next strongest after an attribute reaches S. Named adventurers and vassals use class/role stat priorities. The Demon Lord retains all five Veterancy stat points for manual investment. If all eligible attributes are capped, unused points remain available. Existing saves from the former one-point-per-star implementation receive a one-time top-up of four points per earned star; points already invested are not refunded or duplicated.
+
+### Learned behavior and identity
+
+Combat behavior is stored as lifetime running totals, not calculated from only the latest battle. Action contributions accumulate into pending values during the encounter and are committed to persistent totals when the battle record is written. The tracked categories include long-range and close-range engagement, frontline/backline positioning, precision targeting, flanking, support, healing, damage, control, survival and objectives. These totals generate a learned Veterancy playstyle which feeds the actual AI.
+
+Class playstyle, innate personality and learned Veterancy behavior remain separate influences. The effective class/Veterancy profile is the arithmetic average of the two preference profiles on the shared 0–100 scale. A new unit with no learned behavior mirrors its class profile, so an empty history does not dilute its starting tactics. Morality remains a separate social axis.
+
+### Veteran active-skill tiers
+
+Stars and stat points can be earned before the skill unlock level. The current tier gate metadata is:
+
+| Tier | Stars | Active skills replaced | Gate |
+|---|---:|---:|---|
+| Veteran Tier 1 | 3 | 4 Evolution 0 actives | Level 40 |
+| Veteran Tier 2 | 6 | 2 Evolution 1 actives | Level 40 and Evolution 1 available |
+| Veteran Tier 3 | 10 | 2 Evolution 2 actives | Level 60 and Evolution 2 available |
+
+Existing passive skills and ultimates remain. Veteran rewards are active-skill replacements, not additional passives or extra active slots. A unit that earns the stars early remains pending until the corresponding level/evolution gate is met.
+
+**Creature skill implementation:** each creature root in `data/race_monster_catalogue.js` now owns a thirty-skill Veterancy upgrade pool, tagged into three ten-skill tiers generated from the creature's Evolution 0, Evolution 1 and Evolution 2 active-skill pools. Every Veteran skill is a stronger version of its source skill: it preserves action type, affinity, range, resource/BP costs and core status-effect identity, while increasing the source damage, healing, shielding and/or status output. It cannot introduce a different elemental spell or a weaker action. The engine equips the corresponding Veteran skill by replacing the existing active-skill ID when the star, level and evolution gates are met; active-slot counts do not increase. These upgraded definitions are included in the normal creature skill pool, so the existing tactical skill selector and combat executor use them as real combat actions. Evolution and saved Veteran IDs are normalized back to their source skill before the correct current tier is reapplied. Class/adventurer Veteran skill pools are not yet defined; those characters report the tier as unsupported rather than falsely showing it as equipped.
+
+### Persistence and death
+
+Living characters retain Veterancy through save/load, class changes and creature evolution. Monster stacks keep one shared root record across splits and evolution. Veterancy is not transferable: when a monster, adventurer, vassal or Demon Lord dies, the Veterancy record, learned profile, title and veteran skill state are cleared. Replacement adventurers start with no Veterancy. Wounds and deaths are not Veterancy counters.
+
+## Combat personality composition and resource behavior
+
+An adventurer's effective playstyle is the arithmetic average of the active class profile and the career-derived veterancy profile, calculated preference by preference on the shared 0–100 scale. A neutral preference in one profile pulls the combined preference halfway toward 50; matching preferences remain unchanged, and opposing preferences meet at their midpoint. Before any learned combat behavior exists, the Veterancy profile mirrors the class profile so a new unit's behavior is not diluted by an empty history. The active class is resolved from the character's current class progression, so class specialization changes the class half without erasing veterancy history. The composite includes survival, teamwork, targeting, movement, action, skill, and leadership preferences.
+
+Resource management is one of those combined preferences: `survival.resource_conservation`. Lower values favor spending resources aggressively; higher values favor preserving reserves. The reserve threshold scales continuously from 0% at preference 0, through 25% at neutral 50, to 55% at preference 100. Invading adventurers use this preference for skill valuation, healing decisions, and resource reserves.
+
+Allied monster stacks do not conserve resources. Their AI does not withdraw or rest because of low mana/stamina, automatically consume the player's resource potions, or hold a spell because its reserve is low. Their skill selection applies no resource-conservation penalty; a monster still needs enough actual mana or stamina to pay an action's cost. This does not change movement costs or resource costs themselves.
+
 ## Friendly monster stack command and cohesion
 
 A monster stack is a single collective unit, not a collection of individually thinking monsters. Its aggregate count, HP pool, combat engagement, tactical choice, orders, objective, and Trust are treated as stack-level state. A stack takes one AI turn and its aggregate size contributes to the effect of that action.
@@ -244,15 +335,19 @@ When an attack passes its hit check, the defender's AI chooses whether to attemp
 Short Sword catalogue entries are now displayed and typed as Sword and Shield. Stable item IDs remain unchanged so existing saves continue to resolve their equipment.
 
 
-## Invading-party prisoner capture and rescue
+## Invading-party prisoner capture, custody, and rescue
 
-Only the Demon Lord can capture an invading human, and the target must be downed. Allied defenders do not capture invaders automatically; invading parties do not attempt to capture defenders.
+Only the Demon Lord can capture an invading human, and the target must be downed. A capture is first a **temporary battlefield capture**, not a permanent prisoner. A successful capture reserves one space in a Prison Cell, but the captive stays with the active engagement and is not shown in the Prisoners tab while surviving allies remain on the map.
 
-- Each invading-party engagement receives its own identity. A successful player capture records that identity on the prisoner, so only party members captured during that exact engagement are eligible for rescue.
-- Rescue becomes available when the invading party is no longer engaged with any defender. It is not gated by the raid ending, the combat instance ending, or unrelated enemies remaining elsewhere on the map.
-- A surviving, non-retreating party member must move onto the captive's exact tile. Reaching that tile consumes all of that member's remaining Battle Points for the turn.
-- The rescued member returns to the active party at 10% of maximum HP. Their wounds, injuries, and status effects are preserved.
-- Once the party regroups and begins a later engagement, captives from the previous engagement are no longer eligible. They remain prisoners unless separately recovered through another system.
+- A Prison Cell costs 3 Dungeon Points and 20 AP to place, and holds up to eight prisoners. Captures without a free reserved slot fail before spending Battle Points. Surrenders reserve capacity for the whole group before changing any member's status.
+- Each engagement has its own identity. A surviving party member can still rescue a temporary captive by reaching their exact battlefield tile; the rescuer spends all remaining Battle Points and the rescued adventurer returns at 10% maximum HP with wounds and status effects preserved.
+- At battle end, temporary captives transfer to permanent Prison Cell custody only after all surviving invaders have fled or otherwise left the map. If a reserved cell no longer exists or has no valid capacity at transfer, that captive is automatically executed and recorded as dead.
+- Permanent captives appear in the Prisoners tab. Existing save entries without a cell remain as legacy holding records; they are not discarded or counted against newly built cell capacity.
+- An invading party that reaches a Prison Cell can attempt a cell rescue. One or more active party members must reach the cell, no defenders may threaten it, and neither side may have recently engaged. After three consecutive safe global turns, every prisoner in that cell is released. Any interruption resets the progress. Rescued adventurers return at 10% maximum HP with their persistent injuries and effects retained.
+- Permanent prisoners have Will (initially 100) and Hunger (3/3). The Demon Lord can spend 20% of maximum AP to Break Will once globally per in-game day. Will loss starts at 10 and is adjusted by the Demon Lord/prisoner's Knowledge-rank difference, then randomized by ±20%. Force Vassal is available only after Demon Lord level 3 and race selection, and only at 0 Will; it enters the race's existing recruitment requirements or minigame and still obeys normal capacity and eligibility.
+- Each in-game day, every prisoner consumes one Vault item in the Food category if available. Beer and future Food-category items count; intelligence expedition rations do not. Without food, Hunger drops by one. At 0 Hunger the prisoner dies.
+- Ransom requires country intelligence and either at least one active vassal or Demon Lord level 10. The country creates the initial offer; accepting pays the Demon Lord and releases the captive, while rejection leaves them imprisoned. Counteroffers can request 10%, 20%, 50%, or 100% more money, or a ten-day truce; each receives a leader/personality/relationship/treasury-based acceptance roll. Voluntary release gives a stronger positive relationship reward than ransom.
+- A witnessed capture creates a 30-day uncertainty window for the host country and its allies. Without status intelligence, they presume the captive dead; this is a belief state, not the actual fate. Intelligence operations can investigate a missing adventurer and reveal held, released, executed, starved, or vassalized status. Discovering a witnessed forced vassalization triggers additional threat and relationship penalties. Execution consequences are also gated by whether the original capture was witnessed.
 
 ## Persistent named adventurers and parties
 
@@ -268,7 +363,7 @@ The dungeon UI includes an Adventurers tab with country population/reserve count
 
 World-map manual saves and autosaves now use IndexedDB. On first initialization, the game copies existing localStorage save slots into IndexedDB and leaves the originals intact as a backup. A localStorage fallback remains for browsers where IndexedDB is unavailable or fails.
 
-**Implementation boundary:** the persistent registry, party selection/deployment helpers, multi-party combat grouping, and UI are in place. The shared world-expedition movement and scheduling API is now available to dispatch those parties, but the autonomous ORDER/faction/rival Demon Lord raid scheduler and tactical world-encounter battle bridge remain unfinished; NPC parties do not yet decide to launch raids automatically each world turn. Reputation changes require a witnessed and reported result, and the full intelligence/rumor UI, guild contracts, war alliances, and character artwork remain future integrations.
+**Implementation boundary:** the persistent registry, party selection/deployment helpers, multi-party combat grouping, and UI are in place. The shared world-expedition movement API and autonomous country/adventurer-party raid scheduler now dispatch parties from persistent named rosters. The scheduler's reputation and mission consequences are recorded when a contract is issued/accepted or when a later operation result is reported; the tactical world-encounter battle bridge, full intelligence/rumor UI, guild contracts, war alliances, and character artwork remain future integrations.
 
 
 ## Asymmetric intelligence, expeditions, and Knowledge
@@ -304,13 +399,56 @@ The later world-event simulator can register a secret signal with addHiddenWorld
 
 Demon Lord Knowledge determines which parts of the world and game rules can be understood:
 - E and below: innate awareness that an evil god manufactured the three-faction war; the god's larger purpose and the other factions' history remain hidden.
-- D: the prior, ordinary state of the world and the first evidence that attributes can grow.
-- C: the divine test and the distinction between attribute investment and class rank.
-- B: the god's intended culling of roughly half the world's population, the level-3 race-selection path, and the distinction between class rank and overall combat rank.
+- D: the prior, ordinary state of the world, the first evidence that attributes can grow, and the detailed requirements for Human, Oni, Demonic, Elf, Dwarf, Slime, Beast, and Fairy race selection.
+- C: the divine test, the distinction between attribute investment and class rank, the exact XP threshold for the next Demon Lord level, and the detailed requirements for Vampiric, Dragon, and Fallen Angel race selection.
+- B: the god's intended culling of roughly half the world's population and the distinction between class rank and overall combat rank.
 - A: the three factions' different responses to the test and the level-10 vassal expedition procedure.
-- S: the erased memories of ORDER/Neutral, the human origin of Demon Lords, and the ability to interpret detailed progression requirements.
+- S: the erased memories of ORDER/Neutral and the human origin of Demon Lords.
 
-The exact level-up requirement text remains hidden from the Demon Lord UI until S Knowledge. Race selection is not presented before the relevant Knowledge insight. Dungeon optimization doctrine is not unlocked by Knowledge; strategy such as trap density, minion count, loot bait, or killing/allowing intruders must be learned through observation and experimentation.
+The level-3 race-selection screen is visible at every Knowledge rank. All eleven race choices are listed and may be previewed, but the engine checks their true eligibility regardless of Knowledge. Before the relevant disclosure rank, an ineligible selection shows only the generic message that the Demon Lord does not meet the requirements; the player cannot accept it. D Knowledge reveals requirements for the eight standard races, while C Knowledge reveals the three advanced-race requirements. The level-up screen always shows kill requirements and progress; the exact next-level XP threshold is shown at C Knowledge or higher. Dungeon optimization doctrine is not unlocked by Knowledge; strategy such as trap density, minion count, loot bait, or killing/allowing intruders must be learned through observation and experimentation.
+
+### Canonical Human and Demon Lord creature data
+
+Humans and Demon Lords use canonical base-character entries in `data/monster_catalogue.js`, alongside ordinary creature definitions. These entries are marked as non-summonable base character templates and are excluded from ordinary creature evolution generation.
+
+- Human base profile: 100 HP, 8 damage, speed 25, range 1, size 1, and **50 base kill XP**.
+- Demon Lord base profile: 100 HP, size 1, and **3,000 base kill XP**. The eleven selectable Demon Lord races each have their own creature-profile entry, including species, size, speed, elemental affinity, baseline resources, and racial stat effects.
+- New games, race selection, save loading, Human adventurer generation, and kill-XP calculations read those definitions rather than keeping separate copies of the base values.
+- Individual Human creature forms such as Scouts and Footmen continue to use their own catalogue `baseXP` values. Generic Human adventurers use the Human base profile's 50 XP.
+- Kill XP continues to use the existing formula: (base XP + the defeated creature's accumulated XP) × 10% × rank multiplier. Personal Demon Lord kills of another Demon Lord retain the existing 10× player reward multiplier.
+
+### Demon Lord resource growth
+
+Every new Demon Lord begins with 100 maximum HP. Body rank increases maximum HP and maximum stamina; Magic rank increases maximum mana. These pools are recalculated immediately when the relevant stat is ranked up. A cap increase also increases the current pool by the same amount, preserving the character's absolute missing-resource amount rather than granting a full heal. Racial stat bonuses are included in the calculations after a race is selected. Legacy saves are normalized to the 100-HP base and their current HP, stamina, and mana percentages are preserved while their maxima are recalculated from current ranks.
+
+### Demon Lord race progression
+
+Race selection becomes available at level 3 and can be accepted only once. Changing the preview dropdown does not change the saved race; a separate acceptance action commits the choice, and only an eligible choice can be accepted.
+
+The race requirements are:
+- Human: no additional requirement.
+- Oni: Body C or higher; grants +1 Body rank.
+- Demonic: Magic C or higher; grants +1 Magic rank.
+- Elf: Knowledge C or higher; grants +1 Knowledge rank.
+- Dwarf: Alchemy C or higher; grants +1 Alchemy rank.
+- Slime: summon 250 individual Slime-family creatures.
+- Beast: summon 50 individual Beast-family creatures.
+- Fairy: summon 50 individual Fairy-family creatures.
+- Vampiric: remain on dungeon tiles whose calculated effective light level is 4 or lower for 90 consecutive world turns (30 days).
+- Dragon: Body C or higher, Magic C or higher, 20 personally killed adventurers, and at least 5 of those kills C-rank or higher.
+- Fallen Angel: Magic B or higher, Knowledge B or higher, and personally execute an ally who immediately before death had Trust of at least 70 or Bond of at least 50.
+
+Summon counters track individual creatures added by a summon, not summon actions or surviving units; evolution, dismissal, and death do not reduce the lifetime count. Personal Dragon kills require a direct Demon Lord killing blow or execution. Party/vassal kills, environmental deaths, and an ally merely being downed before later bleeding out do not count. The C-rank requirement is included within the total of 20.
+
+The eight starter creature families are unified with the race catalogue: Slime is Slime; Wolf, Bat, Rat, and Kobold are Beast; Goblin is Fairy; Orc is Oni; and Dark Elf is Elf. Their family/race identity is used for catalogue classification and lifetime summon counters, while their original species-specific speed/stamina/mana multipliers remain intact. They retain universal summon access (these family assignments do not themselves impose a Demon Lord race lock) and use the same generated three-stage evolution, personality, and skill-pool pipeline as the other catalogue creatures.
+
+Racial stat effects are derived from base stat ranks and current conditions, not written permanently into the saved base ranks:
+- Vampiric: Body and Magic +1 in light level 4 or lower; both −1 above 4.
+- Dragon: Body and Magic +1 when neither Drenched nor Frostbitten; both −1 while either condition is present.
+- Fallen Angel: Magic and Knowledge +1 at light level 3 or higher; both −1 at light level 2 or lower.
+- Oni, Demonic, Elf, and Dwarf receive their listed single-stat +1 racial bonus without an environmental condition. Human, Slime, Beast, and Fairy have no racial stat-rank modifier.
+
+Demon Lords alone can have SS attribute ranks. Normal investment ends at S; the racial modifier can raise the affected stat from S to SS, and multiple stats may be SS at once. SS uses a 5.2× stat-rank multiplier. Racial conditions do not add another elemental damage weakness or multiplier; the existing elemental matchup system remains authoritative.
 
 Adventurer Knowledge is a separate, non-lore track. It reveals personal growth/attribute concepts, combat-rank interpretation, field observation practices, and more advanced report verification. It improves the confidence of country/guild intelligence operations. Adventurers never receive Demon Lord/world-lord origin lore from their Knowledge stat.
 
@@ -328,3 +466,18 @@ The event/report store, vassal and adventurer timed operations, country/guild tr
 - Vassal field-report depth is influenced by both the Demon Lord's Knowledge (analysis) and the vassal's Knowledge (field observation). Human country and guild report depth is influenced by the party's average Knowledge.
 - Hidden world-event signals track discovery separately for the Demon Lord and each ORDER country. One faction finding a clue does not automatically reveal it to another. Future human AI can read only its own reports using getOrderIntelligenceDashboard(state, countryId); the Demon Lord UI uses getIntelligenceDashboard(state).
 - Intelligence ownership tags on event-feed entries prevent ORDER-only departures and report returns from appearing in the Demon Lord's event history.
+
+
+## Rival Demon Lord race generation and unified database
+
+The 4,999 rival Demon Lords are assigned exact race quotas using Hamilton's largest-remainder apportionment. The guaranteed counts are Human 250, Oni 750, Demonic 749, Elf 700, Dwarf 700, Slime 450, Beast 500, Fairy 500, Vampiric 300, Dragon 50, and Fallen Angel 50. A deterministic seed-based ordering assigns those fixed slots to territories; no individual Lord makes a random race roll. The one-Lord Oni/Demonic rounding tie is resolved in canonical race-list order.
+
+Each rival receives a guaranteed eventual race assignment at world generation, but begins with the generic unselected Demon Lord profile. The assigned race is stored separately and does not grant its race-specific attributes, elemental affinity, or race-gated features until the Lord reaches level 3. At level 3 the canonical demon_lord_<race> definition is activated automatically. The existing national leadership generator supplies the leader personality. One of ten strategic Playstyles is assigned independently.
+
+There is one unified Demon Lord database. Each Lord is one record in the existing IndexedDB object store under a shared database namespace. Cohorts A, B, and C are scheduling assignments and ID lists in the lightweight world index; they are not separate save files or separate databases. The scheduler loads only the IDs assigned to the cohort due for processing, then writes those records back to the unified database. Manual saves and autosaves copy the unified record namespace to a save-specific namespace. A compatibility migration reads the earlier three-file cohort layout and consolidates it into the unified database when an older save is loaded.
+
+The three main cohorts are each split into three sub-cohorts. The global player-turn schedule is A1, A2, A3, B1, B2, B3, C1, C2, C3, then repeats. A given Lord therefore receives one aggregated strategic pass every nine global turns. The nine-turn AP budget is aggregated into one strategic pass rather than simulating nine separate turns. Maximum AP is 100 × (level + additional territories), with the starting territory contributing zero additional territories. When a Lord gains a level or territory during the pass, the remaining AP budget is adjusted using the estimated remaining fraction of the nine-turn window. The same adjustment applies when maximum AP decreases. Unused budget is discarded at the end of the pass.
+
+Rival Lords' summoned creature stacks retain XP, level progression, evolution stage, and compact selected skill IDs in the unified record. They automatically evolve at the existing creature milestones (levels 30, 60, and 100) while running in the world simulation. Full skill definitions, passive effects, playstyle, and personalities are deferred. When a world-raid operation is ready to resolve, the parent loads only the involved Lord records from the unified database, hydrates the actual evolved-form unit profiles, and supplies the real roster to the autoresolver. Combat results are copied back into the Lord's engine state, which is then returned to deferred form before persistence; the world scheduler keeps only a lightweight roster. Rival-owned dungeon sites also use their owner's hydrated defending roster instead of a generic rank-based garrison. The current code preserves chosen skill IDs between raids so hydration does not reroll skills each time. The separate Veterancy system supplies career records and eligible Veteran active-skill upgrades when unit profiles hydrate.
+
+The reusable cohort processor is wired to real rival engine states. Its first concrete actions include legal dungeon room and wall construction, traps, creature summoning, approved special conditions, dungeon floors, floor lighting, weapon/armor crafting and equipment, and Zenny production; every charged action uses the same engine methods and AP costs as the player. The ten Playstyles weight these legal actions toward their preferred strategies without excluding alternatives. The remaining integrations include vassal acquisition/challenges, intelligence operations and information trading, diplomacy, territorial expansion, expedition movement, cross-cohort battle resolution, and conquest/absorption. The concrete world-action adapters (army recruitment and summoning, equipment, dungeon construction, vassals, intelligence, diplomacy, territorial expansion, and battle resolution) are the next integration layer; this stage does not yet claim that rival Lords are autonomously performing those actions.
