@@ -489,6 +489,7 @@ test("allied monster stacks ignore resource conservation and Veterancy-derived r
     playstyle: { survival: { resource_conservation: 100 } }
   };
   assert.equal(E.resourceConservationScore(monster), 0);
+  assert.equal(E.resourceConservationScore({ vassal: true, resourcePersonality: "reservist" }), 0);
 });
 
 test("adventurer resource management uses its own temperament or class profile, never Veterancy", () => {
