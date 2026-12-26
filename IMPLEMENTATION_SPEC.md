@@ -99,6 +99,71 @@ This file is the authoritative, exact specification for the currently active imp
 
 When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve durable cross-feature rules in `DESIGN_DECISIONS.md`.
 
+## Current task: Apply world Veterancy power to every combatant with earned stars
+
+**Status:** Requirements specified; source implementation not started.  
+**Task type:** Follow-up correction to world autoresolve Veterancy power eligibility.  
+**Authorized by:** User clarification in this conversation on 2026-12-26: ordinary creature stacks and regular units must also receive the same Veterancy power calculation when they have earned Veterancy, just as Vassals and Demon Lords do.  
+**Verified baseline:** Latest `main` commit inspected: `0bfe740b762142f99ef0b80146f7f8ea3e96bec0`.  
+**Previous implementation:** `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75`, with all current docs and regression checks subsequently committed.  
+**Specification gate:** This follow-up section is committed and read back before source-code edits.
+
+### Confirmed requirements — USER-SPECIFIED
+
+1. **Universal earned-star power eligibility.** Every combatant represented in world autoresolve receives the same Veterancy percentage multiplier when they have actually earned one or more Veterancy stars. This includes ordinary monster stacks, split stack fragments, regular units/adventurers, Vassals, and the Demon Lord when present.
+2. **No category-based exclusion.** Do not restrict the strategic Veterancy multiplier to Vassals/Demon Lords. Unit identity, role, or roster category must not change the curve.
+3. **Use actual progression.** A combatant with zero earned stars receives a neutral multiplier of 1. A combatant receives a bonus only from its actual Veterancy star count, not merely because it has a Veterancy record, a level, a rank, or a nonzero legacy Veterancy XP field that has not crossed a star threshold.
+4. **Same multiplier for everyone.** Reuse the exact existing world-power curve already used for Vassals/Demon Lords: `1 + min(1.4, log1p(stars) * 0.42)`, with the same 0–10 star clamp and no new balance coefficients.
+5. **Preserve shared stack progression.** A stack root owns the single Veterancy record; its split fragments mirror that same record. Do not create independent Veterancy records or duplicate XP merely to make fragments eligible for world power.
+6. **Preserve all earlier integration boundaries.** No flat attribute bonus for stars; actual stat ranks/investment still affect all unit types separately; world autoresolve remains a strategic single-roll estimate and does not execute individual skills, passives, learned behavior, tactical buffs, healing, control or debuffs.
+
+### Repository inspection findings — REPOSITORY-VERIFIED
+
+Inspected the current `main` baseline `0bfe740b762142f99ef0b80146f7f8ea3e96bec0`:
+
+- `isVeterancyEligible` in `engine.js` already recognizes player/Demon Lord, named adventurers, regular adventurers, Vassals, and creature units via `unitKey`, `stackRootId`, or an existing record.
+- `summonUnit` initializes creature stack Veterancy via `applyVeterancyState`, which calls `ensureVeterancyRecord`. Regular creature stacks therefore already have a persistent zero-star record before earning stars.
+- `recordVeterancyEvent` already awards battle/kill/objective Veterancy XP to regular units and adventurer combatants. For ordinary split stacks it resolves the stack root as the owner and mirrors the root record/state to the fragments.
+- `resolveWorldRaidBattle` already calls `recordVeterancyEvent` for both sides' battle participants and winning-side objectives. This means normal creature units and adventurer units already accumulate world-battle Veterancy.
+- The previous implementation's only exclusion is the local world-calculator guard: `veterancyScore(member)` returns zero unless the member is a Demon Lord or Vassal. The existing multiplier formula itself is already correct.
+- `persistRoster` copies Veterancy fields/records to persistent player, Vassal, unit, and named-adventurer owners. No separate tracker or save migration is needed.
+- Relevant regression coverage exists in `tests/world-autoresolve.test.cjs` and `tests/veterancy.test.cjs`; the latter already covers stack-root record sharing and world battle Veterancy participation.
+
+### Implementation requirements
+
+- Remove the Demon-Lord/Vassal category check from `veterancyScore`.
+- Read earned stars from the canonical `veterancyRecord.stars`, falling back to mirrored `veterancyStars` / `veterancyLevel` only when the canonical count is unavailable.
+- Clamp the earned star count to 0–10. Apply the existing multiplier to any member with stars greater than zero; zero stars must produce exactly 1.
+- Change the power breakdown's `veterancyEligible` field to accurately indicate whether that combatant has earned at least one star, rather than whether it belongs to a privileged category. Preserve the star count and multiplier fields.
+- Leave Veterancy XP generation, root ownership, fragment mirroring, and existing persistence flows unchanged unless a regression test exposes an actual tracking gap.
+- Update tests to prove ordinary monster stacks and regular adventurers with the same star count receive exactly the same multiplier as Vassals/Demon Lords. Retain zero-star neutrality and the exact curve test.
+- Add/extend a regression that proves an ordinary summoned stack earns/persists world-battle Veterancy through its root record and remains shared with fragments after world battle participation.
+- Update `SYSTEMS.md`, this specification, `IMPLEMENTATION_LOG.md`, and durable rules in `DESIGN_DECISIONS.md` to remove the category restriction.
+
+### Planned files
+
+- `engine.js`: universalize only the world power calculation's star eligibility check.
+- `tests/world-autoresolve.test.cjs`: test equal star multipliers across ordinary stacks, adventurers, Vassals and Demon Lords; test zero stars remain neutral.
+- `tests/veterancy.test.cjs`: verify ordinary stack and fragment records already earn and share Veterancy from world battle participation.
+- `SYSTEMS.md`: describe earned-star world power as universal for all combatant categories.
+- `DESIGN_DECISIONS.md`: replace the prior Vassal/Demon-Lord-only rule with universal earned-star applicability.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record follow-up scope and results.
+
+### Acceptance criteria
+
+- A regular creature stack with 1, 3, or 10 earned stars receives the exact same Veterancy multiplier as a Vassal or Demon Lord with the same star count.
+- A regular adventurer/other combatant with the same star count also receives that exact same multiplier.
+- All zero-star combatants receive multiplier 1, even if a Veterancy record exists.
+- An ordinary creature stack earns world-battle Veterancy on its shared root record; fragments continue to mirror the same stars/history with no duplicate XP.
+- Existing Vassal and Demon Lord results remain unchanged.
+- No flat attribute bonuses, tactical skill execution, passive simulation, learned-behavior simulation, or other combat-power coefficients are added.
+- The previous full configured Node suite continues to pass.
+- No save-format version change, migration, or destructive persistence rewrite is introduced.
+
+### Save/persistence constraint
+
+This is a calculation-eligibility correction. Reuse the existing Veterancy records, stars, root ownership and fragment mirrors. No new persistent fields, save-format version change, migration, or destructive persistence change is needed.
+
 ## Completed task: Integrate Veterancy and actual stat investment into world auto-battle power
 
 **Status:** Implemented and CI-verified on 2026-12-25; final integration commit `ee1e64df48a986dfb0d8bc64a2b87d3b263b6b75` passed GitHub Actions run #922.  
