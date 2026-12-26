@@ -613,7 +613,7 @@
     const previous={...f[marker]};f[marker]={x,y};
     if(floorId==="floor-1")s.dungeon[marker]={x,y};
     if(!pathExists(f,s.dungeon.rooms.filter(r=>r.floorId===floorId))){f[marker]=previous;if(floorId==="floor-1")s.dungeon[marker]={...previous};throw new Error("That move would disconnect the entrance from the core.");}
-    const cell=cellAt(f,x,y);if(cell)cell.type=marker;
+    const cell=cellAt(f,x,y);if(cell){cell.type=marker;cell.artVariant=randomDungeonArtVariant();}
     const old=cellAt(f,previous.x,previous.y);if(old)old.type="empty";
     addEvent(s,"dungeon",`${marker==="entrance"?"Entrance":"Core"} moved to (${x+1}, ${y+1}).`);
     return clone(f[marker]);
