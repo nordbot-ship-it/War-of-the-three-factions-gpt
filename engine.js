@@ -8386,8 +8386,8 @@
     }
     const attackerResult=applySideCasualties(attackerMembers,attackerLoss,"attacker");
     const defenderResult=applySideCasualties(defenderMembers,defenderLoss,"defender");
-    for(const member of attackerResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="attacker",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),wounds:member.wounds?.length||member.injuries?.length||0,label:"World autoresolved battle"});
-    for(const member of defenderResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="defender",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),wounds:member.wounds?.length||member.injuries?.length||0,label:"World autoresolved battle"});
+    for(const member of attackerResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="attacker",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
+    for(const member of defenderResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="defender",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
     if(winner==="attacker")for(const member of attackerResult.roster)if(!["dead","defeated"].includes(String(member.status||"").toLowerCase()))recordVeterancyEvent(s,member,"objective",{label:"World raid objective completed"});
     if(winner==="defender")for(const member of defenderResult.roster)if(!["dead","defeated"].includes(String(member.status||"").toLowerCase()))recordVeterancyEvent(s,member,"objective",{label:"Defended territory or party"});
     function copyCombatCondition(target,source,includeStatus=true){
