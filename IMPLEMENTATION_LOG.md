@@ -41,10 +41,10 @@
 
 ### Validation
 
-- GitHub Actions **Tactical skill AI checks run #1141**: syntax checks passed; **362 passed, 2 failed**.
+- GitHub Actions **Tactical skill AI checks run #1146** on final `main` head `47cd9e4ba1dc85d3d99d473053593aff2a5c2345`: syntax checks passed; **362 passed, 2 failed** (364 total).
 - Every new multi-party test passed, including parallel movement for three player parties, the central player/NPC cap, duplicate-member prevention, slot reuse after cooldown, three unique rival targets with eight Vassals, Demon Lord appearing in exactly one group at level 10+, party-specific tactical hydration, no unintended Demon Lord movement on Vassal-only raids, and legacy rival upgrade after cooldown.
 - The two failures are the pre-existing intelligence-trading currency-balance and stale-quote-validation assertions. Both also fail on the pre-change baseline run [#1099](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52000156840); they are outside the files and behavior changed by this task.
-- The subsequent cache/UI follow-ups alter only browser cache identifiers and ability to switch/create parties while another is deployed. A final CI run is triggered by these documentation updates.
+- GitHub Pages deployment [run #2215](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003395602) succeeded for the same final `main` head.
 
 ---
 
