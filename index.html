@@ -141,7 +141,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-expeditions.js?v=world-expeditions-event-driven-20261224-6"></script>
 <script src="world-raid-scheduler.js?v=rival-raid-profiles-20261226-1"></script>
 <script src="demon-lord-simulation.js?v=vassal-intelligence-20261226-1"></script>
-<script src="rival-runner.js?v=rival-world-raid-registration-20261226-8"></script>
+<script src="rival-runner.js?v=rival-world-raid-registration-20261226-9"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
 <script>
@@ -370,7 +370,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage){
  return new Promise((resolve,reject)=>{
   let worker,started=false;
   const fallBack=reason=>{worker?.terminate();console.warn("Rival worker unavailable; simulating on the page.",reason);runOnPage().then(resolve,reject);};
-  try{worker=new Worker("rival-worker.js?v=rival-world-raid-registration-20261226-8");}catch(error){fallBack(error);return;}
+  try{worker=new Worker("rival-worker.js?v=rival-world-raid-registration-20261226-9");}catch(error){fallBack(error);return;}
   worker.onerror=event=>{
    event.preventDefault();
    if(!started)return fallBack(event.message);
@@ -1907,13 +1907,19 @@ function getPlayerMarchRoster(){
  }
  const ids=state?.world?.raidParties?.find(party=>party.id===state.world.raidPartyId)?.memberIds||[];
  if(!ids.length)return [];
- const eligibleIds=new Set(getPlayerOutgoingMarchRoster().map(member=>String(member.id)));
- return all.filter(member=>ids.includes(String(member.id))&&eligibleIds.has(String(member.id)));
+ const selected=filterRivalDemonLordMarchPartyMembers(getPlayerOutgoingMarchRoster(),ids);
+ const selectedIds=new Set(selected.map(member=>String(member.id)));
+ return all.filter(member=>selectedIds.has(String(member.id)));
 }
 function renderRaidParties(){
  const world=state.world,parties=world.raidParties||(world.raidParties=[]),current=parties.find(p=>p.id===world.raidPartyId),busy=["in_transit","encounter"].includes(playerExpedition()?.status);
- const eligibleIds=new Set(getPlayerOutgoingMarchRoster().map(member=>String(member.id)));
- if(current&&!busy)current.memberIds=current.memberIds.filter(id=>eligibleIds.has(String(id)));
+ const outgoingRoster=getPlayerOutgoingMarchRoster(),eligibleIds=new Set(outgoingRoster.map(member=>String(member.id)));
+ const outgoingById=new Map(outgoingRoster.map(member=>[String(member.id),member]));
+ if(current&&!busy){
+  const valid=filterRivalDemonLordMarchPartyMembers(outgoingRoster,current.memberIds);
+  const validIds=new Set(valid.map(member=>String(member.id)));
+  current.memberIds=current.memberIds.filter(id=>validIds.has(String(id)));
+ }
  const list=$("raidList"),members=$("raidMembers");list.innerHTML="";members.innerHTML="";$("raidNew").disabled=busy;
  const refresh=()=>{expeditionEstimateCacheKey="";renderRaidParties();renderExpeditionPanel()};
  const button=(text,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.disabled=busy;b.onclick=fn;list.append(b);return b;};
@@ -1922,10 +1928,18 @@ function renderRaidParties(){
  if(!current){members.textContent="Form or choose a party to add members.";return;}
  for(const member of getFullRoster()){
   const id=String(member.id),other=parties.find(party=>party!==current&&party.memberIds.includes(id)),eligible=eligibleIds.has(id);
+  const marchMember=outgoingById.get(id),escortId=String(marchMember?.attachedVassalId||"");
+  const escortBlocked=!!escortId&&!current.memberIds.includes(escortId);
   const label=document.createElement("label"),box=document.createElement("input");
-  box.type="checkbox";box.checked=current.memberIds.includes(id);box.disabled=busy||!!other||!eligible;
-  box.onchange=()=>{current.memberIds=box.checked?[...current.memberIds,id]:current.memberIds.filter(value=>value!==id);refresh();};
-  const restriction=!eligible?(id==="player"?" · Demon Lord requires level 10":" · Vassal or attached stack only"):"";
+  box.type="checkbox";box.checked=current.memberIds.includes(id);box.disabled=busy||!!other||!eligible||escortBlocked;
+  box.onchange=()=>{
+   const next=box.checked?[...current.memberIds,id]:current.memberIds.filter(value=>value!==id);
+   const valid=filterRivalDemonLordMarchPartyMembers(outgoingRoster,next);
+   const validIds=new Set(valid.map(member=>String(member.id)));
+   current.memberIds=next.filter(value=>validIds.has(String(value)));
+   refresh();
+  };
+  const restriction=!eligible?(id==="player"?" · Demon Lord requires level 10":" · Vassal or attached stack only"):(escortBlocked?" · add its Vassal first":"");
   label.append(box,(id==="player"?"Demon Lord":member.name||member.type||id)+(member.count>1?" ×"+member.count:"")+(other?" · in "+other.name:"")+restriction);members.append(label);
  }
 }
