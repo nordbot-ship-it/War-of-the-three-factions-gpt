@@ -1243,7 +1243,7 @@
         String(expedition.kind||"")==="rival_demon_lord"&&
         String(expedition.demonLordId||expedition.partyId||"")===String(rival.id)&&
         String(expedition.partyId||"")===String(rival.id)&&
-        !Number.isInteger(Number(expedition.raidPartySlot))&&
+        (expedition.raidPartySlot===undefined||expedition.raidPartySlot===null)&&
         String(expedition.status||"")==="arrived"
       );
       const legacyOperation=legacyExpedition&&Object.values(state.pendingOperations||{}).find(operation=>
