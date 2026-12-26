@@ -1,3 +1,43 @@
+## 2026-12-26 — Remove Vassal cap assumptions and require same-party escorts
+
+**Status:** Implemented; new march regressions passed. Full configured suite retains two unrelated baseline failures.  
+**Requirements-first commit:** `b2c9ffd0a8661c6886fe74c7819707a475402b59`.  
+**Verified source/test head:** `039555825e92166b5d182690e5d835e9a94d93c2`.
+
+### Behavior implemented
+
+- Confirmed there is no fixed Vassal limit in the shared outgoing roster builder; all living/available Vassals are considered.
+- Added a shared party filter: every regular unit must be attached to an included Vassal in the same party. The Demon Lord cannot serve as an escort, and a party cannot have more regular attached stacks than Vassals.
+- The player party selector requires the corresponding Vassal before enabling an attached stack. Removing the Vassal removes its stack, saved invalid selections are sanitized, and the dispatch roster applies the same rule.
+- Added eight-Vassal coverage (16 members below level 10; 17 with the Demon Lord at level 10+) and changed the autonomous scheduler dispatch regression to verify all eight Vassal/stack pairs are actually dispatched.
+- Preserved existing home defense and in-transit/encounter rosters. No save-format/schema changes.
+
+### Files changed
+
+- `rival-runner.js` — exported same-party Vassal escort filter.
+- `index.html` — party-selection gate, saved-selection sanitation, authoritative new-dispatch filter, page cache bump.
+- `rival-worker.js` — shared runner cache bump.
+- `tests/rival-world-raid-integration.test.cjs` — no-cap and same-party escort tests.
+- `tests/world-raid-scheduler.test.cjs` — autonomous dispatch with eight Vassals.
+- `SYSTEMS.md` — clarified no fixed cap and same-party escort requirement.
+
+### Key commits
+
+- Requirements-first: `b2c9ffd0a8661c6886fe74c7819707a475402b59`.
+- Shared filter: `a293fd8d4cd2fc9f1bdf2d55c04ff17bac70ffe6`.
+- Player selector/dispatch and page cache: `3fdc1c26c23238a02bad3b026ad643a5e7c51395`.
+- Worker cache: `4b1ae0b6692945334d9418e6a6160e5d9ef2a06c`.
+- March tests: `5a6a35d9e1f54f74d950b9bd8541cdc1bc47bf67`, `039555825e92166b5d182690e5d835e9a94d93c2`.
+- Eight-Vassal scheduler dispatch test: `86bfcee360b97e0e78e4085d247ad936826ffaca`.
+- System rule: `0762d84d402365878b302576833ec9e5a037df26`.
+
+### Validation
+
+- GitHub Actions [Tactical skill AI checks run #1107](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52001114664): syntax checks passed; all new march regressions passed.
+- Suite result: **348 passed, 2 failed**. The two failures are unrelated intelligence-market assertions and reproduce on pre-change baseline `2f31d22c160a924852858c7f974a9838ca80bd32` in [run #1099](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52000156840).
+
+---
+
 ## 2026-12-26 — Apply Demon Lord march limits to player-controlled world dispatch
 
 **Status:** Implemented and CI-verified.  
