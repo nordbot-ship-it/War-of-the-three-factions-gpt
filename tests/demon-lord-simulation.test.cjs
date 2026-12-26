@@ -144,3 +144,32 @@ test("legacy day-based indexes continue from the next main cohort",async()=>{
   const result=await Simulation.processDueCohorts(index,4,{loadRecords:async ids=>{loaded.push([...ids]);return [lord]},saveRecords:async()=>{}},{getAvailableActions:()=>[]});
   assert.deepEqual(loaded,[["lord-b"]]);assert.equal(result.cycles[0].globalTurn,4);assert.equal(result.cycles[0].cohortId,"B");assert.equal(result.cycles[0].subCohortId,"B1");assert.equal(lord.scheduler.lastSimulatedGlobalTurn,4);
 });
+
+
+test("foreign Demon Lord Veterancy refresh runs after each due cohort cycle and before saving",async()=>{
+  const order=[];
+  const lord={id:"lord-veterancy",status:"active",level:1,territoryIds:["A2"],territoryCount:1,ap:{},
+    cohortId:"A",subCohortId:"A2",playstyle:{id:"general"},
+    nationalLeadership:{traits:{ambition:50,pragmatism:50}},scheduler:{}};
+  const index={ready:true,lastProcessedGlobalTurn:1,subCohortIds:{
+    A1:["lord-a1"],A2:["lord-veterancy"],A3:["lord-a3"],B1:[],B2:[],B3:[],C1:[],C2:[],C3:[]
+  }};
+  const result=await Simulation.processDueCohorts(index,2,{
+    loadRecords:async ids=>[lord],
+    saveRecords:async records=>{
+      order.push("save");
+      assert.equal(records[0].lastVeterancyRefreshTurn,2,"refreshed state must be set before persistent save");
+    }
+  },{
+    getAvailableActions:()=>[],
+    onLordTurnEnd:async(record,context)=>{
+      order.push("refresh");
+      assert.equal(context.globalTurn,2);
+      assert.equal(context.subCohortId,"A2");
+      record.lastVeterancyRefreshTurn=context.globalTurn;
+    }
+  });
+  assert.deepEqual(order,["refresh","save"]);
+  assert.equal(result.cycles[0].activeProcessed,1);
+  assert.equal(lord.scheduler.lastSimulatedGlobalTurn,2);
+});
