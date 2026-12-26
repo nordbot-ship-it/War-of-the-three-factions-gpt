@@ -45,6 +45,29 @@ function makeHero(overrides = {}) {
   };
 }
 
+test("monster stacks invest into their strongest uncapped stat and keep SP when all stats reach S", () => {
+  const stack = {
+    id: "strongest-stack", unitKey: "goblin", level: 20, rank: "A", sp: 1,
+    statRanks: { Body: "S", Power: "A", Magic: "D", Mana: "F", Knowledge: "F" },
+    statProgress: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 },
+    statInvestment: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 }
+  };
+  const invested = E.autoInvestCharacterSP(stack, 1, { stack: true });
+  assert.equal(invested.invested[0].stat, "Power");
+  assert.equal(stack.sp, 0);
+
+  const capped = {
+    id: "fully-capped-stack", unitKey: "goblin", level: 100, rank: "S", sp: 3,
+    statRanks: { Body: "S", Power: "S", Magic: "S", Mana: "S", Knowledge: "S" },
+    statProgress: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 },
+    statInvestment: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 }
+  };
+  const preserved = E.autoInvestCharacterSP(capped, 3, { stack: true });
+  assert.equal(preserved.spent, 0);
+  assert.equal(preserved.remainingSP, 3);
+  assert.equal(capped.sp, 3);
+});
+
 test("career veterancy promotes from visible career criteria without changing character XP or level", () => {
   const hero = makeHero();
   const before = { level: hero.level, xp: hero.xp, totalXP: hero.totalXP };
