@@ -484,7 +484,8 @@ test("Vassal field intelligence uses Vassal and Demon Lord Knowledge against tar
 
   state.meta.turn = mission.dueTurn;
   E.tickIntelOperations(state);
-  const report = E.getIntelligenceDashboard(state).reports.find(item => item.reportId === mission.reportId || item.id === mission.reportId);
+  const reportId = state.world.intelligence.operations[mission.id].reportId;
+  const report = E.getIntelligenceDashboard(state).reports.find(item => item.id === reportId);
   assert.ok(report);
   assert.equal(report.intelligenceLevel, 4, "average of A/S observer Knowledge minus C target Knowledge gives depth four");
   assert.equal(report.knowledgeAdvantage, 3);
@@ -513,7 +514,8 @@ test("high target Knowledge reduces Vassal field intelligence depth", () => {
   });
   state.meta.turn = mission.dueTurn;
   E.tickIntelOperations(state);
-  const report = E.getIntelligenceDashboard(state).reports.find(item => item.id === mission.reportId);
+  const reportId = state.world.intelligence.operations[mission.id].reportId;
+  const report = E.getIntelligenceDashboard(state).reports.find(item => item.id === reportId);
   assert.equal(report.intelligenceLevel, 1, "the target's S Knowledge defeats the lower observer average");
   assert.equal(report.knowledgeAdvantage, -1);
   assert.deepEqual(report.facts.map(fact => fact.key), ["basic"]);
