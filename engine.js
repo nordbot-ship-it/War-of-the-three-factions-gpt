@@ -238,7 +238,7 @@
       if(!playerName)throw new Error("Player character creation requires a non-empty character name.");
       if(!["Male","Female"].includes(playerGender))throw new Error("Player character creation requires Male or Female.");
       const classMatches=Object.values(window.GameSkillCatalogue?.classes||{}).filter(entry=>{
-        const className=String(entry?.className||"").trim().replace(/^s[ -]*rank\\s+/i,"").toLowerCase();
+        const className=String(entry?.className||"").trim().toLowerCase();
         return className==="aura knight"&&String(entry?.rank||"").toUpperCase()==="S";
       });
       if(classMatches.length!==1)throw new Error("The S-rank Aura Knight active-skill catalogue is unavailable or ambiguous.");
