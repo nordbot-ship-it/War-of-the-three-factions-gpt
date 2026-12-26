@@ -564,6 +564,11 @@ test("the Demon Lord can interrogate a prisoner once, with Knowledge determining
   assert.ok(result.report.facts.some(fact => fact.key === "prisoner_known_targets"));
   assert.equal(result.report.facts.some(fact => fact.key === "prisoner_disclosed_reports"), false);
   assert.throws(() => E.interrogatePrisoner(state, captive.id), /already been interrogated/i);
+
+  const restored = E.load(E.save(state));
+  assert.equal(restored.prisoners[0].interrogationReportId, result.report.id);
+  assert.ok(restored.world.intelligence.demonLord.reports.some(report => report.id === result.report.id));
+  assert.throws(() => E.interrogatePrisoner(restored, captive.id), /already been interrogated/i);
 });
 
 test("rival AI selects a Vassal, operation, target and AP cost, buying only the missing travel rations", () => {
@@ -603,6 +608,17 @@ test("rival AI selects a Vassal, operation, target and AP cost, buying only the 
   assert.equal(operation.method, "scouting");
   assert.equal(operation.targetId, "ai-target-country");
   assert.equal(vassal.intelMissionId, operation.id);
+
+  delete state.world.rivalDemonLordIntelTargets;
+  const restored = E.load(E.save(state));
+  const restoredOperation = restored.world.intelligence.operations[operation.id];
+  assert.equal(restoredOperation.targetSnapshot.knowledgeRank, "F");
+  assert.equal(restored.vassals[0].intelMissionId, operation.id);
+  restored.meta.turn = restoredOperation.dueTurn;
+  E.tickIntelOperations(restored);
+  const reportId = restored.world.intelligence.operations[operation.id].reportId;
+  assert.ok(restored.world.intelligence.demonLord.reports.some(report => report.id === reportId));
+  assert.equal(restored.vassals[0].intelMissionId, undefined);
 });
 
 test("rival AI exposes prisoner interrogation as an AP-costed strategic action", () => {
