@@ -4831,7 +4831,11 @@
   });
   const VETERANCY_BEHAVIOR_DEFAULTS=Object.freeze({
     longRange:0,closeRange:0,frontline:0,backline:0,precision:0,flanking:0,
-    support:0,healing:0,damage:0,control:0,mobility:0,survival:0,objectives:0
+    support:0,healing:0,damage:0,control:0,mobility:0,objectives:0,survival:0,
+    weaponMelee:0,weaponRanged:0,weaponMagic:0,weaponExplosive:0,
+    skillPhysical:0,skillRanged:0,skillMagic:0,skillSupport:0,
+    targetHealer:0,targetMage:0,targetLeader:0,targetPriority:0,
+    moveAdvance:0,moveRetreat:0,moveFlank:0,tacticalAggressive:0,tacticalDefensive:0
   });
   const VETERANCY_CAREER_DEFAULTS=Object.freeze({
     kills:0,vassalKills:0,demonLordKills:0,battles:0,battlesWon:0,
@@ -4937,37 +4941,69 @@
     const kind=String(source||"").toLowerCase(),amount=Math.max(0,Number(magnitude)||0);
     const rate=VETERANCY_CONTRIBUTION_XP[kind]??0;
     if(rate<=0&&kind!=="damage")return 0;
-    const record=ensureVeterancyRecord(actor),rootId=String(actor.stackRootId||actor.stackGroupId||actor.id||"");
+    const rootId=String(actor.stackRootId||actor.stackGroupId||actor.id||"");
     let target=actor;
     if(s&&Array.isArray(s.units)&&actor.id!=="player"&&!actor.isNamedAdventurer&&!actor.isAdventurer){
       const root=s.units.find(unit=>!unit.vassal&&String(unit.id)===rootId);if(root)target=root;
     }
-    const targetRecord=ensureVeterancyRecord(target);
-    const baseXP=rate*Math.log1p(amount/10);
-    const awarded=baseXP>0?addVeterancyXP(target,baseXP,kind+" contribution",{turn}):0;
-    const score=Math.max(.1,Math.log1p(amount/10));
-    const scores=targetRecord.pendingBehaviorScores;
+    const record=ensureVeterancyRecord(target),scores=record.pendingBehaviorScores;
+    const score=Math.max(.1,Math.log1p(amount/10)),distance=actorPosition&&affectedPosition?Math.max(Math.abs(actorPosition.x-affectedPosition.x),Math.abs(actorPosition.y-affectedPosition.y)):0;
+    const actionType=String(actor.lastVeterancyActionType||actor.lastActionType||"").toLowerCase();
+    const skillTags=Array.isArray(actor.lastVeterancySkillTags)?actor.lastVeterancySkillTags:[];
+    const weapon=String(actor.lastVeterancyWeaponType||actor.weaponType||actor.equipment?.weapon?.type||"").toLowerCase();
+    if(distance>=3){scores.longRange+=score;scores.closeRange-=score;}
+    else if(distance<=1){scores.closeRange+=score;scores.longRange-=score;}
+    const form=String(actor.formation||actor.behaviors?.[0]||"").toLowerCase();
+    if(/backline|backstab/.test(form)){scores.backline+=score;scores.frontline-=score;}
+    else if(/frontline|head_on/.test(form)){scores.frontline+=score;scores.backline-=score;}
+    if(/flank|backstab/.test(form)){scores.flanking+=score;scores.moveFlank+=score;}
     if(kind==="damage"){
-      scores.damage+=score;
-      if(isVeterancyEligible(affected)){
-        const receivedXP=VETERANCY_CONTRIBUTION_XP.tanking*Math.log1p(amount/10);
-        if(receivedXP>0)addVeterancyXP(affected,receivedXP,"damage absorbed",{turn});
-      }
-      const distance=actorPosition&&affectedPosition?Math.max(Math.abs(actorPosition.x-affectedPosition.x),Math.abs(actorPosition.y-affectedPosition.y)):0;
-      if(distance>=3)scores.longRange+=score;else if(distance<=1)scores.closeRange+=score;
-      const form=String(actor.formation||actor.behaviors?.[0]||"").toLowerCase();
-      if(/backline|backstab|flanker/.test(form))scores.backline+=score;
-      else if(/frontline|head_on/.test(form))scores.frontline+=score;
-      if(["healer","support","mage","ranged"].includes(String(affected?.role||"").toLowerCase()))scores.precision+=score;
-      if(/flank|backstab/.test(form))scores.flanking+=score;
+      scores.damage+=score;scores.support-=score;
+      if(distance>=3){scores.weaponRanged+=score;scores.skillRanged+=score;}
+      else{scores.weaponMelee+=score;if(actionType==="physical")scores.skillPhysical+=score;}
+      if(actionType==="spell"||actionType==="magic"){scores.weaponMagic+=score;scores.skillMagic+=score;}
+      if(/explosive|bomb|grenade/.test(weapon)||skillTags.some(tag=>/explosive|bomb|grenade/.test(String(tag))))scores.weaponExplosive+=score;
+      const targetRole=String(affected?.role||affected?.className||"").toLowerCase();
+      if(targetRole==="healer"||targetRole==="support")scores.targetHealer+=score;
+      if(targetRole==="mage")scores.targetMage+=score;
+      if(affected?.isLeader||affected?.isDemonLord||affected?.id==="player")scores.targetLeader+=score;
+      if(["healer","support","mage","ranged"].includes(targetRole))scores.precision+=score;
+      if(targetRole)scores.targetPriority+=score;
+      if(actionType==="physical")scores.skillPhysical+=score;
+      if(actionType==="ranged")scores.skillRanged+=score;
+      if(actionType==="spell")scores.skillMagic+=score;
+      if(skillTags.some(tag=>/offensive|damage/.test(String(tag))))scores.tacticalAggressive+=score;
+      if(distance<=1)scores.tacticalAggressive+=score;
+      if(distance>=3)scores.tacticalDefensive+=score;
     }else if(kind==="healing"){
-      scores.healing+=score;scores.support+=score;
+      scores.healing+=score;scores.support+=score;scores.damage-=score;scores.skillSupport+=score;
     }else if(["support","shield","buff"].includes(kind)){
-      scores.support+=score;
+      scores.support+=score;scores.damage-=score;scores.skillSupport+=score;scores.tacticalDefensive+=score;
     }else if(["control","debuff"].includes(kind)){
-      scores.control+=score;
+      scores.control+=score;scores.skillMagic+=(actionType==="spell"?score:0);scores.precision+=score;
     }
-    return typeof awarded==="object"?awarded.awarded:0;
+    if(kind==="damage"&&isVeterancyEligible(affected)){
+      const receivedXP=VETERANCY_CONTRIBUTION_XP.tanking*Math.log1p(amount/10);
+      if(receivedXP>0)addVeterancyXP(affected,receivedXP,"damage absorbed",{turn});
+      const defenderRecord=ensureVeterancyRecord(affected),defenderScores=defenderRecord.pendingBehaviorScores;
+      defenderScores.survival+=score;defenderScores.frontline+=score;defenderScores.backline-=score;
+    }
+    const previous=record.lastActionPosition;
+    if(previous&&actorPosition){
+      const travel=Math.abs(actorPosition.x-previous.x)+Math.abs(actorPosition.y-previous.y);
+      if(travel>0){
+        const previousTarget=record.lastObservedTargetPosition;
+        const oldDistance=previousTarget?Math.max(Math.abs(previous.x-previousTarget.x),Math.abs(previous.y-previousTarget.y)):null;
+        const newDistance=affectedPosition?Math.max(Math.abs(actorPosition.x-affectedPosition.x),Math.abs(actorPosition.y-affectedPosition.y)):null;
+        if(oldDistance!==null&&newDistance!==null&&newDistance<oldDistance)scores.moveAdvance+=Math.min(4,travel);
+        else if(oldDistance!==null&&newDistance!==null&&newDistance>oldDistance)scores.moveRetreat+=Math.min(4,travel);
+      }
+    }
+    if(actorPosition)record.lastActionPosition={x:actorPosition.x,y:actorPosition.y};
+    if(affectedPosition)record.lastObservedTargetPosition={x:affectedPosition.x,y:affectedPosition.y};
+    const xp=rate*Math.log1p(amount/10);
+    const award=xp>0?addVeterancyXP(target,xp,kind+" contribution",{turn}):0;
+    return typeof award==="object"?award.awarded:0;
   }
   function commitVeterancyBehavior(character){
     if(!isVeterancyEligible(character))return null;
@@ -4981,26 +5017,22 @@
   }
   function veterancyPersonalityForBehaviorScores(scores={}){
     const profile=normalizePlaystyle({}),value=key=>Number(scores?.[key])||0;
-    const preference=(positive,negative,scale=2)=>{
-      const delta=(value(positive)-value(negative))*scale;
-      return clamp(50+Math.max(-45,Math.min(45,delta)),0,100);
-    };
-    const longRange=preference("longRange","closeRange",3),closeRange=100-longRange;
-    const backline=preference("backline","frontline",3),frontline=100-backline;
-    const support=clamp(50+Math.min(45,value("support")*2.5),0,100);
-    const healing=clamp(50+Math.min(45,value("healing")*3),0,100);
-    const precision=clamp(50+Math.min(45,value("precision")*2.5),0,100);
-    const flanking=clamp(50+Math.min(45,value("flanking")*3),0,100);
-    const control=clamp(50+Math.min(45,value("control")*2.5),0,100);
+    const pref=key=>clamp(50+Math.max(-45,Math.min(45,value(key)*2.5)),0,100);
+    const longRange=pref("longRange"),closeRange=pref("closeRange");
+    const backline=pref("backline"),frontline=pref("frontline");
+    const support=pref("support"),healing=pref("healing"),damage=pref("damage");
+    const precision=pref("precision"),flanking=pref("flanking"),control=pref("control");
     Object.assign(profile.formation,{frontline,backline,flanker:flanking,backstab:flanking});
-    Object.assign(profile.movement,{close_distance:closeRange,maintain_distance:longRange,create_distance:longRange,flank:flanking,backstab:flanking});
-    Object.assign(profile.action_preferences,{attack:clamp(50+Math.min(35,value("damage")*1.4),0,100),use_skill:clamp(50+Math.min(40,value("control")*2+value("support")),0,100),guard:support,retreat:clamp(100-frontline,0,100)});
-    Object.assign(profile.target_preferences,{enemy_healer:precision,enemy_mage:precision,highest_threat:precision,lowest_health:clamp(50+Math.min(35,value("damage")),0,100)});
+    Object.assign(profile.movement,{close_distance:closeRange,maintain_distance:longRange,create_distance:longRange,flank:pref("moveFlank"),backstab:flanking,pursue:pref("moveAdvance"),disengage:pref("moveRetreat")});
+    Object.assign(profile.action_preferences,{attack:damage,use_skill:clamp((pref("skillPhysical")+pref("skillRanged")+pref("skillMagic")+pref("skillSupport))/4,0,100),use_spell:pref("skillMagic"),guard:support,retreat:pref("moveRetreat"),charge:pref("tacticalAggressive"),dodge:pref("survival")});
+    Object.assign(profile.target_preferences,{enemy_healer:pref("targetHealer"),enemy_support:pref("targetHealer"),enemy_mage:pref("targetMage"),enemy_leader:pref("targetLeader"),highest_threat:precision,lowest_health:pref("targetPriority"),vulnerable_enemy:precision});
     Object.assign(profile.teamwork,{assist_ally:support,protect_allies:support,heal_ally:healing,revive_ally:healing});
-    Object.assign(profile.tactical,{objective_priority:clamp(50+Math.min(40,value("objectives")*3),0,100),enemy_formation_disruption:control});
-    profile.aggressiveness=preference("damage","support",1.5);
-    profile.caution=preference("survival","damage",1.5);
+    Object.assign(profile.tactical,{objective_priority:pref("objectives"),enemy_formation_disruption:control,reinforcement_preference:pref("support")});
+    profile.aggressiveness=clamp((damage+pref("tacticalAggressive"))/2,0,100);
+    profile.caution=clamp((pref("survival")+pref("tacticalDefensive"))/2,0,100);
     profile.recklessness=100-profile.caution;
+    profile.tactical_intelligence=precision;
+    profile.formation_adaptation=clamp((backline+frontline)/2,0,100);
     return normalizePlaystyle(profile);
   }
   function applyVeterancyState(character){
