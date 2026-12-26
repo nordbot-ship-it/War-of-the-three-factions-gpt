@@ -120,3 +120,26 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 ### Next step
 
 - Continue repository inspection and resolve the explicitly marked implementation details. Any further change to requirements, source files, or acceptance criteria must be recorded in the specification before dependent code edits.
+
+## 2026-12-25 — Confirm trap-detection rank chances
+
+**Status:** User balance correction recorded and verified; gameplay implementation not started.  
+**Source:** Explicit user correction in the current conversation.
+
+### Confirmed values
+
+- B rank: 65% detection chance.
+- A rank: 75% detection chance.
+- S rank: 90% detection chance.
+- The separate 10% base chance for every character remains in effect.
+
+### Explicitly not approved
+
+- The assistant's earlier proposed values for F, E, D, C, S+, SS, SSR, and SSS are not approved and were not carried forward as requirements.
+- The assistant's proposed +10 percentage-point sneaky bonus is not approved. Rogues and Imps remain user-specified examples of sneaky types, but the exact bonus amount is unresolved.
+
+### Commit and verification
+
+- Specification update commit: `f0e1200d3faf69f8f023a9914757994df10b0bb0`.
+- Read `IMPLEMENTATION_SPEC.md` back from GitHub after committing and verified B = 65%, A = 75%, S = 90%, and the explicit rejection of the assistant's other unapproved proposed values.
+- No gameplay source code or save data was changed; no gameplay tests were run.
