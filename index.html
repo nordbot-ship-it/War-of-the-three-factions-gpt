@@ -1225,6 +1225,26 @@ function generateCountries(seed,tileSets){
  assignCountryNames(countries,seed);
  return {version:1,generatedFrom:'connected-city-anchored-terrain-weighted',count:countries.length,countries,territoryCountry};
 }
+// Outlines are grouped into a grid so a zoomed view only strokes the lines that are on screen.
+function chunkedLines(lines){
+ const cells=new Map();
+ for(const line of lines){
+  const key=Math.floor(line[0][0]/(MAP_W/12))+','+Math.floor(line[0][1]/(MAP_H/8));
+  let cell=cells.get(key);
+  if(!cell){cell={path:new Path2D(),x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};cells.set(key,cell)}
+  line.forEach(([x,y],i)=>{
+   cell.path[i?'lineTo':'moveTo'](x,y);
+   cell.x0=Math.min(cell.x0,x);cell.y0=Math.min(cell.y0,y);cell.x1=Math.max(cell.x1,x);cell.y1=Math.max(cell.y1,y);
+  });
+ }
+ return [...cells.values()];
+}
+function visibleLines(cells,view){
+ const pad=8,x0=-view.ox/view.scale-pad,y0=-view.oy/view.scale-pad,x1=(MAP_W-view.ox)/view.scale+pad,y1=(MAP_H-view.oy)/view.scale+pad;
+ const path=new Path2D();
+ for(const cell of cells)if(cell.x1>=x0&&cell.x0<=x1&&cell.y1>=y0&&cell.y0<=y1)path.addPath(cell.path);
+ return path;
+}
 function buildCountryBorderPath(){
  const edgeMap=new Map();
  const pointKey=p=>Math.round(p[0]*100)+','+Math.round(p[1]*100);
@@ -1242,13 +1262,11 @@ function buildCountryBorderPath(){
  // Draw shared edges between different countries AND exposed coastline edges.
  // Exposed edges (used by only one territory polygon) form the outer outlines
  // of islands and coastlines; omitting them made isolated landmasses look blank.
- const path=new Path2D();
+ const lines=[];
  for(const edge of edgeMap.values()){
-  if((edge.uses===1)||(edge.uses>1&&edge.mixed)){
-   path.moveTo(edge.a[0],edge.a[1]);path.lineTo(edge.b[0],edge.b[1]);
-  }
+  if((edge.uses===1)||(edge.uses>1&&edge.mixed))lines.push([edge.a,edge.b]);
  }
- countryBorderPath=path;
+ countryBorderPath=chunkedLines(lines);
 }
 
 function getWorldTileSet(tileOrId){
@@ -1449,8 +1467,7 @@ function generateTerritories(){
  const D=window.TERRITORY_DATA;if(!D)throw new Error('territories.js is missing.');
  const k=MAP_W/D.width;
  const arcs=D.arcs.map(a=>{const p=[];for(let i=0;i<a.length;i+=2)p.push([a[i]*k,a[i+1]*k]);return p});
- borderPath=new Path2D();
- for(const a of arcs){borderPath.moveTo(a[0][0],a[0][1]);for(let i=1;i<a.length;i++)borderPath.lineTo(a[i][0],a[i][1])}
+ borderPath=chunkedLines(arcs);
  hitGrid=new Map();
  tiles=D.t.map(([rings,cx,cy,area,near],n)=>{
   const path=new Path2D();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -1942,7 +1959,7 @@ function drawMap(which){
    ctx.fill(t.path,'evenodd');
   }
  }
- if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(borderPath)}
+ if(mode==='default'&&view.scale>=1.7){ctx.strokeStyle='rgba(8,16,20,.5)';ctx.lineWidth=Math.min(.45,1.2/view.scale);ctx.stroke(visibleLines(borderPath,view))}
  const mark=which==='setup'?pendingStart:(state?.started?tileById.get(state.startTerritoryId):null);
  if(mark&&which==='setup'&&mode==='default'){ctx.strokeStyle='#fff4b0';ctx.lineWidth=Math.max(.6,2.5/view.scale);ctx.stroke(mark.path)}
  // Turn 3 is the night phase (16:00–24:00). Darken the full world map, including faction overlays.
@@ -1954,7 +1971,7 @@ function drawMap(which){
   }
  // Country boundaries are drawn last so terrain features and settlement markers cannot cover them.
  if(which==='game'&&state?.world?.countries?.territoryCountry&&countryBorderPath){
-  ctx.save();ctx.strokeStyle='#050505';ctx.lineWidth=4.6/view.scale;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(countryBorderPath);ctx.restore();
+  ctx.save();ctx.strokeStyle='#050505';ctx.lineWidth=4.6/view.scale;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(visibleLines(countryBorderPath,view));ctx.restore();
  }
  ctx.restore();mapBaseKey=key;mapBaseRefs=refs;
  }
