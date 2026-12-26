@@ -138,3 +138,52 @@ test("the main flow gates Chaos behind character creation and the dungeon Stats 
   assert.match(dungeon, /p\.gender\|\|p\.sex/);
   assert.match(dungeon, /startingSkill\?\.name/);
 });
+
+test("Stats page uses compact ordered summary rows and places level requirements and SP in their new locations", () => {
+  const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const dungeon = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  const start = dungeon.indexOf("function stats(){");
+  const end = dungeon.indexOf("function isDwarfDemonLord()", start);
+  assert.ok(start >= 0 && end > start, "Stats renderer should remain a distinct function");
+  const stats = dungeon.slice(start, end);
+
+  const primaryStart = stats.indexOf('class="stats-summary-row stats-summary-primary"');
+  const secondaryStart = stats.indexOf('class="stats-summary-row stats-summary-secondary"');
+  const requirementsStart = stats.indexOf("stats-level-requirements");
+  assert.ok(primaryStart >= 0 && secondaryStart > primaryStart && requirementsStart > secondaryStart);
+
+  const primary = stats.slice(primaryStart, secondaryStart);
+  const primaryLabels = [
+    "Demon Lord Level",
+    "Territories Owned",
+    "XP",
+    "Stamina",
+    "Mana"
+  ];
+  let lastIndex = -1;
+  for (const label of primaryLabels) {
+    const index = primary.indexOf(label);
+    assert.ok(index > lastIndex, label + " should appear in the required first-row order");
+    lastIndex = index;
+  }
+
+  const secondary = stats.slice(secondaryStart, requirementsStart);
+  const secondaryLabels = ["Player Kills", "Monster Kills", "Total Vassals"];
+  lastIndex = -1;
+  for (const label of secondaryLabels) {
+    const index = secondary.indexOf(label);
+    assert.ok(index > lastIndex, label + " should appear in the required second-row order");
+    lastIndex = index;
+  }
+  assert.match(secondary, /\$\{\(state\.vassals\|\|\[\]\)\.length\}/);
+
+  assert.doesNotMatch(stats, /Mana Transfer|Stamina, Mana & Rest/);
+  assert.ok(stats.indexOf("stats-level-requirements") < stats.indexOf("raceSelectionCard"));
+  assert.match(stats, /Stats Allocation<\/h3><div class="stats-points-balance">[\s\S]*?\$\{p\.sp\}/);
+  assert.doesNotMatch(primary, /Stat points/);
+  assert.match(stats, /data-invest-stat=/, "per-attribute investment controls remain");
+
+  assert.match(dungeon, /\.stats-summary-primary\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\)\}/);
+  assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
+  assert.match(parent, /dev\.html\?v=stats-page-layout-20261226-1/);
+});
