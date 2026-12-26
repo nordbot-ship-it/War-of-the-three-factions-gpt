@@ -506,3 +506,71 @@ test("adventurer resource management uses its own temperament or class profile, 
   hero.resourcePersonality = "reservist";
   assert.equal(E.resourceConservationScore(hero), 100);
 });
+
+
+test("foreign Demon Lord cohort turns refresh Veterancy for monster roots, stack fragments, and vassals", () => {
+  const state = createState();
+  state.world = { ...(state.world || {}), isRivalDemonLordSimulation: true };
+  const rat = E.catalogs.units.rat;
+  const root = {
+    id: "foreign-rat-root",
+    unitKey: "rat",
+    name: "Rat",
+    status: "active",
+    level: 40,
+    count: 2,
+    hp: 100,
+    maxHp: 100,
+    stackRootId: "foreign-rat-root",
+    stackGroupId: "foreign-rat-root",
+    deferRaidProfile: true,
+    creatureSkillPools: false,
+    skillPools: {},
+    unlockedActiveSkillIds: [rat.skillPools.active[0].id],
+    statRanks: { Body: "E", Power: "E", Magic: "E", Mana: "E", Knowledge: "E" },
+    veterancyRecord: { version: 3, xp: 450, stars: 0, veterancySP: 0, spAwardVersion: 2, career: {} }
+  };
+  const fragment = {
+    ...root,
+    id: "foreign-rat-fragment",
+    count: 1,
+    stackRootId: root.id,
+    stackGroupId: root.id,
+    unlockedActiveSkillIds: [...root.unlockedActiveSkillIds],
+    veterancyRecord: structuredClone(root.veterancyRecord)
+  };
+  const vassal = {
+    id: "foreign-vassal",
+    name: "Foreign Vassal",
+    vassal: true,
+    status: "active",
+    level: 8,
+    statRanks: { Body: "E", Power: "E", Magic: "E", Mana: "E", Knowledge: "E" },
+    veterancyRecord: { version: 3, xp: 250, stars: 0, veterancySP: 0, spAwardVersion: 2, career: {} }
+  };
+  const proxy = { id: "foreign-vassal-proxy", vassal: true, vassalId: vassal.id, status: "active" };
+  state.units = [root, fragment, proxy];
+  state.vassals = [vassal];
+
+  const refreshed = E.refreshRivalDemonLordUnitVeterancy(state, 12);
+
+  assert.equal(refreshed.globalTurn, 12);
+  assert.equal(refreshed.unitsRefreshed, 1, "a stack is refreshed once through its root");
+  assert.equal(refreshed.vassalsRefreshed, 1);
+  assert.equal(root.veterancyRecord.xp, 450, "a cohort refresh must not create free Veterancy XP");
+  assert.equal(root.veterancyStars, 3);
+  assert.equal(root.veterancyRecord.veterancySPAwardedTotal, 15);
+  assert.equal(root.veterancyRecord.lastRefreshedTurn, 12);
+  assert.equal(root.veterancySkillState.equippedSkillIds.length, 4,
+    "deferred monster raid profiles initialize their active slots and receive eligible Veteran upgrades");
+  const tierOneSkillIds = new Set(rat.skillPools.veteran.filter(skill => skill.veterancyTier === 1).map(skill => skill.id));
+  assert.equal(root.unlockedActiveSkillIds.filter(id => tierOneSkillIds.has(id)).length, 4,
+    "all four unlocked active skills must be upgraded at the first Veterancy skill tier");
+  assert.equal(fragment.veterancyRecord.stars, 3, "all fragments share their root stack's Veterancy record");
+  assert.equal(fragment.veterancyRecord.lastRefreshedTurn, 12);
+  assert.equal(vassal.veterancyRecord.xp, 250, "vassals retain earned XP rather than receiving idle-turn XP");
+  assert.equal(vassal.veterancyStars, 2);
+  assert.equal(vassal.veterancyRecord.veterancySPAwardedTotal, 10);
+  assert.equal(vassal.veterancyRecord.lastRefreshedTurn, 12);
+  assert.equal(proxy.veterancyRecord.stars, 2, "the deployed vassal proxy mirrors its canonical Veterancy state");
+});

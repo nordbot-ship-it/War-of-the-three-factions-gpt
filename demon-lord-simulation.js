@@ -331,6 +331,8 @@
           const lastSimulatedTurn=previousGlobalTurn>0?previousGlobalTurn:previousDay*3;
           if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
             const outcome=await runLordStrategicCycle(lord,{...strategy,day,globalTurn:nextTurn,subCohortId,seed:strategy.seed});
+            if(typeof strategy.onLordTurnEnd==="function")
+              await strategy.onLordTurnEnd(lord,{day,globalTurn:nextTurn,cohortId,subCohortId,outcome});
             lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,
               remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
             activeProcessed++;
