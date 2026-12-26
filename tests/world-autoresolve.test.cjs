@@ -512,6 +512,8 @@ test("world battle kill and XP pools favor power, Vassals, and the Demon Lord an
     "the surviving Demon Lord receives the lion's share");
 
   assert.equal(game.state.player.xp - beforeLordXP, lordAward.xp);
+  assert.equal(awards.demonLordPassiveXP, 0, "the participating Demon Lord receives the 60% battle share, not an additional passive percentage");
+  assert.equal(awards.demonLordPassiveKillCount, 0);
   assert.equal(game.state.vassals.find(item => item.id === vassalState.id).xp, vassalAward.totalOwnerXP);
   assert.equal(game.state.units.find(item => item.id === ordinary.id).xp, ordinaryAward.totalOwnerXP);
   assert.equal(game.state.units.find(item => item.id === stronger.id).xp, strongerAward.totalOwnerXP);
@@ -676,5 +678,145 @@ test("dead world-battle members receive no kill or XP credit when no survivor re
   }
   assert.equal(Number(result.attackerRoster[0].xp) || 0, 0);
   assert.equal(Number(result.defenderRoster[0].xp) || 0, 0);
+});
+
+test("an absent Demon Lord receives additive 2% passive XP for owned unit kills in his territory", () => {
+  const game = createWorldState();
+  game.state.player.xp = 0;
+  game.state.player.totalXP = 0;
+  const ownUnit = simpleCombatant("passive-home-stack", {
+    unitKey: "slime", stackRootId: "passive-home-stack", stackGroupId: "passive-home-stack",
+    count: 1, damage: 5000, hp: 100, maxHp: 100, unitMaxHp: 100,
+    xp: 0, totalXP: 0
+  });
+  game.state.units = [{ ...ownUnit }];
+  const beforeLordXP = game.state.player.xp;
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "passive-home-kills", mission: "demon_party_hunt" },
+    attackerMembers: [{ ...ownUnit, _raidMemberType: "unit" }],
+    defenderMembers: [simpleCombatant("passive-home-victims", {
+      count: 3, totalSize: 3, hp: 300, maxHp: 300, unitMaxHp: 100,
+      baseXP: 4000, damage: 1, rank: "F", overallRank: "F"
+    })],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    targetSite: {
+      id: "lord-home", tileId: "lord-home-territory",
+      ownerDemonLordId: game.state.player.id, name: "Lord Home"
+    },
+    random: () => 0.5
+  });
+
+  const awards = result.battleReport.progressionAwards.attacker;
+  assert.equal(result.battleReport.defenderDeaths, 3);
+  assert.equal(awards.killsAssigned, 3);
+  assert.equal(awards.demonLordPassiveRate, 0.02);
+  assert.equal(awards.demonLordPassiveKillCount, 3);
+  assert.equal(awards.demonLordPassiveXP, 24);
+  assert.equal(game.state.player.xp - beforeLordXP, 24);
+  assert.equal(awards.recipients[0].kills, 3);
+  assert.equal(game.state.units[0].veterancyRecord.career.kills, 3);
+  assert.equal(game.state.player.veterancyRecord?.career?.kills || 0, 0,
+    "the passive share must not generate Lord Veterancy");
+  assert.ok(awards.recipients[0].xp > 0,
+    "the unit keeps its full allocated kill XP; the Lord share is additive");
+});
+
+test("an absent Demon Lord receives 1% passive XP for owned unit kills outside his territory", () => {
+  const game = createWorldState();
+  game.state.player.xp = 0;
+  game.state.player.totalXP = 0;
+  const ownUnit = simpleCombatant("passive-field-stack", {
+    unitKey: "slime", stackRootId: "passive-field-stack", stackGroupId: "passive-field-stack",
+    damage: 5000, xp: 0, totalXP: 0
+  });
+  game.state.units = [{ ...ownUnit }];
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "passive-field-kills", mission: "demon_party_hunt" },
+    attackerMembers: [{ ...ownUnit, _raidMemberType: "unit" }],
+    defenderMembers: [simpleCombatant("passive-field-victim", {
+      count: 2, totalSize: 2, hp: 200, maxHp: 200, unitMaxHp: 100,
+      baseXP: 4000, damage: 1, rank: "F", overallRank: "F"
+    })],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    battleTileId: "foreign-world-territory",
+    targetSite: {
+      id: "foreign-dungeon", tileId: "foreign-world-territory",
+      ownerDemonLordId: "another-demon-lord"
+    },
+    random: () => 0.5
+  });
+
+  const awards = result.battleReport.progressionAwards.attacker;
+  assert.equal(awards.killsAssigned, 2);
+  assert.equal(awards.demonLordPassiveRate, 0.01);
+  assert.equal(awards.demonLordPassiveKillCount, 2);
+  assert.equal(awards.demonLordPassiveXP, 8);
+  assert.equal(game.state.player.xp, 8);
+  assert.equal(game.state.player.veterancyRecord?.career?.kills || 0, 0);
+});
+
+test("an absent Demon Lord receives the same passive share from owned Vassal kills", () => {
+  const game = createWorldState();
+  game.state.player.xp = 0;
+  game.state.player.totalXP = 0;
+  const vassalRecord = {
+    id: "passive-killer-vassal", name: "Passive Killer Vassal",
+    status: "loyal", hp: 100, maxHp: 100, xp: 0, totalXP: 0,
+    level: 1, rank: "F", overallRank: "F", sp: 0
+  };
+  game.state.vassals = [vassalRecord];
+  const vassal = {
+    ...vassalRecord, vassal: true, isVassal: true,
+    vassalId: vassalRecord.id, _raidMemberType: "vassal",
+    damage: 5000
+  };
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "passive-vassal-kills", mission: "demon_party_hunt" },
+    attackerMembers: [vassal],
+    defenderMembers: [simpleCombatant("passive-vassal-victim", {
+      count: 2, totalSize: 2, hp: 200, maxHp: 200, unitMaxHp: 100,
+      baseXP: 4000, damage: 1, rank: "F", overallRank: "F"
+    })],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    targetSite: {
+      id: "lord-vassal-home", tileId: "lord-vassal-home-territory",
+      ownerDemonLordId: game.state.player.id
+    },
+    random: () => 0.5
+  });
+
+  const awards = result.battleReport.progressionAwards.attacker;
+  assert.equal(awards.killsAssigned, 2);
+  assert.equal(awards.demonLordPassiveRate, 0.02);
+  assert.equal(awards.demonLordPassiveKillCount, 2);
+  assert.equal(awards.demonLordPassiveXP, 16);
+  assert.equal(game.state.player.xp, 16);
+  assert.equal(game.state.vassals[0].veterancyRecord.career.kills, 2);
+});
+
+test("external adventurer kills do not pay passive XP to the Demon Lord", () => {
+  const game = createWorldState();
+  game.state.player.xp = 0;
+  game.state.player.totalXP = 0;
+  const external = simpleCombatant("external-adventurer", {
+    isAdventurer: true, isNamedAdventurer: true, faction: "order", damage: 5000
+  });
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "external-no-royalty", mission: "demon_party_hunt" },
+    attackerMembers: [external],
+    defenderMembers: [simpleCombatant("external-victim", {
+      baseXP: 4000, damage: 1, rank: "F", overallRank: "F"
+    })],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+
+  assert.equal(result.battleReport.progressionAwards.attacker.killsAssigned, 1);
+  assert.equal(result.battleReport.progressionAwards.attacker.demonLordPassiveXP, 0);
+  assert.equal(game.state.player.xp, 0);
 });
 
