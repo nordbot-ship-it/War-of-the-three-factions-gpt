@@ -78,9 +78,9 @@
 
 **Files changed:** `index.html`, `rival-runner.js`, `rival-worker.js`, `tests/rival-world-raid-integration.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `.github/workflows/tactical-skill-ai.yml`.
 
-**Key implementation commits:** actor projection `9a315db77a41d73b55f741a69ff62c64d63a70ce`; initial registration/backfill and Worker wiring `731f4b39873141781b57d0568b04a104e1c8e7ab`, `ed0981b2280bcdb8c221a9ae76dd724844eadfac`; callback wiring correction `616d7432c2b00f407be7200816cf17cf27bc585a`; post-battle actor refresh `c5b336d0621e307a3740b99b1aa49dd57afc00a8`; final eligibility/cache/test head `0cb587c14015d24c1724f72d0b086f27badeb3e5`.
+**Key implementation commits:** actor projection `9a315db77a41d73b55f741a69ff62c64d63a70ce`; initial registration/backfill and Worker wiring `731f4b39873141781b57d0568b04a104e1c8e7ab`, `ed0981b2280bcdb8c221a9ae76dd724844eadfac`; callback wiring correction `616d7432c2b00f407be7200816cf17cf27bc585a`; post-battle actor refresh `c5b336d0621e307a3740b99b1aa49dd57afc00a8`; final eligibility/cache/test head `0cb587c14015d24c1724f72d0b086f27badeb3e5`; legacy backfill helper, coverage, and final tested head `2eeea1c803f9211d8e26413f5586181e9f9bfe90`, `2b3040112e28e91dfb2c08530504b14dd60b6ec5`, `598ec388251696dd79a3951e97ae6119e782803f`.
 
-**Validation:** GitHub Actions [Tactical skill AI checks run #51995451796](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51995451796) succeeded on `0cb587c14015d24c1724f72d0b086f27badeb3e5). JavaScript syntax checks passed, including the new runner/Worker checks and embedded `index.html`/`dev.html` scripts. The configured regression suite passed **331 tests, 0 failures**.
+**Validation:** GitHub Actions [Tactical skill AI checks run #51995619858](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51995619858) succeeded on `598ec388251696dd79a3951e97ae6119e782803f`. JavaScript syntax checks passed, including the new runner/Worker checks and embedded `index.html`/`dev.html` scripts. The configured regression suite passed **332 tests, 0 failures**, including the legacy missing-ID backfill selection regression.
 
 ### Save and persistence impact
 
