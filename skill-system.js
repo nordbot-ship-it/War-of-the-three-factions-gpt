@@ -268,9 +268,10 @@
   function getUnlockedSkills(character,catalogue){
     if(character?.creatureSkillPools){
       const active=Array.isArray(character.skillPools?.active)?character.skillPools.active:[];
+      const veteran=Array.isArray(character.skillPools?.veteran)?character.skillPools.veteran:[];
       const ultimate=Array.isArray(character.skillPools?.ultimate)?character.skillPools.ultimate:[];
       const ids=[...new Set([...(character.unlockedActiveSkillIds||[]),...(character.unlockedUltimateSkillIds||[])])];
-      const pool=[...active,...ultimate],byId=new Map(pool.map(skill=>[skill.id,skill]));
+      const pool=[...active,...veteran,...ultimate],byId=new Map(pool.map(skill=>[skill.id,skill]));
       return ids.map(id=>byId.get(id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
     }
     const p=character?.classProgression||{},ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])];
