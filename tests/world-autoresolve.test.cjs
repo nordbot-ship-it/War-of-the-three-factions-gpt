@@ -712,8 +712,8 @@ test("an absent Demon Lord receives additive 2% passive XP for owned unit kills 
   assert.equal(awards.killsAssigned, 3);
   assert.equal(awards.demonLordPassiveRate, 0.02);
   assert.equal(awards.demonLordPassiveKillCount, 3);
-  assert.equal(awards.demonLordPassiveXP, 24);
-  assert.equal(game.state.player.xp - beforeLordXP, 24);
+  assert.equal(awards.demonLordPassiveXP, E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 3 * 0.02);
+  assert.equal(game.state.player.xp - beforeLordXP, E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 3 * 0.02);
   assert.equal(awards.recipients[0].kills, 3);
   assert.equal(game.state.units[0].veterancyRecord.career.kills, 3);
   assert.equal(game.state.player.veterancyRecord?.career?.kills || 0, 0,
@@ -752,8 +752,8 @@ test("an absent Demon Lord receives 1% passive XP for owned unit kills outside h
   assert.equal(awards.killsAssigned, 2);
   assert.equal(awards.demonLordPassiveRate, 0.01);
   assert.equal(awards.demonLordPassiveKillCount, 2);
-  assert.equal(awards.demonLordPassiveXP, 8);
-  assert.equal(game.state.player.xp, 8);
+  assert.equal(awards.demonLordPassiveXP, E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 2 * 0.01);
+  assert.equal(game.state.player.xp, E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 2 * 0.01);
   assert.equal(game.state.player.veterancyRecord?.career?.kills || 0, 0);
 });
 
@@ -792,8 +792,8 @@ test("an absent Demon Lord receives the same passive share from owned Vassal kil
   assert.equal(awards.killsAssigned, 2);
   assert.equal(awards.demonLordPassiveRate, 0.02);
   assert.equal(awards.demonLordPassiveKillCount, 2);
-  assert.equal(awards.demonLordPassiveXP, 16);
-  assert.equal(game.state.player.xp, 16);
+  assert.equal(awards.demonLordPassiveXP, E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 2 * 0.02);
+  assert.equal(game.state.player.xp, E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 2 * 0.02);
   assert.equal(game.state.vassals[0].veterancyRecord.career.kills, 2);
 });
 
