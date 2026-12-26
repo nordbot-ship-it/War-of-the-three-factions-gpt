@@ -121,13 +121,23 @@
     chest:{name:"Treasure Chest",dp:-1,ap:8,kind:"loot",hostile:false}
   };
   const DUNGEON_TILESET_OPTIONS = Object.freeze({
-    plains:["forest","castle","town","factory"],
+    // Plains receives the additional Riverland atlas; Forest intentionally does not.
+    plains:["forest","castle","town","factory","riverland"],
     forest:["forest","castle","town","factory"],
-    desert:["castle","factory","cave","town"],
-    mountains:["cave","estate","castle"],
+    // Desert replaces Mines with the Desert atlas.
+    desert:["castle","factory","town","desert"],
+    mountains:["cave","estate","castle","mountain"],
+    // A dedicated Hills atlas is not present in assets/dungeon yet. Keep the
+    // existing valid shared themes until hills_all_tiles.webp is supplied.
     hills:["cave","estate","castle"],
-    volcano:["volcano"],
-    arcane_rift:["snow","town","cave"]
+    volcano:["volcano","estate"],
+    // Arcane Rift replaces Village and Mines with Arcane Rift and Castle.
+    arcane_rift:["snow","arcane_rift","castle"],
+    tundra:["snow"],
+    mesa:["mesa","castle"],
+    lakeland:["lakeland","town"],
+    riverland:["riverland","castle","town"],
+    coastland:["coastline","town"]
   });
   function getDungeonTileset(state) {
     const terrain=String(state?.player?.territory?.terrain||"").trim().toLowerCase();
