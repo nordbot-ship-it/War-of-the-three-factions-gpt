@@ -18,6 +18,7 @@ global.window = {
 };
 
 require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
 require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
@@ -68,7 +69,7 @@ test("monster stacks invest into their strongest uncapped stat and keep SP when 
   assert.equal(capped.sp, 3);
 });
 
-test("combat contribution earns Veterancy XP and each star grants one separate stat point", () => {
+test("combat contribution earns Veterancy XP and each star grants five separate stat points", () => {
   const hero = makeHero();
   const before = { level: hero.level, xp: hero.xp, totalXP: hero.totalXP };
 
@@ -84,7 +85,7 @@ test("combat contribution earns Veterancy XP and each star grants one separate s
   assert.equal(summary.career.battlesWon, 3);
   assert.deepEqual(before, { level: hero.level, xp: hero.xp, totalXP: hero.totalXP });
   assert.equal(hero.veterancySP, 0, "non-Demon-Lord characters automatically invest Veterancy SP");
-  assert.equal(hero.statProgress.Power, 1, "the class-based allocator invests the earned Veterancy point");
+  assert.equal(hero.statProgress.Power, 5, "the class-based allocator invests all five points awarded for the star");
 });
 
 test("Demon Lord keeps Veterancy stat points available for manual investment", () => {
@@ -98,6 +99,58 @@ test("Demon Lord keeps Veterancy stat points available for manual investment", (
   const invested = E.investVeterancyStat(dl, "Power", 1);
   assert.equal(invested.remainingVeterancySP, 0);
   assert.equal(dl.statProgress.Power, 1);
+});
+
+test("legacy Veterancy records are topped up to five stat points per earned star exactly once", () => {
+  const dl = {
+    id: "player", isDemonLord: true, level: 20, rank: "A", overallRank: "A", sp: 0,
+    statRanks: { Body: "A", Power: "A", Magic: "A", Mana: "A", Knowledge: "A" },
+    statProgress: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 },
+    statInvestment: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 },
+    veterancyRecord: { stars: 2, xp: 250, veterancySP: 2, spAwardVersion: 1 }
+  };
+  assert.equal(E.getVeterancySummary(dl).veterancySP, 10);
+  assert.equal(E.getVeterancySummary(dl).veterancySP, 10, "the one-time migration must not duplicate points");
+});
+
+test("creature Veterancy tiers equip stronger versions of the creature's own skills", () => {
+  const state = createState();
+  const stack = E.summonUnit(state, "rat", 1, { x: 1, y: 1 }, true);
+  stack.level = 40;
+  stack.veterancyRecord = { stars: 3, xp: 450, veterancySP: 0, spAwardVersion: 2, career: {} };
+  const originalIds = stack.unlockedActiveSkillIds.slice();
+  E.getVeterancySummary(stack);
+  assert.equal(stack.unlockedActiveSkillIds.length, originalIds.length, "Veterancy replaces skills without adding active slots");
+  const unlocked = window.GameSkillSystem.getUnlockedSkills(stack, window.GameSkillCatalogue || {});
+  assert.equal(unlocked.length, originalIds.length);
+  assert.ok(unlocked.every(skill => skill.veterancyUpgrade && skill.veterancyTier === 1));
+  const root = E.catalogs.units.rat;
+  for (const upgraded of unlocked) {
+    const source = root.skillPools.active.find(skill => skill.id === upgraded.upgradeOfSkillId);
+    assert.ok(source, "every veteran action maps to an actual source skill");
+    assert.equal(upgraded.actionType, source.actionType);
+    assert.equal(upgraded.affinity, source.affinity, "Veterancy cannot change elemental affinity");
+    assert.equal(upgraded.range, source.range);
+    assert.equal(upgraded.resource, source.resource);
+    assert.equal(upgraded.staminaCost, source.staminaCost);
+    assert.equal(upgraded.manaCost, source.manaCost);
+    assert.equal(upgraded.bpCost, source.bpCost);
+    const stronger = upgraded.damageMultiplier > (source.damageMultiplier || 0) ||
+      upgraded.baseDamage > (source.baseDamage || 0) ||
+      upgraded.baseHealing > (source.baseHealing || 0) ||
+      upgraded.baseShield > (source.baseShield || 0);
+    assert.ok(stronger, "veteran skill must improve the source skill's relevant output");
+  }
+  const pools = root.skillPools.veteran;
+  assert.equal(pools.tier1.length, 10);
+  assert.equal(pools.tier2.length, 10);
+  assert.equal(pools.tier3.length, 10);
+});
+
+test("non-creature skill replacement tiers do not report ready without a Veteran skill pool", () => {
+  const hero = makeHero({ level: 60, veterancyRecord: { stars: 10, xp: 3250, veterancySP: 0, spAwardVersion: 2 } });
+  const tiers = E.getVeterancySummary(hero).skillTiers;
+  assert.ok(tiers.every(tier => tier.status === "unsupported"));
 });
 
 test("only the actual killer receives career kill credit and rank alone is not a special kill", () => {
