@@ -1,6 +1,6 @@
 ## Current task: Award allocated kills, Veterancy, and normal XP in calculated world battles
 
-**Status:** Implementation committed; dedicated CI validation pending. Allocation weights and survivor-side rules are explicit initial implementation choices.  
+**Status:** Implemented and CI-verified. GitHub Actions run #966 (attempt 2): 306 passed, 0 failed. Allocation weights and survivor-side rules are explicit initial implementation choices.  
 **Date:** 2026-12-26  
 **Task type:** Calculated world-battle kill credit, ordinary XP progression, and persistence.  
 **Requirements source:** User instructions in the current conversation on 2026-12-26.  
@@ -72,13 +72,14 @@ The user specified the priority order but not numerical weights. Use the followi
 - XP/level/SP/stat/evolution/class progression persists correctly to the original world entities, including shared stack roots and fragments, Vassal proxies, player Demon Lord, and named adventurer records.
 - No save schema/migration change; no tactical combat simulation or tactical kill ownership is introduced.
 
-### Implementation commits and current validation
+### Implementation commits and validation
 
 - Specification-first requirements: `be3060ee3d7d97810dfd7e0ef9c45f03374e1a76` (verified readback blob `652a8a33983240694fac2952bc3fc0eadc808a8e`).
 - Engine casualty allocation and XP integration: `69e6a6ffbc82a5222dc73e6561998b6753eb81b4`.
 - Creature/profile progression persistence extension: `5af3b379c6acae1ce93d744e035293f91babd568`.
-- World-autoresolve regression tests: `2f1d8fb8bdf63cfc9d86a6375d6a4803954590d6`, fixture refinements `436d147f0f6b4811dd02358cd0ce0c08fd0fdf72`.
-- The updated engine and tests have workflow runs **#959** and **#960** queued. Earlier run **#957** passed 301 tests but predated these new regression tests and is not the final validation for this task.
+- World-autoresolve regression tests: `2f1d8fb8bdf63cfc9d86a6375d6a4803954590d6`; XP/evolution threshold corrections `19f109d70163ddb7cb2a1f7e3b1b60d75d10a640`; complete evolution catalogue and survivor-only tests `f8a3b98157d68788276bca9de56c9224f51efdce`.
+- Final GitHub Actions validation: run **#966**, attempt **2**, **success**; configured Node suite **306 passed, 0 failed**. All five new world-autoresolve award/progression tests passed.
+- GitHub Pages build on feature/test commit `f8a3b98157d68788276bca9de56c9224f51efdce` completed successfully.
 - No save-format version change, migration or destructive save rewrite.
 
 ### Save/persistence constraint
