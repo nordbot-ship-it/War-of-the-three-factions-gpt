@@ -281,6 +281,11 @@ test("battle results update the Vassal record, its proxy unit, and its attached 
   assert.equal(sim.units.find(unit => unit.id === "attached-stack-1").hp, 210);
 
   applyRivalDemonLordRaidRosterToSimulation(sim, [
+    { id: "rival-demon-lord:T-17", _raidMemberType: "demon_lord", hp: 450, maxHp: 500, status: "captured" }
+  ]);
+  assert.equal(sim.player.status, "captured", "a captured Demon Lord must not be restored as active on save");
+
+  applyRivalDemonLordRaidRosterToSimulation(sim, [
     { id: "vassal-1", vassalId: "vassal-1", _raidMemberType: "vassal", hp: 0, maxHp: 100, status: "defeated" },
     { id: "attached-stack-1", _raidMemberType: "unit", hp: 0, maxHp: 300, count: 0, status: "defeated" }
   ]);
