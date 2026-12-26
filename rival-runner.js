@@ -37,6 +37,11 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  actor.knownDungeonIds = Array.isArray(existing.knownDungeonIds)
   ? [...existing.knownDungeonIds] : (Array.isArray(actor.knownDungeonIds) ? actor.knownDungeonIds : []);
  actor.currentExpeditionId = existing.currentExpeditionId || null;
+ // Party-slot rosters are scheduler-owned deployment state. Cohort actor
+ // refreshes must not reassign Vassals that are already deployed in another group.
+ actor.raidPartyMemberIds = existing.raidPartyMemberIds
+  ? JSON.parse(JSON.stringify(existing.raidPartyMemberIds))
+  : (actor.raidPartyMemberIds ? JSON.parse(JSON.stringify(actor.raidPartyMemberIds)) : {});
  return actor;
 }
 function getMissingRivalDemonLordIds(index, registeredActors = []) {
