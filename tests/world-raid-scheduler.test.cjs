@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Scheduler = require("../world-raid-scheduler.js");
 const Expeditions = require("../world-expeditions.js");
+const { buildRivalDemonLordWorldRaidActor } = require("../rival-runner.js");
 
 function hash(value) {
   let result = 2166136261;
@@ -743,4 +744,72 @@ test("registered rival Demon Lords independently dispatch world raids from their
   assert.equal(expedition.kind, "rival_demon_lord");
   assert.equal(expedition.partyId, actor.id);
   assert.equal(expedition.destinationTileId, "D");
+});
+
+test("autonomous rival raid dispatch sends only the Demon Lord's eligible Vassal march roster", () => {
+  const game = fixture();
+  Scheduler.registerDungeon(game.world, {
+    id: "march-target-lair",
+    tileId: "D",
+    name: "Target Lair",
+    ownerCountryId: "c2",
+    ownerDemonLordId: "player",
+    rank: "B",
+    resourceImpact: 100,
+    xpZone: true,
+    lootPotential: 80,
+    publicKnowledge: true
+  });
+  const vassals = Array.from({ length: 5 }, (_, index) => ({
+    id: "march-vassal-" + index,
+    name: "March Vassal " + index,
+    status: "loyal",
+    hp: 100,
+    maxHp: 100,
+    stackUnitId: "march-stack-" + index,
+    stackGroupId: "march-stack-" + index
+  }));
+  const stacks = vassals.map((vassal, index) => ({
+    id: "march-stack-" + index,
+    name: "Attached stack " + index,
+    status: "active",
+    hp: 100,
+    maxHp: 100,
+    count: 2,
+    vassalIds: [vassal.id],
+    vassalLeaderId: vassal.id
+  }));
+  const rivalRecord = {
+    id: "rival-march-lord",
+    name: "Young Rival",
+    homeTerritoryId: "A",
+    status: "active",
+    level: 9,
+    hp: 500,
+    maxHp: 500,
+    rank: "B",
+    creatureBaseData: { baseResources: { hp: 500 }, damage: 20, speed: 10, size: 1 },
+    vassals,
+    armies: { stacks },
+    scheduler: { lastSimulatedGlobalTurn: 3 }
+  };
+  const actor = buildRivalDemonLordWorldRaidActor(rivalRecord, 1);
+  assert.equal(actor.members.length, 10);
+  let dispatchedMembers = null;
+  const options = {
+    ...game.schedulerOptions(813),
+    dispatchNPC: expeditionOptions => {
+      dispatchedMembers = expeditionOptions.members;
+      return Expeditions.dispatchNPC(game.world, game.tiles, { ...expeditionOptions, day: 1 });
+    }
+  };
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, options);
+  assert.equal(dispatchedMembers.length, 10);
+  assert.equal(dispatchedMembers.some(member => member.id === rivalRecord.id), false);
+  assert.equal(dispatchedMembers.filter(member => member._raidMemberType === "vassal").length, 5);
+  assert.equal(dispatchedMembers.filter(member => member.attachedVassalId).length, 5);
+  const operation = Object.values(Scheduler.ensure(game.world, 1).pendingOperations)
+    .find(item => item.operationType === "rival_raid" && item.rivalId === rivalRecord.id);
+  assert.ok(operation, "the restricted Vassal roster should still launch through the real scheduler");
 });
