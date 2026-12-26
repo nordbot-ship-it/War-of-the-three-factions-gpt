@@ -4939,6 +4939,7 @@
   function recordVeterancyContribution(s,actor,affected,source,magnitude=0,actorPosition=null,affectedPosition=null,turn=1){
     if(!isVeterancyEligible(actor))return 0;
     const kind=String(source||"").toLowerCase(),amount=Math.max(0,Number(magnitude)||0);
+    if(amount<=0)return 0;
     const rate=VETERANCY_CONTRIBUTION_XP[kind]??0;
     if(rate<=0&&kind!=="damage")return 0;
     const rootId=String(actor.stackRootId||actor.stackGroupId||actor.id||"");
@@ -6095,6 +6096,7 @@
     const bpCost=physical?b.bp:Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
     if(!b.infiniteBP&&b.bp<Math.max(1,bpCost))throw new Error(`Not enough BP. This attack requires ${Math.max(1,bpCost)} BP; have ${b.bp}.`);
     if(!b.infiniteBP)b.bp-=bpCost;
+    b.playerContributedToCombat=true;
     if(!physical){drainMana(s.player,manaCost);const manaRatio=s.player.mana/Math.max(1,s.player.baseMaxMana||maxManaFor(s.player));if(manaRatio<.25){const strain=Math.ceil(attack.damage*(.25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}}
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:combatStatRank(s.player,"body")},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
     const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition),incomingDamage:attack.damage*weaponDamageMultiplier(s.player,category),turn:b.turn,guardians:b.enemies.filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
@@ -6119,7 +6121,7 @@
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(!["ranged2","ranged3"].includes(style)&&!(style==="melee"&&distance<=1))throw new Error("Execution requires a ranged attack or an adjacent melee position.");
     spendCombatBP(s,3);
-    target.status="defeated";target.hp=0;target.icon="💀";target.executed=true;target.demonLordPersonalKill=true;
+    target.status="defeated";target.hp=0;target.icon="💀";target.executed=true;target.demonLordPersonalKill=true;b.playerContributedToCombat=true;
     s.player.kills.players++;awardCombatKillXP(s,b,target,s.player);
     b.log.unshift("You executed "+target.name+" · 3 BP spent.");
     updateBattleClearState(b);
