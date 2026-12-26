@@ -91,6 +91,58 @@
 
 # Implementation Log
 
+## 2026-12-26 — Implement intelligence sharing, paid supplier agreements, and target-specific intelligence trading
+
+**Status:** Implemented; direct engine-harness and syntax checks passed. Full configured GitHub Actions run has not yet been confirmed.  
+**Requirements-first specification:** `7c36f77b6a54c4befc7f157399191bc74905433d`.  
+**Confirmation and implementation record:** `ef810d98c93920f963f2ca5af5151fc93d4b86a1`.
+
+### Behavior implemented
+
+- Added a free, bilateral Intelligence Sharing Agreement. The two directional Bond values must each be at least 60 (Close or Soul Bound). It shares newly recorded reports/dossier facts only, for a 90-day term, without retroactive backfill or automatic renewal.
+- Added a one-way Intelligence Supplier Agreement. Either the country or Demon Lord can supply all newly recorded reports during the term. The buyer prepays the first week and then pays every seven days in gold, silver, or copper. Final partial periods are prorated and rounded up. The supplier fee is locked at contract start and increases with supplier Knowledge (10 + 10 × rank index). A failed invoice terminates the contract with `payment_defaulted`, creates no debt, and stops delivery.
+- Reused each country's existing `intelTreasury` as its gold/Zenny wallet and added separate zero-initialized `intelSilver` / `intelCopper` wallets. Player and country denomination balances remain separate; there are no conversions.
+- Added one-off buying and selling of a specific country/ruler or adventurer party dossier. The open Diplomacy country is the buyer/seller counterparty, while the intelligence target is selected separately.
+- Engine-calculated price quotes scale with seller Knowledge rank, dossier level, average confidence, fact count, party renown/absolute infamy, and absolute country-ruler morality distance from 50. Numeric parameters are centralized in `INTELLIGENCE_MARKET_PRICING`.
+- Quotes last one in-game day and are revalidated against the source dossier signature, Knowledge rank, report list, price breakdown, target, counterparty, and funds. A buyer cannot purchase a complete bundle it already holds at the same or better quality.
+- Copies preserve canonical report identity and original/immediate source provenance. Dossier merges deduplicate facts and never downgrade the recipient's recorded level, confidence, or update turn.
+- Added UI for the two agreement proposals, supplier direction and coin denomination, one-off buy/sell controls, target selection, full quote multiplier breakdown, confirmation, active agreement terms, and recent transaction history.
+
+### Files changed
+
+- `engine.js` — treaty types and acceptance rule, report-owner distribution, supplier contract terms and invoices, separate country coin accounts, price calculation, quote/confirmation validation, information copies and provenance.
+- `diplomacy-ui.js` — agreement controls, target-specific market, quote breakdown, confirmation and transaction history.
+- `tests/intelligence-system.test.cjs` — regressions for bilateral Bond gating and sharing, non-retroactivity, supplier contracts in both directions, weekly payments/default/expiry, one-off buy/sell, separate currencies, provenance/save-load, price scaling, duplicate purchase prevention, stale quotes, and one-day expiry.
+- `index.html`, `dev.html` — cache-version refresh.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md` — durable system and feature documentation.
+
+### Key implementation commits
+
+- Engine agreement wiring: `8a984c180da3de30e82f9eea5aff5da863934937`.
+- Market transfer, supplier billing, and pricing: `98881a8b1139a854ed3c58ed22e89d3370559fcf`.
+- Diplomacy UI: `91c6d41cf0c40a7822938968e74e89336405e5ca`.
+- Regression test suite and hardening: `bd1b6c8d1b37057cf91a87baad8e766c0b1834b2`, `a36af5b0f310f1b411d4aabcc4cb8ba5e83542a9`, `e30a613ec9a4a1554602cc79e40635eb046a3464`, `9a1a47e4e60c8f2b5da4cd8c5ffdc5156008cbf8`, `53a82044edcc4a19acc3f25e6b1c7519d136c91a`, `5be21decdedff29e2f33c0c6f2a4e2ce75d4bc77`, `e6f04e397acbcf2baeb36b66b4dcd59a0f0f9c4c`, `b008a3c9f40880ad28fac9d7fd930aca1224661a`, `c0ce31e166ffbcd889fedee5ad6c25e7`, `822d38a664e713bbcfabfaa4fbbc3ea07d7080a2`.
+
+### Validation
+
+- `new Function()` syntax checks passed for the changed engine, diplomacy UI, and intelligence regression test file.
+- Embedded `index.html` and `dev.html` script syntax checks passed after cache refresh.
+- A V8 harness loaded `items.js`, `data/monster_catalogue.js`, `skill-system.js`, and the real `engine.js`, then passed direct scenarios covering:
+  - one-way Bond failure and mutual-Bond acceptance;
+  - two-way report sharing, forward-only start, 90-day expiry, and renewal;
+  - country-as-supplier and Demon-Lord-as-supplier;
+  - prepaid weekly billing, payment default, and no post-default delivery;
+  - one-off country-to-player purchase and player-to-country sale;
+  - no coin conversion, duplicate-bundle prevention, and save/load persistence;
+  - price increases for Knowledge, morality extremes, and party notoriety;
+  - quote expiry at the start of the next world day.
+- The configured GitHub Actions workflow includes `tests/intelligence-system.test.cjs`. Its run result was not available through the repository Actions result query at the time of this record, so this task is **not** marked CI-verified.
+
+### Remaining work
+
+- None for the current agreed market/agreement scope. The base price and multipliers are centralized balance values and can be adjusted after gameplay testing. Full repository CI confirmation remains outstanding.
+
+
 ## 2026-12-26 — Connect unified rival Demon Lords to autonomous world raiding
 
 **Status:** Implemented and CI-verified.  
