@@ -6926,8 +6926,11 @@
     const prepareMovementTurn=unit=>{const p=movementProfile(unit),baseBP=Number.isFinite(Number(unit.battlePoints))?Number(unit.battlePoints):p.bp,recovering=!!unit.movementLockedNextTurn;unit.turnBP=recovering?Math.floor(baseBP/2):baseBP;unit.turnBPMax=baseBP;unit.movementLocked=recovering;unit.movementLockedNextTurn=false;if(recovering)b.log.unshift(unit.name+" is movement-locked this turn and has half BP after overcommitting last turn.");};
     const spendUnitMovement=(unit,next)=>{
       if(!unit?.position||!next||hasStatus(unit,"stunned")||hasStatus(unit,"rooted")||hasStatus(unit,"frozen")||statusAmount(unit,"petrified")>=66)return false;
+      if(isInvaderTrapDisarmLocked(s,b,unit)||isPlayerTrapDisarmLocked(b,unit.id))return false;
       const dx=next.x-unit.position.x,dy=next.y-unit.position.y;
       if(Math.max(Math.abs(dx),Math.abs(dy))!==1)return false;
+      const destinationTrap=activeDungeonTrapAt(s,b.floorId,next);
+      if(destinationTrap&&partyKnowsTrap(s,b,unit,destinationTrap.id))return false;
       const p=movementProfile(unit),empty=movementTileRule(s,b,unit.position,next,dx,dy),terrain=movementTerrainProfile(s,b,unit.position,next);
       const cost=p.walkBP*terrain.bp,staminaCost=(empty?p.emptyTileStamina:p.walkStamina)*terrain.stamina;
       if(unit.movementLocked||Number(unit.stamina??effectiveMaxStamina(unit))<staminaCost)return false;
@@ -6937,24 +6940,28 @@
         unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
         unit.position={x:next.x,y:next.y};unit.currentLightLevel=lightLevelAt(s,next,b.floorId);applyExtremeLightEffects(s,b,unit);
       for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={x:next.x,y:next.y};follower.floorId=unit.floorId;}
+      if(destinationTrap)triggerDungeonTrap(s,b,unit,destinationTrap);
       return true;
       }
       unit.turnBP=Math.max(0,Math.round((Number(unit.turnBP??p.bp)-cost)*100)/100);
       unit.stamina=Math.max(0,Number(unit.stamina??effectiveMaxStamina(unit))-staminaCost);
       unit.position={x:next.x,y:next.y};
       for(const follower of s.units.filter(v=>v.vassal&&v.stackUnitId===unit.id)){follower.position={x:next.x,y:next.y};follower.floorId=unit.floorId;}
+      if(destinationTrap)triggerDungeonTrap(s,b,unit,destinationTrap);
       return true;
     };
     for(const unit of [...allies,...enemies])prepareMovementTurn(unit);
+    processCombatTrapAwareness(s,b,allies,enemies);
     // A defender rogue detaches one member from a larger stack to scout and backstab.
     for(const stack of [...allies]){const rogue=stack.role==="rogue"||stack.className==="rogue"||stack.formation==="backstab"||(stack.behaviors||[]).includes("backstab");if(!rogue||stack.count<=1||stack.backstabScoutAssigned)continue;const target=enemies.slice().sort((a,c)=>distance(stack.position||b.playerPosition,a.position)-distance(stack.position||b.playerPosition,c.position))[0];if(!target||distance(stack.position||b.playerPosition,target.position)>6)continue;try{const detached=splitUnitStack(s,stack.id,1);const scout=s.units.find(u=>u.id===detached.id);scout.role="rogue";scout.className="rogue";scout.formation="backstab";scout.behaviors=[...new Set([...(scout.behaviors||[]),"backstab","offensive"])];scout.backstabScoutAssigned=true;stack.backstabScoutAssigned=true;allies.push(scout);setUnitOrder(s,scout.id,"ambush");b.log.unshift(scout.name+" split off from "+stack.name+" to stalk "+target.name+" from behind.");}catch(error){b.log.unshift(stack.name+" could not split off its backstabber: "+error.message);}}
     const performOpeningSprint=(unit,target,side,group=[unit])=>{
       if(!unit.position||hasStatus(unit,"stunned")||group.some(member=>member.movementLocked||hasStatus(member,"stunned")))return false;
+      if(group.some(member=>isInvaderTrapDisarmLocked(s,b,member)||isPlayerTrapDisarmLocked(b,member.id)))return false;
       const p=movementProfile(unit),start={...unit.position},path=[];let cursor={...start};
       for(let step=0;step<2;step++){
         const choices=[{x:cursor.x,y:cursor.y-1},{x:cursor.x+1,y:cursor.y},{x:cursor.x,y:cursor.y+1},{x:cursor.x-1,y:cursor.y}].filter(q=>q.x>=0&&q.y>=0&&q.x<b.mapWidth&&q.y<b.mapHeight);
         choices.sort((a,c)=>distance(a,target.position)-distance(c,target.position));
-        const next=choices.find(q=>{try{movementTileRule(s,b,cursor,q,q.x-cursor.x,q.y-cursor.y);return !path.some(v=>v.x===q.x&&v.y===q.y)&&!b.enemies.some(v=>!group.includes(v)&&v.status==="active"&&v.position?.x===q.x&&v.position?.y===q.y)&&!s.units.some(v=>!group.includes(v)&&v.status==="active"&&v.floorId===b.floorId&&v.position?.x===q.x&&v.position?.y===q.y);}catch{return false;}});
+        const next=choices.find(q=>{try{movementTileRule(s,b,cursor,q,q.x-cursor.x,q.y-cursor.y);const trap=activeDungeonTrapAt(s,b.floorId,q);if(trap)return false;return !path.some(v=>v.x===q.x&&v.y===q.y)&&!b.enemies.some(v=>!group.includes(v)&&v.status==="active"&&v.position?.x===q.x&&v.position?.y===q.y)&&!s.units.some(v=>!group.includes(v)&&v.status==="active"&&v.floorId===b.floorId&&v.position?.x===q.x&&v.position?.y===q.y);}catch{return false;}});
         if(!next)return false;path.push(next);cursor=next;
       }
       const terrains=path.map((q,i)=>movementTerrainProfile(s,b,i?path[i-1]:start,q));
@@ -7357,6 +7364,8 @@
       if(x<0||y<0||x>=width||y>=height||
         rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall"))||
         (!allowPartyBlockers&&!canHumanPartyOccupy(enemy,x,y)))return false;
+      const knownTrap=activeDungeonTrapAt(s,b.floorId,{x,y});
+      if(knownTrap&&partyKnowsTrap(s,b,enemy,knownTrap.id))return false;
       const from={x:fromX,y:fromY},dx=x-fromX,dy=y-fromY;
       if(Math.abs(dx)+Math.abs(dy)!==1)return false;
       try{movementTileRule(s,b,from,{x,y},dx,dy);}catch{return false;}
@@ -7637,11 +7646,6 @@
       if(!found||party.discoveries.includes(found.id))return;
       party.discoveries.push(found.id);
       if(["chest","vault","secret_loot"].includes(found.template)){const reward=rollDungeonChestLoot(s);party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn,reward});b.log.unshift("The human party looted "+found.name+": "+reward.label+".");}
-      if(/^trap_/.test(found.template)&&!party.trapsAttempted.includes(found.id)){
-        party.trapsAttempted.push(found.id);const trapChance=raidProfile.trapChance;
-        if(Math.random()<trapChance){party.trapsTriggered.push(found.id);const trapDamage=Math.max(1,Math.ceil((Number(e.maxHp)||1)*.15));e.hp=Math.max(0,(Number(e.hp)||0)-trapDamage);applyWound(e,trapDamage,"trap");if(e.hp<=0&&e.status!=="defeated"){e.status="defeated";e.icon="💀";e.killedByTrap=true;party.enemyKills=(party.enemyKills||0)+1;s.player.kills.players=(s.player.kills.players||0)+1;awardCombatKillXP(s,b,e,s.player);b.log.unshift(e.name+" was killed by a dungeon trap. The Demon Lord gained the kill XP.");}else b.log.unshift("A dungeon trap triggered against "+e.name+" for "+trapDamage+" damage ("+Math.round(trapChance*100)+"% objective risk).");}
-        else b.log.unshift("The party avoided a trap in "+found.name+" ("+Math.round(trapChance*100)+"% trigger chance).");
-      }
       if(objective==="questing"&&party.quest&&!party.questCompleted&&party.quest.targetType==="room"&&(found.id===party.quest.targetId||found.template===party.quest.targetId||!party.quest.targetId)){
         if(party.quest.action==="destroy")found.destroyed=true;
         party.questCompleted=true;b.log.unshift("Quest objective "+party.quest.action+" completed in "+found.name+".");
@@ -8283,6 +8287,7 @@
       // The whole party takes one shared movement step during exploration.
     }else for(const enemy of enemyOrder){
       if(enemy.status!=="active"||(enemy.retreating&&!combatTauntTargetId(enemy,b.turn))||!b.active)continue;
+      if(isInvaderTrapDisarmLocked(s,b,enemy)){enemy.turnBP=0;continue;}
       if(party.fearRetreatTriggered&&party.fearRetreatTurn===b.turn){enemy.turnBP=0;continue;}
       if(enemy.spyMission&&!["returned","aborted","lost"].includes(enemy.spyMission.state)&&!combatTauntTargetId(enemy,b.turn)){enemy.turnBP=0;continue;}
       useAIResourcePotion(enemy,"stamina");useAIResourcePotion(enemy,"mana");
