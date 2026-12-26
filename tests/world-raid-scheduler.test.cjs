@@ -746,20 +746,22 @@ test("registered rival Demon Lords independently dispatch world raids from their
   assert.equal(expedition.destinationTileId, "D");
 });
 
-test("autonomous rival dispatch has no five-Vassal cap and sends only escorted stacks", () => {
+test("autonomous rival dispatch deploys up to three non-overlapping Vassal parties to distinct targets", () => {
   const game = fixture();
-  Scheduler.registerDungeon(game.world, {
-    id: "march-target-lair",
-    tileId: "D",
-    name: "Target Lair",
-    ownerCountryId: "c2",
-    ownerDemonLordId: "player",
-    rank: "B",
-    resourceImpact: 100,
-    xpZone: true,
-    lootPotential: 80,
-    publicKnowledge: true
-  });
+  for (const [index, tileId] of ["B", "C", "D"].entries()) {
+    Scheduler.registerDungeon(game.world, {
+      id: "march-target-lair-" + index,
+      tileId,
+      name: "Target Lair " + index,
+      ownerCountryId: "c2",
+      ownerDemonLordId: "player",
+      rank: "B",
+      resourceImpact: 100,
+      xpZone: true,
+      lootPotential: 80 - index,
+      publicKnowledge: true
+    });
+  }
   const vassals = Array.from({ length: 8 }, (_, index) => ({
     id: "march-vassal-" + index,
     name: "March Vassal " + index,
@@ -796,21 +798,85 @@ test("autonomous rival dispatch has no five-Vassal cap and sends only escorted s
   const actor = buildRivalDemonLordWorldRaidActor(rivalRecord, 1);
   actor.nextDecisionDay = 1;
   assert.equal(actor.members.length, 16);
-  let dispatchedMembers = null;
+  const dispatched = [];
   const options = {
     ...game.schedulerOptions(813),
     dispatchNPC: expeditionOptions => {
-      dispatchedMembers = expeditionOptions.members;
-      return Expeditions.dispatchNPC(game.world, game.tiles, { ...expeditionOptions, day: 1 });
+      const expedition = Expeditions.dispatchNPC(game.world, game.tiles, { ...expeditionOptions, day: 1 });
+      dispatched.push({ expedition, members: expeditionOptions.members });
+      return expedition;
     }
   };
   Scheduler.registerRivalDemonLord(game.world, actor);
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, options);
-  assert.equal(dispatchedMembers.length, 16);
-  assert.equal(dispatchedMembers.some(member => member.id === rivalRecord.id), false);
-  assert.equal(dispatchedMembers.filter(member => member._raidMemberType === "vassal").length, 8);
-  assert.equal(dispatchedMembers.filter(member => member.attachedVassalId).length, 8);
-  const operation = Object.values(Scheduler.ensure(game.world, 1).pendingOperations)
-    .find(item => item.operationType === "rival_raid" && item.rivalId === rivalRecord.id);
-  assert.ok(operation, "the restricted Vassal roster should still launch through the real scheduler");
+
+  assert.equal(dispatched.length, 3);
+  assert.equal(Expeditions.countDeployedExpeditions(game.world, rivalRecord.id, 1), 3);
+  assert.equal(new Set(dispatched.map(item => item.expedition.raidPartySlot)).size, 3);
+  assert.equal(new Set(dispatched.map(item => item.expedition.destinationTileId)).size, 3);
+  assert.deepEqual(dispatched.map(item => item.members.length).sort((a, b) => a - b), [4, 6, 6]);
+  const allMembers = dispatched.flatMap(item => item.members);
+  const memberIds = allMembers.map(member => String(member.id));
+  assert.equal(new Set(memberIds).size, 16, "no Vassal or attached stack may be deployed twice");
+  assert.equal(allMembers.filter(member => member._raidMemberType === "vassal").length, 8);
+  assert.equal(allMembers.filter(member => member.attachedVassalId).length, 8);
+  assert.equal(allMembers.some(member => member.id === rivalRecord.id), false, "a level-9 Lord stays home");
+  for (const stack of allMembers.filter(member => member.attachedVassalId)) {
+    assert.ok(memberIds.includes(String(stack.attachedVassalId)), "every stack travels with its own Vassal");
+  }
+  const operations = Object.values(Scheduler.ensure(game.world, 1).pendingOperations)
+    .filter(item => item.operationType === "rival_raid" && item.rivalId === rivalRecord.id);
+  assert.equal(operations.length, 3);
+  assert.equal(new Set(operations.map(item => item.targetSiteId)).size, 3);
+});
+
+test("a level-10 autonomous rival assigns the Demon Lord to exactly one of three parties", () => {
+  const game = fixture();
+  for (const [index, tileId] of ["B", "C", "D"].entries()) {
+    Scheduler.registerDungeon(game.world, {
+      id: "high-level-target-" + index,
+      tileId,
+      name: "High Level Target " + index,
+      ownerCountryId: "c2",
+      ownerDemonLordId: "player",
+      rank: "A",
+      resourceImpact: 100,
+      xpZone: true,
+      lootPotential: 90 - index,
+      publicKnowledge: true
+    });
+  }
+  const vassals = Array.from({ length: 8 }, (_, index) => ({
+    id: "vassal-10-" + index, status: "loyal", hp: 100, maxHp: 100,
+    stackUnitId: "stack-10-" + index
+  }));
+  const stacks = vassals.map(vassal => ({
+    id: vassal.stackUnitId, status: "active", hp: 100, maxHp: 100, count: 1,
+    vassalLeaderId: vassal.id, vassalIds: [vassal.id]
+  }));
+  const record = {
+    id: "rival-level10-lord", name: "Level Ten Lord", homeTerritoryId: "A",
+    status: "active", level: 10, hp: 500, maxHp: 500, rank: "A",
+    creatureBaseData: { baseResources: { hp: 500 }, damage: 20, speed: 10, size: 1 },
+    vassals, armies: { stacks }, scheduler: { lastSimulatedGlobalTurn: 3 }
+  };
+  const actor = buildRivalDemonLordWorldRaidActor(record, 1);
+  actor.nextDecisionDay = 1;
+  let dispatchedMembers = [];
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, {
+    ...game.schedulerOptions(814),
+    dispatchNPC: options => {
+      dispatchedMembers.push(options.members);
+      return Expeditions.dispatchNPC(game.world, game.tiles, { ...options, day: 1 });
+    }
+  });
+  const members = dispatchedMembers.flat();
+  assert.equal(dispatchedMembers.length, 3);
+  assert.equal(members.length, 17);
+  assert.equal(members.filter(member => member._raidMemberType === "demon_lord").length, 1);
+  assert.equal(members.filter(member => member._raidMemberType === "vassal").length, 8);
+  assert.equal(members.filter(member => member.attachedVassalId).length, 8);
+  assert.equal(new Set(members.map(member => String(member.id))).size, 17);
+  assert.equal(dispatchedMembers.filter(group => group.some(member => member._raidMemberType === "demon_lord")).length, 1);
 });
