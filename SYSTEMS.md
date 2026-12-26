@@ -246,7 +246,7 @@ Passive skills apply their recorded bonuses when unlocked. Human invader AI exec
 
 ## Veterancy and persistent career progression
 
-Veterancy is a persistent career system for named adventurers and monster stacks. It is separate from level, XP, class rank, overall rank, and stat-rank progression. It does not use Knowledge or XP as promotion requirements. Career history survives save/load and creature evolution; dead named adventurers retain their final record.
+Veterancy is a persistent career system for named adventurers and monster stacks. It is separate from level, XP, class rank, overall rank, and stat-rank progression. It does not use Knowledge or XP as promotion requirements. Veterancy persists through save/load, class changes and creature evolution for living units. It is not transferable: when a monster, adventurer or other eligible unit dies, its Veterancy record, learned profile, title and veteran skill state are cleared. Replacement adventurers start with no Veterancy.
 
 The current rank thresholds are:
 
