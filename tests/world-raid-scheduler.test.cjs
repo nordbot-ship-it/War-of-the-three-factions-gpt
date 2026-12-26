@@ -742,7 +742,8 @@ test("registered rival Demon Lords independently dispatch world raids from their
   assert.ok(operation, "the autonomous dispatch should enter the existing rival raid operation pipeline");
   const expedition = game.world.expeditions.parties[operation.expeditionId];
   assert.equal(expedition.kind, "rival_demon_lord");
-  assert.equal(expedition.partyId, actor.id);
+  assert.equal(expedition.partyId, actor.id + "::raid-party-1");
+  assert.equal(expedition.demonLordId, actor.id);
   assert.equal(expedition.destinationTileId, "D");
 });
 
@@ -853,7 +854,9 @@ test("autonomous rival dispatch deploys up to three non-overlapping Vassal parti
     ...game.schedulerOptions(813),
     dispatchNPC: expeditionOptions => {
       const expedition = Expeditions.dispatchNPC(game.world, game.tiles, { ...expeditionOptions, day: 1 });
-      dispatched.push({ expedition, members: expeditionOptions.members });
+      if (expedition.kind === "rival_demon_lord" && String(expedition.demonLordId) === String(rivalRecord.id)) {
+        dispatched.push({ expedition, members: expeditionOptions.members });
+      }
       return expedition;
     }
   };
@@ -992,8 +995,11 @@ test("a level-10 autonomous rival assigns the Demon Lord to exactly one of three
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, {
     ...game.schedulerOptions(814),
     dispatchNPC: options => {
-      dispatchedMembers.push(options.members);
-      return Expeditions.dispatchNPC(game.world, game.tiles, { ...options, day: 1 });
+      const expedition = Expeditions.dispatchNPC(game.world, game.tiles, { ...options, day: 1 });
+      if (expedition.kind === "rival_demon_lord" && String(expedition.demonLordId) === String(record.id)) {
+        dispatchedMembers.push(options.members);
+      }
+      return expedition;
     }
   });
   const members = dispatchedMembers.flat();
