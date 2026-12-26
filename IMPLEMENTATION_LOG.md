@@ -429,7 +429,7 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 
 ## 2026-12-26 — Award weighted kills and ordinary XP from calculated world battles
 
-**Status:** Implemented; dedicated CI validation pending at the time of this entry.  
+**Status:** Implemented and CI-verified.  
 **Pre-code specification commit:** `be3060ee3d7d97810dfd7e0ef9c45f03374e1a76`.  
 **Verified specification readback blob:** `652a8a33983240694fac2952bc3fc0eadc808a8e`.
 
@@ -460,10 +460,12 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 
 ### Validation
 
-- An earlier source-only CI run **#957** passed the existing **301 tests**, but it ran before this feature's four new tests were committed and is not counted as final feature validation.
-- Dedicated workflow runs **#959** and **#960** were queued against the updated engine/test commits at the time of this entry.
+- GitHub Actions **Tactical skill AI checks** run **#966**, attempt **2**, on final feature/test commit `f8a3b98157d68788276bca9de56c9224f51efdce`: **success**.
+- Configured Node regression suite: **306 passed, 0 failed**. All five new world-autoresolve reward/progression tests passed.
+- The first attempt of run #966 had one unrelated/flaky existing tactical-AI test failure (`Uncaring Slimes prefer Devour and do not spend turns on support skills`); rerunning the exact job passed the full suite.
+- A GitHub Pages build on the same feature/test commit completed successfully.
 - No save schema/version change or migration was introduced.
 
 ### Remaining work
 
-- Confirm the dedicated CI run includes the four new world-autoresolve regression tests and resolve any failures before marking this task complete.
+- None for the confirmed calculated world-battle kill/XP allocation and persistence scope. The 60% Demon Lord reserve and 2× Vassal weight are initial tunable balance values.
