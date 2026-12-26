@@ -558,12 +558,17 @@ test("selected creature skills stay fixed across rival raid-profile deferral and
   E.summonUnit(state,"dragon_ancient",1,{x:1,y:1},true);
   const unit=state.units[0];assert.equal(unit.deferRaidProfile,true);
   E.hydrateRivalDemonLordRaidProfiles(state);
+  E.recordVeterancyEvent(state,unit,"kill",{targetRank:"F",targetId:"raid-kill"});
+  const career=JSON.parse(JSON.stringify(unit.veterancyRecord));
   const active=[...unit.unlockedActiveSkillIds],passive=[...unit.unlockedPassiveSkillIds];
   assert.equal(active.length,4);assert.equal(passive.length,1);
   E.prepareRivalDemonLordSimulationState(state,"dragon");
   assert.equal(unit.deferRaidProfile,true);assert.deepEqual(unit.skillPools,{});
+  assert.equal(unit.classPersonality,undefined);assert.equal(unit.veterancyPersonality,undefined);assert.equal(unit.veterancyPerks,undefined);
+  assert.deepEqual(unit.veterancyRecord,career);
   assert.deepEqual(unit.unlockedActiveSkillIds,active);assert.deepEqual(unit.unlockedPassiveSkillIds,passive);
   E.hydrateRivalDemonLordRaidProfiles(state);
   assert.deepEqual(unit.unlockedActiveSkillIds,active);assert.deepEqual(unit.unlockedPassiveSkillIds,passive);
+  assert.deepEqual(unit.veterancyRecord,career);assert.ok(unit.veterancyPersonality&&unit.classPersonality);
 });
 
