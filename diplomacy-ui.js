@@ -1,7 +1,7 @@
 (function(){
  "use strict";
  const byId=id=>document.getElementById(id);
- let selectedCountryId=null,activeTab="overview",searchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false,preserveCountryOnNextEnter=false;
+ let selectedCountryId=null,activeTab="overview",searchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false,preserveCountryOnNextEnter=false,pendingIntelQuote=null,intelTradeDirection="buy",intelTradeCurrency="gold",intelTradeTarget="";
  const countryOrder=["neutral","chaos","order"];
  const label=value=>String(value??"—").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
  const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -20,13 +20,15 @@
   preserve_order:"Preserve Order",contain_chaos:"Contain Chaos",secure_borders:"Secure borders",maintain_unity:"Maintain unity",undermine_rival:"Undermine a rival",expand_influence:"Expand influence",
   strengthen_chaos:"Strengthen Chaos",undermine_order:"Undermine Order",secure_resources:"Secure resources",maintain_autonomy:"Maintain autonomy",protect_subjects:"Protect subject states"
  };
- const treatyNames={trade_agreement:"Trade Agreement",open_borders:"Open Borders",cultural_exchange:"Cultural Exchange",mutual_assistance:"Mutual Assistance",protection_pact:"Protection Pact",vassalage:"Political Vassalage"};
+ const treatyNames={trade_agreement:"Trade Agreement",open_borders:"Open Borders",cultural_exchange:"Cultural Exchange",mutual_assistance:"Mutual Assistance",protection_pact:"Protection Pact",intelligence_sharing:"Intelligence Sharing Agreement",intelligence_supplier:"Intelligence Supplier Agreement",vassalage:"Political Vassalage"};
  const treatyDescriptions={
   trade_agreement:"Peaceful commercial ties; improves the relationship gradually.",
   open_borders:"Allows authorized foreign adventurers to enter the country.",
   cultural_exchange:"Builds personal familiarity and diplomatic bonds between the leaders.",
   mutual_assistance:"A recorded aid commitment. It does not dispatch troops or resolve battles.",
   protection_pact:"A political protection promise; does not change the country's faction alignment.",
+  intelligence_sharing:"Both rulers share newly acquired intelligence in both directions for 90 days.",
+  intelligence_supplier:"One ruler supplies all newly acquired intelligence to the buyer for a weekly fee.",
   vassalage:"The country recognizes Chaos sovereignty and becomes politically aligned with Chaos."
  };
  function currentState(){try{return typeof state!=="undefined"?state:null}catch{return null}}
@@ -244,8 +246,14 @@
   const active=(ctx.diplomacy?.treaties||[]).filter(t=>t.countryId===country.id&&t.status==="active");
   if(!active.length)return '<div class="dip-empty">No active agreements.</div>';
   return '<div class="dip-treaty-list">'+active.map(t=>{
-   const duration=t.expiresDay?("Expires day "+number(t.expiresDay)):"No expiration";
-   return '<div class="dip-list-row"><div><strong>'+esc(treatyNames[t.type]||label(t.type))+(t.secret?' · Secret':'')+'</strong><p>'+esc(treatyDescriptions[t.type]||"Diplomatic agreement")+' · '+esc(duration)+'</p></div><button type="button" class="dip-button-danger" data-dip-action="revoke-treaty" data-treaty-id="'+esc(t.id)+'">Terminate</button></div>';
+   const duration=t.expiresDay?("Expires day "+number(t.expiresDay)):"No expiration",terms=t.terms||{};
+   let special="";
+   if(t.type==="intelligence_sharing")special=" · Two-way sharing of new intelligence";
+   if(t.type==="intelligence_supplier"){
+    const supplier=terms.supplier?.type==="country"?country.name:"Demon Lord",buyer=terms.buyer?.type==="country"?country.name:"Demon Lord";
+    special=" · "+esc(supplier)+" supplies "+esc(buyer)+" · "+number(terms.weeklyRate)+" "+esc(terms.currency||"gold")+"/week · next payment day "+number(terms.nextPaymentDay);
+   }
+   return '<div class="dip-list-row"><div><strong>'+esc(treatyNames[t.type]||label(t.type))+(t.secret?' · Secret':'')+'</strong><p>'+esc(treatyDescriptions[t.type]||"Diplomatic agreement")+' · '+esc(duration)+special+'</p></div><button type="button" class="dip-button-danger" data-dip-action="revoke-treaty" data-treaty-id="'+esc(t.id)+'">Terminate</button></div>';
   }).join("")+'</div>';
  }
  function renderActions(ctx,country){
@@ -256,10 +264,47 @@
   return '<div class="dip-action-grid">'+
    '<div class="dip-action-card"><label for="dipResource">Send resources · 5 AP</label><select id="dipResource"><option value="gold">Gold</option><option value="silver">Silver</option><option value="copper">Copper</option><option value="herb">Herbs</option><option value="iron">Iron</option><option value="hide">Hide</option><option value="wood">Wood</option></select><input id="dipResourceAmount" type="number" min="1" max="1000" value="100" aria-label="Amount to send"><button type="button" class="dip-button-primary" data-dip-action="send-resource" '+(ap<5?'disabled':'')+'>Send Aid</button></div>'+
    '<div class="dip-action-card"><label>Establish Embassy · 100 Gold + 10 AP</label><p>'+ (dc.embassy?'An embassy is already established.':'Permanent diplomatic presence; improves relations daily.')+'</p><button type="button" data-dip-action="establish-embassy" class="dip-button-purple" '+(dc.embassy||Number(inv.gold||0)<100||ap<10?'disabled':'')+'>Establish Embassy</button></div>'+
-   '<div class="dip-action-card"><label for="dipTreaty">Propose Agreement · 8 AP</label><select id="dipTreaty">'+treatyOpts+'</select><button type="button" data-dip-action="propose-treaty" '+(ap<8?'disabled':'')+'>Propose Agreement</button></div>'+
+   '<div class="dip-action-card"><label for="dipTreaty">Propose Agreement · 8 AP</label><select id="dipTreaty">'+treatyOpts+'</select><label for="dipIntelSupplier">Supplier (supplier agreement only)</label><select id="dipIntelSupplier"><option value="country">'+esc(country.name)+' supplies · you buy</option><option value="player">Demon Lord supplies · '+esc(country.name)+' buys</option></select><label for="dipIntelSupplierCurrency">Weekly payment currency</label><select id="dipIntelSupplierCurrency"><option value="gold">Gold</option><option value="silver">Silver</option><option value="copper">Copper</option></select><button type="button" data-dip-action="propose-treaty" '+(ap<8?'disabled':'')+'>Propose Agreement</button></div>'+
    '<div class="dip-action-card"><label>Political Vassalage · 15 AP</label><p>'+(alreadyVassal?'This country is already a Chaos vassal.':'A voluntary submission. Accepted vassalage changes its political faction alignment to Chaos.')+'</p><button type="button" data-dip-action="offer-vassalage" class="dip-button-purple" '+(alreadyVassal||ap<15?'disabled':'')+'>Offer Vassalage</button></div>'+
   '</div>'+
   '<div class="dip-note" style="margin-top:9px">Resource aid is delivered immediately. An accepted protection pact does not change faction alignment; only accepted political vassalage does. War, troop dispatch and battle resolution are not part of this diplomacy release.</div>';
+ }
+ function marketTargets(ctx,country,direction){
+  const intel=ctx.world?.intelligence||{},owner=direction==="buy"?(intel.order?.countries?.[country.id]||{}):(intel.demonLord||{});
+  const dossiers=owner.dossiers||{},reports=Array.isArray(owner.reports)?owner.reports:[],result=[],seen=new Set();
+  for(const type of ["country","party"]){
+   const bucket=type==="country"?(dossiers.countries||{}):(dossiers.parties||{});
+   for(const [id,dossier] of Object.entries(bucket)){
+    const hasFacts=Array.isArray(dossier?.facts)&&dossier.facts.length>0,hasReports=reports.some(report=>report.targetType===type&&String(report.targetId)===String(id));
+    if(!hasFacts&&!hasReports)continue;
+    const key=type+":"+id;if(seen.has(key))continue;seen.add(key);
+    const identity=(dossier.facts||[]).find(f=>f.key===(type==="country"?"country_identity":"party_identity"));
+    result.push({key,type,id,name:String(dossier.name||identity?.value||id)});
+   }
+  }
+  for(const report of reports){
+   const type=String(report.targetType||""),id=String(report.targetId||"");
+   if(!["country","party"].includes(type)||!id)continue;
+   const key=type+":"+id;if(seen.has(key))continue;seen.add(key);
+   result.push({key,type,id,name:String(report.targetName||report.title||id)});
+  }
+  return result.sort((a,b)=>a.name.localeCompare(b.name));
+ }
+ function renderIntelQuote(){
+  const q=pendingIntelQuote;if(!q||String(q.countryId)!==String(selectedCountryId))return "";
+  const b=q.priceBreakdown||{},target=b.targetAdjustment||{};
+  const targetDetail=q.targetType==="party"?
+   "Renown "+number(target.renown)+" · Infamy "+number(target.infamy):
+   "Ruler morality "+number(target.morality)+" (distance from neutral: "+number(target.moralityDistance)+")";
+  return '<div class="dip-mini-card" style="margin-top:10px"><strong>Quote: '+number(q.amount)+' '+esc(q.currency)+'</strong><p>Supplier Knowledge '+esc(b.supplierKnowledgeRank||"F")+' · Dossier level '+number(b.dossierLevel)+'/5 · Average confidence '+number(b.averageConfidence)+'% · '+number(b.factCount)+' fact(s)</p><p>'+esc(targetDetail)+'</p><button type="button" class="dip-button-primary" data-dip-action="complete-intel-trade" data-quote-id="'+esc(q.id)+'">Confirm Purchase / Sale</button></div>';
+ }
+ function renderIntelMarket(ctx,country){
+  const targets=marketTargets(ctx,country,intelTradeDirection);
+  if(!targets.some(t=>t.key===intelTradeTarget))intelTradeTarget=targets[0]?.key||"";
+  const options=targets.length?targets.map(t=>'<option value="'+esc(t.key)+'" '+(t.key===intelTradeTarget?'selected':'')+'>'+esc(t.name)+' · '+(t.type==="country"?"Country / ruler":"Adventurer party")+'</option>').join(""):'<option value="">No target-specific dossier available</option>';
+  const market=ctx.world?.intelligence?.market||{},history=(market.transactions||[]).filter(t=>String(t.buyer?.id)===String(country.id)||String(t.seller?.id)===String(country.id)).slice(0,5);
+  const historyRows=history.map(t=>'<div class="dip-list-row"><div><strong>'+esc(t.direction==="buy"?"Bought":"Sold")+' · '+esc(t.targetName||t.targetId)+'</strong><p>'+number(t.amount)+' '+esc(t.currency)+' · day '+number(t.day)+'</p></div></div>').join("");
+  return '<div class="dip-panel"><div class="dip-panel-heading"><h3>Intelligence Market</h3><span class="dip-approval">Target-specific trades</span></div><div class="dip-section"><p class="dip-subtitle">The selected ruler is your counterparty. Choose a separate country/ruler or adventurer party from the seller’s available dossier list.</p><div class="dip-action-grid"><div class="dip-action-card"><label for="dipIntelDirection">Trade direction</label><select id="dipIntelDirection"><option value="buy" '+(intelTradeDirection==="buy"?"selected":"")+'>Buy from '+esc(country.name)+'</option><option value="sell" '+(intelTradeDirection==="sell"?"selected":"")+'>Sell to '+esc(country.name)+'</option></select><label for="dipIntelTarget">Intelligence target</label><select id="dipIntelTarget" '+(!targets.length?'disabled':'')+'>'+options+'</select><label for="dipIntelCurrency">Payment currency</label><select id="dipIntelCurrency"><option value="gold" '+(intelTradeCurrency==="gold"?"selected":"")+'>Gold</option><option value="silver" '+(intelTradeCurrency==="silver"?"selected":"")+'>Silver</option><option value="copper" '+(intelTradeCurrency==="copper"?"selected":"")+'>Copper</option></select><button type="button" class="dip-button-primary" data-dip-action="quote-intel-trade" '+(!targets.length?'disabled':'')+'>Get Price Quote</button></div></div>'+renderIntelQuote()+'<div class="dip-section"><h4>Recent Intelligence Trades</h4>'+(historyRows||'<div class="dip-empty">No intelligence transactions with this ruler yet.</div>')+'</div></div></div>';
  }
  function renderProposals(ctx,country){
   const knownIds=new Set(ctx.countries.map(c=>String(c.id)));
@@ -305,7 +350,8 @@
  }
  function renderCountryActions(ctx,country){
   return '<div class="dip-panel"><div class="dip-panel-heading"><h3>Diplomatic Actions</h3><span class="dip-approval">'+number(ctx.inner?.player?.ap||0)+' AP available</span></div><div class="dip-section">'+renderActions(ctx,country)+'</div></div>'+
-   '<div class="dip-panel"><div class="dip-panel-heading"><h3>Active Agreements</h3></div><div class="dip-section">'+renderCountryTreaties(ctx,country)+'</div></div>';
+   '<div class="dip-panel"><div class="dip-panel-heading"><h3>Active Agreements</h3></div><div class="dip-section">'+renderCountryTreaties(ctx,country)+'</div></div>'+
+   renderIntelMarket(ctx,country);
  }
  function renderInboundAndEvents(ctx,country){
   return '<div class="dip-panel"><div class="dip-panel-heading"><h3>Pending Negotiations</h3></div><div class="dip-section">'+renderProposals(ctx,country)+'</div></div>'+
@@ -353,11 +399,26 @@
     sendAction({type:"send_resource",countryId:selectedCountryId,resource,amount});return;
    }
    if(action==="establish-embassy"){sendAction({type:"establish_embassy",countryId:selectedCountryId});return}
-   if(action==="propose-treaty"){sendAction({type:"propose_treaty",countryId:selectedCountryId,treatyType:byId("dipTreaty")?.value||"trade_agreement"});return}
+   if(action==="propose-treaty"){
+    sendAction({type:"propose_treaty",countryId:selectedCountryId,treatyType:byId("dipTreaty")?.value||"trade_agreement",
+     supplierOwnerType:byId("dipIntelSupplier")?.value||"country",currency:byId("dipIntelSupplierCurrency")?.value||"gold"});return;
+   }
+   if(action==="quote-intel-trade"){
+    const selected=(byId("dipIntelTarget")?.value||"").split(":");if(selected.length!==2)return;
+    intelTradeDirection=byId("dipIntelDirection")?.value||"buy";intelTradeCurrency=byId("dipIntelCurrency")?.value||"gold";intelTradeTarget=selected.join(":");pendingIntelQuote=null;
+    sendAction({type:"quote_intel_trade",countryId:selectedCountryId,direction:intelTradeDirection,targetType:selected[0],targetId:selected[1],currency:intelTradeCurrency});return;
+   }
+   if(action==="complete-intel-trade"){sendAction({type:"complete_intel_trade",countryId:selectedCountryId,quoteId:button.dataset.quoteId});return;}
    if(action==="offer-vassalage"){sendAction({type:"offer_vassalage",countryId:selectedCountryId});return}
    if(action==="revoke-treaty"){sendAction({type:"revoke_treaty",countryId:selectedCountryId,treatyId:button.dataset.treatyId});return}
    if(action==="respond-accept"||action==="respond-reject"){sendAction({type:"respond_proposal",proposalId:button.dataset.proposalId,accept:action==="respond-accept"});return}
   };
+  const direction=content.querySelector("#dipIntelDirection");
+  if(direction)direction.onchange=()=>{intelTradeDirection=direction.value;pendingIntelQuote=null;intelTradeTarget="";render();};
+  const target=content.querySelector("#dipIntelTarget");
+  if(target)target.onchange=()=>{intelTradeTarget=target.value;pendingIntelQuote=null;render();};
+  const currency=content.querySelector("#dipIntelCurrency");
+  if(currency)currency.onchange=()=>{intelTradeCurrency=currency.value;pendingIntelQuote=null;render();};
   const search=content.querySelector("#dipCountrySearch");
   if(search)search.oninput=()=>{
    const start=search.selectionStart,end=search.selectionEnd;
@@ -381,8 +442,12 @@
  }
  function handleActionResult(data){
   actionPending=false;
-  if(data?.ok){const message=data.result?.message||"Diplomatic action completed.";setFlash(message,false);}
-  else setFlash(data?.message||"The diplomatic action failed.",true);
+  if(data?.ok&&data.result?.quote){
+   pendingIntelQuote=data.result.quote;intelTradeDirection=pendingIntelQuote.direction;intelTradeCurrency=pendingIntelQuote.currency;
+   intelTradeTarget=pendingIntelQuote.targetType+":"+pendingIntelQuote.targetId;flashMessage=data.result.message||"Price quote ready.";flashError=false;
+  }else if(data?.ok&&data.result?.transaction){pendingIntelQuote=null;flashMessage=data.result.message||"Intelligence trade completed.";flashError=false;}
+  else if(data?.ok){flashMessage=data.result?.message||"Diplomatic action completed.";flashError=false;}
+  else {flashMessage=data?.message||"The diplomatic action failed.";flashError=true;}
   const ctx=getContext();render(ctx);
  }
  window.DiplomacyUI=Object.freeze({render,openCountry,enter,handleActionResult});
