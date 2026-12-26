@@ -879,6 +879,16 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   assert.equal(purchasedCopy.originalSourceOwner, "country:" + supplier.id);
   assert.equal(purchasedCopy.acquiredAsCopy, true);
   assert.ok(state.world.intelligence.demonLord.dossiers.countries[target.id].marketProvenance.length > 0);
+  const playerGoldAfterPurchase = state.inventory.gold;
+  assert.throws(() => E.applyDiplomacyAction(state, {
+    type: "quote_intel_trade",
+    countryId: supplier.id,
+    direction: "buy",
+    targetType: "country",
+    targetId: target.id,
+    currency: "gold"
+  }), /already has this intelligence/i);
+  assert.equal(state.inventory.gold, playerGoldAfterPurchase, "Already-owned information cannot be purchased twice.");
 
   const lordReport = createDemonLordIntelReport(state, "market-third", "Third Realm");
   const countryBalance = supplier.intelTreasury;
@@ -1035,6 +1045,32 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
     countryId: supplier.id,
     quoteId: quote.quote.id
   }), /dossier|Knowledge rank|report list changed/i);
+  assert.equal(state.inventory.gold, beforeGold);
+  assert.equal(state.world.intelligence.market.transactions.length, 0);
+});
+
+
+test("one-day intelligence quotes expire at the beginning of the next world day", () => {
+  const state = createState();
+  const countries = initializeMarketWorld(state);
+  const supplier = countries["market-supplier"];
+  state.inventory.gold = 5000;
+  createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
+  const quote = E.applyDiplomacyAction(state, {
+    type: "quote_intel_trade",
+    countryId: supplier.id,
+    direction: "buy",
+    targetType: "country",
+    targetId: "market-target",
+    currency: "gold"
+  });
+  const beforeGold = state.inventory.gold;
+  state.meta.day = quote.quote.expiresDay;
+  assert.throws(() => E.applyDiplomacyAction(state, {
+    type: "complete_intel_trade",
+    countryId: supplier.id,
+    quoteId: quote.quote.id
+  }), /quote has expired/i);
   assert.equal(state.inventory.gold, beforeGold);
   assert.equal(state.world.intelligence.market.transactions.length, 0);
 });
