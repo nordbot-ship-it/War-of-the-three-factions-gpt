@@ -355,10 +355,11 @@
   function relationshipTier(value,type="trust"){const n=clamp(Number(value)||0,0,100),tiers=RELATIONSHIP_TIERS[type]||RELATIONSHIP_TIERS.trust;return tiers.find(v=>n>=v.min&&n<=v.max)?.name||tiers[tiers.length-1].name;}
   function adjustRelationship(s,a,b,changes={},reason=""){if(!a||!b||a===b)throw new Error("Two different character IDs are required.");s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b),r=s.relationships[key]||relationshipDefault(s,a,b),actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;if(actor?.stackGroupId)r.trust=clamp(Number(actor.stackTrust??r.trust),0,100);const before=clone(r);r.trust=clamp(Math.round(((Number(r.trust)||0)+(Number(changes.trust)||0))*100)/100,0,100);r.bond=clamp(Math.round(((Number(r.bond)||0)+(Number(changes.bond)||0))*100)/100,0,100);s.relationships[key]=r;if(actor?.stackGroupId&&changes.trust){for(const member of s.units||[])if(!member.vassal&&member.stackGroupId===actor.stackGroupId){member.stackTrust=r.trust;s.relationships[relationshipKey(member.id,"player")]={...(s.relationships[relationshipKey(member.id,"player")]||relationshipDefault(s,member.id,"player")),trust:r.trust};}}if(reason&&(changes.trust||changes.bond))addEvent(s,"relationship",reason,{fromId:a,toId:b,trust:r.trust,bond:r.bond});return {before,after:clone(r)};}
   function recordCharacterRallied(s,id){const c=findCharacter(s,id);return adjustRelationship(s,id,"player",{trust:3},(c?.name||"An ally")+" gained trust after being rallied by the Demon Lord.");}
-  function recordCharacterRevived(s,reviver,target){adjustRelationship(s,target,reviver,{trust:8,bond:5},(findCharacter(s,target)?.name||"A character")+" gained trust and bond after being revived by "+(findCharacter(s,reviver)?.name||"an ally")+".");adjustRelationship(s,reviver,target,{trust:3,bond:3});return getRelationship(s,target,reviver);}
+  function recordCharacterRevived(s,reviver,target){adjustRelationship(s,target,reviver,{trust:8,bond:5},(findCharacter(s,target)?.name||"A character")+" gained trust and bond after being revived by "+(findCharacter(s,reviver)?.name||"an ally")+".");adjustRelationship(s,reviver,target,{trust:3,bond:3});recordVeterancyEvent(s,findCharacter(s,reviver),"ally_saved",{label:"Revived an ally"});return getRelationship(s,target,reviver);}
   function recordCharacterSavedFromCapture(s,rescuer,target,options={}){
     adjustRelationship(s,target,rescuer,{trust:10,bond:6},(findCharacter(s,target)?.name||"A character")+" was saved from capture by "+(findCharacter(s,rescuer)?.name||"an ally")+".");
     adjustRelationship(s,rescuer,target,{trust:4,bond:3});
+    recordVeterancyEvent(s,findCharacter(s,rescuer),"ally_saved",{label:"Rescued an ally from capture"});
     if(options.priorRaid){
       const saver=findCharacter(s,rescuer),saved=findCharacter(s,target);
       if(saver?.isNamedAdventurer&&saved?.isNamedAdventurer){
@@ -378,7 +379,7 @@
     const groups=new Map();
     for(const id of ids){const member=findCharacter(s,id),key=member?.partyId||"legacy-party";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(id);}
     for(const members of groups.values())for(const a of members)for(const b of members)if(a!==b)adjustRelationship(s,a,b,{trust:3,bond:2});
-    for(const id of ids){const member=findCharacter(s,id);if(member?.isAdventurer){ensureMorality(member);member.records=member.records||{};member.records.raidsCompleted=(Number(member.records.raidsCompleted)||0)+1;}}
+    for(const id of ids){const member=findCharacter(s,id);if(member?.isAdventurer){ensureMorality(member);member.records=member.records||{};member.records.raidsCompleted=(Number(member.records.raidsCompleted)||0)+1;recordVeterancyEvent(s,member,"objective",{label:"Successful raid objective"});}}
     return ids.length;
   }
   function applyPassiveBondTrust(s){ensureRelationships(s);const stackIds=new Set((s.units||[]).filter(u=>!u.vassal&&u.stackGroupId).map(u=>u.id));for(const [key,r] of Object.entries(s.relationships))if(!key.endsWith("::player")||!stackIds.has(key.slice(0,-8))){if((Number(r.bond)||0)>=20)r.trust=clamp(Math.round(((Number(r.trust)||0)+Math.min(.1,(Number(r.bond)||0)/1000))*100)/100,0,100);}const handled=new Set();for(const unit of s.units||[]){if(unit.vassal||!unit.stackGroupId||handled.has(unit.stackGroupId))continue;handled.add(unit.stackGroupId);const members=(s.units||[]).filter(member=>!member.vassal&&member.stackGroupId===unit.stackGroupId),averageBond=members.length?members.reduce((sum,member)=>sum+Number(s.relationships[relationshipKey(member.id,"player")]?.bond||0),0)/members.length:0,root=members.find(member=>member.id===unit.stackRootId)||unit,current=clamp(Number(root.stackTrust??s.relationships[relationshipKey(root.id,"player")]?.trust??50),0,100),trust=averageBond>=20?clamp(Math.round((current+Math.min(.1,averageBond/1000))*100)/100,0,100):current;for(const member of members){member.stackTrust=trust;const key=relationshipKey(member.id,"player");s.relationships[key]={...(s.relationships[key]||relationshipDefault(s,member.id,"player")),trust};}}}
@@ -4059,6 +4060,10 @@
     for(const field of ["demonLordsDefeated","vassalsDefeated","priorRaidCaptivesRescued"]){
       const amount=Math.max(0,Math.floor(Number(result[field])||0));party.records[field]=(Number(party.records[field])||0)+amount;
     }
+    if(result.success){
+      const credited=Array.isArray(result.participantIds)?result.participantIds:party.memberIds;
+      for(const id of credited){const member=registry.adventurers[id]||registry.governmentHeads[id];if(member)recordVeterancyEvent(s,member,"objective",{label:"Successful adventurer raid"});}
+    }
     if(result.sRankDemonLordClear&&result.success){
       party.achievements.sRankDemonLordClear=true;
       const participants=Array.isArray(result.participantIds)?result.participantIds:party.memberIds;
@@ -4952,7 +4957,7 @@
       const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
       if(!leader||leader.status==="dead"||leader.status==="retired")continue;
       for(const target of (country.neighborIds||[]).map(id=>registry.countries[id]).filter(Boolean)){
-        if(String(country.id)>=String(target.id)||!target.leaderId)continue;
+        if(!target.leaderId)continue;
         const targetLeader=registry.governmentHeads?.[target.leaderId]||registry.adventurers?.[target.leaderId];
         if(!targetLeader||targetLeader.status==="dead"||targetLeader.status==="retired")continue;
         const key=String(country.id)+"->"+String(target.id),leadership=leader.nationalLeadership||(leader.nationalLeadership={});
@@ -5839,10 +5844,16 @@
     }
     const seenVeterancyRoots=new Set();
     for(const unit of s.units||[]){
-      if(unit.vassal||unit.status==="combined"||unit.status==="dead"||unit.status==="defeated")continue;
-      const rootId=String(unit.stackRootId||unit.stackGroupId||unit.id);if(seenVeterancyRoots.has(rootId))continue;seenVeterancyRoots.add(rootId);
+      if(unit.vassal||unit.status==="combined")continue;
+      const rootId=String(unit.stackRootId||unit.stackGroupId||unit.id);
+      if(b.allyStartPositions&&!b.allyStartPositions[unit.id]&&!b.allyStartPositions[rootId])continue;
+      if(seenVeterancyRoots.has(rootId))continue;seenVeterancyRoots.add(rootId);
       const root=s.units.find(candidate=>!candidate.vassal&&String(candidate.id)===rootId)||unit;
-      if(root.unitKey||root.veterancyRecord)recordVeterancyEvent(s,root,"battle",{won:!!b.defeat,survived:root.status==="active"&&Number(root.hp)>0,wounds:root.wounds?.length||0,label:"Dungeon battle"});
+      if(root.unitKey||root.veterancyRecord){
+        const survived=root.status!=="dead"&&root.status!=="defeated"&&Number(root.hp)>0;
+        recordVeterancyEvent(s,root,"battle",{won:!!b.defeat,survived,wounds:root.wounds?.length||0,label:"Dungeon battle"});
+        if(!survived)recordVeterancyEvent(s,root,"death",{label:"Monster stack destroyed"});
+      }
     }
     b.globalTurnFinalized=true;
     addEvent(s,"combat",`Combat ended after ${completed} combat turns. Global turn ${completed%8===0?"was already advanced on the eighth-turn boundary":"advanced once at combat end"}; combat Battle Points reset; world AP remains ${s.player.ap}.`);
