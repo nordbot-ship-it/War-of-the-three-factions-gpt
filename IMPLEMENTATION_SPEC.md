@@ -1,3 +1,69 @@
+## Current task: Implement dungeon trap detection, disarming, and triggering
+
+**Status:** BLOCKED — the confirmed mechanics can be implemented only after the remaining detection-balance and party-knowledge rules are explicitly resolved. No gameplay source edits have begun.
+**Task type:** Dungeon trap detection, movement interruption, disarming, per-member evasion damage, and party-specific trap memory.
+**Authorized by:** User instruction in this conversation on 2026-12-25: “Implement this.”
+**Verified current main baseline:** `dfa3e3e6cd87264bf6b9832958bb6b2c73535c86` (latest commit inspected before this specification update).
+**Existing requirements record:** The deferred “Implement dungeon trap detection, avoidance, disarming, and triggering” section later in this file. Preserve its user-confirmed values and explicit prohibition on inventing unspecified values.
+
+### Confirmed behavior to implement
+
+- Base detection chance: 10% per character.
+- Confirmed rank detection chances: B = 65%, A = 75%, S = 90%.
+- Detection is checked on every eligible turn while one tile away from a trap.
+- A detected trap blocks further party movement and takes priority over continuing the route.
+- Disarming takes two combat turns and consumes all BP for each of those turns.
+- Successful disarming converts the trap tile into a regular corridor.
+- If an undetected trap is entered, resolve a separate evasion check for every character in the party/stack, including each individual creature in a monster stack.
+- Each failed evasion check deals 33% of that individual's maximum HP; a successful check deals no trap damage.
+- Triggering does not consume, deactivate, or remove the trap.
+- After triggering, the triggering party knows the trap location; this knowledge must be party-specific and persist for subsequent movement/raids as supported by the existing save model.
+
+### Explicitly unresolved — do not invent
+
+1. Exact detection chances for F, E, D, C, S+, SS, SSR, and SSS.
+2. Exact numerical detection bonus for sneaky classes/types, with Rogue and Imp explicitly identified as examples.
+3. How individual party-member detection results combine into shared party knowledge.
+4. Whether the 10% base chance is the unranked/default chance or an additive component applied alongside rank-specific chances; the existing requirements wording must not be silently reinterpreted.
+
+**Implementation gate:** Do not choose default values, derive an unapproved progression curve, or silently select an aggregation rule. Obtain the user's explicit choices before implementing detection probability/party-knowledge logic. Disarming, trap triggering, and per-member damage may be implemented only if their integration can be tested without making an implicit choice about the unresolved detection/knowledge rules; otherwise keep the gameplay task blocked as a whole.
+
+### Latest-main repository inspection — 2026-12-25
+
+- Latest `main` commit inspected: `dfa3e3e6cd87264bf6b9832958bb6b2c73535c86`.
+- Latest `engine.js` blob SHA: `fc0f8ac517200f6051353b164978aa8527cafd0a`.
+- `ROOM_CATALOG` still defines horizontal and vertical trap corridors as `kind:"trap"`; trap orientation remains part of `movementTileRule`.
+- Out-of-combat `moveUnitOnMap` and `moveUnitPartyOnMap` directly move dungeon units and deduct `worldBP`; neither currently invokes adjacent trap detection.
+- Invading-party combat initializes `partyState` with `discoveries`, `trapsAttempted`, and `trapsTriggered`. The existing party state is normalized on later combat turns, providing an established place to add optional party-specific trap knowledge without changing the save version.
+- Current raid room discovery still checks trap entry through `raidProfile.trapChance`. It records the trap in `trapsAttempted`, rolls one objective-level chance, and on success damages only the single moving invader for 15% of that member's max HP. This must be replaced by the requested character detection/evasion behavior; the old attempted flag must not prevent another party from triggering the still-active trap.
+- `raidObjectiveProfile` derives the existing objective trap chance from caution, tactical intelligence, and recklessness. That objective-risk calculation is not the requested individual detection system and must not be reused as a substitute.
+- Existing party reporting treats `trapsAttempted` and `trapsTriggered` as known trap IDs when building reports; any new party-memory representation must remain compatible with this path.
+- `combatAttributes(unit).evasion` is the existing evasion source; it incorporates Body, size, wounds, localized injuries, perception penalties, pain, and status effects.
+- `RANK_INDEX` orders F, E, D, C, B, A, S, S+, SS, SSR, SSS, but no approved trap-detection values exist for the unresolved ranks.
+- Current test coverage has no dedicated `tests/dungeon-traps.test.cjs`; the workflow `.github/workflows/tactical-skill-ai.yml` runs an explicit Node test list and will need the new test file added after implementation is authorized.
+- The previous trap inspection notes below were written against an older baseline. Re-verify exact function names, line positions, combat turn/BP accounting, and party-state lifecycle immediately before any source edits.
+
+### Planned implementation files (subject to fresh verification)
+
+- `engine.js` — detection checks, party movement blocking, disarm action state/BP consumption, individual stack-member evasion/damage, trap reuse, and party-specific discovery.
+- `tests/dungeon-traps.test.cjs` — detection, per-turn adjacency, movement interruption, two-turn BP cost, conversion to corridor, individual evasion/damage, trap reuse, and party-memory isolation/persistence.
+- `SYSTEMS.md` — document final approved probabilities and behavior after implementation.
+- `.github/workflows/tactical-skill-ai.yml` — include the new trap test suite.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md` — preserve requirements, actual changes, test results, and commit evidence.
+
+### Acceptance criteria
+
+- All confirmed behavior above is implemented with no arbitrary balance values.
+- The complete approved rank table and sneaky modifiers are used exactly as supplied by the user.
+- Party knowledge follows the user-approved aggregation rule and remains isolated between different parties.
+- Each eligible adjacent turn permits a fresh detection attempt until discovery; a detected trap prevents movement past it.
+- Disarming consumes exactly two full combat turns of the disarming character's BP and converts only that trap tile to a normal corridor.
+- Triggering resolves an independent evasion roll for every member, damages each failed member for 33% of max HP, leaves the trap active, and records knowledge for that party.
+- Existing saves remain compatible; no save-format version change or migration without explicit approval.
+- Relevant tests, configured Node regression suite, and syntax checks pass.
+
+---
+
 # Implementation Specification
 
 ## Purpose
