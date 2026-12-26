@@ -523,15 +523,17 @@ test("Demon Lord attribute investment spends one SP per click, affects pending s
 });
 
 test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks", () => {
-  assert.match(ui, /data-invest-stat=/);
-  assert.match(ui, /Invest \\+1 SP/);
-  assert.match(ui, /SP invested/);
+  assert.ok(ui.includes("data-invest-stat="));
+  assert.ok(ui.includes("Invest +1 SP"));
+  assert.ok(ui.includes("SP invested"));
+  const attributes = ui.slice(ui.indexOf("<h3>Attributes</h3>"), ui.indexOf("<h3>Level requirements</h3>"));
   const requirements = ui.slice(ui.indexOf("<h3>Level requirements</h3>"), ui.indexOf("<h3>Development controls</h3>"));
+  assert.ok(attributes.includes("${progress.required?"), "stat SP thresholds must remain visible at every Knowledge rank");
   assert.ok(requirements.includes("Player kills:"));
   assert.ok(requirements.includes("Monster kills:"));
   assert.ok(requirements.includes("knowledgeRank>=3?"));
   assert.ok(requirements.includes("Experience points:"));
   assert.ok(!requirements.includes("undisclosed"));
-  assert.doesNotMatch(ui, /knowledgeRank>=3&&progress\\.required/);
-  assert.match(ui, /u\\.isNamedAdventurer===true\\|\\|u\\.isAdventurer===true/);
+  assert.ok(ui.indexOf("Player kills:") < ui.indexOf("knowledgeRank>=3?"), "only XP should be behind the Knowledge gate");
+  assert.ok(ui.includes("u.isNamedAdventurer===true||u.isAdventurer===true"), "resource temperament is an adventurer-only control");
 });
