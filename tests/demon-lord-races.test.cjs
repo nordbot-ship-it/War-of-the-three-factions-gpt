@@ -529,9 +529,13 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   assert.ok(ui.includes("data-invest-stat="));
   assert.ok(ui.includes("Invest +1 SP"));
   assert.ok(ui.includes("SP invested"));
-  const attributes = ui.slice(ui.indexOf("<h3>Attributes</h3>"), ui.indexOf("<h3>Level requirements</h3>"));
-  const requirements = ui.slice(ui.indexOf("<h3>Level requirements</h3>"), ui.indexOf("<h3>Development controls</h3>"));
-  assert.ok(attributes.includes("${progress.required?"), "stat SP thresholds must remain visible at every Knowledge rank");
+  const allocationStart = ui.indexOf("<h3>Stats Allocation</h3>");
+  const allocation = ui.slice(allocationStart, ui.indexOf("<h3>Development controls</h3>", allocationStart));
+  const requirementsStart = ui.indexOf("const levelRequirements=");
+  const requirementsEnd = ui.indexOf("return `", requirementsStart);
+  const requirements = ui.slice(requirementsStart, requirementsEnd);
+  assert.ok(allocation.includes("${progress.required?"), "stat SP thresholds must remain visible at every Knowledge rank");
+  assert.ok(allocation.indexOf("stats-points-balance") < allocation.indexOf("${statRows}"), "available SP should sit at the top of the allocation card");
   assert.ok(requirements.includes("Player kills:"));
   assert.ok(requirements.includes("Monster kills:"));
   assert.ok(requirements.includes("knowledgeRank>=3?"));
