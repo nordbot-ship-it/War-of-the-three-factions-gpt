@@ -957,3 +957,50 @@ test("intel market prices increase with supplier Knowledge, dossier confidence, 
   assert.ok(partyReport.facts.some(fact => fact.key === "party_identity"));
 });
 
+
+test("intelligence agreements stop sharing at their 90-day expiry and do not auto-renew", () => {
+  const sharingState = createState();
+  const sharingCountries = initializeMarketWorld(sharingState);
+  const shareCountry = sharingCountries["market-supplier"];
+  const shareLeader = sharingState.world.order.namedAdventurers.governmentHeads[shareCountry.leaderId];
+  setBondScore(sharingState, shareLeader.id, "player", 80);
+  setBondScore(sharingState, "player", shareLeader.id, 80);
+  sharingState.player.ap = 100;
+  sharingState.player.apMax = 100;
+  const sharingResult = E.applyDiplomacyAction(sharingState, {
+    type: "propose_treaty",
+    countryId: shareCountry.id,
+    treatyType: "intelligence_sharing"
+  });
+  assert.equal(sharingResult.accepted, true);
+  const sharingTreaty = sharingState.world.diplomacy.treaties.find(item => item.id === sharingResult.treaty.id);
+  sharingState.meta.day = sharingTreaty.expiresDay - 1;
+  const atExpiry = createCountryIntelReport(sharingState, shareCountry.id, "country", "market-third", "Third Realm");
+  assert.equal(sharingState.world.intelligence.demonLord.reports.some(item => item.originalReportId === atExpiry.id), false);
+  E.processDiplomacyTurn(sharingState);
+  assert.equal(sharingTreaty.status, "expired");
+
+  const supplierState = createState();
+  const supplierCountries = initializeMarketWorld(supplierState);
+  const supplier = supplierCountries["market-supplier"];
+  const supplierLeader = setStrongDiplomaticAcceptance(supplierState, supplier);
+  supplierLeader.stats = { ...(supplierLeader.stats || {}), Knowledge: "B" };
+  supplierLeader.statRanks = { ...(supplierLeader.statRanks || {}), Knowledge: "B" };
+  supplierState.player.ap = 100;
+  supplierState.player.apMax = 100;
+  supplierState.inventory.gold = 1000;
+  const supplierResult = E.applyDiplomacyAction(supplierState, {
+    type: "propose_treaty",
+    countryId: supplier.id,
+    treatyType: "intelligence_supplier",
+    supplierOwnerType: "country",
+    currency: "gold"
+  });
+  assert.equal(supplierResult.accepted, true);
+  const supplierTreaty = supplierState.world.diplomacy.treaties.find(item => item.id === supplierResult.treaty.id);
+  supplierState.meta.day = supplierTreaty.terms.expiresDay - 1;
+  const finalDayReport = createCountryIntelReport(supplierState, supplier.id, "country", "market-target", "Target Realm");
+  assert.equal(supplierState.world.intelligence.demonLord.reports.some(item => item.originalReportId === finalDayReport.id), false);
+  E.processDiplomacyTurn(supplierState);
+  assert.equal(supplierTreaty.status, "expired");
+});
