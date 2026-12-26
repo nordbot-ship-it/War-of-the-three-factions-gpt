@@ -68,6 +68,15 @@ test("new rival Lords are registered inactive, then become raid-eligible with th
   assert.equal(initialized.members[2]._raidMemberType, "vassal");
 });
 
+test("a living initialized Demon Lord can raid even before it has recruited a unit stack", () => {
+  const actor = buildRivalDemonLordWorldRaidActor(makeLord({
+    armies: { stacks: [] },
+    scheduler: { lastSimulatedGlobalTurn: 1 }
+  }), 3);
+  assert.equal(actor.status, "active");
+  assert.deepEqual(actor.members.map(member => member.id), ["rival-demon-lord:T-17"]);
+});
+
 test("dead or captured rival Lords never become autonomous world raid attackers", () => {
   const dead = buildRivalDemonLordWorldRaidActor(makeLord({
     status: "dead",
