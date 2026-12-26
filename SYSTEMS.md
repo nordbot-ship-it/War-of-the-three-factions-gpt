@@ -415,7 +415,7 @@ World-map manual saves and autosaves now use IndexedDB. On first initialization,
 
 ## Asymmetric intelligence, expeditions, and Knowledge
 
-Intelligence is event-driven and separated by knowledge owner. Demon Lord reports live under world.intelligence.demonLord; human/ORDER reports are stored by country under world.intelligence.order.countries[countryId], with guild copies under world.intelligence.order.guilds[guildId]. Discoveries are not copied automatically between owners. Reports retain their source, turn/day, confidence, verification status, target, and stale-after interval. The UI labels old reports as stale instead of silently rewriting history. Report lists and dossier fact lists are bounded.
+Intelligence is event-driven and separated by knowledge owner. Demon Lord reports live under world.intelligence.demonLord; human/ORDER reports are stored by country under world.intelligence.order.countries[countryId], with guild copies under world.intelligence.order.guilds[guildId]. Reports are not globally visible: copies move between owners only through an active Intelligence Sharing Agreement, an active Intelligence Supplier Agreement, or a confirmed one-off transaction. Reports retain their original source, turn/day, confidence, verification status, target, and stale-after interval. The UI labels old reports as stale instead of silently rewriting history. Report lists and dossier fact lists are bounded.
 
 ### Dungeon exploration and human operations
 
@@ -544,9 +544,30 @@ The Demon Lord can interrogate each held prisoner once. Interrogation costs 20% 
 
 Combat observation adds only the directly encountered adversary roles or monster types to the appropriate side's codex. This does not reveal unobserved species, full stat sheets, hidden abilities, or automatic kill strategies. shareDemonLordKnowledge(state, loreId, {countryId}) can send a known Demon Lord lore entry to a human country as a low-confidence, unverified claim; it is intentionally not treated as proven truth.
 
+### Intelligence agreements and intelligence market
+
+The Diplomacy screen's selected country is the counterparty. A one-off transaction separately selects the target whose information is being traded: a known country/ruler or a known adventurer party. The engine only offers a quote when the seller already has a dossier or report for that target. It transfers only those existing reports and facts; it does not generate details or reveal unobserved information.
+
+An **Intelligence Sharing Agreement** is free and bilateral. Both directional ruler-to-Demon-Lord Bond scores must be at least 60 (the existing Close or Soul Bound tiers); a lower score in either direction causes deterministic rejection. A successful agreement shares reports acquired after its start, for 90 in-game days. It does not backfill earlier discoveries and does not auto-renew. Renewing creates a new treaty record after the old one expires.
+
+An **Intelligence Supplier Agreement** is one-way. The designated supplier's newly recorded reports are delivered to the buyer while the contract is active and paid through. The contract lasts 90 in-game days. Its weekly prepaid fee is locked at activation and uses the supplier's Knowledge rank: 10 + 10 × rank index, with F=0 through S=6. The first period is paid when the agreement is accepted; further invoices are due every seven days. The final partial period is prorated by covered days and rounded up. An invoice the buyer cannot pay ends the agreement with status `payment_defaulted`, with no debt and no subsequent delivery. Terminating the treaty stops delivery immediately.
+
+Player balances use `inventory.gold`, `inventory.silver`, and `inventory.copper`. A country's `intelTreasury` is its gold/Zenny account, and `intelSilver` / `intelCopper` are separate accounts initialized to zero. No conversion between denominations occurs.
+
+One-off trade uses a one-day quote followed by an explicit confirmation. Confirmation revalidates the seller's Knowledge, dossier signature, price breakdown, report IDs, target, counterparty, and buyer funds. A changed source dossier or expired quote requires a new quote; a buyer cannot pay again for a bundle it already holds at the same or better quality. Completed transaction records keep buyer, seller, target, currency, amount, source report references, copied report references, and dossier provenance.
+
+All prices are deterministic and centralized in `INTELLIGENCE_MARKET_PRICING`. The one-off base is 20 units of the selected coin. The amount multiplies by:
+- `1 + 0.25 × supplier Knowledge rank index` (F=0 through S=6);
+- `1 + 0.20 × dossier level`;
+- `0.50 + average report/fact confidence / 100`;
+- `1 + 0.025 × dossier fact count`; and
+- a target multiplier. Parties receive premiums for renown and absolute infamy (each scales per 1,000 and is individually capped); countries receive a premium proportional to the absolute distance of the ruler's morality from 50. Final prices are rounded up to a whole coin unit. The quote exposes each multiplier and the target-profile inputs.
+
+Copies retain a canonical original-report ID, immediate source report ID, original source owner, acquiring owner, acquisition day, contract/transaction ID, and a per-recipient delivery ledger. A recipient's copy is not reissued to its original source, and the same canonical report is not duplicated for one recipient. Dossier merges deduplicate facts and preserve the highest existing level/confidence and newest update turn. The source owner remains authoritative.
+
 ### Implementation boundary
 
-The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, and Knowledge-gated disclosure are implemented. The future world-event calendar, full guild lifecycle, diplomatic intelligence market/deals, and mature counterintelligence/misinformation systems remain future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
+The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, Knowledge-gated disclosure, intelligence-sharing and supplier agreements, and target-specific one-off intelligence trading are implemented. The future world-event calendar, full guild lifecycle, and mature counterintelligence/misinformation systems remain future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
 
 
 ### Additional report and guild-exploration details
