@@ -498,3 +498,40 @@ test("rival dungeon construction and summoning actions use real engine AP costs"
   assert.equal(beforeCurrencyAP-state.player.ap,currency.apCost);
   assert.ok(state.inventory.gold>beforeGold,"currency crafting should increase the rival treasury");
 });
+
+test("Demon Lord attribute investment spends one SP per click, affects pending stats, and auto-ranks at thresholds", () => {
+  const state = createState();
+  state.player.sp = 2;
+  const before = E.combatAttributes(state.player).bodyMultiplier;
+  const first = E.investDemonLordStat(state, "Body", 1);
+  assert.equal(state.player.sp, 1);
+  assert.equal(state.player.stats.Body, "E");
+  assert.equal(first.investment, 1);
+  assert.equal(E.demonLordStatInvestment(state, "Body").required, 2);
+  assert.ok(E.combatAttributes(state.player).bodyMultiplier > before);
+  const second = E.investDemonLordStat(state, "Body", 1);
+  assert.equal(state.player.sp, 0);
+  assert.equal(state.player.stats.Body, "D");
+  assert.equal(second.investment, 0);
+  assert.deepEqual(second.advancements.map(item => [item.from, item.to]), [["E", "D"]]);
+
+  const partial = createState();
+  partial.player.sp = 1;
+  E.investDemonLordStat(partial, "Magic", 1);
+  const loaded = E.load(E.save(partial));
+  assert.equal(E.demonLordStatInvestment(loaded, "Magic").invested, 1);
+});
+
+test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks", () => {
+  assert.match(ui, /data-invest-stat=/);
+  assert.match(ui, /Invest \\+1 SP/);
+  assert.match(ui, /SP invested/);
+  const requirements = ui.slice(ui.indexOf("<h3>Level requirements</h3>"), ui.indexOf("<h3>Development controls</h3>"));
+  assert.ok(requirements.includes("Player kills:"));
+  assert.ok(requirements.includes("Monster kills:"));
+  assert.ok(requirements.includes("knowledgeRank>=3?"));
+  assert.ok(requirements.includes("Experience points:"));
+  assert.ok(!requirements.includes("undisclosed"));
+  assert.doesNotMatch(ui, /knowledgeRank>=3&&progress\\.required/);
+  assert.match(ui, /u\\.isNamedAdventurer===true\\|\\|u\\.isAdventurer===true/);
+});
