@@ -1522,7 +1522,7 @@
   }
   function combatStatPoints(unit,stat) {
     const key=statKey(stat),cap=key[0].toUpperCase()+key.slice(1);
-    const pools=[unit?.statPoints,unit?.statInvestment,unit?.statProgress,unit?.allocatedStats,unit?.attributes,unit?.stats];
+    const pools=[unit?.statPoints,unit?.statProgress,unit?.statInvestment,unit?.allocatedStats,unit?.attributes,unit?.stats];
     for(const pool of pools){
       const value=pool?.[cap]??pool?.[key];
       if(Number.isFinite(Number(value))&&value!=="" )return Math.max(0,Number(value));
@@ -1545,8 +1545,9 @@
     for(const stat of CHARACTER_STAT_NAMES){
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
-      character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
-      character.statProgress[stat]=Math.max(0,Number(character.statProgress[stat])||0);
+      const investment=Number(character.statInvestment[stat]),progress=Number(character.statProgress[stat]);
+      const partial=Math.max(0,Number.isFinite(investment)?investment:0,Number.isFinite(progress)?progress:0);
+      character.statInvestment[stat]=partial;character.statProgress[stat]=partial;
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
   }
@@ -1574,6 +1575,7 @@
       character.statProgress[key]-=cost;const next=CHARACTER_STAT_RANKS[CHARACTER_STAT_RANKS.indexOf(rank)+1];
       advancements.push({from:rank,to:next,cost});rank=next;character.statRanks[key]=rank;character.statInvestment[key]=0;
     }
+    character.statInvestment[key]=character.statProgress[key];
     const overallRank=syncCharacterOverallRank(character);
     return {stat:key,spent:points,remainingSP:character.sp,investment:character.statInvestment[key],statProgress:character.statProgress[key],statRank:rank,advancements,overallRank};
   }
