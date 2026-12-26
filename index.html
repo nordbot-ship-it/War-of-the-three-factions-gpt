@@ -1949,15 +1949,15 @@ function renderRaidParties(){
   const validIds=new Set(valid.map(member=>String(member.id)));
   current.memberIds=current.memberIds.filter(id=>validIds.has(String(id)));
  }
- const list=$("raidList"),members=$("raidMembers");list.innerHTML="";members.innerHTML="";$("raidNew").disabled=busy;
+ const list=$("raidList"),members=$("raidMembers");list.innerHTML="";members.innerHTML="";$("raidNew").disabled=false;
  const refresh=()=>{expeditionEstimateCacheKey="";renderRaidParties();renderExpeditionPanel()};
- const button=(text,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.disabled=busy;b.onclick=fn;list.append(b);return b;};
+ const button=(text,fn,disabled=false)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.disabled=disabled;b.onclick=fn;list.append(b);return b;};
  for(const party of parties){
   const deployment=window.WorldExpeditions?.getPlayerExpedition(world,state.day,party.id);
   const suffix=playerPartyIsDeployed(deployment)?" · deployed":"";
   button(party.name+" ("+party.memberIds.length+")"+suffix,()=>{world.raidPartyId=party.id;refresh()}).className=party===current?"active":"";
  }
- if(current)button("Disband "+current.name,()=>{world.raidParties=parties.filter(party=>party!==current);world.raidPartyId=null;refresh()});
+ if(current)button("Disband "+current.name,()=>{world.raidParties=parties.filter(party=>party!==current);world.raidPartyId=null;refresh()},busy);
  if(!current){members.textContent="Form or choose a party to add members.";return;}
  for(const member of getFullRoster()){
   const id=String(member.id),other=parties.find(party=>party!==current&&party.memberIds.includes(id)),eligible=eligibleIds.has(id);
