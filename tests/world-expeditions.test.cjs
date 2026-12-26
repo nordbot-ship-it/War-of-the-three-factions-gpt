@@ -234,6 +234,8 @@ test("legacy player expedition already stationed at home is treated as returned"
   record.status = "arrived";
   record.currentTileId = "A";
   record.missionStatus = "arrived";
+  record.arrivedDay = 1;
+  record.arrivalDay = 1;
   delete record.returnedDay;
   assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", 1), 0);
   assert.equal(record.missionStatus, "returned");
