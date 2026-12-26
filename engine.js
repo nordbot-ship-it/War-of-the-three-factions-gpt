@@ -5183,6 +5183,7 @@
     const stars=Math.max(0,Math.floor(Number(record.stars??character?.veterancyStars)||0));
     const level=Math.max(1,Math.floor(Number(levelValue??character?.level)||1));
     const definition=character?.unitKey?UNIT_CATALOG[character.unitKey]:null;
+    const rootDefinition=definition?UNIT_CATALOG[definition.evolutionRootId||definition.id]:null;
     const evolutionStage=Number.isInteger(definition?.evolution)?Number(definition.evolution):Math.max(0,Math.floor(Number(character?.evolution)||0));
     const definitions=[
       {tier:1,starsRequired:3,activeSkills:4,replaces:"Evolution 0 active skills",minimumLevel:40,requiredEvolution:0},
@@ -5192,7 +5193,7 @@
     return definitions.map(tier=>{
       const starReady=stars>=tier.starsRequired,levelReady=level>=tier.minimumLevel;
       const evolutionReady=!definition||evolutionStage>=tier.requiredEvolution;
-      const skillPool=definition?.skillPools?.veteran?.["tier"+tier.tier];
+      const skillPool=rootDefinition?.skillPools?.veteran?.["tier"+tier.tier];
       const supported=!!(character?.creatureSkillPools&&Array.isArray(skillPool)&&skillPool.length>0);
       const status=!starReady?"locked":!levelReady||!evolutionReady?"pending":supported?"ready":"unsupported";
       const equipped=Number(character?.veterancySkillState?.tiers?.find(item=>item.tier===tier.tier)?.equipped)||0;
