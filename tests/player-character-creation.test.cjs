@@ -149,7 +149,7 @@ test("Stats page uses compact ordered summary rows and places level requirements
 
   const primaryStart = stats.indexOf('class="stats-summary-row stats-summary-primary"');
   const secondaryStart = stats.indexOf('class="stats-summary-row stats-summary-secondary"');
-  const requirementsStart = stats.indexOf("stats-level-requirements");
+  const requirementsStart = stats.indexOf("${levelRequirements}", secondaryStart);
   assert.ok(primaryStart >= 0 && secondaryStart > primaryStart && requirementsStart > secondaryStart);
 
   const primary = stats.slice(primaryStart, secondaryStart);
