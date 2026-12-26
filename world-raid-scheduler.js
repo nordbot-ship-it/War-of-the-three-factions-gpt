@@ -1236,6 +1236,27 @@
       if(!rival||rival.status==="dead"||rival.status==="inactive")continue;
       rival.nextDecisionDay=Math.max(0,Math.floor(number(rival.nextDecisionDay,day+1+(hash(rival.id)%5))));
       if(day<rival.nextDecisionDay||!rival.tileId||!list(rival.members||rival.army).length)continue;
+      // A legacy single-party expedition is kept intact while it is travelling,
+      // engaged, awaiting a battle, or cooling down. Once its slot is reusable,
+      // archive that legacy record and partition the full roster into three groups.
+      const legacyExpedition=Object.values(world?.expeditions?.parties||{}).find(expedition=>
+        String(expedition.kind||"")==="rival_demon_lord"&&
+        String(expedition.demonLordId||expedition.partyId||"")===String(rival.id)&&
+        String(expedition.partyId||"")===String(rival.id)&&
+        !Number.isInteger(Number(expedition.raidPartySlot))&&
+        String(expedition.status||"")==="arrived"
+      );
+      const legacyOperation=legacyExpedition&&Object.values(state.pendingOperations||{}).find(operation=>
+        operation&&String(operation.expeditionId)===String(legacyExpedition.id)&&
+        !["resolved","completed","cancelled"].includes(String(operation.status||""))
+      );
+      if(legacyExpedition&&!legacyOperation&&day>number(legacyExpedition.orderLockUntilDay,0)){
+        legacyExpedition.status="archived";
+        legacyExpedition.missionStatus="superseded";
+        legacyExpedition.archivedDay=day;
+        if(String(rival.currentExpeditionId||"")===String(legacyExpedition.id))rival.currentExpeditionId=null;
+        rival.raidPartyMemberIds={};
+      }
       const assignments=assignRivalDemonLordPartyMembers(world,rival);
       const active=rivalExpeditions(world,rival.id);
       const reservedTargets=new Set(active.filter(expedition=>
