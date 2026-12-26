@@ -146,9 +146,9 @@
 
 ### Validation
 
-- GitHub Actions Tactical skill AI checks run #1179 on combined main head 92573f9678d020e51c9a66c12757b9ee5c32d1ba: JavaScript syntax checks passed; 373 passed, 2 failed (375 total). The new Stats-page layout test and updated investment/level-up UI tests passed.
-- The two failures are the existing unrelated intelligence-market currency-transfer and expired-quote validation assertions; they are not in the Stats page and continue to match the pre-existing baseline failures.
-- GitHub Pages deployment run #2248 succeeded for the same main head.
+- GitHub Actions Tactical skill AI checks run #1181 on combined main head 100b6e8aa94e4d26b039dc765e077b007e61c415: both JavaScript syntax checks passed; 372 passed, 3 failed (375 total). The new Stats-page layout test and updated investment/level-up UI tests passed.
+- Two failures are the existing unrelated intelligence-market currency-transfer and expired-quote validation assertions; they are not in the Stats page and continue to match pre-existing baseline failures. One additional creature-evolution AI regression failed in this later combined run, although that test passed in preceding run #1179; it is outside the Stats page changes.
+- GitHub Pages deployment run #2250 succeeded for the same combined main head.
 - No save-format or game-rule changes.
 
 
