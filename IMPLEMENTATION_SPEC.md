@@ -81,7 +81,7 @@
 
 ## Current task: Reorganize Demon Lord Stats page layout
 
-**Status:** Implemented and verified. Stats layout regressions pass; two unrelated intelligence-market tests remain as baseline failures.  
+**Status:** Implemented and verified. Stats layout regressions pass; the latest combined suite retains two unrelated intelligence-market failures and one additional creature-evolution AI failure outside this change.  
 **Date:** 2026-12-26  
 **Task type:** Stats page information hierarchy, compact summary metrics, and removal of selected UI sections.  
 **Requirements source:** Current user request in this conversation.  
