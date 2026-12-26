@@ -1531,6 +1531,7 @@
       ...(Array.isArray(unit.selectedSkills)?unit.selectedSkills:[]),...(Array.isArray(definition?.skillList)?definition.skillList:[])]
       .map(skill=>typeof skill==="string"?skill:(skill?.name||skill?.id||"")).join(" ").toLowerCase();
     const catalogStealthy=stealth>=55&&ambush>=55;
+    if(/\b(scout|ranger|pathfinder)\b/.test(identity)||/\bscout\b/.test(skills))return TRAP_SCOUT_BONUS;
     const identityStealthy=/\b(imp|rat|bat|goblin|kobold|dark elf)\b/.test(identity);
     const skillStealthy=/\b(stealth|shadow|sneak|skulk|fade|mist form|night flight|ambush|burrow|conceal|concealed|smoke|invisible|vanish|stalker|quickstep|quick step|cloak|hide|bat swarm)\b/.test(skills);
     return catalogStealthy||identityStealthy||skillStealthy?TRAP_STEALTH_SPECIALIST_BONUS:0;
@@ -1568,6 +1569,12 @@
     const state=states[partyId]&&typeof states[partyId]==="object"?states[partyId]:(states[partyId]={partyId,memberIds:[],knownTrapIds:[],trapDisarmAction:null});
     state.knownTrapIds=Array.isArray(state.knownTrapIds)?state.knownTrapIds:[];
     state.triggeredTrapIds=Array.isArray(state.triggeredTrapIds)?state.triggeredTrapIds:[];
+    state.memberIds=Array.isArray(state.memberIds)?state.memberIds:[];
+    const persistent=s.world?.order?.namedAdventurers?.parties?.[partyId];
+    for(const item of persistent?.knownTraps||[]){
+      const id=typeof item==="string"?item:item?.id;
+      if(id&&!state.knownTrapIds.includes(id))state.knownTrapIds.push(id);
+    }
     return state;
   }
   function trapKnowledgeForUnit(s,b,unit){
@@ -1655,7 +1662,7 @@
         s.player.kills.players=(s.player.kills.players||0)+1;
         awardCombatKillXP(s,b,unit,s.player);
       }
-    }else if(unit.id==="player"){
+    }else if(unit===s.player){
       if(unit.hp<=0){unit.status="dead";unit.killedByTrap=true;defeated=true;}
     }else if(Number(unit.count)>0){
       normalizeUnitStack(unit);
@@ -1704,9 +1711,9 @@
       const trap=(s.dungeon?.rooms||[]).find(room=>room.id===action.trapId&&room.floorId===b.floorId);
       if(!trap||!isActiveDungeonTrap(trap)){return {complete:true,cancelled:true};}
       if(!actor||actor.status==="dead"||actor.status==="defeated"||Number(actor.hp)<=0)return {complete:true,cancelled:true};
-      const position=actor.id==="player"?b.playerPosition:actor.position;
+      const position=actor===s.player?b.playerPosition:actor.position;
       if(!orthogonallyAdjacent(position,trap))return {complete:true,cancelled:true};
-      if(actor.id==="player")b.bp=0;else actor.turnBP=0;
+      if(actor===s.player)b.bp=0;else actor.turnBP=0;
       if(partyState)partyState.trapPauseTurn=b.turn;
       convertDungeonTrapToCorridor(s,trap);
       b.log.unshift(actor.name+" spent the second full combat turn disarming "+trap.name+". The trap was converted into a normal corridor.");
@@ -1725,6 +1732,7 @@
     for(const [partyId,members] of byParty){
       const state=ensureInvaderTrapKnowledge(s,b,members[0]);
       state.knownTrapIds=Array.isArray(state.knownTrapIds)?state.knownTrapIds:[];
+      state.memberIds=members.map(member=>member.id);
       if(state.trapDisarmAction){
         const action=state.trapDisarmAction;
         if(Number(b.turn)>Number(action.startedTurn)){
@@ -1764,16 +1772,16 @@
     const actorKey=String(actorId||"");
     const actor=actorKey==="player"||actorKey==="demon-lord"||actorKey===String(s.player.id) ? s.player : (s.units||[]).find(unit=>unit.id===actorKey&&unit.status==="active"&&unit.hp>0&&unit.floorId===b.floorId);
     if(!actor)throw new Error("Choose an active member of your defending party.");
-    const position=actor.id==="player"?b.playerPosition:actor.position;
+    const position=actor===s.player?b.playerPosition:actor.position;
     if(!orthogonallyAdjacent(position,trap))throw new Error("The disarming character must stand one tile away from the known trap.");
-    const actorIdKey=String(actor.id==="player"?"player":actor.id);
+    const actorIdKey=String(actor===s.player?"player":actor.id);
     if(b.trapDisarmActions?.[actorIdKey])throw new Error("That character is already disarming a trap.");
     const otherActions=Object.values(b.trapDisarmActions||{}).some(action=>action.trapId===trap.id);
     const enemyActions=Object.values(b.partyState?.partyLeaderStates||{}).some(state=>state.trapDisarmAction?.trapId===trap.id);
     if(otherActions||enemyActions)throw new Error("Someone is already working to disarm that trap.");
-    const available=actor.id==="player"?Number(b.bp)||0:Number(actor.turnBP??movementProfile(actor).bp)||0;
+    const available=actor===s.player?Number(b.bp)||0:Number(actor.turnBP??movementProfile(actor).bp)||0;
     if(available<=0)throw new Error("The disarming character has no Battle Points remaining this turn.");
-    if(actor.id==="player")b.bp=0;else actor.turnBP=0;
+    if(actor===s.player)b.bp=0;else actor.turnBP=0;
     b.trapDisarmActions=b.trapDisarmActions||{};
     b.trapDisarmActions[actorIdKey]={actorId:actorIdKey,trapId:trap.id,startedTurn:b.turn,side:"defender"};
     b.log.unshift(actor.name+" began disarming "+trap.name+" and spent all remaining BP for this combat turn. The process requires one more full combat turn.");
