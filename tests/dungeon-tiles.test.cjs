@@ -152,6 +152,7 @@ test("legacy saves without art-variant fields still load without a save migratio
   const state = newState();
   state.dungeon.floors[0].cells.forEach(cell => { delete cell.artVariant; });
   state.dungeon.rooms.forEach(room => { delete room.artVariant; });
+  delete state.player.territory.terrain;
 
   const loaded = E.load(state);
   assert.equal(loaded.dungeon.floors[0].cells[0].artVariant, undefined);
