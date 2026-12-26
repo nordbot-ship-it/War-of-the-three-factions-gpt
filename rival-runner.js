@@ -194,6 +194,24 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
  }
  return members;
 }
+// Keep a selected attached monster stack only when its owning Vassal is
+// selected in the same party. The Demon Lord is never a valid escort.
+function filterRivalDemonLordMarchPartyMembers(members, selectedMemberIds) {
+ const roster = Array.isArray(members) ? members : [];
+ const selectedIds = new Set((Array.isArray(selectedMemberIds) ? selectedMemberIds : [])
+  .map(id => String(id)));
+ const selectedVassalIds = new Set(roster
+  .filter(member => selectedIds.has(String(member?.id || "")) && member?._raidMemberType === "vassal")
+  .map(member => String(member.vassalId || member.id || ""))
+  .filter(Boolean));
+ return roster.filter(member => {
+  if (!selectedIds.has(String(member?.id || ""))) return false;
+  if (member?._raidMemberType !== "unit") return !member?.attachedVassalId ||
+   selectedVassalIds.has(String(member.attachedVassalId));
+  const escortId = String(member.attachedVassalId || "");
+  return !!escortId && selectedVassalIds.has(escortId);
+ });
+}
 function applyRivalDemonLordRaidRosterToSimulation(sim, members) {
  const byId = new Map((members || []).map(member => [String(member.id), member]));
  const byVassalId = new Map((members || []).filter(member => member?.vassalId)
@@ -380,4 +398,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
