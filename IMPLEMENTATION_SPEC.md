@@ -1,6 +1,6 @@
 ## Current task: Connect persistent rival Demon Lords to autonomous world raid scheduling
 
-**Status:** Pre-code requirements recorded; implementation pending.  
+**Status:** Implemented and CI-verified.  
 **Date:** 2026-12-26  
 **Task type:** Rival Demon Lord unified-database to world-raid-scheduler registration and roster synchronization.  
 **Requirements source:** User request in “integration fixes 2”, section 4, and the supplied integration diagnosis.  
@@ -67,6 +67,20 @@
 - After a battle result is saved, the scheduler actor immediately reflects the updated living roster and dead/captured/active eligibility while preserving its cooldown, dungeon knowledge, and expedition lock.
 - Existing world raid scheduler, world expedition, Demon Lord simulation, and configured repository regression suites pass.
 - No save-format version change, destructive migration, or second authoritative roster store is introduced.
+
+### Implementation completed
+
+- Added a compact projection from the unified Demon Lord record to the scheduler's actor snapshot, including its living leader and living unit/Vassal stacks. A generated Lord is present immediately but remains inactive until its first strategic cohort turn is saved; a living initialized Lord may raid without requiring a separate unit stack.
+- Fresh-world initialization registers every generated record. Every later cohort batch refreshes the actors after the unified database save, both in page-thread execution and via compact Worker-to-page messages.
+- Added idempotent backfill for older saves: only missing cohort IDs are loaded from the unified database, in batches of 50, before the daily world raid scheduler runs.
+- Actor refreshes preserve scheduler-owned cooldowns, known dungeon IDs, and in-flight expedition IDs. The battle bridge also refreshes the registered actor immediately after raid results are applied and saved, so dead/captured status and roster changes are not delayed until the next cohort.
+- The scheduler actor list remains a derived runtime snapshot. The unified record and simulation remain authoritative; no save schema/version change was made.
+
+**Files changed:** `index.html`, `rival-runner.js`, `rival-worker.js`, `tests/rival-world-raid-integration.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `.github/workflows/tactical-skill-ai.yml`.
+
+**Key implementation commits:** actor projection `9a315db77a41d73b55f741a69ff62c64d63a70ce`; initial registration/backfill and Worker wiring `731f4b39873141781b57d0568b04a104e1c8e7ab`, `ed0981b2280bcdb8c221a9ae76dd724844eadfac`; callback wiring correction `616d7432c2b00f407be7200816cf17cf27bc585a`; post-battle actor refresh `c5b336d0621e307a3740b99b1aa49dd57afc00a8`; final eligibility/cache/test head `0cb587c14015d24c1724f72d0b086f27badeb3e5`.
+
+**Validation:** GitHub Actions [Tactical skill AI checks run #51995451796](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51995451796) succeeded on `0cb587c14015d24c1724f72d0b086f27badeb3e5). JavaScript syntax checks passed, including the new runner/Worker checks and embedded `index.html`/`dev.html` scripts. The configured regression suite passed **331 tests, 0 failures**.
 
 ### Save and persistence impact
 
