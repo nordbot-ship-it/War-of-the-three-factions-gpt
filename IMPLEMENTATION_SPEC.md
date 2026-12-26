@@ -16,6 +16,7 @@
 - `prepareRivalDemonLordRaidProfilesForDay()` loads unified database records only for already-ready rival raid battles or rival-owned dungeon defenses. It creates an actor object for the battle-profile context but does not register that actor with the scheduler.
 - `rival-runner.js` persists each cohort batch through `io.saveRecords()`; its current `onBatchSaved` hook only discards cached simulation states. The same runner is used by the page and Web Worker.
 - The raid-profile bridge already hydrates the actual persistent simulation and roster when a battle is ready. That behavior must remain the source of truth for tactical battle participants and outcomes.
+- When a world raid changes a rival roster or kills/captures its Demon Lord, the battle bridge must refresh the already-registered scheduler actor from the newly saved unified record immediately. Do not leave a defeated actor marked active until its next cohort turn.
 
 ### Confirmed behavior — USER-SPECIFIED
 
@@ -63,6 +64,7 @@
 - A legacy save with a ready unified cohort index and missing scheduler entries backfills the missing actors before `processRivalDemonLords()` runs; a second backfill pass performs no duplicate registration.
 - The scheduler can independently select and dispatch a registered, initialized rival against an eligible dungeon using the existing raid path.
 - A ready raid still hydrates the authoritative unified record, applies attacker/defender roster results, and saves the result back to the same record.
+- After a battle result is saved, the scheduler actor immediately reflects the updated living roster and dead/captured/active eligibility while preserving its cooldown, dungeon knowledge, and expedition lock.
 - Existing world raid scheduler, world expedition, Demon Lord simulation, and configured repository regression suites pass.
 - No save-format version change, destructive migration, or second authoritative roster store is introduced.
 
