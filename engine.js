@@ -1568,7 +1568,7 @@
       .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
     if(/\b(rogue|assassin|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(classIdentity))return TRAP_STEALTH_SPECIALIST_BONUS;
     if(/\b(scout|ranger|pathfinder)\b/.test(classIdentity))return TRAP_SCOUT_BONUS;
-    const identity=[unit.unitKey,unit.creatureDefinitionId,unit.id,unit.name,unit.species,unit.race,unit.raceFamily]
+    const identity=[unit.unitKey,unit.creatureDefinitionId,unit.id,unit.name,unit.species,unit.race,unit.raceFamily,unit.description]
       .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
     const definition=creatureDefinitionById(unit.unitKey||unit.creatureDefinitionId||unit.id)||null;
     const catalogProfile=unit.playstyle||definition?.playstyle||{};
@@ -1579,10 +1579,10 @@
       ...(Array.isArray(unit.selectedSkills)?unit.selectedSkills:[]),...(Array.isArray(definition?.skillList)?definition.skillList:[])]
       .map(skill=>typeof skill==="string"?skill:(skill?.name||skill?.id||"")).join(" ").toLowerCase();
     const catalogStealthy=stealth>=55&&ambush>=55;
-    if(/\b(scout|ranger|pathfinder)\b/.test(identity)||/\bscout\b/.test(skills))return TRAP_SCOUT_BONUS;
-    const identityStealthy=/\b(imp|rat|bat|goblin|kobold|dark elf)\b/.test(identity);
-    const skillStealthy=/\b(stealth|shadow|sneak|skulk|fade|mist form|night flight|ambush|burrow|conceal|concealed|smoke|invisible|vanish|stalker|quickstep|quick step|cloak|hide|bat swarm)\b/.test(skills);
-    return catalogStealthy||identityStealthy||skillStealthy?TRAP_STEALTH_SPECIALIST_BONUS:0;
+    const identityStealthy=/\b(imp|rat|bat|goblin|kobold|dark elf|assassin|rogue|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(identity);
+    const skillStealthy=/\b(stealth|shadow|sneak|skulk|fade|mist form|night flight|ambush|backstab|burrow|conceal|concealed|smoke|invisible|vanish|stalker|quickstep|quick step|cloak|hide|bat swarm|elusive)\b/.test(skills);
+    if(catalogStealthy||identityStealthy||skillStealthy)return TRAP_STEALTH_SPECIALIST_BONUS;
+    return /\b(scout|ranger|pathfinder)\b/.test(identity)||/\bscout\b/.test(skills)?TRAP_SCOUT_BONUS:0;
   }
   function trapDetectionChance(unit={}){
     const rank=String(unit.rank||unit.overallRank||unit.classRank||"F").toUpperCase().trim();
@@ -1706,7 +1706,9 @@
       const memberHp=individualStackHp({...unit,count});
       for(let individual=0;individual<Math.min(count,memberHp.length);individual++)if(failedMembers[individual])memberHp[individual]=Math.max(0,memberHp[individual]-perCreatureDamage);
       unit.individualHp=memberHp.filter(value=>value>0);
+      unit.count=unit.individualHp.length;
       unit.hp=unit.individualHp.reduce((sum,value)=>sum+value,0);
+      unit.maxHp=Math.floor(individualMax*unit.count);
       normalizeUnitStack(unit);
       damage=failed*perCreatureDamage;
     }else unit.hp=Math.max(0,(Number(unit.hp)||0)-damage);
@@ -1738,7 +1740,7 @@
     const definition=ROOM_CATALOG[template];
     trap.template=template;trap.name=definition.name;trap.orientation=definition.orientation;
     trap.kind=definition.kind;trap.hostile=definition.hostile;trap.blocking=!!definition.blocking;
-    trap.dp=definition.dp;trap.apCost=0;trap.trapActive=false;trap.disarmed=true;
+    trap.dp=definition.dp;trap.apCost=definition.apCost??definition.ap??0;trap.trapActive=false;trap.disarmed=true;
     const f=s.dungeon?.floors?.find(value=>value.id===trap.floorId);
     const cell=f?.cells?.find(value=>value.x===trap.x&&value.y===trap.y);
     if(cell)cell.room=trap.id;
