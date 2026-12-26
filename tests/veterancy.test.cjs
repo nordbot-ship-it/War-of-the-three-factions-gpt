@@ -89,6 +89,26 @@ test("class and career personalities reinforce or offset through the additive ne
   assert.equal(opposed.playstyle.action_preferences.attack, 50);
 });
 
+test("veterancy passives modify real combat checks and combat attributes", () => {
+  const hero = makeHero({
+    size: 1,
+    baseSpeed: 20,
+    hp: 100,
+    maxHp: 100,
+    mana: 100,
+    maxMana: 100,
+    veterancyPerks: [
+      { id: "combat_instinct", modifiers: { accuracy: 1.5, evasion: 0.5 } },
+      { id: "battle_hardened", modifiers: { damageReduction: 0.015 } }
+    ],
+    veterancyRecord: { rankIndex: 2, career: { kills: 10, battlesSurvived: 5, battlesWon: 2 } }
+  });
+  const target = { id: "dummy", name: "Dummy", size: 1, hp: 100, maxHp: 100, status: "active" };
+  const check = E.combatHitChance(hero, target, { category: "melee", distance: 1, range: 1 });
+  assert.equal(check.modifiers.creaturePassiveAccuracy, 1.5);
+  assert.equal(E.combatAttributes(hero).bodyMultiplier, 1.03);
+});
+
 test("detached monster stack fragments use the root stack's single veterancy record", () => {
   const state = createState();
   const stack = {
