@@ -30,6 +30,29 @@
     e.lastProcessedDay=Number.isFinite(Number(e.lastProcessedDay))?Number(e.lastProcessedDay):Math.max(1,Number(day)||1);
     return e;
   }
+  const MAX_DEMON_LORD_PARTIES=3;
+  const DEPLOYED_EXPEDITION_STATUSES=new Set(["in_transit","encounter","arrived"]);
+  function expeditionDemonLordId(expedition){
+    if(!expedition)return null;
+    if(expedition.demonLordId)return String(expedition.demonLordId);
+    if(expedition.kind==="player")return "player";
+    if(expedition.kind==="rival_demon_lord")return String(expedition.partyId||"");
+    return null;
+  }
+  function isDeployedExpedition(expedition){
+    return !!expedition&&DEPLOYED_EXPEDITION_STATUSES.has(String(expedition.status||""))&&
+      String(expedition.missionStatus||"")!=="returned";
+  }
+  function getDeployedExpeditions(world,demonLordId,day){
+    const e=ensure(world,day),owner=String(demonLordId||"");
+    if(!owner)return [];
+    return Object.values(e.parties).filter(expedition=>
+      isDeployedExpedition(expedition)&&expeditionDemonLordId(expedition)===owner
+    );
+  }
+  function countDeployedExpeditions(world,demonLordId,day){
+    return getDeployedExpeditions(world,demonLordId,day).length;
+  }
   function idFor(e,prefix){
     const id=prefix+"-"+e.nextId;
     e.nextId++;
@@ -225,6 +248,14 @@
       });
     }
   }
+  function playerPartyRecord(e,raidPartyId){
+    const key=String(raidPartyId||"legacy");
+    return Object.values(e.parties).filter(expedition=>
+      expedition?.kind==="player"&&String(expedition.raidPartyId||"legacy")===key
+    ).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||
+      (Number(String(b.id).split("-").pop())||0)-(Number(String(a.id).split("-").pop())||0)
+    )[0]||null;
+  }
   function partyRecord(e,partyId){
     return Object.values(e.parties).filter(p=>p.kind!=="player"&&String(p.partyId||"")===String(partyId||"")&&["in_transit","arrived","encounter"].includes(p.status)).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||(Number(String(b.id).split("-").pop())||0)-(Number(String(a.id).split("-").pop())||0))[0]||null;
   }
@@ -237,18 +268,25 @@
   function dispatchNPC(world,tiles,options={}){
     const day=Math.max(1,Math.floor(Number(options.day)||1)),e=ensure(world,day);
     const partyId=String(options.partyId||"");
+    const demonLordId=String(options.demonLordId||(String(options.kind||"")==="rival_demon_lord"?partyId:"")||"");
     let previousExpedition=null;
     if(partyId){
       const previous=partyRecord(e,partyId);previousExpedition=previous;
       if(previous&&["in_transit","encounter"].includes(previous.status))throw new Error("This party is already travelling or engaged.");
       if(previous&&day<=Number(previous.orderLockUntilDay||0))throw new Error("This party is recovering from its last expedition and cannot be redirected yet.");
     }
+    if(demonLordId){
+      const deployed=countDeployedExpeditions(world,demonLordId,day)-(isDeployedExpedition(previousExpedition)?1:0);
+      if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("This Demon Lord already has three parties deployed.");
+    }
     const origin=String(options.originTileId||""),destination=String(options.destinationTileId||"");
     const members=Array.isArray(options.members)?options.members:[];
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     const id=idFor(e,"expedition"),expedition={
-      id,kind:String(options.kind||"npc"),partyId:partyId||null,name:String(options.name||"Unknown Expedition"),
+      id,kind:String(options.kind||"npc"),partyId:partyId||null,demonLordId:demonLordId||null,
+      raidPartySlot:Number.isInteger(Number(options.raidPartySlot))?Number(options.raidPartySlot):null,
+      name:String(options.name||"Unknown Expedition"),
       countryId:options.countryId||null,faction:options.faction||null,
       originTileId:origin,destinationTileId:destination,currentTileId:origin,visibleTileId:origin,
       route:prepared.route.path,legCosts:prepared.route.legCosts,totalRouteCost:prepared.route.cost,
@@ -259,7 +297,8 @@
       hostilePartyIds:(options.hostilePartyIds||[]).map(String),
       hostileToCountryIds:(options.hostileToCountryIds||[]).map(String),
       hostileToFactionIds:(options.hostileToFactionIds||[]).map(String),
-      orderLockUntilDay:0,membersSnapshot:members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
+      orderLockUntilDay:0,memberIds:[...new Set(members.map(member=>String(member?.id||"")).filter(Boolean))],
+      membersSnapshot:members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
       createdDay:day
     };
     if(previousExpedition){previousExpedition.status="archived";previousExpedition.missionStatus="superseded";previousExpedition.archivedDay=day;}
@@ -271,9 +310,16 @@
   function cloneRecord(record){
     return JSON.parse(JSON.stringify(record));
   }
-  function getPlayerExpedition(world,day){
-    const e=ensure(world,day),id=e.playerActiveId;
+  function getPlayerExpedition(world,day,raidPartyId){
+    const e=ensure(world,day);
+    if(raidPartyId!==undefined&&raidPartyId!==null)return playerPartyRecord(e,raidPartyId);
+    const id=e.playerActiveId;
     return id?e.parties[id]||null:null;
+  }
+  function getPlayerExpeditions(world,day){
+    return Object.values(ensure(world,day).parties).filter(expedition=>
+      expedition?.kind==="player"&&isDeployedExpedition(expedition)
+    ).sort((a,b)=>Number(a.createdDay)-Number(b.createdDay)||String(a.id).localeCompare(String(b.id)));
   }
   function createPlayerRecord(world,tiles,options={}){
     const day=Math.max(1,Math.floor(Number(options.day)||1)),e=ensure(world,day);
@@ -282,7 +328,8 @@
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     const id=idFor(e,"player-expedition"),expedition={
-      id,kind:"player",partyId:"player",name:String(options.name||"Your Raiding Party"),
+      id,kind:"player",partyId:"player",demonLordId:"player",
+      raidPartyId:String(options.raidPartyId||"legacy"),name:String(options.name||"Your Raiding Party"),
       originTileId:origin,homeTileId:String(options.homeTileId||origin),destinationTileId:destination,currentTileId:origin,visibleTileId:origin,
       countryId:options.countryId||null,faction:String(options.faction||"chaos").toLowerCase(),
       route:prepared.route.path,legCosts:prepared.route.legCosts,totalRouteCost:prepared.route.cost,
@@ -303,14 +350,20 @@
     return cloneRecord(expedition);
   }
   function dispatchPlayer(world,tiles,options={}){
-    const e=ensure(world,options.day),existing=getPlayerExpedition(world,options.day);
+    const e=ensure(world,options.day),raidPartyId=String(options.raidPartyId||"legacy");
+    const existing=getPlayerExpedition(world,options.day,raidPartyId);
     if(!Array.isArray(options.members)||!options.members.length)throw new Error("Select at least one member for your raiding party before dispatching.");
-    if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("Your raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
-    if(existing){purgeExpeditionEvents(e,existing.id);delete e.parties[existing.id];}
-    return createPlayerRecord(world,tiles,options);
+    if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("This raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
+    const deployed=countDeployedExpeditions(world,"player",options.day)-(isDeployedExpedition(existing)?1:0);
+    if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("Your Demon Lord already has three parties deployed. Recall a party home before sending another.");
+    if(existing){
+      purgeExpeditionEvents(e,existing.id);
+      existing.status="archived";existing.missionStatus="superseded";existing.archivedDay=Number(options.day)||1;
+    }
+    return createPlayerRecord(world,tiles,{...options,raidPartyId});
   }
-  function redirectPlayer(world,tiles,destinationTileId,day,members){
-    const e=ensure(world,day),expedition=getPlayerExpedition(world,day);
+  function redirectPlayer(world,tiles,destinationTileId,day,members,raidPartyId){
+    const e=ensure(world,day),expedition=getPlayerExpedition(world,day,raidPartyId);
     if(!expedition)throw new Error("You do not have an active raiding expedition.");
     if(expedition.status==="encounter")throw new Error("Your party is engaged in an encounter and cannot change its destination.");
     const origin=String(expedition.currentTileId||expedition.originTileId),destination=String(destinationTileId||"");
@@ -331,16 +384,19 @@
     scheduleConflicts(world,tiles,expedition,day);
     return cloneRecord(expedition);
   }
-  function recallPlayer(world,tiles,day,members){
-    const expedition=getPlayerExpedition(world,day);
+  function recallPlayer(world,tiles,day,members,raidPartyId){
+    const expedition=getPlayerExpedition(world,day,raidPartyId);
     if(!expedition)throw new Error("You do not have an active raiding expedition.");
     if(expedition.currentTileId===expedition.homeTileId){
       purgeExpeditionEvents(ensure(world,day),expedition.id);
       expedition.destinationTileId=expedition.homeTileId;expedition.status="arrived";expedition.missionStatus="returned";
+      expedition.returningHome=false;expedition.returnedDay=day;
       expedition.arrivalDay=day;expedition.itinerary=[];expedition.route=[expedition.currentTileId];expedition.legCosts=[];
       return cloneRecord(expedition);
     }
-    return redirectPlayer(world,tiles,expedition.homeTileId,day,members);
+    redirectPlayer(world,tiles,expedition.homeTileId,day,members,raidPartyId);
+    expedition.returningHome=true;expedition.missionStatus="returning";
+    return cloneRecord(expedition);
   }
   function movePlayerOneDay(world,tiles,expedition,day,members){
     if(!expedition||expedition.status!=="in_transit")return null;
@@ -362,7 +418,10 @@
     expedition.visibleTileId=expedition.currentTileId;
     if(expedition.routeIndex>=expedition.route.length-1){
       purgeExpeditionEvents(ensure(world,day),expedition.id);
-      expedition.status="arrived";expedition.missionStatus="arrived";
+      expedition.status="arrived";
+      if(expedition.returningHome&&String(expedition.currentTileId)===String(expedition.homeTileId)){
+        expedition.missionStatus="returned";expedition.returningHome=false;expedition.returnedDay=day;
+      }else expedition.missionStatus="arrived";
       expedition.arrivalDay=day;expedition.itinerary=[];
       expedition.totalTravelDays=Math.max(1,day-expedition.departureDay);
     }
@@ -411,11 +470,16 @@
     if(target<=e.lastProcessedDay)return {processed:false,day:target,playerMovement:null,events:[]};
     const results=[];
     for(let current=e.lastProcessedDay+1;current<=target;current++){
-      const player=getPlayerExpedition(world,current);
-      let movement=null;
-      if(player&&player.status==="in_transit"){
-        const members=typeof options.getPlayerMembers==="function"?options.getPlayerMembers(current):options.playerMembers;
-        movement=movePlayerOneDay(world,tiles,player,current,members);
+      const playerMovements=[];
+      const players=Object.values(e.parties).filter(expedition=>
+        expedition?.kind==="player"&&expedition.status==="in_transit"&&isDeployedExpedition(expedition)
+      );
+      for(const player of players){
+        const members=typeof options.getPlayerMembers==="function"
+          ?options.getPlayerMembers(current,cloneRecord(player))
+          :options.playerMembers;
+        const movement=movePlayerOneDay(world,tiles,player,current,members);
+        if(movement)playerMovements.push({expeditionId:player.id,raidPartyId:player.raidPartyId||"legacy",...movement});
       }
       const due=[];
       while(e.events.length&&Number(e.events[0].day)<=current){
@@ -426,9 +490,11 @@
         if(result)due.push({type:event.type,result});
       }
       e.lastProcessedDay=current;
-      if(movement||due.length)results.push({day:current,playerMovement:movement,events:due});
+      if(playerMovements.length||due.length)results.push({day:current,playerMovements,events:due});
     }
-    return {processed:true,day:target,playerMovement:results.flatMap(r=>r.playerMovement?[{day:r.day,...r.playerMovement}]:[]),events:results.flatMap(r=>r.events||[])};
+    return {processed:true,day:target,
+      playerMovement:results.flatMap(r=>(r.playerMovements||[]).map(movement=>({day:r.day,...movement}))),
+      events:results.flatMap(r=>r.events||[])};
   }
   function canReceiveNewDestination(expedition,day){
     if(!expedition||expedition.kind==="player"||expedition.status==="in_transit"||expedition.status==="encounter")return false;
@@ -462,8 +528,9 @@
     return cloneRecord(encounter);
   }
   return Object.freeze({
-    VERSION,ensure,findRoute,edgeCost,calculateMarchPoints,buildItinerary,dispatchNPC,dispatchPlayer,
-    redirectPlayer,recallPlayer,processDay,getPlayerExpedition,getVisibleMarkers,getDispatchSummary,
+    VERSION,MAX_DEMON_LORD_PARTIES,ensure,findRoute,edgeCost,calculateMarchPoints,buildItinerary,dispatchNPC,dispatchPlayer,
+    redirectPlayer,recallPlayer,processDay,getPlayerExpedition,getPlayerExpeditions,getDeployedExpeditions,countDeployedExpeditions,isDeployedExpedition,
+    getVisibleMarkers,getDispatchSummary,
     canReceiveNewDestination,completeEncounter,deterministicCooldown,explicitlyHostile
   });
 });
