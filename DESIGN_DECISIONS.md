@@ -1,3 +1,13 @@
+## Vassal intelligence, interrogation, and Knowledge contests
+
+- Scouting is the single operation represented by the user-facing aliases Spy and Investigation. Do not create separate mission types for those aliases. Vassal methods remain Scouting, Infiltration, and Informant.
+- The Demon Lord AI may select an eligible loyal level-10+ Vassal, one existing method, a real world target (country, dungeon, guild, party, or world), an existing-rule duration, and AP/Zenny/ration expenditure. The selection uses the shared strategic action chooser and the Lord's Playstyle/personality. AI missions use the same engine dispatch/completion/report path as player missions.
+- Rival cohort processing advances the simulation clock, completes due Vassal operations, returns Vassals, and persists reports before saving the unified Demon Lord record. Compact shared-world target snapshots are transient; only the selected target snapshot is stored with an active mission, and it is cleared when the report is produced.
+- Field intelligence uses a rank contest: map Knowledge ranks F/E/D/C/B/A/S to 0..6; average Vassal and Demon Lord Knowledge; subtract target Knowledge; add one report-depth level per point of advantage plus one per five mission days; clamp depth to 1..5. Confidence is `clamp(50 + advantage × 7 + floor(durationDays / 2), 20, 95)`.
+- Target Knowledge comes from a country's government head, the average party members, the average affiliated guild members, dungeon owner/target Knowledge metadata, or the average available government heads for a world survey. Unknown Knowledge defaults to F. Facts remain gated by their required report depth.
+- Each held prisoner can be interrogated once. Interrogation costs 20% of maximum per-turn AP (minimum 1), compares Demon Lord Knowledge directly against captive Knowledge, clamps depth to 1..5, and produces a persistent report/dossier. It does not alter Will or prisoner status.
+- The intelligence-market feature (buying/selling secrets and diplomatic intelligence deals) is separate and remains deferred; the existing Informant Vassal method is not treated as a completed diplomacy trade system.
+
 ## Character class skill progression opening milestones
 
 - Every human class progression grants its first active skill at class level 1 and its first passive skill at class level 10. This applies to S-rank classes as well as ordinary classes.
