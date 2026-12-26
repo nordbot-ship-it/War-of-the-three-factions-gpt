@@ -21871,7 +21871,7 @@
     const name=String(skill.name||"Creature Skill"),stage=Math.max(0,Number(unit.evolution)||0),ultimate=kind==="ultimate";
     const rootId=String(unit.evolutionRootId||unit.id||"");
     const rootDefinition=catalog.units[rootId]||unit;
-    const rootActiveIndex=Math.max(0,(Number(String(skill.id||"").match(/active_(\\d+)$/)?.[1])||index+1)-1);
+    const rootActiveIndex=Math.max(0,Math.floor(Number(index)||0));
     const rootSourceSkill=kind==="active"?(rootDefinition.skillPools?.active||[])[rootActiveIndex]:null;
     // Evolved display names include creature titles (e.g. "Wyrmguard"), which
     // must never change how the original ability itself is classified.
