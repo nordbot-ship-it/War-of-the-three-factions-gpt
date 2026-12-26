@@ -5102,6 +5102,7 @@
       record.history.push({type:event,turn:record.lastUpdatedTurn,targetId:metadata.targetId||metadata.target?.id||null,label:String(metadata.label||event.replace(/_/g," ")).slice(0,80),won:metadata.won===true,survived:metadata.survived===true});
       if(record.history.length>VETERANCY_HISTORY_LIMIT)record.history.splice(0,record.history.length-VETERANCY_HISTORY_LIMIT);
       const award=addVeterancyXP(target,xpGain,event.replace(/_/g," "),{turn:record.lastUpdatedTurn});
+      applyVeterancyState(target);
       results.push({id:target.id,rank:target.veterancyRank,stars:target.veterancyStars,xp:award.awarded,starsGained:award.starsGained||0});
     }
     if(s&&owner?.stackRootId){
