@@ -4779,7 +4779,7 @@
   }
   function averagePlaystyleProfiles(classPersonality={},veterancyPersonality={}){
     const classProfile=normalizePlaystyle(classPersonality||{}),veterancyProfile=normalizePlaystyle(veterancyPersonality||{});
-    const average=(left,right)=>clamp(50+(preferenceValue(left,50)-50)+(preferenceValue(right,50)-50),0,100);
+    const average=(left,right)=>clamp((preferenceValue(left,50)+preferenceValue(right,50))/2,0,100);
     const out={};
     for(const [group,keys] of Object.entries(PLAYSTYLE_GROUPS)){
       out[group]=Object.fromEntries(keys.map(key=>[key,average(classProfile[group]?.[key],veterancyProfile[group]?.[key])]));
