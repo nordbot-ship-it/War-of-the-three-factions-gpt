@@ -561,8 +561,11 @@ test("foreign Demon Lord cohort turns refresh Veterancy for monster roots, stack
   assert.equal(root.veterancyStars, 3);
   assert.equal(root.veterancyRecord.veterancySPAwardedTotal, 15);
   assert.equal(root.veterancyRecord.lastRefreshedTurn, 12);
-  assert.equal(root.veterancySkillState.equippedSkillIds.length, 1,
-    "deferred monster raid profiles still receive their eligible Veteran skill upgrade");
+  assert.equal(root.veterancySkillState.equippedSkillIds.length, 4,
+    "deferred monster raid profiles initialize their active slots and receive eligible Veteran upgrades");
+  const tierOneSkillIds = new Set(rat.skillPools.veteran.filter(skill => skill.veterancyTier === 1).map(skill => skill.id));
+  assert.equal(root.unlockedActiveSkillIds.filter(id => tierOneSkillIds.has(id)).length, 4,
+    "all four unlocked active skills must be upgraded at the first Veterancy skill tier");
   assert.equal(fragment.veterancyRecord.stars, 3, "all fragments share their root stack's Veterancy record");
   assert.equal(fragment.veterancyRecord.lastRefreshedTurn, 12);
   assert.equal(vassal.veterancyRecord.xp, 250, "vassals retain earned XP rather than receiving idle-turn XP");
