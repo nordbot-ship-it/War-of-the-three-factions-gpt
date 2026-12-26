@@ -1,8 +1,8 @@
 ## 2026-12-26 — Reorganize Demon Lord Stats page
 
-**Status:** Implemented. Stats-specific UI regressions and both page-script syntax checks passed. The two Stats-related tests and syntax checks pass; the latest full suite has two known intelligence-market failures and one additional creature-evolution AI failure outside this change.  
+**Status:** Implemented. Stats-specific UI regressions and both page-script syntax checks passed. The latest full suite has two known intelligence-market failures and one additional creature-evolution AI failure outside this change.  
 **Verified final combined source/test head:** 100b6e8aa94e4d26b039dc765e077b007e61c415.  
-**Implementation spec update:** c12ebe4c8f53cd7bd6bc030babdc3a68b99eb779.
+**Implementation spec update:** 59b4bf7cabccd1fb0e291fc3661f1a225647165d.
 
 ### Behavior implemented
 
