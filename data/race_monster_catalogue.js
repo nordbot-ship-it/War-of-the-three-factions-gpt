@@ -21953,12 +21953,12 @@
     const root=catalog.units[baseId];
     if(!root?.creatureSkillPools)continue;
     const sourceForms=[root,catalog.units[baseId+"_evo1"],catalog.units[baseId+"_evo2"]];
-    root.skillPools.veteran={};
+    root.skillPools.veteran=[];
     for(const tier of VETERANCY_UPGRADE_TIERS){
       const sourceForm=sourceForms[tier.tier-1];
       const sources=Array.isArray(sourceForm?.skillPools?.active)?sourceForm.skillPools.active:[];
       if(sources.length!==10)throw new Error("Creature "+baseId+" is missing its ten source active skills for Veterancy Tier "+tier.tier+".");
-      root.skillPools.veteran[tier.key]=sources.map((source,index)=>{
+      const tierSkills=sources.map((source,index)=>{
         const skill=JSON.parse(JSON.stringify(source));
         const id=baseId+"_veteran_t"+tier.tier+"_"+(index+1);
         skill.id=id;
@@ -21997,8 +21997,37 @@
         skill.accuracy=Math.min(100,(Number(source.accuracy)||0)+tier.tier*2);
         skill.tags=[...new Set([...(Array.isArray(source.tags)?source.tags:[]),"veterancy_upgrade"])];
         skill.description="Veteran "+tier.roman+" upgrade of "+source.name+". Preserves its original "+(source.affinity?source.affinity+" affinity ":"")+"combat action while strengthening its effects.";
+        const previous=root.skillPools.veteran.find(existing=>
+          existing.veterancyTier===tier.tier-1&&existing.baseSkillId===skill.baseSkillId
+        );
+        if(previous){
+          const outputFields=source.actionType==="support"?["baseHealing","baseShield"]:
+            Number.isFinite(Number(source.damageMultiplier))?["damageMultiplier"]:["baseDamage"];
+          for(const field of outputFields){
+            const priorValue=Number(previous[field])||0;
+            const currentValue=Number(skill[field])||0;
+            if(priorValue>0&&currentValue<=priorValue){
+              skill[field]=field==="damageMultiplier"
+                ?Math.round((priorValue+Math.max(0.05,priorValue*0.05))*100)/100
+                :Math.max(Math.ceil(priorValue)+1,Math.round(priorValue*1.05));
+            }
+          }
+          skill.statusEffects=skill.statusEffects.map((effect,effectIndex)=>{
+            const prior=previous.statusEffects?.[effectIndex];
+            if(!prior)return effect;
+            const upgraded={...effect};
+            if(Number(prior.amount)>0&&Number(upgraded.amount)<=Number(prior.amount))
+              upgraded.amount=Math.max(Math.ceil(Number(prior.amount))+1,Math.round(Number(prior.amount)*1.05));
+            if(Number(prior.duration)>0&&Number(upgraded.duration)<=Number(prior.duration))
+              upgraded.duration=Number(prior.duration)+1;
+            if(Number(prior.chance)>0&&Number(upgraded.chance)<Number(prior.chance))
+              upgraded.chance=Number(prior.chance);
+            return upgraded;
+          });
+        }
         return skill;
       });
+      root.skillPools.veteran.push(...tierSkills);
     }
   }
 
