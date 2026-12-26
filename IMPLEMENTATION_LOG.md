@@ -324,3 +324,44 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 ### Remaining work
 
 - None for the confirmed scope of this task. Fine-tuning the percentage curve or per-attribute power impact is a later balance decision and was not changed here.
+
+
+## 2026-12-26 — Apply world Veterancy power to all combatants with earned stars
+
+**Status:** Implemented and CI-verified.  
+**Baseline:** `0bfe740b762142f99ef0b80146f7f8ea3e96bec0`.  
+**Final engine commit:** `9265bd9a5891c6c1858ffbf0af8f2c9d6858fcff`.
+
+### Files changed
+
+- `engine.js`
+  - Removed the category gate that previously limited the world Veterancy power multiplier to Vassals and Demon Lords.
+  - All member categories now use earned stars from the same canonical record/mirror fields and the same existing logarithmic curve.
+  - `veterancyEligible` now reports whether earned stars are present; zero stars remain exactly neutral.
+  - No Veterancy tracking or persistence redesign was needed. Ordinary creature stacks were already initialized and awarded world-battle XP through the shared root/fragment record implementation.
+- `tests/world-autoresolve.test.cjs`
+  - Verifies equal multipliers for ordinary monster stacks, regular units, adventurers, Vassals and Demon Lords with equal stars.
+  - Verifies zero-star records do not grant power.
+  - Verifies ordinary stack roots and fragments gain/share Veterancy through repeated world autoresolved battles.
+- `SYSTEMS.md` — documents universal earned-star applicability.
+- `DESIGN_DECISIONS.md` — replaces the previous category restriction with the confirmed universal rule.
+- `IMPLEMENTATION_SPEC.md` — records this follow-up, inspection findings, acceptance criteria and validation.
+
+### Key commits
+
+- Specification-first requirements: `f2c6684eb33f2f790e168c90f2042abebc8fc732`.
+- Engine change: `9265bd9a5891c6c1858ffbf0af8f2c9d6858fcff`.
+- Regression tests: `760472b11a3e866a7918875ecaf14130de21c2ac`.
+- System rules: `3c3b6de253750312fba86b170f67f581a7e6ff1a`.
+- Durable design decision: `2764f6dbbf444470263a4e2cb304c05488104926`.
+
+### Validation
+
+- GitHub Actions run **#937** for the universal Veterancy test commit: **success** (rerun).
+- Syntax checks passed.
+- Configured Node regression suite: **291 passed, 0 failed**.
+- No save-format change, migration or destructive persistence modification.
+
+### Remaining work
+
+- None for the confirmed universal Veterancy world-power scope.
