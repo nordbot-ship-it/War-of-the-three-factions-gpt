@@ -6,6 +6,96 @@ This file is the authoritative, exact specification for the currently active imp
 
 When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve durable cross-feature rules in `DESIGN_DECISIONS.md`.
 
+## Current task: Integrate Veterancy and actual stat investment into world auto-battle power
+
+**Status:** Requirements specified; source implementation not started.  
+**Task type:** World autoresolve power calculation, Veterancy integration, attribute investment integration, and Vassal combat-proxy data continuity.  
+**Authorized by:** The user's explicit integration-fix instructions in this conversation on 2026-12-25.  
+**Verified baseline:** Latest `main` commit inspected: `0460912f2ae671e68f1f29c8b1bc90f91e218a67`.  
+**Requirements source:** The user's message in this conversation.  
+**Specification gate:** This section must be committed and read back before any gameplay/source-code edits.
+
+### Confirmed requirements — USER-SPECIFIED
+
+1. **No flat attribute bonus for Veterancy stars.** Retain the existing design in which stars do not directly add attributes or passive perks.
+2. **World auto-battle Veterancy power.** World autoresolve must include a percentage combat-power increase representing earned Veterancy improvements instead of ignoring them.
+3. **Scope of the Veterancy approximation.** Apply the special Veterancy power multiplier only to Vassals and a Demon Lord when that Demon Lord is actually present in the resolved battle. Ordinary creature stacks and regular units do not receive this special individual Veterancy multiplier.
+4. **No detailed tactical simulation.** World autoresolve remains a single strategic power calculation and roll. It must not execute or separately calculate individual active-skill actions, Veteran skill effects, passive modifiers, learned-behavior decisions, tactical buffs, healing, control, or debuffs. Their complex in-battle execution remains out of scope. The Veterancy percentage is the aggregate strategic representation for the special Vassal/Demon Lord cases above.
+5. **Actual stat investments affect all combatant types.** Include actual stat ranks and currently invested/partial stat-point values in world power for ordinary units/creature stacks, Vassals, and Demon Lords. A higher-level creature that has earned more SP or crossed stat-rank thresholds must not calculate identically to an otherwise equivalent lower-level creature solely because its count and base creature key match.
+6. Preserve the existing base creature strength, count, level, overall-rank, equipment, HP, injury, party-composition, leadership, morale, terrain, home-court, and lair-trap calculations except where change is required to integrate the confirmed additions without double-counting.
+
+### Repository inspection findings — REPOSITORY-VERIFIED
+
+Inspected at `main` commit `0460912f2ae671e68f1f29c8b1bc90f91e218a67`:
+
+- `engine.js` owns `resolveWorldRaidBattle` and its local `unitPower` calculation (approximately lines 8552–8740).
+- `unitPower` currently defines `veterancyScore(member){return 0;}`. Its existing `veterancyMultiplier` is therefore always 1, even though a logarithmic/capped multiplier is already present.
+- `SYSTEMS.md` describes Veterancy as a world-power quality factor, but the implementation does not supply a score.
+- `ensureVeterancyRecord` stores canonical earned stars at `member.veterancyRecord.stars`; `applyVeterancyState` mirrors them to `member.veterancyStars` and `member.veterancyLevel`. Stars are limited to ten.
+- The existing multiplier is `1 + min(1.4, log1p(score) * 0.42)`. Reuse this existing tunable curve, feeding it earned star count for eligible Vassals/Demon Lords; do not invent a second multiplier or grant flat attributes. It yields approximately +29.1% at one star and +100.6% at ten stars.
+- `combatStatRank`, `combatStatPoints`, `demonLordStatRankMultiplier`, and `characterRankMultiplier` are existing canonical helpers. `combatStatValue` combines stat-rank, overall-rank and partial point investment (`1 + points * 0.003`).
+- The resolver already has a separate overall-rank multiplier. A new stat contribution must normalize attribute-rank factors against the member's overall-rank factor rather than multiplying the same overall-rank factor a second time.
+- `combatStatPoints` reads `statInvestment` and legacy pools but does not explicitly fall back to `statProgress`; `statProgress` is maintained alongside `statInvestment` and must not be missed in legacy/proxy records.
+- Character level-ups grant SP and call `autoInvestCharacterSP`; creature stacks automatically invest in their strongest uncapped combat attribute. Their `statRanks`, `statInvestment`, and `statProgress` are relevant world-power inputs.
+- Demon Lord stat ranks and investment are stored on the player profile and resolved by the existing combat stat helpers.
+- Vassal stat ranks, investment and progress are stored on the Vassal profile and copied into the combat proxy by `vassalUnitFor`. The proxy currently does not copy the Vassal's `veterancyRecord`, `veterancyStars`, or equivalent star-state fields.
+- `vassalCombatStats` derives base HP/damage from race, level and rank. The new world stat multiplier must use persisted stat data directly and must not replace this existing baseline calculation.
+- Relevant tests are `tests/world-autoresolve.test.cjs`, `tests/veterancy.test.cjs`, `tests/vassal-stack.test.cjs`, and the full Node test list in `.github/workflows/tactical-skill-ai.yml`.
+
+### Implementation rules and calculation specification
+
+#### 1. Aggregate Veterancy multiplier
+
+- Read canonical stars from `veterancyRecord.stars`, falling back to mirrored star fields when appropriate.
+- Apply it only to a Vassal (including its combat proxy) or a Demon Lord. A regular monster stack/adventurer receives a Veterancy multiplier of exactly 1, regardless of star metadata.
+- For eligible members, pass the clamped 0–10 star count to the existing logarithmic multiplier curve. Record star count, eligibility and multiplier in the unit power breakdown.
+- Do not execute or inspect individual Veteran skills, passive modifiers or behavior preferences to simulate tactical effects. Do not add skill slots or modify active/passive skills in this task.
+
+#### 2. Attribute rank and investment multiplier
+
+- Evaluate Body, Power, Magic, Mana and Knowledge.
+- For every attribute with actual rank and/or investment data, combine its attribute-rank multiplier with the current partial SP investment multiplier (`1 + points * 0.003`).
+- Normalize each attribute result against the member's overall-rank attribute multiplier, because overall rank is already represented separately in world autoresolve. This avoids multiplying overall rank twice.
+- Aggregate available attribute results as an arithmetic mean, using only attributes for which actual stat data exists. If a combatant has no usable stat-rank or investment data, its stat-investment multiplier must be neutral (1).
+- Apply the resulting multiplier to individual member power for every member type. Include contributing attributes, ranks, invested points and the final stat multiplier in the breakdown.
+- Support `statInvestment` and `statProgress` without double-counting; use one as a safe fallback when the other is absent. Preserve existing legacy aliases.
+- Use existing rank multipliers and SP scaling. Do not introduce new rank thresholds or level-up SP awards.
+
+#### 3. Vassal profile continuity
+
+- Ensure canonical Vassal Veterancy record/star count and required derived fields are available on its combat proxy.
+- Keep current stat ranks, partial investment/progress and equipment available to world power calculation.
+- Ensure the proxy and persistent Vassal profile remain consistent when Veterancy is updated through a world battle. Do not award duplicate XP or create divergent owner records.
+- Preserve current Vassal race/level/rank base HP and damage derivation.
+
+### Planned implementation files
+
+- `engine.js`: add stat-investment contribution to world member power; replace the Veterancy score stub with Vassal/Demon-Lord-only star scoring; include auditable breakdown values; support partial stat progress; preserve Vassal Veterancy data between profile and proxy.
+- `tests/world-autoresolve.test.cjs`: replace the obsolete expectation that Veterancy power is always 1; cover eligible/ineligible Veterancy, stat-rank and partial-investment power, and equivalent stacks with different progression.
+- `tests/veterancy.test.cjs`: verify no-flat-attribute behavior and star count as the strategic Veterancy input rather than an attribute bonus.
+- `tests/vassal-stack.test.cjs`: verify proxy/profile Veterancy and stat fields remain synchronized without duplicate progression.
+- `SYSTEMS.md`: document implemented world-power formulas, eligible Veterancy cases, stat-investment coverage and tactical-simulation exclusions.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: maintain task record and completion evidence.
+- Inspect `world-raid-scheduler.js` for any additional persistence handoff needed; change it only if tests demonstrate that the scheduler drops required progression fields.
+
+### Acceptance criteria
+
+- A Vassal or participating Demon Lord receives a Veterancy power multiplier based on earned stars using the existing curve; a ten-star eligible character receives the calculated percentage increase.
+- Regular unit stacks/adventurers receive no special Veterancy multiplier, even if test data contains Veterancy metadata.
+- Ordinary units, Vassals and Demon Lords with actual stat-rank or SP-investment differences receive different world power at the same count and otherwise-identical baselines.
+- Higher partial investment increases calculated power; crossing a stat-rank threshold changes the stat contribution; overall rank is not counted twice.
+- Five level-10 Slimes with their actual level-earned stat investments/rank-ups calculate stronger than an otherwise-equivalent five level-5 Slime stack.
+- Missing stat data is neutral and creates no rank bonus from defaults.
+- Vassal proxies retain actual Veterancy and stat progression; battle progression is not duplicated or lost.
+- Existing tactical Veterancy behavior, skill replacement gates, passive modifiers and the no-flat-attribute-star rule remain unchanged.
+- Existing world autoresolve behavior (single roll, no tactical clock advancement, existing casualty and condition persistence) remains intact.
+- No save-format version change, migration or destructive persistence rewrite. New mirrored fields are additive and old saves without them remain valid.
+- The full configured Node regression suite and syntax checks pass.
+
+### Save/persistence constraint
+
+Preserve existing saves. Use existing Veterancy/stat fields and additive proxy fields only. Do not change the save format version, migrate or rewrite saves, or make destructive persistence changes.
+
 ## Completed task: Replace dungeon tile art/catalog and assign tilesets by territory terrain
 
 **Status:** Core tile catalog/artwork implementation and all terrain mappings supported by uploaded atlas assets are committed and CI-verified; the dedicated Hills atlas remains outstanding because the repository does not contain that asset.  
