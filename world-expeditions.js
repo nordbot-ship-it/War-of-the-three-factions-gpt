@@ -390,7 +390,11 @@
     const roster=Array.isArray(members)?members:[];
     const marchPoints=calculateMarchPoints(roster);
     if(origin===destination){
-      purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.missionStatus="stopped";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;return cloneRecord(expedition);
+      purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;
+      expedition.returningHome=String(destination)===String(expedition.homeTileId);
+      if(expedition.returningHome){expedition.missionStatus="returned";expedition.returningHome=false;expedition.returnedDay=day;}
+      else expedition.missionStatus="stopped";
+      return cloneRecord(expedition);
     }
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;
@@ -399,7 +403,9 @@
     expedition.totalRouteCost=prepared.route.cost;expedition.marchPoints=marchPoints;
     expedition.departureDay=day;expedition.arrivalDay=prepared.timing.arrivalDay;
     expedition.itinerary=prepared.timing.steps;expedition.routeIndex=0;expedition.edgeProgress=0;
-    expedition.status="in_transit";expedition.missionStatus="travelling";
+    expedition.status="in_transit";
+    expedition.returningHome=String(destination)===String(expedition.homeTileId);
+    expedition.missionStatus=expedition.returningHome?"returning":"travelling";
     expedition.redirectedDay=day;
     scheduleConflicts(world,tiles,expedition,day);
     return cloneRecord(expedition);
