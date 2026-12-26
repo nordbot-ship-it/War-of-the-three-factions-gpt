@@ -1531,11 +1531,18 @@
   }
   function creaturePassiveModifiers(unit){
     const out={damageMultiplier:1,physicalDamageMultiplier:1,magicDamageMultiplier:1,elementalDamageMultiplier:1,damageReduction:0,accuracy:0,evasion:0,healingMultiplier:1,healingReceivedMultiplier:1,staminaCostMultiplier:1,manaCostMultiplier:1,statusResistance:0};
-    if(!unit?.creatureSkillPools)return out;
-    const ids=new Set(unit.unlockedPassiveSkillIds||[]);
-    for(const skill of unit.skillPools?.passive||[]){
-      if(!ids.has(skill.id))continue;
-      const m=skill.modifiers||{};
+    if(unit?.creatureSkillPools){
+      const ids=new Set(unit.unlockedPassiveSkillIds||[]);
+      for(const skill of unit.skillPools?.passive||[]){
+        if(!ids.has(skill.id))continue;
+        const m=skill.modifiers||{};
+        for(const key of ["damageMultiplier","physicalDamageMultiplier","magicDamageMultiplier","elementalDamageMultiplier","healingMultiplier","healingReceivedMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.1,1+bonus);}
+        for(const key of ["staminaCostMultiplier","manaCostMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.2,1+bonus);}
+        for(const key of ["damageReduction","accuracy","evasion","statusResistance"])out[key]+=Number(m[key])||0;
+      }
+    }
+    for(const perk of unit?.veterancyPerks||[]){
+      const m=perk?.modifiers||{};
       for(const key of ["damageMultiplier","physicalDamageMultiplier","magicDamageMultiplier","elementalDamageMultiplier","healingMultiplier","healingReceivedMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.1,1+bonus);}
       for(const key of ["staminaCostMultiplier","manaCostMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.2,1+bonus);}
       for(const key of ["damageReduction","accuracy","evasion","statusResistance"])out[key]+=Number(m[key])||0;
@@ -4820,12 +4827,12 @@
   ]);
   const VETERANCY_METRIC_LABELS=Object.freeze({kills:"Confirmed kills",battlesSurvived:"Battles survived",battlesWon:"Victories",eliteKills:"A/S-rank kills",bossKills:"Boss or leader kills",objectivesCompleted:"Objectives completed"});
   const VETERANCY_PASSIVES=Object.freeze([
-    {id:"battle_hardened",name:"Battle-Hardened",description:"Veteran conditioning increases all combat attributes by 1.5%."},
-    {id:"combat_instinct",name:"Combat Instinct",description:"Experience further strengthens combat attributes by 1.5%."},
-    {id:"veterans_resolve",name:"Veteran's Resolve",description:"A proven record further strengthens combat attributes by 1.5%."},
-    {id:"killers_focus",name:"Killer's Focus",description:"Elite victories further strengthen combat attributes by 1.5%."},
-    {id:"elite_discipline",name:"Elite Discipline",description:"Elite experience further strengthens combat attributes by 1.5%."},
-    {id:"legendary_presence",name:"Legendary Presence",description:"Legendary experience further strengthens combat attributes by 1.5%."}
+    {id:"battle_hardened",name:"Battle-Hardened",description:"Veteran conditioning adds 1.5% damage reduction.",modifiers:{damageReduction:.015}},
+    {id:"combat_instinct",name:"Combat Instinct",description:"Combat awareness adds 1.5 accuracy and 0.5 evasion.",modifiers:{accuracy:1.5,evasion:.5}},
+    {id:"veterans_resolve",name:"Veteran's Resolve",description:"Proven experience improves healing received by 2% and status resistance by 1%.",modifiers:{healingReceivedMultiplier:.02,statusResistance:.01}},
+    {id:"killers_focus",name:"Killer's Focus",description:"A proven record of kills increases damage dealt by 1.5%.",modifiers:{damageMultiplier:.015}},
+    {id:"elite_discipline",name:"Elite Discipline",description:"Elite experience reduces stamina and mana costs by 2%.",modifiers:{staminaCostMultiplier:-.02,manaCostMultiplier:-.02}},
+    {id:"legendary_presence",name:"Legendary Presence",description:"Legendary presence adds 1.5% damage reduction and status resistance.",modifiers:{damageReduction:.015,statusResistance:.015}}
   ]);
   const VETERANCY_HISTORY_LIMIT=40;
   function veterancyCareerDefaults(){return {kills:0,eliteKills:0,bossKills:0,battles:0,battlesWon:0,battlesSurvived:0,objectivesCompleted:0,alliesSaved:0,deaths:0,woundsReceived:0};}
