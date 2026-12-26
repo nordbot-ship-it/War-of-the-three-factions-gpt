@@ -60,3 +60,32 @@ Chronological record of work actually performed. Add an entry when work is compl
 
 **Remaining work/blockers:**
 - [verified outstanding item]
+
+## 2026-12-25 — Enforce specification-first implementation workflow
+
+**Status:** Process rule documented and committed  
+**User instruction:** Update the task record first, before starting code work, so implementation requirements remain available if conversation messages are lost.
+
+### Required order now recorded
+
+1. Inspect latest `main` and the existing documentation.
+2. Extract exact requirements from the current conversation; do not substitute other-chat context or summaries.
+3. Update `IMPLEMENTATION_SPEC.md` with requirements, constraints, acceptance criteria, files, tests, save impact, and blockers.
+4. Commit the specification and verify it was saved on GitHub.
+5. Only then begin source-code/gameplay-code edits.
+6. Update this log as implementation proceeds.
+
+If requirements cannot be recovered, the specification must mark the task **BLOCKED** and code depending on those requirements must not begin.
+
+### Documentation commits
+
+- `DESIGN_DECISIONS.md` — added the mandatory pre-code documentation gate: `fb0df4250f7e2762c16ec8f69d75c7a79edf35a7`.
+- `IMPLEMENTATION_SPEC.md` — added the mandatory pre-code gate and required sequence: `43e881221468e84760e7ee13652d31d64a8999cb`.
+- `IMPLEMENTATION_LOG.md` — this entry records the process change.
+
+### Validation
+
+- Both rule updates were committed to `main` before any source-code edits.
+- No source/gameplay files or save data were changed.
+- No gameplay tests were run because this was documentation-only work.
+- Final read-back verification is recorded after the log commit.
