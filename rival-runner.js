@@ -56,7 +56,8 @@ function isLivingWorldRaidMember(member) {
 }
 function isAvailableRivalVassal(vassal) {
  const status = String(vassal?.status || "loyal").toLowerCase();
- return !!vassal && ["loyal","active"].includes(status) &&
+ return !!vassal &&
+  !["dead","defeated","captured","retired","released","absorbed","imprisoned","inactive"].includes(status) &&
   !vassal.intelMissionId && Number(vassal.hp ?? vassal.maxHp ?? 1) > 0;
 }
 function rivalVassalWorldRaidMember(vassal) {
