@@ -979,6 +979,14 @@ test("intelligence agreements stop sharing at their 90-day expiry and do not aut
   assert.equal(sharingState.world.intelligence.demonLord.reports.some(item => item.originalReportId === atExpiry.id), false);
   E.processDiplomacyTurn(sharingState);
   assert.equal(sharingTreaty.status, "expired");
+  const renewed = E.applyDiplomacyAction(sharingState, {
+    type: "propose_treaty",
+    countryId: shareCountry.id,
+    treatyType: "intelligence_sharing"
+  });
+  assert.equal(renewed.accepted, true);
+  assert.notEqual(renewed.treaty.id, sharingTreaty.id);
+  assert.equal(sharingTreaty.status, "expired", "Renewal preserves the prior expired contract record.");
 
   const supplierState = createState();
   const supplierCountries = initializeMarketWorld(supplierState);
@@ -1003,4 +1011,30 @@ test("intelligence agreements stop sharing at their 90-day expiry and do not aut
   assert.equal(supplierState.world.intelligence.demonLord.reports.some(item => item.originalReportId === finalDayReport.id), false);
   E.processDiplomacyTurn(supplierState);
   assert.equal(supplierTreaty.status, "expired");
+});
+
+
+test("one-off intel quotes fail safely when the seller dossier changes before confirmation", () => {
+  const state = createState();
+  const countries = initializeMarketWorld(state);
+  const supplier = countries["market-supplier"];
+  state.inventory.gold = 5000;
+  createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
+  const quote = E.applyDiplomacyAction(state, {
+    type: "quote_intel_trade",
+    countryId: supplier.id,
+    direction: "buy",
+    targetType: "country",
+    targetId: "market-target",
+    currency: "gold"
+  });
+  const beforeGold = state.inventory.gold;
+  createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
+  assert.throws(() => E.applyDiplomacyAction(state, {
+    type: "complete_intel_trade",
+    countryId: supplier.id,
+    quoteId: quote.quote.id
+  }), /dossier|Knowledge rank|report list changed/i);
+  assert.equal(state.inventory.gold, beforeGold);
+  assert.equal(state.world.intelligence.market.transactions.length, 0);
 });
