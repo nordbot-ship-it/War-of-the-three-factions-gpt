@@ -274,3 +274,104 @@ test("world movement stops when an individual detects an adjacent trap", () => {
   assert.deepEqual(stack.position, originalPosition);
   assert.ok(E.ensurePlayerTrapKnowledge(state).knownTrapIds.includes(trap.id));
 });
+
+test("a single troop killed by a dungeon trap grants 100% kill XP to the trap owner without Veterancy", () => {
+  const state = newState();
+  state.player.xp = 0;
+  state.player.totalXP = 0;
+  const trap = addTrap(state, 2, 0);
+  const invader = stackUnit({
+    id: "trap-single-kill", unitKey: "rat", count: 1,
+    hp: 1, maxHp: 100, unitMaxHp: 100, size: 1,
+    position: { x: 1, y: 0 }
+  });
+  const battle = {
+    active: true, floorId: "floor-1", dungeonOwnerDemonLordId: "player",
+    enemies: [invader], partyState: { enemyKills: 0 }, log: []
+  };
+  const expectedXP = E.calculateKillXP({ ...invader, count: 1, totalSize: 1, hp: 0, maxHp: 100, unitMaxHp: 100 });
+
+  const result = withRandom([0.99], () =>
+    E.triggerDungeonTrap(state, battle, invader, trap)
+  );
+
+  assert.equal(result.triggered, true);
+  assert.equal(result.defeated, true);
+  assert.equal(result.killedIndividuals, 1);
+  assert.equal(result.trapOwnerXP, expectedXP);
+  assert.equal(state.player.xp, expectedXP);
+  assert.equal(battle.partyState.enemyKills, 1);
+  assert.equal(state.player.veterancyRecord?.career?.kills || 0, 0,
+    "a trap kill is not a personal or Veterancy kill");
+  assert.equal(invader.veterancyRecord?.career?.kills || 0, 0);
+});
+
+test("a trap awards XP for an individual killed inside a surviving stack", () => {
+  const state = newState();
+  state.player.xp = 0;
+  state.player.totalXP = 0;
+  const trap = addTrap(state, 2, 0);
+  const invader = stackUnit({
+    id: "trap-partial-stack", unitKey: "rat", count: 4,
+    hp: 301, maxHp: 400, unitMaxHp: 100, size: 1,
+    individualHp: [100, 100, 1, 100],
+    position: { x: 1, y: 0 }
+  });
+  const battle = {
+    active: true, floorId: "floor-1", dungeonOwnerDemonLordId: "player",
+    enemies: [invader], partyState: { enemyKills: 0 }, log: []
+  };
+  const expectedXP = E.calculateKillXP({ ...invader, count: 1, totalSize: 1, hp: 0, maxHp: 100, unitMaxHp: 100 });
+
+  const result = withRandom([0, 0, 0.99, 0], () =>
+    E.triggerDungeonTrap(state, battle, invader, trap)
+  );
+
+  assert.equal(result.failed, 1);
+  assert.equal(result.killedIndividuals, 1);
+  assert.equal(result.defeated, false);
+  assert.equal(invader.count, 3);
+  assert.equal(invader.hp, 267);
+  assert.equal(result.trapOwnerXP, expectedXP);
+  assert.equal(state.player.xp, expectedXP,
+    "the owner receives exactly one full kill reward even though the stack survives");
+  assert.equal(battle.partyState.enemyKills, 1);
+});
+
+test("an explicitly identified foreign trap owner receives the kill XP instead of the raider", () => {
+  const state = newState();
+  state.player.xp = 0;
+  state.player.totalXP = 0;
+  const trap = addTrap(state, 2, 0);
+  trap.ownerDemonLordId = "foreign-lord";
+  const foreignLord = {
+    id: "foreign-lord", name: "Foreign Demon Lord",
+    level: 1, xp: 0, totalXP: 0, xpProgressionType: "demonLord"
+  };
+  const invader = stackUnit({
+    id: "foreign-trap-invader", unitKey: "rat", count: 1,
+    hp: 1, maxHp: 100, unitMaxHp: 100, size: 1,
+    position: { x: 1, y: 0 }
+  });
+  const battle = {
+    active: true, floorId: "floor-1", dungeonOwnerDemonLordId: "player",
+    enemies: [invader], partyState: { enemyKills: 0 }, log: []
+  };
+  const expectedXP = E.calculateKillXP({ ...invader, count: 1, totalSize: 1, hp: 0, maxHp: 100, unitMaxHp: 100 });
+
+  const result = withRandom([0.99], () =>
+    E.triggerDungeonTrap(state, battle, invader, trap, { trapOwner: foreignLord })
+  );
+
+  assert.equal(result.trapOwnerAward.ownerId, "foreign-lord");
+  assert.equal(foreignLord.xp, expectedXP);
+  assert.equal(foreignLord.totalXP, expectedXP);
+  assert.equal(state.player.xp, 0);
+});
+
+test("newly placed dungeon traps save the Demon Lord owner ID", () => {
+  const state = newState();
+  const trap = E.placeRoom(state, "floor-1", "trap_corridor_horizontal", 2, 0);
+  assert.equal(trap.ownerDemonLordId, state.player.id);
+});
+
