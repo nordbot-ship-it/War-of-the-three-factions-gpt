@@ -131,7 +131,7 @@ function syncRivalDemonLordRecordFromState(lord,sim){
  lord.simulationState=sim.contentSavedByEngine||null;
 }
 
-async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets}){
+async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,onRecordsSaved}){
  const runtimeStates=new Map();
   const strategy={
    seed,batchSize:50,maxActions:1000,
