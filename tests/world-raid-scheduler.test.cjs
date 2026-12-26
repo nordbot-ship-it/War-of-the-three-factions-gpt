@@ -794,6 +794,7 @@ test("autonomous rival raid dispatch sends only the Demon Lord's eligible Vassal
     scheduler: { lastSimulatedGlobalTurn: 3 }
   };
   const actor = buildRivalDemonLordWorldRaidActor(rivalRecord, 1);
+  actor.nextDecisionDay = 1;
   assert.equal(actor.members.length, 10);
   let dispatchedMembers = null;
   const options = {
