@@ -431,3 +431,213 @@ test("a Demon Lord leader gains a large command bonus and lair traps reinforce d
   assert.equal(defenderPower.trapMultiplier, 1.15);
   assert.equal(result.battleReport.trapCount, 3);
 });
+
+test("world battle kill and XP pools favor power, Vassals, and the Demon Lord and persist progression", () => {
+  const game = createWorldState();
+  const beforeLordXP = Number(game.state.player.xp) || 0;
+  const lord = {
+    ...game.state.player,
+    id: "player",
+    name: "Reward Demon Lord",
+    _raidMemberType: "player",
+    isDemonLord: true,
+    race: "Demon Lord",
+    isLeader: true,
+    status: "active",
+    hp: 1000,
+    maxHp: 1000,
+    damage: 500,
+    level: 1,
+    xp: beforeLordXP,
+    totalXP: Number(game.state.player.totalXP) || beforeLordXP,
+    rank: "S",
+    overallRank: "S"
+  };
+
+  const vassalState = {
+    id: "reward-vassal", name: "Reward Vassal", status: "loyal",
+    hp: 100, maxHp: 100, unitMaxHp: 100, damage: 10,
+    level: 1, xp: 0, totalXP: 0, sp: 0, rank: "F", overallRank: "F"
+  };
+  game.state.vassals = [...(game.state.vassals || []), vassalState];
+  const vassal = {
+    ...vassalState, vassal: true, vassalId: vassalState.id,
+    _raidMemberType: "vassal"
+  };
+
+  const ordinary = simpleCombatant("weak-stack", {
+    unitKey: "slime", stackRootId: "weak-stack", stackGroupId: "weak-stack"
+  });
+  const stronger = simpleCombatant("strong-stack", {
+    unitKey: "slime", stackRootId: "strong-stack", stackGroupId: "strong-stack",
+    count: 2, totalSize: 2, hp: 200, maxHp: 200, unitMaxHp: 100
+  });
+  game.state.units = [{ ...ordinary }, { ...stronger }];
+
+  const defeatedPack = simpleCombatant("defeated-mob-pack", {
+    count: 15, totalSize: 15, hp: 1500, maxHp: 1500, unitMaxHp: 100,
+    damage: 1, baseXP: 2000, rank: "F", overallRank: "F"
+  });
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "weighted-world-kill-credit", mission: "demon_party_hunt" },
+    attackerMembers: [lord, vassal, ordinary, stronger],
+    defenderMembers: [defeatedPack],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+
+  assert.equal(result.battleReport.winner, "attacker");
+  assert.equal(result.battleReport.defenderDeaths, 15);
+  const awards = result.battleReport.progressionAwards.attacker;
+  assert.equal(awards.killsAvailable, 15);
+  assert.equal(awards.killsAssigned, 15);
+  assert.equal(awards.unassignedKills, 0);
+  assert.equal(awards.xpAvailable, 3000);
+  assert.ok(Math.abs(awards.xpAssigned - awards.xpAvailable) < 1e-8);
+
+  const lordAward = awards.recipients.find(item => item.memberId === "player");
+  const vassalAward = awards.recipients.find(item => item.memberId === vassalState.id);
+  const ordinaryAward = awards.recipients.find(item => item.memberId === ordinary.id);
+  const strongerAward = awards.recipients.find(item => item.memberId === stronger.id);
+  assert.equal(lordAward.kills, 9, "the Demon Lord receives 60% of the 15 kill credits");
+  assert.equal(lordAward.xp, 1800, "the Demon Lord receives 60% of the XP pool");
+  assert.equal(vassalAward.xp, 480);
+  assert.equal(strongerAward.xp, 480);
+  assert.equal(ordinaryAward.xp, 240);
+  assert.ok(vassalAward.kills > ordinaryAward.kills, "a Vassal's 2x role weight beats an equal-power ordinary stack");
+  assert.ok(strongerAward.kills > ordinaryAward.kills, "higher pre-battle combat power receives more kills");
+  assert.ok(lordAward.kills > vassalAward.kills && lordAward.xp > vassalAward.xp,
+    "the surviving Demon Lord receives the lion's share");
+
+  assert.equal(game.state.player.xp - beforeLordXP, lordAward.xp);
+  assert.equal(game.state.vassals.find(item => item.id === vassalState.id).xp, vassalAward.totalOwnerXP);
+  assert.equal(game.state.units.find(item => item.id === ordinary.id).xp, ordinaryAward.totalOwnerXP);
+  assert.equal(game.state.units.find(item => item.id === stronger.id).xp, strongerAward.totalOwnerXP);
+  for (const award of [lordAward, vassalAward, ordinaryAward, strongerAward]) {
+    assert.ok(award.levelAfter > award.levelBefore, "world kill XP must use normal level progression");
+    assert.ok(award.levelsGained > 0);
+  }
+  assert.equal(game.state.player.veterancyRecord.career.kills, lordAward.kills);
+  assert.equal(game.state.vassals.find(item => item.id === vassalState.id).veterancyRecord.career.kills, vassalAward.kills);
+  assert.equal(game.state.units.find(item => item.id === ordinary.id).veterancyRecord.career.kills, ordinaryAward.kills);
+});
+
+test("both sides credit the enemy losses they inflicted, including the losing side's survivors", () => {
+  const game = createWorldState();
+  let roll = 0;
+  const random = () => {
+    roll++;
+    return roll === 3 || roll === 25 ? 0.01 : 0.5;
+  };
+  const attacker = simpleCombatant("winning-stack", {
+    stackRootId: "winning-stack", count: 20, totalSize: 20,
+    hp: 2000, maxHp: 2000, unitMaxHp: 100, damage: 30, baseXP: 1000
+  });
+  const defender = simpleCombatant("losing-stack", {
+    stackRootId: "losing-stack", count: 20, totalSize: 20,
+    hp: 2000, maxHp: 2000, unitMaxHp: 100, damage: 10, baseXP: 1000
+  });
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "two-sided-kill-credit", mission: "demon_party_hunt" },
+    attackerMembers: [attacker],
+    defenderMembers: [defender],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random
+  });
+
+  assert.equal(result.battleReport.winner, "attacker");
+  assert.equal(result.battleReport.attackerDeaths, 1);
+  assert.equal(result.battleReport.defenderDeaths, 1);
+  assert.equal(result.battleReport.progressionAwards.attacker.killsAssigned, 1);
+  assert.equal(result.battleReport.progressionAwards.defender.killsAssigned, 1);
+  assert.ok(result.attackerRoster[0].xp > 0);
+  assert.ok(result.defenderRoster[0].xp > 0,
+    "the losing side's surviving stack still receives XP for the enemy unit it eliminated");
+  assert.equal(result.attackerRoster[0].veterancyRecord.career.kills, 1);
+  assert.equal(result.defenderRoster[0].veterancyRecord.career.kills, 1);
+});
+
+test("world battle XP advances creature evolution and mirrors one shared stack progression record", () => {
+  const game = createWorldState();
+  const root = simpleCombatant("world-slime-root", {
+    unitKey: "slime", stackRootId: "world-slime-root", stackGroupId: "world-slime-root",
+    count: 2, totalSize: 2, hp: 200, maxHp: 200, unitMaxHp: 100,
+    damage: 500, level: 29, xp: 0, totalXP: 0, sp: 0
+  });
+  const fragment = {
+    ...root, id: "world-slime-fragment", count: 1, totalSize: 1,
+    hp: 100, maxHp: 100
+  };
+  game.state.units = [root, fragment];
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "world-slime-evolution", mission: "demon_party_hunt" },
+    attackerMembers: [{ ...fragment }],
+    defenderMembers: [simpleCombatant("evolution-xp-victim", { baseXP: 100000, damage: 1 })],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+
+  assert.equal(result.battleReport.winner, "attacker");
+  const savedRoot = game.state.units.find(unit => unit.id === root.id);
+  const savedFragment = game.state.units.find(unit => unit.id === fragment.id);
+  assert.ok(savedRoot.level >= 30);
+  assert.equal(savedRoot.evolution, 1);
+  assert.equal(savedRoot.unitKey, "slime_evo1");
+  assert.ok(savedRoot.evolutionMilestones.includes(30));
+  assert.ok(savedRoot.sp > 0 || Object.values(savedRoot.statInvestment || {}).some(value => Number(value) > 0));
+  assert.equal(savedFragment.level, savedRoot.level);
+  assert.equal(savedFragment.xp, savedRoot.xp);
+  assert.equal(savedFragment.unitKey, savedRoot.unitKey);
+  assert.equal(savedFragment.evolution, savedRoot.evolution);
+  assert.equal(savedFragment.veterancyRecord.xp, savedRoot.veterancyRecord.xp);
+});
+
+test("world battle progression persists named adventurer levels and class skill unlocks", () => {
+  const game = createWorldState();
+  const previousCatalogue = window.GameSkillCatalogue;
+  const catalogue = window.GameSkillSystem.build([
+    { id: "world-reward-fighter", name: "World Reward Fighter", rank: "B", category: "Physical Fighter" }
+  ]);
+  window.GameSkillCatalogue = catalogue;
+
+  try {
+    const memberId = game.sourceParty.memberIds[0];
+    const adventurer = game.registry.adventurers[memberId];
+    adventurer.isAdventurer = true;
+    adventurer.level = 1;
+    adventurer.xp = 0;
+    adventurer.totalXP = 0;
+    adventurer.sp = 0;
+    adventurer.hp = 100;
+    adventurer.maxHp = 100;
+    adventurer.damage = 500;
+    adventurer.classProgression = {
+      currentClassId: "world-reward-fighter", currentClassLevel: 1, characterLevel: 1,
+      previousClasses: [], classUnlocks: [{ classId: "world-reward-fighter", level: 1 }],
+      unlockedSkills: [], unlockedPassives: [], unlockedUltimates: [], unlockedMilestones: []
+    };
+    const result = E.resolveWorldRaidBattle(game.state, {
+      operation: { id: "world-adventurer-xp", mission: "demon_party_hunt" },
+      attackerMembers: [{ ...adventurer }],
+      defenderMembers: [simpleCombatant("adventurer-xp-victim", { baseXP: 10000, damage: 1 })],
+      targetKind: "party",
+      mission: "demon_party_hunt",
+      random: () => 0.5
+    });
+
+    assert.equal(result.battleReport.winner, "attacker");
+    const saved = game.registry.adventurers[memberId];
+    assert.ok(saved.level > 1);
+    assert.ok(saved.sp > 0 || Object.values(saved.statInvestment || {}).some(value => Number(value) > 0));
+    assert.ok(saved.classProgression.unlockedSkills.length > 0);
+    assert.equal(saved.xp, result.attackerRoster[0].xp);
+    assert.equal(saved.totalXP, result.attackerRoster[0].totalXP);
+    assert.equal(result.battleReport.progressionAwards.attacker.recipients[0].progressionType, "adventurer");
+  } finally {
+    window.GameSkillCatalogue = previousCatalogue;
+  }
+});
+
