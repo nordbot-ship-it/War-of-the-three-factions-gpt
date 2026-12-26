@@ -53,6 +53,20 @@
   function countDeployedExpeditions(world,demonLordId,day){
     return getDeployedExpeditions(world,demonLordId,day).length;
   }
+  function deployedMemberIds(expedition){
+    if(Array.isArray(expedition?.memberIds))return expedition.memberIds.map(String);
+    return Array.isArray(expedition?.membersSnapshot)
+      ?expedition.membersSnapshot.map(member=>String(member?.id||"")).filter(Boolean):[];
+  }
+  function assertNoDeployedMemberOverlap(world,demonLordId,members,exceptExpeditionId,day){
+    const requested=new Set((members||[]).map(member=>String(member?.id||"")).filter(Boolean));
+    if(!requested.size)return;
+    for(const expedition of getDeployedExpeditions(world,demonLordId,day)){
+      if(String(expedition.id)===String(exceptExpeditionId||""))continue;
+      const overlap=deployedMemberIds(expedition).find(id=>requested.has(id));
+      if(overlap)throw new Error("A Demon Lord cannot deploy the same member in more than one party at a time: "+overlap);
+    }
+  }
   function idFor(e,prefix){
     const id=prefix+"-"+e.nextId;
     e.nextId++;
@@ -250,11 +264,14 @@
   }
   function playerPartyRecord(e,raidPartyId){
     const key=String(raidPartyId||"legacy");
-    return Object.values(e.parties).filter(expedition=>
+    const matched=Object.values(e.parties).filter(expedition=>
       expedition?.kind==="player"&&String(expedition.raidPartyId||"legacy")===key
     ).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||
       (Number(String(b.id).split("-").pop())||0)-(Number(String(a.id).split("-").pop())||0)
     )[0]||null;
+    if(matched)return matched;
+    const legacy=e.parties[e.playerActiveId];
+    return legacy?.kind==="player"&&!legacy.raidPartyId?legacy:null;
   }
   function partyRecord(e,partyId){
     return Object.values(e.parties).filter(p=>p.kind!=="player"&&String(p.partyId||"")===String(partyId||"")&&["in_transit","arrived","encounter"].includes(p.status)).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||(Number(String(b.id).split("-").pop())||0)-(Number(String(a.id).split("-").pop())||0))[0]||null;
@@ -278,6 +295,7 @@
     if(demonLordId){
       const deployed=countDeployedExpeditions(world,demonLordId,day)-(isDeployedExpedition(previousExpedition)?1:0);
       if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("This Demon Lord already has three parties deployed.");
+      assertNoDeployedMemberOverlap(world,demonLordId,Array.isArray(options.members)?options.members:[],previousExpedition?.id,day);
     }
     const origin=String(options.originTileId||""),destination=String(options.destinationTileId||"");
     const members=Array.isArray(options.members)?options.members:[];
@@ -356,6 +374,7 @@
     if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("This raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
     const deployed=countDeployedExpeditions(world,"player",options.day)-(isDeployedExpedition(existing)?1:0);
     if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("Your Demon Lord already has three parties deployed. Recall a party home before sending another.");
+    assertNoDeployedMemberOverlap(world,"player",options.members,existing?.id,options.day);
     if(existing){
       purgeExpeditionEvents(e,existing.id);
       existing.status="archived";existing.missionStatus="superseded";existing.archivedDay=Number(options.day)||1;
