@@ -4961,10 +4961,9 @@
     if(/flank|backstab/.test(form)){scores.flanking+=score;scores.moveFlank+=score;}
     if(kind==="damage"){
       scores.damage+=score;scores.support-=score;
-      if(actionType==="physical"){scores.weaponMelee+=score;scores.skillPhysical+=score;}
-      else if(actionType==="ranged"){scores.weaponRanged+=score;scores.skillRanged+=score;}
-      else if(actionType==="spell"||actionType==="magic"){scores.weaponMagic+=score;scores.skillMagic+=score;}
-      else if(distance>=3){scores.weaponRanged+=score;scores.skillRanged+=score;}
+      if(distance>=3){scores.weaponRanged+=score;scores.skillRanged+=score;}
+      else{scores.weaponMelee+=score;if(actionType==="physical")scores.skillPhysical+=score;}
+      if(actionType==="spell"||actionType==="magic"){scores.weaponMagic+=score;scores.skillMagic+=score;}
       if(/explosive|bomb|grenade/.test(weapon)||skillTags.some(tag=>/explosive|bomb|grenade/.test(String(tag))))scores.weaponExplosive+=score;
       const targetRole=String(affected?.role||affected?.className||"").toLowerCase();
       if(targetRole==="healer"||targetRole==="support")scores.targetHealer+=score;
@@ -8151,8 +8150,6 @@
             enemy.turnBP-=attackCost;
             const before=targetAlly.count||1,base=Math.max(1,enemy.damage||1);
             const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
-            enemy.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
-            enemy.lastVeterancyWeaponType=String(enemy.equipment?.weapon?.type||enemy.weaponType||category).toLowerCase();
             const physical=category==="melee"||category==="ranged";
             if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
             else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<cost||resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
