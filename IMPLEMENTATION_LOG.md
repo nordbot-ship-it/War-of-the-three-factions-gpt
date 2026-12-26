@@ -1,3 +1,34 @@
+## 2026-12-26 — Add Chaos player character creation
+
+**Status:** Implemented. All six new character-creation regressions pass; the configured suite retains two unrelated pre-existing intelligence-market failures.  
+**Requirements-first commit:** `9e91f1aa1c9801055af87d95cb6b92736eb21f15`.  
+**Validation:** GitHub Actions [Tactical skill AI checks run #1157](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52004405358): syntax checks passed; **370 tests, 368 passed, 2 failed**. The six new tests all passed.  
+**Implementation commits:** `22232b907d379385a3d357a623d73c08e2f5278f`, `2c6db5b7dba0ca2bcc1e804cb857aea9e69912dc`, `94992de40f814151193b4487a27e3eced833c124`, `f30bcc0b2726ac2b0e7fa7047dedc1bb5f90b3d4`, `64f283ec57b7f4d5cb0b7fc2d83275f1447eb90c`, `b5ce856bca2509d1093517d32aed94b2519ec3af`, `458449d90563794bc7de8a35bcbd3e65993c13ae`, `e8b6b461369faa0fe6c1e5963872051faeaa8cdf`.
+
+### Behavior implemented
+
+- Added the Chaos-only player identity screen before the current starting-territory map. Male/Female are explicit unselected radio options, the name is trimmed/required, and Continue is disabled until a valid skill is selected.
+- Dynamically loads exactly ten active skills from the S-rank Aura Knight class in the dungeon iframe's real class/skill catalogue. Each option displays its catalogue name and description; the UI fails visibly if the expected source pool is absent.
+- Carries the profile through territory selection into the new-game state and `dungeon-init` payload.
+- The engine verifies the identity and selected skill against that same S-rank Aura Knight active pool, then stores the trimmed name, gender/sex, skill ID, full skill definition and exactly one active skill on the player/Demon Lord record.
+- Displays those persisted fields on the dungeon Stats page. The existing save/load serializer preserves them without a schema/version bump; legacy states receive safe defaults.
+- Added six tests for actual pool sourcing, valid/invalid creation, save/load persistence, legacy initialization and UI/stat binding. Included the new test file in the existing GitHub Actions suite.
+
+### Files changed
+
+- `index.html` — new character form, catalogue-driven skill cards, validation, navigation and profile handoff.
+- `engine.js` — validates and initializes player identity and starting active skill.
+- `dev.html` — Stats page identity card and updated engine cache key.
+- `tests/player-character-creation.test.cjs` — six regression tests.
+- `.github/workflows/tactical-skill-ai.yml` — runs the new regression file.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md` — documented the behavior and acceptance result.
+
+### Remaining work
+
+- Replace the temporary Aura Knight skill source with the actual Demon Lord starting-skill catalogue when those skills are ready.
+
+---
+
 ## 2026-12-26 — Allow three concurrent Demon Lord world parties
 
 **Status:** Implemented. All new three-party / multi-expedition regressions passed; the configured suite retains two known unrelated baseline failures.  
