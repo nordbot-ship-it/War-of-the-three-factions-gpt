@@ -323,7 +323,7 @@ test("a trap awards XP for an individual killed inside a surviving stack", () =>
   };
   const expectedXP = E.calculateKillXP({ ...invader, count: 1, totalSize: 1, hp: 0, maxHp: 100, unitMaxHp: 100 });
 
-  const result = withRandom([0, 0, 0.99, 0], () =>
+  const result = withRandom([0, 0, 0, 0.99], () =>
     E.triggerDungeonTrap(state, battle, invader, trap)
   );
 
