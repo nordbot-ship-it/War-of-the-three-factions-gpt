@@ -1,6 +1,6 @@
 ## Current task: Remove Vassal-count cap assumptions and require Vassal escort pairing
 
-**Status:** Requirements recorded; implementation pending.  
+**Status:** Implemented; all new march regressions and JavaScript syntax checks passed. The full configured suite has two unrelated failures also present on the pre-change baseline.  
 **Date:** 2026-12-26  
 **Task type:** Correct outgoing world-march party composition and player party-selection validation.  
 **Requirements source:** User clarification in the current conversation.  
@@ -25,6 +25,23 @@
 - Preserve the saved member IDs of a player expedition that is already in transit or in an encounter. Do not change home-defense composition or battle outcome writeback.
 - Add regression coverage for more than five Vassals and for invalid selections where a stack is selected without its matching Vassal, including a party containing the Demon Lord but no eligible Vassal escort.
 - Update `SYSTEMS.md`, this specification, and `IMPLEMENTATION_LOG.md`. Bump the page and Worker cache identifiers for the shared runner change. No save-format or schema migration.
+
+### Implementation completed
+
+- Confirmed the shared persistent-record projection already iterates every eligible Vassal; it has no five-Vassal cap. Added explicit coverage with eight Vassals and eight distinct attached stacks: 16 members below level 10, and 17 at level 10+ including the Demon Lord once.
+- Added `filterRivalDemonLordMarchPartyMembers()` to the shared runner. A selected regular stack remains in a party only when its exact owning Vassal is also selected in that same party. A Demon Lord is never treated as an escort. The filter rejects regular units without an attached Vassal and ensures selected regular stacks cannot outnumber selected Vassals.
+- Applied the filter to the player's new dispatch roster and saved party selections. The party selector disables an attached stack until its matching Vassal is selected; removing the Vassal also removes its attached stack. Older invalid saved selections are sanitized before dispatch.
+- Expanded the autonomous scheduler integration regression to eight Vassals and verified that all 16 Vassal/stack members are dispatched. Existing level-10 behavior, home defense, and preservation of already-departed player rosters remain unchanged.
+- Updated the system rule and bumped the page/Worker runner cache key to `rival-world-raid-registration-20261226-9`. No save-format/schema change.
+
+**Files changed:** `rival-runner.js`, `index.html`, `rival-worker.js`, `tests/rival-world-raid-integration.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `SYSTEMS.md`.
+
+**Key commits:** requirements-first `b2c9ffd0a8661c6886fe74c7819707a475402b59`; shared party filter `a293fd8d4cd2fc9f1bdf2d55c04ff17bac70ffe6`; player selector/dispatch gate and page cache `3fdc1c26c23238a02bad3b026ad643a5e7c51395`; Worker cache `4b1ae0b6692945334d9418e6a6160e5d9ef2a06c`; march regressions `5a6a35d9e1f54f74d950b9bd8541cdc1bc47bf67`, `039555825e92166b5d182690e5d835e9a94d93c2`; eight-Vassal scheduler-dispatch regression `86bfcee360b97e0e78e4085d247ad936826ffaca`; system documentation `0762d84d402365878b302576833ec9e5a037df26`.
+
+### Validation
+
+- GitHub Actions [Tactical skill AI checks run #1107](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52001114664), source/test head `039555825e92166b5d182690e5d835e9a94d93c2`: JavaScript syntax checks passed; the new no-cap, same-party-escort, and eight-Vassal autonomous-dispatch regressions all passed.
+- Full suite: **348 passed, 2 failed** (350 total). Both failures are in unrelated intelligence-market tests: the one-off purchase/sale currency-balance expectation and the stale-dossier quote error expectation. The same two tests fail on the pre-change baseline `2f31d22c160a924852858c7f974a9838ca80bd32`, verified by Actions run [#1099](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52000156840); they are not regressions from this march change.
 
 ### Acceptance criteria
 
