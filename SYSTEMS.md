@@ -11,6 +11,10 @@
 - Event Log: recent events, end-turn control, and three local save slots.
 - Diplomacy: national leader profiles, directional Trust/Bond/Fear, country-to-country relationships, proposals, treaties, aid, embassies, and political vassalage.
 
+## Player character creation
+
+Choosing the currently playable Chaos faction opens a character-creation step before the starting-territory map. The player must enter a non-empty name, choose Male or Female, and select one starting active skill. For this temporary release, the ten choices are read from the active-skill pool of the S-rank Aura Knight class in the shared class/skill catalogue; the future Demon Lord-specific skill pool will replace this placeholder. The chosen name, gender, and full active-skill definition are stored on the existing player/Demon Lord record and displayed on the dungeon Stats page. The profile uses the existing save payload without a save-version change; older saves without the fields keep their legacy defaults.
+
 ## Diplomacy prototype
 
 The world Diplomacy screen uses the existing generated countries and persistent named-adventurer registry. Each country retains its one existing S-rank government head as its national leader; diplomacy adds a deterministic leadership profile and national goals to that character rather than creating a second ruler roster. The same leader remains attached to the country if the year-two government-head transition moves that character into the active adventurer registry.
