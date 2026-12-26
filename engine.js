@@ -4880,7 +4880,8 @@
     delete record.powerScore;delete character.veterancy;delete character.veterancyPerks;delete character.veterancyModifiers;
     character.veterancyRank=rank.name;character.veterancyLevel=rankIndex;character.veterancyTitle=rankIndex?rank.name:"";
     character.veterancyBadge=rank.badge;
-    character.veterancyPersonality=veterancyPersonalityForCareer(record.career);
+    const behaviorTotals=record.behaviorTotals&&typeof record.behaviorTotals==="object"?record.behaviorTotals:{};const hasLearnedBehavior=Object.values(behaviorTotals).some(value=>Number(value)!==0);
+    character.veterancyPersonality=hasLearnedBehavior?veterancyPersonalityForCareer(record.career):normalizePlaystyle(character.classPersonality);
     if(!character.classPersonality||typeof character.classPersonality!=="object")character.classPersonality=normalizePlaystyle(character.playstyle||{});
     character.playstyle=averagePlaystyleProfiles(character.classPersonality,character.veterancyPersonality);
     if(!character.veterancyBaseName){
