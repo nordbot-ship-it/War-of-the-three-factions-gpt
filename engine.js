@@ -5262,6 +5262,81 @@
     const next=veterancyNextRankRequirements(record);
     return {rank:record.rank,rankIndex:record.rankIndex,stars:record.stars,xp:record.xp,xpForNextStar:next.requiredXP,remainingXP:next.remainingXP,veterancySP:record.veterancySP,statPointsPerStar:VETERANCY_SP_PER_STAR,veterancySPAwardedTotal:record.veterancySPAwardedTotal||0,career:clone(record.career),behaviorTotals:clone(record.behaviorTotals),pendingBehaviorScores:clone(record.pendingBehaviorScores),skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
   }
+
+  function refreshRivalDemonLordUnitVeterancy(s,globalTurn=0){
+    if(!s?.player||s.world?.isRivalDemonLordSimulation!==true)
+      throw new Error("A rival Demon Lord simulation state is required for cohort Veterancy refresh.");
+    const turn=Math.max(0,Math.floor(Number(globalTurn)||0));
+    const refreshedUnits=[],refreshedVassals=[];
+    const isUnavailable=character=>["dead","defeated","captured","released","absorbed"].includes(String(character?.status||"").toLowerCase());
+    const applyProfile=(character)=>{
+      const deferred=character.deferRaidProfile===true;
+      if(deferred){
+        const definition=UNIT_CATALOG[character.unitKey];
+        character.classPersonality=normalizePlaystyle(definition?.playstyle||character.classPersonality||character.playstyle||{});
+        character.creatureSkillPools=!!definition?.creatureSkillPools;
+      }
+      applyVeterancyState(character);
+      if(deferred){
+        character.creatureSkillPools=false;
+        character.skillPools={};
+        delete character.classPersonality;
+        delete character.playstyle;
+      }
+    };
+    const refreshCharacter=(character)=>{
+      if(!isVeterancyEligible(character)||isUnavailable(character))return null;
+      const record=ensureVeterancyRecord(character);
+      const oldStars=Math.max(0,Math.floor(Number(record.stars)||0));
+      const xpStars=veterancyStarCountForXP(record.xp);
+      const starsGained=Math.max(0,xpStars-oldStars);
+      if(starsGained>0){
+        record.stars=xpStars;
+        record.veterancySP+=starsGained*VETERANCY_SP_PER_STAR;
+        record.veterancySPAwardedTotal=Math.max(Number(record.veterancySPAwardedTotal)||0,oldStars*VETERANCY_SP_PER_STAR)+starsGained*VETERANCY_SP_PER_STAR;
+        record.history.push({type:"cohort_refresh",turn,label:"Cohort Veterancy refresh",xp:record.xp,starsGained});
+        if(record.history.length>VETERANCY_HISTORY_LIMIT)record.history.splice(0,record.history.length-VETERANCY_HISTORY_LIMIT);
+      }
+      record.lastRefreshedTurn=Math.max(Number(record.lastRefreshedTurn)||0,turn);
+      character.veterancySP=record.veterancySP;
+      autoInvestVeterancySP(character);
+      applyProfile(character);
+      return {id:String(character.id||""),stars:record.stars,starsGained,xp:record.xp,veterancySP:record.veterancySP};
+    };
+    const copyProgression=(source,target)=>{
+      if(!source||!target)return;
+      for(const key of ["veterancyRecord","veterancyXP","veterancySP","veterancyStars","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyBaseName","veterancyPersonality","veterancySkillState","unlockedActiveSkillIds","statRanks","statInvestment","statProgress","sp"]){
+        if(source[key]!==undefined)target[key]=clone(source[key]);
+      }
+      target.veterancyRecord=clone(source.veterancyRecord);
+      if(!isUnavailable(target))applyProfile(target);
+    };
+    const roots=new Map();
+    for(const unit of s.units||[]){
+      if(!unit||unit.vassal)continue;
+      const rootId=String(unit.stackRootId||unit.stackGroupId||unit.id||"");
+      if(!rootId||roots.has(rootId))continue;
+      const root=(s.units||[]).find(candidate=>candidate&&!candidate.vassal&&String(candidate.id)===rootId)||unit;
+      roots.set(rootId,root);
+      const result=refreshCharacter(root);
+      if(!result)continue;
+      refreshedUnits.push(result);
+      for(const fragment of s.units||[]){
+        if(fragment===root||fragment?.vassal)continue;
+        if(String(fragment.stackRootId||fragment.stackGroupId||fragment.id||"")!==rootId)continue;
+        copyProgression(root,fragment);
+      }
+    }
+    for(const vassal of s.vassals||[]){
+      const result=refreshCharacter(vassal);
+      if(!result)continue;
+      refreshedVassals.push(result);
+      const proxy=(s.units||[]).find(unit=>unit?.vassal&&String(unit.vassalId||"")===String(vassal.id));
+      if(proxy)copyProgression(vassal,proxy);
+    }
+    return {globalTurn:turn,unitsRefreshed:refreshedUnits.length,vassalsRefreshed:refreshedVassals.length,
+      units:refreshedUnits,vassals:refreshedVassals};
+  }
   function diplomacyDeceptionChance(s,actorLeaderId,targetLeaderId){
     const actor=diplomacyLeader(s,actorLeaderId),target=diplomacyLeader(s,targetLeaderId);
     if(!actor||!target||actor.country.id===target.country.id)return 0;
@@ -8832,7 +8907,7 @@
     ensureOrderSystems(s);ensureRelationships(s);ensureDemonLordRaceProgress(s.player);refreshDemonLordCurrentLight(s);refreshDemonLordDerivedResources(s.player,{preserveRatio:true});assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
