@@ -391,7 +391,7 @@ async function processRivalDemonLordCohorts(targetGlobalTurn){
  if(rivalDemonLordProcessingPromise)return rivalDemonLordProcessingPromise;
  const engine=$("dungeonFrame")?.contentWindow?.GameEngine;
  const simulation=window.DemonLordSimulation;
- if(!engine?.createRivalDemonLordState||!engine?.prepareRivalDemonLordSimulationState||!engine?.getRivalDemonLordAvailableActions||!engine?.executeRivalDemonLordAction||!simulation?.processDueCohorts)
+ if(!engine?.createRivalDemonLordState||!engine?.prepareRivalDemonLordSimulationState||!engine?.getRivalDemonLordAvailableActions||!engine?.executeRivalDemonLordAction||!engine?.refreshRivalDemonLordUnitVeterancy||!simulation?.processDueCohorts)
   throw new Error("The rival Demon Lord action engine is unavailable.");
  const databaseId=index.databaseId||index.storageSetId;
  const runtimeStates=new Map();
@@ -435,6 +435,20 @@ async function processRivalDemonLordCohorts(targetGlobalTurn){
     syncRivalDemonLordRecordFromState(lord,sim);
     lord.simulationState=engine.save(sim);
     return result;
+   },
+   onLordTurnEnd:(lord,turn)=>{
+    let sim=runtimeStates.get(lord.id);
+    if(!sim){
+     sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{
+      country:"Chaos",countryId:"chaos",lat:0,lng:0
+     });
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     runtimeStates.set(lord.id,sim);
+    }
+    const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
+    syncRivalDemonLordRecordFromState(lord,sim);
+    lord.simulationState=engine.save(sim);
+    return refreshed;
    }
   };
   const result=await simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
