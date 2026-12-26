@@ -178,6 +178,30 @@ test("a trap damages each failed creature individually and remains active after 
   assert.equal(E.triggerDungeonTrap(state, null, stack, trap).triggered, false, "the same party remembers the triggered trap");
 });
 
+test("individual HP from trap hits stays consistent when stacks split and recombine", () => {
+  const state = newState();
+  const trap = addTrap(state, 2, 0);
+  const stack = stackUnit({ size: 1, count: 4, hp: 400, maxHp: 400, unitMaxHp: 100 });
+  state.units.push(stack);
+
+  withRandom([0.99, 0, 0.99, 0], () => E.triggerDungeonTrap(state, null, stack, trap));
+  assert.deepEqual(stack.individualHp, [100, 100, 67, 67]);
+
+  const detached = E.splitUnitStack(state, stack.id, 2);
+  const parent = state.units.find(unit => unit.id === stack.id);
+  assert.equal(parent.count, 2);
+  assert.equal(parent.hp, 200);
+  assert.deepEqual(parent.individualHp, [100, 100]);
+  assert.equal(detached.count, 2);
+  assert.equal(detached.hp, 134);
+  assert.deepEqual(detached.individualHp, [67, 67]);
+
+  E.combineUnitStacks(state, parent.id, detached.id);
+  assert.equal(parent.count, 4);
+  assert.equal(parent.hp, 334);
+  assert.deepEqual(parent.individualHp, [100, 100, 67, 67]);
+});
+
 test("trap knowledge is isolated between separate invading parties", () => {
   const state = newState();
   const trap = addTrap(state, 2, 0);
