@@ -53,6 +53,14 @@ This document contains durable, confirmed project-wide decisions. Feature-specif
 - A creature stack's fragments are one progression owner. Aggregate their XP before level-up and mirror the resulting progression to its root and fragments. Persist the same progression state to Demon Lords, Vassals/proxies, ordinary units and named adventurers.
 - Strategic world battles stay single-roll. Tactical kills, individual active skills, passives and combat behavior are not simulated to assign credit.
 
+## Passive Demon Lord kill XP and trap-owner kill XP
+
+- When a Demon Lord is absent from a calculated battle, each kill credited to one of his own units or Vassals adds a separate passive share to the Lord: 2% of the victim's normal kill XP on explicitly Lord-owned territory, otherwise 1%. This is additive to full combatant XP/Veterancy, is not Veterancy for the Lord, and never pays for unrelated adventurers or another Lord's units.
+- If the same Demon Lord is present in the calculated battle, do not add the 1%/2% passive share; his existing 60% battle-pool allocation is the reward instead.
+- Territory ownership must be positively identified for the 2% rate. Missing or foreign ownership defaults to 1%.
+- Each individual killed by a dungeon trap awards 100% of that individual's normal kill XP to the trap/dungeon owner. Partial stack deaths count individually. Trap kills are not personal Demon Lord kills, do not create Veterancy, and do not use the player's personal 10× kill multiplier.
+- New trap rooms retain their owner Demon Lord ID. For legacy trap rooms without an owner ID, use the current dungeon owner; an explicit foreign owner is never overwritten by the current raider's identity.
+
 ## Current recovery boundary
 
 The user has reported that a detailed final message in **Diplomacy System Design (4)**, sent after the PR 35 discussion, is missing from the recoverable conversation. The exact message is not available here. Its requirements must not be inferred from other chats, summaries, or assistant recollections. Any implementation depending on that message remains blocked until its source is recovered or the user provides the requirements again.
