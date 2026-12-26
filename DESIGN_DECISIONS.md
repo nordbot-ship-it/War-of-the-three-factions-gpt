@@ -43,6 +43,16 @@ This document contains durable, confirmed project-wide decisions. Feature-specif
 - Actual stat ranks and partial SP investment/progress contribute to world power for ordinary creature stacks, Vassals and Demon Lords. Normalize individual attribute rank against the overall-rank stat component so the existing overall-rank world modifier is not counted a second time. A combatant with no usable stat data receives a neutral contribution.
 - `statInvestment` and `statProgress` are alternative/mirrored representations of partial investment, not values to add together. World power must not lose remaining points when only one field is populated or the legacy fields disagree; keep this reconciliation local to world autoresolve so tactical stat evaluation remains unchanged.
 
+## World autoresolve: casualty kill credit and ordinary XP progression
+
+- Calculated world battles award ordinary kill XP and Veterancy kill credit to surviving members based on the opposing side's actual unit losses. This is side-level casualty attribution; do not simulate individual tactical finishing blows, attacks, or kill ownership.
+- Stronger combatants receive a larger share according to their existing pre-battle world combat power. Vassals receive a 2× allocation weight relative to an ordinary combatant of equal power.
+- When a Demon Lord survives alongside other eligible allies, the Lord receives 60% of the side's kill and kill-XP pool; if only Demon Lords survive, they receive the whole pool. If no Demon Lord survives, the non-Lord survivors share the whole pool by combat power and Vassal role weight. These percentages/weights are initial, tunable balance coefficients, not fixed user-specified values.
+- Award each kill through the existing Veterancy kill-event path and distribute XP using the existing `calculateKillXP()` values and `grantCharacterXP()` progression path. This preserves normal level-ups, SP, stat investment, creature evolution and class progression rather than introducing a second leveling system.
+- Only survivors receive awards. Use whole kill credits with largest-remainder allocation and fractional XP shares; keep unallocated rewards explicit when no eligible survivor remains.
+- A creature stack's fragments are one progression owner. Aggregate their XP before level-up and mirror the resulting progression to its root and fragments. Persist the same progression state to Demon Lords, Vassals/proxies, ordinary units and named adventurers.
+- Strategic world battles stay single-roll. Tactical kills, individual active skills, passives and combat behavior are not simulated to assign credit.
+
 ## Current recovery boundary
 
 The user has reported that a detailed final message in **Diplomacy System Design (4)**, sent after the PR 35 discussion, is missing from the recoverable conversation. The exact message is not available here. Its requirements must not be inferred from other chats, summaries, or assistant recollections. Any implementation depending on that message remains blocked until its source is recovered or the user provides the requirements again.
