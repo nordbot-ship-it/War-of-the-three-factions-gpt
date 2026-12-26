@@ -1213,11 +1213,22 @@
   }
   function rivalPartyMembers(rival,slot,assignments){
     const ids=new Set(list(assignments[String(slot)]).map(String));
-    return list(rival.members||rival.army).filter(member=>
+    const available=list(rival.members||rival.army).filter(member=>
       ids.has(String(member?.id||""))&&member&&
-      !["dead","defeated","captured","inactive","released","absorbed"].includes(String(member.status||"active"))&&
+      !["dead","defeated","captured","inactive","released","absorbed","imprisoned"].includes(String(member.status||"active"))&&
       number(member.hp,1)>0&&number(member.count,1)>0
     );
+    const includedVassals=new Set(available
+      .filter(member=>member._raidMemberType==="vassal")
+      .map(member=>String(member.id)));
+    return available.filter(member=>{
+      if(member._raidMemberType==="unit"){
+        const owner=String(member.attachedVassalId||"");
+        return !!owner&&includedVassals.has(owner);
+      }
+      return member._raidMemberType==="vassal"||
+        member._raidMemberType==="demon_lord";
+    });
   }
   function processRivalDemonLords(world,tiles,engineState,state,day,options){
     const registry=registryOf(engineState);
