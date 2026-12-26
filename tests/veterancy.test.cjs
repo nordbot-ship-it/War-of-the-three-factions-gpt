@@ -197,7 +197,10 @@ test("every creature catalog Veteran pool upgrades its matching evolutionary ski
         assert.ok(output(upgraded) > output(source), root.id + " " + upgraded.name + " must outperform its source");
         if (previousTier) {
           assert.ok(output(upgraded) > output(previousTier[index]),
-            root.id + " " + upgraded.name + " must not regress below the preceding Veteran tier");
+            root.id + " " + upgraded.name + " must not regress below the preceding Veteran tier: " +
+            JSON.stringify({tier,source:source.name,actionType:source.actionType,baseSkillId:upgraded.baseSkillId,
+              current:{damageMultiplier:upgraded.damageMultiplier,baseDamage:upgraded.baseDamage,baseHealing:upgraded.baseHealing,baseShield:upgraded.baseShield,statusEffects:upgraded.statusEffects},
+              previous:{actionType:previousTier[index].actionType,damageMultiplier:previousTier[index].damageMultiplier,baseDamage:previousTier[index].baseDamage,baseHealing:previousTier[index].baseHealing,baseShield:previousTier[index].baseShield,statusEffects:previousTier[index].statusEffects}}));
         }
       }
       previousTier = veteranPool;
