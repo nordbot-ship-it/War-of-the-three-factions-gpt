@@ -68,21 +68,36 @@ test("monster stacks invest into their strongest uncapped stat and keep SP when 
   assert.equal(capped.sp, 3);
 });
 
-test("career veterancy promotes from visible career criteria without changing character XP or level", () => {
+test("combat contribution earns Veterancy XP and each star grants one separate stat point", () => {
   const hero = makeHero();
   const before = { level: hero.level, xp: hero.xp, totalXP: hero.totalXP };
 
-  for (let i = 0; i < 3; i++) E.recordVeterancyEvent(null, hero, "kill", { targetRank: "F", targetId: "mob-" + i });
-  E.recordVeterancyEvent(null, hero, "battle", { won: false, survived: true, label: "Test battle" });
+  for (let i = 0; i < 3; i++) E.recordVeterancyEvent(null, hero, "battle", { won: true, survived: true, label: "Test battle" });
 
   const summary = E.getVeterancySummary(hero);
-  assert.equal(summary.rank, "Blooded");
-  assert.equal(summary.nextRank, "Seasoned");
+  assert.equal(summary.stars, 1);
+  assert.equal(summary.rank, "1 Star");
+  assert.equal(summary.xp, 120);
+  assert.equal(summary.xpForNextStar, 250);
+  assert.equal(summary.career.battles, 3);
+  assert.equal(summary.career.battlesSurvived, 3);
+  assert.equal(summary.career.battlesWon, 3);
   assert.deepEqual(before, { level: hero.level, xp: hero.xp, totalXP: hero.totalXP });
-  assert.equal(summary.career.kills, 3);
-  assert.equal(summary.career.battlesSurvived, 1);
-  assert.equal(summary.history.filter(entry => entry.type === "promotion" && entry.rank === "Blooded").length, 1);
-  assert.ok(summary.criteria.some(item => item.key === "kills" && item.current === 3 && item.required === 10));
+  assert.equal(hero.veterancySP, 0, "non-Demon-Lord characters automatically invest Veterancy SP");
+  assert.equal(hero.statProgress.Power, 1, "the class-based allocator invests the earned Veterancy point");
+});
+
+test("Demon Lord keeps Veterancy stat points available for manual investment", () => {
+  const dl = { id: "player", isDemonLord: true, level: 20, rank: "A", overallRank: "A", sp: 0,
+    statRanks: { Body: "A", Power: "A", Magic: "A", Mana: "A", Knowledge: "A" },
+    statProgress: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 },
+    statInvestment: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 } };
+  for (let i = 0; i < 3; i++) E.recordVeterancyEvent(null, dl, "battle", { won: true, survived: true });
+  assert.equal(E.getVeterancySummary(dl).stars, 1);
+  assert.equal(dl.veterancySP, 1);
+  const invested = E.investVeterancyStat(dl, "Power", 1);
+  assert.equal(invested.remainingVeterancySP, 0);
+  assert.equal(dl.statProgress.Power, 1);
 });
 
 test("only the actual killer receives career kill credit and rank alone is not a special kill", () => {
@@ -213,7 +228,7 @@ test("summoned monster stack veterancy survives save and load", () => {
 
   const [unitKey] = candidate;
   const stack = E.summonUnit(state, unitKey, 4, { x: 1, y: 1 }, true);
-  for (let i = 0; i < 3; i++) E.recordVeterancyEvent(state, stack, "kill", { targetRank: "F" });
+  for (let i = 0; i < 3; i++) E.recordVeterancyEvent(state, stack, "kill", { target: { unitKey: "weak-mob", rank: "F", level: 1 } });
   E.recordVeterancyEvent(state, stack, "battle", { survived: true, won: true });
 
   const loaded = E.load(E.save(state));
@@ -221,11 +236,39 @@ test("summoned monster stack veterancy survives save and load", () => {
   assert.ok(restored.veterancyRecord);
   assert.equal(restored.veterancyRecord.career.kills, 3);
   assert.equal(restored.veterancyRecord.career.battlesSurvived, 1);
-  assert.equal(restored.veterancyRank, "Blooded");
+  assert.equal(restored.veterancyStars, 0, "save/load preserves Veterancy XP even before a star is earned");
+  assert.ok(restored.veterancyXP > 0);
   assert.equal(restored.veterancyPerks, undefined);
   assert.equal(restored.veterancyModifiers, undefined);
   assert.equal(restored.veterancyRecord.career.deaths, undefined);
   assert.equal(restored.veterancyRecord.career.woundsReceived, undefined);
+});
+
+test("lifetime behavior is committed after battle and shapes averaged AI preferences", () => {
+  const state = createState();
+  const gunner = makeHero({
+    id: "gunner", classPersonality: { movement: { maintain_distance: 50 }, formation: { backline: 50 } },
+    rank: "C", level: 10
+  });
+  state.units = [gunner];
+  const mage = { id: "enemy-mage", role: "mage", rank: "B", level: 12, status: "active", hp: 100, maxHp: 100 };
+  E.recordVeterancyContribution(state, gunner, mage, "damage", 100, { x: 0, y: 0 }, { x: 5, y: 0 }, 1);
+  assert.equal(gunner.veterancyRecord.behaviorTotals.longRange, 0);
+  assert.ok(gunner.veterancyRecord.pendingBehaviorScores.longRange > 0);
+  E.recordVeterancyEvent(state, gunner, "battle", { won: true, survived: true });
+  const summary = E.getVeterancySummary(gunner);
+  assert.ok(summary.behaviorTotals.longRange > 0);
+  assert.ok(summary.behaviorTotals.precision > 0);
+  assert.ok(gunner.veterancyPersonality.movement.maintain_distance > 50);
+  assert.ok(gunner.playstyle.movement.maintain_distance >= 50);
+});
+
+test("damage contribution also awards Veterancy XP to the unit absorbing the hit", () => {
+  const attacker = makeHero({ id: "attacker" });
+  const defender = makeHero({ id: "defender" });
+  E.recordVeterancyContribution(null, attacker, defender, "damage", 80, { x: 0, y: 0 }, { x: 1, y: 0 }, 1);
+  assert.ok(E.getVeterancySummary(attacker).xp > 0);
+  assert.ok(E.getVeterancySummary(defender).xp > 0);
 });
 
 test("national leader deceitfulness and loyalty drive diplomatic deception chance", () => {
