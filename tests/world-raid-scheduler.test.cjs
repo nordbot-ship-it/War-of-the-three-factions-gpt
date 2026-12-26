@@ -746,7 +746,7 @@ test("registered rival Demon Lords independently dispatch world raids from their
   assert.equal(expedition.destinationTileId, "D");
 });
 
-test("autonomous rival raid dispatch sends only the Demon Lord's eligible Vassal march roster", () => {
+test("autonomous rival dispatch has no five-Vassal cap and sends only escorted stacks", () => {
   const game = fixture();
   Scheduler.registerDungeon(game.world, {
     id: "march-target-lair",
@@ -760,7 +760,7 @@ test("autonomous rival raid dispatch sends only the Demon Lord's eligible Vassal
     lootPotential: 80,
     publicKnowledge: true
   });
-  const vassals = Array.from({ length: 5 }, (_, index) => ({
+  const vassals = Array.from({ length: 8 }, (_, index) => ({
     id: "march-vassal-" + index,
     name: "March Vassal " + index,
     status: "loyal",
@@ -795,7 +795,7 @@ test("autonomous rival raid dispatch sends only the Demon Lord's eligible Vassal
   };
   const actor = buildRivalDemonLordWorldRaidActor(rivalRecord, 1);
   actor.nextDecisionDay = 1;
-  assert.equal(actor.members.length, 10);
+  assert.equal(actor.members.length, 16);
   let dispatchedMembers = null;
   const options = {
     ...game.schedulerOptions(813),
@@ -806,10 +806,10 @@ test("autonomous rival raid dispatch sends only the Demon Lord's eligible Vassal
   };
   Scheduler.registerRivalDemonLord(game.world, actor);
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, options);
-  assert.equal(dispatchedMembers.length, 10);
+  assert.equal(dispatchedMembers.length, 16);
   assert.equal(dispatchedMembers.some(member => member.id === rivalRecord.id), false);
-  assert.equal(dispatchedMembers.filter(member => member._raidMemberType === "vassal").length, 5);
-  assert.equal(dispatchedMembers.filter(member => member.attachedVassalId).length, 5);
+  assert.equal(dispatchedMembers.filter(member => member._raidMemberType === "vassal").length, 8);
+  assert.equal(dispatchedMembers.filter(member => member.attachedVassalId).length, 8);
   const operation = Object.values(Scheduler.ensure(game.world, 1).pendingOperations)
     .find(item => item.operationType === "rival_raid" && item.rivalId === rivalRecord.id);
   assert.ok(operation, "the restricted Vassal roster should still launch through the real scheduler");
