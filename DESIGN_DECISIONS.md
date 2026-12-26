@@ -35,6 +35,14 @@ This document contains durable, confirmed project-wide decisions. Feature-specif
 - Update the records as work happens, not retrospectively from memory after a conversation is lost.
 - Clearly mark information as **USER-SPECIFIED**, **REPOSITORY-VERIFIED**, **HISTORICAL CONTEXT**, or **UNVERIFIED / ASSUMPTION** where provenance matters.
 
+## World autoresolve: aggregate Veterancy and actual stat progression
+
+- Veterancy stars do **not** provide a flat attribute bonus or automatically grant passive perks. Preserve this distinction between star progression and the stat points that the stars award.
+- World autoresolve is a strategic power estimate, not a second tactical combat simulator. Represent the aggregate Veterancy quality as a percentage power multiplier for Vassals and a Demon Lord only when that Demon Lord is actually in the battle roster. Do not add that special multiplier to ordinary creature stacks or regular adventurers.
+- Do not execute individual active Veteran skills, passive effects, learned behavioral decisions, tactical buffs, healing, control or debuffs in world autoresolve. Those remain tactical-combat systems.
+- Actual stat ranks and partial SP investment/progress contribute to world power for ordinary creature stacks, Vassals and Demon Lords. Normalize individual attribute rank against the overall-rank stat component so the existing overall-rank world modifier is not counted a second time. A combatant with no usable stat data receives a neutral contribution.
+- `statInvestment` and `statProgress` are alternative/mirrored representations of partial investment, not values to add together. World power must not lose remaining points when only one field is populated or the legacy fields disagree; keep this reconciliation local to world autoresolve so tactical stat evaluation remains unchanged.
+
 ## Current recovery boundary
 
 The user has reported that a detailed final message in **Diplomacy System Design (4)**, sent after the PR 35 discussion, is missing from the recoverable conversation. The exact message is not available here. Its requirements must not be inferred from other chats, summaries, or assistant recollections. Any implementation depending on that message remains blocked until its source is recovered or the user provides the requirements again.
