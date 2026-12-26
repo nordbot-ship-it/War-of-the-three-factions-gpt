@@ -684,6 +684,8 @@ function setStrongDiplomaticAcceptance(state, country) {
 function createCountryIntelReport(state, sourceCountryId, targetType, targetId, targetName) {
   const party = E.getAdventurerParties(state, sourceCountryId)[0];
   assert.ok(party, "The source country should have an adventurer party for field intelligence.");
+  const owner = state.world.intelligence.order.countries[sourceCountryId] || { reports: [] };
+  const oldReportIds = new Set(owner.reports.map(item => item.id));
   const operation = E.startAdventurerIntelOperation(state, {
     countryId: sourceCountryId,
     partyId: party.id,
@@ -695,9 +697,7 @@ function createCountryIntelReport(state, sourceCountryId, targetType, targetId, 
   state.meta.turn = operation.dueTurn;
   state.meta.day = operation.startDay + 1;
   E.tickIntelOperations(state);
-  const completed = state.world.intelligence.operations[operation.id];
-  const owner = state.world.intelligence.order.countries[sourceCountryId];
-  const report = owner.reports.find(item => item.id === completed.reportId);
+  const report = owner.reports.find(item => !oldReportIds.has(item.id) && item.targetType === targetType && String(item.targetId) === String(targetId));
   assert.ok(report, "The completed country mission should create its persistent report.");
   return report;
 }
@@ -714,6 +714,7 @@ function createDemonLordIntelReport(state, targetCountryId, targetName) {
     knowledge: "C",
     equipment: { weapon: { kind: "weapon", name: "Field Sword", durability: 100 } }
   });
+  const oldReportIds = new Set(state.world.intelligence.demonLord.reports.map(item => item.id));
   const operation = E.startDemonLordIntelOperation(state, {
     vassalId: vassal.id,
     targetType: "country",
@@ -725,8 +726,8 @@ function createDemonLordIntelReport(state, targetCountryId, targetName) {
   state.meta.turn = operation.dueTurn;
   state.meta.day = operation.startDay + 1;
   E.tickIntelOperations(state);
-  const completed = state.world.intelligence.operations[operation.id];
-  const report = state.world.intelligence.demonLord.reports.find(item => item.id === completed.reportId);
+  const report = state.world.intelligence.demonLord.reports.find(item => !oldReportIds.has(item.id) &&
+    item.targetType === "country" && String(item.targetId) === String(targetCountryId));
   assert.ok(report, "The completed Vassal mission should create its persistent Demon Lord report.");
   return report;
 }
