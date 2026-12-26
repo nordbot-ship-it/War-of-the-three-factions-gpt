@@ -6087,6 +6087,8 @@
     if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
     if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
     const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
+    s.player.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
+    s.player.lastVeterancyWeaponType=String(s.player.equipment?.weapon?.type||style||"").toLowerCase();
     const physical=category==="melee"||category==="ranged";
     if(physical){initializeStamina(s.player);if(s.player.stamina<2)throw new Error("Not enough stamina. Physical attacks require 2 stamina.");}
     const manaCost=physical?0:manaCostForSpell(s.player,{strength:attack.damage,duration:0});if(!physical){initializeMana(s.player);if(s.player.mana<=effectiveMaxMana(s.player)*.05)throw new Error("Mana is too low to cast spells or use mana skills.");if(s.player.mana<manaCost)throw new Error("Not enough mana. This spell requires "+manaCost+" mana.");}
@@ -6480,6 +6482,8 @@
     const hitEnemy=(ally,target)=>{
       const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
       const reach=ownReach(ally),ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
+      ally.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
+      ally.lastVeterancyWeaponType=String(ally.equipment?.weapon?.type||ally.weaponType||category).toLowerCase();
       const physical=category==="melee"||category==="ranged";
       const passive=creaturePassiveModifiers(ally);
       if(physical){initializeStamina(ally);const cost=Math.max(1,Math.ceil(2*passive.staminaCostMultiplier));if(ally.stamina<cost){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=cost;}
@@ -6564,6 +6568,8 @@
       const selected=system.chooseTacticalAction(actions,preferences,actor.playstyle?.party_leadership||{},.12,system.hashSeed(actor.id+":"+b.turn+":"+String(defaultTarget?.id||"")));
       if(!selected?.skill||!selected.target)return 0;
       const skill=selected.skill,target=selected.target,actionType=skill.actionType||"physical";
+      actor.lastVeterancyActionType=actionType;actor.lastVeterancySkillTags=Array.isArray(skill.tags)?skill.tags.slice():[];
+      actor.lastVeterancyWeaponType=String(skill.weaponType||skill.tags?.find(tag=>/explosive|bomb|grenade/.test(String(tag)))||actor.weaponType||"").toLowerCase();
       const bpCost=Math.max(1,Math.ceil(Number(skill.bpCost)||2)),resourceKey=["physical","ranged"].includes(actionType)?"stamina":"mana";
       const costMultiplier=resourceKey==="stamina"?passives.staminaCostMultiplier:passives.manaCostMultiplier;
       const resourceCost=Math.max(0,Math.ceil((resourceKey==="stamina"?Number(skill.staminaCost)||0:Number(skill.manaCost)||0)*costMultiplier));
@@ -7891,6 +7897,9 @@
             :null;
           const chosenSkill=chosenAction?.skill||null;
           if(chosenSkill){
+            enemy.lastVeterancyActionType=chosenSkill.actionType||"physical";
+            enemy.lastVeterancySkillTags=Array.isArray(chosenSkill.tags)?chosenSkill.tags.slice():[];
+            enemy.lastVeterancyWeaponType=String(chosenSkill.weaponType||chosenSkill.tags?.find(tag=>/explosive|bomb|grenade/.test(String(tag)))||enemy.weaponType||"").toLowerCase();
             const isSupport=chosenSkill.actionType==="support";
             const healing=Number(chosenSkill.baseHealing)||0,shield=Number(chosenSkill.baseShield)||0;
             const effectKeys=(chosenSkill.statusEffects||[]).map(effect=>effect.key);
@@ -8017,6 +8026,8 @@
           if(style==="power")base=Math.ceil(base*1.5);
           if(style==="dexterity")base=Math.max(1,Math.ceil(base*.75));
           const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
+          enemy.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
+          enemy.lastVeterancyWeaponType=String(enemy.equipment?.weapon?.type||enemy.weaponType||category).toLowerCase();
           const physical=category==="melee"||category==="ranged";
           if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
           else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<cost||resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
