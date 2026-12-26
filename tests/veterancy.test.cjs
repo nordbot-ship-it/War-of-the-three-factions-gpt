@@ -99,7 +99,7 @@ test("career history does not count wounds or deaths", () => {
   assert.equal(summary.history.some(entry => entry.type === "death"), false);
 });
 
-test("class and career personalities reinforce or offset through the additive neutral baseline", () => {
+test("class and career personalities are averaged preference by preference", () => {
   const reinforced = {
     classPersonality: { action_preferences: { attack: 70 } },
     veterancyPersonality: { action_preferences: { attack: 70 } }
@@ -111,7 +111,7 @@ test("class and career personalities reinforce or offset through the additive ne
 
   E.attachClassPlaystyles([reinforced, opposed], { classes: [] });
 
-  assert.equal(reinforced.playstyle.action_preferences.attack, 90);
+  assert.equal(reinforced.playstyle.action_preferences.attack, 70);
   assert.equal(opposed.playstyle.action_preferences.attack, 50);
 });
 
