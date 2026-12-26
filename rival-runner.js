@@ -77,7 +77,7 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const isDead = recordStatus === "dead" || leaderHp <= 0;
  // Newly generated Lords are registered immediately but stay out of the raid
  // queue until their first cohort pass has produced a living unit roster.
- const isEligible = !isDead && recordStatus === "active" && simulated && livingUnits.length > 0;
+ const isEligible = !isDead && recordStatus === "active" && simulated;
  const safeDay = Math.max(1, Math.floor(Number(day) || 1));
  return {
   id, name: leader.name, countryId: lord.countryId || null, faction: "chaos",
