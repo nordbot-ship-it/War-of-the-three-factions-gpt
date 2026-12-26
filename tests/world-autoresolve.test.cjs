@@ -20,6 +20,7 @@ global.window = {
 };
 
 require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
 require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
@@ -639,5 +640,41 @@ test("world battle progression persists named adventurer levels and class skill 
   } finally {
     window.GameSkillCatalogue = previousCatalogue;
   }
+});
+
+test("dead world-battle members receive no kill or XP credit when no survivor remains", () => {
+  const game = createWorldState();
+  let roll = 0;
+  const random = () => {
+    roll++;
+    return roll >= 3 && roll <= 4 ? 0.01 : 0.5;
+  };
+  const attacker = simpleCombatant("dead-attacker", {
+    unitKey: "slime", stackRootId: "dead-attacker"
+  });
+  const defender = simpleCombatant("dead-defender", {
+    unitKey: "slime", stackRootId: "dead-defender"
+  });
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "world-no-survivors", mission: "demon_party_hunt" },
+    attackerMembers: [attacker],
+    defenderMembers: [defender],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random
+  });
+
+  assert.equal(result.battleReport.winner, null);
+  assert.equal(result.attackerRoster[0].status, "dead");
+  assert.equal(result.defenderRoster[0].status, "dead");
+  for (const side of [result.battleReport.progressionAwards.attacker, result.battleReport.progressionAwards.defender]) {
+    assert.equal(side.killsAvailable, 1);
+    assert.equal(side.killsAssigned, 0);
+    assert.equal(side.unassignedKills, 1);
+    assert.equal(side.xpAssigned, 0);
+    assert.equal(side.recipients.length, 0);
+  }
+  assert.equal(Number(result.attackerRoster[0].xp) || 0, 0);
+  assert.equal(Number(result.defenderRoster[0].xp) || 0, 0);
 });
 
