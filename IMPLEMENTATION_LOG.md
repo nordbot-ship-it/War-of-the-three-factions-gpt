@@ -1,3 +1,46 @@
+## 2026-12-26 — Apply Demon Lord march limits to player-controlled world dispatch
+
+**Status:** Implemented and CI-verified.  
+**Scope extension baseline:** `98881a8b1139a854ed3c58ed22e89d3370559fcf`.  
+**Scope extension requirements commit:** `452e0d034e962832a3cda9f761c39e00c590decf`.  
+**Verified source/test head:** `faa89a062c2fbb193ef82812fce1f77548a513a8`.
+
+### Behavior implemented
+
+- The player-controlled Demon Lord's new world-map dispatch uses the same shared outgoing-march roster builder as autonomous rivals.
+- Below Demon Lord level 10, the player Lord cannot be selected for a new march; at level 10+, the Lord is eligible as one additional member.
+- The player raid-party selector disables the Demon Lord below level 10 and disables ordinary unattached summoned stacks and Vassal proxy units as separate march members. Eligible Vassals and their exact attached stacks remain selectable.
+- A new player dispatch is filtered against the eligible roster even if an older saved raid-party selection contains ineligible IDs.
+- Once a player expedition has left home and is in transit/encounter, its saved member IDs are preserved; members are not retroactively removed because the Lord's level or roster changes during the journey.
+- The shared Vassal eligibility rule allows living/injured Vassals who are not dead, captured, imprisoned, released, retired, or away on an intelligence mission.
+- Home defense remains unchanged. The player's local Demon Lord and garrison are not filtered by the outgoing-march rule.
+
+### Files changed
+
+- `index.html` — player outgoing roster projection, dispatch filtering, selector eligibility, and in-progress roster preservation.
+- `rival-runner.js` — shared Vassal eligibility predicate adjustment used by both player and rival projections.
+- `rival-worker.js` — updated runner cache key.
+- `tests/rival-world-raid-integration.test.cjs` — player pseudo-record 5+5 and level-10 1+5+5 regression.
+- `SYSTEMS.md` — clarified that the departure rules apply to player and rival world marches.
+
+### Key commits
+
+- Scope extension requirements-first: `452e0d034e962832a3cda9f761c39e00c590decf`.
+- Player march filtering and roster UI: `3c0adbd1eeaa9129e89aa4d96c13147b1098561f`.
+- Shared living-Vassal eligibility: `29c03c2680d8b31f4591e9199710e3e4f6d91e6a`.
+- Player composition regression: `e0ad8e2f03a8d63b7b76254d3f9c05fe1918965a`.
+- Page and Worker cache refreshes: `42cf7f0e02a023ac1d88f21383a3432ae49e4f20`, `faa89a062c2fbb193ef82812fce1f77548a513a8`.
+- SYSTEMS documentation: `420f2223ac014268244be3198efc8fcf3ca0bdba`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run [#51997706281](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51997706281) on final source/test head `faa89a062c2fbb193ef82812fce1f77548a513a8`: **success**.
+- Configured Node regression suite: **340 passed, 0 failed**.
+- Syntax checks passed for the page, shared runner, Worker, and embedded scripts.
+- No save-format change, new save migration, or change to the in-progress player expedition roster.
+
+---
+
 ## 2026-12-26 — Enforce Demon Lord personal-march and Vassal escort limits
 
 **Status:** Implemented and CI-verified.  
