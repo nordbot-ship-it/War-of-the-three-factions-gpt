@@ -1523,13 +1523,14 @@
   function combatStatPoints(unit,stat) {
     const key=statKey(stat),cap=key[0].toUpperCase()+key.slice(1);
     const pools=[unit?.statPoints,unit?.statProgress,unit?.statInvestment,unit?.allocatedStats,unit?.attributes,unit?.stats];
+    let points=null;
     for(const pool of pools){
       const value=pool?.[cap]??pool?.[key];
-      if(Number.isFinite(Number(value))&&value!=="" )return Math.max(0,Number(value));
+      if(Number.isFinite(Number(value))&&value!=="")points=Math.max(points??0,Math.max(0,Number(value)));
     }
     const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["powerSPLevel","powerSP","powerLevel"],magic:["magicSPLevel","magicSP","magicLevel"]};
-    for(const field of aliases[key]||[])if(Number.isFinite(Number(unit?.[field])))return Math.max(0,Number(unit[field]));
-    return 0;
+    for(const field of aliases[key]||[])if(Number.isFinite(Number(unit?.[field])))points=Math.max(points??0,Math.max(0,Number(unit[field])));
+    return points??0;
   }
   const CHARACTER_STAT_NAMES=Object.freeze(["Magic","Mana","Body","Power","Knowledge"]);
   const CHARACTER_STAT_RANKS=Object.freeze(["F","E","D","C","B","A","S"]);
