@@ -260,6 +260,8 @@ The current rank thresholds are:
 | Legendary | 100 confirmed kills; 40 battles survived; 20 victories; 3 Demon Lord kills |
 | Mythic | 200 confirmed kills; 75 battles survived; 40 victories; 10 Demon Lord kills; 10 objectives completed |
 
+**Threshold caveat:** these numerical thresholds are the values currently in code. They have not yet been checked against the full earlier veterancy design discussion and should not be treated as confirmed final values.
+
 The next rank and each individual current/required value are displayed on the adventurer detail panel. A confirmed kill is credited to the actual killer only. Vassal kills are counted by vassal identity, not by the target's overall rank; Demon Lord kills are counted by Demon Lord identity, not generic boss/leader flags. Assisting units receive neither kill credit nor the killer's XP. A monster stack earns and stores career events as one collective root stack; splitting it does not create independent veterancy. Tactical battles and world autoresolves record participation, victory, survival, and objective completion. Wounds and deaths are not veterancy metrics. A small bounded event history is retained on each record.
 
 Promotion rewards are intended to be new veterancy skills that replace the previous veterancy skill, rather than stacking generic passive perks or flat attribute bonuses. The previous passive-perk and attribute-bonus implementation has been removed. The exact veterancy skill replacement chain still needs to be restored from the original design discussion; it is not implemented by this progression patch. Evolved monsters retain the same stack career record, title, and learned behavioural profile.
