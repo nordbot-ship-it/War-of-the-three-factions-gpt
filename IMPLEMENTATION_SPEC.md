@@ -1,3 +1,64 @@
+## Current task: Allow up to three concurrent Demon Lord world parties
+
+**Status:** Requirements recorded; implementation pending.  
+**Date:** 2026-12-26  
+**Task type:** Concurrent player and autonomous rival Demon Lord expedition slots, independent party routing, and non-overlapping Vassal group allocation.  
+**Requirements source:** Current user request in this conversation.  
+**Verified pre-code main commit:** `ed53c23da51954077a860f56ba5635eccebba860`.  
+**Verified pre-code files:** `IMPLEMENTATION_SPEC.md` = `df6421376c459b5cb4865370365e94829acd7d38`; `IMPLEMENTATION_LOG.md` = `def87ff223e80b3e7d955600b177c888d4e499a8`; `SYSTEMS.md` = `c22c4e893f3d12588fdde4f976563b7f791c3732`; `index.html` = `7b863612210803aa526de2520bb2dcf4bf5300cd`; `rival-runner.js` = `0d6498631f2ff5e635e10d367b76d7bb93d43fe0`; `world-expeditions.js` = `5ec99e756d5f11e9f776b4a1026984b9e4a04702`; `world-raid-scheduler.js` = `c423a330c1e94b09bae7ca040fab8944fa916341`; `tests/world-expeditions.test.cjs` = `55176a2f9e8d8963bd53ebcd64b25bd2134d391d`; `tests/world-raid-scheduler.test.cjs` = `9da54fc229f78fb78b411539e14e29b4f97dec6d`; `tests/rival-world-raid-integration.test.cjs` = `73529027c21eea5eebef7b5ab350f24d0859e2b0`.  
+**Pre-code rule:** Commit and read back this requirements record before editing gameplay/source files.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. Each Demon Lord may have **up to three world parties deployed concurrently**. Three is a hard maximum per Demon Lord, not a global world-wide limit.
+2. This extends both the player-controlled Demon Lord and autonomous rival Demon Lords.
+3. A party slot is occupied while its expedition is travelling, engaged in an encounter / awaiting tactical resolution, or stationed at its destination after arrival. Arriving does not automatically free a slot: a party stationed away from home can defend/hold that territory and counts as deployed.
+4. A player party frees its slot after it returns to the Demon Lord's home territory (including a completed recall). The player may redirect/redeploy one of its own existing deployed parties without consuming a fourth slot.
+5. Autonomous rival parties may be re-tasked through their existing party slot after that party's current operation is resolved and its existing destination cooldown permits a new order. Re-tasking the same slot replaces/archives its previous expedition; it does not create an extra party.
+6. Each concurrent party must have its own non-overlapping member roster. No Vassal, attached stack, or Demon Lord may be present in two simultaneously deployed parties.
+7. When a rival has enough eligible Vassals, its AI should distribute Vassals and their attached stacks across up to three independent parties and dispatch them to distinct known target territories. Each Vassal and its attached stack stay together. A Demon Lord who is eligible to march at level 10+ may be assigned to only one of the three groups. Under level 10 the Lord remains home. The existing escort rule remains: a regular unit only marches with its own included Vassal, one attached stack maximum per Vassal, and the Demon Lord is not an escort.
+8. Do not create empty/invalid parties. If there are fewer than three usable group rosters or target territories, send only the number of valid parties available.
+9. Existing saves with one active player expedition or one active rival expedition must continue to load as a single occupied slot; do not duplicate its current roster into newly created parties.
+
+### Implementation requirements
+
+- Add one shared maximum of `3` party deployments per Demon Lord and enforce it centrally when player or rival world expeditions are created, so bypassing a UI/scheduler path cannot exceed the cap.
+- Treat a deployment as occupied while expedition status is `in_transit`, `encounter`, or `arrived`, except an expedition whose mission status is `returned` (or one archived/cancelled/failed/wiped). Preserve old player and rival expedition records; no save-format bump or destructive migration.
+- Extend `world-expeditions.js` so player expeditions are indexed by the configured raid-party ID, multiple player expeditions can move in parallel, and per-expedition movement receives that expedition's own member roster. Keep `playerActiveId` and no-party-argument APIs as a backward-compatible legacy fallback.
+- Support dispatch, redirect, recall, selected-party state, map markers/routes, and UI display for up to three independent player parties. Party membership remains locked while that particular party is deployed, and a returned party may be dispatched again.
+- Persist player `raidPartyId` and Demon Lord identity on each expedition. When a player party returns home, mark its mission status `returned` so its deployment slot is released. Keep encounter handling independent per expedition.
+- For autonomous rivals, persist up to three party-slot roster assignments in the scheduler actor record and preserve these scheduler-owned assignments during cohort actor refreshes. Legacy active expedition records without an explicit slot/member roster must remain a single legacy slot and must not be duplicated.
+- Split each rival's available march roster into at most three non-overlapping groups. Keep each Vassal together with its one attached stack; assign the Demon Lord to only one group when level 10+; do not put unattached units or proxy duplicates into any group. Assign newly eligible Vassals/attached stacks to an available/least-loaded slot without duplicating active members.
+- Rival dispatch must count current deployed expeditions per Lord, reuse a ready existing slot only after its operation and cooldown permit, and never dispatch a fourth slot. If enough groups/targets are ready, it may dispatch up to three parties for one Lord in the same scheduler pass. Each group must target a distinct eligible known territory while other parties are deployed there.
+- Tactical hydration and autoresolution must use only the member IDs assigned to that particular rival expedition, not the rival's entire combined roster. Battle outcomes must merge the changed party members back into the full persistent rival simulation without overwriting updates from other parties resolved in the same day.
+- Only update the Demon Lord's world position when the Demon Lord himself was in that expedition; a Vassal-only party must not move the at-home Demon Lord.
+- Render the deployed-party count (`0/3` through `3/3`) and show each player party's own status/route. A full cap disables only creation of a new party deployment; a current party may still be redirected or recalled.
+- Update `SYSTEMS.md`, this specification, and `IMPLEMENTATION_LOG.md`. No save schema/version change.
+
+### Acceptance criteria
+
+- A player can deploy three different raid parties concurrently; a fourth distinct deployment is rejected. A single party can be redirected without increasing the active count.
+- A player party in transit, encounter, or stationed after arrival counts toward the cap. Completing its return home releases exactly one slot; it can then be deployed again.
+- Daily player movement advances every in-transit player expedition using that expedition's own saved member IDs and current member stats, not the currently selected party's roster.
+- Existing single-player-expedition saves remain readable and are treated as occupying one slot.
+- An autonomous rival with eight eligible Vassals and eight distinct attached stacks can dispatch three non-overlapping parties. All 16 Vassal/stack members appear exactly once across the deployed groups; no group sends a stack without its own Vassal.
+- At level 9 no party contains the Demon Lord. At level 10+ the Demon Lord appears in exactly one party and never appears in a second party.
+- When three groups dispatch, they use three distinct eligible targets; no fourth party slot is created. If fewer valid targets/groups exist, only those are dispatched.
+- Tactical battle resolution for one rival party receives only that party's assigned roster. Its results merge back without discarding the other groups' saved progression/HP.
+- Resolving a Vassal-only raid does not move the Demon Lord's own location. Reusing a party slot archives/replaces only that party's previous expedition.
+- Home-defense composition, Vassal escort rules, arrived deployment visibility, and existing cooldown behavior remain valid. No save-format migration or version bump.
+
+### Expected files
+
+- `world-expeditions.js` — deployment counting/cap enforcement, multi-player expedition indexing, movement, recall and return handling.
+- `index.html` — independent player party lookup, member snapshot/movement bridge, cap/status UI, and multi-route map overlay.
+- `world-raid-scheduler.js` — persistent three-slot rival allocation, non-overlapping group dispatch, target reservation, filtered tactical rosters, and Demon Lord position handling.
+- `rival-runner.js` — preserve scheduler-owned party-slot assignments during cohort actor refreshes.
+- `tests/world-expeditions.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/rival-world-raid-integration.test.cjs` — cap, lifecycle, independent movement, legacy compatibility, split-group and tactical roster tests.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, and `IMPLEMENTATION_LOG.md` — durable rule and verification record.
+
+---
+
 ## Current task: Remove Vassal-count cap assumptions and require Vassal escort pairing
 
 **Status:** Implemented; all new march regressions and JavaScript syntax checks passed. The full configured suite has two unrelated failures also present on the pre-change baseline.  
