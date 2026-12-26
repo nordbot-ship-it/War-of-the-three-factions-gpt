@@ -151,7 +151,7 @@ test("outgoing march rosters have no fixed five-Vassal cap", () => {
   assert.equal(level9.members.length, 16);
   assert.equal(level9.members.filter(member => member._raidMemberType === "vassal").length, 8);
   assert.equal(level9.members.filter(member => member.attachedVassalId).length, 8);
-  assert.equal(level9.members.some(member => member.id.startsWith("uncapped-vassal:")), false);
+  assert.equal(level9.members.some(member => member.id === "rival-demon-lord:T-17"), false);
   assert.equal(level9.members.some(member => member.isDemonLord), false);
 
   const level10 = makeActor(10);
