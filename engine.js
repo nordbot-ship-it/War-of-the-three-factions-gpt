@@ -5275,6 +5275,7 @@
         const definition=UNIT_CATALOG[character.unitKey];
         character.classPersonality=normalizePlaystyle(definition?.playstyle||character.classPersonality||character.playstyle||{});
         character.creatureSkillPools=!!definition?.creatureSkillPools;
+        if(character.creatureSkillPools)ensureCreatureSkillState(character,definition);
       }
       applyVeterancyState(character);
       if(deferred){
