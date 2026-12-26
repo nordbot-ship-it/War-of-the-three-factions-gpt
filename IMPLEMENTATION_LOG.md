@@ -425,3 +425,45 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 
 - None for the confirmed trap detection/disarming/triggering scope. Detection percentages and stealth categories are explicit implementation balance choices and can be rebalanced later without changing the party-isolation or independent-roll rules.
 
+
+
+## 2026-12-26 — Award weighted kills and ordinary XP from calculated world battles
+
+**Status:** Implemented; dedicated CI validation pending at the time of this entry.  
+**Pre-code specification commit:** `be3060ee3d7d97810dfd7e0ef9c45f03374e1a76`.  
+**Verified specification readback blob:** `652a8a33983240694fac2952bc3fc0eadc808a8e`.
+
+### Behavior implemented
+
+- Preserved each member's actual world-battle unit-count casualties so kill XP is based on the defeated individual target profile and the number of units lost.
+- Added weighted survivor allocation using the existing pre-battle `unitPower()` results. The Demon Lord receives an initial 60% reserve where other survivors exist; remaining shares use combat power with 2× Vassal weight. If no Lord survives, non-Lords share the whole pool.
+- Uses largest-remainder integer kill apportionment and proportional fractional XP allocation. Both sides receive credit for enemy losses they caused, regardless of which side won; dead members are excluded.
+- Calls `recordVeterancyEvent(...,"kill",...)` once per awarded kill and calls the existing `grantCharacterXP()` once per progression owner. This reuses ordinary level-ups, SP, automatic investment, evolution and class progression.
+- Aggregates XP for split fragments under one stack progression owner and mirrors resulting progression fields across the root/fragments.
+- Persists ordinary progression fields through the world-roster copy paths for the player/Demon Lord, Vassals and proxies, units, and named adventurers. Expanded copied creature evolution/skill/profile fields so evolution changes survive roster write-back.
+- Adds compact `progressionAwards` accounting to the battle report.
+
+### Files changed
+
+- `engine.js` — core casualty capture, allocation, kill Veterancy/XP award, progression synchronization and battle report.
+- `tests/world-autoresolve.test.cjs` — weighted Lord/Vassal/ordinary allocation, both-side surviving credit, creature evolution/shared stack persistence, named-adventurer class-skill progression.
+- `SYSTEMS.md` — calculated battle rewards and normal progression integration.
+- `DESIGN_DECISIONS.md` — durable strategic casualty-credit and progression boundary.
+- `IMPLEMENTATION_SPEC.md` — exact requirements, implementation notes and acceptance criteria.
+
+### Key implementation commits
+
+- Initial engine integration: `69e6a6ffbc82a5222dc73e6561998b6753eb81b4`.
+- Expanded evolution/profile progression persistence: `5af3b379c6acae1ce93d744e035293f91babd568`.
+- Initial regression tests: `2f1d8fb8bdf63cfc9d86a6375d6a4803954590d6`.
+- Stronger Demon Lord and creature eligibility test fixtures: `436d147f0f6b4811dd02358cd0ce0c08fd0fdf72`.
+
+### Validation
+
+- An earlier source-only CI run **#957** passed the existing **301 tests**, but it ran before this feature's four new tests were committed and is not counted as final feature validation.
+- Dedicated workflow runs **#959** and **#960** were queued against the updated engine/test commits at the time of this entry.
+- No save schema/version change or migration was introduced.
+
+### Remaining work
+
+- Confirm the dedicated CI run includes the four new world-autoresolve regression tests and resolve any failures before marking this task complete.
