@@ -153,9 +153,9 @@ test("creature Veterancy tiers equip stronger versions of the creature's own ski
     assert.ok(stronger, "veteran skill must improve the source skill's relevant output");
   }
   const pools = root.skillPools.veteran;
-  assert.equal(pools.tier1.length, 10);
-  assert.equal(pools.tier2.length, 10);
-  assert.equal(pools.tier3.length, 10);
+  for (let tier = 1; tier <= 3; tier++) {
+    assert.equal(pools.filter(skill => skill.veterancyTier === tier).length, 10);
+  }
 });
 
 test("every creature catalog Veteran pool upgrades its matching evolutionary skill without changing affinity or action", () => {
@@ -180,7 +180,7 @@ test("every creature catalog Veteran pool upgrades its matching evolutionary ski
       const stage = tier - 1;
       const form = stage === 0 ? root : units[root.id + "_evo" + stage];
       const sourcePool = form?.skillPools?.active || [];
-      const veteranPool = root.skillPools?.veteran?.[key] || [];
+      const veteranPool = (root.skillPools?.veteran || []).filter(skill => skill.veterancyTier === tier);
       assert.equal(sourcePool.length, 10, root.id + " tier " + tier + " source pool");
       assert.equal(veteranPool.length, 10, root.id + " tier " + tier + " veteran pool");
       for (let index = 0; index < 10; index++) {
