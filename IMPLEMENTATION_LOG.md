@@ -2,7 +2,7 @@
 
 **Status:** Implemented. All new three-party / multi-expedition regressions passed; the configured suite retains two known unrelated baseline failures.  
 **Requirements-first commit:** `d5922849e6b54d4ad05c8886be3e51235db07da1`.  
-**Latest source/test verification:** GitHub Actions run [#1141](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003166820): **362 passed, 2 failed** on source/test head `0d67e9d1ca0fc9a661ffddf4c7c91a965cdfd069`.  
+**Final source/test verification:** GitHub Actions run [#1146](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003396540): **362 passed, 2 failed** on final implementation/doc head `47cd9e4ba1dc85d3d99d473053593aff2a5c2345`.  
 **Final cache/UI follow-ups:** `df354a3319046321c5427a28666fcfd476e0bc8d` and `6388a6ff7ae585ccda9d15c682eefbc22a528efa`.
 
 ### Behavior implemented
