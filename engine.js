@@ -1522,15 +1522,14 @@
   }
   function combatStatPoints(unit,stat) {
     const key=statKey(stat),cap=key[0].toUpperCase()+key.slice(1);
-    const pools=[unit?.statPoints,unit?.statProgress,unit?.statInvestment,unit?.allocatedStats,unit?.attributes,unit?.stats];
-    let points=null;
+    const pools=[unit?.statPoints,unit?.statInvestment,unit?.allocatedStats,unit?.attributes,unit?.stats];
     for(const pool of pools){
       const value=pool?.[cap]??pool?.[key];
-      if(Number.isFinite(Number(value))&&value!=="")points=Math.max(points??0,Math.max(0,Number(value)));
+      if(Number.isFinite(Number(value))&&value!=="" )return Math.max(0,Number(value));
     }
     const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["powerSPLevel","powerSP","powerLevel"],magic:["magicSPLevel","magicSP","magicLevel"]};
-    for(const field of aliases[key]||[])if(Number.isFinite(Number(unit?.[field])))points=Math.max(points??0,Math.max(0,Number(unit[field])));
-    return points??0;
+    for(const field of aliases[key]||[])if(Number.isFinite(Number(unit?.[field])))return Math.max(0,Number(unit[field]));
+    return 0;
   }
   const CHARACTER_STAT_NAMES=Object.freeze(["Magic","Mana","Body","Power","Knowledge"]);
   const CHARACTER_STAT_RANKS=Object.freeze(["F","E","D","C","B","A","S"]);
@@ -1546,9 +1545,8 @@
     for(const stat of CHARACTER_STAT_NAMES){
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
-      const investment=Number(character.statInvestment[stat]),progress=Number(character.statProgress[stat]);
-      const partial=Math.max(0,Number.isFinite(investment)?investment:0,Number.isFinite(progress)?progress:0);
-      character.statInvestment[stat]=partial;character.statProgress[stat]=partial;
+      character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
+      character.statProgress[stat]=Math.max(0,Number(character.statProgress[stat])||0);
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
   }
@@ -1576,7 +1574,6 @@
       character.statProgress[key]-=cost;const next=CHARACTER_STAT_RANKS[CHARACTER_STAT_RANKS.indexOf(rank)+1];
       advancements.push({from:rank,to:next,cost});rank=next;character.statRanks[key]=rank;character.statInvestment[key]=0;
     }
-    character.statInvestment[key]=character.statProgress[key];
     const overallRank=syncCharacterOverallRank(character);
     return {stat:key,spent:points,remainingSP:character.sp,investment:character.statInvestment[key],statProgress:character.statProgress[key],statRank:rank,advancements,overallRank};
   }
@@ -8670,6 +8667,15 @@
       return clampBattle(Math.floor(Number(member?.veterancyRecord?.stars??member?.veterancyStars??member?.veterancyLevel)||0),0,10);
     }
     function worldStatPowerProfile(member){
+      const worldStatPoints=(subject,stat)=>{
+        const key=stat.toLowerCase();
+        const pools=[subject?.statPoints,subject?.statProgress,subject?.statInvestment,subject?.allocatedStats,subject?.attributes,subject?.stats];
+        const values=[];
+        for(const pool of pools){const value=pool?.[stat]??pool?.[key];if(value!==""&&Number.isFinite(Number(value)))values.push(Math.max(0,Number(value)));}
+        const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["powerSPLevel","powerSP","powerLevel"],magic:["magicSPLevel","magicSP","magicLevel"]};
+        for(const field of aliases[key]||[])if(Number.isFinite(Number(subject?.[field])))values.push(Math.max(0,Number(subject[field])));
+        return values.length?Math.max(...values):0;
+      };
       const overallRank=String(member?.overallRank??member?.rank??"F").toUpperCase();
       const overallRankMultiplier=characterRankMultiplier(overallRank);
       const attributes=[];
@@ -8692,7 +8698,7 @@
         const rawRank=hasRankData?combatStatRank(member,key):overallRank;
         const statRank=rawRank==="SS"&&member?.id==="player"?"SS":(CHARACTER_STAT_RANKS.includes(rawRank)?rawRank:overallRank);
         const statRankMultiplier=demonLordStatRankMultiplier(member,stat,statRank);
-        const investedPoints=Math.max(0,combatStatPoints(member,key));
+        const investedPoints=worldStatPoints(member,stat);
         const investmentMultiplier=1+investedPoints*.003;
         const normalizedRankMultiplier=statRankMultiplier/Math.max(.01,overallRankMultiplier);
         const normalizedMultiplier=normalizedRankMultiplier*investmentMultiplier;
