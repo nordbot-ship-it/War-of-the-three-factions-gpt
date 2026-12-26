@@ -1,3 +1,64 @@
+## Current task: Restore dungeon tile atlas display and allow free theme selection
+
+**Status:** Requirements recorded; implementation not started.  
+**Date:** 2026-12-26  
+**Task type:** Repair atlas visibility and add a persistent player-selected dungeon tileset independent of territory terrain.  
+**Requirements source:** Current user request in this conversation.  
+**Verified pre-code main commit:** `f6e30e21789184293211c86ced989974458239b5`.  
+**Verified pre-code file blobs:** `IMPLEMENTATION_SPEC.md` = `7421f986cfca95e3b3388f04c01c585ea960160e`; `IMPLEMENTATION_LOG.md` = `e15e491191c7ba098734fb61b4b16a6aad0cd0ae`; `SYSTEMS.md` = `32047da832f8cd8eade282d05512bded137f5d77`; `index.html` = `aad536f2459811373c7228b552ce4d72aa6d5cd2`; `dev.html` = `f0e16b5483640b3ed16b96d62c62c4f983fe731c`; `engine.js` = `687aa41b6186d0c0d4ed32757582d823678a7a76`; `tests/dungeon-tiles.test.cjs` = `e328522c9baa7aafaa444dd6ecdc94e0f37c77ba`.  
+**Pre-code rule:** Commit and verify this requirements record before editing gameplay/source files.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. Dungeon tileset atlas art must display in the dungeon tile grid; troubleshoot and fix the current missing-atlas experience rather than only adding a selector.
+2. The player may choose **any dungeon tileset atlas currently available in the game**, regardless of the territory terrain where the dungeon is located.
+3. The available atlas choices must be derived from the actual checked-in files under `assets/dungeon/*_all_tiles.webp`; do not offer nonexistent themes or invent a Hills atlas.
+4. The player's manual selection applies to the entire dungeon, including all existing and future floors. Changing floor does not reset the chosen dungeon theme.
+5. Provide an **Automatic (terrain)** choice to return to the existing terrain-based selection behavior. A manual choice overrides terrain without changing the underlying territory terrain or any terrain-based world/combat rules.
+6. Remember the manual theme selection in the existing dungeon save state. Existing saves without a manual selection continue using Automatic (terrain); no save-version/schema bump or destructive migration.
+7. A valid dungeon atlas should still be displayed when terrain metadata is missing on an older/incomplete player state. Use an existing uploaded theme as the safe fallback; Ocean remains non-playable and should not silently become a valid territory terrain.
+
+### Repository-verified diagnosis before implementation
+
+- The current engine exposes `getDungeonTileset(state)`, which chooses an atlas solely from `state.player.territory.terrain` and the world seed. It has no manual override field.
+- When territory terrain is absent or not recognized, the current function returns `null`; the dungeon renderer then deliberately returns a flat dark background instead of atlas art.
+- The current renderer builds CSS background URLs as relative strings (`assets/dungeon/<theme>_all_tiles.webp`) and does not apply an atlas cache key or resolve against the embedded dungeon document's base URL.
+- Fifteen actual atlas files exist: `arcane_rift`, `castle`, `cave`, `coastline`, `desert`, `estate`, `factory`, `forest`, `lakeland`, `mesa`, `mountain`, `riverland`, `snow`, `town`, and `volcano`. There is no `hills_all_tiles.webp`.
+
+### Implementation requirements
+
+- Add a central list/catalogue of supported atlas IDs in `engine.js` and expose it through `E.catalogs`. Every offered ID must map to an actual checked-in atlas file.
+- Update `getDungeonTileset(state)` so a valid saved manual override (e.g. `state.dungeon.tilesetId`) takes precedence over terrain. The Automatic selection continues using the current terrain/seed rules. If a legacy player state has no terrain metadata, return a valid default atlas (Forest) instead of `null`; keep the Ocean terrain invalid/no-atlas if explicitly supplied.
+- In the dungeon floor card, show a labelled theme selector with **Automatic (terrain)** plus all fifteen actual available atlas choices. Display the resolved current atlas name and whether it is automatic or manually chosen.
+- On selection, store the chosen ID on the existing `state.dungeon` object (or clear it for Automatic) and re-render the dungeon immediately. The selection applies globally, not separately per floor.
+- Resolve atlas image URLs from the embedded dungeon document base URL (not the parent page), and add an atlas cache-busting version token so previously cached CSS backgrounds do not preserve a missing/stale image.
+- Add visible handling for a genuinely missing/failed atlas asset: never leave the tile grid silently blank. Prefer a known valid fallback atlas and show a small status message identifying the fallback/error when practical.
+- Preserve existing tile column mapping, 8 art variants, room templates, room art persistence, terrain rules, and all unrelated UI/gameplay behavior.
+- Add regressions for manual override precedence across unrelated terrain, all 15 available choices having real files, Automatic restoration, fallback when terrain metadata is missing, Ocean remaining invalid, and the dungeon UI selector/render integration.
+- Update `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, and `IMPLEMENTATION_LOG.md`. No save schema/version migration.
+
+### Acceptance criteria
+
+- Opening a new Chaos dungeon displays atlas art without relying on an unsupported/missing terrain mapping; an old save with no terrain still gets a valid atlas.
+- The Dungeon Floor card offers Automatic (terrain) and each of the fifteen existing atlas themes.
+- Selecting any atlas immediately changes the tile art, even when the territory terrain would not normally allow that atlas.
+- The chosen atlas remains active when switching floors and after saving/reloading.
+- Choosing Automatic restores terrain/seed selection; if terrain metadata is absent, Forest is used as the safe display fallback.
+- Manual atlas choice never modifies territory terrain or land/playability rules.
+- Atlas URLs resolve within the embedded dungeon document and include the refreshed asset version token.
+- All existing room templates, atlas column mappings, art variants, and dungeon mechanics continue working.
+- No save-format/schema version change.
+
+### Expected files
+
+- `engine.js` — supported atlas catalog, override precedence, automatic fallback.
+- `dev.html` — theme selector, dynamic rendering, reliable URL/cache handling, visible atlas fallback/error state.
+- `tests/dungeon-tiles.test.cjs` and/or new focused UI test — atlas availability, override/automatic/fallback behavior and UI wiring.
+- `index.html` — refresh iframe cache token if needed for updated dungeon UI.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — documented behavior and verification.
+
+---
+
 ## Current task: Reorganize Demon Lord Stats page layout
 
 **Status:** Requirements recorded; implementation pending.  
