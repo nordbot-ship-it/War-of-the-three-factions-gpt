@@ -550,8 +550,19 @@
   }
   function floor(s,id) {const f=s.dungeon.floors.find(x=>x.id===id);if(!f)throw new Error("Floor not found.");return f;}
   function cellAt(f,x,y){return f.cells.find(c=>c.x===x&&c.y===y);}
+  // The answer depends only on floor size, entrance, core and blocked tiles, so remember it.
+  const pathResults=new Map();
   function pathExists(f,rooms) {
     const blocked=new Set(rooms.filter(r=>r.blocking).map(r=>`${r.x},${r.y}`));
+    const key=[f.width,f.height,f.entrance?.x,f.entrance?.y,f.core?.x,f.core?.y,...[...blocked].sort()].join("|");
+    let result=pathResults.get(key);
+    if(result===undefined){
+      if(pathResults.size>=5000)pathResults.clear();
+      pathResults.set(key,result=searchPath(f,blocked));
+    }
+    return result;
+  }
+  function searchPath(f,blocked) {
     const start=`${f.entrance?.x??0},${f.entrance?.y??0}`,goal=`${f.core?.x??9},${f.core?.y??9}`;
     if(blocked.has(start)||blocked.has(goal))return false;
     const q=[start],seen=new Set(q);

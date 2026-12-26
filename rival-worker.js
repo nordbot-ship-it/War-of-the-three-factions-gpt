@@ -1,0 +1,62 @@
+// Runs rival Demon Lord turns off the main thread so clicks stay responsive.
+// Keep these script versions matched with dev.html.
+self.window=self;
+const storedItems=new Map();
+self.localStorage={getItem:key=>storedItems.get(key)??null,setItem:(key,value)=>storedItems.set(key,String(value))};
+const SAVE_DB_NAME='three-factions-saves',SAVE_DB_VERSION=1,SAVE_DB_STORE='saveRecords';
+
+function openDatabase(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(SAVE_DB_NAME,SAVE_DB_VERSION);
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('Could not open the save database.'));
+ });
+}
+function databaseAdapter(db,databaseId){
+ const key=id=>self.DemonLordSimulation.recordKey(databaseId,id);
+ const run=(mode,work)=>new Promise((resolve,reject)=>{
+  const tx=db.transaction(SAVE_DB_STORE,mode),result=work(tx.objectStore(SAVE_DB_STORE));
+  tx.oncomplete=()=>resolve(result);
+  tx.onerror=tx.onabort=()=>reject(tx.error||new Error('The Demon Lord database transaction failed.'));
+ });
+ return {
+  async loadRecords(ids){
+   const requests=await run('readonly',store=>ids.map(id=>store.get(key(id))));
+   return requests.map((request,i)=>{
+    const record=request.result?.value;
+    if(!record)throw new Error('A Demon Lord record is missing from the unified database: '+ids[i]);
+    return record;
+   });
+  },
+  async saveRecords(records){
+   await run('readwrite',store=>records.forEach(record=>store.put({id:key(record.id),value:record})));
+  }
+ };
+}
+
+let db=null;
+self.onmessage=async({data})=>{
+ const {index,targetGlobalTurn,databaseId,seed,runtimeItems}=data;
+ try{
+  // Items registered during play must exist before items.js reads them.
+  if(runtimeItems)storedItems.set('wotf.runtimeItems.v1',runtimeItems);
+  importScripts('items.js?v=prisoner-management-20261225-1');
+  importScripts('skill-system.js?v=creature-veterancy-upgrade-pools-20261226-1','character-names.js?v=named-adventurers-1',
+   'class-catalogue.js?v=raid-leadership-2','data/monster_catalogue.js?v=veterancy-skill-upgrades-20261226-1',
+   'data/race_monster_catalogue.js?v=adventurer-only-resource-temperament-20261225-1','engine.js?v=perf-20261227-1',
+   'demon-lord-simulation.js?v=perf-20261226-1','rival-runner.js?v=1');
+  await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
+  db=await openDatabase();
+ }catch(error){self.postMessage({type:'load-failed',message:String(error?.message||error)});return;}
+ try{
+  const result=await runRivalTurns({
+   engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,
+   io:databaseAdapter(db,databaseId),
+   onProgress:progress=>self.postMessage({type:'progress',progress,completed:{
+    lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
+    lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort}})
+  });
+  self.postMessage({type:'done',result,index});
+ }catch(error){self.postMessage({type:'error',message:String(error?.message||error),index});}
+};
+self.postMessage({type:'ready'});
