@@ -170,6 +170,19 @@ function simpleCombatant(id, overrides = {}) {
   };
 }
 
+function worldPowerFor(member) {
+  const game = createWorldState();
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "power-" + String(member.id), mission: "demon_party_hunt" },
+    attackerMembers: [member],
+    defenderMembers: [simpleCombatant("power-opponent")],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+  return result.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+}
+
 test("equal power and a neutral roll produce a draw", () => {
   const game = createWorldState();
   const result = E.resolveWorldRaidBattle(game.state, {
@@ -203,6 +216,8 @@ test("rank, level, equipment, HP, and injuries affect member power without a fla
   });
   const member = result.battleReport.powerBreakdown.attacker.unitBreakdown[0];
   assert.equal(member.veterancyMultiplier, 1);
+  assert.equal(member.veterancyEligible, false, "ordinary units do not receive the special Veterancy power multiplier");
+  assert.equal(member.statPowerMultiplier, 1, "combatants without stat data use a neutral stat multiplier");
   assert.ok(member.levelMultiplier > 1);
   assert.ok(member.rankMultiplier > 1);
   assert.ok(member.equipmentMultiplier > 1);
@@ -222,6 +237,83 @@ test("rank, level, equipment, HP, and injuries affect member power without a fla
   });
   assert.ok(conditionResult.battleReport.attackerPower > conditionResult.battleReport.defenderPower);
   assert.ok(conditionResult.battleReport.powerBreakdown.defender.unitBreakdown[0].injuryMultiplier < 1);
+});
+
+test("only Vassals and a participating Demon Lord receive the aggregate Veterancy power increase", () => {
+  const regular = worldPowerFor(simpleCombatant("regular-veteran", {
+    veterancyRecord: { stars: 10 }
+  }));
+  const vassal = worldPowerFor(simpleCombatant("veteran-vassal", {
+    vassal: true, vassalId: "vassal-veteran", veterancyRecord: { stars: 3 }
+  }));
+  const demonLord = worldPowerFor(simpleCombatant("veteran-demon-lord", {
+    isDemonLord: true, race: "Demon Lord", veterancyStars: 10
+  }));
+  const curve = stars => Math.round((1 + Math.min(1.4, Math.log1p(stars) * 0.42)) * 100) / 100;
+
+  assert.equal(regular.veterancyEligible, false);
+  assert.equal(regular.veterancyMultiplier, 1);
+  assert.equal(regular.veterancyStars, 0);
+  assert.equal(vassal.veterancyEligible, true);
+  assert.equal(vassal.veterancyStars, 3);
+  assert.equal(vassal.veterancyMultiplier, curve(3));
+  assert.equal(demonLord.veterancyEligible, true);
+  assert.equal(demonLord.veterancyStars, 10);
+  assert.equal(demonLord.veterancyMultiplier, curve(10));
+  assert.ok(demonLord.veterancyMultiplier > vassal.veterancyMultiplier);
+});
+
+test("stat ranks and partial SP investments increase world power for units, Vassals and Demon Lords", () => {
+  const ranks = { Body: "F", Power: "F", Magic: "F", Mana: "F", Knowledge: "F" };
+  const points = { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 };
+  const base = simpleCombatant("stat-base", {
+    statRanks: { ...ranks }, statInvestment: { ...points }
+  });
+  const baseline = worldPowerFor(base);
+  const invested = worldPowerFor(simpleCombatant("stat-invested", {
+    statRanks: { ...ranks }, statInvestment: { ...points, Power: 20 }
+  }));
+  const progressOnly = worldPowerFor(simpleCombatant("stat-progress-only", {
+    statRanks: { ...ranks }, statProgress: { Power: 20 }
+  }));
+  const ranked = worldPowerFor(simpleCombatant("stat-ranked", {
+    statRanks: { ...ranks, Power: "D" }, statInvestment: { ...points }
+  }));
+
+  assert.equal(baseline.statPowerMultiplier, 1);
+  assert.ok(invested.statPowerMultiplier > baseline.statPowerMultiplier);
+  assert.ok(progressOnly.statPowerMultiplier > baseline.statPowerMultiplier,
+    "partial investment is read when statInvestment is absent");
+  assert.ok(ranked.statPowerMultiplier > baseline.statPowerMultiplier,
+    "stat-rank advancements affect world power");
+  assert.equal(invested.statBreakdown.find(item => item.stat === "Power").investedPoints, 20);
+
+  for (const identity of [{}, { vassal: true, vassalId: "stat-vassal" }, { isDemonLord: true, race: "Demon Lord" }]) {
+    const lower = worldPowerFor(simpleCombatant("stat-lower-" + Object.keys(identity).join("-"), {
+      ...identity, statRanks: { ...ranks }, statInvestment: { ...points }
+    }));
+    const higher = worldPowerFor(simpleCombatant("stat-higher-" + Object.keys(identity).join("-"), {
+      ...identity, statRanks: { ...ranks, Power: "D" }, statInvestment: { ...points, Power: 10 }
+    }));
+    assert.ok(higher.statPowerMultiplier > lower.statPowerMultiplier,
+      "stat progression must be counted for every combatant category");
+  }
+});
+
+test("five level-10 Slimes include their level-earned stat progression in world power", () => {
+  const ranks = { Body: "F", Power: "F", Magic: "F", Mana: "F", Knowledge: "F" };
+  const low = worldPowerFor(simpleCombatant("slime-stack-level-5", {
+    unitKey: "slime", level: 5, count: 5, size: 1, totalSize: 5,
+    unitMaxHp: 200, maxHp: 1000, hp: 1000, damage: 15,
+    statRanks: { ...ranks }, statInvestment: { Body: 0, Power: 5, Magic: 0, Mana: 0, Knowledge: 0 }
+  }));
+  const high = worldPowerFor(simpleCombatant("slime-stack-level-10", {
+    unitKey: "slime", level: 10, count: 5, size: 1, totalSize: 5,
+    unitMaxHp: 200, maxHp: 1000, hp: 1000, damage: 15,
+    statRanks: { ...ranks, Power: "E" }, statInvestment: { Body: 0, Power: 10, Magic: 0, Mana: 0, Knowledge: 0 }
+  }));
+  assert.ok(high.statPowerMultiplier > low.statPowerMultiplier);
+  assert.ok(high.power > low.power);
 });
 
 test("defender terrain bonus follows the ambush side", () => {
