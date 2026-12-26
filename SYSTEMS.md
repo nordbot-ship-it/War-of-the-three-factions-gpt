@@ -248,21 +248,21 @@ Passive skills apply their recorded bonuses when unlocked. Human invader AI exec
 
 Veterancy is a persistent career system for named adventurers and monster stacks. It is separate from level, XP, class rank, overall rank, and stat-rank progression. It does not use Knowledge or XP as promotion requirements. Career history survives save/load and creature evolution; dead named adventurers retain their final record.
 
-The visible veterancy ranks and their complete promotion criteria are:
+The current rank thresholds are:
 
 | Rank | Required career criteria |
 |---|---|
 | Unblooded | Starting rank; no requirements |
 | Blooded | 3 confirmed kills; 1 battle survived |
 | Seasoned | 10 confirmed kills; 5 battles survived; 2 victories |
-| Veteran | 25 confirmed kills; 10 battles survived; 5 victories; 3 A/S-rank kills |
-| Elite | 50 confirmed kills; 20 battles survived; 10 victories; 8 A/S-rank kills |
-| Legendary | 100 confirmed kills; 40 battles survived; 20 victories; 3 boss or leader kills |
-| Mythic | 200 confirmed kills; 75 battles survived; 40 victories; 10 boss or leader kills; 10 objectives completed |
+| Veteran | 25 confirmed kills; 10 battles survived; 5 victories; 3 vassal kills |
+| Elite | 50 confirmed kills; 20 battles survived; 10 victories; 8 vassal kills |
+| Legendary | 100 confirmed kills; 40 battles survived; 20 victories; 3 Demon Lord kills |
+| Mythic | 200 confirmed kills; 75 battles survived; 40 victories; 10 Demon Lord kills; 10 objectives completed |
 
-The next rank and each individual current/required value are displayed on the adventurer detail panel. A confirmed kill is credited to the actual killer only. Assisting units receive neither kill credit nor the killer's XP. A monster stack earns and stores career events as one collective root stack; splitting it does not create independent veterancy. Tactical battles and world autoresolves record participation, victory, survival, wounds, and objective completion. Named adventurer deaths are recorded in the career history. A small bounded event history is retained on each record.
+The next rank and each individual current/required value are displayed on the adventurer detail panel. A confirmed kill is credited to the actual killer only. Vassal kills are counted by vassal identity, not by the target's overall rank; Demon Lord kills are counted by Demon Lord identity, not generic boss/leader flags. Assisting units receive neither kill credit nor the killer's XP. A monster stack earns and stores career events as one collective root stack; splitting it does not create independent veterancy. Tactical battles and world autoresolves record participation, victory, survival, and objective completion. Wounds and deaths are not veterancy metrics. A small bounded event history is retained on each record.
 
-Each promotion unlocks a mechanically active passive career perk, and every tier adds 1.5% to combat attributes (up to 9% at Mythic). The six passives provide, in order: damage reduction; accuracy and evasion; healing received and status resistance; damage dealt; stamina and mana cost efficiency; and a final bonus to damage reduction and status resistance. They are applied through the shared combat-passive pipeline, so they affect combat checks and damage/resource calculations rather than serving as labels only. Perks are persistent and visible in the adventurer detail panel. Veterancy also contributes to individual quality in world autoresolve. Evolved monsters retain the same stack career record, earned passives, title, and learned behavioural profile.
+Promotion rewards are intended to be new veterancy skills that replace the previous veterancy skill, rather than stacking generic passive perks or flat attribute bonuses. The previous passive-perk and attribute-bonus implementation has been removed. The exact veterancy skill replacement chain still needs to be restored from the original design discussion; it is not implemented by this progression patch. Evolved monsters retain the same stack career record, title, and learned behavioural profile.
 
 Career events generate the veterancy personality profile: aggressive combat history increases offensive/leader-targeting preferences; sustained survival increases caution and self-preservation; rescues improve teamwork; and completed objectives increase objective focus. This profile feeds the AI rather than creating a randomized replacement personality.
 
