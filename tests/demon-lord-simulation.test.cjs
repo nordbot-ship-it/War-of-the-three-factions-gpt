@@ -145,6 +145,125 @@ test("legacy day-based indexes continue from the next main cohort",async()=>{
   assert.deepEqual(loaded,[["lord-b"]]);assert.equal(result.cycles[0].globalTurn,4);assert.equal(result.cycles[0].cohortId,"B");assert.equal(result.cycles[0].subCohortId,"B1");assert.equal(lord.scheduler.lastSimulatedGlobalTurn,4);
 });
 
+test("terrain pools match the approved world-terrain to existing-artwork assignments",()=>{
+  const expected={
+    plains:["forest","castle","town","factory"],forest:["forest"],
+    desert:["desert"],mountains:["mountain"],hills:["mountain"],
+    volcano:["volcano"],arcane_rift:["arcane_rift"],tundra:["snow"],mesa:["mesa"],
+    lakeland:["lakeland"],riverland:["riverland"],coastland:["coastline"]
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(Simulation.DUNGEON_TILESET_POOLS)),expected);
+  assert.deepEqual(JSON.parse(JSON.stringify(Simulation.DUNGEON_TILESET_IDS)).sort(),
+    ["arcane_rift","castle","cave","coastline","desert","estate","factory","forest","lakeland","mesa","mountain","riverland","snow","town","volcano"].sort());
+  for(const [terrain,pool] of Object.entries(expected)){
+    const chosen=Simulation.chooseDungeonTileset(terrain,7721,"lord-1","floor-1");
+    assert.ok(pool.includes(chosen));
+    assert.equal(chosen,Simulation.chooseDungeonTileset(terrain,7721,"lord-1","floor-1"));
+  }
+  assert.equal(Simulation.normalizeDungeonTerrain("arcane rift"),"arcane_rift");
+  assert.equal(Simulation.normalizeDungeonTerrain("unknown"),"plains");
+});
+test("rival records persist their home-terrain dungeon tileset choice",()=>{
+  const record=Simulation.createRivalRecord("FR-00001","A",7721,{
+    raceByTerritory:{"FR-00001":"human"},terrainByTerritory:{"FR-00001":"desert"},creatureDefinitions:CREATURE_DEFINITIONS
+  });
+  assert.equal(record.dungeon.terrainType,"desert");
+  assert.equal(record.dungeon.tileSetId,"desert");
+  assert.equal(record.dungeon.generated,false);
+  assert.equal(record.dungeon.activeInvasionId,null);
+});
+test("an invaded Demon Lord is skipped by its ordinary nine-turn cohort cycle",async()=>{
+  const lord={id:"lord-a2",status:"active",level:1,territoryIds:["A2"],territoryCount:1,ap:{},cohortId:"A",subCohortId:"A2",
+    playstyle:{id:"general"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},dungeon:{activeInvasionId:"raid-7"},
+    scheduler:{lastSimulatedGlobalTurn:1}};
+  const index={ready:true,lastProcessedGlobalTurn:1,subCohortIds:{A1:[],A2:["lord-a2"],A3:[],B1:[],B2:[],B3:[],C1:[],C2:[],C3:[]}};
+  let actions=0;
+  const result=await Simulation.processDueCohorts(index,2,{loadRecords:async()=>[lord],saveRecords:async()=>{}},{
+    getAvailableActions:()=>{actions++;return [];}
+  });
+  assert.equal(actions,0);
+  assert.equal(result.cycles[0].activeProcessed,0);
+  assert.deepEqual(result.cycles[0].results,[{lordId:"lord-a2",skipped:true,reason:"active_invasion"}]);
+  assert.equal(lord.scheduler.lastSimulatedGlobalTurn,1);
+});
+test("an invaded Lord gets one fresh AP budget per world turn and adjusts remaining AP when maximum AP changes",async()=>{
+  const lord={id:"defender-1",status:"active",level:1,territoryIds:["A"],territoryCount:1,ap:{},playstyle:{id:"general"},
+    nationalLeadership:{traits:{ambition:50,pragmatism:50}},dungeon:{activeInvasionId:"raid-1"}};
+  const executions=[];
+  const first=await Simulation.runLordDefenseTurn(lord,{
+    invasionId:"raid-1",globalTurn:12,seed:7,
+    getAvailableActions:(record,context)=>context.remainingAP>=50?[{id:"defend",apCost:50}]:[],
+    executeAction:(record,action,context)=>{
+      executions.push({turn:context.globalTurn,remaining:context.remainingAP});
+      if(executions.length===1){record.territoryIds.push("B");record.territoryCount=2;}
+      return {success:true,apCost:50};
+    }
+  });
+  assert.equal(first.actionsTaken,3);
+  assert.equal(first.initialAP,100);
+  assert.equal(first.maximumAP,200);
+  assert.equal(lord.ap.lastDefenseAPSpent,150);
+  assert.equal(lord.ap.defenseAPSpentSinceCohort,150);
+  assert.equal(executions.length,3);
+  const duplicate=await Simulation.runLordDefenseTurn(lord,{
+    invasionId:"raid-1",globalTurn:12,seed:7,
+    getAvailableActions:()=>[{id:"defend",apCost:50}],executeAction:()=>({success:true,apCost:50})
+  });
+  assert.equal(duplicate.skipped,true);
+  assert.equal(executions.length,3);
+  const next=await Simulation.runLordDefenseTurn(lord,{
+    invasionId:"raid-1",globalTurn:13,seed:7,
+    getAvailableActions:(record,context)=>context.remainingAP>=100?[{id:"defend",apCost:100}]:[],
+    executeAction:()=>({success:true,apCost:100})
+  });
+  assert.equal(next.initialAP,200);
+  assert.equal(next.actionsTaken,2);
+  assert.equal(lord.ap.defenseAPSpentSinceCohort,350);
+});
+test("the next normal cohort budget deducts AP already spent during invasion defense",async()=>{
+  const lord={id:"cohort-debt-1",status:"active",level:1,territoryIds:["A"],territoryCount:1,ap:{defenseAPSpentSinceCohort:250},
+    playstyle:{id:"general"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},dungeon:{}};
+  let firstAvailableAP=null;
+  const result=await Simulation.runLordStrategicCycle(lord,{
+    day:10,globalTurn:28,seed:7,
+    getAvailableActions:(record,context)=>{
+      if(firstAvailableAP===null)firstAvailableAP=context.remainingAP;
+      return context.remainingAP>=600?[{id:"single_action",apCost:600}]:[];
+    },
+    executeAction:()=>({success:true,apCost:600})
+  });
+  assert.equal(firstAvailableAP,650);
+  assert.equal(result.initialAPBudget,650);
+  assert.equal(result.defenseAPDebtApplied,250);
+  assert.equal(lord.ap.defenseAPSpentSinceCohort,0);
+  assert.equal(lord.ap.lastSimulationDefenseAPDebtApplied,250);
+});
+test("invasion lifecycle locks and unlocks only the selected Lord",()=>{
+  const lord={id:"lord-9",dungeon:{}};
+  assert.equal(Simulation.beginLordInvasion(lord,"raid-9",20).geometryLocked,true);
+  assert.throws(()=>Simulation.beginLordInvasion(lord,"other-raid",21),/already defending/);
+  assert.equal(Simulation.endLordInvasion(lord,"raid-9",24),true);
+  assert.equal(lord.dungeon.activeInvasionId,null);
+  assert.equal(lord.dungeon.geometryLocked,false);
+});
+
+test("dungeon intelligence remembers mapped tiles and discovered traps without exposing new unseen data",()=>{
+  const dossier={id:"rival-1",floors:{"floor-1":{
+    mappedTiles:["0,0","1,0"],discoveredTrapRoomIds:["trap-old"],width:10,height:10,lastObservedGlobalTurn:4
+  }}};
+  const updated=Simulation.mergeDungeonIntelFloor(dossier,"floor-1",{
+    mappedTiles:["1,0","2,0"],discoveredTrapRoomIds:["trap-new"],width:10,height:10,globalTurn:8
+  });
+  assert.deepEqual(updated.floors["floor-1"].mappedTiles,["0,0","1,0","2,0"]);
+  assert.deepEqual(updated.floors["floor-1"].discoveredTrapRoomIds,["trap-old","trap-new"]);
+  assert.equal(updated.floors["floor-1"].lastObservedGlobalTurn,8);
+  const later=Simulation.mergeDungeonIntelFloor(updated,"floor-1",{
+    mappedTiles:["3,0"],discoveredTrapRoomIds:[],width:10,height:10,globalTurn:9
+  });
+  assert.deepEqual(later.floors["floor-1"].mappedTiles,["0,0","1,0","2,0","3,0"]);
+  assert.deepEqual(later.floors["floor-1"].discoveredTrapRoomIds,["trap-old","trap-new"]);
+});
+
 
 test("foreign Demon Lord Veterancy refresh runs after each due cohort cycle and before saving",async()=>{
   const order=[];

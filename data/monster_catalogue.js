@@ -1181,4 +1181,43 @@
       ...definition
     };
   }
+
+  const TRAP_DETECTION_RANK_BONUS=Object.freeze({F:0,E:5,D:12,C:20,B:30,A:40,S:55,"S+":58,SS:60,SSR:62});
+  function calculateCreatureTrapDetection(definition={}){
+    const rank=String(definition.rank||"E").toUpperCase();
+    const role=String(definition.role||"").toLowerCase();
+    const name=String(definition.name||definition.id||"").toLowerCase();
+    const skillText=[...(definition.skills||[]),...(definition.skillList||[])]
+      .map(skill=>typeof skill==="string"?skill:skill?.name||skill?.id||"").join(" ").toLowerCase();
+    const identity=name+" "+skillText;
+    let value=10;
+    if(["rogue","assassin","thief","ninja","shadow","stalker","trapper","saboteur","scout","tracker","ranger","infiltrator","ambusher"].includes(role)||
+      /rogue|assassin|thief|ninja|shadow|stalker|trapper|saboteur|scout|tracker|ranger|infiltrat|cutpurse|burglar|spy|sniper|sneak|stealth/.test(identity))value+=36;
+    else if(["trickster","crafty","engineer","alchemist","tinkerer"].includes(role)||
+      /craft|engineer|artific|alchem|tinker|mechan|demolition|locksmith|poison|schemer|trickster|survivalist|hunter/.test(identity))value+=26;
+    else if(role==="ranged"||role==="support")value+=6;
+    else if(role==="melee")value+=3;
+    const playstyle=definition.playstyle||{};
+    const tactical=playstyle.tactical||{},movement=playstyle.movement||{},formation=playstyle.formation||{},leadership=playstyle.party_leadership||{};
+    const stealth=Math.max(Number(tactical.stealth_preference)||0,Number(leadership.stealth_preference)||0,Number(movement.backstab)||0,Number(formation.backstab)||0);
+    const ambush=Math.max(Number(tactical.ambush_preference)||0,Number(leadership.ambush_preference)||0,Number(movement.flank)||0);
+    value+=Math.round(Math.max(0,stealth+ambush-100)*0.18);
+    if(/trap|snare|disarm|detect|perception|keen eye/.test(identity))value+=12;
+    value+=TRAP_DETECTION_RANK_BONUS[rank]||0;
+    return Math.max(10,Math.min(98,Math.round(value)));
+  }
+  function applyCreatureTrapDetection(definition){
+    if(!definition||typeof definition!=="object")return 10;
+    const value=calculateCreatureTrapDetection(definition);
+    definition.trapDetection=value;
+    definition.baseStats={...(definition.baseStats||{}),trapDetection:value};
+    return value;
+  }
+  window.GameTrapDetectionStats=Object.freeze({
+    rankBonus:TRAP_DETECTION_RANK_BONUS,
+    calculate:calculateCreatureTrapDetection,
+    apply:applyCreatureTrapDetection
+  });
+  for(const definition of Object.values(window.GameMonsterCatalog.units||{}))applyCreatureTrapDetection(definition);
+  for(const definition of Object.values(window.GameMonsterCatalog.characterTemplates||{}))applyCreatureTrapDetection(definition);
 })();

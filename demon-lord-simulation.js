@@ -24,16 +24,41 @@
   const COHORT_IDS=Object.freeze(["A","B","C"]);
   const SUB_COHORT_IDS=Object.freeze(["A1","A2","A3","B1","B2","B3","C1","C2","C3"]);
   const SIMULATED_TURNS_PER_COHORT_CYCLE=9;
+  const DUNGEON_TILESET_POOLS=Object.freeze({
+    plains:Object.freeze(["forest","castle","town","factory"]),
+    forest:Object.freeze(["forest"]),
+    desert:Object.freeze(["desert"]),
+    mountains:Object.freeze(["mountain"]),
+    hills:Object.freeze(["mountain"]),
+    volcano:Object.freeze(["volcano"]),
+    arcane_rift:Object.freeze(["arcane_rift"]),
+    tundra:Object.freeze(["snow"]),
+    mesa:Object.freeze(["mesa"]),
+    lakeland:Object.freeze(["lakeland"]),
+    riverland:Object.freeze(["riverland"]),
+    coastland:Object.freeze(["coastline"])
+  });
+  const DUNGEON_TILESET_IDS=Object.freeze(["cave","forest","castle","estate","volcano","snow","factory","town","desert","mountain","arcane_rift","coastline","lakeland","mesa","riverland"]);
+  function normalizeDungeonTerrain(value){
+    const key=String(value||"plains").toLowerCase().trim().replace(/[ -]+/g,"_");
+    return Object.prototype.hasOwnProperty.call(DUNGEON_TILESET_POOLS,key)?key:"plains";
+  }
+  function chooseDungeonTileset(terrain,seed,lordId,floorId="floor-1"){
+    const key=normalizeDungeonTerrain(terrain),pool=DUNGEON_TILESET_POOLS[key];
+    const index=Math.min(pool.length-1,Math.floor(randomUnit(seed,String(lordId)+"|dungeon-tileset|"+key+"|"+String(floorId))*pool.length));
+    return pool[index]||pool[0];
+  }
+
   const PLAYSTYLES=Object.freeze([
-    Object.freeze({id:"fighter",name:"Fighter",preferredActions:Object.freeze(["personal_combat","frontline_deployment","lair_defense","personal_training"])}),
-    Object.freeze({id:"trickster",name:"Trickster",preferredActions:Object.freeze(["trap_construction","kill_room_design","loot_bait","dungeon_misdirection"])}),
-    Object.freeze({id:"zerger",name:"Zerger",preferredActions:Object.freeze(["cheap_unit_summon","mass_summon","elite_backline_equipment","swarm_deployment","resource_acquisition"])}),
-    Object.freeze({id:"crafter",name:"Crafter",preferredActions:Object.freeze(["equipment_crafting","elite_vassal_equipment","gear_quality_upgrade","equipment_trade","resource_acquisition"])}),
-    Object.freeze({id:"ambusher",name:"Ambusher",preferredActions:Object.freeze(["stealth_deployment","ambush_setup","travel_party_hunt","hidden_garrison"])}),
-    Object.freeze({id:"head_on",name:"Head-on",preferredActions:Object.freeze(["open_army_deployment","direct_attack","strong_frontline","visible_force_projection"])}),
-    Object.freeze({id:"general",name:"General",preferredActions:Object.freeze(["balanced_recruitment","formation_planning","army_composition","tactical_reinforcement"])}),
-    Object.freeze({id:"mage",name:"Mage",preferredActions:Object.freeze(["mage_recruitment","frontline_protection","spellcaster_equipment","magical_support"])}),
-    Object.freeze({id:"mastermind",name:"Mastermind",preferredActions:Object.freeze(["loot_bait","weak_entry_defense","deep_dungeon_elites","dungeon_deception"])}),
+    Object.freeze({id:"fighter",name:"Fighter",preferredActions:Object.freeze(["personal_combat","frontline_deployment","lair_defense","personal_training","main_route","guard_position","deep_defense"])}),
+    Object.freeze({id:"trickster",name:"Trickster",preferredActions:Object.freeze(["trap_construction","kill_room_design","loot_bait","dungeon_misdirection","alternate_route"])}),
+    Object.freeze({id:"zerger",name:"Zerger",preferredActions:Object.freeze(["cheap_unit_summon","mass_summon","elite_backline_equipment","swarm_deployment","resource_acquisition","monster_den"])}),
+    Object.freeze({id:"crafter",name:"Crafter",preferredActions:Object.freeze(["equipment_crafting","elite_vassal_equipment","gear_quality_upgrade","equipment_trade","resource_acquisition","efficient_layout"])}),
+    Object.freeze({id:"ambusher",name:"Ambusher",preferredActions:Object.freeze(["stealth_deployment","ambush_setup","travel_party_hunt","hidden_garrison","alternate_route"])}),
+    Object.freeze({id:"head_on",name:"Head-on",preferredActions:Object.freeze(["open_army_deployment","direct_attack","strong_frontline","visible_force_projection","main_route","guard_position"])}),
+    Object.freeze({id:"general",name:"General",preferredActions:Object.freeze(["balanced_recruitment","formation_planning","army_composition","tactical_reinforcement","main_route","alternate_route","guard_position"])}),
+    Object.freeze({id:"mage",name:"Mage",preferredActions:Object.freeze(["mage_recruitment","frontline_protection","spellcaster_equipment","magical_support","deep_defense","guard_position"])}),
+    Object.freeze({id:"mastermind",name:"Mastermind",preferredActions:Object.freeze(["loot_bait","weak_entry_defense","deep_dungeon_elites","dungeon_deception","alternate_route","main_route"])}),
     Object.freeze({id:"intel_broker",name:"Intel Broker",preferredActions:Object.freeze(["intel_operation","intel_trade","diplomatic_intel_deal","opportunistic_expansion","war_opportunity_analysis","resource_acquisition"])})
   ]);
   const PLAYSTYLE_BY_ID=Object.freeze(Object.fromEntries(PLAYSTYLES.map(item=>[item.id,item])));
@@ -158,6 +183,8 @@
     const maxStamina=Math.max(1,Number(baseResources.stamina)||100);
     const maxMana=Math.max(1,Number(baseResources.mana)||100);
     const territoryIds=[String(tileId)];
+    const terrainType=normalizeDungeonTerrain(options.terrainByTerritory?.[String(tileId)]||options.terrainType||"plains");
+    const tileSetId=chooseDungeonTileset(terrainType,seed,id,"floor-1");
     const maxAP=getMaximumAP(1,territoryIds.length);
     const creatureBaseData={
       baseXP:Number(definition.baseXP)||3000,baseResources:{hp:maxHP,stamina:maxStamina,mana:maxMana},
@@ -187,7 +214,7 @@
       injuries:[],skills:[],equipment:{},nationalLeadership:leadership,personality:leadership,
       playstyle:{id:style.id,name:style.name,preferredActions:[...style.preferredActions],preferredActionShare:.65,otherActionShare:.35},
       worldSeed:Math.max(1,Math.floor(Number(seed)||1)),homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
-      dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
+      dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0,terrainType,tileSetId,floorCount:1,activeInvasionId:null,geometryLocked:false},
       armies:{stacks:[]},vassals:[],
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0},
@@ -247,11 +274,16 @@
   }
   async function runLordStrategicCycle(lord,options={}){
     if(!lord||!lord.id)throw new Error("A persistent Demon Lord record is required.");
+    if(lord.dungeon?.activeInvasionId&&!options.allowDuringInvasion)return {lordId:lord.id,skipped:true,reason:"active_invasion",actionsTaken:0,history:[]};
     const getAvailableActions=options.getAvailableActions||(()=>[]);
     const executeAction=options.executeAction||(()=>null);
     const maxActions=Math.max(1,Math.floor(Number(options.maxActions)||1000));
     let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
-    const initialBudget=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+    const grossBudget=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+    lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
+    const defenseAPDebt=Math.max(0,Number(lord.ap.defenseAPSpentSinceCohort)||0);
+    const defenseAPDebtApplied=Math.min(grossBudget,defenseAPDebt);
+    const initialBudget=Math.max(0,grossBudget-defenseAPDebtApplied);
     let remainingAP=initialBudget,actionsTaken=0,guard=0;
     const history=[];
     const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
@@ -284,6 +316,8 @@
     lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
     lord.ap.maxPerTurn=maximumAP;
     lord.ap.simulationBudgetPerCycle=maximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
+    lord.ap.defenseAPSpentSinceCohort=Math.max(0,defenseAPDebt-defenseAPDebtApplied);
+    lord.ap.lastSimulationDefenseAPDebtApplied=defenseAPDebtApplied;
     lord.ap.lastUnusedAP=remainingAP;
     lord.ap.remainingSimulationAP=0;
     lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
@@ -293,7 +327,105 @@
     lord.scheduler.lastSimulationActionCount=actionsTaken;
     lord.scheduler.lastSimulationProgressFraction=initialBudget>0?Math.max(0,Math.min(1,1-remainingAP/initialBudget)):1;
     lord.scheduler.lastSimulationHistory=history.slice(-25);
-    return {lordId:lord.id,globalTurn:simulationGlobalTurn,actionsTaken,remainingAPDiscarded:remainingAP,maximumAP,history};
+    return {lordId:lord.id,globalTurn:simulationGlobalTurn,actionsTaken,initialAPBudget:initialBudget,
+      defenseAPDebtApplied,remainingAPDiscarded:remainingAP,maximumAP,history};
+  }
+  function beginLordInvasion(lord,invasionId,globalTurn=1){
+    if(!lord||!lord.id)throw new Error("A persistent Demon Lord record is required.");
+    const id=String(invasionId||"").trim();
+    if(!id)throw new Error("An invasion ID is required.");
+    lord.dungeon=lord.dungeon&&typeof lord.dungeon==="object"?lord.dungeon:{};
+    if(lord.dungeon.activeInvasionId&&String(lord.dungeon.activeInvasionId)!==id)
+      throw new Error("This Demon Lord is already defending another invasion.");
+    lord.dungeon.activeInvasionId=id;
+    lord.dungeon.geometryLocked=true;
+    lord.dungeon.invasionStartedGlobalTurn=Math.max(1,Math.floor(Number(globalTurn)||1));
+    return {lordId:String(lord.id),invasionId:id,geometryLocked:true,invasionStartedGlobalTurn:lord.dungeon.invasionStartedGlobalTurn};
+  }
+  function endLordInvasion(lord,invasionId,globalTurn=1){
+    if(!lord?.dungeon||String(lord.dungeon.activeInvasionId||"")!==String(invasionId||""))return false;
+    lord.dungeon.lastInvasionEndedGlobalTurn=Math.max(1,Math.floor(Number(globalTurn)||1));
+    lord.dungeon.activeInvasionId=null;
+    lord.dungeon.geometryLocked=false;
+    return true;
+  }
+  async function runLordDefenseTurn(lord,options={}){
+    if(!lord||!lord.id)throw new Error("A persistent Demon Lord record is required.");
+    const invasionId=String(options.invasionId||"");
+    if(!invasionId||String(lord.dungeon?.activeInvasionId||"")!==invasionId)
+      throw new Error("The Demon Lord is not registered as defending this invasion.");
+    const globalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||1));
+    lord.dungeon=lord.dungeon&&typeof lord.dungeon==="object"?lord.dungeon:{};
+    if(Number(lord.dungeon.lastDefenseGlobalTurn)===globalTurn)
+      return {lordId:lord.id,invasionId,globalTurn,skipped:true,reason:"already_defended_this_world_turn",actionsTaken:0,history:[]};
+    if(typeof options.getAvailableActions!=="function"||typeof options.executeAction!=="function")
+      throw new Error("Invasion defense requires action-provider and action-executor callbacks.");
+    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+    const initialAP=maximumAP;
+    let budgetGrantedAP=maximumAP;
+    let remainingAP=maximumAP,actionsTaken=0,guard=0;
+    const maxActions=Math.max(1,Math.floor(Number(options.maxActions)||1000)),history=[];
+    const seed=options.seed??lord.worldSeed??1;
+    const day=Math.max(1,Math.floor(Number(options.day)||Math.ceil(globalTurn/3)));
+    while(remainingAP>0&&guard++<maxActions){
+      const context={day,globalTurn,invasionId,remainingAP,maximumAP,actionsTaken,mode:"invasion_defense",dungeonGeometryLocked:true};
+      const available=await options.getAvailableActions(lord,context);
+      const legal=(Array.isArray(available)?available:[]).filter(action=>{
+        const cost=Number(action?.apCost??action?.cost??0);
+        return !!action?.id&&Number.isFinite(cost)&&cost>0&&cost<=remainingAP;
+      });
+      if(!legal.length)break;
+      const selected=chooseStrategicAction(legal,lord.playstyle?.id,lord.nationalLeadership||lord.personality,
+        seed,String(lord.id)+"|invasion-defense|"+invasionId+"|"+globalTurn+"|"+actionsTaken);
+      if(!selected)break;
+      const result=await options.executeAction(lord,selected,{...context,selected});
+      if(!result||result.success===false)break;
+      const cost=Number(result.apCost??selected.apCost??selected.cost);
+      if(!Number.isFinite(cost)||cost<=0)break;
+      if(cost>remainingAP+1e-9)throw new Error("Invasion defense action exceeded its AP budget: "+selected.id+".");
+      remainingAP=Math.max(0,remainingAP-cost);actionsTaken++;
+      history.push({id:String(selected.id),apCost:cost,result:result.event||null});
+      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+      if(nextMaximumAP!==maximumAP){
+        const remainingFraction=maximumAP>0?Math.max(0,Math.min(1,remainingAP/maximumAP)):0;
+        remainingAP=Math.max(0,remainingAP+(nextMaximumAP-maximumAP)*remainingFraction);
+        budgetGrantedAP+=(nextMaximumAP-maximumAP)*remainingFraction;
+        maximumAP=nextMaximumAP;
+      }
+    }
+    if(guard>=maxActions&&remainingAP>0)
+      history.push({id:"invasion_defense_action_limit",apCost:0,result:"Action limit reached; remaining AP discarded."});
+    lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
+    lord.ap.maxPerTurn=maximumAP;
+    const spentThisDefenseTurn=Math.max(0,budgetGrantedAP-remainingAP);
+    lord.ap.lastDefenseAPSpent=spentThisDefenseTurn;
+    lord.ap.defenseAPSpentSinceCohort=Math.max(0,Number(lord.ap.defenseAPSpentSinceCohort)||0)+spentThisDefenseTurn;
+    lord.ap.lastDefenseAPRemaining=remainingAP;
+    lord.ap.lastDefenseGlobalTurn=globalTurn;
+    lord.dungeon.lastDefenseGlobalTurn=globalTurn;
+    lord.dungeon.lastDefenseHistory=history.slice(-25);
+    return {lordId:lord.id,invasionId,globalTurn,actionsTaken,initialAP,maximumAP,
+      remainingAPDiscarded:remainingAP,history};
+  }
+  function mergeDungeonIntelFloor(dossier,floorId,observation={}){
+    const next=dossier&&typeof dossier==="object"?dossier:{};
+    const id=String(floorId||"floor-1");
+    next.floors=next.floors&&typeof next.floors==="object"?next.floors:{};
+    const previous=next.floors[id]&&typeof next.floors[id]==="object"?next.floors[id]:{};
+    const mergeKeys=(oldValues,newValues)=>[...new Set([
+      ...(Array.isArray(oldValues)?oldValues:[]).map(String),
+      ...(Array.isArray(newValues)?newValues:[]).map(String)
+    ])];
+    next.floors[id]={
+      ...previous,
+      mappedTiles:mergeKeys(previous.mappedTiles,observation.mappedTiles),
+      discoveredTrapRoomIds:mergeKeys(previous.discoveredTrapRoomIds,observation.discoveredTrapRoomIds),
+      width:Math.max(1,Math.floor(Number(observation.width)||Number(previous.width)||10)),
+      height:Math.max(1,Math.floor(Number(observation.height)||Number(previous.height)||10)),
+      lastObservedGlobalTurn:Math.max(Number(previous.lastObservedGlobalTurn)||0,Number(observation.globalTurn)||0)
+    };
+    next.lastObservedGlobalTurn=Math.max(Number(next.lastObservedGlobalTurn)||0,Number(observation.globalTurn)||0);
+    return next;
   }
   async function processDueCohorts(index,targetGlobalTurn,io={},strategy={}){
     if(!index||!index.ready)throw new Error("The unified Demon Lord database index is not ready.");
@@ -329,7 +461,9 @@
           const previousGlobalTurn=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedGlobalTurn)||0));
           const previousDay=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedDay)||0));
           const lastSimulatedTurn=previousGlobalTurn>0?previousGlobalTurn:previousDay*3;
-          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
+          if(lord?.dungeon?.activeInvasionId){
+            lordResults.push({lordId:lord.id,skipped:true,reason:"active_invasion"});
+          }else if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
             const outcome=await runLordStrategicCycle(lord,{...strategy,day,globalTurn:nextTurn,subCohortId,seed:strategy.seed});
             if(typeof strategy.onLordTurnEnd==="function")
               await strategy.onLordTurnEnd(lord,{day,globalTurn:nextTurn,cohortId,subCohortId,outcome});
@@ -364,6 +498,7 @@
     SIMULATED_TURNS_PER_COHORT_CYCLE,PLAYSTYLES,stableHash,randomUnit,calculateRaceQuotas,
     assignGuaranteedRaces,choosePlaystyle,getMaximumAP,getSimulationAPBudget,
     adjustRemainingSimulationAP,getPlaystyleActionShare,chooseStrategicAction,getScheduledCohortForDay,getScheduledCohortForTurn,getMainCohortForSubCohort,
-    createRivalRecord,generateCohorts,recordKey,legacyCohortKey,runLordStrategicCycle,processDueCohorts
+    DUNGEON_TILESET_POOLS,DUNGEON_TILESET_IDS,normalizeDungeonTerrain,chooseDungeonTileset,
+    createRivalRecord,generateCohorts,recordKey,legacyCohortKey,runLordStrategicCycle,beginLordInvasion,endLordInvasion,runLordDefenseTurn,mergeDungeonIntelFloor,processDueCohorts
   });
 });
