@@ -36,7 +36,7 @@ function syncRivalDemonLordRecordFromState(lord,sim){
  lord.simulationState=sim.contentSavedByEngine||null;
 }
 
-async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress}){
+async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets}){
  const runtimeStates=new Map();
   const strategy={
    seed,batchSize:50,maxActions:1000,
@@ -51,6 +51,11 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
      runtimeStates.set(lord.id,sim);
     }
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(1,Number(context.globalTurn)||Number(sim.meta.turn)||1);
+    sim.meta.day=Math.max(1,Number(context.day)||Number(sim.meta.day)||1);
+    sim.world=sim.world||{};
+    if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
     const actions=engine.getRivalDemonLordAvailableActions(sim,{
@@ -61,6 +66,11 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
    executeAction:(lord,action,context)=>{
     const sim=runtimeStates.get(lord.id);
     if(!sim)throw new Error("Rival Demon Lord simulation state was not initialized for "+lord.id+".");
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(1,Number(context.globalTurn)||Number(sim.meta.turn)||1);
+    sim.meta.day=Math.max(1,Number(context.day)||Number(sim.meta.day)||1);
+    sim.world=sim.world||{};
+    if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
     const result=engine.executeRivalDemonLordAction(sim,action);
@@ -76,10 +86,18 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
      runtimeStates.set(lord.id,sim);
     }
+    const cycleEndTurn=Math.max(1,Math.floor(Number(turn.globalTurn)||1)+8);
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(Number(sim.meta.turn)||1,cycleEndTurn);
+    sim.meta.day=Math.max(Number(sim.meta.day)||1,Math.ceil(sim.meta.turn/3));
+    sim.world=sim.world||{};
+    if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
+    const intelResults=engine.tickIntelOperations(sim);
     const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
     syncRivalDemonLordRecordFromState(lord,sim);
+    delete sim.world.rivalDemonLordIntelTargets;
     lord.simulationState=engine.save(sim);
-    return refreshed;
+    return {refreshed,intelResults};
    }
   };
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
