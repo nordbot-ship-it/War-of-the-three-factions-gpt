@@ -1925,7 +1925,11 @@ function getPlayerMarchRoster(){
  }
  const ids=state?.world?.raidParties?.find(party=>party.id===state.world.raidPartyId)?.memberIds||[];
  if(!ids.length)return [];
- const selected=filterRivalDemonLordMarchPartyMembers(getPlayerOutgoingMarchRoster(),ids);
+ const deployedIds=new Set(getPlayerDeployedExpeditions()
+  .filter(expedition=>String(expedition.raidPartyId||"legacy")!==String(state.world.raidPartyId||"legacy"))
+  .flatMap(expedition=>expedition.memberIds||[]).map(String));
+ const selected=filterRivalDemonLordMarchPartyMembers(getPlayerOutgoingMarchRoster(),ids)
+  .filter(member=>!deployedIds.has(String(member.id)));
  const selectedIds=new Set(selected.map(member=>String(member.id)));
  return all.filter(member=>selectedIds.has(String(member.id)));
 }
@@ -1934,7 +1938,14 @@ function renderRaidParties(){
  const outgoingRoster=getPlayerOutgoingMarchRoster(),eligibleIds=new Set(outgoingRoster.map(member=>String(member.id)));
  const outgoingById=new Map(outgoingRoster.map(member=>[String(member.id),member]));
  if(current&&!busy){
-  const valid=filterRivalDemonLordMarchPartyMembers(outgoingRoster,current.memberIds);
+  const activeIds=new Set(getPlayerDeployedExpeditions()
+   .filter(expedition=>String(expedition.raidPartyId||"legacy")!==String(current.id))
+   .flatMap(expedition=>expedition.memberIds||[]).map(String));
+  const otherPartyIds=new Set(parties.filter(party=>party!==current)
+   .flatMap(party=>party.memberIds||[]).map(String));
+  const reservedIds=new Set([...activeIds,...otherPartyIds]);
+  const valid=filterRivalDemonLordMarchPartyMembers(outgoingRoster,current.memberIds)
+   .filter(member=>!reservedIds.has(String(member.id)));
   const validIds=new Set(valid.map(member=>String(member.id)));
   current.memberIds=current.memberIds.filter(id=>validIds.has(String(id)));
  }
@@ -1950,10 +1961,14 @@ function renderRaidParties(){
  if(!current){members.textContent="Form or choose a party to add members.";return;}
  for(const member of getFullRoster()){
   const id=String(member.id),other=parties.find(party=>party!==current&&party.memberIds.includes(id)),eligible=eligibleIds.has(id);
+  const deployedElsewhere=getPlayerDeployedExpeditions().some(expedition=>
+   String(expedition.raidPartyId||"legacy")!==String(current.id)&&
+   (expedition.memberIds||[]).map(String).includes(id)
+  );
   const marchMember=outgoingById.get(id),escortId=String(marchMember?.attachedVassalId||"");
   const escortBlocked=!!escortId&&!current.memberIds.includes(escortId);
   const label=document.createElement("label"),box=document.createElement("input");
-  box.type="checkbox";box.checked=current.memberIds.includes(id);box.disabled=busy||!!other||!eligible||escortBlocked;
+  box.type="checkbox";box.checked=current.memberIds.includes(id);box.disabled=busy||!!other||deployedElsewhere||!eligible||escortBlocked;
   box.onchange=()=>{
    const next=box.checked?[...current.memberIds,id]:current.memberIds.filter(value=>value!==id);
    const valid=filterRivalDemonLordMarchPartyMembers(outgoingRoster,next);
@@ -1961,7 +1976,7 @@ function renderRaidParties(){
    current.memberIds=next.filter(value=>validIds.has(String(value)));
    refresh();
   };
-  const restriction=!eligible?(id==="player"?" · Demon Lord requires level 10":" · Vassal or attached stack only"):(escortBlocked?" · add its Vassal first":"");
+  const restriction=deployedElsewhere?" · deployed in another party":!eligible?(id==="player"?" · Demon Lord requires level 10":" · Vassal or attached stack only"):(escortBlocked?" · add its Vassal first":"");
   label.append(box,(id==="player"?"Demon Lord":member.name||member.type||id)+(member.count>1?" ×"+member.count:"")+(other?" · in "+other.name:"")+restriction);members.append(label);
  }
 }
