@@ -6,7 +6,7 @@ This file is the authoritative, exact specification for the currently active imp
 
 When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve durable cross-feature rules in `DESIGN_DECISIONS.md`.
 
-## Current task: Implement dungeon trap detection, avoidance, disarming, and triggering
+## Deferred task: Implement dungeon trap detection, avoidance, disarming, and triggering
 
 **Status:** Specified; implementation has not started.  
 **Task type:** Gameplay feature implementation.  
