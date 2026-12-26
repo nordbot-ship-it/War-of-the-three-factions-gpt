@@ -25,7 +25,19 @@ When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve
 4. An **S-rank character should almost never fall for a trap**.
 5. Detection should be attempted on each eligible turn a character remains one tile away from the trap; it is not a one-time check merely for entering the adjacent tile.
 
-Do not invent exact class, personality/type, or rank modifiers. Inspect the existing class, monster, rank, and probability systems and implement values consistent with the stated relative ordering. If the existing systems do not provide a principled way to translate “higher” and “almost never” into numbers, record the concrete options and ask the user before choosing arbitrary balance values.
+**User-confirmed rank values (current conversation):**
+
+| Rank | Detection chance |
+|---|---:|
+| B | 65% |
+| A | 75% |
+| S | 90% |
+
+These are confirmed rank values and override any earlier assistant-proposed values. The 10% base chance for every character remains a separate user-specified rule. The user has not yet specified the exact chance adjustments for F, E, D, C, S+, SS, SSR, or SSS. Do not fill those gaps using the earlier assistant-proposed table.
+
+The user has also not approved a numerical sneaky-class/type/personality bonus. Rogues and Imps are explicit examples of sneaky types that should receive a higher chance, but the exact bonus and any additional classifications remain to be determined from user instruction or a grounded implementation proposal.
+
+Do not invent exact class, personality/type, or unspecified rank modifiers. Inspect the existing class, monster, rank, and probability systems and implement only confirmed values. Record unresolved values explicitly and seek user direction before choosing arbitrary balance numbers.
 
 #### 2. Party behavior after detection
 
@@ -57,6 +69,12 @@ Do not replace the per-character checks with one aggregate stack roll. Do not ca
 2. A triggered trap remains active and can trigger again for another stack.
 3. After it has been triggered, the trap becomes detected/known to the party that triggered it, so the next stack does not unknowingly walk onto it.
 4. This post-trigger discovery is separate from disarming: the tile remains a trap unless it is subsequently disarmed.
+
+
+
+### User balance correction — 2026-12-25
+
+The user explicitly set the trap-detection chances to **B = 65%, A = 75%, and S = 90%**. These values replace the assistant's previous suggestions of B = 70%, A = 85%, and S = 98%. The assistant's other proposed rank values and +10 percentage-point sneaky bonus were not approved and must not be treated as requirements.
 
 ### Acceptance criteria
 
@@ -117,7 +135,8 @@ Record the actual file paths and existing behavior here before source edits. Do 
 ### Open implementation details — UNVERIFIED / ASSUMPTION
 
 These are not new user requirements and must be resolved by repository inspection or user input where necessary:
-- The precise numeric bonuses for sneaky classes/types and each rank beyond the stated 10% base and relative ordering.
+- Exact values for ranks F, E, D, C, S+, SS, SSR, and SSS. Confirmed values are B = 65%, A = 75%, and S = 90%, with a separate 10% base chance for every character.
+- The precise numerical bonus for sneaky classes/types or personalities. Rogues and Imps are confirmed examples of sneaky types, but no bonus amount has been approved.
 - Whether detection chance is rolled independently for each character each eligible turn, and how multiple successful detectors in one party combine into party knowledge. The stated base chance is per character; do not silently turn it into a single party-wide base roll.
 - The existing game's exact definition of a tile being “1 tile away” (use its established adjacency/distance rules).
 - The exact BP accounting representation for two combat turns. The cost must still equal all BP for both turns.
