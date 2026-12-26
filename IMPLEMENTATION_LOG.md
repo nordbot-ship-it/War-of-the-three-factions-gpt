@@ -143,3 +143,37 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Specification update commit: `f0e1200d3faf69f8f023a9914757994df10b0bb0`.
 - Read `IMPLEMENTATION_SPEC.md` back from GitHub after committing and verified B = 65%, A = 75%, S = 90%, and the explicit rejection of the assistant's other unapproved proposed values.
 - No gameplay source code or save data was changed; no gameplay tests were run.
+
+
+## 2026-12-25 — Specify dungeon tile atlas, room catalog, and terrain-driven themes
+
+**Status:** Requirements recorded and verified; source/gameplay implementation not started.  
+**Baseline inspected:** `main` at `20f8c309afb8b10c8d59641bb9d53aa34562b027`.  
+**Requirements source:** The user's current tile/room/art request and explicit correction adding Wall.
+
+### Specification work completed
+
+- Recorded the 18 approved icon/tile mappings, including the corrected Wall entry.
+- Recorded the six 1 AP / 1 DP rooms: Breeding Chamber, Vault/Treasury, Barracks, Armory, Prison Cells, and Monster Den. Existing Prison Cell and Monster Den costs are to be changed to 1/1.
+- Recorded removal of unlisted tile templates from player placement and rival dungeon construction, while preserving existing supported gameplay systems where possible.
+- Recorded the 15 uploaded `*_all_tiles.webp` assets, the atlas's 18 icon columns, and eight art variants per icon.
+- Documented the current mismatch: `dev.html` still references the legacy 12-column / 3-variant atlases and a manual floor tileset selector; `index.html` does not yet pass the start territory's terrain into dungeon initialization.
+- Recorded the explicit terrain/theme mappings present in the user's pasted excerpt and marked the truncated/unspecified terrain mappings as unresolved rather than inventing them.
+- Preserved the previous trap-detection task as a separate deferred specification; no trap balance or gameplay rules were changed by this tile-art task.
+
+### Specification commits and read-back
+
+- Initial documentation commit that deferred the previous trap task heading: `0adb71e128d3e247b1bbab112ac6b6806d5f5525`.
+- Complete tile/catalog specification commit: `3a09b7dde8d7a290d2b0c67ada9ea8a92487946c`.
+- Read `IMPLEMENTATION_SPEC.md` back from GitHub after the complete commit and verified the active tile task, Wall mapping, six room costs, eight variants, atlas filenames, terrain mapping gaps, and deferred trap task.
+
+### Validation and files
+
+- Documentation only: `IMPLEMENTATION_SPEC.md` changed. No gameplay source files, assets, saves, or tests were changed.
+- No gameplay tests were run because implementation has not started.
+- The uploaded atlas images were visually inspected; the 18 column labels and eight numbered variants are present.
+- Terrain-to-theme choices for `tundra`, `mesa`, `lakeland`, `riverland`, `coastland`, and `ocean` remain unresolved in the recovered mapping excerpt. These are explicitly marked in the spec.
+
+### Next step
+
+- Resolve or implement the explicitly listed mapping gaps without silently selecting unrelated atlases. Then inspect the latest source locations immediately before editing and begin incremental code/test changes. The source-code gate is satisfied only for the complete spec commit above.
