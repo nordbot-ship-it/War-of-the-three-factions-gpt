@@ -211,7 +211,11 @@ function applyRivalDemonLordRaidRosterToSimulation(sim, members) {
  const defeated = source => !source ||
   ["dead","defeated","captured"].includes(String(source.status || "").toLowerCase()) ||
   Number(source.hp) <= 0;
- applyFields(sim?.player, byId.get(String(sim?.player?.id)));
+ const playerSource = byId.get(String(sim?.player?.id));
+ applyFields(sim?.player, playerSource);
+ if (playerSource?.status !== undefined) sim.player.status = String(playerSource.status);
+ if (Number(sim?.player?.hp) <= 0 && ["active","alive"].includes(String(sim?.player?.status || "active").toLowerCase()))
+  sim.player.status = "dead";
  for (const unit of sim?.units || []) {
   if (unit.vassal || unit.vassalId) {
    const source = byVassalId.get(String(unit.vassalId || ""));
