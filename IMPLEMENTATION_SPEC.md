@@ -43,13 +43,21 @@ The user specified the priority order but not numerical weights. Use the followi
 - World-roster persistence currently copies condition and Veterancy state but omits ordinary progression fields. Update it so awards survive persistence for the player/Demon Lord, Vassals and their unit proxies, ordinary unit/stack roots and fragments, and named adventurers/government heads.
 - Ordinary split stacks use one shared stack-root Veterancy owner. Do not create independent XP or Veterancy progression for fragments of the same stack.
 
-### Planned implementation files
+### Implemented files
 
 - `engine.js` — preserve per-member casualties; allocate kill and XP pools to surviving roster members using the policy above; call existing XP and Veterancy progression; synchronize and persist level/SP/stat/evolution/class progression; expose an auditable, compact progression-awards breakdown in the world battle report.
 - `tests/world-autoresolve.test.cjs` — cover weighted allocation, the Demon Lord reserved share, Vassal premium, integer kill conservation, both-side casualty attribution, surviving-only eligibility, target-based XP, ordinary level/SP/stat progression, evolution/class progression where fixtures permit, and persistence for player/Vassal/ordinary stack/adventurer categories.
 - `SYSTEMS.md` — document calculated-battle kill/XP attribution and the initial allocation weights after they are verified.
 - `DESIGN_DECISIONS.md` — record the durable strategic reward-allocation rule and tactical/world boundary after implementation is verified.
 - `IMPLEMENTATION_LOG.md` — record actual code/test/doc changes, commits, CI, and any limitations.
+
+### Integration notes
+
+- Combat trap detection is scoped to each attacking adventurer `partyId`; the defending Demon Lord side uses its own knowledge record. One attacking party's detection does not mark the trap known to another party.
+- The legacy objective-wide `raidProfile.trapChance` trigger/damage block was removed from actual trap triggering. Objective profile values do not replace individual detection or evasion rolls.
+- Monster stacks retain `individualHp` after trap damage. Existing stack normalization reconciles subsequent damage/healing against those members, and split/merge operations preserve the individual HP values.
+- Existing Rogue Spy reconnaissance trap reports still enter `knownTraps` and `sharedIntel`, even when the party already learned the same trap through detection or triggering.
+- The combat screen exposes a Disarm action for the defending party. NPC adventurer parties automatically pause and disarm known adjacent traps using a member over two consecutive combat turns.
 
 ### Acceptance criteria
 
@@ -71,10 +79,10 @@ Preserve existing save compatibility. Reuse existing progression fields and curr
 
 ## Current task: Implement dungeon trap detection, disarming, and triggering
 
-**Status:** Authorized for implementation; final detection-balance and independent-roll rules recorded below. No gameplay source edits have begun.
+**Status:** Implementation committed; final verification includes the dedicated trap suite and existing tactical regressions.
 **Task type:** Dungeon trap detection, movement interruption, disarming, per-member evasion damage, and party-specific trap memory.
 **Requirements source:** User instructions in the current conversation on 2026-12-25, including explicit delegation of the missing percentages and stealth-type classification to the implementation.
-**Verified latest main baseline:** `fecfd85002c824cf400f0ab3c0ddebbe6739a92a`.
+**Verified pre-code main baseline:** `fecfd85002c824cf400f0ab3c0ddebbe6739a92a`.
 **Verified engine baseline blob:** `a6ed1d9850ee86133b7fad4a6165501e6b3612d9`.
 **Pre-code rule:** This specification update must be committed and read back before any gameplay/source-code edits.
 
@@ -126,9 +134,9 @@ This deliberately includes more than the two examples the user gave. It uses the
 - Once the party knows a trap location, stop making detection rolls for that party/trap pair. A different party still makes its own independent checks.
 - Triggering a known trap remains possible if the party actually enters it; knowledge does not deactivate the trap.
 
-### Latest-main repository inspection — 2026-12-25
+### Initial main inspection before source edits — 2026-12-25
 
-- Latest `main` branch head was read directly from GitHub: `fecfd85002c824cf400f0ab3c0ddebbe6739a92a`. The latest commit message is "Record world autoresolve progression design boundary".
+- The `main` branch head immediately before source work was read directly from GitHub: `fecfd85002c824cf400f0ab3c0ddebbe6739a92a`, commit message "Record world autoresolve progression design boundary".
 - Current `engine.js` blob: `a6ed1d9850ee86133b7fad4a6165501e6b3612d9`.
 - `ROOM_CATALOG` defines `trap_corridor_horizontal` and `trap_corridor_vertical` as active hostile trap rooms, with corridor orientation rules enforced by `movementTileRule`.
 - Out-of-combat movement entry points are `moveUnitOnMap` and `moveUnitPartyOnMap`; the latter gathers active units sharing a tile and moves them as a party. Neither currently checks for adjacent traps.
@@ -142,11 +150,11 @@ This deliberately includes more than the two examples the user gave. It uses the
 
 ### Planned implementation files
 
-- `engine.js`: lazy adjacency checks, per-member/per-creature detection, movement interruption, two-turn disarming and BP consumption, tile conversion, individual evasion/damage, trap persistence, and party-specific knowledge.
-- `tests/dungeon-traps.test.cjs`: rank/stealth chances, independent member and stack-count rolls, no calculation when no adjacent trap, per-turn checks, movement blocking, two-turn BP spend, corridor conversion, evasion/damage, trap reuse, and party-knowledge isolation/persistence.
+- `engine.js`: lazy adjacency checks, rank/stealth detection, per-member/per-creature rolls, world/combat movement integration, two-turn manual and AI disarming, corridor conversion, individual evasion/damage, individual HP persistence for monster stacks, and party-specific knowledge. Existing Rogue Spy intelligence sharing is preserved.
+- `tests/dungeon-traps.test.cjs`: rank/stealth chances, independent member and stack-count rolls, lazy adjacency checks, movement blocking, two-turn BP spend, corridor conversion, individual HP damage, stack split/merge continuity, trap persistence, and party-knowledge isolation.
 - `SYSTEMS.md`: document the final probabilities, stealth categories, independent-roll rule, disarming, triggering and persistence.
-- `.github/workflows/tactical-skill-ai.yml`: include the new dedicated test suite in CI.
-- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: maintain this specification and actual implementation/test/commit evidence.
+- `.github/workflows/tactical-skill-ai.yml`: includes the dedicated trap suite in the configured Node regression run.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: track implementation and validation evidence.
 
 ### Acceptance criteria
 
