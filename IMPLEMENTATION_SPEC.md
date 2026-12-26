@@ -1,6 +1,6 @@
 ## Current task: Enforce Demon Lord personal-march and Vassal-escort limits for all world raids
 
-**Status:** Rival-raid restrictions implemented and CI-verified; player-controlled march extension captured, implementation pending.  
+**Status:** Implemented and CI-verified for player-controlled and autonomous rival world raids.  
 **Date:** 2026-12-26  
 **Task type:** Player and autonomous rival Demon Lord world raid party composition and territory-exit eligibility.  
 **Requirements source:** User clarification in “Integration Fixes 2”, extended to player-controlled world-map dispatch by the user's follow-up.  
@@ -66,13 +66,14 @@
 - Scheduler actor registration, saved-cohort refreshes, and existing-save backfill use the same outgoing-march projection.
 - The battle bridge now explicitly distinguishes a rival marching as an attacker from a rival defending its home dungeon. Attacker hydration uses the restricted march roster; defender hydration receives a private full local-garrison roster without overwriting the scheduler actor's outgoing roster.
 - Battle results synchronize separately to the Demon Lord record, persistent Vassal record, Vassal proxy unit, and attached monster stack. The Demon Lord's own captured/dead status is retained. Home-garrison units remain in the authoritative unified record even when excluded from a march.
-- Updated the system documentation with the confirmed departure and escort rules. No player-march behavior, raid target/cooldown policy, travel rules, save schema, or save-format version was changed.
+- Applied the same roster builder to the player-controlled new world-map dispatch and raid-party selector. The player cannot form a new march with the Demon Lord below level 10 or select unattached summons/proxy units as extra stacks. A current in-transit/encounter expedition keeps its saved member roster until the trip resolves.
+- Updated the system documentation with the confirmed departure and escort rules. Raid target/cooldown policy, travel rules, home defense, save schema, and save-format version remain unchanged.
 
 **Files changed:** `rival-runner.js`, `index.html`, `rival-worker.js`, `tests/rival-world-raid-integration.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `SYSTEMS.md`.
 
-**Key implementation commits:** requirements-first `e7013c6445b575855b95c006f3ce1dbeee83382e`; shared outgoing roster `910cb33ac4e6e390fe875a5addf11e0854dc6214`, `9dfb29839110f5e25c78d0c16c7def6dd6f88950`; attacker/defender bridge `948c8e4314758e4abdee459547a86f5fa84c0ae4`; Vassal battle write-back `260b08a5208c02bf7f35d8e6a64a23ef09f009b4`, `a316e1d537d97ca71e93bbd34d3fe41fdd40b8e7`; composition and dispatch regressions `ee1682f93732010c4273e5081f1668c492e44793`, `035070693b5eba9c0a0e622b535c1d098021eb82`, `ca57cd4169b976d499dab5c10c20f40732c9ba46`; captured-status correction `68cd38c2ae4f99f71a88af925cad6e119b88b855`; latest tested source/cache head `f2241de939f25dc4c2ffa00292f1446c99e670f5`; SYSTEMS documentation `5673a3b4c1e24d2be4352b46fa5bffb73908be20`.
+**Key implementation commits:** rival requirements-first `e7013c6445b575855b95c006f3ce1dbeee83382e`; shared outgoing roster `910cb33ac4e6e390fe875a5addf11e0854dc6214`, `9dfb29839110f5e25c78d0c16c7def6dd6f88950`; attacker/defender bridge `948c8e4314758e4abdee459547a86f5fa84c0ae4`; Vassal battle write-back `260b08a5208c02bf7f35d8e6a64a23ef09f009b4`, `a316e1d537d97ca71e93bbd34d3fe41fdd40b8e7`; composition and rival-dispatch regressions `ee1682f93732010c4273e5081f1668c492e44793`, `035070693b5eba9c0a0e622b535c1d098021eb82`, `ca57cd4169b976d499dab5c10c20f40732c9ba46`; captured-status correction `68cd38c2ae4f99f71a88af925cad6e119b88b855`; player-march spec extension `452e0d034e962832a3cda9f761c39e00c590decf`; player-march implementation `3c0adbd1eeaa9129e89aa4d96c13147b1098561f`, injured-Vassal eligibility `29c03c2680d8b31f4591e9199710e3e4f6d91e6a`; player regression `e0ad8e2f03a8d63b7b76254d3f9c05fe1918965a`; SYSTEMS documentation `420f2223ac014268244be3198efc8fcf3ca0bdba`; final tested source/cache head `faa89a062c2fbb193ef82812fce1f77548a513a8`.
 
-**Validation:** GitHub Actions [Tactical skill AI checks run #51997314405](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51997314405) succeeded on source/test head `f2241de939f25dc4c2ffa00292f1446c99e670f5`. Syntax checks passed for the page, runner, Worker, and embedded scripts. The configured regression suite passed **339 tests, 0 failures**, including both five-Vassal composition examples, exact dispatch roster, home-defense roster, stack deduplication, and Vassal/proxy/stack battle-result persistence.
+**Validation:** GitHub Actions [Tactical skill AI checks run #51997706281](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51997706281) succeeded on source/test head `faa89a062c2fbb193ef82812fce1f77548a513a8`. JavaScript syntax checks passed for `rival-runner.js`, `rival-worker.js`, and embedded `index.html`/`dev.html` scripts. The configured regression suite passed **340 tests, 0 failures**, including the player-controlled 5+5 and 1+5+5 composition checks.
 
 ### Acceptance criteria
 
