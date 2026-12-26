@@ -1768,7 +1768,7 @@ async function loadAuraKnightStartingSkillPool(){
  child=frame.contentWindow;
  const classes=Object.values(child.GameSkillCatalogue?.classes||{});
  const matches=classes.filter(entry=>{
-  const name=String(entry.className||'').trim().replace(/^s[ -]*rank\\s+/i,'').toLowerCase();
+  const name=String(entry.className||'').trim().toLowerCase();
   return name==='aura knight'&&String(entry.rank||'').toUpperCase()==='S';
  });
  if(matches.length!==1)throw new Error('Expected exactly one S-rank Aura Knight class in the skill catalogue.');
