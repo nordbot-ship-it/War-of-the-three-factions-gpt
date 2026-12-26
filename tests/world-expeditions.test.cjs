@@ -404,6 +404,29 @@ test("recalling a player party home frees exactly one deployment slot", () => {
   assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", returnedDay), 3);
 });
 
+test("redirecting a stationed player party home also releases its deployment slot", () => {
+  const world = {};
+  const expedition = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "direct-return", originTileId: "A", destinationTileId: "C",
+    homeTileId: "A", members: [{ id: "direct-return-vassal", speed: 10 }]
+  });
+  WorldExpeditions.processDay(world, territories, expedition.arrivalDay, {
+    getPlayerMembers: (day, record) => [{ id: record.memberIds[0], speed: 10 }]
+  });
+  const arrivalDay = expedition.arrivalDay;
+  const redirected = WorldExpeditions.redirectPlayer(
+    world, territories, "A", arrivalDay, [{ id: "direct-return-vassal", speed: 10 }], "direct-return"
+  );
+  assert.equal(redirected.missionStatus, "returning");
+  const returnedDay = arrivalDay + 1;
+  WorldExpeditions.processDay(world, territories, returnedDay, {
+    getPlayerMembers: (day, record) => [{ id: record.memberIds[0], speed: 10 }]
+  });
+  const returned = WorldExpeditions.getPlayerExpedition(world, returnedDay, "direct-return");
+  assert.equal(returned.missionStatus, "returned");
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", returnedDay), 0);
+});
+
 test("a legacy player expedition without a raid-party key remains the default active expedition", () => {
   const world = {};
   const legacy = WorldExpeditions.dispatchPlayer(world, territories, {
