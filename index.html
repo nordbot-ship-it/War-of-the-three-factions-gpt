@@ -1939,7 +1939,7 @@ function renderRaidParties(){
  const outgoingById=new Map(outgoingRoster.map(member=>[String(member.id),member]));
  if(current&&!busy){
   const activeIds=new Set(getPlayerDeployedExpeditions()
-   .filter(expedition=>String(expedition.raidPartyId||"legacy")!==String(current.id))
+   .filter(expedition=>String(expedition.id)!==String(active?.id||""))
    .flatMap(expedition=>expedition.memberIds||[]).map(String));
   const otherPartyIds=new Set(parties.filter(party=>party!==current)
    .flatMap(party=>party.memberIds||[]).map(String));
@@ -1962,7 +1962,7 @@ function renderRaidParties(){
  for(const member of getFullRoster()){
   const id=String(member.id),other=parties.find(party=>party!==current&&party.memberIds.includes(id)),eligible=eligibleIds.has(id);
   const deployedElsewhere=getPlayerDeployedExpeditions().some(expedition=>
-   String(expedition.raidPartyId||"legacy")!==String(current.id)&&
+   String(expedition.id)!==String(active?.id||"")&&
    (expedition.memberIds||[]).map(String).includes(id)
   );
   const marchMember=outgoingById.get(id),escortId=String(marchMember?.attachedVassalId||"");
