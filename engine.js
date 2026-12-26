@@ -1009,6 +1009,10 @@
     unit.unlockedUltimateSkillIds=Array.isArray(unit.unlockedUltimateSkillIds)?unit.unlockedUltimateSkillIds:[];
     unit.skills=[];
     delete unit.playstyle;
+    delete unit.classPersonality;
+    delete unit.veterancyPersonality;
+    delete unit.veterancyPerks;
+    delete unit.veterancyModifiers;
     delete unit.personality;
     delete unit.resourcePersonality;
     delete unit.personalityProfileVersion;
