@@ -99,13 +99,13 @@
 
 ## Current task: Intelligence market and diplomatic intelligence agreements
 
-**Status:** Confirmed and ready for implementation.  
+**Status:** Implemented; direct engine harness and syntax validation passed. Configured GitHub Actions validation is being triggered from the final documentation update.  
 **Date:** 2026-12-26  
 **Task type:** Persistent intelligence transactions and time-limited diplomatic intelligence agreements.  
 **Requirements source:** Current user instructions in this conversation.  
 **Verified pre-code main commit:** `e7013c6445b575855b95c006f3ce1dbeee83382e` (`Record rival Demon Lord world-march limitations`).  
 **Confirmed trade-flow clarification:** The ruler/country on the open Diplomacy screen is the buyer/seller counterparty; a separate target selector identifies which country/ruler or adventurer party the intelligence is about.  
-**Pre-code documentation rule:** This updated task record must be committed and read back before source-code edits. No gameplay/source-code changes have yet been made for this task.
+**Pre-code documentation rule:** The requirements-first specification was committed and read back before gameplay/source-code edits. The clarification and implementation records follow the same documentation-first workflow.
 
 ### Repository-verified current behavior and integration points
 
@@ -182,6 +182,44 @@
 - Shared and purchased dossiers preserve provenance, report/fact confidence, verification, and timestamps; repeated delivery does not duplicate reports/facts or lower better recipient information.
 - Reload/save preserves all agreements, expiration dates, payment schedules, delivery cursors, and completed transactions.
 - Existing intelligence, diplomacy, save/load, and configured repository regression suites pass with no unrelated behavior regressions.
+
+
+### Implementation completed
+
+- Added `intelligence_sharing` and `intelligence_supplier` to the existing Diplomacy treaty system and routed new Demon Lord / ORDER reports through a common owner-aware delivery hook.
+- Intelligence Sharing Agreement uses a hard mutual Bond threshold of 60, is free and two-way, applies only to newly recorded reports during its 90-day term, expires without auto-renewal, and retains the old treaty record when renewed.
+- Intelligence Supplier Agreement supports either the country or Demon Lord as supplier. It pays the supplier's Knowledge-scaled weekly fee in the selected denomination, prepays the first period, bills every seven days, prorates the last partial period, and stops delivery on expiry or payment default.
+- The supplier's weekly rate is locked at activation and is `10 + 10 × Knowledge rank index` (F=10 through S=70).
+- Country intelligence treasury is used as the gold/Zenny account. Separate `intelSilver` and `intelCopper` accounts are initialized to zero. Player gold/silver/copper and country coin denominations remain separate; no conversion is performed.
+- Added one-off target-specific quotes and purchases/sales. The selected Diplomacy country is the counterparty, and a separate target ID/type identifies the country/ruler or adventurer party whose dossier is being traded.
+- Centralized the price model in `INTELLIGENCE_MARKET_PRICING`. The base price is 20, multiplied by supplier Knowledge, dossier level, average confidence, fact count, and target notoriety/morality modifiers. The UI quote now displays every multiplier.
+- Quotes expire at the beginning of the next in-game day. Completion revalidates the counterparty, supplier rank, dossier signature, report IDs, full price breakdown, funds, and target. Buyers already holding the same or better complete bundle cannot buy it again.
+- Report and dossier copies preserve canonical original report ID, immediate source report ID, original source owner, acquisition owner/day, and agreement/transaction references. Recipient dossier merges deduplicate facts and do not lower a better level, confidence, or update turn. A copy is not reissued to its original source.
+- Added Diplomacy UI controls for agreement proposals, supplier direction/currency, one-off buy/sell direction, target selection, currency, quote review, confirmation, active contract terms, and recent transaction history.
+- Updated `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and page cache versions. No save-format version change or destructive migration.
+
+### Files changed
+
+- `engine.js` — agreement definitions, relationship acceptance gate, report distribution, country denomination wallets, supplier payment schedules, price calculations, quotes, validation, transfers, provenance, and save-persisted market state.
+- `diplomacy-ui.js` — agreement and market UI.
+- `tests/intelligence-system.test.cjs` — sharing threshold/directions/non-retroactivity, supplier billing/default/expiry in both supplier directions, target-specific trades, price scaling, provenance/save-load, duplicate purchase prevention, stale quote validation, and next-day expiry.
+- `index.html`, `dev.html` — cache-version refresh.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — system and implementation records.
+
+### Implementation commits
+
+- Requirements-first specification: `7c36f77b6a54c4befc7f157399191bc74905433d`.
+- Engine agreement integration: `8a984c180da3de30e82f9eea5aff5da863934937`.
+- Transfer, supplier billing, and pricing core: `98881a8b1139a854ed3c58ed22e89d3370559fcf`.
+- Diplomacy UI integration: `91c6d41cf0c40a7822938968e74e89336405e5ca`.
+- Regression tests and validation hardening include `bd1b6c8d1b37057cf91a87baad8e766c0b1834b2`, `a36af5b0f310f1b411d4aabcc4cb8ba5e83542a9`, `e30a613ec9a4a1554602cc79e40635eb046a3464`, `9a1a47e4e60c8f2b5da4cd8c5ffdc5156008cbf8`, `53a82044edcc4a19acc3f25e6b1c7519d136c91a`, `5be21decdedff29e2f33c0c6f2a4e2ce75d4bc77`, `e6f04e397acbcf2baeb36b66b4dcd59a0f0f9c4c`, `b008a3c9f40880ad28fac9d7fd930aca1224661a`, `c0ce31e166ffbcd889fedee5ad6c25e7`, and `822d38a664e713bbcfabfaa4fbbc3ea07d7080a2`.
+
+### Validation
+
+- JavaScript syntax checks passed for `engine.js`, `diplomacy-ui.js`, and the updated `tests/intelligence-system.test.cjs`.
+- Embedded `index.html` and `dev.html` scripts passed syntax checks after cache-version updates.
+- A direct V8 engine harness loaded the real engine and passed scenarios for the mutual Bond gate, bilateral report delivery, non-retroactivity, expiry/renewal, both supplier directions, weekly billing, payment default, one-off buy/sell, denomination separation, duplicate purchase rejection, Knowledge/morality/notoriety price scaling, one-day quote expiry, and save/load persistence.
+- Full configured Node regression suite / GitHub Actions result: not yet available from the repository Actions result query; do not mark the task CI-verified until that run is confirmed.
 
 ### Confirmed implementation defaults — balance-tunable
 
