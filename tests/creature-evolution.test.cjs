@@ -499,11 +499,22 @@ test("creature active skill executes in combat and applies damage", () => {
   const enemies = state.combat.enemies;
   const target = enemies[0];
   target.position = { x: unit.position.x + 1, y: unit.position.y };
+  target.stamina = 0; // Prevent random dodge, block, or parry reactions.
+  target.evasion = 0;
+  skill.accuracy = 100;
   for (const enemy of enemies) if (enemy !== target) enemy.status = "defeated";
   unit.turnBP = 10;
   const hpBefore = target.hp;
-  E.nextBattleTurn(state);
-  const hpAfter = target.hp;
+  const originalRandom = Math.random;
+  let hpAfter;
+  try {
+    // Fix the combat roll so this test covers skill execution, not hit-roll variance.
+    Math.random = () => 0.5;
+    E.nextBattleTurn(state);
+    hpAfter = target.hp;
+  } finally {
+    Math.random = originalRandom;
+  }
 
   assert.ok(state.combat.log.some(line => line.includes("used " + skill.name)), "creature should execute its unlocked skill");
   assert.ok(hpAfter < hpBefore, "creature skill should damage an invader");
