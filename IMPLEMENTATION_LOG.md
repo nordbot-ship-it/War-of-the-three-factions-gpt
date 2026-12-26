@@ -1,7 +1,7 @@
 ## 2026-12-26 — Reorganize Demon Lord Stats page
 
-**Status:** Implemented. Stats-specific UI regressions and both page-script syntax checks passed. The suite has two unrelated, pre-existing intelligence-market failures.  
-**Verified combined source/test head:** 92573f9678d020e51c9a66c12757b9ee5c32d1ba.  
+**Status:** Implemented. Stats-specific UI regressions and both page-script syntax checks passed. The two Stats-related tests and syntax checks pass; the latest full suite has two known intelligence-market failures and one additional creature-evolution AI failure outside this change.  
+**Verified final combined source/test head:** 100b6e8aa94e4d26b039dc765e077b007e61c415.  
 **Implementation spec update:** c12ebe4c8f53cd7bd6bc030babdc3a68b99eb779.
 
 ### Behavior implemented
@@ -25,9 +25,9 @@
 
 ### Validation
 
-- GitHub Actions Tactical skill AI checks run #1179: 373 passed, 2 failed (375 tests total). Both JavaScript syntax steps passed; the new Stats test and updated investment/level-up checks passed.
-- The two failures are the pre-existing intelligence-market currency-transfer and expired-quote assertions, unrelated to the Stats UI.
-- GitHub Pages deployment run #2248 succeeded for the same combined branch head.
+- GitHub Actions Tactical skill AI checks run #1181 on 100b6e8aa94e4d26b039dc765e077b007e61c415: both JavaScript syntax checks passed; 372 passed, 3 failed (375 total). The new Stats-page layout test and updated investment/level-up UI tests passed.
+- Two failures are the existing unrelated intelligence-market currency-transfer and expired-quote validation assertions; they are not in the Stats page and continue to match pre-existing baseline failures. One additional creature-evolution AI regression failed in this later combined run, although that test passed in preceding run #1179; it is outside the Stats page changes.
+- GitHub Pages deployment run #2250 succeeded for the same combined main head.
 - No save schema/version or gameplay mechanic changed.
 
 ---
