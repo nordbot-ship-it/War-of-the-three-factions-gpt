@@ -79,7 +79,7 @@ Preserve existing save compatibility. Reuse existing progression fields and curr
 
 ## Current task: Implement dungeon trap detection, disarming, and triggering
 
-**Status:** Implementation committed; final verification includes the dedicated trap suite and existing tactical regressions.
+**Status:** Implemented and CI-verified. GitHub Actions run `51920013125`: 301 passed, 0 failed.
 **Task type:** Dungeon trap detection, movement interruption, disarming, per-member evasion damage, and party-specific trap memory.
 **Requirements source:** User instructions in the current conversation on 2026-12-25, including explicit delegation of the missing percentages and stealth-type classification to the implementation.
 **Verified pre-code main baseline:** `fecfd85002c824cf400f0ab3c0ddebbe6739a92a`.
