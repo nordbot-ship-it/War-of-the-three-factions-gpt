@@ -37,6 +37,15 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  actor.currentExpeditionId = existing.currentExpeditionId || null;
  return actor;
 }
+function getMissingRivalDemonLordIds(index, registeredActors = []) {
+ const indexedIds = [
+  ...Object.values(index?.cohortIds || {}).flat(),
+  ...Object.values(index?.subCohortIds || {}).flat(),
+  ...Object.values(index?.territoryToDemonLordId || {})
+ ].map(value => String(value || "")).filter(Boolean);
+ const registeredIds = new Set((registeredActors || []).map(actor => String(actor?.id || "")).filter(Boolean));
+ return [...new Set(indexedIds)].filter(id => !registeredIds.has(id));
+}
 function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
@@ -204,4 +213,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,mergeRivalDemonLordWorldRaidActor};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
