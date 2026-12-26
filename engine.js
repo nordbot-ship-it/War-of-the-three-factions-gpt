@@ -1569,7 +1569,7 @@
     const rootDef=rootDefinition||UNIT_CATALOG[rootId];
     const pools=rootDef?.skillPools?.veteran;
     if(!pools)return [];
-    const veteranSkills=Object.values(pools).flat().filter(skill=>skill?.id&&skill?.sourceSkillId);
+    const veteranSkills=(Array.isArray(pools)?pools:Object.values(pools).flat()).filter(skill=>skill?.id&&skill?.sourceSkillId);
     const veteranById=new Map(veteranSkills.map(skill=>[skill.id,skill]));
     const sourceIds=character.unlockedActiveSkillIds.map(id=>veteranById.get(id)?.sourceSkillId||id);
     const stars=Math.max(0,Math.floor(Number(character.veterancyRecord?.stars??character.veterancyStars)||0));
@@ -1583,7 +1583,7 @@
     const equipped=[];
     for(const tier of definitions){
       if(stars<tier.starsRequired||level<tier.minimumLevel||evolutionStage<tier.requiredEvolution)continue;
-      const bySource=new Map((Array.isArray(pools[tier.key])?pools[tier.key]:[]).map(skill=>[skill.sourceSkillId,skill]));
+      const bySource=new Map(veteranSkills.filter(skill=>Number(skill.veterancyTier)===tier.tier).map(skill=>[skill.sourceSkillId,skill]));
       for(let index=0;index<sourceIds.length;index++){
         const upgrade=bySource.get(sourceIds[index]);
         if(!upgrade)continue;
@@ -1592,10 +1592,7 @@
       }
     }
     character.unlockedActiveSkillIds=sourceIds;
-    const activePool=Array.isArray(character.skillPools?.active)?character.skillPools.active:[];
-    const merged=new Map(activePool.map(skill=>[skill.id,skill]));
-    for(const skill of veteranSkills)merged.set(skill.id,skill);
-    character.skillPools={...(character.skillPools||{}),active:[...merged.values()]};
+    character.skillPools={...(character.skillPools||{}),veteran:clone(veteranSkills)};
     character.veterancySkillState={
       equippedSkillIds:equipped.map(item=>item.skillId),
       tiers:definitions.map(tier=>({
@@ -1623,7 +1620,7 @@
     const allowedActiveIds=new Set(activePools.flat().map(skill=>skill.id));
     const rootPassiveIds=new Set(rootPassive.map(skill=>skill.id));
     const rootUltimateIds=new Set(rootUltimate.map(skill=>skill.id));
-    const veteranSkillList=Object.values(rootDef.skillPools.veteran||{}).flat();
+    const veteranSkillList=Array.isArray(rootDef.skillPools.veteran)?rootDef.skillPools.veteran:Object.values(rootDef.skillPools.veteran||{}).flat();
     const veteranSkillById=new Map(veteranSkillList.filter(skill=>skill?.id).map(skill=>[skill.id,skill]));
     const basePrefix=rootId+"_evo";
     const normalizeLegacyId=value=>{
@@ -1665,8 +1662,9 @@
     character.unlockedPassiveSkillIds=passive;
     character.skillPools={
       passive:clone(rootPassive),
-      active:[...clone(activePools.flat()),...clone(veteranSkillList)],
-      ultimate:clone(rootUltimate)
+      active:clone(activePools.flat()),
+      ultimate:clone(rootUltimate),
+      veteran:clone(veteranSkillList)
     };
     character.playstyle=clone(def.playstyle||character.playstyle||{});
     character.personality=def.personality||character.personality||"brave";
@@ -5193,7 +5191,8 @@
     return definitions.map(tier=>{
       const starReady=stars>=tier.starsRequired,levelReady=level>=tier.minimumLevel;
       const evolutionReady=!definition||evolutionStage>=tier.requiredEvolution;
-      const skillPool=rootDefinition?.skillPools?.veteran?.["tier"+tier.tier];
+      const veteranPool=rootDefinition?.skillPools?.veteran;
+      const skillPool=Array.isArray(veteranPool)?veteranPool.filter(skill=>Number(skill.veterancyTier)===tier.tier):veteranPool?.["tier"+tier.tier];
       const supported=!!(character?.creatureSkillPools&&Array.isArray(skillPool)&&skillPool.length>0);
       const status=!starReady?"locked":!levelReady||!evolutionReady?"pending":supported?"ready":"unsupported";
       const equipped=Number(character?.veterancySkillState?.tiers?.find(item=>item.tier===tier.tier)?.equipped)||0;
