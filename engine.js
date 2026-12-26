@@ -1500,6 +1500,183 @@
     return ({up:"N",forward:"N",down:"S",back:"S",left:"W",right:"E"})[direction]||"N";
   }
   const RANK_INDEX=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6,"S+":7,SS:8,SSR:9,SSS:10});
+
+  const TRAP_DETECTION_RANK_CHANCES=Object.freeze({F:10,E:20,D:30,C:45,B:65,A:75,S:90,"S+":93,SS:95,SSR:97,SSS:99});
+  const TRAP_STEALTH_SPECIALIST_BONUS=15,TRAP_SCOUT_BONUS=10,TRAP_DETECTION_CAP=99;
+  function trapDetectionBonus(unit={}){
+    const classIdentity=[unit.className,unit.class_name,unit.characterClass,unit.character_class,unit.class,unit.role,unit.combatClassName]
+      .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
+    if(/\b(rogue|assassin|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(classIdentity))return TRAP_STEALTH_SPECIALIST_BONUS;
+    if(/\b(scout|ranger|pathfinder)\b/.test(classIdentity))return TRAP_SCOUT_BONUS;
+    const identity=[unit.unitKey,unit.creatureDefinitionId,unit.id,unit.name,unit.species,unit.race,unit.raceFamily]
+      .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
+    const definition=creatureDefinitionById(unit.unitKey||unit.creatureDefinitionId||unit.id)||null;
+    const catalogProfile=unit.playstyle||definition?.playstyle||{};
+    const tactical=catalogProfile.tactical||catalogProfile.party_leadership||{};
+    const stealth=Number(tactical.stealth_preference??tactical.stealthPreference??0);
+    const ambush=Number(tactical.ambush_preference??tactical.ambushPreference??0);
+    const skills=[...(Array.isArray(unit.skillList)?unit.skillList:[]),...(Array.isArray(unit.skills)?unit.skills:[]),
+      ...(Array.isArray(unit.selectedSkills)?unit.selectedSkills:[]),...(Array.isArray(definition?.skillList)?definition.skillList:[])]
+      .map(skill=>typeof skill==="string"?skill:(skill?.name||skill?.id||"")).join(" ").toLowerCase();
+    const catalogStealthy=stealth>=55&&ambush>=55;
+    const identityStealthy=/\b(imp|rat|bat|goblin|kobold|dark elf)\b/.test(identity);
+    const skillStealthy=/\b(stealth|shadow|sneak|skulk|fade|mist form|night flight|ambush|burrow|conceal|concealed|smoke|invisible|vanish|stalker|quickstep|quick step|cloak|hide|bat swarm)\b/.test(skills);
+    return catalogStealthy||identityStealthy||skillStealthy?TRAP_STEALTH_SPECIALIST_BONUS:0;
+  }
+  function trapDetectionChance(unit={}){
+    const rank=String(unit.rank||unit.overallRank||unit.classRank||"F").toUpperCase().trim();
+    const base=TRAP_DETECTION_RANK_CHANCES[rank]??TRAP_DETECTION_RANK_CHANCES.F;
+    return Math.min(TRAP_DETECTION_CAP,base+trapDetectionBonus(unit));
+  }
+  function isActiveDungeonTrap(room){
+    if(!room||room.destroyed||room.disabled||room.trapActive===false)return false;
+    const template=String(room.template||"").toLowerCase();
+    return /^trap_/.test(template)||String(room.kind||"").toLowerCase()==="trap";
+  }
+  function orthogonallyAdjacent(a,b){
+    return !!a&&!!b&&Math.abs(Number(a.x)-Number(b.x))+Math.abs(Number(a.y)-Number(b.y))===1;
+  }
+  function activeDungeonTrapAt(s,floorId,position){
+    return (s.dungeon?.rooms||[]).find(room=>room.floorId===floorId&&isActiveDungeonTrap(room)&&room.x===position?.x&&room.y===position?.y)||null;
+  }
+  function ensurePlayerTrapKnowledge(s){
+    if(!s.dungeon||typeof s.dungeon!=="object")s.dungeon={};
+    s.dungeon.trapKnowledge=s.dungeon.trapKnowledge&&typeof s.dungeon.trapKnowledge==="object"?s.dungeon.trapKnowledge:{};
+    const record=s.dungeon.trapKnowledge.player&&typeof s.dungeon.trapKnowledge.player==="object"?s.dungeon.trapKnowledge.player:{};
+    record.knownTrapIds=Array.isArray(record.knownTrapIds)?record.knownTrapIds:[];
+    record.triggeredTrapIds=Array.isArray(record.triggeredTrapIds)?record.triggeredTrapIds:[];
+    s.dungeon.trapKnowledge.player=record;
+    return record;
+  }
+  function ensureInvaderTrapKnowledge(s,b,unit){
+    if(!b.partyState||typeof b.partyState!=="object")b.partyState={};
+    if(!b.partyState.partyLeaderStates||typeof b.partyState.partyLeaderStates!=="object")b.partyState.partyLeaderStates={};
+    const partyId=String(unit?.partyId||"legacy-deployment");
+    const states=b.partyState.partyLeaderStates;
+    const state=states[partyId]&&typeof states[partyId]==="object"?states[partyId]:(states[partyId]={partyId,memberIds:[],knownTrapIds:[],trapDisarmAction:null});
+    state.knownTrapIds=Array.isArray(state.knownTrapIds)?state.knownTrapIds:[];
+    state.triggeredTrapIds=Array.isArray(state.triggeredTrapIds)?state.triggeredTrapIds:[];
+    return state;
+  }
+  function trapKnowledgeForUnit(s,b,unit){
+    if(b?.enemies?.some(member=>member.id===unit?.id))return ensureInvaderTrapKnowledge(s,b,unit);
+    return ensurePlayerTrapKnowledge(s);
+  }
+  function partyKnowsTrap(s,b,unit,trapId){
+    return trapKnowledgeForUnit(s,b,unit).knownTrapIds.includes(trapId);
+  }
+  function persistInvaderTrapKnowledge(s,b,unit,room){
+    const partyId=String(unit?.partyId||"legacy-deployment");
+    const persistent=s.world?.order?.namedAdventurers?.parties?.[partyId];
+    if(!persistent)return;
+    persistent.knownTraps=Array.isArray(persistent.knownTraps)?persistent.knownTraps:[];
+    if(!persistent.knownTraps.some(item=>(typeof item==="string"?item:item?.id)===room.id)){
+      persistent.knownTraps.push({id:room.id,name:room.name,x:room.x,y:room.y,floorId:room.floorId,template:room.template,knownTurn:s.meta?.turn||1});
+    }
+  }
+  function rememberTrapForUnit(s,b,unit,room,{triggered=false,reason="detected"}={}){
+    const record=trapKnowledgeForUnit(s,b,unit);
+    if(!record.knownTrapIds.includes(room.id))record.knownTrapIds.push(room.id);
+    if(triggered&&!record.triggeredTrapIds.includes(room.id))record.triggeredTrapIds.push(room.id);
+    if(b?.enemies?.some(member=>member.id===unit?.id)){
+      const party=b.partyState;
+      party.trapsAttempted=Array.isArray(party.trapsAttempted)?party.trapsAttempted:[];
+      party.trapsTriggered=Array.isArray(party.trapsTriggered)?party.trapsTriggered:[];
+      party.knownTraps=Array.isArray(party.knownTraps)?party.knownTraps:[];
+      if(!party.trapsAttempted.includes(room.id))party.trapsAttempted.push(room.id);
+      if(triggered&&!party.trapsTriggered.includes(room.id))party.trapsTriggered.push(room.id);
+      if(!party.knownTraps.some(item=>item?.id===room.id))party.knownTraps.push({id:room.id,name:room.name,x:room.x,y:room.y,floorId:room.floorId,template:room.template,triggered,knownTurn:b.turn});
+      persistInvaderTrapKnowledge(s,b,unit,room);
+    }else{
+      const knowledge=ensurePlayerTrapKnowledge(s);
+      if(triggered&&!knowledge.triggeredTrapIds.includes(room.id))knowledge.triggeredTrapIds.push(room.id);
+    }
+    return record;
+  }
+  function detectAdjacentDungeonTraps(s,b,members,record,turnKey,options={}){
+    const observers=(members||[]).filter(unit=>unit&&unit.position&&unit.status!=="dead"&&unit.status!=="defeated"&&Number(unit.hp??1)>0);
+    if(!observers.length)return [];
+    record.knownTrapIds=Array.isArray(record.knownTrapIds)?record.knownTrapIds:[];
+    const floorId=options.floorId||b?.floorId||observers[0].floorId||"floor-1";
+    const discovered=[];
+    const traps=(s.dungeon?.rooms||[]).filter(room=>room.floorId===floorId&&isActiveDungeonTrap(room));
+    for(const trap of traps){
+      if(record.knownTrapIds.includes(trap.id))continue;
+      const eligible=observers.filter(unit=>(unit.floorId===undefined||unit.floorId===floorId)&&orthogonallyAdjacent(unit.position,trap));
+      if(!eligible.length)continue;
+      let detectedBy=null;
+      for(const observer of eligible){
+        observer.trapDetectionChecks=observer.trapDetectionChecks&&typeof observer.trapDetectionChecks==="object"?observer.trapDetectionChecks:{};
+        if(observer.trapDetectionChecks[trap.id]===turnKey)continue;
+        observer.trapDetectionChecks[trap.id]=turnKey;
+        const chance=trapDetectionChance(observer),count=Math.max(1,Math.floor(Number(observer.count)||1));
+        for(let individual=0;individual<count;individual++){
+          if(Math.random()*100<chance&&!detectedBy)detectedBy=observer;
+        }
+      }
+      if(detectedBy){
+        rememberTrapForUnit(s,b,detectedBy,trap,{reason:"detected"});
+        discovered.push({trap,detectedBy,partyId:detectedBy.partyId||null});
+        options.onDetected?.(trap,detectedBy);
+        if(b?.log)b.log.unshift(detectedBy.name+" detected a dungeon trap in "+trap.name+" at ("+(trap.x+1)+", "+(trap.y+1)+"). The party knows its location.");
+        else addEvent(s,"dungeon",detectedBy.name+" detected a dungeon trap at ("+(trap.x+1)+", "+(trap.y+1)+").");
+      }
+    }
+    return discovered;
+  }
+  function triggerDungeonTrap(s,b,unit,trap){
+    if(!isActiveDungeonTrap(trap)||partyKnowsTrap(s,b,unit,trap.id))return {triggered:false,failed:0,damage:0};
+    const count=Math.max(1,Math.floor(Number(unit.count)||1));
+    const totalMax=Math.max(1,Number(unit.maxHp)||Number(unit.hp)||1);
+    const individualMax=Math.max(1,Number(unit.unitMaxHp)||totalMax/count);
+    const evasion=clamp(Number(combatAttributes(unit).evasion)||1,1,100);
+    let failed=0;
+    for(let individual=0;individual<count;individual++)if(Math.random()*100>=evasion)failed++;
+    const perCreatureDamage=Math.max(1,Math.ceil(individualMax*.33));
+    const damage=failed*perCreatureDamage;
+    unit.hp=Math.max(0,(Number(unit.hp)||0)-damage);
+    rememberTrapForUnit(s,b,unit,trap,{triggered:true,reason:"triggered"});
+    let defeated=false;
+    if(b?.enemies?.some(member=>member.id===unit.id)){
+      if(unit.hp<=0){unit.status="defeated";unit.icon="💀";unit.killedByTrap=true;defeated=true;
+        b.partyState.enemyKills=(Number(b.partyState.enemyKills)||0)+1;
+        s.player.kills.players=(s.player.kills.players||0)+1;
+        awardCombatKillXP(s,b,unit,s.player);
+      }
+    }else if(unit.id==="player"){
+      if(unit.hp<=0){unit.status="dead";unit.killedByTrap=true;defeated=true;}
+    }else if(Number(unit.count)>0){
+      normalizeUnitStack(unit);
+      if(unit.hp<=0){unit.status="defeated";unit.killedByTrap=true;defeated=true;}
+    }
+    const message=failed
+      ?unit.name+" triggered "+trap.name+": "+failed+" of "+count+" individual(s) failed their evasion rolls and took "+perCreatureDamage+" damage each ("+damage+" total, 33% max HP per failed roll)."
+      :unit.name+" triggered "+trap.name+" but every individual evaded it.";
+    if(b?.log)b.log.unshift(message);else addEvent(s,"dungeon",message);
+    if(defeated&&b?.log)b.log.unshift(unit.name+" was defeated by the dungeon trap.");
+    return {triggered:true,failed,damage,defeated};
+  }
+  function convertDungeonTrapToCorridor(s,trap){
+    if(!isActiveDungeonTrap(trap))throw new Error("That trap is no longer active.");
+    const horizontal=trap.orientation==="horizontal"||String(trap.template).endsWith("_horizontal");
+    const template=horizontal?"corridor_horizontal":"corridor_vertical";
+    const definition=ROOM_CATALOG[template];
+    trap.template=template;trap.name=definition.name;trap.orientation=definition.orientation;
+    trap.kind=definition.kind;trap.hostile=definition.hostile;trap.blocking=!!definition.blocking;
+    trap.dp=definition.dp;trap.apCost=0;trap.trapActive=false;trap.disarmed=true;
+    const f=s.dungeon?.floors?.find(value=>value.id===trap.floorId);
+    const cell=f?.cells?.find(value=>value.x===trap.x&&value.y===trap.y);
+    if(cell)cell.room=trap.id;
+    return trap;
+  }
+  function activeTrapEntryStatus(s,b,unit,from,to){
+    const trap=activeDungeonTrapAt(s,b?.floorId||unit.floorId||"floor-1",to);
+    if(!trap)return {allowed:true,trap:null};
+    if(partyKnowsTrap(s,b,unit,trap.id))return {allowed:false,trap,known:true};
+    const result=triggerDungeonTrap(s,b,unit,trap);
+    return {allowed:true,trap,triggered:result.triggered,result};
+  }
+
   const RACE_SPEED=Object.freeze({human:10,slime:5,rat:30,bat:45,wolf:25,goblin:12,kobold:18,orc:8,dark_elf:14,dragon:6,fairy:28,vampire:12,fallen_angel:16});
   const PROJECTILE_PROFILES=Object.freeze({
     melee:{speed:20,tracking:25},
