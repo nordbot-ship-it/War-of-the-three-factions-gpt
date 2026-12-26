@@ -1,3 +1,37 @@
+## 2026-12-26 — Reorganize Demon Lord Stats page
+
+**Status:** Implemented. Stats-specific UI regressions and both page-script syntax checks passed. The suite has two unrelated, pre-existing intelligence-market failures.  
+**Verified combined source/test head:** 92573f9678d020e51c9a66c12757b9ee5c32d1ba.  
+**Implementation spec update:** c12ebe4c8f53cd7bd6bc030babdc3a68b99eb779.
+
+### Behavior implemented
+
+- Replaced the top Stats metrics with a compact five-column row: Demon Lord Level, Territories Owned, XP, Stamina, and Mana.
+- Added a second compact row for Player Kills, Monster Kills, and Total Vassals.
+- Placed Level Up Requirements immediately beneath those two rows without changing the existing kill/XP checks or Level Up action.
+- Moved the available Stat Points balance to the top of the Stats Allocation card. Existing attribute rank thresholds, investment values, and Invest +1 SP buttons remain.
+- Removed the Mana Transfer and Stamina, Mana and Rest sections from the Stats page. Engine functions and gameplay mechanics remain unchanged.
+- Kept the character name/gender/starting skill card, race section, Wounds card, and other unrelated Stats content.
+- Reduced padding and label/value sizing only for the summary metric boxes; kept the five-metric first row and three-metric second row responsive.
+- Updated the current dungeon iframe cache token and documented the visual organization in SYSTEMS.md.
+
+### Files changed
+
+- dev.html — Stats renderer and scoped compact-summary styles.
+- index.html — cache-busting version for the refreshed dungeon iframe (the combined branch uses the later tileset token).
+- tests/player-character-creation.test.cjs — focused row-order, card-placement, removed-section, vassal-count and cache-token assertions.
+- tests/demon-lord-races.test.cjs and tests/intelligence-system.test.cjs — updated existing Stats UI assertions for the new headings/placement.
+- SYSTEMS.md and IMPLEMENTATION_SPEC.md — durable layout documentation and implementation record.
+
+### Validation
+
+- GitHub Actions Tactical skill AI checks run #1179: 373 passed, 2 failed (375 tests total). Both JavaScript syntax steps passed; the new Stats test and updated investment/level-up checks passed.
+- The two failures are the pre-existing intelligence-market currency-transfer and expired-quote assertions, unrelated to the Stats UI.
+- GitHub Pages deployment run #2248 succeeded for the same combined branch head.
+- No save schema/version or gameplay mechanic changed.
+
+---
+
 ## 2026-12-26 — Restore dungeon atlas display and add manual tileset selection
 
 **Status:** Implemented. All new dungeon-atlas tests and the cache-token integration check pass. Latest CI run [#1175](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52005297550) reported **375 tests, 372 passed, 3 failed**: one unrelated tactical Slime preference assertion plus the two previously known intelligence-market failures.  
