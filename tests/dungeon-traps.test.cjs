@@ -88,6 +88,8 @@ test("stealth bonuses cover sneaky classes, creature identities, skills, and cat
   assert.equal(E.trapDetectionBonus({ unitKey: "demonic_fiendling", name: "Imp" }), 15);
   assert.equal(E.trapDetectionBonus({ unitKey: "vampiric_bat", name: "Vampiric Bat" }), 15);
   assert.equal(E.trapDetectionBonus({ name: "Moonbow Scout", skillList: ["Quickstep"] }), 15);
+  assert.equal(E.trapDetectionBonus({ className: "Scout", skillList: ["Quickstep"] }), 15,
+    "a scout with a stronger stealth skill receives the specialist bonus, not the lower scout bonus");
   assert.equal(E.trapDetectionBonus({ name: "Border Scout", skillList: ["Border Scout"] }), 10);
   assert.equal(E.trapDetectionBonus({
     name: "Catalog Stalker",
