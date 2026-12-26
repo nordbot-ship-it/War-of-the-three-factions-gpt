@@ -1020,6 +1020,7 @@
       if(!unit||unit.vassal||!unit.deferRaidProfile)continue;
       const definition=UNIT_CATALOG[unit.unitKey];
       if(!definition)throw new Error("Missing creature definition for raid hydration: "+String(unit.unitKey));
+      unit.classPersonality=normalizePlaystyle(definition.playstyle||{});
       unit.playstyle=clone(definition.playstyle||{});
       unit.personality=definition.personality||"brave";
       unit.resourcePersonality=definition.resourcePersonality||"balanced";
@@ -1029,6 +1030,7 @@
       if(definition.creatureSkillPools)ensureCreatureSkillState(unit,definition);
       unit.deferRaidProfile=false;
       delete unit.raidProfilePending;
+      applyVeterancyState(unit);
       hydrated++;
     }
     if(s.world)s.world.isRivalDemonLordSimulation=false;
@@ -1725,7 +1727,7 @@
       character.evolutionHistory.push(historyEntry);
       evolvedForms.push(historyEntry);
     }
-    if(evolvedForms.length)applyVeterancyState(character);
+    if(evolvedForms.length&&!deferRaidProfile)applyVeterancyState(character);
     return evolvedForms;
   }
   function recordEvolutionMilestones(character){
