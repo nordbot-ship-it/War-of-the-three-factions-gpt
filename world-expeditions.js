@@ -262,7 +262,7 @@
       });
     }
   }
-  function playerPartyRecord(e,raidPartyId){
+  function playerPartyRecord(e,raidPartyId,world){
     const key=String(raidPartyId||"legacy");
     const matched=Object.values(e.parties).filter(expedition=>
       expedition?.kind==="player"&&String(expedition.raidPartyId||"legacy")===key
@@ -271,7 +271,8 @@
     )[0]||null;
     if(matched)return matched;
     const legacy=e.parties[e.playerActiveId];
-    return legacy?.kind==="player"&&!legacy.raidPartyId?legacy:null;
+    return legacy?.kind==="player"&&!legacy.raidPartyId&&
+      (key==="legacy"||String(world?.raidPartyId||"")===key)?legacy:null;
   }
   function partyRecord(e,partyId){
     return Object.values(e.parties).filter(p=>p.kind!=="player"&&String(p.partyId||"")===String(partyId||"")&&["in_transit","arrived","encounter"].includes(p.status)).sort((a,b)=>Number(b.createdDay)-Number(a.createdDay)||(Number(String(b.id).split("-").pop())||0)-(Number(String(a.id).split("-").pop())||0))[0]||null;
@@ -330,7 +331,7 @@
   }
   function getPlayerExpedition(world,day,raidPartyId){
     const e=ensure(world,day);
-    if(raidPartyId!==undefined&&raidPartyId!==null)return playerPartyRecord(e,raidPartyId);
+    if(raidPartyId!==undefined&&raidPartyId!==null)return playerPartyRecord(e,raidPartyId,world);
     const id=e.playerActiveId;
     return id?e.parties[id]||null:null;
   }
