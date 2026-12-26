@@ -275,7 +275,7 @@ function buildRivalDemonLordRaidRoster(lord,sim,{marching=false}={}){
  });
 }
 function summarizeRivalRaidRoster(members){
- const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise","rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isDemonLord","isLeader","kills","veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId"];
+ const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise","rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isVassal","isDemonLord","isLeader","_raidMemberType","attachedVassalId","stackUnitId","stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","kills","veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId"];
  return (members||[]).map(member=>{const out={};for(const key of fields)if(member?.[key]!==undefined)out[key]=copyRivalRaidData(member[key]);return out;});
 }
 function applyRivalRaidRosterToSimulation(sim,members){
