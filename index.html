@@ -131,7 +131,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=shared-state-1" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=shared-profiles-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -142,6 +142,8 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-raid-scheduler.js?v=rival-raid-profiles-20261226-1"></script>
 <script src="demon-lord-simulation.js?v=perf-20261226-1"></script>
 <script src="rival-runner.js?v=1"></script>
+<script src="shared-profiles.js?v=1"></script>
+<script src="save-chunks.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -464,10 +466,15 @@ async function deleteDemonLordDatabase(databaseId){
 async function writeSaveByKey(key,value){
  await ensureSaveStorage();
  if(saveStorageMode==='IndexedDB'){
-  try{await saveDbPut(await openSaveDatabase(),key,value);return 'IndexedDB';}
+  try{
+   const db=await openSaveDatabase();
+   if(window.crypto?.subtle)await window.SaveChunks.write(db,SAVE_DB_STORE,key,value);
+   else await saveDbPut(db,key,window.SaveChunks.inflate(value));
+   return 'IndexedDB';
+  }
   catch(error){saveStorageMode='localStorage';console.warn('Save database write failed; switching to localStorage fallback.',error);}
  }
- localStorage.setItem(key,JSON.stringify(value));
+ localStorage.setItem(key,JSON.stringify(window.SaveChunks.inflate(value)));
  return 'localStorage';
 }
 
@@ -2138,8 +2145,11 @@ function createSaveSnapshot(){
  if(!state?.started)throw new Error('Start a game before saving.');
  const frame=$('dungeonFrame'),engine=frame?.contentWindow?.GameEngine;
  if(!state.dungeonState||!engine?.save)throw new Error('The dungeon is still initializing. Please wait a moment, then save again.');
- const dungeonState=JSON.parse(engine.save(state.dungeonState));
- return {saveFormat:'three-factions-world-state',saveFormatVersion:3,version:7,faction:state.faction||'Chaos',seed:state.seed,started:true,day:state.day||1,turn:state.turn||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),level:state.level||1,ap:state.ap??100,apMax:state.apMax||100,territory:state.territory,startTerritoryId:state.startTerritoryId,created:state.created,gameOver:state.gameOver||null,world:state.world?JSON.parse(JSON.stringify(state.world)):null,dungeonState};
+ // Serialize adventurer groups one by one; the rest of the dungeon state is serialized without them.
+ const source=state.dungeonState,order=source.world?.order,named=order?.namedAdventurers;
+ const dungeonState=JSON.parse(engine.save(named?{...source,world:{...source.world,order:{...order,namedAdventurers:{}}}}:source));
+ const adventurerParts=named?Object.fromEntries(Object.entries(named).map(([group,value])=>[group,window.SharedProfiles.pack(value)])):undefined;
+ return {saveFormat:'three-factions-world-state',saveFormatVersion:3,version:7,faction:state.faction||'Chaos',seed:state.seed,started:true,day:state.day||1,turn:state.turn||1,globalTurn:state.globalTurn||((Math.max(1,state.day||1)-1)*3+(state.turn||1)),level:state.level||1,ap:state.ap??100,apMax:state.apMax||100,territory:state.territory,startTerritoryId:state.startTerritoryId,created:state.created,gameOver:state.gameOver||null,world:state.world?JSON.parse(JSON.stringify(state.world)):null,dungeonState,adventurerParts};
 }
 function requestSaveGame(){
  if(!state?.started){alert('Start a game before saving.');return}
@@ -2205,6 +2215,7 @@ async function autoSaveGame(){
 }
 async function loadSaveData(saved){
  try{
+  if(saved?.adventurerChunks)saved=await window.SaveChunks.hydrate(await openSaveDatabase(),SAVE_DB_STORE,saved);
   const loaded=JSON.parse(JSON.stringify(migrateSave(saved)));
   const sourceSetId=loaded.world?.demonLordCohorts?.databaseId||loaded.world?.demonLordCohorts?.storageSetId;
   if(loaded.world?.demonLordCohorts?.ready&&sourceSetId){

@@ -116,6 +116,7 @@
 <script src="class-catalogue.js?v=raid-leadership-2"></script>
 <script src="data/monster_catalogue.js?v=veterancy-skill-upgrades-20261226-1"></script>
 <script src="data/race_monster_catalogue.js?v=adventurer-only-resource-temperament-20261225-1"></script>
+<script src="shared-profiles.js?v=1"></script>
 <script src="engine.js?v=perf-20261227-1"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;
@@ -150,7 +151,7 @@ let publishTimer=0;function publishState(){clearTimeout(publishTimer);publishTim
 const sharedParent=(()=>{try{return window.parent!==window&&!!window.parent.document}catch(error){return false}})();
 window.getDungeonState=()=>state;
 function stateMessage(type,globalTurn){return{type,shared:sharedParent,engineState:sharedParent?undefined:state,day:state.meta.day,globalTurn}}
-function sendState(){if(embeddedMode&&embeddedInitialized&&state)window.parent.postMessage(stateMessage('dungeon-state',state.meta.turn),'*')}
+function sendState(){window.SharedProfiles.share(state?.world?.order?.namedAdventurers);if(embeddedMode&&embeddedInitialized&&state)window.parent.postMessage(stateMessage('dungeon-state',state.meta.turn),'*')}
 function start(){if(embeddedMode)return;state=E.createInitialState({id:'test-territory',country:'Uncharted Test Region',lat:0,lng:0});tab='dungeon';$('gameScreen').classList.remove('hidden');$('tabs').classList.remove('hidden');render()}
 window.addEventListener('message',async event=>{
  if(event.source!==window.parent||!event.data)return;
