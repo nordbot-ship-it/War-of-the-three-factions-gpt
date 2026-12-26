@@ -136,7 +136,7 @@ test("every playable terrain selects only its approved atlas choices from the wo
   assert.equal(Object.values(window.TERRAIN_DATA.codes).includes("ocean"), false, "Ocean must not be encoded as a playable world-territory terrain");
 
   state.player.territory.terrain = "unrecognized";
-  assert.equal(E.catalogs.getDungeonTileset(state), null, "unknown terrain must not silently use an unrelated atlas");
+  assert.equal(E.catalogs.getDungeonTileset(state), "forest", "unknown terrain must use the valid display fallback atlas");
 });
 
 test("new floor cells and the starting throne tile receive persistent eight-way art variants", () => {
@@ -196,5 +196,59 @@ test("legacy saves without art-variant fields still load without a save migratio
   const loaded = E.load(state);
   assert.equal(loaded.dungeon.floors[0].cells[0].artVariant, undefined);
   assert.equal(loaded.dungeon.rooms[0].artVariant, undefined);
-  assert.equal(E.catalogs.getDungeonTileset(loaded), null, "legacy saves with no territory terrain remain loadable");
+  assert.equal(E.catalogs.getDungeonTileset(loaded), "forest", "legacy saves with no terrain still display a valid fallback atlas");
+});
+
+
+test("every selectable manual dungeon theme has a checked-in atlas file", () => {
+  const catalog = E.catalogs.dungeonTilesetCatalog;
+  const ids = E.catalogs.dungeonTilesetIds;
+  assert.equal(ids.length, 15);
+  assert.deepEqual(Object.keys(catalog).sort(), [...ids].sort());
+  for (const id of ids) {
+    const asset = path.join(__dirname, "..", "assets", "dungeon", id + "_all_tiles.webp");
+    assert.ok(fs.existsSync(asset), "selectable atlas file must exist: " + asset);
+  }
+});
+
+test("a manual dungeon theme overrides terrain and is saved across reloads", () => {
+  const state = newState("plains");
+  state.meta.seed = 0;
+  assert.equal(E.catalogs.getDungeonTileset(state), "forest", "automatic mode initially follows Plains seed choice");
+  state.dungeon.tilesetId = "desert";
+  assert.equal(E.catalogs.getDungeonTileset(state), "desert", "manual Desert theme overrides Plains restrictions");
+  assert.equal(state.player.territory.terrain, "plains", "manual presentation choice must not change territory terrain");
+
+  const restored = E.load(E.save(state));
+  assert.equal(restored.dungeon.tilesetId, "desert");
+  assert.equal(E.catalogs.getDungeonTileset(restored), "desert", "manual theme survives the existing save format");
+
+  delete restored.dungeon.tilesetId;
+  assert.equal(E.catalogs.getDungeonTileset(restored), "forest", "clearing the manual override restores automatic terrain selection");
+});
+
+test("legacy or incomplete player states without terrain metadata still render a valid atlas", () => {
+  const state = newState();
+  delete state.player.territory.terrain;
+  assert.equal(E.catalogs.getDungeonTileset(state), "forest");
+  state.player.territory.terrain = "unknown-terrain";
+  assert.equal(E.catalogs.getDungeonTileset(state), "forest");
+  state.player.territory.terrain = "ocean";
+  assert.equal(E.catalogs.getDungeonTileset(state), null, "Ocean remains invalid and is not assigned a tileset");
+});
+
+test("the dungeon screen exposes the full manual theme list and resolves cache-busted asset URLs from its own document", () => {
+  const dev = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+
+  assert.match(dev, /id="dungeonThemeSelect"/);
+  assert.match(dev, /Automatic \(terrain\)/);
+  assert.match(dev, /Object\.entries\(TILE_SETS\)/);
+  assert.match(dev, /state\.dungeon\.tilesetId=chosen/);
+  assert.match(dev, /delete state\.dungeon\.tilesetId/);
+  assert.match(dev, /new URL\('assets\/dungeon\//);
+  assert.match(dev, /dungeon-atlas-20261226-1/);
+  assert.match(dev, /ensureDungeonAtlasLoaded/);
+  assert.match(dev, /atlas could not be loaded/);
+  assert.match(parent, /dev\.html\?v=dungeon-tileset-selection-20261226-1/);
 });
