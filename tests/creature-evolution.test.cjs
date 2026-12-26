@@ -497,9 +497,13 @@ test("creature active skill executes in combat and applies damage", () => {
 
   E.startCombat(state, "Creature Skill Test", { partySize: 2 });
   const enemies = state.combat.enemies;
-  const hpBefore = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
+  const target = enemies[0];
+  target.position = { x: unit.position.x + 1, y: unit.position.y };
+  for (const enemy of enemies) if (enemy !== target) enemy.status = "defeated";
+  unit.turnBP = 10;
+  const hpBefore = target.hp;
   E.nextBattleTurn(state);
-  const hpAfter = enemies.reduce((sum, enemy) => sum + enemy.hp, 0);
+  const hpAfter = target.hp;
 
   assert.ok(state.combat.log.some(line => line.includes("used " + skill.name)), "creature should execute its unlocked skill");
   assert.ok(hpAfter < hpBefore, "creature skill should damage an invader");
