@@ -329,4 +329,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
