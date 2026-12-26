@@ -115,6 +115,14 @@ test("class and career personalities are averaged preference by preference", () 
   assert.equal(opposed.playstyle.action_preferences.attack, 50);
 });
 
+test("units with no learned veterancy behavior retain their class playstyle", () => {
+  const unit = { unitKey: "slime", name: "Slime", classPersonality: { survival: { self_preservation: 0 }, movement: { disengage: 0, pursue: 100 } } };
+  E.getVeterancySummary(unit);
+  assert.equal(unit.playstyle.survival.self_preservation, 0);
+  assert.equal(unit.playstyle.movement.disengage, 0);
+  assert.equal(unit.playstyle.movement.pursue, 100);
+});
+
 test("veterancy promotion does not apply passive perks or flat attribute bonuses", () => {
   const hero = makeHero({
     size: 1, baseSpeed: 20, hp: 100, maxHp: 100, mana: 100, maxMana: 100,
