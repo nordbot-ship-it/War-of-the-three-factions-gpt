@@ -1,3 +1,62 @@
+## Current task: Add player character creation before world setup
+
+**Status:** Requirements recorded; implementation not started.  
+**Date:** 2026-12-26  
+**Task type:** Initial player identity and starting active-skill selection, carried into the existing Demon Lord state and dungeon Stats page.  
+**Requirements source:** Current user request in this conversation.  
+**Verified pre-code main commit:** `1ddab1bb6d7f584aff00cd5f50121896f73cc9f3`.  
+**Verified pre-code file blobs:** `IMPLEMENTATION_SPEC.md` = `abcc34a7382de27eb4a5c632eddf0a31d8da545a`; `IMPLEMENTATION_LOG.md` = `a29b442f260446b66bfe7b47caf41e2b8323c5fe`; `SYSTEMS.md` = `ec700e3cf5d12f6952e281a55bf24a8e49f90f90`; `index.html` = `80db9a3c88bc71a1e7d3a1f64c8dd4596bcfd9e2`; `dev.html` = `b544dbb0b6d2d7ce85bcc3cebf06bcb36c2f5b12`; `engine.js` = `45d2a59708ede41e2afb405d7bea8c329694ae50`; `skill-system.js` = `2934848942dc961028b1c92f038f75720a6b35c0`; `class-catalogue.js` = `27dbee505d573de5e2bd44d8e3ee4f76ea73b1f9`.  
+**Pre-code rule:** Commit and verify this requirements record before editing gameplay/source files.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. Chaos is the only playable faction in this flow for now. After the player chooses Chaos, show a dedicated character-creation screen before showing the existing starting-territory/world map.
+2. The player must explicitly choose **Male** or **Female**. Neither option is preselected.
+3. The player must enter a non-empty character name. Trim leading/trailing whitespace and reject an empty result.
+4. The player must choose exactly one starting active skill from a list of ten. For this temporary first release, those ten choices are the **active-skill pool belonging to the S-rank Aura Knight class** in the existing class/skill catalogue. Do not use passive skills, ultimates, or active skills from another rank/class. This is a temporary placeholder until the Demon Lord's actual skill list is added later.
+5. Once the profile is complete, preserve it while proceeding through the existing starting-territory selection. Claiming a starting territory creates the normal world and passes the profile into the existing player/Demon Lord state. The normal world screen appears after world creation as it does today.
+6. The created player record must carry the chosen character name, gender/sex, and selected starting skill. The selected skill is the one starting active skill; the other nine remain choices only.
+7. The dungeon **Stats** page must visibly show the character's name, gender, and starting skill. Do not add a separate, unsaved profile display.
+8. Keep the existing Chaos faction, Demon Lord initialization, race-selection-at-level-3 rules, map territory claiming, save/load flow, and all unrelated gameplay behavior unchanged.
+9. Existing saves without these new identity fields remain loadable. No save-format/schema version bump or destructive migration. The new fields must persist in the existing saved player state.
+10. Back navigation from territory selection to character creation preserves the current choices. Back navigation from character creation to faction selection remains available.
+
+### Implementation requirements
+
+- Add a character-creation screen in `index.html`, positioned between faction selection and the current starting-territory `setup` screen.
+- Load the ten skill choices from the current `GameSkillCatalogue` entry for class name `Aura Knight` with rank `S`; use its `active` collection as the single source of truth. Fail visibly rather than silently substitute a different class/rank/list if the expected pool is unavailable or does not contain exactly ten active skills.
+- Render the skill choices with their actual catalogue names and descriptions and allow exactly one selection.
+- Validate gender, trimmed name, and selected skill before continuing. Continue remains disabled until all required fields are valid.
+- Retain the selected profile across the starting-territory setup and attach it to the new world state so it is saved with the normal game data.
+- Extend the existing `dungeon-init` message/start payload and `GameEngine.createInitialState(start)` compatibly so new games receive the chosen player name, sex, and one selected Aura Knight active skill. Validate the skill against the S-rank Aura Knight active pool in the loaded skill catalogue; store the full skill definition in the player's active-skill record, not only its display label.
+- Add an identity/starting-skill card to the dungeon Stats page using the actual `state.player` fields. Keep the display correct after state reload.
+- Preserve defaults for legacy or direct engine-created test states when no profile is provided.
+- Add focused regression tests for skill-pool sourcing/eligibility, required fields and profile propagation, player-state values, Stats-page rendering/field use, and legacy initialization. Do not modify save schema/version.
+- Update `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, and `IMPLEMENTATION_LOG.md`. Update `DESIGN_DECISIONS.md` only if implementation reveals a confirmed lasting rule beyond this temporary skill-pool placeholder.
+
+### Acceptance criteria
+
+- Selecting Chaos opens character creation before the starting-territory map; other unavailable factions remain unavailable.
+- No gender is preselected, and the player cannot continue without choosing Male or Female.
+- The player cannot continue with a blank/whitespace-only name; the saved name is trimmed.
+- Exactly ten starting skill options appear, each sourced from the S-rank Aura Knight active-skill pool with the real name/description; no passives, ultimates, or wrong-rank skills appear.
+- Exactly one active skill is committed to the new player record; only the selected skill is granted.
+- Backing out of territory selection retains the name, gender, and skill selection.
+- After claiming a territory and opening the game, the dungeon engine's player state contains the selected name, sex, and active skill definition.
+- The dungeon Stats page shows the same name, gender, and selected active skill.
+- Saving/reloading preserves all three values. Legacy saves and direct engine initialization without a profile still work.
+- No unrelated faction, map-generation, combat, race, or save-version behavior changes.
+
+### Expected files
+
+- `index.html` — character-creation UI, catalogue-driven ten-skill options, validation, flow/navigation, and profile transfer/persistence.
+- `engine.js` — optional profile application during initial player-state creation with legacy-safe defaults.
+- `dev.html` — dungeon Stats page identity/starting-skill display and initialization integration if needed.
+- `tests/player-character-creation.test.cjs` — profile validation/skill-source/initialization and persistence regressions.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — durable requirements and completion record.
+
+---
+
 ## Current task: Allow up to three concurrent Demon Lord world parties
 
 **Status:** Implemented; all three-party, player lifecycle, rival split-group, legacy-upgrade, and party-specific battle-roster regressions pass. The configured suite retains two unrelated intelligence-market failures also present on the pre-change baseline.  
