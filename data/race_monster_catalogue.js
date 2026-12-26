@@ -21969,7 +21969,7 @@
         skill.veterancyTier=tier.tier;
         skill.upgradeOfSkillId=source.id;
         skill.sourceSkillId=source.id;
-        skill.baseSkillId=source.sourceSkillId||source.id;
+        skill.baseSkillId=root.skillPools.active[index]?.id||source.sourceSkillId||source.id;
         skill.upgradeMultiplier=tier.multiplier;
         for(const field of ["damageMultiplier","baseDamage","baseHealing","baseShield","lifestealPercent"]){
           const amount=Number(source[field]);
@@ -22001,16 +22001,15 @@
           existing.veterancyTier===tier.tier-1&&existing.baseSkillId===skill.baseSkillId
         );
         if(previous){
-          const outputFields=source.actionType==="support"?["baseHealing","baseShield"]:
-            Number.isFinite(Number(source.damageMultiplier))?["damageMultiplier"]:["baseDamage"];
-          for(const field of outputFields){
-            const priorValue=Number(previous[field])||0;
-            const currentValue=Number(skill[field])||0;
-            if(priorValue>0&&currentValue<=priorValue){
-              skill[field]=field==="damageMultiplier"
-                ?Math.round((priorValue+Math.max(0.05,priorValue*0.05))*100)/100
-                :Math.max(Math.ceil(priorValue)+1,Math.round(priorValue*1.05));
-            }
+          const outputFields=source.actionType==="support"?["baseHealing","baseShield"]:["damageMultiplier","baseDamage"];
+          const priorOutput=Math.max(...outputFields.map(field=>Number(previous[field])||0));
+          const currentOutput=Math.max(...outputFields.map(field=>Number(skill[field])||0));
+          if(priorOutput>0&&currentOutput<=priorOutput){
+            const field=outputFields.slice().sort((a,b)=>(Number(skill[b])||0)-(Number(skill[a])||0))[0];
+            skill[field]=field==="damageMultiplier"
+              ?Math.round((priorOutput+Math.max(0.05,priorOutput*0.05))*100)/100
+              :Math.max(Math.ceil(priorOutput)+1,Math.round(priorOutput*1.05));
+            skill.upgradeMultiplier=Math.max(tier.multiplier,Number(previous.upgradeMultiplier||0)*1.05);
           }
           skill.statusEffects=skill.statusEffects.map((effect,effectIndex)=>{
             const prior=previous.statusEffects?.[effectIndex];
