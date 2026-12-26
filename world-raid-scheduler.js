@@ -1139,13 +1139,11 @@
     ).sort((a,b)=>number(b.createdDay)-number(a.createdDay)||String(b.id).localeCompare(String(a.id)))[0]||null;
   }
   function assignRivalDemonLordPartyMembers(world,rival){
-    const all=list(rival.members||rival.army);
-    const groups=rival.raidPartyMemberIds&&typeof rival.raidPartyMemberIds==="object"
+    const all=list(rival.members||rival.army),byId=new Map(all.map(member=>[String(member?.id||""),member]));
+    const prior=rival.raidPartyMemberIds&&typeof rival.raidPartyMemberIds==="object"
       ?rival.raidPartyMemberIds:{};
-    for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
-      groups[String(slot)]=list(groups[String(slot)]).map(String);
-    }
-    const anyAssigned=Object.values(groups).some(ids=>ids.length);
+    const rawGroups={"1":list(prior["1"]).map(String),"2":list(prior["2"]).map(String),"3":list(prior["3"]).map(String)};
+    const anyAssigned=Object.values(rawGroups).some(ids=>ids.length);
     if(!anyAssigned){
       const legacy=world?.expeditions?.parties?.[String(rival.currentExpeditionId||"")]||
         (world?.expeditions?.parties?Object.values(world.expeditions.parties).find(expedition=>
@@ -1153,43 +1151,63 @@
         ):null);
       if(legacy){
         const legacyIds=Array.isArray(legacy.memberIds)?legacy.memberIds:
-          (Array.isArray(legacy.membersSnapshot)?legacy.membersSnapshot.map(member=>member.id).filter(Boolean):all.map(member=>member.id));
-        groups["1"]=[...new Set(legacyIds.map(String))];
-      }else{
-        const vassals=all.filter(member=>member?._raidMemberType==="vassal"&&
-          !["dead","defeated","captured","inactive"].includes(String(member.status||"active"))&&number(member.hp,1)>0
-        ).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-        const stackByVassal=new Map();
-        for(const unit of all){
-          const owner=String(unit?.attachedVassalId||"");
-          if(owner&&!stackByVassal.has(owner)&&unit._raidMemberType==="unit"&&number(unit.hp,1)>0)stackByVassal.set(owner,unit);
-        }
-        for(let i=0;i<vassals.length;i++){
-          const vassal=vassals[i],slot=String((i%RIVAL_DEMON_LORD_PARTY_LIMIT)+1);
-          groups[slot].push(String(vassal.id));
-          const stack=stackByVassal.get(String(vassal.id));
-          if(stack)groups[slot].push(String(stack.id));
-        }
-        const lord=all.find(member=>member?.isDemonLord||member?._raidMemberType==="demon_lord");
-        if(lord&&number(lord.hp,1)>0)groups["1"].unshift(String(lord.id));
+          (Array.isArray(legacy.membersSnapshot)?legacy.membersSnapshot.map(member=>member.id).filter(Boolean):[]);
+        rawGroups["1"]=[...new Set(legacyIds.map(String))];
       }
     }
-    const assigned=new Set(Object.values(groups).flat().map(String));
-    const vassals=all.filter(member=>member?._raidMemberType==="vassal"&&!assigned.has(String(member.id))&&
-      !["dead","defeated","captured","inactive"].includes(String(member.status||"active"))&&number(member.hp,1)>0
-    ).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-    for(const vassal of vassals){
-      const counts=[1,2,3].map(slot=>({
-        slot,
-        count:groups[String(slot)].filter(id=>all.some(member=>String(member.id)===String(id)&&member._raidMemberType==="vassal")).length
-      })).sort((a,b)=>a.count-b.count||a.slot-b.slot);
-      const slot=String(counts[0].slot),id=String(vassal.id);
-      groups[slot].push(id);assigned.add(id);
-      const stack=all.find(member=>member?._raidMemberType==="unit"&&String(member.attachedVassalId||"")===id);
-      if(stack&&!assigned.has(String(stack.id))){groups[slot].push(String(stack.id));assigned.add(String(stack.id));}
+    const groups={"1":[],"2":[],"3":[]},assignedVassals=new Set();
+    let assignedLord=false;
+    const availableVassal=member=>member&&member._raidMemberType==="vassal"&&
+      !["dead","defeated","captured","inactive","released","absorbed","imprisoned"].includes(String(member.status||"active"))&&
+      number(member.hp,1)>0;
+    const availableLord=member=>member&&
+      (member.isDemonLord||member._raidMemberType==="demon_lord")&&
+      !["dead","defeated","captured","inactive","absorbed"].includes(String(member.status||"active"))&&
+      number(member.hp,1)>0;
+    // Preserve persisted Vassal-to-slot assignments, but strip duplicate Vassals,
+    // proxy units, unattached units, and any invalid old assignment entries.
+    for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
+      const key=String(slot);
+      for(const id of rawGroups[key]){
+        const member=byId.get(id);
+        if(availableVassal(member)){
+          if(assignedVassals.has(id))continue;
+          assignedVassals.add(id);groups[key].push(id);
+        }else if(slot===1&&!assignedLord&&availableLord(member)){
+          assignedLord=true;groups[key].push(id);
+        }
+      }
     }
-    const lord=all.find(member=>member?.isDemonLord||member?._raidMemberType==="demon_lord");
-    if(lord&&!assigned.has(String(lord.id))&&number(lord.hp,1)>0)groups["1"].unshift(String(lord.id));
+    const eligibleVassals=all.filter(availableVassal).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    for(const vassal of eligibleVassals){
+      const id=String(vassal.id);
+      if(assignedVassals.has(id))continue;
+      const counts=[1,2,3].map(slot=>({
+        slot,count:groups[String(slot)].filter(memberId=>
+          byId.get(memberId)?._raidMemberType==="vassal"
+        ).length
+      })).sort((a,b)=>a.count-b.count||a.slot-b.slot);
+      const slot=String(counts[0].slot);
+      groups[slot].push(id);assignedVassals.add(id);
+    }
+    // Attached stacks are projected from their Vassal association only. A stack
+    // is never carried over from a stale party assignment or sent without its owner.
+    const assignedStacks=new Set();
+    for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
+      const key=String(slot);
+      for(const vassalId of groups[key].slice()){
+        const stack=all.find(member=>member&&member._raidMemberType==="unit"&&
+          String(member.attachedVassalId||"")===vassalId&&
+          !["dead","defeated","captured","inactive","released","absorbed"].includes(String(member.status||"active"))&&
+          number(member.hp,1)>0&&number(member.count,1)>0
+        );
+        if(stack&&!assignedStacks.has(String(stack.id))){
+          groups[key].push(String(stack.id));assignedStacks.add(String(stack.id));
+        }
+      }
+    }
+    const lord=all.find(availableLord);
+    if(lord&&!assignedLord)groups["1"].unshift(String(lord.id));
     rival.raidPartyMemberIds=groups;
     return groups;
   }
