@@ -480,7 +480,7 @@
   function addXP(s,amount,source="") {if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");ensureXPProgression(s.player,"demonLord");s.player.xp+=amount;s.player.totalXP+=amount;addEvent(s,"experience",`Gained ${Math.floor(amount)} XP${source?` (${source})`:""}.`);return s.player.xp;}
   function awardCombatKillXP(s,b,target,attacker=null){if(!target)return 0;const killer=attacker||[s.player,...(s.units||[]),...(b?.enemies||[])].find(unit=>unit.id===target.lastDamagedById)||null;if(target.status==="defeated"&&killer?.id==="player"&&(target.demonLordPersonalKill===true||target.executed===true))recordDemonLordPersonalAdventurerKill(s,target,killer);if(target.xpAwardedForDeath||target.status!=="defeated")return 0;if(!killer)return 0;const isDemonLordTarget=isDemonLordXPTarget(target);const demonLordKillBonus=killer.id==="player"&&isDemonLordTarget?10:1,reward=calculateKillXP(target)*demonLordKillBonus;if(!(reward>0))return 0;target.xpAwardedForDeath=true;if(killer.id==="player"){addXP(s,reward,isDemonLordTarget?"personal Demon Lord kill (10x XP)":"personal kill: "+(target.name||"enemy"));return reward;}const attachedStack=killer.stackUnitId?(s.units||[]).find(unit=>unit.id===killer.stackUnitId):null,attachedVassalIds=Array.isArray(killer.vassalIds)?killer.vassalIds:Array.isArray(attachedStack?.vassalIds)?attachedStack.vassalIds:[],vassalId=killer.vassalId||killer.vassalLeaderId||attachedStack?.vassalLeaderId||(attachedVassalIds.length===1?attachedVassalIds[0]:null),vassal=vassalId?(s.vassals||[]).find(v=>v.id===vassalId):null,stackRoot=killer.stackRootId||killer.stackGroupId||killer.id,stackRecipient=(s.units||[]).find(unit=>!unit.vassal&&(unit.id===stackRoot||unit.stackRootId===stackRoot))||killer,recipient=vassal||stackRecipient;const isEnemyAdventurer=(b?.enemies||[]).some(enemy=>enemy.id===killer.id)||killer.isAdventurer===true||killer.adventurer===true||["order","neutral"].includes(String(killer.faction||"").toLowerCase());const progressionType=vassal?"vassal":(isEnemyAdventurer||String(killer.unitKey||"").toLowerCase().includes("adventurer")?"adventurer":"alliedStack");
     grantCharacterXP(recipient,reward,{type:progressionType,stack:!vassal});
-    if(progressionType==="adventurer"||progressionType==="alliedStack")recordVeterancyEvent(s,recipient,"kill",{target,targetId:target.id,targetRank:target.overallRank||target.rank,boss:!!(target.isBoss||target.boss||target.isDemonLord||target.isLeader||target.role==="boss")});
+    if(progressionType==="adventurer"||progressionType==="alliedStack")recordVeterancyEvent(s,recipient,"kill",{target,targetId:target.id,isVassal:target.vassal===true||target.isVassal===true||!!target.vassalId,isDemonLord:isDemonLordXPTarget(target)});
     if(vassal){const proxy=(s.units||[]).find(unit=>unit.vassalId===vassal.id);if(proxy){proxy.xp=recipient.xp;proxy.totalXP=recipient.totalXP;proxy.xpNext=recipient.xpNext;proxy.xpProgressionType=recipient.xpProgressionType;proxy.level=recipient.level;proxy.sp=recipient.sp;proxy.statRanks=clone(recipient.statRanks);proxy.statInvestment=clone(recipient.statInvestment);proxy.statProgress=clone(recipient.statProgress);proxy.evolution=clone(recipient.evolution);}addXP(s,reward*.02,"vassal contribution: "+(vassal.name||"vassal"));}else if(!isEnemyAdventurer)addXP(s,reward*.01,"allied stack contribution: "+(killer.name||"allied stack"));addEvent(s,"experience",(recipient.name||killer.name||"Allied unit")+" gained "+Math.floor(reward)+" XP for defeating "+(target.name||"an enemy")+".");return reward;}
   function checkLevelRequirements(s) {
     const targetLevel=s.player.level+1;
@@ -1012,7 +1012,7 @@
     delete unit.classPersonality;
     delete unit.veterancyPersonality;
     delete unit.veterancyPerks;
-    delete unit.veterancyModifiers;
+    delete unit.veterancyModifiers;delete unit.veterancy;
     delete unit.personality;
     delete unit.resourcePersonality;
     delete unit.personalityProfileVersion;
@@ -1546,12 +1546,6 @@
         for(const key of ["damageReduction","accuracy","evasion","statusResistance"])out[key]+=Number(m[key])||0;
       }
     }
-    for(const perk of unit?.veterancyPerks||[]){
-      const m=perk?.modifiers||{};
-      for(const key of ["damageMultiplier","physicalDamageMultiplier","magicDamageMultiplier","elementalDamageMultiplier","healingMultiplier","healingReceivedMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.1,1+bonus);}
-      for(const key of ["staminaCostMultiplier","manaCostMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.2,1+bonus);}
-      for(const key of ["damageReduction","accuracy","evasion","statusResistance"])out[key]+=Number(m[key])||0;
-    }
     out.damageReduction=clamp(out.damageReduction,0,0.7);out.accuracy=clamp(out.accuracy,-25,20);out.evasion=clamp(out.evasion,0,25);out.statusResistance=clamp(out.statusResistance,0,0.7);
     return out;
   }
@@ -1772,9 +1766,8 @@
     const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
     const points=combatStatPoints(unit,stat),statMultiplier=demonLordStatRankMultiplier(unit,stat,statRank);
     const overallMultiplier=CHARACTER_STAT_RANK_MULTIPLIER[overallRank]??rankFactor(overallRank),pointMultiplier=1+points*.003;
-    const veterancyMultiplier=veterancyAttributeMultiplier(unit);
-    const multiplier=statMultiplier*overallMultiplier*pointMultiplier*veterancyMultiplier;
-    return {value:clamp(baseValue*multiplier,1,100),points,statRank,overallRank,multiplier,veterancyMultiplier};
+    const multiplier=statMultiplier*overallMultiplier*pointMultiplier;
+    return {value:clamp(baseValue*multiplier,1,100),points,statRank,overallRank,multiplier};
   }
   const RACE_STAMINA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:1.2,dragon:1.35,giant:1.4,fairy:.8,elf:.95,dark_elf:.95,vampire:1.05,fallen_angel:1.1,angel:1.05,slime:.9,rat:.7,bat:.75,wolf:1.05,goblin:.9,kobold:.85});
   const RACE_MANA_MULTIPLIERS=Object.freeze({human:1,demon_lord:1.15,demon:1.1,orc:.85,dragon:1.35,giant:.8,fairy:1.2,elf:1.15,dark_elf:1.15,vampire:1.05,fallen_angel:1.1,angel:1.1,slime:.9,rat:.6,bat:.7,wolf:.75,goblin:.8,kobold:.8});
@@ -3976,7 +3969,6 @@
       const otherRanks=country?.partyIds.map(id=>registry.parties[id]).filter(p=>p&&p.id!==partyId).map(p=>adventurerRankIndex(partyOverallRank(s,p)))||[];
       const partyWasClearlyTop=!!party&&(!otherRanks.length||adventurerRankIndex(partyRankBefore)>=Math.max(...otherRanks));
       for(const character of casualties){
-        recordVeterancyEvent(s,character,"death",{label:"Killed in the field"});
         character.status="dead";character.partyId=null;character.diedTurn=s.meta?.turn||1;
         if(country)country.adventurerIds=country.adventurerIds.filter(id=>id!==character.id);
         registry.totalPopulation=Math.max(0,registry.totalPopulation-1);registry.totalActive=Math.max(0,registry.totalActive-1);registry.totalDeaths++;
@@ -4825,22 +4817,14 @@
     {name:"Unblooded",badge:"◇",requirements:{}},
     {name:"Blooded",badge:"⚔",requirements:{kills:3,battlesSurvived:1}},
     {name:"Seasoned",badge:"🛡",requirements:{kills:10,battlesSurvived:5,battlesWon:2}},
-    {name:"Veteran",badge:"⚜",requirements:{kills:25,battlesSurvived:10,battlesWon:5,eliteKills:3}},
-    {name:"Elite",badge:"✦",requirements:{kills:50,battlesSurvived:20,battlesWon:10,eliteKills:8}},
-    {name:"Legendary",badge:"★",requirements:{kills:100,battlesSurvived:40,battlesWon:20,bossKills:3}},
-    {name:"Mythic",badge:"✧",requirements:{kills:200,battlesSurvived:75,battlesWon:40,bossKills:10,objectivesCompleted:10}}
+    {name:"Veteran",badge:"⚜",requirements:{kills:25,battlesSurvived:10,battlesWon:5,vassalKills:3}},
+    {name:"Elite",badge:"✦",requirements:{kills:50,battlesSurvived:20,battlesWon:10,vassalKills:8}},
+    {name:"Legendary",badge:"★",requirements:{kills:100,battlesSurvived:40,battlesWon:20,demonLordKills:3}},
+    {name:"Mythic",badge:"✧",requirements:{kills:200,battlesSurvived:75,battlesWon:40,demonLordKills:10,objectivesCompleted:10}}
   ]);
-  const VETERANCY_METRIC_LABELS=Object.freeze({kills:"Confirmed kills",battlesSurvived:"Battles survived",battlesWon:"Victories",eliteKills:"A/S-rank kills",bossKills:"Boss or leader kills",objectivesCompleted:"Objectives completed"});
-  const VETERANCY_PASSIVES=Object.freeze([
-    {id:"battle_hardened",name:"Battle-Hardened",description:"Veteran conditioning adds 1.5% damage reduction.",modifiers:{damageReduction:.015}},
-    {id:"combat_instinct",name:"Combat Instinct",description:"Combat awareness adds 1.5 accuracy and 0.5 evasion.",modifiers:{accuracy:1.5,evasion:.5}},
-    {id:"veterans_resolve",name:"Veteran's Resolve",description:"Proven experience improves healing received by 2% and status resistance by 1%.",modifiers:{healingReceivedMultiplier:.02,statusResistance:.01}},
-    {id:"killers_focus",name:"Killer's Focus",description:"A proven record of kills increases damage dealt by 1.5%.",modifiers:{damageMultiplier:.015}},
-    {id:"elite_discipline",name:"Elite Discipline",description:"Elite experience reduces stamina and mana costs by 2%.",modifiers:{staminaCostMultiplier:-.02,manaCostMultiplier:-.02}},
-    {id:"legendary_presence",name:"Legendary Presence",description:"Legendary presence adds 1.5% damage reduction and status resistance.",modifiers:{damageReduction:.015,statusResistance:.015}}
-  ]);
+  const VETERANCY_METRIC_LABELS=Object.freeze({kills:"Confirmed kills",vassalKills:"Vassal kills",demonLordKills:"Demon Lord kills",battlesSurvived:"Battles survived",battlesWon:"Victories",objectivesCompleted:"Objectives completed"});
   const VETERANCY_HISTORY_LIMIT=40;
-  function veterancyCareerDefaults(){return {kills:0,eliteKills:0,bossKills:0,battles:0,battlesWon:0,battlesSurvived:0,objectivesCompleted:0,alliesSaved:0,deaths:0,woundsReceived:0};}
+  function veterancyCareerDefaults(){return {kills:0,vassalKills:0,demonLordKills:0,battles:0,battlesWon:0,battlesSurvived:0,objectivesCompleted:0,alliesSaved:0};}
   function ensureVeterancyRecord(character){
     if(!character||typeof character!=="object")return null;
     const record=character.veterancyRecord&&typeof character.veterancyRecord==="object"?character.veterancyRecord:{};
@@ -4850,8 +4834,9 @@
     if(!record.career.battlesWon)record.career.battlesWon=Math.max(0,Math.floor(Number(character.records?.raidsCompleted)||0));
     if(!record.career.battles)record.career.battles=record.career.battlesWon+Math.max(0,Math.floor(Number(character.records?.raidsFailed)||0));
     if(!record.career.battlesSurvived)record.career.battlesSurvived=record.career.battlesWon;
-    record.history=Array.isArray(record.history)?record.history.slice(-VETERANCY_HISTORY_LIMIT):[];
-    record.deathRecorded=record.deathRecorded===true;record.score=Math.max(0,Number(record.score)||0);
+    delete record.career.eliteKills;delete record.career.bossKills;delete record.career.deaths;delete record.career.woundsReceived;
+    record.history=Array.isArray(record.history)?record.history.filter(entry=>!["death","wound","injury"].includes(String(entry?.type||"").toLowerCase())).slice(-VETERANCY_HISTORY_LIMIT):[];
+    delete record.deathRecorded;delete record.powerScore;record.score=Math.max(0,Number(record.score)||0);
     record.rankIndex=0;record.rank="Unblooded";record.lastUpdatedTurn=Math.max(0,Math.floor(Number(record.lastUpdatedTurn)||0));
     character.veterancyRecord=record;return record;
   }
@@ -4869,20 +4854,20 @@
     return {rank:VETERANCY_RANKS[rankIndex].name,nextRank:next.name,criteria,complete:criteria.every(item=>item.met)};
   }
   function veterancyPersonalityForCareer(career){
-    const profile=normalizePlaystyle({}),kills=Number(career?.kills)||0,elite=Number(career?.eliteKills)||0,boss=Number(career?.bossKills)||0;
-    const survived=Number(career?.battlesSurvived)||0,wins=Number(career?.battlesWon)||0,deaths=Number(career?.deaths)||0;
+    const profile=normalizePlaystyle({}),kills=Number(career?.kills)||0,vassals=Number(career?.vassalKills)||0,demonLords=Number(career?.demonLordKills)||0;
+    const survived=Number(career?.battlesSurvived)||0,wins=Number(career?.battlesWon)||0;
     const saved=Number(career?.alliesSaved)||0,objectives=Number(career?.objectivesCompleted)||0;
-    const aggression=clamp(50+Math.min(34,kills*.28+elite*1.4+boss*2.5)-Math.min(18,deaths*1.5),0,100);
-    const caution=clamp(50+Math.min(28,survived*.42+wins*.28)-Math.min(24,deaths*2.5),0,100);
+    const aggression=clamp(50+Math.min(34,kills*.28+vassals*1.4+demonLords*2.5),0,100);
+    const caution=clamp(50+Math.min(28,survived*.42+wins*.28),0,100);
     const teamwork=clamp(50+Math.min(40,saved*5),0,100),objectiveFocus=clamp(50+Math.min(35,objectives*2.5),0,100);
-    const leaderFocus=clamp(50+Math.min(40,boss*4+elite*.75),0,100);
+    const leaderFocus=clamp(50+Math.min(40,demonLords*4+vassals*.75),0,100);
     Object.assign(profile.action_preferences,{attack:aggression,use_skill:clamp(50+(aggression-50)*.65,0,100),use_spell:clamp(50+(aggression-50)*.4,0,100),retreat:clamp(100-caution,0,100),guard:caution,charge:aggression,dodge:clamp(50+(caution-50)*.35,0,100)});
     Object.assign(profile.survival,{risk_tolerance:aggression,self_preservation:caution,ally_preservation:teamwork,critical_health_retreat:caution,fight_to_death:clamp(50+(aggression-50)*.8,0,100),protect_leader:teamwork,protect_healer:teamwork});
     Object.assign(profile.teamwork,{assist_ally:teamwork,protect_allies:teamwork,heal_ally:teamwork,revive_ally:teamwork,coordinate_attacks:clamp(50+(teamwork-50)*.7,0,100),follow_leader:clamp(50+(teamwork-50)*.35,0,100)});
     Object.assign(profile.target_preferences,{enemy_leader:leaderFocus,highest_threat:leaderFocus,enemy_healer:clamp(50+(teamwork-50)*.25,0,100)});
     Object.assign(profile.tactical,{objective_priority:objectiveFocus,prisoner_rescue:clamp(50+(objectiveFocus-50)*.6,0,100)});
     profile.aggressiveness=aggression;profile.caution=caution;profile.recklessness=clamp(100-caution,0,100);
-    profile.tactical_intelligence=clamp(50+Math.min(35,elite*1.2+boss*2+objectives),0,100);
+    profile.tactical_intelligence=clamp(50+Math.min(35,vassals*1.2+demonLords*2+objectives),0,100);
     profile.formation_adaptation=teamwork;profile.raid_leadership=clamp(50+Math.min(35,wins*.5+saved*2),0,100);
     profile.party_leadership={...profile.party_leadership,aggressiveness:aggression,caution,tactical_intelligence:profile.tactical_intelligence,recklessness:profile.recklessness,formation_adaptation:teamwork,objective_priority:objectiveFocus};
     return normalizePlaystyle(profile);
@@ -4891,12 +4876,10 @@
     const record=ensureVeterancyRecord(character);if(!record)return character;
     const rankIndex=veterancyRankIndexForCareer(record.career),rank=VETERANCY_RANKS[rankIndex];
     record.rankIndex=rankIndex;record.rank=rank.name;
-    record.score=record.career.kills+record.career.eliteKills*2+record.career.bossKills*4+record.career.battlesSurvived*1.5+record.career.battlesWon*2+record.career.objectivesCompleted*2+record.career.alliesSaved*2;
-    record.powerScore=Math.min(20,rankIndex*1.5+Math.log1p(record.score)*1.5);
+    record.score=record.career.kills+record.career.vassalKills*2+record.career.demonLordKills*4+record.career.battlesSurvived*1.5+record.career.battlesWon*2+record.career.objectivesCompleted*2+record.career.alliesSaved*2;
+    delete record.powerScore;delete character.veterancy;delete character.veterancyPerks;delete character.veterancyModifiers;
     character.veterancyRank=rank.name;character.veterancyLevel=rankIndex;character.veterancyTitle=rankIndex?rank.name:"";
-    character.veterancyBadge=rank.badge;character.veterancy=record.powerScore;
-    character.veterancyPerks=VETERANCY_PASSIVES.slice(0,rankIndex).map(perk=>({...perk}));
-    character.veterancyModifiers={attributeMultiplier:1+rankIndex*.015};
+    character.veterancyBadge=rank.badge;
     character.veterancyPersonality=veterancyPersonalityForCareer(record.career);
     if(!character.classPersonality||typeof character.classPersonality!=="object")character.classPersonality=normalizePlaystyle(character.playstyle||{});
     character.playstyle=averagePlaystyleProfiles(character.classPersonality,character.veterancyPersonality);
@@ -4925,15 +4908,15 @@
       const record=ensureVeterancyRecord(target),career=record.career,previousRank=veterancyRankIndexForCareer(career);
       if(event==="kill"){
         career.kills++;
-        const targetRank=String(metadata.targetRank||metadata.target?.overallRank||metadata.target?.rank||"F").toUpperCase();
-        if(["A","S","S+","SS","SSR"].includes(targetRank))career.eliteKills++;
-        if(metadata.boss===true||metadata.target?.isBoss===true||metadata.target?.boss===true||metadata.target?.isDemonLord===true||metadata.target?.isLeader===true||metadata.target?.role==="boss")career.bossKills++;
+        const victim=metadata.target||{};
+        const isVassal=metadata.isVassal===true||metadata.vassal===true||victim.vassal===true||victim.isVassal===true||!!victim.vassalId;
+        const isDemonLord=metadata.isDemonLord===true||metadata.demonLord===true||isDemonLordXPTarget(victim);
+        if(isVassal)career.vassalKills++;
+        if(isDemonLord)career.demonLordKills++;
       }else if(event==="battle"){
         career.battles++;if(metadata.won===true)career.battlesWon++;if(metadata.survived===true)career.battlesSurvived++;
-        career.woundsReceived+=Math.max(0,Math.floor(Number(metadata.wounds)||0));
       }else if(event==="objective")career.objectivesCompleted++;
       else if(event==="ally_saved")career.alliesSaved++;
-      else if(event==="death"){if(record.deathRecorded)continue;record.deathRecorded=true;career.deaths++;}
       else return {recorded:false,reason:"unknown_event"};
       record.lastUpdatedTurn=Math.max(0,Math.floor(Number(s?.meta?.turn)||Number(s?.meta?.day)||0));
       const historyEntry={type:event,turn:record.lastUpdatedTurn,targetId:metadata.targetId||metadata.target?.id||null,label:String(metadata.label||event.replace(/_/g," ")).slice(0,80)};
@@ -4954,11 +4937,7 @@
   function getVeterancySummary(character){
     if(!character)return null;const record=ensureVeterancyRecord(character);if(!record)return null;applyVeterancyState(character);
     const next=veterancyNextRankRequirements(record);
-    return {rank:record.rank,rankIndex:record.rankIndex,score:record.score,powerScore:record.powerScore,career:clone(record.career),perks:clone(character.veterancyPerks||[]),nextRank:next.nextRank,criteria:next.criteria,history:clone(record.history)};
-  }
-  function veterancyAttributeMultiplier(character){
-    const rankIndex=Number(character?.veterancyRecord?.rankIndex??character?.veterancyLevel)||0;
-    return 1+clamp(rankIndex,0,VETERANCY_RANKS.length-1)*.015;
+    return {rank:record.rank,rankIndex:record.rankIndex,score:record.score,career:clone(record.career),nextRank:next.nextRank,criteria:next.criteria,history:clone(record.history)};
   }
   function diplomacyDeceptionChance(s,actorLeaderId,targetLeaderId){
     const actor=diplomacyLeader(s,actorLeaderId),target=diplomacyLeader(s,targetLeaderId);
@@ -5753,7 +5732,7 @@
       persistent.push({enemy,character});
       const partyId=character.partyId||enemy.partyId;
       if(partyId){if(!participants.has(partyId))participants.set(partyId,[]);participants.get(partyId).push(character.id);}
-      for(const key of ["level","characterLevel","rank","overallRank","statRanks","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured","wounds","bodyParts","statusEffects","stamina","maxStamina","mana","maxMana","veterancy","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancyPerks","veterancyModifiers","veterancyBaseName","displayName","classPersonality","playstyle"]){
+      for(const key of ["level","characterLevel","rank","overallRank","statRanks","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured","wounds","bodyParts","statusEffects","stamina","maxStamina","mana","maxMana","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancyBaseName","displayName","classPersonality","playstyle"]){
         if(enemy[key]!==undefined)character[key]=clone(enemy[key]);
       }
       ensureMorality(character);
@@ -5767,7 +5746,7 @@
       if(["defeated","dead"].includes(enemy.status))deadIds.push(character.id);
       else {character.status=enemy.status==="escaped"?"active":(enemy.status||"active");character.lastDeployedTurn=s.meta?.turn||1;}
     }
-    for(const {enemy} of persistent)recordVeterancyEvent(s,enemy,"battle",{won:raidSuccess,survived:!["defeated","dead"].includes(enemy.status),wounds:enemy.wounds?.length||enemy.injuries?.length||0,label:"Adventurer raid"});
+    for(const {enemy} of persistent)recordVeterancyEvent(s,enemy,"battle",{won:raidSuccess,survived:!["defeated","dead"].includes(enemy.status),label:"Adventurer raid"});
     const deathResult=deadIds.length?recordAdventurerDeaths(s,deadIds,{dungeonId:b.partyState?.dungeonId,witnessedByPartyMembers:persistent.some(p=>!["defeated","dead"].includes(p.enemy.status))}):{deaths:0,replacements:0,wipedParties:[]};
     if(b.defeat&&adventurerRankIndex(b.partyState?.dungeonRank||"F")>=6){
       for(const {character} of persistent){
@@ -5869,8 +5848,7 @@
       const root=s.units.find(candidate=>!candidate.vassal&&String(candidate.id)===rootId)||unit;
       if(root.unitKey||root.veterancyRecord){
         const survived=root.status!=="dead"&&root.status!=="defeated"&&Number(root.hp)>0;
-        recordVeterancyEvent(s,root,"battle",{won:!!b.defeat,survived,wounds:root.wounds?.length||0,label:"Dungeon battle"});
-        if(!survived)recordVeterancyEvent(s,root,"death",{label:"Monster stack destroyed"});
+        recordVeterancyEvent(s,root,"battle",{won:!!b.defeat,survived,label:"Dungeon battle"});
       }
     }
     b.globalTurnFinalized=true;
@@ -8218,13 +8196,7 @@
       visit(equipment);
       return clampBattle(score,0,60);
     }
-    function veterancyScore(member){
-      const explicit=Math.max(0,Number(member.veterancyRecord?.powerScore)||Number(member.veterancy)||Number(member.veterancyLevel)||Number(member.veteranLevel)||0);
-      if(explicit>0)return explicit;
-      const kills=Math.max(0,Number(member.kills)||Number(member.records?.kills)||0);
-      const completed=Math.max(0,Number(member.records?.raidsCompleted)||0);
-      return kills*.25+completed*.6;
-    }
+    function veterancyScore(member){return 0;}
     function unitPower(member){
       const count=countOf(member);
       const maxHp=Math.max(1,Number(member.maxHp)||Number(member.hp)||30);
@@ -8521,7 +8493,7 @@
     ensureOrderSystems(s);ensureRelationships(s);ensureDemonLordRaceProgress(s.player);refreshDemonLordCurrentLight(s);refreshDemonLordDerivedResources(s.player,{preserveRatio:true});assertState(s);return s;}
 
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_RANKS,VETERANCY_PASSIVES,ensureVeterancyRecord,recordVeterancyEvent,getVeterancySummary,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_RANKS,ensureVeterancyRecord,recordVeterancyEvent,getVeterancySummary,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
