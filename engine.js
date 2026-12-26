@@ -706,14 +706,39 @@
     const leftBehind=s.units.filter(v=>v.status==="active"&&v.hp>0&&v.floorId===floorId&&v.position?.x===from.x&&v.position?.y===from.y&&!party.some(p=>p.id===v.id));addEvent(s,"dungeon","Party moved "+direction+" together ("+party.length+" stacks) to ("+(to.x+1)+", "+(to.y+1)+")."+(leftBehind.length?" "+leftBehind.map(v=>v.name).join(", ")+" remained behind due to movement-preventing statuses.":""));
     return party.map(clone);
   }
+  function individualStackHp(unit){
+    const count=Math.max(0,Math.floor(Number(unit?.count)||0));
+    if(!count)return [];
+    const perUnitBase=Number(unit.unitMaxHp)||Number(UNIT_CATALOG[unit.unitKey]?.hp)||1;
+    const maxPerUnit=Number(unit.maxHp)>0?Number(unit.maxHp)/count:perUnitBase*(1-woundTotals(unit).healthPct);
+    const hp=Math.max(0,Number(unit.hp)||0);
+    let members=Array.isArray(unit.individualHp)&&unit.individualHp.length===count
+      ?unit.individualHp.map(value=>clamp(Number(value)||0,0,maxPerUnit))
+      :Array(count).fill(maxPerUnit);
+    members.sort((a,b)=>b-a);
+    let delta=members.reduce((sum,value)=>sum+value,0)-hp;
+    if(delta>0){
+      for(let i=members.length-1;i>=0&&delta>0;i--){const take=Math.min(members[i],delta);members[i]-=take;delta-=take;}
+    }else if(delta<0){
+      let healing=-delta;
+      for(let i=members.length-1;i>=0&&healing>0;i--){const restore=Math.min(maxPerUnit-members[i],healing);members[i]+=restore;healing-=restore;}
+    }
+    return members.filter(value=>value>0);
+  }
   function splitUnitStack(s,unitId,splitCount) {
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);u.stackOrders=u.stackOrders||u.orders||"guard";u.stackGoal=u.stackGoal??u.goal??null;}
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
     const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,inCombat=!!(s.combat?.active&&u.floorId===s.combat.floorId),available=Number(inCombat?(u.turnBP??u.worldBP??movementProfile(u).bp):(u.worldBP??movementProfile(u).bp));
     if(available<1)throw new Error(u.name+" needs at least 1 BP to split a stack.");
     if(inCombat)u.turnBP=Math.max(0,Math.round((available-1)*100)/100);else u.worldBP=Math.max(0,Math.round((available-1)*100)/100);
-    const share=Math.min(u.hp,Math.round(u.hp*splitCount/u.count)),newStack={...clone(u),id:uid("unit"),count:splitCount,hp:share,maxHp:perUnit*splitCount,unitMaxHp:perUnit,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};newStack.stackRootId=u.stackRootId||u.id;newStack.stackGroupId=u.stackGroupId||newStack.stackRootId;newStack.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);newStack.stackOrders=u.stackOrders||u.orders||"guard";newStack.stackGoal=u.stackGoal??u.goal??null;
-    u.count-=splitCount;u.hp-=share;u.maxHp=perUnit*u.count;s.units.push(newStack);
+    const oldCount=u.count,oldMaxPerUnit=Math.max(1,Number(u.maxHp||perUnit*oldCount)/oldCount);
+    const memberHp=individualStackHp(u),detachedHp=memberHp.slice(-splitCount),retainedHp=memberHp.slice(0,-splitCount);
+    const share=detachedHp.reduce((sum,value)=>sum+value,0);
+    const newStack={...clone(u),id:uid("unit"),count:splitCount,hp:share,maxHp:oldMaxPerUnit*splitCount,unitMaxHp:perUnit,individualHp:detachedHp,position:{...u.position},skills:[...(u.skills||[])],equipment:{...(u.equipment||{})}};
+    newStack.stackRootId=u.stackRootId||u.id;newStack.stackGroupId=u.stackGroupId||newStack.stackRootId;newStack.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);newStack.stackOrders=u.stackOrders||u.orders||"guard";newStack.stackGoal=u.stackGoal??u.goal??null;
+    u.count=retainedHp.length;u.individualHp=retainedHp;u.hp=retainedHp.reduce((sum,value)=>sum+value,0);u.maxHp=oldMaxPerUnit*u.count;
+    if(!u.count){u.status="defeated";u.hp=0;}
+    s.units.push(newStack);
     addEvent(s,"unit",`${u.name} stack split into groups of ${u.count} and ${newStack.count}.`);return clone(newStack);
   }
   function splitUnitStackToTile(s,unitId,splitCount,x,y) {
@@ -743,7 +768,12 @@
     if(a.floorId!==b.floorId||a.position?.x!==b.position?.x||a.position?.y!==b.position?.y)throw new Error("Move both stacks to the same tile before combining.");
     const def=UNIT_CATALOG[a.unitKey],perUnit=a.unitMaxHp||b.unitMaxHp||def.hp,available=Number(a.worldBP??movementProfile(a).bp);if(available<1)throw new Error(a.name+" needs at least 1 BP to merge stacks.");a.unitMaxHp=perUnit;const combinedLimit=maxStackForSize(unitSize(a));if(a.count+b.count>combinedLimit)throw new Error(`Combined stack exceeds the size-based limit of ${combinedLimit}.`);
     a.worldBP=Math.max(0,Math.round((available-1)*100)/100);
-    a.count+=b.count;a.hp+=b.hp;a.maxHp=perUnit*a.count;a.totalSize=stackSizeFor(a);a.maxStack=combinedLimit;a.poise=a.totalSize*10;b.status="combined";b.count=0;
+    if(Array.isArray(a.individualHp)||Array.isArray(b.individualHp)){
+      const aHp=individualStackHp(a),bHp=individualStackHp(b);
+      const aMax=Number(a.maxHp)||perUnit*a.count,bMax=Number(b.maxHp)||perUnit*b.count;
+      a.individualHp=[...aHp,...bHp];a.count=a.individualHp.length;a.hp=a.individualHp.reduce((sum,value)=>sum+value,0);a.maxHp=aMax+bMax;
+    }else{a.count+=b.count;a.hp+=b.hp;a.maxHp=perUnit*a.count;}
+    a.totalSize=stackSizeFor(a);a.maxStack=combinedLimit;a.poise=a.totalSize*10;b.status="combined";b.count=0;
     addEvent(s,"unit",`${a.name} stacks combined into one stack of ${a.count}.`);return clone(a);
   }
   function suggestConditionToDM(s,suggestion) {
@@ -817,11 +847,20 @@
     }
     const perUnit=Number(u.unitMaxHp)>0?Number(u.unitMaxHp):(Number(u.maxHp)>0&&count?Number(u.maxHp)/count:(def?.hp||1));
     u.unitMaxHp=perUnit;u.size=clamp(Number(u.size)||Number(UNIT_CATALOG[u.unitKey]?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;delete u.actionPoints;delete u.turnAP;
-    const hp=Math.max(0,Number(u.hp)||0);
+    const hp=Math.max(0,Number(u.hp)||0),healthPct=woundTotals(u).healthPct;
+    if(Array.isArray(u.individualHp)){
+      const maxPerUnit=Math.max(1,perUnit*(1-healthPct));
+      let members=individualStackHp({...u,hp,count});
+      members=members.map(value=>Math.min(maxPerUnit,value)).filter(value=>value>0).sort((a,b)=>b-a);
+      u.individualHp=members;u.count=members.length;u.hp=members.reduce((sum,value)=>sum+value,0);
+      u.baseMaxHp=perUnit*u.count;u.maxHp=Math.max(0,Math.floor(u.baseMaxHp*(1-healthPct)));
+      if(!u.count){u.hp=0;u.status="defeated";}
+      return u;
+    }
     const survivors=hp>0?Math.min(count,Math.ceil((hp-1e-9)/perUnit)):0;
     u.count=survivors;
     u.baseMaxHp=perUnit*survivors;
-    u.maxHp=Math.max(0,Math.floor(u.baseMaxHp*(1-woundTotals(u).healthPct)));
+    u.maxHp=Math.max(0,Math.floor(u.baseMaxHp*(1-healthPct)));
     if(survivors===0){u.hp=0;u.status="defeated";}
     return u;
   }
@@ -1656,13 +1695,21 @@
     if(!isActiveDungeonTrap(trap)||(!options.simultaneous&&partyKnowsTrap(s,b,unit,trap.id)))return {triggered:false,failed:0,damage:0};
     const count=Math.max(1,Math.floor(Number(unit.count)||1));
     const totalMax=Math.max(1,Number(unit.maxHp)||Number(unit.hp)||1);
-    const individualMax=Math.max(1,Number(unit.unitMaxHp)||totalMax/count);
+    const individualMax=Math.max(1,totalMax/count);
     const evasion=clamp(Number(combatAttributes(unit).evasion)||1,1,100);
-    let failed=0;
-    for(let individual=0;individual<count;individual++)if(Math.random()*100>=evasion)failed++;
+    const failedMembers=[];
+    for(let individual=0;individual<count;individual++)failedMembers.push(Math.random()*100>=evasion);
+    const failed=failedMembers.filter(Boolean).length;
     const perCreatureDamage=Math.max(1,Math.ceil(individualMax*.33));
-    const damage=failed*perCreatureDamage;
-    unit.hp=Math.max(0,(Number(unit.hp)||0)-damage);
+    let damage=failed*perCreatureDamage;
+    if(count>1&&Array.isArray(unit.count?unit.individualHp:null)||count>1){
+      const memberHp=individualStackHp({...unit,count});
+      for(let individual=0;individual<Math.min(count,memberHp.length);individual++)if(failedMembers[individual])memberHp[individual]=Math.max(0,memberHp[individual]-perCreatureDamage);
+      unit.individualHp=memberHp.filter(value=>value>0);
+      unit.hp=unit.individualHp.reduce((sum,value)=>sum+value,0);
+      normalizeUnitStack(unit);
+      damage=failed*perCreatureDamage;
+    }else unit.hp=Math.max(0,(Number(unit.hp)||0)-damage);
     rememberTrapForUnit(s,b,unit,trap,{triggered:true,reason:"triggered"});
     let defeated=false;
     if(b?.enemies?.some(member=>member.id===unit.id)){
