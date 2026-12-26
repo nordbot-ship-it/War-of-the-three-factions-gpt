@@ -81,7 +81,7 @@
 
 ## Current task: Reorganize Demon Lord Stats page layout
 
-**Status:** Requirements recorded; implementation pending.  
+**Status:** Implemented and verified. Stats layout regressions pass; two unrelated intelligence-market tests remain as baseline failures.  
 **Date:** 2026-12-26  
 **Task type:** Stats page information hierarchy, compact summary metrics, and removal of selected UI sections.  
 **Requirements source:** Current user request in this conversation.  
@@ -130,6 +130,27 @@
 - `index.html` — iframe cache token refresh.
 - UI/source tests, if an existing applicable harness is available.
 - `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — layout rule and implementation record.
+
+### Implementation completed
+
+- Rebuilt the Stats page summary into two dedicated compact rows: Demon Lord Level, Territories Owned, XP, Stamina, Mana; then Player Kills, Monster Kills, and Total Vassals. The first row remains five columns on narrow screens, with tighter padding and label/value typography.
+- Moved Level Up Requirements directly below the two summary rows. The existing player-kill and monster-kill requirements, Knowledge-gated XP display, and Level Up button are preserved.
+- Removed the Stat Points tile from the summary and placed the live Stat Points balance at the top of the Stats Allocation card. All attribute investment rows, thresholds, and data-invest-stat actions remain intact.
+- Removed the Mana Transfer and Stamina, Mana and Rest cards from the Stats page only. The corresponding engine mechanics, functions, and resource rules were not changed.
+- Preserved the character identity/starting skill card, race selection, wounds, and development controls.
+- Added a source-layout regression to tests/player-character-creation.test.cjs and updated the older Stats UI expectations in tests/demon-lord-races.test.cjs and tests/intelligence-system.test.cjs.
+- Updated the dev.html iframe cache-busting token in index.html; a subsequent independent dungeon tileset update supplied the current token, which still invalidates the changed Stats UI.
+- Updated SYSTEMS.md. No save schema/version or gameplay-mechanics change.
+
+**Files changed:** dev.html, index.html, tests/player-character-creation.test.cjs, tests/demon-lord-races.test.cjs, tests/intelligence-system.test.cjs, and SYSTEMS.md.
+
+### Validation
+
+- GitHub Actions Tactical skill AI checks run #1179 on combined main head 92573f9678d020e51c9a66c12757b9ee5c32d1ba: JavaScript syntax checks passed; 373 passed, 2 failed (375 total). The new Stats-page layout test and updated investment/level-up UI tests passed.
+- The two failures are the existing unrelated intelligence-market currency-transfer and expired-quote validation assertions; they are not in the Stats page and continue to match the pre-existing baseline failures.
+- GitHub Pages deployment run #2248 succeeded for the same main head.
+- No save-format or game-rule changes.
+
 
 ---
 
