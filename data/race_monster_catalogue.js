@@ -21868,7 +21868,14 @@
     return effects;
   }
   function hydrateCreatureSkill(skill,unit,index,kind) {
-    const name=String(skill.name||"Creature Skill"),value=name.toLowerCase(),stage=Math.max(0,Number(unit.evolution)||0),ultimate=kind==="ultimate";
+    const name=String(skill.name||"Creature Skill"),stage=Math.max(0,Number(unit.evolution)||0),ultimate=kind==="ultimate";
+    const rootId=String(unit.evolutionRootId||unit.id||"");
+    const rootDefinition=catalog.units[rootId]||unit;
+    const rootActiveIndex=Math.max(0,(Number(String(skill.id||"").match(/active_(\\d+)$/)?.[1])||index+1)-1);
+    const rootSourceSkill=kind==="active"?(rootDefinition.skillPools?.active||[])[rootActiveIndex]:null;
+    // Evolved display names include creature titles (e.g. "Wyrmguard"), which
+    // must never change how the original ability itself is classified.
+    const value=String(rootSourceSkill?.name||name).toLowerCase();
     skill.type=kind;skill.kind=kind;skill.effectSchemaVersion=1;
     if(kind==="passive"){
       const modifiers={damageMultiplier:0,physicalDamageMultiplier:0,magicDamageMultiplier:0,elementalDamageMultiplier:0,damageReduction:0,accuracy:0,evasion:0,healingMultiplier:0,healingReceivedMultiplier:0,staminaCostMultiplier:0,manaCostMultiplier:0,statusResistance:0};
@@ -21892,7 +21899,8 @@
     const control=/root|bind|snare|entangle|trap|pinning|stun|freeze|frost|slow|cripple|suppress|fear|taunt|mark|weaken|curse|hex|disorient|silence|suffocate|challenge/.test(value);
     const spell=/bolt|blast|arcane|magic|elemental|fire|flame|frost|ice|lightning|storm|void|shadow|nova|meteor|spirit|soul|curse|hex|breath|beam|wave|eruption|acid|spit|venom|corrosive/.test(value)||unit.role==="mage";
     const ranged=!support&&!spell&&(unit.role==="ranged"||/shot|arrow|volley|bow|spear throw|scattershot|projectile/.test(value));
-    const actionType=support?"support":control&&!spell&&!ranged?"control":spell?"spell":ranged?"ranged":"physical";
+    const inferredActionType=support?"support":control&&!spell&&!ranged?"control":spell?"spell":ranged?"ranged":"physical";
+    const actionType=rootSourceSkill?.actionType||inferredActionType;
     const basePower=Math.max(8,Number(unit.damage)||Number(unit.baseStats?.magic)||12);
     const rankBonus=Math.max(0,["F","E","D","C","B","A","S"].indexOf(String(unit.rank||"F").toUpperCase()))*0.025;
     const scale=(ultimate?2.05:1)+(stage*0.12);
