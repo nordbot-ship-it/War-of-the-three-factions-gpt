@@ -1,3 +1,99 @@
+## Current task: Intelligence market and diplomatic intelligence agreements
+
+**Status:** Requirements captured; source implementation is blocked pending confirmation of the one-off trade counterparty flow and currency-accounting rules.  
+**Date:** 2026-12-26  
+**Task type:** Persistent intelligence transactions and time-limited diplomatic intelligence agreements.  
+**Requirements source:** Current user instructions in this conversation.  
+**Verified pre-code main commit:** `aca75a677fdfdb9bd78056e2b5405a12604c039e` (`Record final 332-test rival raid integration validation`).  
+**Pre-code documentation rule:** This task record is committed and read back before any gameplay/source-code edits. No source code has been changed for this task.
+
+### Repository-verified current behavior and integration points
+
+- Intelligence is persisted under `state.world.intelligence`. The Demon Lord has `demonLord.reports` and dossiers for countries, parties, dungeons, guilds, and prisoners. Each ORDER country has its own report list and dossier store under `order.countries[countryId]`.
+- `addDemonLordIntelReport()` and `addOrderIntelReport()` are the normal report-entry paths. Field operations and dungeon exploration populate reports/dossiers through the existing completion routines. The new systems must distribute copies of actual acquired reports/dossier facts; they must not synthesize facts or reveal data the source does not possess.
+- The existing report model preserves source, turn/day, confidence, verification state, target type/ID, intelligence level, and individual fact confidence. The Knowledge-rank outcome helper uses F/E/D/C/B/A/S and existing dossier levels are 1–5.
+- Country diplomacy is stored in `state.world.diplomacy`. Existing treaties, proposals, history, relationship scores, daily processing, and expiry are already implemented through `DIPLOMACY_TREATIES`, `applyDiplomacyAction()`, and `processDiplomacyTurn()`.
+- Ruler relationships are directional Trust and Bond scores (0–100); Bond tiers are Acquaintance (0–19), Familiar (20–39), Friendly (40–59), Close (60–79), and Soul Bound (80–100). Existing treaty acceptance uses relationship scores and ruler traits. The new Intelligence Sharing Agreement requires a stricter relationship gate rather than the existing general treaty acceptance chance.
+- Player currency is stored as `inventory.gold`, `inventory.silver`, and `inventory.copper`. Countries currently have a numeric `intelTreasury` used to pay for their own intelligence operations, not separate gold/silver/copper balances. Do not assume conversion rates between coin types or silently treat the existing Zenny budget as three coin wallets.
+- Adventurer parties have persistent `renown`, `fame`, and `infamy`; party members and government leaders have Knowledge ranks and morality values. Country-level pricing can use its national leader's profile. Party pricing can use the party's profile and its members' observed Knowledge.
+- `diplomacy-ui.js` is the player-facing diplomacy surface. It already renders known-country dossiers, known-party dossiers, active treaties, proposals, history, and diplomatic actions. The existing iframe action bridge returns results through `diplomacy-action-result`.
+- The save pipeline serializes `world` as part of the existing state; the implementation should remain additive and should not bump the save format unless that proves strictly necessary and is separately approved.
+
+### Confirmed behavior — USER-SPECIFIED
+
+#### 1. Intelligence Sharing Agreement
+
+- Add a distinct diplomatic deal named **Intelligence Sharing Agreement**.
+- It is bilateral: both rulers share intelligence with each other.
+- It has a default term of three in-game months, then expires and must be renewed through a new agreement. It does not renew automatically.
+- There is no payment or other currency cost.
+- Acceptance is determined by the relationship between the rulers. Only rulers who are very friendly / bonded should agree; all other rulers reject it. This must be a hard relationship eligibility rule, not a normal percentage chance that could allow an unfriendly ruler to accept.
+- Sharing applies to intelligence acquired after the agreement begins ("going forward"); do not retroactively transfer the parties' pre-existing reports unless separately approved.
+- Reports shared during the agreement retain original source, target, confidence, verification, turn/day, and fact-level metadata. Shared data must be deduplicated and must not overwrite a recipient's stronger or newer facts with weaker or older copies.
+
+#### 2. Intelligence Supplier Agreement
+
+- Add a separate diplomatic deal named **Intelligence Supplier Agreement**.
+- It is one-way: the supplier/dealer gives the buyer all intelligence that the supplier acquires during the active three-month term.
+- The buyer pays the supplier a recurring weekly amount in a selected currency: gold, silver, or copper.
+- The supplier's Knowledge rank increases the price of the service.
+- The agreement expires after three months and requires renewal; no automatic extension.
+- Track the supplier, buyer, currency, weekly price, start day, next payment day, and expiry day persistently. Distribute only reports actually acquired by the supplier during the term.
+- Payment failure handling, final partial-week billing, and the country-side source of gold/silver/copper balances need explicit rules before implementation. Existing `intelTreasury` is a numeric Zenny budget and cannot safely stand in for all three denominations.
+
+#### 3. One-off intelligence buying and selling
+
+- Support one-off purchases and sales of intelligence about a selected **country/ruler** or **adventurer party**.
+- Prices increase with higher supplier Knowledge rank and with the quality/amount of information being transferred, including dossier intelligence level and overall/fact confidence.
+- Target notoriety increases the price: high renown and negative infamy make intelligence more expensive.
+- Party intelligence should be cheapest for low-profile / nobody parties with little or no renown and infamy.
+- Country intelligence should be cheapest for morally moderate rulers and cost more for rulers at either extreme (very good or very evil morality).
+- A transaction transfers only the seller's currently acquired information about that selected target. It must not reveal hidden facts, create unsupported facts, or silently transfer information belonging to a different owner.
+- Present a price quote before committing the purchase/sale and persist the completed transaction, amount, currency, target, buyer/seller, and transferred report/dossier references.
+
+### Implementation requirements and constraints
+
+- Reuse the existing diplomacy treaty/proposal/history/ticking pipeline. These are additional deal types, not a second diplomacy system.
+- Use the in-game day clock for durations. Three months should be represented as a 90-day term unless the existing calendar exposes a more exact three-month calculation.
+- Intelligence Sharing Agreement distribution is two-way and only for newly acquired intelligence while active. Intelligence Supplier Agreement distribution is one-way from the designated supplier to the designated buyer.
+- Hook distribution into the actual report/dossier creation/update paths so Vassal field reports, prisoner interrogation reports, adventurer field reports, and other future reports follow the right active agreements without duplicating delivery.
+- Keep a clear owner/source ID on shared or purchased copies. A recipient's ownership of a copy must not turn into a new source of truth or allow that copy to be resold as original intelligence without preserving provenance.
+- Price calculations must expose a deterministic breakdown for supplier Knowledge rank, dossier level/confidence, target renown/infamy or ruler morality, and currency. Numeric base prices and weighting coefficients are not user-specified; keep them centralized and tunable rather than scattering arbitrary constants through UI and engine code.
+- One-off transactions and supplier subscriptions need server/engine-side validation of target visibility, source dossier existence, currency, funds, agreement status, and duplicate/expired transactions. UI estimates are informational only; engine calculations are authoritative.
+- Add the agreement controls, transaction quotes/commit actions, active term/payment information, and transaction history to the existing Diplomacy UI. Keep the current intelligence-limited display rules: unknown countries/parties must not appear just because a trade feature exists.
+- Persist contracts, delivery cursors/IDs, payment state, transaction history, and shared/purchased copies under the existing world diplomacy/intelligence state without destructive migration.
+
+### Explicit non-goals
+
+- Do not introduce new report generation or make an intelligence buyer automatically learn facts that the seller never discovered.
+- Do not expose the Demon Lord's entire global intelligence store to every country.
+- Do not make Intelligence Sharing Agreement retroactive; it is a going-forward exchange.
+- Do not convert currencies or redefine gold/silver/copper values without an explicit currency rule.
+- Do not implement unrelated diplomacy, warfare, counterintelligence, misinformation, or intelligence-source recruitment mechanics as part of this task.
+
+### Acceptance criteria
+
+- A ruler below the required friendly/bonded relationship gate always rejects an Intelligence Sharing Agreement; an eligible ruler can accept it. The exact numeric gate must be aligned with the existing Bond tiers before implementation.
+- An accepted sharing agreement stores a three-month term, distributes both parties' newly acquired reports/dossier facts once, and stops distribution on expiry. A renewed agreement starts a new active term; old history remains.
+- An Intelligence Supplier Agreement delivers the supplier's newly acquired reports/dossier facts to the buyer only, records the agreed weekly currency payment, bills on the weekly schedule, and stops after expiry.
+- One-off purchase and sale quotes are target-specific for countries/rulers and parties; the same target's price rises with supplier Knowledge and stronger/more confident dossiers.
+- Party target price increases with renown/infamy; an obscure party is the cheapest party target. Country target price increases toward either morality extreme; a morally moderate ruler is cheapest.
+- Transactions fail safely for missing/unknown target, missing seller dossier, insufficient funds, invalid currency, duplicate transaction, or expired contract without partially transferring information or charging funds.
+- Shared and purchased dossiers preserve provenance, report/fact confidence, verification, and timestamps; repeated delivery does not duplicate reports/facts or lower better recipient information.
+- Reload/save preserves all agreements, expiration dates, payment schedules, delivery cursors, and completed transactions.
+- Existing intelligence, diplomacy, save/load, and configured repository regression suites pass with no unrelated behavior regressions.
+
+### Open decisions blocking gameplay-code implementation
+
+1. For one-off trades, is the selected ruler/country the **counterparty** (the ruler you buy from or sell to), with a separate target selector for the country/ruler or party the information is about? The existing data model naturally supports this separation, but it is not explicitly stated.
+2. Which exact Bond tier should satisfy "very friendly / bonded" for the free bilateral sharing agreement? Existing tiers distinguish Friendly (40–59), Close (60–79), and Soul Bound (80–100). A reasonable default is Close or higher, but this is not assumed.
+3. For country-side payments, what should fund payments in each of gold/silver/copper? Countries currently have `intelTreasury` only; no denomination balances or conversion rates are defined. Also specify what happens when a weekly payment cannot be made and whether a final partial week is prorated.
+4. The weekly supplier rate and one-off base price/weightings are not numerically specified. They can be introduced as centralized tunable balance constants once the transaction model is confirmed.
+
+**No gameplay/source code may be edited until the blocking trade-flow and payment ownership rules are confirmed.**
+
+---
+
 ## Current task: Connect persistent rival Demon Lords to autonomous world raid scheduling
 
 **Status:** Implemented and CI-verified.  
