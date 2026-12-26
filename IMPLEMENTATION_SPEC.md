@@ -99,9 +99,9 @@ This file is the authoritative, exact specification for the currently active imp
 
 When a task is completed, record its result in `IMPLEMENTATION_LOG.md`. Preserve durable cross-feature rules in `DESIGN_DECISIONS.md`.
 
-## Current task: Apply world Veterancy power to every combatant with earned stars
+## Completed task: Apply world Veterancy power to every combatant with earned stars
 
-**Status:** Requirements specified; source implementation not started.  
+**Status:** Implemented and CI-verified on 2026-12-26. Updated engine commit `9265bd9a5891c6c1858ffbf0af8f2c9d6858fcff`; full suite rerun #937 passed.  
 **Task type:** Follow-up correction to world autoresolve Veterancy power eligibility.  
 **Authorized by:** User clarification in this conversation on 2026-12-26: ordinary creature stacks and regular units must also receive the same Veterancy power calculation when they have earned Veterancy, just as Vassals and Demon Lords do.  
 **Verified baseline:** Latest `main` commit inspected: `0bfe740b762142f99ef0b80146f7f8ea3e96bec0`.  
@@ -163,6 +163,44 @@ Inspected the current `main` baseline `0bfe740b762142f99ef0b80146f7f8ea3e96bec0`
 ### Save/persistence constraint
 
 This is a calculation-eligibility correction. Reuse the existing Veterancy records, stars, root ownership and fragment mirrors. No new persistent fields, save-format version change, migration, or destructive persistence change is needed.
+
+### Implementation progress — 2026-12-26
+
+**Status:** Complete. The world power category restriction was removed; existing ordinary-stack/adventurer Veterancy tracking was verified and preserved.
+
+#### Implemented
+
+- `engine.js`
+  - Removed the Vassal/Demon-Lord-only condition from world `veterancyScore`.
+  - Every world-battle combatant now reads the same canonical `veterancyRecord.stars`, with existing mirrored star/level fallbacks, clamped to 0–10.
+  - `veterancyEligible` in the power breakdown now means the combatant has earned at least one star; zero-star members remain neutral with multiplier 1.
+  - The existing logarithmic/capped multiplier remains unchanged.
+- Confirmed ordinary creature progression was already tracked:
+  - `summonUnit` initializes creature Veterancy records.
+  - `recordVeterancyEvent` awards ordinary units battle/kill/objective XP and resolves split-stack fragments to the shared root owner.
+  - `resolveWorldRaidBattle` records both sides' battle participation and winner objectives.
+  - Existing root/fragment synchronization and roster persistence were retained; no duplicate tracking system was added.
+- `tests/world-autoresolve.test.cjs`
+  - Replaced the old Vassal/Demon-Lord-only assertion with equal-star tests for ordinary creature stacks, ordinary units, adventurers, Vassals and Demon Lords.
+  - Added zero-star neutrality coverage.
+  - Added three world-battle participation cycles proving ordinary split-stack root Veterancy XP/stars persist and mirror to its fragment; the same earned stars are then used by world power.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`
+  - Updated world Veterancy from category-restricted to universal earned-star eligibility.
+
+#### Key commits
+
+- Follow-up specification-first task record: `f2c6684eb33f2f790e168c90f2042abebc8fc732`.
+- Engine universal eligibility: `9265bd9a5891c6c1858ffbf0af8f2c9d6858fcff`.
+- Universal-calculation and shared-stack regression tests: `760472b11a3e866a7918875ecaf14130de21c2ac`.
+- System documentation: `3c3b6de253750312fba86b170f67f581a7e6ff1a`.
+- Durable design decision: `2764f6dbbf444470263a4e2cb304c05488104926`.
+
+#### Validation
+
+- GitHub Actions run **#937**, rerun of the test commit `760472b11a3e866a7918875ecaf14130de21c2ac`: **success**.
+- JavaScript source/inline syntax checks: passed.
+- Configured Node regression suite: **291 passed, 0 failed**.
+- No save-format version change, migration, or destructive persistence change.
 
 ## Completed task: Integrate Veterancy and actual stat investment into world auto-battle power
 
