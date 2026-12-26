@@ -1,3 +1,39 @@
+## Current task: Move the first character active skill to class level 1 and first passive to class level 10
+
+**Status:** Pre-code requirements recorded; implementation pending.  
+**Date:** 2026-12-26  
+**Task type:** Character class-skill progression milestone adjustment.  
+**Requirements source:** User instruction in this conversation.  
+**Verified pre-code main commit:** `e5bb8641aa8bfdb8e3cf052bd487a96e920e1aee`.  
+**Verified pre-code files:** `skill-system.js` blob `413b9ac208a0ce850a92e28c7b4dcab3ea3e5659`; `tests/class-skill-retention.test.cjs` blob `5d6612f89a5d668dc13996b9a84fbf30fc6193da`; `SYSTEMS.md` blob `c3c6654330ddbd0e5caeb4bd1007b9b83316d71e`; this specification blob `4f195015bc12229d2ecc5c90812309ff4c4a024e`.  
+**Pre-code rule:** Commit and verify this specification update before editing gameplay/source code.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. A character's first active class skill unlocks at **class level 1**, replacing the current first active unlock at class level 10.
+2. The character's first passive class skill unlocks at **class level 10**, replacing the current first passive unlock at class level 5.
+3. Apply the same first-active/first-passive schedule to S-rank classes.
+4. When a non-S-rank character specializes at character level 50, the new class begins at class level 1 and grants its first **active** skill immediately, not a passive. Its first passive is then granted at new-class level 10 (character level 60).
+5. Preserve all later class-skill milestones and ultimate unlocks. In particular, later active unlocks remain at class levels 20, 30, and 40; S-rank later passive and active milestones remain unchanged; ultimate unlock remains character level 100.
+6. Preserve previously learned skills across specialization and retain deterministic skill selection/no-duplicate behavior.
+
+### Explicit exclusions
+
+- Do not change creature skill pools, Veterancy skill replacements, Demon Lord XP, ordinary XP, combat skill execution, class selection, or the number/effects of skills.
+- Do not change the level cap, class specialization level, or any later unlock level other than the two first-skill milestones specified above.
+
+### Acceptance criteria
+
+- Advancing a fresh character to class level 1 grants exactly one active skill and no passive.
+- Levels 2–9 do not grant the first passive; advancing to class level 10 grants exactly one passive and does not grant an additional active skill at level 10.
+- The next active skills remain at levels 20, 30, and 40.
+- S-rank classes follow the same level-1 active / level-10 passive opening while retaining all later S-rank milestones.
+- Specialization replaces the previous immediate new-class passive with that new class's first active at new-class level 1; new-class level 10 grants its first passive.
+- Previously learned skills remain available after specialization, and repeated calls do not duplicate milestone rewards.
+- Relevant progression regression tests and configured repository test suite pass; no save-format change or migration is introduced.
+
+---
+
 ## Current task: Add passive Demon Lord kill XP and full trap-owner XP
 
 **Status:** Implemented and CI-verified. GitHub Actions run #982: 315 passed, 0 failed.  
