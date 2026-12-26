@@ -1566,8 +1566,9 @@
   function trapDetectionBonus(unit={}){
     const classIdentity=[unit.className,unit.class_name,unit.characterClass,unit.character_class,unit.class,unit.role,unit.combatClassName]
       .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
-    if(/\b(rogue|assassin|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(classIdentity))return TRAP_STEALTH_SPECIALIST_BONUS;
-    if(/\b(scout|ranger|pathfinder)\b/.test(classIdentity))return TRAP_SCOUT_BONUS;
+    const classSpecialist=/\b(rogue|assassin|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(classIdentity);
+    const classScout=/\b(scout|ranger|pathfinder)\b/.test(classIdentity);
+    if(classSpecialist)return TRAP_STEALTH_SPECIALIST_BONUS;
     const identity=[unit.unitKey,unit.creatureDefinitionId,unit.id,unit.name,unit.species,unit.race,unit.raceFamily,unit.description]
       .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
     const definition=creatureDefinitionById(unit.unitKey||unit.creatureDefinitionId||unit.id)||null;
@@ -1582,7 +1583,7 @@
     const identityStealthy=/\b(imp|rat|bat|goblin|kobold|dark elf|assassin|rogue|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(identity);
     const skillStealthy=/\b(stealth|shadow|sneak|skulk|fade|mist form|night flight|ambush|backstab|burrow|conceal|concealed|smoke|invisible|vanish|stalker|quickstep|quick step|cloak|hide|bat swarm|elusive)\b/.test(skills);
     if(catalogStealthy||identityStealthy||skillStealthy)return TRAP_STEALTH_SPECIALIST_BONUS;
-    return /\b(scout|ranger|pathfinder)\b/.test(identity)||/\bscout\b/.test(skills)?TRAP_SCOUT_BONUS:0;
+    return classScout||/\b(scout|ranger|pathfinder)\b/.test(identity)||/\bscout\b/.test(skills)?TRAP_SCOUT_BONUS:0;
   }
   function trapDetectionChance(unit={}){
     const rank=String(unit.rank||unit.overallRank||unit.classRank||"F").toUpperCase().trim();
