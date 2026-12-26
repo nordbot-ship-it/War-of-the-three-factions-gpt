@@ -1,3 +1,74 @@
+## Current task: Award allocated kills, Veterancy, and normal XP in calculated world battles
+
+**Status:** Authorized for implementation; allocation weights and survivor-side rules are fixed below as explicit implementation choices. No gameplay source edits have begun.  
+**Date:** 2026-12-26  
+**Task type:** Calculated world-battle kill credit, ordinary XP progression, and persistence.  
+**Requirements source:** User instructions in the current conversation on 2026-12-26.  
+**Verified latest main baseline:** `bd3e39986c109ac68b16dbe1b1826315528ac527` (CI registration for dungeon-trap regressions).  
+**Verified baseline file blobs:** `engine.js` = `00c725501e4037686d0290b55d139e10a0bf0163`; `tests/world-autoresolve.test.cjs` = `c66363ee5f5e25dfa1e4a3c455ce8fd8d5a5c52d`; `IMPLEMENTATION_SPEC.md` = `8f5b5be16f703babe52e69aec56d2e59a10b4a91`.  
+**Pre-code rule:** Commit this specification update and verify its contents before editing any gameplay/source file.
+
+### Confirmed behavior — USER-SPECIFIED
+
+- When a calculated world battle resolves, enemy unit losses must generate kill credit for Veterancy and normal kill XP for the surviving combatants who fought on the opposite side.
+- Reward distribution must be uneven. Stronger combatants receive a larger percentage of the kill credits and XP than weaker combatants.
+- Vassals must receive a larger reward share than ordinary units of equivalent strength.
+- A participating Demon Lord must receive the lion's share of the kill credits and XP.
+- Rewards go only to surviving members. Dead/defeated combatants do not receive kill credit or XP.
+- Normal XP must run through the existing character progression system so level-ups, SP, normal stat investments, creature evolution milestones, and class-skill progression can occur.
+- Calculated world battles must remain strategic single-roll battles. Do not simulate individual tactical kills, attacks, skill use, or tactical status effects to determine which combatant personally killed which enemy.
+
+### Allocation policy — IMPLEMENTATION CHOICES
+
+The user specified the priority order but not numerical weights. Use the following transparent initial weights; record any later balance change as a separate decision:
+
+1. **Demon Lord pool:** If at least one Demon Lord survives on a side receiving kill credit, allocate 60% of that side's kill count and kill-XP pool to its surviving Demon Lord combatant(s). Divide this reserved portion among multiple surviving Demon Lords by their pre-battle combat power.
+2. **Other survivors:** Allocate the remaining 40% among the other survivors by pre-battle world combat power. A Vassal's weight is multiplied by 2.0 before normalizing shares; ordinary units/adventurers use 1.0.
+3. **No surviving Demon Lord:** If no Demon Lord survives, allocate 100% among the surviving non-Lords using pre-battle power × the Vassal role multiplier.
+4. **No other survivor group:** If only Demon Lords survive, they receive 100%; if no eligible survivor remains, that side's rewards remain unassigned.
+5. **Side attribution:** Each side receives credit for the opposing side's actual unit losses, even if the recipient side ultimately loses or the result is a draw. This represents the casualties it inflicted without pretending to know which individual delivered a tactical finishing blow.
+6. **Integer kills:** Kill counts are whole units. Use largest-remainder apportionment so assigned credits sum exactly to the enemy unit losses; fractional remainders must not create or destroy kills. Distribute the matching XP pool by the same normalized shares, retaining fractional XP.
+7. **Strength input:** Use the existing pre-casualty `unitPower(member).power` value from the calculated battle's power breakdown. That already includes stack count, level, rank, stats, Veterancy, equipment, condition, and other current strategic power inputs. Do not calculate a second or competing strength score.
+8. **Kill XP value:** For each lost individual unit, use the existing `calculateKillXP(target)` calculation (creature/base XP, lifetime XP where present, and target rank multiplier). Do not apply the tactical player's special 10× personal Demon Lord kill bonus to a shared world-battle pool.
+9. **Kill Veterancy:** Give each allocated whole kill to its assigned surviving combatant through the existing Veterancy kill event, preserving victim type/rank information and shared stack-root ownership. Do not double-credit a kill.
+10. **Ordinary progression:** Apply each recipient's allocated XP through `grantCharacterXP` with the appropriate existing progression type: Demon Lord, Vassal, adventurer, or allied creature stack. A stack's fragments remain one progression owner; aggregate their shares before leveling and mirror the result to sibling fragments.
+
+### Repository-verified implementation details
+
+- `resolveWorldRaidBattle()` currently calculates both sides' pre-battle `unitBreakdown` using `unitPower()`, determines per-side unit losses in `applySideCasualties()`, and awards only battle/objective Veterancy events after casualties.
+- `applySideCasualties()` knows the exact unit-count loss for each roster member, including full-stack wipeouts, but currently returns only aggregate loss totals and the modified roster. Preserve per-member casualty counts for target-specific XP and kill credit.
+- `calculateKillXP()` already supplies the standard per-kill XP amount.
+- `grantCharacterXP()` calls `levelUpCharacter()`; the latter grants SP, performs normal auto-investment, records creature evolution milestones, advances creature evolution, unlocks creature ultimate progression, and advances class progression when applicable.
+- `recordVeterancyEvent(s, member, "kill", metadata)` increments career kill counters and applies existing Veterancy XP, stronger-opponent bonuses, and repeated-target diminishing returns.
+- World-roster persistence currently copies condition and Veterancy state but omits ordinary progression fields. Update it so awards survive persistence for the player/Demon Lord, Vassals and their unit proxies, ordinary unit/stack roots and fragments, and named adventurers/government heads.
+- Ordinary split stacks use one shared stack-root Veterancy owner. Do not create independent XP or Veterancy progression for fragments of the same stack.
+
+### Planned implementation files
+
+- `engine.js` — preserve per-member casualties; allocate kill and XP pools to surviving roster members using the policy above; call existing XP and Veterancy progression; synchronize and persist level/SP/stat/evolution/class progression; expose an auditable, compact progression-awards breakdown in the world battle report.
+- `tests/world-autoresolve.test.cjs` — cover weighted allocation, the Demon Lord reserved share, Vassal premium, integer kill conservation, both-side casualty attribution, surviving-only eligibility, target-based XP, ordinary level/SP/stat progression, evolution/class progression where fixtures permit, and persistence for player/Vassal/ordinary stack/adventurer categories.
+- `SYSTEMS.md` — document calculated-battle kill/XP attribution and the initial allocation weights after they are verified.
+- `DESIGN_DECISIONS.md` — record the durable strategic reward-allocation rule and tactical/world boundary after implementation is verified.
+- `IMPLEMENTATION_LOG.md` — record actual code/test/doc changes, commits, CI, and any limitations.
+
+### Acceptance criteria
+
+- For each side, allocated kill credits never exceed or fall short of the enemy's actual unit losses when an eligible survivor exists; otherwise credits remain explicitly unassigned.
+- XP distributed plus XP unassigned equals the calculated XP pool within floating-point tolerance.
+- A surviving Demon Lord receives the reserved 60% portion when at least one other category survives; Vassals have 2× weight compared with an equal-power ordinary combatant in the non-Lord pool.
+- Higher pre-battle power produces higher allocation weight within the same category.
+- No dead/defeated member receives XP or kill credit.
+- Both sides can earn credit for casualties they inflicted, including a losing side's surviving members.
+- Each credited kill updates Veterancy exactly once and contributes the correct victim category to career stats.
+- Normal XP causes the existing progression engine to perform level-ups and all attached level progression; the world battle route no longer stops at Veterancy-only progression.
+- XP/level/SP/stat/evolution/class progression persists correctly to the original world entities, including shared stack roots and fragments, Vassal proxies, player Demon Lord, and named adventurer records.
+- No save schema/migration change; no tactical combat simulation or tactical kill ownership is introduced.
+
+### Save/persistence constraint
+
+Preserve existing save compatibility. Reuse existing progression fields and current persistence paths; do not add a save-format version or migration. If implementation proves a save-format change necessary, stop before making that change and request approval.
+
+
 ## Current task: Implement dungeon trap detection, disarming, and triggering
 
 **Status:** Authorized for implementation; final detection-balance and independent-roll rules recorded below. No gameplay source edits have begun.
