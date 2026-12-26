@@ -4,6 +4,7 @@ const {
   runRivalTurns,
   buildRivalDemonLordWorldRaidActor,
   buildRivalDemonLordRaidMembers,
+  filterRivalDemonLordMarchPartyMembers,
   applyRivalDemonLordRaidRosterToSimulation,
   mergeRivalDemonLordWorldRaidActor
 } = require("../rival-runner.js");
@@ -124,6 +125,96 @@ test("the player-controlled world march uses the same level-10 and Vassal roster
   assert.equal(level10.filter(member => member.attachedVassalId).length, 5);
 });
 
+test("outgoing march rosters have no fixed five-Vassal cap", () => {
+  const vassals = Array.from({ length: 8 }, (_, index) => ({
+    id: "uncapped-vassal-" + index,
+    status: "loyal",
+    hp: 100,
+    maxHp: 100,
+    stackUnitId: "uncapped-stack-" + index,
+    stackGroupId: "uncapped-stack-" + index
+  }));
+  const stacks = vassals.map((vassal, index) => ({
+    id: "uncapped-stack-" + index,
+    status: "active",
+    hp: 100,
+    maxHp: 100,
+    count: 2,
+    vassalIds: [vassal.id],
+    vassalLeaderId: vassal.id
+  }));
+  const makeActor = level => buildRivalDemonLordWorldRaidActor(makeLord({
+    level, vassals, armies: { stacks }, scheduler: { lastSimulatedGlobalTurn: 10 }
+  }), 12);
+
+  const level9 = makeActor(9);
+  assert.equal(level9.members.length, 16);
+  assert.equal(level9.members.filter(member => member._raidMemberType === "vassal").length, 8);
+  assert.equal(level9.members.filter(member => member.attachedVassalId).length, 8);
+  assert.equal(level9.members.some(member => member.id.startsWith("uncapped-vassal:")), false);
+  assert.equal(level9.members.some(member => member.isDemonLord), false);
+
+  const level10 = makeActor(10);
+  assert.equal(level10.members.length, 17);
+  assert.equal(level10.members.filter(member => member._raidMemberType === "demon_lord").length, 1);
+  assert.equal(level10.members.filter(member => member._raidMemberType === "vassal").length, 8);
+  assert.equal(level10.members.filter(member => member.attachedVassalId).length, 8);
+});
+
+test("an attached regular stack requires its own Vassal in the same selected party", () => {
+  const vassals = ["a", "b", "c"].map(id => ({
+    id: "escort-vassal-" + id,
+    status: "loyal",
+    hp: 100,
+    maxHp: 100,
+    stackUnitId: "escort-stack-" + id
+  }));
+  const stacks = vassals.map(vassal => ({
+    id: vassal.stackUnitId,
+    status: "active",
+    hp: 100,
+    maxHp: 100,
+    count: 1
+  }));
+  const lord = makeLord({
+    id: "escort-lord",
+    level: 10,
+    vassals,
+    armies: { stacks }
+  });
+  const roster = buildRivalDemonLordRaidMembers(lord, { marching: true });
+
+  // The Lord and two Vassals are selected, but all three regular stacks are
+  // requested. Only the two Vassals' own attached stacks remain.
+  const selected = filterRivalDemonLordMarchPartyMembers(roster, [
+    lord.id,
+    "escort-vassal-a", "escort-vassal-b",
+    "escort-stack-a", "escort-stack-b", "escort-stack-c"
+  ]);
+  assert.deepEqual(selected.map(member => member.id), [
+    lord.id,
+    "escort-vassal-a", "escort-stack-a",
+    "escort-vassal-b", "escort-stack-b"
+  ]);
+  assert.equal(selected.filter(member => member._raidMemberType === "vassal").length, 2);
+  assert.equal(selected.filter(member => member._raidMemberType === "unit").length, 2);
+  assert.equal(selected.some(member => member.attachedVassalId === lord.id), false);
+
+  // A Demon Lord cannot substitute for a Vassal escort.
+  const lordOnlyEscort = filterRivalDemonLordMarchPartyMembers(roster, [
+    lord.id, "escort-stack-a"
+  ]);
+  assert.deepEqual(lordOnlyEscort.map(member => member.id), [lord.id]);
+
+  // A Vassal may march with its own stack, or without it.
+  const vassalPair = filterRivalDemonLordMarchPartyMembers(roster, [
+    "escort-vassal-a", "escort-stack-a"
+  ]);
+  assert.deepEqual(vassalPair.map(member => member.id), ["escort-vassal-a", "escort-stack-a"]);
+  const vassalAlone = filterRivalDemonLordMarchPartyMembers(roster, ["escort-vassal-a"]);
+  assert.deepEqual(vassalAlone.map(member => member.id), ["escort-vassal-a"]);
+});
+
 test("a living initialized Demon Lord can raid even before it has recruited a unit stack", () => {
   const actor = buildRivalDemonLordWorldRaidActor(makeLord({
     armies: { stacks: [] },
@@ -179,7 +270,7 @@ test("derived actor refreshes preserve scheduler cooldown, dungeon knowledge, an
 });
 
 
-test("five Vassals bring five Vassal leaders and at most five attached stacks; a level-9 Demon Lord stays home", () => {
+test("five Vassals are an illustrative roster size; a level-9 Demon Lord stays home", () => {
   const vassals = Array.from({ length: 5 }, (_, index) => ({
     id: "vassal-" + (index + 1),
     name: "Vassal " + (index + 1),
