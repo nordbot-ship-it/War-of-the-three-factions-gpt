@@ -26,6 +26,17 @@ function worldRaidDecisionOffset(id) {
  }
  return (hash >>> 0) % 5;
 }
+function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
+ const actor = { ...(incoming || {}) };
+ if (!existing) return actor;
+ // Cooldowns, discoveries, and live expedition locks belong to the scheduler,
+ // not to the derived record projection. Never reset them during roster refresh.
+ actor.nextDecisionDay = existing.nextDecisionDay;
+ actor.knownDungeonIds = Array.isArray(existing.knownDungeonIds)
+  ? [...existing.knownDungeonIds] : (Array.isArray(actor.knownDungeonIds) ? actor.knownDungeonIds : []);
+ actor.currentExpeditionId = existing.currentExpeditionId || null;
+ return actor;
+}
 function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
@@ -193,4 +204,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,mergeRivalDemonLordWorldRaidActor};
