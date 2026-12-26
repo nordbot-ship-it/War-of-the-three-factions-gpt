@@ -259,12 +259,19 @@ test("derived actor refreshes preserve scheduler cooldown, dungeon knowledge, an
     id: incoming.id,
     nextDecisionDay: 27,
     knownDungeonIds: ["dungeon-known-1", "dungeon-known-2"],
-    currentExpeditionId: "expedition-55"
+    currentExpeditionId: "expedition-55",
+    raidPartyMemberIds: {
+      "1": ["rival-demon-lord:T-17", "vassal-1", "stack-1"],
+      "2": ["vassal-2", "stack-2"],
+      "3": ["vassal-3", "stack-3"]
+    }
   };
   const refreshed = mergeRivalDemonLordWorldRaidActor(existing, incoming);
   assert.equal(refreshed.nextDecisionDay, 27);
   assert.deepEqual(refreshed.knownDungeonIds, existing.knownDungeonIds);
   assert.equal(refreshed.currentExpeditionId, "expedition-55");
+  assert.deepEqual(refreshed.raidPartyMemberIds, existing.raidPartyMemberIds);
+  assert.notEqual(refreshed.raidPartyMemberIds, existing.raidPartyMemberIds);
   assert.equal(refreshed.members.length, 1);
   assert.equal(mergeRivalDemonLordWorldRaidActor(null, incoming).id, incoming.id);
 });
