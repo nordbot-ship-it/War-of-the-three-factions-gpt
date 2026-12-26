@@ -44,7 +44,7 @@ self.onmessage=async({data})=>{
   importScripts('skill-system.js?v=creature-veterancy-upgrade-pools-20261226-1','character-names.js?v=named-adventurers-1',
    'class-catalogue.js?v=raid-leadership-2','data/monster_catalogue.js?v=veterancy-skill-upgrades-20261226-1',
    'data/race_monster_catalogue.js?v=adventurer-only-resource-temperament-20261225-1','engine.js?v=vassal-intelligence-20261226-1',
-   'demon-lord-simulation.js?v=vassal-intelligence-20261226-1','rival-runner.js?v=vassal-intelligence-20261226-1');
+   'demon-lord-simulation.js?v=vassal-intelligence-20261226-1','rival-runner.js?v=rival-world-raid-registration-20261226-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   db=await openDatabase();
  }catch(error){self.postMessage({type:'load-failed',message:String(error?.message||error)});return;}
@@ -52,6 +52,7 @@ self.onmessage=async({data})=>{
   const result=await runRivalTurns({
    engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,
    io:databaseAdapter(db,databaseId),
+   onRecordsSaved:actors=>self.postMessage({type:'actors-saved',actors,day:Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)}),
    onProgress:progress=>self.postMessage({type:'progress',progress,completed:{
     lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
     lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort}})
