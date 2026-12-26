@@ -446,7 +446,7 @@ test("world battle kill and XP pools favor power, Vassals, and the Demon Lord an
     status: "active",
     hp: 1000,
     maxHp: 1000,
-    damage: 500,
+    damage: 3000,
     level: 1,
     xp: beforeLordXP,
     totalXP: Number(game.state.player.totalXP) || beforeLordXP,
@@ -531,11 +531,11 @@ test("both sides credit the enemy losses they inflicted, including the losing si
     return roll === 3 || roll === 25 ? 0.01 : 0.5;
   };
   const attacker = simpleCombatant("winning-stack", {
-    stackRootId: "winning-stack", count: 20, totalSize: 20,
+    unitKey: "slime", stackRootId: "winning-stack", count: 20, totalSize: 20,
     hp: 2000, maxHp: 2000, unitMaxHp: 100, damage: 30, baseXP: 1000
   });
   const defender = simpleCombatant("losing-stack", {
-    stackRootId: "losing-stack", count: 20, totalSize: 20,
+    unitKey: "slime", stackRootId: "losing-stack", count: 20, totalSize: 20,
     hp: 2000, maxHp: 2000, unitMaxHp: 100, damage: 10, baseXP: 1000
   });
   const result = E.resolveWorldRaidBattle(game.state, {
