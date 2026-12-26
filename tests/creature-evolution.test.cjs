@@ -550,3 +550,20 @@ test("creature personality and skill pools rehydrate on save load", () => {
   assert.equal(restored.creatureSkillPools, true);
   assert.equal(restored.skillPools.active.length, 10);
 });
+
+
+test("selected creature skills stay fixed across rival raid-profile deferral and hydration", () => {
+  const state=E.createInitialState({id:"rival-hydration-stability",country:"Test",lat:0,lng:0});
+  state.player.race="dragon";state.player.stats.Creation="S";state.world=state.world||{};state.world.isRivalDemonLordSimulation=true;
+  E.summonUnit(state,"dragon_ancient",1,{x:1,y:1},true);
+  const unit=state.units[0];assert.equal(unit.deferRaidProfile,true);
+  E.hydrateRivalDemonLordRaidProfiles(state);
+  const active=[...unit.unlockedActiveSkillIds],passive=[...unit.unlockedPassiveSkillIds];
+  assert.equal(active.length,4);assert.equal(passive.length,1);
+  E.prepareRivalDemonLordSimulationState(state,"dragon");
+  assert.equal(unit.deferRaidProfile,true);assert.deepEqual(unit.skillPools,{});
+  assert.deepEqual(unit.unlockedActiveSkillIds,active);assert.deepEqual(unit.unlockedPassiveSkillIds,passive);
+  E.hydrateRivalDemonLordRaidProfiles(state);
+  assert.deepEqual(unit.unlockedActiveSkillIds,active);assert.deepEqual(unit.unlockedPassiveSkillIds,passive);
+});
+
