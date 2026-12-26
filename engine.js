@@ -660,7 +660,8 @@
     if(to.x<0||to.y<0||to.x>=f.width||to.y>=f.height)throw new Error("You cannot move beyond the floor.");
     const rule=movementTileRule(s,{floorId:f.id},from,to,delta[0],delta[1]);
     const playerTrapKnowledge=ensurePlayerTrapKnowledge(s);
-    const detectedTraps=detectAdjacentDungeonTraps(s,null,[unit],playerTrapKnowledge,"world:"+String(s.meta?.turn||1),{floorId:f.id});
+    const worldObservers=(s.units||[]).filter(member=>member.status==="active"&&Number(member.hp)>0&&member.floorId===f.id&&member.position);
+    const detectedTraps=detectAdjacentDungeonTraps(s,null,worldObservers,playerTrapKnowledge,"world:"+String(s.meta?.turn||1),{floorId:f.id});
     if(detectedTraps.length)throw new Error("Your stack detected a trap one tile away. The party knows its location and will not continue into it.");
     const destinationTrap=activeDungeonTrapAt(s,f.id,to);
     if(destinationTrap&&playerTrapKnowledge.knownTrapIds.includes(destinationTrap.id))throw new Error("Your party knows about that active trap. It must be disarmed or bypassed.");
@@ -694,7 +695,8 @@
     if(external.length)throw new Error("The destination is occupied by another unit stack.");
     const rule=movementTileRule(s,{floorId},from,to,delta[0],delta[1]);
     const playerTrapKnowledge=ensurePlayerTrapKnowledge(s);
-    const detectedTraps=detectAdjacentDungeonTraps(s,null,party,playerTrapKnowledge,"world:"+String(s.meta?.turn||1),{floorId});
+    const worldObservers=(s.units||[]).filter(member=>member.status==="active"&&Number(member.hp)>0&&member.floorId===floorId&&member.position);
+    const detectedTraps=detectAdjacentDungeonTraps(s,null,worldObservers,playerTrapKnowledge,"world:"+String(s.meta?.turn||1),{floorId});
     if(detectedTraps.length)throw new Error("The party detected a trap one tile away. Everyone stops before entering its corridor.");
     const destinationTrap=activeDungeonTrapAt(s,floorId,to);
     if(destinationTrap&&playerTrapKnowledge.knownTrapIds.includes(destinationTrap.id))throw new Error("Your party knows about that active trap. It must be disarmed or bypassed.");
@@ -724,7 +726,14 @@
     if(s.units.some(v=>v.id!==unitId&&v.status==="active"&&v.floorId===u.floorId&&v.position?.x===x&&v.position?.y===y))throw new Error("Choose an empty tile with no allied units.");
     if(s.combat?.active&&s.combat.enemies.some(v=>v.status==="active"&&v.position.x===x&&v.position.y===y))throw new Error("Humans occupy that tile; choose another adjacent tile.");
     if(s.combat?.active&&s.combat.playerPosition.x===x&&s.combat.playerPosition.y===y)throw new Error("The Demon Lord occupies that tile.");
+    const playerTrapKnowledge=ensurePlayerTrapKnowledge(s),observerFloor=s.combat?.active?s.combat.floorId:(u.floorId||"floor-1");
+    const observers=(s.units||[]).filter(member=>member.status==="active"&&member.hp>0&&member.floorId===observerFloor&&member.position);
+    const detected=detectAdjacentDungeonTraps(s,s.combat?.active?s.combat:null,observers,playerTrapKnowledge,(s.combat?.active?"combat:":"world:")+String(s.combat?.active?s.combat.turn:s.meta?.turn||1),{floorId:observerFloor});
+    if(detected.length)throw new Error("Your party detected an active trap one tile away. The stack cannot split into its corridor.");
+    const destinationTrap=activeDungeonTrapAt(s,observerFloor,{x,y});
+    if(destinationTrap&&playerTrapKnowledge.knownTrapIds.includes(destinationTrap.id))throw new Error("Your party knows about that active trap. Disarm it or choose another tile.");
     const detached=splitUnitStack(s,unitId,splitCount),created=s.units.find(v=>v.id===detached.id);created.position={x,y};created.turnBP=0;
+    if(destinationTrap)triggerDungeonTrap(s,s.combat?.active?s.combat:null,created,destinationTrap);
     addEvent(s,"unit",splitCount+" "+created.name+" detached to tile ("+(x+1)+", "+(y+1)+").");return clone(created);
   }
   function combineUnitStacks(s,firstId,secondId) {
@@ -8791,6 +8800,7 @@
       for(const unit of s.units||[])if(unit.status==="active"&&Number(unit.hp)>0&&unit.position){
         const floorId=unit.floorId||"floor-1";if(!floorGroups.has(floorId))floorGroups.set(floorId,[]);floorGroups.get(floorId).push(unit);
       }
+      if(s.player?.position){const playerFloor=s.player.currentFloorId||"floor-1";if(!floorGroups.has(playerFloor))floorGroups.set(playerFloor,[]);floorGroups.get(playerFloor).push(s.player);}
       for(const [floorId,members] of floorGroups)detectAdjacentDungeonTraps(s,null,members,ensurePlayerTrapKnowledge(s),"world:"+String(s.meta?.turn||1),{floorId});
     }
     for(const u of s.units){if(["active","downed"].includes(u.status)){if(u.status==="active")u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.03));regenerateStamina(u,.05);regenerateMana(u,.05);}}
