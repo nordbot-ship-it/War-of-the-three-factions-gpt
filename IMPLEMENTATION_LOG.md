@@ -229,3 +229,50 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 
 - The recovered terrain-to-theme excerpt does not specify Tundra, Mesa, Lakeland, Riverland, Coastland, or Ocean. These remain deliberately unmapped; provide the missing terrain/theme groups before claiming complete automatic tileset coverage.
 - The previous trap detection/disarming implementation remains deferred and unchanged.
+
+
+## 2026-12-25 — Complete terrain-driven dungeon atlas choices
+
+**Status:** Implemented and CI-verified for all atlas assets present in the repository. Dedicated Hills atlas remains unavailable.
+**Initial baseline:** `0d59538fd9ace421020586c358c8aa2829b35092`.
+**Specification-first gate:** Requirements committed and read back before source edits in `37849b8d2872e04cfcf15990190deb442e3a50b9`.
+
+### Files changed
+- `engine.js`
+  - Plains now allows Forest, Abandoned Castle, Destroyed Village, Factory, and Riverland; Forest intentionally remains limited to its original four.
+  - Desert now allows Castle, Factory, Village, and Desert; Mines removed.
+  - Mountains now additionally allows Mountain.
+  - Hills retains the available Mines, Vampiric Estate, and Abandoned Castle choices; a separate Hills atlas is unavailable and was not replaced by Mountain.
+  - Volcano additionally allows Vampiric Estate.
+  - Arcane Rift now allows Snowfield, Arcane Rift, and Castle; Village and Mines removed.
+  - Added Tundra → Snow; Mesa → Mesa/Castle; Lakeland → Lakeland/Town; Riverland → Riverland/Castle/Town; Coastland → Coastline/Town.
+  - Ocean has no entry and therefore cannot resolve to a dungeon atlas.
+  - Preserved deterministic world-seed selection and one atlas choice shared across floors.
+- `tests/dungeon-tiles.test.cjs`
+  - Added a complete matrix test for all playable terrain mappings and all deterministic options.
+  - Checks that every selectable option has its corresponding atlas image.
+  - Checks Plains-only Riverland, Desert and Arcane Rift removals, Volcano/Vampiric Estate, Ocean exclusion, and unknown-terrain safety.
+- `dev.html`
+  - Added a clear UI notice explaining that a dedicated Hills atlas has not been uploaded and which existing valid choices remain available.
+- `SYSTEMS.md`
+  - Replaced the old incomplete terrain table with the updated mappings and explicit Ocean/Hills limitations.
+- `IMPLEMENTATION_SPEC.md`
+  - Recorded the follow-up requirements, repository verification, implementation commits, and CI results.
+
+### Commits
+- Specification-first requirements: `37849b8d2872e04cfcf15990190deb442e3a50b9`.
+- Engine mappings: `68f359b51250270307a513c9d3e195baf9f2adc0`.
+- Terrain tests: `747dc5769a366a34bc8148885c3bb8bcd141c4ec`.
+- Hills UI notice: `9c0adbc24565f8758319aa337fc48d7e0ca822fb`.
+- System documentation: `8118735735090f065df2bf5b1fa700772c788a8f`.
+
+### Validation
+- GitHub Actions run `51915343200` on commit `8118735735090f065df2bf5b1fa700772c788a8f`: **success**.
+- Engine syntax check: passed.
+- Embedded `index.html` syntax check: passed.
+- Embedded `dev.html` syntax check: passed.
+- Configured Node regression suite, including `tests/dungeon-tiles.test.cjs`: passed.
+- Repository-wide recursive tree check found no Hills-named asset; no save-format change or migration was made.
+
+### Remaining work
+- Add `assets/dungeon/hills_all_tiles.webp` when the dedicated Hills tileset is available, then add it as the fourth Hills selection and extend the atlas-existence test.
