@@ -1,8 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
 global.window = { GameItemCatalog: { get: () => null, list: () => [], register: () => null, createInstance: () => null } };
 require("../data/monster_catalogue.js");
+require("../terrain_data.js");
 require("../engine.js");
 const E = window.GameEngine;
 
@@ -78,26 +81,62 @@ test("the six requested room types each cost exactly one AP and one DP", () => {
   assert.equal(E.catalogs.rooms.prison_cell.prisonerCapacity, 8);
 });
 
-test("territory terrain and the world seed select a supported atlas theme automatically", () => {
+test("every playable terrain selects only its approved atlas choices from the world seed", () => {
+  const expected = {
+    plains: ["forest", "castle", "town", "factory", "riverland"],
+    forest: ["forest", "castle", "town", "factory"],
+    desert: ["castle", "factory", "town", "desert"],
+    mountains: ["cave", "estate", "castle", "mountain"],
+    // Hills has no dedicated atlas asset in this repository yet.
+    hills: ["cave", "estate", "castle"],
+    volcano: ["volcano", "estate"],
+    arcane_rift: ["snow", "arcane_rift", "castle"],
+    tundra: ["snow"],
+    mesa: ["mesa", "castle"],
+    lakeland: ["lakeland", "town"],
+    riverland: ["riverland", "castle", "town"],
+    coastland: ["coastline", "town"]
+  };
   const state = newState("plains");
-  state.meta.seed = 0;
-  assert.equal(state.player.territory.terrain, "plains");
-  assert.equal(E.catalogs.getDungeonTileset(state), "forest");
+
+  for (const [terrain, choices] of Object.entries(expected)) {
+    state.player.territory.terrain = terrain;
+    for (let seed = 0; seed < choices.length; seed++) {
+      state.meta.seed = seed;
+      const selected = E.catalogs.getDungeonTileset(state);
+      assert.equal(selected, choices[seed], terrain + " seed " + seed);
+      const asset = path.join(__dirname, "..", "assets", "dungeon", selected + "_all_tiles.webp");
+      assert.ok(fs.existsSync(asset), terrain + " selected missing atlas asset: " + asset);
+    }
+  }
+
+  state.player.territory.terrain = "plains";
+  state.meta.seed = 4;
+  assert.equal(E.catalogs.getDungeonTileset(state), "riverland", "Riverland is an additional Plains-only choice");
+
+  state.player.territory.terrain = "forest";
+  state.meta.seed = 4;
+  assert.equal(E.catalogs.getDungeonTileset(state), "forest", "Forest must not inherit Plains' Riverland choice");
 
   state.player.territory.terrain = "desert";
-  assert.equal(E.catalogs.getDungeonTileset(state), "castle");
-
-  state.player.territory.terrain = "mountains";
-  assert.equal(E.catalogs.getDungeonTileset(state), "cave");
-
-  state.player.territory.terrain = "volcano";
-  assert.equal(E.catalogs.getDungeonTileset(state), "volcano");
+  state.meta.seed = 3;
+  assert.equal(E.catalogs.getDungeonTileset(state), "desert", "Desert atlas must replace Mines");
+  assert.notEqual(E.catalogs.getDungeonTileset({ ...state, player: { ...state.player, territory: { terrain: "desert" } }, meta: { seed: 2 } }), "cave");
 
   state.player.territory.terrain = "arcane_rift";
-  assert.equal(E.catalogs.getDungeonTileset(state), "snow");
+  state.meta.seed = 1;
+  assert.equal(E.catalogs.getDungeonTileset(state), "arcane_rift", "Arcane Rift atlas must replace Village and Mines");
 
-  state.player.territory.terrain = "tundra";
-  assert.equal(E.catalogs.getDungeonTileset(state), null, "unmapped terrain must not silently use an unrelated atlas");
+  state.player.territory.terrain = "volcano";
+  state.meta.seed = 1;
+  assert.equal(E.catalogs.getDungeonTileset(state), "estate", "Volcano must also allow Vampire Estate");
+
+  state.player.territory.terrain = "ocean";
+  assert.equal(E.catalogs.getDungeonTileset(state), null, "Ocean must not receive a dungeon atlas");
+  assert.equal(Object.values(window.TERRAIN_DATA.codes).includes("ocean"), false, "Ocean must not be encoded as a playable world-territory terrain");
+
+  state.player.territory.terrain = "unrecognized";
+  assert.equal(E.catalogs.getDungeonTileset(state), null, "unknown terrain must not silently use an unrelated atlas");
 });
 
 test("new floor cells and the starting throne tile receive persistent eight-way art variants", () => {
