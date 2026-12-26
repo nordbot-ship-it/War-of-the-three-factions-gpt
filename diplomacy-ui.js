@@ -296,7 +296,10 @@
   const targetDetail=q.targetType==="party"?
    "Renown "+number(target.renown)+" · Infamy "+number(target.infamy):
    "Ruler morality "+number(target.morality)+" (distance from neutral: "+number(target.moralityDistance)+")";
-  return '<div class="dip-mini-card" style="margin-top:10px"><strong>Quote: '+number(q.amount)+' '+esc(q.currency)+'</strong><p>Supplier Knowledge '+esc(b.supplierKnowledgeRank||"F")+' · Dossier level '+number(b.dossierLevel)+'/5 · Average confidence '+number(b.averageConfidence)+'% · '+number(b.factCount)+' fact(s)</p><p>'+esc(targetDetail)+'</p><button type="button" class="dip-button-primary" data-dip-action="complete-intel-trade" data-quote-id="'+esc(q.id)+'">Confirm Purchase / Sale</button></div>';
+  const multiplier=value=>Number(value||0).toFixed(2);
+  const breakdown="Base "+number(b.base)+" × Knowledge "+multiplier(b.knowledgeMultiplier)+" × Dossier "+multiplier(b.levelMultiplier)+
+   " × Confidence "+multiplier(b.confidenceMultiplier)+" × Facts "+multiplier(b.factMultiplier)+" × Target "+multiplier(b.targetMultiplier);
+  return '<div class="dip-mini-card" style="margin-top:10px"><strong>Quote: '+number(q.amount)+' '+esc(q.currency)+'</strong><p>'+esc(breakdown)+'</p><p>Supplier Knowledge '+esc(b.supplierKnowledgeRank||"F")+' · Dossier level '+number(b.dossierLevel)+'/5 · Average confidence '+number(b.averageConfidence)+'% · '+number(b.factCount)+' fact(s)</p><p>'+esc(targetDetail)+'</p><button type="button" class="dip-button-primary" data-dip-action="complete-intel-trade" data-quote-id="'+esc(q.id)+'">Confirm Purchase / Sale</button></div>';
  }
  function renderIntelMarket(ctx,country){
   const targets=marketTargets(ctx,country,intelTradeDirection);
