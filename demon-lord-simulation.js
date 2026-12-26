@@ -197,6 +197,20 @@
     };
   }
   function yieldToEventLoop(){return new Promise(resolve=>setTimeout(resolve,0));}
+  // Cohort turns hand control back after a short slice so clicks and drawing can run.
+  // MessageChannel is used because hidden tabs heavily throttle timers.
+  const SLICE_MS=12;
+  let sliceStart=Date.now();
+  async function yieldIfSliceUsed(){
+    if(Date.now()-sliceStart<SLICE_MS)return;
+    if(typeof MessageChannel==="function")await new Promise(resolve=>{
+      const channel=new MessageChannel();
+      channel.port1.onmessage=()=>{channel.port1.close();channel.port2.close();resolve();};
+      channel.port2.postMessage(0);
+    });
+    else await yieldToEventLoop();
+    sliceStart=Date.now();
+  }
   async function generateCohorts(options={}){
     const territoryIds=[...new Set((options.territoryIds||[]).map(String).filter(Boolean))];
     const seed=Math.max(1,Math.floor(Number(options.seed)||1));
@@ -256,6 +270,7 @@
     const history=[];
     const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
     while(remainingAP>0&&guard++<maxActions){
+      await yieldIfSliceUsed();
       const available=await getAvailableActions(lord,{day:options.day,remainingAP,maximumAP,actionsTaken});
       const legal=(Array.isArray(available)?available:[]).filter(action=>{
         const cost=Number(action?.apCost??action?.cost??0);
@@ -341,8 +356,8 @@
             if(typeof strategy.onBatchProgress==="function")
               strategy.onBatchProgress({day,globalTurn:nextTurn,cohortId,subCohortId,
                 processed:Math.min(start+processedInBatch,ids.length),total:ids.length});
-            await yieldToEventLoop();
           }
+          await yieldIfSliceUsed();
         }
         if(records.length)await io.saveRecords(records);
         if(typeof strategy.onBatchSaved==="function")strategy.onBatchSaved(records);

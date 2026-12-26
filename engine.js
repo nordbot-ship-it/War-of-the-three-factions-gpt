@@ -562,6 +562,19 @@
       }
     }return false;
   }
+  // Read-only version of placeRoom's checks, for rival action planning.
+  function canPlaceRoom(s,floorId,roomKey,x,y) {
+    const def=ROOM_CATALOG[roomKey],f=floor(s,floorId);
+    if(!def||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)return false;
+    if((x===f.entrance.x&&y===f.entrance.y)||(x===f.core.x&&y===f.core.y))return false;
+    if(roomKey==="throne_room"&&s.dungeon.rooms.some(r=>r.template==="throne_room"))return false;
+    if(s.dungeon.rooms.some(r=>r.floorId===floorId&&r.x===x&&r.y===y))return false;
+    if(s.player.dpUsed+def.dp>s.player.dpCapacity)return false;
+    if(!Number.isFinite(def.ap)||def.ap<0||s.player.ap<def.ap)return false;
+    const rooms=s.dungeon.rooms.filter(r=>r.floorId===floorId);
+    rooms.push({x,y,blocking:!!def.blocking});
+    return pathExists(f,rooms);
+  }
   function placeRoom(s,floorId,roomKey,x,y) {
     const def=ROOM_CATALOG[roomKey];if(!def)throw new Error("Unknown room template.");
     const f=floor(s,floorId);if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)throw new Error("Room position is outside the floor.");
@@ -1218,8 +1231,7 @@
       const def=ROOM_CATALOG[roomKey];if(!def||def.ap>remaining||p.dpUsed+def.dp>p.dpCapacity)continue;
       const preference=rivalRoomAction(roomKey);let selectedPosition=null;
       for(const position of roomCells){
-        try{placeRoom(rivalActionShadow(s),floorId,roomKey,position.x,position.y);selectedPosition=position;break;}
-        catch(error){}
+        if(canPlaceRoom(s,floorId,roomKey,position.x,position.y)){selectedPosition=position;break;}
       }
       if(selectedPosition)actions.push({id:preference.id,type:"place_room",roomKey,floorId,...selectedPosition,
         apCost:def.ap,weight:roomKey==="trap_room"||roomKey==="monster_den"?1.15:1,preferredFor:preference.preferredFor});
