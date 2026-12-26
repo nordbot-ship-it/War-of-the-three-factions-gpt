@@ -500,18 +500,20 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Pre-code requirements specification: `99138ea1ba795f53899038bb6599755983487202`.
 - Initial engine implementation: `bc40eb6ad923c8f52ea5f5ff3b6f7a880efa38ea`.
 - Territory resolution correction: `23f859af92e5b73609394b4aad32d8e78fca52f3`.
+- Explicit foreign territory-owner precedence correction: `996c750003affd53d9bb09b6a8924fb595fefedf`.
 - Passive-royalty regressions: `0c2c073f8f413e00eb55b98dd87ed1383887135b`.
 - Trap-owner regression tests: `f1517035897018f09473108488f3763c4a9dfaeb`.
 - Partial-stack deterministic kill fixture: `44131f7a85b3867a3f0e10e2477cfeb322497546`.
 - XP assertions using the existing kill-XP formula: `fcf2420a0730415cfad316625afcea56abb3cf41`.
 - Final overkill/stack-HP fixture correction: `1429b75e7d762701f67bf58e67a3a5f424d4cc03`.
+- Foreign territory-owner precedence regression: `50af3f33964193140a8a65f690ba0dc1435f02fe`.
 
 ### Validation
 
-- GitHub Actions **Tactical skill AI checks** run **#976** on final feature/test commit `1429b75e7d762701f67bf58e67a3a5f424d4cc03`: **success**.
-- Configured Node regression suite: **314 passed, 0 failed**.
+- GitHub Actions **Tactical skill AI checks** run **#982** on final feature/test commit `50af3f33964193140a8a65f690ba0dc1435f02fe`: **success**.
+- Configured Node regression suite: **315 passed, 0 failed**. This includes the explicit foreign Demon Lord territory-owner precedence regression.
 - JavaScript syntax checks and embedded `dev.html` script syntax check passed.
-- GitHub Pages build **#2047** on the final feature/test commit completed successfully.
+- GitHub Pages build **#2047** passed on the prior tested integration; a Pages build for the final territory-owner precedence commit was queued as **#2053** at log update time.
 - No save-format version change, migration, or destructive save rewrite.
 
 ### Remaining work
