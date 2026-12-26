@@ -695,8 +695,9 @@ function createCountryIntelReport(state, sourceCountryId, targetType, targetId, 
   state.meta.turn = operation.dueTurn;
   state.meta.day = operation.startDay + 1;
   E.tickIntelOperations(state);
+  const completed = state.world.intelligence.operations[operation.id];
   const owner = state.world.intelligence.order.countries[sourceCountryId];
-  const report = owner.reports.find(item => item.id === operation.reportId);
+  const report = owner.reports.find(item => item.id === completed.reportId);
   assert.ok(report, "The completed country mission should create its persistent report.");
   return report;
 }
@@ -724,7 +725,8 @@ function createDemonLordIntelReport(state, targetCountryId, targetName) {
   state.meta.turn = operation.dueTurn;
   state.meta.day = operation.startDay + 1;
   E.tickIntelOperations(state);
-  const report = state.world.intelligence.demonLord.reports.find(item => item.id === operation.reportId);
+  const completed = state.world.intelligence.operations[operation.id];
+  const report = state.world.intelligence.demonLord.reports.find(item => item.id === completed.reportId);
   assert.ok(report, "The completed Vassal mission should create its persistent Demon Lord report.");
   return report;
 }
