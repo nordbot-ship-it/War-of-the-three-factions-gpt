@@ -112,7 +112,7 @@ function attachedStackForRivalVassal(vassal, units, claimedStackIds) {
 }
 // The same roster builder serves the world scheduler and the tactical raid bridge.
 // Marching rosters are restricted; home defenders retain their full local garrison.
-function buildRivalDemonLordRaidRoster(lord, options = {}) {
+function buildRivalDemonLordRaidMembers(lord, options = {}) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record is required to build a raid roster.");
  const units = Array.isArray(options.units) ? options.units :
   (Array.isArray(lord.armies?.stacks) ? lord.armies.stacks : (Array.isArray(lord.army) ? lord.army : []));
@@ -196,7 +196,7 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const territoryId = String(lord.homeTerritoryId || lord.territoryIds?.[0] || "");
  if (!territoryId) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
  const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? lord.creatureBaseData?.hp) || 0);
- const members = buildRivalDemonLordRaidRoster(lord, { marching: true });
+ const members = buildRivalDemonLordRaidMembers(lord, { marching: true });
  const recordStatus = String(lord.status || "active").toLowerCase();
  const simulated = Math.max(0, Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn) || 0)) > 0;
  const isDead = recordStatus === "dead" || leaderHp <= 0;
