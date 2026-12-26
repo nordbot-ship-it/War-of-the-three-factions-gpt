@@ -331,7 +331,6 @@ const PERSONALITIES = new Set([
   "bloodthirsty","cautious","protective","proud","curious","explosive",
   "reservist","simple","uncaring"
 ]);
-const RESOURCE_PERSONALITIES = new Set(["balanced","explosive","reservist"]);
 const PLAYSTYLE_GROUPS = {
   formation:["frontline","midline","backline","flanker","backstab"],
   movement:["close_distance","maintain_distance","create_distance","split_from_stack","flank","backstab","pursue","disengage","return_to_formation","protect_position"],
@@ -350,7 +349,7 @@ test("every base creature and evolution has a complete playstyle and personality
 
   for (const form of units) {
     assert.ok(PERSONALITIES.has(form.personality), form.id + " personality archetype");
-    assert.ok(RESOURCE_PERSONALITIES.has(form.resourcePersonality), form.id + " resource personality");
+    assert.equal(Object.prototype.hasOwnProperty.call(form,"resourcePersonality"), false, form.id + " creatures must not define resource-conservation personalities");
     assert.equal(form.personalityProfileVersion, 1, form.id + " profile version");
     for (const [group, keys] of Object.entries(PLAYSTYLE_GROUPS)) {
       const values = form.playstyle?.[group];
