@@ -2,6 +2,47 @@
 
 Chronological record of work actually performed. Add an entry when work is completed; do not backfill unverified work from memory.
 
+## 2026-12-26 — Move first character active skill to level 1 and first passive to level 10
+
+**Status:** Implemented and CI-verified.  
+**Pre-code baseline:** `e5bb8641aa8bfdb8e3cf052bd487a96e920e1aee`.  
+**Pre-code requirements commit:** `2b55c2441fb2b63b5dbfa054bf491c91c40c5ad7`.
+
+### Behavior implemented
+
+- Human character class progressions now grant the first active skill at class level 1 and the first passive at class level 10.
+- S-rank classes use the same opening unlock schedule. Their later passive milestones at 50 and 55, later active milestones at 20/30/40 and 60/70/80/90, and level-100 ultimate remain unchanged.
+- Non-S-rank specialization now grants the new class's first active skill immediately at new-class level 1. Its first passive unlocks at new-class level 10 (character level 60).
+- Previously earned skills remain available. On existing saves, a previously unlocked active or passive for the current class satisfies that kind's first-slot milestone, preventing an extra first skill from being granted after the update.
+- No changes to creature skill pools, Veterancy replacements, experience, combat execution, class selection, later milestones, or save format.
+
+### Files changed
+
+- `skill-system.js` — revised ordinary/S-rank milestones, specialization reward, and legacy first-skill duplicate protection.
+- `tests/class-skill-retention.test.cjs` — added tests for level-1 active/level-10 passive, S-rank milestone continuity, specialization, and legacy-save duplicate prevention.
+- `SYSTEMS.md` — updated both class-skill progression descriptions.
+- `DESIGN_DECISIONS.md` — recorded the durable unlock schedule and save-continuity rule.
+- `IMPLEMENTATION_SPEC.md` — recorded the exact requirements before source changes and the completed verification.
+
+### Commits
+
+- Pre-code requirements: `2b55c2441fb2b63b5dbfa054bf491c91c40c5ad7`.
+- Skill progression implementation: `bcac36f0da92485251bbd31a881c875087890810`.
+- Regression tests: `ddaa6600b2aac06801e6587cad9191037a126ee6`.
+- System documentation: `4a97a4b4691b4d881394264c9a540c589b7673de`.
+- Design decision: `bcf0c56a3c55777bf72ff63421b7dcee078ff130`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run `51923866668` on commit `bcf0c56a3c55777bf72ff63421b7dcee078ff130`: **success**.
+- Configured Node regression suite: **319 passed, 0 failed**.
+- JavaScript syntax checks passed, including the embedded `dev.html` script.
+- No save-format change, migration, or destructive persistence update.
+
+### Remaining work
+
+- None for the confirmed character class-skill unlock change.
+
 ## 2026-12-25 — Establish repository-backed development records
 
 **Status:** Documentation changes committed  
