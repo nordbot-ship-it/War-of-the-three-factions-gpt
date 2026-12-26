@@ -1,0 +1,173 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = {
+  GameItemCatalog: {
+    get: () => null,
+    list: () => [],
+    register: () => null,
+    createInstance: () => null,
+    recipes: {}
+  },
+  GameSkillCatalogue: {
+    classes: {}
+  },
+  GameClassCatalog: {
+    classes: []
+  }
+};
+
+require("../data/monster_catalogue.js");
+require("../skill-system.js");
+require("../engine.js");
+const E = window.GameEngine;
+
+function createState() {
+  return E.createInitialState({ id: "veterancy-regression", country: "Test", countryId: "test", lat: 0, lng: 0 });
+}
+
+function makeHero(overrides = {}) {
+  return {
+    id: "career-hero",
+    name: "Career Hero",
+    displayName: "Career Hero",
+    isNamedAdventurer: true,
+    isAdventurer: true,
+    status: "active",
+    level: 7,
+    xp: 123,
+    totalXP: 123,
+    rank: "C",
+    overallRank: "C",
+    className: "Ranger",
+    classProgression: { currentClassId: "ranger" },
+    ...overrides
+  };
+}
+
+test("career veterancy promotes from visible career criteria without changing character XP or level", () => {
+  const hero = makeHero();
+  const before = { level: hero.level, xp: hero.xp, totalXP: hero.totalXP };
+
+  for (let i = 0; i < 3; i++) E.recordVeterancyEvent(null, hero, "kill", { targetRank: "F", targetId: "mob-" + i });
+  E.recordVeterancyEvent(null, hero, "battle", { won: false, survived: true, label: "Test battle" });
+
+  const summary = E.getVeterancySummary(hero);
+  assert.equal(summary.rank, "Blooded");
+  assert.equal(summary.nextRank, "Seasoned");
+  assert.deepEqual(before, { level: hero.level, xp: hero.xp, totalXP: hero.totalXP });
+  assert.equal(summary.career.kills, 3);
+  assert.equal(summary.career.battlesSurvived, 1);
+  assert.equal(summary.history.filter(entry => entry.type === "promotion" && entry.rank === "Blooded").length, 1);
+  assert.ok(summary.criteria.some(item => item.key === "kills" && item.current === 3 && item.required === 10));
+});
+
+test("only the actual killer receives veterancy kill credit", () => {
+  const killer = makeHero({ id: "killer" });
+  const assister = makeHero({ id: "assister" });
+
+  E.recordVeterancyEvent(null, killer, "kill", { targetRank: "A", targetId: "elite-target" });
+
+  assert.equal(E.getVeterancySummary(killer).career.kills, 1);
+  assert.equal(E.getVeterancySummary(killer).career.eliteKills, 1);
+  assert.equal(E.getVeterancySummary(assister).career.kills, 0);
+});
+
+test("class and career personalities reinforce or offset through the additive neutral baseline", () => {
+  const reinforced = {
+    classPersonality: { action_preferences: { attack: 70 } },
+    veterancyPersonality: { action_preferences: { attack: 70 } }
+  };
+  const opposed = {
+    classPersonality: { action_preferences: { attack: 65 } },
+    veterancyPersonality: { action_preferences: { attack: 35 } }
+  };
+
+  E.attachClassPlaystyles([reinforced, opposed], { classes: [] });
+
+  assert.equal(reinforced.playstyle.action_preferences.attack, 90);
+  assert.equal(opposed.playstyle.action_preferences.attack, 50);
+});
+
+test("detached monster stack fragments use the root stack's single veterancy record", () => {
+  const state = createState();
+  const stack = {
+    id: "wolf-root",
+    stackRootId: "wolf-root",
+    stackGroupId: "wolf-root",
+    unitKey: "wolf",
+    name: "Wolf",
+    status: "active",
+    count: 3,
+    hp: 100,
+    maxHp: 100
+  };
+  const fragment = {
+    ...stack,
+    id: "wolf-fragment",
+    stackRootId: "wolf-root",
+    stackGroupId: "wolf-root",
+    count: 1,
+    hp: 30,
+    maxHp: 30
+  };
+  state.units = [stack, fragment];
+
+  E.recordVeterancyEvent(state, fragment, "kill", { targetRank: "E", targetId: "enemy" });
+
+  assert.equal(stack.veterancyRecord.career.kills, 1);
+  assert.equal(fragment.veterancyRecord.career.kills, 1);
+  assert.equal(stack.veterancyRank, fragment.veterancyRank);
+  assert.equal(stack.name, fragment.name);
+});
+
+test("summoned monster stack veterancy survives save and load", () => {
+  const state = createState();
+  const candidate = Object.entries(E.catalogs.units).find(([, unit]) =>
+    unit.summonable !== false && ["F", "E"].includes(String(unit.rank).toUpperCase()) && Number(unit.size || 1) <= 1
+  );
+  assert.ok(candidate, "a summonable low-rank monster exists in the unit catalogue");
+
+  const [unitKey] = candidate;
+  const stack = E.summonUnit(state, unitKey, 4, { x: 1, y: 1 }, true);
+  for (let i = 0; i < 3; i++) E.recordVeterancyEvent(state, stack, "kill", { targetRank: "F" });
+  E.recordVeterancyEvent(state, stack, "battle", { survived: true, won: true });
+
+  const loaded = E.load(E.save(state));
+  const restored = loaded.units.find(unit => unit.id === stack.id);
+  assert.ok(restored.veterancyRecord);
+  assert.equal(restored.veterancyRecord.career.kills, 3);
+  assert.equal(restored.veterancyRecord.career.battlesSurvived, 1);
+  assert.equal(restored.veterancyRank, "Blooded");
+  assert.ok(restored.veterancyPerks.some(perk => perk.id === "battle_hardened"));
+});
+
+test("world autoresolve records participation to persistent named adventurers", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "source", name: "Source", origin: "Old English", factionAlignment: "order", startingAdventurerPopulation: 20000 },
+    { id: "target", name: "Target", origin: "Old English", factionAlignment: "neutral", startingAdventurerPopulation: 20000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const sourceParty = registry.parties[registry.countries.source.partyIds[0]];
+  const targetParty = registry.parties[registry.countries.target.partyIds[0]];
+  const heroId = sourceParty.memberIds[0];
+  const hero = registry.adventurers[heroId];
+  const result = E.resolveWorldRaidBattle(state, {
+    operation: { id: "career-world-battle", mission: "dungeon_clear" },
+    attackerPartyId: sourceParty.id,
+    attackerParty: sourceParty,
+    attackerMembers: sourceParty.memberIds.map(id => registry.adventurers[id]),
+    defenderPartyId: targetParty.id,
+    defenderParty: targetParty,
+    defenderMembers: targetParty.memberIds.map(id => registry.adventurers[id]),
+    targetKind: "party",
+    targetSite: { id: "target-party", name: "Target Party", rank: "F" },
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+
+  assert.ok(result.battleReport);
+  assert.equal(hero.veterancyRecord.career.battles, 1);
+  assert.equal(hero.veterancyRecord.career.battlesSurvived, 1);
+});
