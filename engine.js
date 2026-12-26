@@ -1003,9 +1003,10 @@
     unit.raidProfilePending=true;
     unit.creatureSkillPools=false;
     unit.skillPools={};
-    unit.unlockedPassiveSkillIds=[];
-    unit.unlockedActiveSkillIds=[];
-    unit.unlockedUltimateSkillIds=[];
+    // Retain selected skill IDs as compact state; hydration restores definitions without rerolling.
+    unit.unlockedPassiveSkillIds=Array.isArray(unit.unlockedPassiveSkillIds)?unit.unlockedPassiveSkillIds:[];
+    unit.unlockedActiveSkillIds=Array.isArray(unit.unlockedActiveSkillIds)?unit.unlockedActiveSkillIds:[];
+    unit.unlockedUltimateSkillIds=Array.isArray(unit.unlockedUltimateSkillIds)?unit.unlockedUltimateSkillIds:[];
     unit.skills=[];
     delete unit.playstyle;
     delete unit.personality;
