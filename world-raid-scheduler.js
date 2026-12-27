@@ -964,8 +964,10 @@
         }
       }
       // Rival-owned dungeons defend with the owner's hydrated roster, not a rank-only placeholder.
-      if(!targetExpedition&&targetKind!=="player_dungeon"&&site?.ownerDemonLordId&&typeof options.getRivalDemonLordActor==="function"){
-        const rival=options.getRivalDemonLordActor(String(site.ownerDemonLordId));
+      if(!targetExpedition&&targetKind!=="player_dungeon"&&site?.ownerDemonLordId&&
+        (typeof options.getRivalDemonLordDefenderActor==="function"||typeof options.getRivalDemonLordActor==="function")){
+        const getDefender=options.getRivalDemonLordDefenderActor||options.getRivalDemonLordActor;
+        const rival=getDefender(String(site.ownerDemonLordId));
         if(rival&&Array.isArray(rival.members)&&rival.members.length){
           defenderActor={kind:"party",members:rival.members,partyId:String(rival.id||site.ownerDemonLordId),rival};
           defenderMembers=rival.members.filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
@@ -978,7 +980,8 @@
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
         continue;
       }
-      if(targetKind==="party"&&defenderMembers.length<2){
+      const minimumPartyDefenders=defenderActor?.rival?1:2;
+      if(targetKind==="party"&&defenderMembers.length<minimumPartyDefenders){
         // A site can have an active nearby party but that party is never
         // fabricated into the defender role unless its real roster is present.
         defenderMembers=[];
