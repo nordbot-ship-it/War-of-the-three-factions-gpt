@@ -13,6 +13,8 @@
     units: {
   "slime": {
     "id": "slime",
+    "isHumanoid": false,
+    "canUseWeapons": false,
     "name": "Slime",
     "rank": "F",
     "role": "support",
@@ -150,6 +152,8 @@
   },
   "rat": {
     "id": "rat",
+    "isHumanoid": false,
+    "canUseWeapons": false,
     "name": "Rat",
     "rank": "F",
     "role": "melee",
@@ -287,6 +291,8 @@
   },
   "bat": {
     "id": "bat",
+    "isHumanoid": false,
+    "canUseWeapons": false,
     "name": "Bat",
     "rank": "E",
     "role": "ranged",
@@ -424,6 +430,8 @@
   },
   "wolf": {
     "id": "wolf",
+    "isHumanoid": false,
+    "canUseWeapons": false,
     "name": "Wolf",
     "rank": "E",
     "role": "melee",
@@ -561,6 +569,8 @@
   },
   "goblin": {
     "id": "goblin",
+    "isHumanoid": true,
+    "canUseWeapons": true,
     "name": "Goblin",
     "rank": "E",
     "role": "melee",
@@ -573,7 +583,7 @@
     "bp": 5,
     "ap": 5,
     "hp": 34,
-    "damage": 8,
+    "damage": 1,
     "size": 0.8,
     "icon": "👺",
     "elementalAffinity": "fire",
@@ -581,7 +591,7 @@
     "description": "A versatile basic soldier.",
     "baseStats": {
       "hp": 34,
-      "damage": 8,
+      "damage": 1,
       "size": 0.8
     },
     "skills": [],
@@ -698,6 +708,8 @@
   },
   "kobold": {
     "id": "kobold",
+    "isHumanoid": true,
+    "canUseWeapons": true,
     "name": "Kobold",
     "rank": "D",
     "role": "ranged",
@@ -710,7 +722,7 @@
     "bp": 10,
     "ap": 10,
     "hp": 42,
-    "damage": 13,
+    "damage": 1,
     "size": 0.5,
     "icon": "🦎",
     "elementalAffinity": "earth",
@@ -718,7 +730,7 @@
     "description": "A disciplined skirmisher.",
     "baseStats": {
       "hp": 42,
-      "damage": 13,
+      "damage": 1,
       "size": 0.5
     },
     "skills": [],
@@ -835,6 +847,8 @@
   },
   "orc": {
     "id": "orc",
+    "isHumanoid": true,
+    "canUseWeapons": true,
     "name": "Orc",
     "rank": "D",
     "role": "tank",
@@ -847,7 +861,7 @@
     "bp": 20,
     "ap": 20,
     "hp": 105,
-    "damage": 12,
+    "damage": 1,
     "size": 1.8,
     "icon": "👹",
     "elementalAffinity": "fire",
@@ -855,7 +869,7 @@
     "description": "A durable frontline fighter.",
     "baseStats": {
       "hp": 105,
-      "damage": 12,
+      "damage": 1,
       "size": 1.8
     },
     "skills": [],
@@ -972,6 +986,8 @@
   },
   "dark_elf": {
     "id": "dark_elf",
+    "isHumanoid": true,
+    "canUseWeapons": true,
     "name": "Dark Elf",
     "rank": "C",
     "role": "ranged",
@@ -984,7 +1000,7 @@
     "bp": 50,
     "ap": 50,
     "hp": 78,
-    "damage": 28,
+    "damage": 1,
     "size": 1,
     "icon": "🧝",
     "elementalAffinity": "dark",
@@ -992,7 +1008,7 @@
     "description": "An elite ranged combatant.",
     "baseStats": {
       "hp": 78,
-      "damage": 28,
+      "damage": 1,
       "size": 1
     },
     "skills": [],
