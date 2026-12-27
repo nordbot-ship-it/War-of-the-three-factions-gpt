@@ -220,3 +220,25 @@ test("strategic action callbacks receive the cohort's global-turn window", async
   assert.equal(seen.globalTurn, 10);
   assert.equal(seen.cycleEndTurn, 18);
 });
+
+
+test("rival Demon Lord divine-war AP lock suppresses only the overlapping world turns", async()=>{
+  const run=async(globalTurn,lockStart,lockEnd)=>{
+    const lord={id:"dl-war-budget",level:1,territoryCount:1,territoryIds:["A"],
+      divineWarAPLockStartTurn:lockStart,divineWarAPLockUntilTurn:lockEnd,ap:{},scheduler:{}};
+    let observedBudget=null;
+    const result=await Simulation.runLordStrategicCycle(lord,{
+      globalTurn,day:Math.ceil(globalTurn/3),subCohortId:"A1",
+      getAvailableActions:async(_lord,context)=>{observedBudget=context.remainingAP;return [];},
+      executeAction:async()=>({success:false})
+    });
+    return {result,observedBudget,lord};
+  };
+  const first=await run(1,2,90);
+  assert.equal(first.observedBudget,100,"only the declaration grace turn regenerates AP in the first cycle");
+  const locked=await run(2,2,90);
+  assert.equal(locked.observedBudget,null,"the next cycle is completely inside the AP lock");
+  assert.equal(locked.result.remainingAPDiscarded,0);
+  const after=await run(91,2,90);
+  assert.equal(after.observedBudget,900,"AP regeneration resumes after the 90-turn divine war");
+});
