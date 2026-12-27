@@ -618,8 +618,12 @@ function applyRivalDemonLordDiplomacyDelta(delta){
   for(const change of updateDiplomacy.countries||[]){
    const id=String(change.countryId||"");if(!id||!change.record)continue;
    const prior=canonical.countries[id]||{},record=rivalJsonClone(change.record);
+   const proposalCooldowns={...(prior.lastAiProposalDayByActor||{})};
+   for(const [actorId,proposalDay] of Object.entries(record.lastAiProposalDayByActor||{}))
+    proposalCooldowns[actorId]=Math.max(Number(proposalCooldowns[actorId])||0,Number(proposalDay)||0);
    canonical.countries[id]={...prior,...record,
     treatyIds:[...new Set([...(prior.treatyIds||[]),...(record.treatyIds||[])].map(String))],
+    lastAiProposalDayByActor:proposalCooldowns,
     lastAiProposalDay:Math.max(Number(prior.lastAiProposalDay)||0,Number(record.lastAiProposalDay)||0)};
   }
  }
