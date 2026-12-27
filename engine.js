@@ -7558,20 +7558,33 @@ function blockRatingFor(unit,category="melee") {
     updateBattleClearState(b);
     return {damage,bpCost,target:clone(target),active:b.active,skillId:skill.id};
   }
-  function combatExecute(s,enemyId,style) {
+  function combatExecute(s,enemyId,skillId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
-    const target=b.enemies.find(e=>e.id===enemyId&&e.status==="downed");
+    const target=b.enemies.find(enemy=>enemy.id===enemyId&&enemy.status==="downed");
     if(!target)throw new Error("Only a downed enemy can be executed.");
     if(target.manaDowned)throw new Error("This enemy is unconscious from mana exhaustion and cannot be executed while protected by the mana-recovery window.");
+    const selectedSkills=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...(s.player.startingSkill?[s.player.startingSkill]:[])];
+    const skill=selectedSkills.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
+    let range=0,validLegacyStyle=false;
+    if(skill){
+      const action=String(skill.actionType||"physical").toLowerCase();
+      if(action==="support")throw new Error("A support skill cannot execute a hostile target.");
+      range=Math.max(1,Number(skill.range)||1);
+    }else{
+      const legacyRange={melee:1,ranged2:2,ranged3:3};
+      validLegacyStyle=Object.prototype.hasOwnProperty.call(legacyRange,String(skillId||""));
+      range=legacyRange[String(skillId||"")]||0;
+    }
+    if(range<=0)throw new Error("Execution requires an unlocked offensive skill or a valid execution range.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
-    if(!["ranged2","ranged3"].includes(style)&&!(style==="melee"&&distance<=1))throw new Error("Execution requires a ranged attack or an adjacent melee position.");
+    if(distance>range)throw new Error("Execution requires the selected skill's range or an adjacent melee position.");
     spendCombatBP(s,3);
     target.status="defeated";target.hp=0;target.icon="💀";target.executed=true;target.demonLordPersonalKill=true;b.playerContributedToCombat=true;
     s.player.kills.players++;awardCombatKillXP(s,b,target,s.player);
     b.log.unshift("You executed "+target.name+" · 3 BP spent.");
     updateBattleClearState(b);
-    return {target:clone(target),active:b.active};
+    return {target:clone(target),active:b.active,skillId:skill?.id||null};
   }
   function resolveDialogueProposal(s,proposal,heardBy={}){
     const b=s?.combat;
@@ -8010,7 +8023,7 @@ function blockRatingFor(unit,category="melee") {
               targetHealthRatio:clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1),targetMaxHp:Number(target.maxHp)||100,
               targetDangerous:rolePriority>=14,targetControlled:targetStatuses.some(key=>["stunned","rooted","frozen","slowed"].includes(key)),
               targetPriority:rolePriority+Math.max(-5,Math.min(12,combatThreatScore(actor,target.id,b.turn)/10)),targetRankScore:targetRank*1.5,
-              weaponDamage:["physical","ranged"].includes(actionType)?physicalAttackPower(actor,Number(skill.damageMultiplier)||1,actor.count):spellAttackPower(actor,Number(skill.baseDamage)||Number(actor.baseSpellDamage??actor.damage)||1,actor.count),
+              weaponDamage:["physical","ranged"].includes(actionType)?physicalAttackPower(actor,1,actor.count):spellAttackPower(actor,Number(skill.baseDamage)||Number(actor.baseSpellDamage??actor.damage)||1,actor.count),
               baseDamage:Math.max(0,Number(actor.baseDamage??actor.damage??1))*Math.max(1,Number(actor.count)||1),
               staffRating:staffRatingFor(actor),magicMultiplier:combatStatValue(actor,"magic",10).multiplier
             }});
