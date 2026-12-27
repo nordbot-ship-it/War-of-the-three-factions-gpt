@@ -2396,3 +2396,51 @@ Also ensure the creature HP reference applies the actual rank-specific Power and
 7. The review remains on the ten-day cadence and bounded candidate budget; no new per-day full-registry scan is introduced beyond the existing migration processing.
 8. Run focused world-raid scheduler and world-expedition tests plus JavaScript syntax checks. Record exact results, files, and commit SHAs in `IMPLEMENTATION_LOG.md`; document confirmed durable rules in `SYSTEMS.md` and `DESIGN_DECISIONS.md`.
 9. No save schema/version migration and no unrelated diplomacy/game-balance changes.
+
+
+## Current task — End-to-end rival Demon Lord and ORDER intelligence lifecycle integration tests
+
+**Status:** Requirements recorded before test/source changes; implementation and validation pending.  
+**Date:** 2026-12-26 (America/Los_Angeles).  
+**Verified pre-change main commit:** `143dc0f6c24acc2f879729591cd7e05a33b102a0`.  
+**Pre-change specification blob:** `68fd26b153f7c6b214660ab68d1dfd078ebf30ce`.  
+**Scope:** Integration-test coverage first. Do not silently alter gameplay rules or weaken existing tests to make this scenario pass.  
+**Save rule:** Preserve the current save format and IndexedDB schema/version. No save migration, version bump, or new persistent registry.
+
+### Why this coverage is needed
+
+The existing tests validate important individual bridges, but they do not establish that the persistent game completes a multi-system, multi-turn lifecycle. The existing rival raid/intelligence, strategic simulation, world expedition, world autoresolve, and ORDER intelligence tests must remain; these new tests exercise their real production entry points together.
+
+### Confirmed requirements
+
+1. Add a deterministic, end-to-end rival Demon Lord lifecycle test that exercises this ordered chain:
+   - Generate a rival through `DemonLordSimulation.generateCohorts` using the canonical creature-template catalogue and deterministic world seed.
+   - Run the real `runRivalTurns` / `DemonLordSimulation.processDueCohorts` strategic cycle and prove that it makes and persists actual strategic growth (not merely that a callback was invoked).
+   - Exercise a legal intelligence-gathering path through the real engine. The test must begin with no fabricated `knownDungeonIds`, no prewritten rival field report, and no prefilled dungeon dossier. Any expedition-capable Vassal, Knowledge rank, country contact, supplies, or other prerequisites must be explicit and valid for the scenario; do not bypass engine eligibility checks.
+   - Complete the intelligence operation through the real report/dossier completion code and prove that fresh report-derived knowledge, rather than a manually injected target ID, is what makes the dungeon eligible.
+   - Register/refresh the rival actor and let `WorldRaidScheduler.processDay` autonomously choose and dispatch the known target through `WorldExpeditions.dispatchNPC`.
+   - Advance the real expedition through its scheduled travel/arrival path. Resolve the arriving raid with `GameEngine.resolveWorldRaidBattle`; do not substitute a mock battle result.
+   - Prove actual battle XP allocation and Veterancy events occur for the correct rival-owned participating units/Vassals; normal level-up/SP allocation and stat investments are reflected in their authoritative records. Include the applicable shared-stack/proxy synchronization where the selected roster contains those records.
+   - Write the updated Lord/simulation record through the production Demon Lord database persistence adapter, reconstruct the runner/database adapter as a fresh turn would, reload by the namespaced record key, and verify XP, level, stat ranks/investment/progress, Veterancy XP/stars/SP and allocated points, creature identity/evolution state, report/dossier and scheduler state that are supposed to persist.
+   - Run the next due strategic turn from the reloaded record and prove that it consumes the saved state without duplicate XP/Veterancy awards or loss of its fresh intelligence.
+2. Add an ORDER lifecycle integration test that:
+   - Starts from a real initialized ORDER country and active named-adventurer party, with a dungeon target hidden from that country and not publicly targetable.
+   - Uses the real `startAdventurerIntelOperation` and `tickIntelOperations` completion path to generate the country-owned report and dossier, rather than inserting report/dossier objects directly.
+   - Verifies the report and dossier satisfy the real confidence/freshness checks for that country only; another country's lack of access remains intact.
+   - Advances the real world raid scheduler after the party returns and proves an eligible ORDER party actually selects and dispatches toward the newly report-authorized dungeon through the normal expedition path. The target must not become eligible before the report.
+3. Use deterministic seeds, controlled fixtures and deterministic battle rolls where necessary. Assertions must check observable state transitions and persisted records, not only helper return values or event names.
+4. Exercise the actual production `runRivalTurns`, `DemonLordSimulation`, engine, `WorldRaidScheduler`, `WorldExpeditions`, and database adapter boundaries. For IndexedDB, exercise the production database helper implementation and the real `DemonLordSimulation.recordKey` namespace with a persistent test IndexedDB implementation/adapter; a disposable in-memory `io.saveRecords` mock alone does not satisfy the persistence requirement.
+5. Keep setup assumptions visible. Newly generated Lords currently begin at level 1, with all five base stat ranks at E and no Vassals. Direct Vassal field intelligence is gated behind Demon Lord Knowledge A and a loyal level-10 Vassal with the required equipment and supplies. Do not quietly upgrade these requirements or seed target knowledge merely to force a green test. The test must either reach intelligence through an existing legal in-game route (including available country intelligence trading) or explicitly model a legitimate established-rival precondition. Also retain a separate fresh-generation reachability assertion/diagnostic so a prequalified fixture cannot conceal a new-rival progression dead-end.
+6. Keep this as an integration-test task unless execution reveals a genuine production gameplay defect. If a gameplay-code correction is necessary, preserve the failing end-to-end assertion and document the exact defect and proposed production files/behavior before changing gameplay code; do not weaken the test to make it green.
+7. Add the new integration test file to the repository's configured GitHub Actions test command. Run the new lifecycle tests, all directly related existing tests, the complete configured suite, and relevant JavaScript syntax checks.
+8. Update `IMPLEMENTATION_LOG.md` with the exact changed files, test commands/results, any unresolved failures, and the spec/test/code commit SHAs. Update `DESIGN_DECISIONS.md` only if implementation confirms a new durable gameplay rule; a test-only coverage addition does not itself warrant a design decision.
+
+### Acceptance criteria
+
+- The rival test proves every stage in order, with the report-derived target ID as the causal bridge between intelligence and autonomous raid selection.
+- The raid uses a real `WorldExpeditions` journey and the real world autoresolver; the battle report contains nonzero, correctly attributed normal XP and Veterancy progression for a surviving rival unit/Vassal.
+- At least one participating progression owner crosses a normal XP level threshold and the appropriate normal or Veterancy stat-point investment is visible in saved authoritative records. No progression award is duplicated across attached stack/proxy mirrors.
+- After a production-adapter database write and reload, progression and report-derived knowledge remain present; the next due strategic turn executes from that reloaded record and does not reset or double-award progression.
+- A fresh ORDER intelligence mission produces its own country report/dossier; only that country gains target authorization; the scheduler dispatches toward the newly known target only after the report is completed.
+- No prewritten rival `knownDungeonIds`, directly injected rival report/dossier, mock combat outcome, or transient-memory-only save is accepted as a substitute for the relevant production path.
+- Existing tests continue to pass; the complete configured suite is green; no save-format change, schema/version bump, or unrelated gameplay/balance change is introduced.
