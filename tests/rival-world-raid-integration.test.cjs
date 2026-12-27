@@ -468,10 +468,20 @@ test("the live page wires separate marching/defender actors and forwards roster 
     "the attacker/defender role must survive the page adapter");
 
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const workerJs = fs.readFileSync(path.join(__dirname, "..", "rival-worker.js"), "utf8");
   assert.ok(indexHtml.includes("...buildRivalDemonLordRaidProfileSchedulerAdapters(raidProfiles)"),
     "the live WorldRaidScheduler.processDay options must spread the tested adapters");
   assert.ok(!indexHtml.includes("getRivalDemonLordActor:id=>raidProfiles.getRivalDemonLordActor(id)"),
     "the live page must not leave the old marching-only adapter in place");
+  const runnerCacheKey = indexHtml.match(/rival-runner\\.js\\?v=([^"'\\s]+)/)?.[1];
+  const workerCacheKey = indexHtml.match(/new Worker\\("rival-worker\\.js\\?v=([^"]+)/)?.[1];
+  const workerRunnerCacheKey = workerJs.match(/rival-runner\\.js\\?v=([^"'\\s]+)/)?.[1];
+  assert.ok(runnerCacheKey && workerCacheKey && workerRunnerCacheKey,
+    "page and Worker script URLs must keep explicit cache versions");
+  assert.equal(runnerCacheKey, workerRunnerCacheKey,
+    "page and Worker must load the same rival-runner implementation");
+  assert.equal(workerCacheKey, runnerCacheKey,
+    "the page must refresh the Worker and shared runner together");
 });
 
 test("battle results update the Vassal record, its proxy unit, and its attached stack independently", () => {
