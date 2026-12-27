@@ -21343,6 +21343,49 @@
     "creatureSkillPools": true
   }
 ];
+  // Anatomy and equipment capability is explicit on each race's base summonable.
+  // Evolved forms clone these fields from the root, so the rule persists through
+  // every evolution and veterancy-derived profile.
+  const humanoidBaseSummons = new Set([
+    "human_scout","human_footman","human_crossbow","human_knight","human_priest","human_ranger",
+    "human_paladin","human_battlemage","human_saint","human_warcaptain","human_hero","human_archon",
+    "oni_imp","oni_brute","oni_shaman","oni_ogrekin","oni_dancer","oni_hornguard","oni_champion",
+    "oni_magi","oni_tyrant","oni_warlord","oni_calamity","oni_demonking",
+    "demonic_fiendling","demonic_succubus","demonic_hellknight","demonic_doomcaster",
+    "demonic_overlord","demonic_soulreaper","demonic_archfiend","demonic_pitlord",
+    "elf_glimmer","elf_woodguard","elf_moonbow","elf_dryad","elf_spellweaver","elf_grovewarden",
+    "elf_silverknight","elf_starseer","elf_eldersentinel","elf_windcaller","elf_everqueen","elf_stormlord",
+    "dwarf_prospector","dwarf_miner","dwarf_crossbow","dwarf_shieldbearer","dwarf_runesmith",
+    "dwarf_berserker","dwarf_ironbreaker","dwarf_artillerist","dwarf_thane","dwarf_forgepriest","dwarf_ancientking",
+    "beast_ancientwyrm",
+    "fairy_sprite","fairy_thornling","fairy_nymph","fairy_gladeblade","fairy_pixiearcher","fairy_guardian",
+    "fairy_hexer","fairy_queenknight","fairy_archdruid","fairy_highqueen","fairy_wildhunt",
+    "vampiric_ghoul","vampiric_lycanthrope","vampiric_lilim","vampiric_dhampir","vampiric_bloodknight",
+    "vampiric_nosferatu","vampiric_bloodlord","vampiric_ancient","vampiric_firstborn",
+    "dragon_glider","dragon_guard","dragon_warden",
+    "fallen_angel_watcher","fallen_angel_penitent","fallen_angel_cherub","fallen_angel_justicar",
+    "fallen_angel_oracle","fallen_angel_serapharcher","fallen_angel_vengeance","fallen_angel_reaper",
+    "fallen_angel_inquisitor","fallen_angel_harbinger","fallen_angel_archseraph","fallen_angel_abyssal"
+  ]);
+  const maximumNaturalStackDamage = 68;
+  const maxStackForNaturalDamage = size => size >= 8 ? 1 : size >= 5 ? 2 : size >= 3 ? 3 : size >= .8 ? 4 : 10;
+  for (const entry of entries) {
+    entry.isHumanoid = humanoidBaseSummons.has(entry.id);
+    entry.canUseWeapons = entry.isHumanoid;
+    if (entry.isHumanoid) {
+      entry.damage = 1;
+      if (entry.baseStats && typeof entry.baseStats === "object") entry.baseStats.damage = 1;
+    } else {
+      // Balance each non-humanoid's per-individual natural attack against its
+      // largest legal stack, using the Primordial Dragon's single-unit damage
+      // as the upper comparison point. Large one-member creatures retain their
+      // full natural damage.
+      const stackLimit = maxStackForNaturalDamage(Math.max(0, Number(entry.size) || .1));
+      entry.damage = Math.min(Math.max(0, Number(entry.damage) || 0), Math.floor(maximumNaturalStackDamage / stackLimit));
+      if (entry.baseStats && typeof entry.baseStats === "object") entry.baseStats.damage = entry.damage;
+    }
+  }
+
   for (const entry of entries) {
     const {playstyleTemplate,...unit} = entry;
     unit.evolution = 0;
@@ -21739,6 +21782,14 @@
             evolved.baseStats[resistance] = Math.min(0.85, Math.round((Number(evolved.baseStats[resistance]) + stage * 0.025) * 1000) / 1000);
           }
         }
+      }
+      if (evolved.isHumanoid === true) {
+        evolved.damage = 1;
+        if (evolved.baseStats && typeof evolved.baseStats === "object") evolved.baseStats.damage = 1;
+      } else {
+        const stackLimit = evolved.size >= 8 ? 1 : evolved.size >= 5 ? 2 : evolved.size >= 3 ? 3 : evolved.size >= .8 ? 4 : 10;
+        evolved.damage = Math.min(Math.max(0, Number(evolved.damage) || 0), Math.floor(68 / stackLimit));
+        if (evolved.baseStats && typeof evolved.baseStats === "object") evolved.baseStats.damage = evolved.damage;
       }
       evolved.description = `Evolution ${stage} of ${base.name}. ${base.description || "A stronger form of the original creature."}`;
       const basePassivePool = base.skillPools.passive;
