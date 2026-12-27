@@ -1651,6 +1651,24 @@ window.addEventListener('message',async event=>{
   state.gameOver=data.engineState.gameOver||null;
   state.day=data.day;state.turn=((state.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
   const reportedDay=Math.max(previousDay,Number(data.day)||previousDay);
+  if(window.WarManagement&&state.world){
+   try{
+    const warTurnResult=window.WarManagement.processTurn(state.world,state.globalTurn,{
+     getLord:lordId=>String(lordId)==="player"?state.dungeonState?.player:
+      (state.world?.rivalDemonLordRecords?.[String(lordId)]||null),
+     evaluateDivineWar:war=>{
+      const attackerAlive=war.attacker?.type!=="demon_lord"||String(war.attacker.demonLordId)!=="player"||
+       (state.dungeonState?.player?.status!=="dead"&&Number(state.dungeonState?.player?.hp||1)>0);
+      const rivalRecords=state.world?.rivalDemonLordRecords||{};
+      const defenderAlive=war.defender?.type!=="demon_lord"||String(war.defender.demonLordId)!=="player"||
+       (state.dungeonState?.player?.status!=="dead"&&Number(state.dungeonState?.player?.hp||1)>0)||
+       (rivalRecords[String(war.defender.demonLordId)]?.status!=="dead");
+      return {result:"time_expired",attackerAlive,defenderAlive};
+     }
+    });
+    if(warTurnResult.settled.length)syncWorldRaidStateToDungeon();
+   }catch(error){console.error("War management turn processing failed:",error);}
+  }
   if(reportedDay>previousDay&&window.WorldExpeditions){
    const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{
     getPlayerMembers:(day,expedition)=>{
@@ -1845,7 +1863,9 @@ function getCountryAnchorTerritory(countryId){
 function dungeonSyncData(){
  const live=$('dungeonFrame')?.contentWindow;
  let shared=false;try{shared=live?.getDungeonState?.()===state.dungeonState}catch(error){}
- return shared?{}:{world:state.dungeonState.world,relationships:state.dungeonState.relationships,events:state.dungeonState.events};
+ const payload=shared?{}:{world:state.dungeonState.world,relationships:state.dungeonState.relationships,events:state.dungeonState.events};
+ payload.warState=state.world?.wars||{};
+ return payload;
 }
 function syncWorldRaidStateToDungeon(){
  if(!state?.started||!state.dungeonState)return false;
