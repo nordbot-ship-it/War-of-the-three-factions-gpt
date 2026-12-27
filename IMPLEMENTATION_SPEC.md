@@ -1,3 +1,121 @@
+## Current task: Unify combat damage, anatomy, creature equipment, and class loadouts
+
+**Status:** Requirements recorded; implementation in progress.  
+**Date:** 2026-12-26  
+**Task type:** Replace divergent damage calculations with one shared stat-driven pipeline; correct body-part penalties; normalize humanoid, monster, adventurer, and Demon Lord attack data; assign anatomy/equipment capability and class weapon preferences.  
+**Requirements source:** Current user requirements and clarifications in this conversation, including the prior combat audit discussion.  
+**Verified pre-code main commit:** `ae6eb59939458d12898141575410c135abef850b`.  
+**Pre-code spec blob:** `dd3d5a3362015b4121a54d619093397162f9ce17`.  
+**Pre-code rule:** This specification update is committed and verified before any gameplay/source-code edits. Existing save compatibility is required; no save migration/version bump without explicit approval.
+
+### Confirmed combat rules — USER-SPECIFIED
+
+#### 1. One shared attack and effect pipeline
+
+- Demon Lords must use the same attack, damage, defense, resistance, armor, injury, and effect-resolution functions as every other character/creature. Remove Demon-Lord-only damage shortcuts and special unarmed damage overrides.
+- Demon Lord canonical base damage is **5**. They do not make ordinary free/basic attacks; they act through their available spells and skills. Their base damage still participates whenever a shared physical skill/attack formula calls for it.
+- Humanoid base damage is **1**. The base Human template must exist in the monster catalogue. If it already exists, use it as the authoritative Human base-race template; if not, add it. Adventurers must derive their race/body baseline (including size, speed, HP and other template fields) from that Human template rather than maintaining disconnected class-specific body/damage defaults.
+- All ordinary physical damage must derive from the same formula:
+  `round((attacker base damage + flat weapon damage) × Power scaling × skill coefficient)`, followed by the shared hit/defense/armor/resistance/status/injury and other applicable combat calculations. For an ordinary attack, the skill coefficient is 1. Do not introduce class-based damage starting values.
+- Weapon catalogue ratings are flat damage values converted by dividing the effective rating by 100. A weapon rating of 1,000 therefore contributes **10 flat damage**, not a 10× damage multiplier. A Human with base damage 1 and a 1,000-rated weapon has 11 pre-Power physical damage before skill/defense/other calculations. A 120% physical skill produces 13.2, rounded to **13** before subsequent calculations. Do not treat weapon rating as a damage multiplier.
+- Ordinary spell damage must derive from:
+  `round((spell base damage × Magic scaling) × staff multiplier)`,
+  followed by the shared magical hit/defense/resistance/status/armor/effect calculations. Staff multiplier is percentage bonus, not rating/100 as a direct multiplier: a staff with effective rating 1,000 adds 10%, so a 40-damage Fireball becomes 44 before later calculations.
+- Healing spell output uses the same `(base healing × Magic scaling) × staff multiplier` structure, followed by applicable healing modifiers and checks.
+- Buff, debuff, and control duration uses `(base turn count × selected stat's duration-scaling factor) × staff multiplier`, then applicable effect rules. The relevant scaling stat is the one specified by the skill/effect (for example Mana for magical control/buff/debuff effects).
+- Non-weapon/non-magic utility skills (for example, Encouraging Shout) may use Knowledge or Mana to scale duration/turn count as defined by the skill, but receive **no weapon multiplier, staff multiplier, Power/Magic damage multiplier, or unrelated damage modifiers**.
+- Class/role must not supply a separate base damage value. A Healer holding a high-damage weapon uses the same physical formula as any other character; their equipped weapon, stats, skill coefficients, anatomy and normal checks determine their output. Remove role-based fallback damage tables such as tank=3, melee=5, rogue=6, healer=2.
+- Apply the game's physical and magical resistance values using the correctly classified pre-defense attack source: physical resistance receives the physical result based on `(base damage + weapon damage) × Power`; magical resistance receives the spell result based on `spell base damage × Magic × staff multiplier`. Ensure creature resistances are not merely stored but actually participate in the same shared damage pipeline.
+- Round the calculated pre-defense output to the nearest whole number at the defined attack/effect calculation boundary. Do not round each intermediate term in a way that compounds error. Later defense, resistance, and status calculations must continue through the normal pipeline.
+
+#### 2. Stat growth and Demon Lord scaling
+
+- Power must materially increase physical damage; Magic must materially increase spell damage and healing. Their scaling is derived from the character's actual rank, invested stat points and progression—not a fixed class damage value.
+- The Demon Lord begins with 10 stat points and gains 5 stat points per level. Investing in Power advances both Power and Body; investing in Magic advances both Magic and Mana. Preserve this dual-stat progression and make it matter in damage, defense and the normal checks.
+- The Demon Lord is the fastest-growing and ultimately strongest creature. At low levels, other creatures/humans may have higher individual stat ranks and may outperform him. His growth must eventually surpass them. At level 100, his progression is approximately equivalent to another character around level 1,020, under the user's stated stat-point equivalence.
+- Stat ranks contribute additional starting stat-point-equivalents; actual levels add regular investable points. Compare combatants using their effective stat points/ranks, investments, equipment, evolution, veterancy and other applicable systems. A high-rank creature is stronger at level 1 than an otherwise identical low-rank creature, but that rank advantage does not make it unbeatable by a much higher-level character.
+- A level-1 S-rank creature with two S-rank attributes must be meaningfully stronger than a level-1 ordinary creature because it starts with substantially more attribute value. A level-100 adventurer can nevertheless beat it when the adventurer's earned/invested stats, class progression and equipment exceed its advantage.
+- Adventurer class progression: all non-S-rank classes specialize at level 50, automatically rolling a class 1–3 ranks above the current class. Specialization confers the new class rank's stat profile and retains other stats/investment progression. S-rank classes use their higher advancement path (SS, SS+, SSR and above) rather than the ordinary non-S specialization flow. A class's rank/stat advancement is part of the combatant's effective stats, not an independent flat-damage bonus.
+- Do not treat an ordinary level-100 adventurer as a different progression category from a fully specialized level-100 adventurer: the user's rule is that eligible adventurers have specialized at level 50. The specialization rank and resulting stat profile must be represented in calculations.
+
+#### 3. Body-part injury penalties are cumulative and bilateral
+
+- Do **not** average left and right body parts, and do not use only the single worst side.
+- Weapon use depends on arms and hands. Calculate left-arm + left-hand penalties cumulatively, capped at a maximum 50% reduction for that side. Calculate right-arm + right-hand the same way, capped at 50%. Add the two side penalties, up to 100% total. Therefore, a missing left arm and left hand together can reduce physical damage by no more than 50%; loss/injury on both sides can cumulatively reach 100%.
+- Apply the same bilateral/cumulative rule to legs and feet for movement speed and evasion: left leg + left foot contribute up to a 50% penalty; right leg + right foot contribute up to a 50% penalty. Combine both sides, capped at 100%. Preserve partial-injury scaling; complete loss should reach the relevant per-side cap.
+- Keep damage-output penalties on arms/hands and movement/evasion penalties on legs/feet. Do not let speed/evasion enter block-score calculations.
+
+#### 4. Blocking, armor, stealth, and common defensive resolution
+
+- Block score uses defender weapon block value, the matching physical-block rating against physical attacks or magical-block rating against magical attacks, shield bonuses, fortified/status bonuses, and the random component. Speed and evasion are not block-score inputs; those stats affect dodge/evasion.
+- Preserve the final armor-versus-attack-power comparison after earlier defensive reactions fail. Physical weapon attack power or spell attack power is compared to the appropriate armor rating; apply damage to HP and armor durability according to the shared armor-resolution rules. Unify this stage across player, enemy, adventurer, Vassal and creature attack paths.
+- Ensure armor/gear physical and magical ratings, and creature physical/magical resistance, are not bypassed by alternate damage handlers.
+- Ambush-stance stealth ends when that actor attacks. Magical-skill stealth and racial invisibility persist after attacking and end only when detected by normal enemy detection rules; attacking alone must not automatically reveal them.
+- Audit unexplained hard-coded physical/ranged reductions and duplicate multipliers. Do not preserve a fixed 0.75 physical/ranged damage penalty unless an existing documented game rule explicitly requires it.
+
+#### 5. Creature anatomy, weapons, and natural damage
+
+- Audit the base summonable monster for every race and explicitly assign whether it is humanoid and whether it can use ordinary weapons/equipment. Use clear catalogue metadata (for example, `isHumanoid` and `canUseWeapons`); do not infer eligibility from class or display name at runtime.
+- Humanoid base summonables (including Humans, Elves, Demons, Fallen Angels, Dwarves, and other humanoid races found in the catalogue) use base damage 1. Propagate this baseline into their attached evolution and veterancy/evolved forms so evolution cannot restore an old higher humanoid base-damage value.
+- Non-humanoid creatures retain species-appropriate natural attacks for now. They must not be assigned an inflated universal damage value; natural per-individual damage must be calibrated against the maximum number of individuals that can attack in a stack, stack size, BP limits and aggregate stack output.
+- A large, high-rank, one-member creature (for example, a Primordial/Mountain Dragon) may have high natural damage. A small stackable creature must not out-damage a comparable single large dragon merely because several individuals are in a stack; in particular, four Vampires must not have greater aggregate base damage than a Mountain Dragon. Audit other high-stack creatures as well.
+- Slimes must have at least 1 natural damage (the prior forced 0 value is not intended).
+- Non-humanoid/no-weapon species may use their natural attacks and species-specific abilities, but must not equip ordinary humanoid weapons. Equipment eligibility must be enforced centrally, including generated, evolved, saved and tactical/autoresolve units.
+- Existing human base template should be the shared baseline for Adventurers. Do not use role-based attack damage to fake a different Human body template.
+
+#### 6. Weapons, Martial Gauntlets, and class loadouts
+
+- Add a new weapon type **Martial Gauntlet** with entries across all applicable existing materials and ranks, following current weapon catalogue naming, rating and rank conventions. It is a real weapon (flat damage from rating/100), not a multiplier or an unarmed exception.
+- Audit the full class catalogue and assign explicit preferred weapon types (and shield preferences where relevant) for every class/class category. Examples: Tanks use sword + shield; Mages use staff or wand; Gunners use guns; Bowmen use bows; Swordsmen use swords; Martial Artists use Martial Gauntlets.
+- Dungeon adventurer generation and strategic/autocalculation loadout generation must use the preferred weapon data to equip the appropriate available weapon. Use actual available material/rank/slot data and never fabricate missing item IDs. If the ideal weapon is unavailable, use a compatible fallback from the class preference order.
+- Remove class-based base-damage overrides. Preferred weapons supply the weapon contribution; class stats/skills supply their actual stat scaling and skill behavior.
+
+#### 7. Balance goals and encounter expectations
+
+- Twelve E-rank adventurers should reliably defeat twenty E-rank creatures in the ordinary early-game matchup, while still taking injuries and rarely losing one member. Validate using representative creature compositions and the actual stack/BP rules, not just a hand-calculated single target.
+- A level-3 Demon Lord should generally force a human adventurer party around levels 15–20 to take serious casualties and most likely retreat; this is not a requirement that the party be completely wiped.
+- A level-3 Demon Lord versus a level-25 human party should be approximately even.
+- A human party 5–10 levels above the Demon Lord should regularly win after a challenging fight and may lose a couple members.
+- Creature matchups must reflect total effective stats/stat investments, level, class-rank advancement, equipment, evolution, veterancy and stack output—not rank labels alone.
+- Run tactical and strategic/autoresolve matchup tests separately. The two combat systems may share stat/damage inputs, but strategic resolution must not be assumed to be fixed by tactical changes alone.
+
+### Catalogue and data-source rules
+
+- First inspect the existing catalogue structure and base summonable creatures for every race. Set humanoid/weapon-use metadata on those base definitions, then ensure all attached evolution, veterancy, generated forms, spawned copies and save/load representations inherit or preserve the metadata.
+- Check whether a canonical Human creature already exists in `data/monster_catalogue.js`. If it does, make Adventurers use it as their base race/template; if not, add a canonical Human entry and connect Adventurer creation to it.
+- Inspect class definitions in the full class catalogue and all adventurer spawn/loadout/autoresolve creation paths before choosing a preferred weapon schema.
+- Audit weapon rating semantics and staff rating semantics separately. Weapon rating is flat weapon damage divided by 100; staff rating produces a percentage increase of 1 + effective rating/1000. Ensure rank adjustments are applied exactly once.
+- No schema migration or save-version change. Existing saved creatures/adventurers must receive safe catalogue defaults at hydration where fields are absent, without overwriting explicit valid species values.
+
+### Expected implementation areas (verify actual current paths before changing)
+
+- `engine.js` — shared physical/magical/healing/control resolution, Demon Lord path unification, anatomy penalties, block/armor integration, resistance application, creature equipment gating, loadout generation and removal of class damage fallbacks.
+- `data/monster_catalogue.js` and `data/race_monster_catalogue.js` — humanoid base damage/weapon metadata, natural attack calibration, evolution propagation.
+- `items.js` — Martial Gauntlet material/rank item definitions and rating conventions.
+- `class-catalogue.js` — preferred weapon metadata across all class definitions.
+- `skill-system.js` — stat-scaled formula metadata/values for physical, spell, healing, control, buff/debuff and utility skills, plus S-rank higher advancement path if it is part of this catalogue's progression implementation.
+- Adventurer creation/autoload/autoresolve modules and relevant UI/worker files — shared Human template and preferred equipment assignment.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md` — durable rules and implementation records.
+- Add/extend regression tests for formulas, equipment capability, catalog propagation, injuries, class loadouts, and encounter balance.
+
+### Acceptance criteria
+
+1. Demon Lord and all other combatants use the same physical/spell/healing/control effect pipeline; no Demon-Lord-only damage or unarmed override remains.
+2. Human/humanoid base damage is 1; Demon Lord base damage is 5; non-humanoids retain audited natural damage; Slime damage is at least 1.
+3. Weapon rating 1,000 contributes 10 flat damage; it never directly multiplies physical damage. Staff rating 1,000 adds 10% to spell/heal/staff-mediated effect output.
+4. Power and Magic stat progression materially affects physical and magical outputs; Knowledge/Mana-based utility durations scale as specified, without unrelated multipliers.
+5. Resistance, armor, blocking, injury, status and hit checks apply consistently across every attack source and actor type.
+6. Bilateral limb/hand and leg/foot penalties are cumulative by side, each side capped at 50%, and both sides together can reach 100%; no side averaging or worst-side-only logic remains.
+7. Every race's base summonable creature has explicit humanoid/weapon-use metadata; evolutions/veterancy preserve it; humanoids stay at base damage 1.
+8. Ordinary weapons cannot be equipped by species marked unable to use them; Martial Gauntlets exist for all applicable materials/ranks.
+9. Every class has preferred weapon data; dungeon spawns and strategic/autocalculation loadouts use compatible preferred weapons.
+10. Base Human is the Adventurer body/stat/size/speed template, and class no longer injects base damage.
+11. Representative tactical and strategic balance tests validate the stated 12v20 and Demon Lord level matchups and creature stack-vs-large-creature comparisons.
+12. Existing saves remain readable; no save schema/version migration.
+13. `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`, and `IMPLEMENTATION_LOG.md` accurately document the confirmed mechanics and actual test results.
+
+---
+
 ## Current task: Restore dungeon tile atlas display and allow free theme selection
 
 **Status:** Implemented. All dungeon-atlas and manual-theme regressions pass; latest CI run reports 372 passed and 3 unrelated failures (two intelligence-market assertions and one tactical Slime preference assertion).  
