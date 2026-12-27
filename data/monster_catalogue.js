@@ -444,7 +444,7 @@
     "bp": 3,
     "ap": 3,
     "hp": 24,
-    "damage": 1,
+    "damage": 7,
     "size": 0.8,
     "icon": "🐺",
     "elementalAffinity": "earth",
@@ -452,7 +452,7 @@
     "description": "A fast hunting unit.",
     "baseStats": {
       "hp": 24,
-      "damage": 1,
+      "damage": 7,
       "size": 0.8
     },
     "skills": [],
@@ -1142,10 +1142,10 @@
   const baseCharacterTemplates = {
     human: {
       id:"human", name:"Human", rank:"E", role:"melee", race:"human", species:"human",
-      raceFamily:"human", baseXP:50, hp:65, damage:1, speed:25, range:1, size:1, isHumanoid:true, canUseWeapons:true,
+      raceFamily:"human", baseXP:50, hp:45, damage:1, speed:25, range:1, size:1, isHumanoid:true, canUseWeapons:true,
       maxStack:1, elementalAffinity:"earth", attackElement:"earth",
       description:"Canonical Human base profile used by human adventurers and their XP rewards.",
-      baseStats:{hp:65,damage:1,speed:25,range:1,size:1},
+      baseStats:{hp:45,damage:1,speed:25,range:1,size:1},
       isBaseCharacterTemplate:true, summonable:false
     },
     demon_lord: {
