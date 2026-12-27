@@ -323,20 +323,44 @@ test("generated rival completes intelligence, autonomous expedition, real battle
 
   const firstReloadDb = await workerDatabase.openDatabase();
   const firstReloadAdapter = workerDatabase.databaseAdapter(firstReloadDb, databaseId);
-  const [strategicRecord] = await firstReloadAdapter.loadRecords([lord.id]);
+  let [strategicRecord] = await firstReloadAdapter.loadRecords([lord.id]);
   assert.ok(strategicRecord.scheduler.lastSimulationActionCount > 0,
     "the AI must take and persist real strategic actions");
   assert.ok(strategicRecord.dungeon.generated, "the normal simulation turn must persist its lair growth");
   assert.ok(strategicRecord.dungeon.roomCount > 0 || strategicRecord.armies.stacks.length > 1,
     "the rival must persist at least one tangible dungeon or army growth result");
 
-  const strategicSim = E.load(strategicRecord.simulationState);
-  const operations = Object.values(strategicSim.world.intelligence.operations || {});
-  const intelOperation = operations.find(operation =>
+  let strategicSim = E.load(strategicRecord.simulationState);
+  let operations = Object.values(strategicSim.world.intelligence.operations || {});
+  const initiallyDispatchedIntelOperation = operations.find(operation =>
     operation.owner === "demonLord" && operation.targetType === "dungeon" && operation.targetId === targetSiteId
   );
-  assert.ok(intelOperation, "the real strategic AI should dispatch a Vassal intelligence operation");
-  assert.equal(intelOperation.status, "returned", "the cohort turn should complete the due Vassal operation");
+  assert.ok(initiallyDispatchedIntelOperation, "the real strategic AI should dispatch a Vassal intelligence operation");
+  // A legal strategic choice may use a 2-, 3-, or 5-day mission. If that mission
+  // is still underway after its first cohort window, run the rival's next due
+  // A1 cohort turn so the real operation completion path returns the Vassal.
+  let nextStrategicTurn = 10;
+  if (initiallyDispatchedIntelOperation.status === "active") {
+    const completionTurn = await runRivalTurns({
+      engine: E,
+      simulation: Simulation,
+      index: generated.index,
+      targetGlobalTurn: 10,
+      seed,
+      io: firstReloadAdapter,
+      intelligenceTargets: [targetSnapshot]
+    });
+    assert.equal(completionTurn.processed, true);
+    const [afterCompletionWindow] = await firstReloadAdapter.loadRecords([lord.id]);
+    strategicRecord = afterCompletionWindow;
+    nextStrategicTurn = 19;
+    strategicSim = E.load(strategicRecord.simulationState);
+    operations = Object.values(strategicSim.world.intelligence.operations || {});
+  }
+  const intelOperation = operations.find(operation => operation.id === initiallyDispatchedIntelOperation.id);
+  assert.ok(intelOperation);
+  assert.equal(intelOperation.status, "returned",
+    "the due cohort turn should complete the Vassal operation through the normal report pipeline");
   assert.equal(strategicSim.vassals.find(item => item.id === vassal.id).intelMissionId, undefined);
   const generatedReport = strategicSim.world.intelligence.demonLord.reports.find(report => report.id === intelOperation.reportId);
   const generatedDossier = strategicSim.world.intelligence.demonLord.dossiers.dungeons[targetSiteId];
@@ -479,7 +503,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     engine: E,
     simulation: Simulation,
     index: generated.index,
-    targetGlobalTurn: 10,
+    targetGlobalTurn: nextStrategicTurn,
     seed,
     io: freshAdapter,
     intelligenceTargets: [targetSnapshot]
@@ -491,7 +515,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   const afterSim = E.load(afterNextTurn.simulationState);
   assert.ok(afterSim.world.intelligence.demonLord.reports.some(report => report.targetId === targetSiteId));
   assert.ok(afterSim.world.intelligence.demonLord.dossiers.dungeons[targetSiteId]?.facts?.length);
-  assert.equal(afterNextTurn.scheduler.lastSimulatedGlobalTurn, 10);
+  assert.equal(afterNextTurn.scheduler.lastSimulatedGlobalTurn, nextStrategicTurn);
   const finalVassal = snapshotProgress(afterNextTurn.vassals.find(item => item.id === vassal.id));
   const finalStack = snapshotProgress(afterNextTurn.armies.stacks.find(item => item.id === stack.id));
   assert.equal(finalVassal.xp, beforeNextTurn.vassal.xp, "the next strategic turn must not replay the previous battle XP");
