@@ -160,9 +160,20 @@ test("returned rival Vassal intelligence updates the persistent raid-target list
       dungeon: { floors: [{ id: "floor-1" }], rooms: [], conditions: [] }
     }
   });
+  let levelChecks = 0;
+  const progressionOrder = [];
+  let turnEndResult = null;
   const engine = {
     load: state => JSON.parse(JSON.stringify(state)),
-    prepareRivalDemonLordSimulationState: () => {},
+    prepareRivalDemonLordSimulationState: sim => {
+      sim.world.isRivalDemonLordSimulation = true;
+    },
+    checkLevelRequirements: () => ({ canLevel: levelChecks++ < 2 }),
+    levelUp: sim => { sim.player.level += 1; },
+    advanceRivalDemonLordUnitEvolutions: () => {
+      progressionOrder.push("creature-evolution");
+      return { unitsEvolved: 1, groupsEvolved: 1, evolved: [{ rootId: "turn-stack" }] };
+    },
     processDiplomacyTurn: () => {},
     tickIntelOperations: sim => {
       const intel = sim.world.intelligence.demonLord;
@@ -182,12 +193,15 @@ test("returned rival Vassal intelligence updates the persistent raid-target list
       };
       return { returned: 1 };
     },
-    refreshRivalDemonLordUnitVeterancy: () => ({ refreshed: 0 }),
+    refreshRivalDemonLordUnitVeterancy: () => {
+      progressionOrder.push("veterancy");
+      return { refreshed: 0 };
+    },
     save: sim => JSON.parse(JSON.stringify(sim))
   };
   const simulation = {
     async processDueCohorts(_index, _target, _io, strategy) {
-      await strategy.onLordTurnEnd(lord, { globalTurn: 10, day: 4 });
+      turnEndResult = await strategy.onLordTurnEnd(lord, { globalTurn: 10, day: 4 });
       return { processed: true };
     }
   };
@@ -202,6 +216,15 @@ test("returned rival Vassal intelligence updates the persistent raid-target list
   });
 
   assert.equal(result.processed, true);
+  assert.equal(turnEndResult.demonLordLevelsGained, 2,
+    "the rival's saved Demon Lord XP is processed through standard level-up on its own turn");
+  assert.equal(lord.level, 14);
+  assert.equal(lord.simulationState.player.level, 14);
+  assert.deepEqual(turnEndResult.evolutions, {
+    unitsEvolved: 1, groupsEvolved: 1, evolved: [{ rootId: "turn-stack" }]
+  });
+  assert.deepEqual(progressionOrder, ["creature-evolution", "veterancy"],
+    "creature form progression is processed before the existing Veterancy refresh");
   assert.deepEqual(lord.knownDungeonIds, ["scouted-world-dungeon"]);
   assert.ok(lord.simulationState.world.intelligence.demonLord.reports.some(
     report => report.id === "returned-vassal-report"
