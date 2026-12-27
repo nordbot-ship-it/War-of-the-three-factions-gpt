@@ -2416,10 +2416,11 @@ function renderWarManagementPanel(){
  const urbanHtml=uniqueUrbanTargets.map(item=>'<option value="'+escapeCharacterOptionText(item.territoryId)+'">'+escapeCharacterOptionText(item.name)+'</option>').join("");
  const pendingConquestChoices=Object.values(world.expeditions?.scheduler?.pendingConquestChoices||{})
   .filter(choice=>choice&&String(choice.victoriousDemonLordId)===playerId);
+ const playerConquestRecord={...player,vassals};
  const conquestDecisionRows=pendingConquestChoices.map(choice=>{
   const choiceId=String(choice.id);
   const validOverseers=vassals.filter(vassal=>
-   window.WarManagement.canRetainDividedTerritories(player,choice.territoryIds,{
+   window.WarManagement.canRetainDividedTerritories(playerConquestRecord,choice.territoryIds,{
     vassalId:String(vassal.id),day:Math.max(1,Number(state.day)||1)
    })
   );
