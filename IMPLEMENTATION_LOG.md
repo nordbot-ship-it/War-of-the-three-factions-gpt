@@ -1118,7 +1118,7 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 **Requirements-first specification commit:** `6f09076838ff9c9ce3a77a3289ec2270d5350d80`.  
 **Confirmed lasting decisions commit:** `496190baec40f079f5ade4b6a8e1d455d058a44a`.  
 **Validated gameplay/test head:** `f9604292f5f089ecc9bf7bf9214ac32020747a97`.  
-**Final documentation/cache-busting head at log entry:** pending final ref verification.
+**Final cache-busting reference commit:** `aaa47d7da5c2463fbf7b0639020c3e5c00090fa6` (Worker/import and page asset references).
 
 ### Behavior implemented
 
