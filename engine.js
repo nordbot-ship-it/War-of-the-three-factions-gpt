@@ -7200,7 +7200,7 @@ function blockRatingFor(unit,category="melee") {
     const f=floor(s,"floor-1"), entrance=f.entrance||{x:0,y:0}, core=f.core||{x:9,y:9}, throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:core.x-1,y:core.y};
     const walkable=[];
     for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)walkable.push({x,y});
-    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=["rescue_captive","find_missing_adventurer"].includes(objective)?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(objective==="find_missing_adventurer"?(s.prisonerHistory||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId):null)||(s.prisoners||[])[0]):null;if(["rescue_captive","find_missing_adventurer"].includes(objective)&&!rescuePrisoner)throw new Error(objective==="rescue_captive"?"There are no permanent captives to rescue.":"There are no missing-adventurer leads to investigate.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const configuredPartyLimit=hasTwelveInvaderLimit?12:100;const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=clamp(requestedPartySize,2,configuredPartyLimit);
+    const objective=options?.objective||"dungeon_clear";if(!INVADER_OBJECTIVES[objective])throw new Error("Unknown invading-party objective.");const rescuePrisoner=["rescue_captive","find_missing_adventurer"].includes(objective)?((s.prisoners||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId)||(objective==="find_missing_adventurer"?(s.prisonerHistory||[]).find(p=>p.id===options?.quest?.targetId||p.capturedFromId===options?.quest?.targetId):null)||(s.prisoners||[])[0]):null;if(["rescue_captive","find_missing_adventurer"].includes(objective)&&!rescuePrisoner)throw new Error(objective==="rescue_captive"?"There are no permanent captives to rescue.":"There are no missing-adventurer leads to investigate.");if(objective==="vengeance"&&!ensureOrderSystems(s).vengeance?.active)throw new Error("A global Vengeance operation must be active before deploying its raids.");if(objective==="dungeon_snipe"&&!s.meta?.lastVengeanceFailed&&!ensureOrderSystems(s).lastVengeanceFailed)throw new Error("Dungeon Snipe is only available after a failed Vengeance raid.");const hasTwelveInvaderLimit=(s.dungeon.conditions||[]).some(c=>c.key==="invader_limit_12");const divineWarOverride=options?.divineWar===true&&options?.ignoreDungeonInvaderRestrictions===true;const configuredPartyLimit=divineWarOverride?Math.max(100,Array.isArray(options?.adventurers)?options.adventurers.length:0):(hasTwelveInvaderLimit?12:100);const requestedPartySize=Math.floor(Number(options?.partySize)||configuredPartyLimit);const partyLimit=divineWarOverride?Math.max(2,requestedPartySize):clamp(requestedPartySize,2,configuredPartyLimit);
     const deploymentRoster=(Array.isArray(options.adventurers)?options.adventurers:[]).slice(0,partyLimit);
     const deploymentPartyCounts=new Map();
     for(const member of deploymentRoster){const key=member.partyId||"legacy-deployment";deploymentPartyCounts.set(key,(deploymentPartyCounts.get(key)||0)+1);}
@@ -7711,6 +7711,84 @@ function blockRatingFor(unit,category="melee") {
     }
     return {tracked:persistent.length,deaths:deadIds.length,wipedParties:deathResult.wipedParties};
   }
+  function startUrbanAssault(s,options={}){
+    if(!s||!s.player)throw new Error("A live Demon Lord state is required.");
+    if(s.combat?.active)throw new Error("Finish the current combat before starting an urban assault.");
+    const site=options.site&&typeof options.site==="object"?clone(options.site):null;
+    const tileId=String(options.territoryId||site?.tileId||"");
+    const countryId=String(options.countryId||site?.ownerCountryId||"");
+    const warId=String(options.warId||"");
+    if(!site||!tileId||!countryId||!warId)throw new Error("An urban assault needs a registered settlement, owner country, and active war.");
+    const war=s.world?.wars?.records?.[warId];
+    if(!war||war.status!=="active"||war.kind!=="divine_human_country"||String(war.attacker?.demonLordId||"")!==String(s.player.id||"player")||
+      String(war.defender?.countryId||"")!==countryId)throw new Error("The player must have an active divine war against this settlement's country.");
+    const originalDungeon=clone(s.dungeon),originalPlayerTerritory=clone(s.player.territory||{}),originalPlayerPosition=clone(s.player.position||null),
+      originalCurrentFloorId=s.player.currentFloorId||"floor-1";
+    const unitPositions=(s.units||[]).map(unit=>({id:unit.id,position:clone(unit.position||null),floorId:unit.floorId||"floor-1"}));
+    const baseFloor=clone(s.dungeon.floors?.[0]||{id:"floor-1",name:"Urban Assault",width:10,height:10,cells:[]});
+    baseFloor.id="floor-1";baseFloor.level=1;baseFloor.width=10;baseFloor.height=10;
+    baseFloor.entrance={x:0,y:4};baseFloor.core={x:9,y:4};
+    if(!Array.isArray(baseFloor.cells)||baseFloor.cells.length!==100){
+      baseFloor.cells=Array.from({length:100},(_,index)=>({x:index%10,y:Math.floor(index/10),type:"empty",room:null}));
+    }else{
+      baseFloor.cells=baseFloor.cells.map((cell,index)=>({...cell,x:index%10,y:Math.floor(index/10),type:"empty",room:null}));
+    }
+    const cityWalls=[];
+    const blocks=[
+      {x0:2,x1:4,y0:0,y1:3},{x0:2,x1:4,y0:5,y1:8},
+      {x0:6,x1:8,y0:0,y1:3},{x0:6,x1:8,y0:5,y1:8}
+    ];
+    let wallIndex=0;
+    for(const block of blocks)for(let y=block.y0;y<=block.y1;y++)for(let x=block.x0;x<=block.x1;x++){
+      if((x===4&&y===4)||(x===5&&y===4)||(x===9&&y===4)||(x===0&&y===4))continue;
+      cityWalls.push({id:"urban-wall-"+(++wallIndex),floorId:"floor-1",template:"wall",name:"City Building",x,y,dp:0,apCost:0,blocking:true,hostile:false});
+    }
+    s.dungeon={...(originalDungeon||{}),floors:[baseFloor],rooms:cityWalls,lights:[],conditions:[],
+      entrance:{x:0,y:4},core:{x:9,y:4}};
+    s.player.position={x:1,y:4};s.player.currentFloorId="floor-1";
+    for(const [index,unit] of (s.units||[]).filter(unit=>unit.status==="active"&&Number(unit.hp)>0).entries()){
+      unit.floorId="floor-1";unit.position={x:1+(index%2),y:3+Math.floor(index/2)%3};
+    }
+    let defenders=list(options.defenders).map(clone);
+    if(!defenders.length){
+      const count=clamp(Math.floor(Number(options.defenderCount)||12),2,100);
+      const roles=["tank","melee","rogue","ranged","mage","healer","support"];
+      for(let index=0;index<count;index++){
+        const definition=HUMAN_BASE_DEFINITION,role=roles[index%roles.length],hp=Math.max(1,Number(definition.hp)||65);
+        defenders.push({id:uid("urban-defender"),creatureDefinitionId:definition.id,baseXP:Number(definition.baseXP)||50,
+          name:"City Defender "+(index+1),role,className:role,rank:options.defenderRank||"E",overallRank:options.defenderRank||"E",
+          level:Math.max(1,Math.floor(Number(options.defenderLevel)||10)),xp:0,totalXP:0,race:"Human",species:definition.species,
+          size:1,totalSize:1,maxStack:5,poise:10,baseSpeed:Number(definition.speed)||25,
+          hp,maxHp:hp,stamina:50,maxStamina:50,mana:100,maxMana:100,damage:Number(definition.damage)||1,
+          baseDamage:Number(definition.damage)||1,isAdventurer:true,isHumanoid:true,canUseWeapons:true,
+          status:"active",availableForAdventure:true,partyId:"urban-garrison-"+countryId,position:{x:0,y:4}});
+      }
+      initializeInvaderTestProgression(defenders);
+    }
+    const assault={
+      warId,countryId,territoryId:tileId,site,originalDungeon,originalPlayerTerritory,
+      originalPlayerPosition,originalCurrentFloorId,unitPositions,startedDay:Number(s.meta?.day)||1,
+      divineWar:true
+    };
+    try{
+      startCombat(s,"Urban Assault · "+String(site.name||site.feature||"Settlement"),{
+        objective:"dungeon_clear",adventurers:defenders,partySize:defenders.length,
+        divineWar:true,ignoreDungeonInvaderRestrictions:true,
+        dungeonOwnerDemonLordId:String(s.player.id||"player"),territoryId:tileId,
+        battleTileId:tileId,targetSite:site,warId,warSide:"attacker"
+      });
+      s.combat.urbanAssault=assault;
+      s.combat.partyState.mode="urban_assault";
+      s.combat.partyState.urbanAssault=true;
+      addEvent(s,"war","Urban assault began against "+String(site.name||tileId)+". Defeat the defenders before choosing the settlement's fate.",{warId,countryId,territoryId:tileId});
+      return {status:"started",warId,countryId,territoryId:tileId,defenderCount:defenders.length};
+    }catch(error){
+      s.dungeon=originalDungeon;s.player.territory=originalPlayerTerritory;
+      s.player.position=originalPlayerPosition;s.player.currentFloorId=originalCurrentFloorId;
+      for(const saved of unitPositions){const unit=s.units.find(item=>String(item.id)===String(saved.id));if(unit){unit.position=saved.position;unit.floorId=saved.floorId;}}
+      throw error;
+    }
+  }
   function finishCombat(s,b) {
     if(b.globalTurnFinalized)return;
     if(b.playerPosition){s.player.position={x:b.playerPosition.x,y:b.playerPosition.y};s.player.currentFloorId=b.floorId||s.player.currentFloorId||"floor-1";s.player.currentLightLevel=lightLevelAt(s,s.player.position,s.player.currentFloorId);}
@@ -7770,6 +7848,24 @@ function blockRatingFor(unit,category="melee") {
     if(b.playerContributedToCombat)recordVeterancyEvent(s,s.player,"battle",{won:!!b.defeat,survived:s.player.status!=="dead"&&Number(s.player.hp)>0,label:"Demon Lord personal combat"});
     b.globalTurnFinalized=true;
     addEvent(s,"combat",`Combat ended after ${completed} combat turns. Global turn ${completed%8===0?"was already advanced on the eighth-turn boundary":"advanced once at combat end"}; combat Battle Points reset; world AP remains ${s.player.ap}.`);
+    if(b.urbanAssault){
+      const assault=b.urbanAssault;
+      const attackerWon=(b.enemies||[]).every(enemy=>["defeated","dead","captured"].includes(String(enemy.status||"")));
+      s.pendingUrbanAssaultSettlement={warId:assault.warId,countryId:assault.countryId,territoryId:assault.territoryId,
+        site:clone(assault.site),attackerWon,completedDay:Number(s.meta?.day)||assault.startedDay,
+        defenderLosses:(b.enemies||[]).filter(enemy=>["defeated","dead"].includes(String(enemy.status||""))).length};
+      s.dungeon=clone(assault.originalDungeon);
+      s.player.territory=clone(assault.originalPlayerTerritory);
+      s.player.position=clone(assault.originalPlayerPosition);
+      s.player.currentFloorId=assault.originalCurrentFloorId;
+      for(const saved of assault.unitPositions||[]){
+        const unit=(s.units||[]).find(item=>String(item.id)===String(saved.id));
+        if(unit){unit.position=clone(saved.position);unit.floorId=saved.floorId;}
+      }
+      if(typeof window!=="undefined"&&window.parent&&window.parent!==window){
+        window.parent.postMessage({type:"urban-assault-complete",assault:clone(s.pendingUrbanAssaultSettlement)},"*");
+      }
+    }
   }
   function completeCombatTurn(s,b) {
     b.turn++;b.round++;
@@ -10955,7 +11051,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,replenishSingletonAdventurerParty,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,
+    createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
