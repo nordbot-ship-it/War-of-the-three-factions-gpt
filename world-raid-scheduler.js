@@ -1909,7 +1909,8 @@
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
       currentExpeditionId:actor.currentExpeditionId||existing?.currentExpeditionId||null,
-      raidPartyMemberIds:clone(actor.raidPartyMemberIds||existing?.raidPartyMemberIds||{})
+      raidPartyMemberIds:clone(actor.raidPartyMemberIds||existing?.raidPartyMemberIds||{}),
+      warPartyMemberIds:clone(actor.warPartyMemberIds||existing?.warPartyMemberIds||{})
     };
     if(existing)Object.assign(existing,record);else state.rivalDemonLords.push(record);
     return clone(existing||record);
