@@ -2475,7 +2475,15 @@
     const evolvedForms=advanceCreatureEvolution(character);
     const unlockedUltimateSkillId=unlockCreatureUltimate(character);
     if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
-    if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue&&character.classProgression)window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
+    if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue&&character.classProgression){
+      const oldClassId=character.classProgression.currentClassId;
+      window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
+      if(oldClassId!==character.classProgression.currentClassId){
+        if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
+        assignPreferredWeaponLoadout(character,true);
+        syncCharacterOverallRank(character);
+      }
+    }
     return {level:character.level,spGained:1,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
   }
   function combatStatValue(unit,stat,baseValue=10) {
@@ -2961,7 +2969,7 @@
     if(String(unit?.role||"").toLowerCase()==="tank")return ["Sword and Shield","Long Sword"];
     return ["Long Sword","Sword and Shield","Spear","Martial Gauntlet"];
   }
-  function assignPreferredWeaponLoadout(unit) {
+  function assignPreferredWeaponLoadout(unit,force=false) {
     if(!unit||unit.id==="player")return null;
     unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
     if(!unitCanUseWeapons(unit)){
@@ -2972,8 +2980,14 @@
       return null;
     }
     if(!window.GameItemCatalog?.list)return null;
-    if(unit.equipment.weapon||unit.equipment.staff)return unit.equipment.weapon||unit.equipment.staff;
-    const preferences=preferredWeaponTypesForUnit(unit),items=[
+    const preferences=preferredWeaponTypesForUnit(unit);
+    const existing=unit.equipment.weapon||unit.equipment.staff;
+    if(existing){
+      const existingType=String(existing.weaponType||"");
+      if(preferences.includes(existingType)||!force)return existing;
+      unit.equipment.weapon=null;unit.equipment.staff=null;
+    }
+    const items=[
       ...window.GameItemCatalog.list({kind:"weapon"}),
       ...window.GameItemCatalog.list({kind:"staff"})
     ];
@@ -4177,9 +4191,10 @@ function blockRatingFor(unit,category="melee") {
   }
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
     const id=uid("adventurer"),cls=adventurerClassRoster(classRank),name=adventurerName(country,registry.nextNameIndex++);
+    const baseClassRank=["F","E","D","C","B","A","S"].includes(String(classRank||"").toUpperCase())?String(classRank).toUpperCase():"F";
     const statRanks=options.governmentHead
       ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
-      :{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"};
+      :{Magic:baseClassRank,Mana:baseClassRank,Body:baseClassRank,Power:baseClassRank,Knowledge:baseClassRank};
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
     const character={
