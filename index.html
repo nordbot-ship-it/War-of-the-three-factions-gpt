@@ -286,13 +286,28 @@ function applyRivalRaidRosterToSimulation(sim,members){
 }
 async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
  const index=state?.world?.demonLordCohorts,scheduler=state?.world?.expeditions?.scheduler;
- const noOp={getRivalDemonLordActor:()=>null,onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
+ const noOp={getRivalDemonLordActor:()=>null,getRivalDemonLordDefenderActor:()=>null,
+  onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
  if(!index?.ready||!(index.databaseId||index.storageSetId)||!scheduler)return noOp;
  const expeditions=state.world.expeditions?.parties||{},encounters=state.world.expeditions?.encounters||[];
  const knownLordIds=new Set([...Object.values(index.cohortIds||{}).flat(),...Object.values(index.subCohortIds||{}).flat(),...Object.values(index.territoryToDemonLordId||{})].map(String));
- const ids=new Set(),marchingLordIds=new Set();
+ const ids=new Set(),marchingLordIds=new Set(),defenderLordIds=new Set(),travellingMemberIdsByLord=new Map();
  const addLordId=id=>{const key=String(id||"");if(key&&knownLordIds.has(key))ids.add(key);};
  const addMarchingLordId=id=>{const key=String(id||"");if(!key)return;addLordId(key);if(knownLordIds.has(key))marchingLordIds.add(key);};
+ const addDefenderLordId=id=>{const key=String(id||"");if(!key)return;addLordId(key);if(knownLordIds.has(key))defenderLordIds.add(key);};
+ // Physical travel is determined from the member IDs on every deployed expedition,
+ // not from the existence of a Lord-level operation or a marching-roster eligibility flag.
+ for(const expedition of Object.values(expeditions)){
+  if(String(expedition?.kind||"")!=="rival_demon_lord"||
+    !["in_transit","encounter","arrived"].includes(String(expedition.status||"")))continue;
+  const lordId=String(expedition.demonLordId||expedition.partyId||"");
+  if(!knownLordIds.has(lordId))continue;
+  let travelling=travellingMemberIdsByLord.get(lordId);
+  if(!travelling){travelling=new Set();travellingMemberIdsByLord.set(lordId,travelling);}
+  const idsOnExpedition=Array.isArray(expedition.memberIds)?expedition.memberIds:
+   (Array.isArray(expedition.membersSnapshot)?expedition.membersSnapshot.map(member=>member?.id).filter(Boolean):[]);
+  for(const memberId of idsOnExpedition)travelling.add(String(memberId));
+ }
  for(const operation of Object.values(scheduler.pendingOperations||{})){
   if(!operation||["resolved","completed","cancelled"].includes(String(operation.status||"")))continue;
   const expedition=expeditions[String(operation.expeditionId||"")];
@@ -300,19 +315,22 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
   if(!ready)continue;
   if(operation.operationType==="rival_raid"&&operation.rivalId)addMarchingLordId(operation.rivalId);
   if(expedition?.kind==="rival_demon_lord")addMarchingLordId(operation.rivalId||expedition.demonLordId||expedition.partyId);
-  if(operation.targetDemonLordId)addLordId(operation.targetDemonLordId);
+  if(operation.targetDemonLordId)addDefenderLordId(operation.targetDemonLordId);
   let targetExpeditionId=operation.targetExpeditionId||null;
   if(!targetExpeditionId&&operation.encounterId){
    const encounter=encounters.find(item=>String(item.id)===String(operation.encounterId));
    targetExpeditionId=(encounter?.expeditionIds||[]).find(id=>String(id)!==String(operation.expeditionId))||null;
   }
   const targetExpedition=targetExpeditionId?expeditions[String(targetExpeditionId)]:null;
+  const targetOperation=targetExpeditionId?Object.values(scheduler.pendingOperations||{}).find(candidate=>
+   candidate&&String(candidate.expeditionId)===String(targetExpeditionId)&&
+   !["resolved","completed","cancelled"].includes(String(candidate.status||""))):null;
   if(targetExpedition?.kind==="rival_demon_lord")addMarchingLordId(targetOperation?.rivalId||targetExpedition.demonLordId||targetExpedition.partyId);
   const targetSiteId=String(operation.targetSiteId||"");
   const worldSites=Array.isArray(state.world.dungeonSites)?state.world.dungeonSites:[];
   const engineSites=Object.entries(state.dungeonState?.world?.order?.dungeons||{}).map(([id,site])=>({...site,id:site?.id||id}));
   const site=[...(scheduler.dungeonSites||[]),...worldSites,...engineSites].find(item=>String(item?.id)===targetSiteId)||operation.targetSiteSnapshot;
-  if(site?.ownerDemonLordId)addLordId(site.ownerDemonLordId);
+  if(site?.ownerDemonLordId)addDefenderLordId(site.ownerDemonLordId);
  }
  if(!ids.size)return noOp;
  if(!engine?.load||!engine?.hydrateRivalDemonLordRaidProfiles||!engine?.prepareRivalDemonLordSimulationState||!engine?.createRivalDemonLordState)
@@ -323,35 +341,41 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
   const sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{country:"Chaos",countryId:"chaos",lat:0,lng:0});
   engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
   engine.hydrateRivalDemonLordRaidProfiles(sim);
-  const marching=marchingLordIds.has(String(lord.id));
-  const members=buildRivalDemonLordRaidRoster(lord,sim,{marching});
-  const schedulerActor=(scheduler.rivalDemonLords||[]).find(item=>String(item.id)===String(lord.id))||null;
-  const fallbackActor={id:String(lord.id),name:String(lord.name||"Rival Demon Lord"),countryId:lord.countryId||null,faction:"chaos",
+  const lordId=String(lord.id),travellingIds=travellingMemberIdsByLord.get(lordId)||new Set();
+  const fullHomeRoster=buildRivalDemonLordRaidRoster(lord,sim,{marching:false});
+  const marchingRoster=buildRivalDemonLordRaidRoster(lord,sim,{marching:true});
+  const defenderRoster=fullHomeRoster.filter(member=>!travellingIds.has(String(member.id)));
+  const schedulerActor=(scheduler.rivalDemonLords||[]).find(item=>String(item.id)===lordId)||null;
+  const fallbackActor={id:lordId,name:String(lord.name||"Rival Demon Lord"),countryId:lord.countryId||null,faction:"chaos",
    tileId:String(lord.homeTerritoryId||lord.territoryIds?.[0]||""),status:lord.status||"active",
    nextDecisionDay:Math.max(day,Number(lord.nextDecisionDay)||day+1),knownDungeonIds:[]};
-  let actor;
-  if(marching){
-   actor=schedulerActor||fallbackActor;
-   actor.members=copyRivalRaidData(members);
-  }else{
-   // Defender context is a private full home-garrison view. Never place it in
-   // state.rivalDemonLords, whose members must remain the restricted march roster.
-   actor={...(schedulerActor||fallbackActor),members:copyRivalRaidData(members)};
-  }
-  contexts.set(String(lord.id),{lord,sim,actor,raidResolved:false,latestRoster:members,marching});
+  const marchingActor=schedulerActor||{...fallbackActor,members:[]};
+  if(marchingLordIds.has(lordId))marchingActor.members=copyRivalRaidData(marchingRoster);
+  // Keep the defender view separate from the scheduler's restricted marching actor.
+  // A Lord remains at home unless the actual travelling expedition member list includes him.
+  const defenderRival={...(schedulerActor||fallbackActor),members:copyRivalRaidData(defenderRoster)};
+  const defenderActor={kind:"party",members:defenderRival.members,partyId:lordId,rival:defenderRival};
+  contexts.set(lordId,{lord,sim,marchingActor,defenderActor,fullHomeRoster,
+   updatedMembers:new Map(),raidResolved:false,hasMarchingRoster:marchingLordIds.has(lordId)});
  }
  return {
-  getRivalDemonLordActor:id=>contexts.get(String(id))?.actor||null,
-  onRivalRaidRosterUpdated:(id,roster)=>{const context=contexts.get(String(id));if(context){
-   context.raidResolved=true;context.latestRoster=copyRivalRaidData(roster||[]);
-   const updated=new Map(context.latestRoster.map(member=>[String(member.id),member]));
-   context.actor.members=(context.actor.members||[]).map(member=>updated.get(String(member.id))||member);
-  }},
+  getRivalDemonLordActor:id=>contexts.get(String(id))?.marchingActor||null,
+  getRivalDemonLordDefenderActor:id=>contexts.get(String(id))?.defenderActor||null,
+  onRivalRaidRosterUpdated:(id,roster,role)=>{
+   const context=contexts.get(String(id));if(!context)return;
+   context.raidResolved=true;
+   for(const member of roster||[])if(member?.id)context.updatedMembers.set(String(member.id),copyRivalRaidData([member])[0]);
+   if(role==="defender"&&context.defenderActor?.rival){
+    const update=new Map((roster||[]).map(member=>[String(member.id),member]));
+    context.defenderActor.rival.members=(context.defenderActor.rival.members||[]).map(member=>update.get(String(member.id))||member);
+   }
+  },
   finish:async()=>{
    const changed=[];
-   for(const {lord,sim,actor,raidResolved,latestRoster} of contexts.values()){
+   for(const {lord,sim,marchingActor,defenderActor,fullHomeRoster,updatedMembers,raidResolved} of contexts.values()){
     if(raidResolved){
-     applyRivalRaidRosterToSimulation(sim,Array.isArray(actor.members)?actor.members:latestRoster);
+     const mergedRoster=fullHomeRoster.map(member=>updatedMembers.get(String(member.id))||member);
+     applyRivalRaidRosterToSimulation(sim,mergedRoster);
      const player=sim.player||{};
      if(["dead","defeated"].includes(String(player.status||""))||Number(player.hp)<=0)lord.status="dead";
      else if(String(player.status||"")==="captured")lord.status="captured";
@@ -363,7 +387,9 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
       const refreshedActor=buildRivalDemonLordWorldRaidActor(lord,day);
       Object.assign(schedulerRecord,mergeRivalDemonLordWorldRaidActor(schedulerRecord,refreshedActor));
      }
-    }else if(Array.isArray(actor.members))actor.members=summarizeRivalRaidRoster(actor.members);
+    }else if(Array.isArray(marchingActor?.members))marchingActor.members=summarizeRivalRaidRoster(marchingActor.members);
+    if(defenderActor?.rival&&Array.isArray(defenderActor.rival.members))
+     defenderActor.rival.members=summarizeRivalRaidRoster(defenderActor.rival.members);
    }
    if(changed.length)await saveDemonLordCohort(databaseId,changed);
    return {loaded:contexts.size,saved:changed.length};
