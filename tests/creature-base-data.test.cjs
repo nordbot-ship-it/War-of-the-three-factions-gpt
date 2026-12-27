@@ -136,7 +136,7 @@ test("Human and Demon Lord base-character templates cannot be summoned as dungeo
 test("race summon base forms explicitly carry anatomy and compatible evolutions", () => {
   const baseIds = window.GameRaceMonsterCatalog.creatureIds.filter(id => !/_evo[123]$/.test(id));
   assert.equal(baseIds.length, window.GameRaceMonsterCatalog.baseCreatureCount);
-  assert.equal(baseIds.length, 132);
+  assert.equal(baseIds.length, 140);
   for (const id of baseIds) {
     const base = units[id];
     assert.ok(base, "missing base summon " + id);
