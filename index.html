@@ -442,7 +442,8 @@ function rivalIntelAverageRank(characters){
  return ranks[Math.max(0,Math.min(6,Math.round(average)))];
 }
 function buildRivalDemonLordIntelTargets(){
- const world=state?.world||{},order=world.order||{},registry=order.namedAdventurers||{};
+ const world=state?.world||{},engineWorld=state?.dungeonState?.world||{};
+ const order=engineWorld.order||world.order||{},registry=order.namedAdventurers||{};
  const countries=registry.countries||{},adventurers=registry.adventurers||{},heads=registry.governmentHeads||{},parties=registry.parties||{};
  const snapshots=[];
  const countryRecords=Object.values(countries).filter(country=>country?.id||country?.name)
@@ -476,7 +477,7 @@ function buildRivalDemonLordIntelTargets(){
   snapshots.push({targetType:'party',targetId:String(party.id),targetName:String(party.name||party.id),
    knowledgeRank:rivalIntelAverageRank(members.length?members:[leader]),facts});
  }
- const guilds=Object.values(world.intelligence?.order?.guilds||{}).filter(guild=>guild?.id)
+ const guilds=Object.values(engineWorld.intelligence?.order?.guilds||world.intelligence?.order?.guilds||{}).filter(guild=>guild?.id)
   .sort((a,b)=>(Number(b.treasury)||0)-(Number(a.treasury)||0)).slice(0,5);
  for(const guild of guilds){
   const affiliated=Object.values(parties).filter(p=>p.guildId===guild.id);
@@ -493,7 +494,13 @@ function buildRivalDemonLordIntelTargets(){
   if(!id||!dungeon)continue;
   dungeonCandidates.set(String(id),{...dungeon,id:String(id)});
  }
- for(const site of world.expeditions?.scheduler?.dungeonSites||[]){
+ const registeredSites=[
+  ...(world.expeditions?.scheduler?.dungeonSites||[]),
+  ...(engineWorld.expeditions?.scheduler?.dungeonSites||[]),
+  ...(world.dungeonSites||[]),
+  ...(engineWorld.dungeonSites||[])
+ ];
+ for(const site of registeredSites){
   if(!site?.id)continue;
   const id=String(site.id),prior=dungeonCandidates.get(id)||{};
   dungeonCandidates.set(id,{...site,...prior,id,tileId:site.tileId||prior.tileId||null,
