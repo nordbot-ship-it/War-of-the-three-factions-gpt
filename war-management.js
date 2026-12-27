@@ -652,6 +652,40 @@
     return { turn: current, settled };
   }
 
+  function scaleNumericTree(value, multiplier) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value * multiplier;
+    if (Array.isArray(value)) return value.map(item => scaleNumericTree(item, multiplier));
+    if (value && typeof value === 'object') {
+      const result = {};
+      for (const [key, child] of Object.entries(value)) result[key] = scaleNumericTree(child, multiplier);
+      return result;
+    }
+    return value;
+  }
+
+  function applyOrderHomelandDefense(combatant, alignment = 'order') {
+    const result = clone(combatant || {});
+    if (String(alignment).toLowerCase() !== 'order') return result;
+    const multiplier = 2;
+    const numericFields = [
+      'level','hp','maxHp','maxHP','baseMaxHp','stamina','maxStamina','mana','maxMana',
+      'damage','baseDamage','baseSpellDamage','defense','defence','armor','speed','range',
+      'power','magic','knowledge','creation','alchemy','statPoints','sp',
+      'physicalResistance','magicalResistance','physicalBlock','magicalBlock','block'
+    ];
+    for (const field of numericFields) {
+      if (Number.isFinite(Number(result[field])) && result[field] !== null && result[field] !== '') {
+        result[field] = Number(result[field]) * multiplier;
+      }
+    }
+    for (const field of ['baseStats','stats','statInvestment','statProgress','attributes','resistances']) {
+      if (result[field] && typeof result[field] === 'object') result[field] = scaleNumericTree(result[field], multiplier);
+    }
+    result.homelandDefenseMultiplier = multiplier;
+    result.homelandDefenseAlignment = 'order';
+    return result;
+  }
+
   function recordPopulationCasualties(country, casualties, registry = null) {
     if (!country || typeof country !== 'object') throw new Error('A country record is required.');
     const amount = Math.max(0, integer(casualties, 0));
@@ -1027,7 +1061,7 @@
     respondWhitePeace, transferPeaceGold, transferPeaceIntelligence, transferPeaceParty, applyPeaceConcessions,
     calculateWarSideStrength, resolveHumanHumanWar, resolveUrbanAssault,
     recordTerritoryChange, applyTerritorySettlement, setTerritoryCountryOwner, isTerritoryProtected, settleWar, processTurn,
-    recordPopulationCasualties, resolveDemonLordDefeat, ensureTerritoryGroups,
+    recordPopulationCasualties, applyOrderHomelandDefense, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
     retainDividedTerritories, resolveTerritoryCoreDestruction, canTargetParticipant
