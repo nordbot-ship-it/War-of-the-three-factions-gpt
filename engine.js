@@ -9922,19 +9922,23 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const attributes=[];
       const hasOwn=(object,key)=>!!object&&Object.prototype.hasOwnProperty.call(object,key);
       for(const stat of CHARACTER_STAT_NAMES){
-        const key=stat.toLowerCase(),rankPools=[member?.statRanks,member?.stats];
+        const key=stat.toLowerCase();
+        const sourceStat=member?.id==="player"
+          ?(["body","power"].includes(key)?"Body":["magic","mana"].includes(key)?"Magic":stat)
+          :stat;
+        const sourceKey=String(sourceStat).toLowerCase(),rankPools=[member?.statRanks,member?.stats];
         const hasRankData=rankPools.some(pool=>{
           if(!pool)return false;
-          const value=pool[stat]??pool[key];
+          const value=pool[sourceStat]??pool[sourceKey]??pool[stat]??pool[key];
           return typeof value==="string"&&value.trim()!=="";
-        })||typeof member?.[key+"StatRank"]==="string"||typeof member?.[key+"Rank"]==="string"||
-          typeof member?.stats?.[stat+"Rank"]==="string";
+        })||typeof member?.[sourceKey+"StatRank"]==="string"||typeof member?.[sourceKey+"Rank"]==="string"||
+          typeof member?.stats?.[sourceStat+"Rank"]==="string";
         const pointPools=[member?.statPoints,member?.statInvestment,member?.statProgress,member?.allocatedStats,member?.attributes,member?.stats];
         const hasPointData=pointPools.some(pool=>{
-          if(!pool||(!hasOwn(pool,stat)&&!hasOwn(pool,key)))return false;
-          const value=pool[stat]??pool[key];
+          if(!pool||(!hasOwn(pool,sourceStat)&&!hasOwn(pool,sourceKey)&&!hasOwn(pool,stat)&&!hasOwn(pool,key)))return false;
+          const value=pool[sourceStat]??pool[sourceKey]??pool[stat]??pool[key];
           return value!==""&&Number.isFinite(Number(value));
-        })||["SPLevel","SP","Level"].some(suffix=>Number.isFinite(Number(member?.[key+suffix])));
+        })||["SPLevel","SP","Level"].some(suffix=>Number.isFinite(Number(member?.[sourceKey+suffix]))||Number.isFinite(Number(member?.[key+suffix])));
         if(!hasRankData&&!hasPointData)continue;
         const rawRank=hasRankData?combatStatRank(member,key):overallRank;
         const statRank=rawRank==="SS"&&member?.id==="player"?"SS":(CHARACTER_STAT_RANKS.includes(rawRank)?rawRank:overallRank);
