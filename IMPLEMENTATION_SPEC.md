@@ -2113,3 +2113,42 @@ Preserve existing save compatibility. Keep per-Lord relationships, agreements, m
 - Existing outgoing march limits, Vassal-to-slot distribution, attached-stack escort rules, and dungeon target selection are unchanged.
 - Relevant integration tests, scheduler tests, syntax checks and configured CI all pass.
 - No save-format version change or migration.
+
+
+---
+
+### Final integration addendum: Canonical shared diplomacy contracts and proposals
+
+**Status:** Required follow-up within the same rival-intelligence implementation. Added after review found the original market delta context did not yet carry `world.diplomacy` contract/proposal records. No gameplay source edits are made before this addendum.
+
+#### Required canonical ownership
+
+- `state.world.diplomacy` is the single canonical location for Intelligence Sharing Agreements, Intelligence Supplier Agreements, diplomatic proposals, contract status/terms, expiry, payment/default state, and shared diplomacy history/country treaty references.
+- A rival's own directed Trust/Bond/fear relationships and its own diplomacy day-processing cursor remain in that Lord's existing unified Demon Lord simulation save. Do not store rival-to-country relationships in the player relationship record or overwrite another Lord's values.
+- Rival proposals/treaties must identify their owner/acting Demon Lord explicitly (e.g. `actorId`/existing `fromCountryId`). Legacy player agreements with no actor marker remain owned by `player`.
+- Each rival simulation receives only the canonical proposals/treaties needed for that actor, plus the country diplomacy records needed for counterparties. It must not receive unrelated rival or player-private deals as though it owns them.
+- When rival turns are processed, only that actor's active contracts may be ticked for that actor's simulated day. Another Lord's or player's agreement must never have its billing, expiry, or daily relationship effects advanced by the wrong Lord's cohort.
+- New proposals, accepted/rejected outcomes, new treaties, changes to treaty status/terms/payment cursors, and country treaty references must return to canonical `state.world.diplomacy` as compact deterministic upserts. Merge by stable record ID; do not replace arrays wholesale from a stale per-Lord snapshot.
+- The canonical store must keep country-facing contract state exactly once. Rival private simulation saves must strip the hydrated shared contract/proposal arrays and retain only their actor-private diplomacy cursor and relationship/fear data. On load, reattach the latest canonical actor-scoped contracts to the Lord's private state.
+- Existing active/expired player treaties and any other rival contracts must survive context hydration and delta merge unchanged.
+- The player diplomacy UI/API and all non-rival systems continue to read the same canonical `state.world.diplomacy` structure; no parallel diplomacy registry is permitted.
+- Preserve current contract semantics: Sharing requires bilateral Bond >=60, has the existing 90-day/two-way rules, and does not retroactively copy reports. Supplier agreements keep the current direction, Knowledge-based weekly rate, selected currency, prepayment, weekly/final-partial billing, 90-day expiry, and payment-default termination.
+- Keep deterministic delta IDs and exactly-once application. Multiple rival cohort saves in a batch must not duplicate a treaty, proposal, country treaty ID, billing, or history event.
+
+#### Planned code and tests
+
+- `engine.js`: stamp new treaty records with the acting owner; expose/retain actor-scoped treaty/proposal processing without changing player legacy behavior; preserve actor-private diplomacy cursor/fear separately from canonical contract arrays.
+- `index.html`: include a canonical diplomacy snapshot in the compact rival context; reconcile treaty/proposal/history/country-record upserts by record ID and merge them into `state.world.diplomacy` exactly once.
+- `rival-runner.js`: attach only the current Lord's contracts/proposals; strip shared contract arrays before per-Lord serialization; persist actor-private fear/relationships/cursor; emit canonical diplomacy upserts from each Lord result.
+- `rival-worker.js`: preserve the same context/delta path as page execution.
+- `tests/rival-diplomacy-ai.test.cjs`: prove a proposal and accepted treaty appear in canonical world state after Worker/page delta application; another Lord sees the active record and does not propose a duplicate; a rival cannot tick another Lord's or the player's supplier billing/expiry; supplier billing is processed once; private relationship/cursor data survives each Lord save.
+- Re-run the full configured CI workflow and update implementation log/spec with the observed final results.
+
+#### Acceptance criteria
+
+- Canonical world diplomacy exposes all successful rival-created Intelligence Sharing and Supplier agreements and their pending/rejected/accepted proposals.
+- A rival simulation save does not contain a duplicate authoritative copy of shared treaty/proposal/history arrays.
+- Rival contract processing is actor-isolated and deterministic; no contract is billed, expired, or trust-adjusted twice by processing another actor's cohort.
+- The player diplomacy view and all other systems observe the same canonical treaty records.
+- Existing player treaties and all existing diplomacy regressions remain unchanged.
+- No save schema/version migration or destructive save rewrite.
