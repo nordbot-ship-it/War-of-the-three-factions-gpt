@@ -2264,10 +2264,12 @@
         defender:{countryId:String(war.defender?.countryId||""),opponentId:String(war.attacker?.countryId||"")}
       };
       const deployed={attacker:[],defender:[]},sideCountries={};
+      war.initialTerritoriesBySide=war.initialTerritoriesBySide||{};
       for(const [side,info] of Object.entries(sides)){
         const country=registry.countries?.[info.countryId],enemy=registry.countries?.[info.opponentId];
         if(!country||!enemy)continue;
         sideCountries[side]=country;
+        war.initialTerritoriesBySide[side]=war.initialTerritoriesBySide[side]||[...list(country.territoryIds).map(String)];
         const targetTiles=countryWarTargetTiles(world,enemy);
         const parties=list(country.partyIds).map(id=>registry.parties?.[String(id)]).filter(party=>party&&String(party.countryId)===String(country.id))
           .sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
@@ -2296,6 +2298,17 @@
             mission:"war_attack",targetSite,targetCountryId:enemy.id,warId:war.id,warSide:side
           },day,options);
           if(!expedition)continue;
+          deployed[side].push({party,power:warPartyPower(registry,party),expedition});
+        }
+      }
+      // Include parties already travelling or engaged in this war, not just parties
+      // dispatched during today's scheduling pass.
+      for(const side of ["attacker","defender"]){
+        for(const expedition of Object.values(world?.expeditions?.parties||{})){
+          if(!expedition||String(expedition.warId)!==String(war.id)||String(expedition.warSide)!==side)continue;
+          if(!["in_transit","encounter","arrived"].includes(String(expedition.status||""))||String(expedition.missionStatus)==="returned")continue;
+          const party=registry.parties?.[String(expedition.partyId||"")];
+          if(!party||deployed[side].some(item=>String(item.party.id)===String(party.id)))continue;
           deployed[side].push({party,power:warPartyPower(registry,party),expedition});
         }
       }
@@ -2331,6 +2344,7 @@
                 toOwnerId:winner.id,fromAlignment,toAlignment:fromAlignment},day*3);
               war.lastTerritorialBattleDay=day;
               if(stronger==="defender")war.metrics.territoriesLost+=1;
+              else war.metrics.territoriesCaptured+=1;
             }
           }
         }
@@ -2344,7 +2358,27 @@
           processed.push({warId:war.id,result:result?.result||null});
           continue;
         }
-        if(day-war.declaredDay+1>=90){
+        const capturedByAttacker=war.territoryChanges.filter(change=>String(change.toOwnerId)===String(sideA.id)&&
+          String(change.fromOwnerId)===String(sideD.id)).map(change=>String(change.territoryId));
+        const capturedByDefender=war.territoryChanges.filter(change=>String(change.toOwnerId)===String(sideD.id)&&
+          String(change.fromOwnerId)===String(sideA.id)).map(change=>String(change.territoryId));
+        const attackerCapital=String(sideD.capitalTerritoryId||sideD.capitalTileId||sideD.capitalId||"");
+        const defenderCapital=String(sideA.capitalTerritoryId||sideA.capitalTileId||sideA.capitalId||"");
+        const defenderInitialCount=Math.max(1,war.initialTerritoriesBySide.defender.length);
+        const attackerInitialCount=Math.max(1,war.initialTerritoriesBySide.attacker.length);
+        const attackerCapturedCapital=!!attackerCapital&&capturedByAttacker.includes(attackerCapital);
+        const defenderCapturedCapital=!!defenderCapital&&capturedByDefender.includes(defenderCapital);
+        let decisiveWinner=null;
+        if(attackerCapturedCapital||capturedByAttacker.length/defenderInitialCount>=0.5)decisiveWinner="attacker";
+        if(defenderCapturedCapital||capturedByDefender.length/attackerInitialCount>=0.5)decisiveWinner="defender";
+        if(decisiveWinner){
+          const result=warManagement.resolveHumanHumanWar(world,war.id,{
+            attackerStrength:scores.attacker,defenderStrength:scores.defender,
+            attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses,
+            decisiveWinner,registry
+          },day*3);
+          if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
+        }else if(day-war.declaredDay+1>=90){
           const result=warManagement.resolveHumanHumanWar(world,war.id,{
             attackerStrength:scores.attacker,defenderStrength:scores.defender,
             attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses,registry
