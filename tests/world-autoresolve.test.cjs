@@ -1109,6 +1109,6 @@ test("rival creature evolution is deferred until its owning simulation turn", ()
   assert.deepEqual(game.state.units[0].veterancyRecord, savedVeterancy);
 
   E.hydrateRivalDemonLordRaidProfiles(game.state);
-  assert.equal(game.state.units[0].name, "Slime Warrior");
+  assert.equal(game.state.units[0].name, "Gelatinous Mass");
   assert.notEqual(game.state.units[0].deferRaidProfile, true);
 });
