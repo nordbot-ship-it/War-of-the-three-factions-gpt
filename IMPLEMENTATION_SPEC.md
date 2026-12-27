@@ -1892,7 +1892,7 @@ The exact missing final instruction from Diplomacy System Design (4) remains una
 
 ## Current task: Connect rival Demon Lords to the existing intelligence market and diplomatic intelligence agreements; correct home-defense presence
 
-**Status:** Requirements recorded before gameplay/source edits.  
+**Status:** Implemented and CI-verified. **Final main commit:** `d9eb9547ac48a4c8eafab64c62cf746c80c967d8`. **Validation:** Tactical skill AI checks run #1286, 398 passed, 0 failed.  
 **Date:** 2026-12-26  
 **Verified pre-code main commit:** `7e8eca1c9a0c09e4b56fea21683065bde1907ce8`.  
 **Verified key baseline files:**  
@@ -2019,3 +2019,36 @@ Preserve existing save compatibility. Keep per-Lord relationships, agreements, m
 - The stale-quote test now changes seller dossier metadata in-place while the quote remains within its one-day lifetime. The independent expiry regression still verifies that unchanged quotes expire at the beginning of the next day.
 - Final GitHub Actions run 52055321240 on commit 7e8eca1c9a0c09e4b56fea21683065bde1907ce8: 391/391 tests passed; 0 failures. JavaScript syntax and embedded dungeon UI syntax checks passed.
 - This follow-up required correcting regression fixtures/assertions only; the underlying payment direction, one-day expiry rule, and garrison flat-damage calculation were already consistent with the documented rules.
+
+
+### Implemented outcome — VERIFIED ON MAIN
+
+- Added rival Demon Lord one-off intelligence market actions for both **buy** and **sell**. Candidates require a neighbor/contact with an actual seller-owned report/dossier bundle, an information upgrade for the buyer, a valid denomination wallet, and sufficient funds. Execution uses the existing quote-then-complete functions, prices, expiry, provenance, and duplicate-bundle validation.
+- Added rival proposals for the existing **Intelligence Sharing Agreement** and **Intelligence Supplier Agreement**. Sharing continues to require bilateral Bond >=60 and uses the normal proposal/acceptance pipeline. Supplier proposals retain supplier direction, Knowledge-locked weekly rates, denomination, first prepayment, weekly billing, partial final period, 90-day term, and payment-default termination.
+- Intel Broker has the strongest explicit preference. Other playstyles can choose the actions at lower weights, with personality traits and the actual rival-to-neighbor trust/Bond relationship affecting weights and diplomacy acceptance. Candidate contacts are the neighboring countries around the Lord's home territory; no five-largest-country fallback is used.
+- Rival AI diplomacy and intelligence now use the acting rival Demon Lord's own persistent ID. Rival reports, dossier copies, transaction source identities, proposals, and relationship records no longer use the player Lord's identity by mistake.
+- Rival simulations receive a compact neighbor-scoped country/leader/wallet/intelligence context in both page-thread and Worker execution. Shared country wallet/report/transaction changes return as compact deltas and are reconciled into canonical world state exactly once using a deterministic cohort delta ID. The full global registry and shared market snapshot are stripped from the saved per-Lord simulation; each Lord's own relationships, treaties, dossier, and transaction history remain in that Lord's existing save.
+- Corrected daily diplomacy ticking and country proposal/response paths to use the rival's own relationship endpoint. Added cooldowns for completed or rejected market/deal attempts and prevents duplicate active/pending agreements. First-time trade/deal opportunities are not incorrectly suppressed by a zero-day cooldown marker.
+- Split same-window rival attacker and home-defender profile contexts. The home defender roster is the full local roster filtered only by member IDs on active travelling expeditions. The Demon Lord remains home when not physically included in a travelling party, and is not duplicated if he actually travelled. A lone living Demon Lord may defend his dungeon.
+- Preserved base-form-only creature recruitment. Evolved creatures remain progression outcomes, not recruitable forms.
+
+### Confirmed exclusions preserved
+
+- No personal-training action or separate XP/training action.
+- No territory conquest/annexation or war-opportunity analysis; both remain deferred to the War Update.
+- No separate strategic personal-combat action; physical participation is determined by the world battle roster.
+- No new army-formation or specialized-deployment system. Existing automatic three-party Vassal grouping, attached-stack rules, dispatch cap, and raid selection remain unchanged.
+- No evolved-form recruitment.
+- No Demon Lord XP/level requirements, XP formula, SP award, or stat investment balance changes.
+- No save schema/version migration or destructive save rewrite.
+
+### Final files and validation
+
+- `engine.js` — acting-rival identity for intelligence ownership and diplomacy; buy/sell candidate actions; Intelligence Sharing/Supplier proposal actions; quote/complete and treaty execution adapters; cooldowns and duplicate prevention.
+- `index.html` — compact neighbor context, canonical shared-market delta application with exactly-once IDs, separate marching/defender roster contexts.
+- `rival-runner.js`, `rival-worker.js` — per-Lord diplomacy context, daily treaty processing, simulation-state isolation, and compact result deltas.
+- `world-raid-scheduler.js` — actual home-defender roster provider and single-Demon-Lord defender eligibility.
+- `tests/rival-diplomacy-ai.test.cjs` — buy, sell, transaction owner isolation, relationship-gated sharing, supplier contract direction/prepayment, Intel Broker weighting.
+- `tests/rival-world-raid-integration.test.cjs` — home roster removes only members physically listed on travelling expedition, including Lord only when he actually travelled.
+- GitHub Actions run **#1286**: [Tactical skill AI checks](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52057161464) — **success**, **398 passed, 0 failed**.
+- No save-format version change, migration, or destructive rewrite.
