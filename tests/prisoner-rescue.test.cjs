@@ -35,6 +35,28 @@ function captureInvader(state, target = state.combat.enemies[0]) {
   return target;
 }
 
+function fillPrisonCell(state, cell, count = 8) {
+  for (let i = 0; i < count; i++) {
+    state.prisoners.push({
+      id: "existing-prisoner-" + cell.id + "-" + i,
+      capturedFromId: "existing-captive-" + cell.id + "-" + i,
+      name: "Existing Captive " + i,
+      status: "prisoner",
+      cellId: cell.id,
+      will: 100,
+      hunger: 3,
+      character: { id: "existing-captive-" + cell.id + "-" + i, status: "captured", maxHp: 50, hp: 0 }
+    });
+  }
+}
+
+function endRaidAfterInvadersLeave(state, retainedIds = []) {
+  for (const member of state.combat.enemies) {
+    if (!retainedIds.includes(member.id)) member.status = "escaped";
+  }
+  E.endBattle(state);
+}
+
 function disengageParty(state, captive) {
   const b = state.combat;
   b.playerPosition = { x: b.mapWidth - 1, y: b.mapHeight - 1 };
@@ -103,35 +125,97 @@ test("a captive from a previous engagement is not eligible for rescue", () => {
   assert.ok(rescuer.turnBP >= 0);
 });
 
-test("capture fails without a Prison Cell and does not spend Battle Points", () => {
+test("capture succeeds without a Prison Cell and checks capacity only when permanent custody begins", () => {
   const state = combatState(false);
-  const target = state.combat.enemies[0];
-  target.status = "downed";
-  target.hp = 0;
-  target.position = { x: 2, y: 2 };
-  state.combat.playerPosition = { x: 2, y: 2 };
   const before = state.combat.bp;
-  assert.throws(() => E.combatCapture(state, target.id), /No Prison Cell has available capacity/);
-  assert.equal(state.combat.bp, before);
-  assert.equal(target.status, "downed");
+  const captive = captureInvader(state);
+
+  assert.equal(state.combat.bp, before - 8);
+  assert.equal(captive.status, "captured");
   assert.equal(state.prisoners.length, 0);
-  assert.equal(state.combat.temporaryCaptives, undefined);
+  assert.equal(state.combat.temporaryCaptives.length, 1);
+  assert.equal("reservedCellId" in state.combat.temporaryCaptives[0], false);
+
+  endRaidAfterInvadersLeave(state, [captive.id]);
+
+  assert.equal(state.combat.temporaryCaptives.length, 0);
+  assert.equal(state.prisoners.length, 0);
+  assert.equal(captive.status, "dead");
+  assert.equal(captive.executed, true);
+  assert.equal(state.prisonerHistory[0].actualStatus, "executed");
 });
 
-test("each Prison Cell reserves at most eight captives and rejects the ninth before spending BP", () => {
+test("a full Prison Cell does not block capture and a space freed before transfer is used", () => {
   const state = combatState();
+  const cell = state.dungeon.rooms.find(room => room.template === "prison_cell");
+  fillPrisonCell(state, cell);
+  const captive = captureInvader(state);
+
+  assert.equal(state.prisoners.length, 8);
+  assert.equal(state.combat.temporaryCaptives.length, 1);
+  assert.equal("reservedCellId" in state.combat.temporaryCaptives[0], false);
+
+  state.prisoners.pop();
+  endRaidAfterInvadersLeave(state, [captive.id]);
+
+  assert.equal(state.prisoners.length, 8);
+  const transferred = state.prisoners.find(prisoner => prisoner.capturedFromId === captive.id);
+  assert.ok(transferred, "the captive should enter the newly available space");
+  assert.equal(transferred.cellId, cell.id);
+  assert.equal(captive.status, "captured");
+  assert.equal(captive.executed, undefined);
+});
+
+test("a captive is automatically executed when all Prison Cells are full at transfer", () => {
+  const state = combatState();
+  const cell = state.dungeon.rooms.find(room => room.template === "prison_cell");
+  fillPrisonCell(state, cell);
+  const captive = captureInvader(state);
+
+  endRaidAfterInvadersLeave(state, [captive.id]);
+
+  assert.equal(state.prisoners.length, 8);
+  assert.equal(captive.status, "dead");
+  assert.equal(captive.executed, true);
+  assert.equal(state.prisonerHistory.find(entry => entry.capturedFromId === captive.id).actualStatus, "executed");
+  assert.ok(state.events.some(event => event.type === "prisoner" && event.text.includes("automatically executed")));
+});
+
+test("temporary captures are allocated sequentially across cells without exceeding eight prisoners per cell", () => {
+  const state = combatState();
+  const firstCell = state.dungeon.rooms.find(room => room.template === "prison_cell");
+  const secondCell = { ...firstCell, id: "prison-cell-second", name: "Second Prison Cell", x: 3, y: 0 };
+  state.dungeon.rooms.push(secondCell);
+
   const targets = state.combat.enemies.slice(0, 9);
-  for (const target of targets.slice(0, 8)) captureInvader(state, target);
-  assert.equal(state.combat.temporaryCaptives.length, 8);
-  const before = state.combat.bp;
-  const ninth = targets[8];
-  ninth.status = "downed";
-  ninth.hp = 0;
-  ninth.position = { x: 2, y: 2 };
-  state.combat.playerPosition = { x: 2, y: 2 };
-  assert.throws(() => E.combatCapture(state, ninth.id), /No Prison Cell has available capacity/);
-  assert.equal(state.combat.bp, before);
-  assert.equal(ninth.status, "downed");
+  for (const target of targets) captureInvader(state, target);
+  assert.equal(state.combat.temporaryCaptives.length, 9);
+  assert.ok(state.combat.temporaryCaptives.every(prisoner => !("reservedCellId" in prisoner)));
+  endRaidAfterInvadersLeave(state, targets.map(target => target.id));
+
+  assert.equal(state.prisoners.length, 9);
+  assert.equal(state.prisoners.filter(prisoner => prisoner.cellId === firstCell.id).length, 8);
+  assert.equal(state.prisoners.filter(prisoner => prisoner.cellId === secondCell.id).length, 1);
+  assert.ok(state.prisoners.every(prisoner => !prisoner.reservedCellId));
+  assert.ok(targets.every(target => target.status === "captured"));
+});
+
+test("an accepted group surrender becomes temporary captures without checking or reserving Prison Cell capacity", () => {
+  const state = combatState(false);
+  const targets = state.combat.enemies.slice(0, 2);
+  const targetIds = targets.map(target => target.id);
+
+  E.resolveDialogueProposal(
+    state,
+    { type: "enemy_surrender", targetIds },
+    { enemies: targetIds }
+  );
+
+  assert.ok(targets.every(target => target.status === "captured"));
+  assert.equal(state.combat.temporaryCaptives.length, 2);
+  assert.ok(state.combat.temporaryCaptives.every(prisoner => prisoner.surrendered === true));
+  assert.ok(state.combat.temporaryCaptives.every(prisoner => !("reservedCellId" in prisoner)));
+  assert.equal(state.prisoners.length, 0);
 });
 
 test("temporary captives enter permanent custody only after every surviving enemy has fled", () => {
@@ -149,20 +233,6 @@ test("temporary captives enter permanent custody only after every surviving enem
   assert.equal(state.prisoners[0].cellId, cell.id);
   assert.equal(state.prisoners[0].will, 100);
   assert.equal(state.prisoners[0].hunger, 3);
-});
-
-test("a captive is automatically executed if their reserved Prison Cell no longer exists at transfer", () => {
-  const state = combatState();
-  const captive = captureInvader(state);
-  state.dungeon.rooms = state.dungeon.rooms.filter(room => room.template !== "prison_cell");
-  for (const member of state.combat.enemies) if (member.id !== captive.id) member.status = "escaped";
-
-  E.endBattle(state);
-
-  assert.equal(state.prisoners.length, 0);
-  assert.equal(captive.status, "dead");
-  assert.equal(captive.executed, true);
-  assert.equal(state.prisonerHistory[0].actualStatus, "executed");
 });
 
 test("Break Will costs 20% max AP and is global once per in-game day", () => {
