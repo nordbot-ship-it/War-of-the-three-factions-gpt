@@ -1075,7 +1075,8 @@
     stationVassal(victor, options.vassalId, selected[0]);
     if (options.inheritedUnits?.length) {
       victor.armies = victor.armies || { stacks: [] };
-      victor.armies.stacks = [...list(victor.armies.stacks), ...clone(options.inheritedUnits)];
+      const inherited = clone(options.inheritedUnits).map(unit => ({ ...unit, territoryGroupId: groupId }));
+      victor.armies.stacks = [...list(victor.armies.stacks), ...inherited];
       for (const unit of options.inheritedUnits) unit.territoryGroupId = groupId;
     }
     return clone(group);
