@@ -200,6 +200,34 @@ test("Intelligence Sharing proposals use the rival's own bilateral Bond and cann
     .some(action => action.type === "rival_intel_treaty" && action.treatyType === "intelligence_sharing"), false);
 });
 
+test("rival AI offers a legal one-way Intelligence Supplier Agreement using its own dossier and neighbor payment", () => {
+  const { sim, neighbor } = makeRival({ id: "rival-demon-lord:T-24" });
+  addRivalSourceBundle(sim);
+  const beforeCountryGold = neighbor.intelTreasury;
+  const actions = E.getRivalDemonLordAvailableActions(sim, { remainingAP: 100 });
+  const supplier = actions.find(action => action.type === "rival_intel_treaty" &&
+    action.treatyType === "intelligence_supplier" && action.supplierOwnerType === "player");
+  assert.ok(supplier, "a rival that owns a dossier and has a solvent neighbor should be able to offer its intelligence supply");
+  assert.ok(supplier.preferredFor.includes("intel_broker"));
+  const result = E.executeRivalDemonLordAction(sim, supplier);
+  assert.equal(result.success, true);
+  assert.equal(typeof result.result.accepted, "boolean");
+  if (result.result.accepted) {
+    const terms = result.result.treaty.terms;
+    assert.equal(terms.supplier.id, sim.player.id);
+    assert.equal(terms.buyer.id, "neighbor");
+    assert.equal(terms.currency, supplier.currency);
+    assert.equal(terms.expiresDay, sim.meta.day + 90);
+    assert.ok(terms.paidThroughDay > sim.meta.day);
+    assert.ok(neighbor.intelTreasury < beforeCountryGold, "the country prepays the supplier's first period");
+    assert.ok(sim.world.diplomacy.treaties.some(treaty =>
+      treaty.type === "intelligence_supplier" && treaty.status === "active" &&
+      treaty.terms?.supplier?.id === sim.player.id));
+  } else {
+    assert.equal(neighbor.intelTreasury, beforeCountryGold, "a rejected offer must not collect supplier fees");
+  }
+});
+
 test("Intel Broker weighting exceeds Fighter weighting for equivalent eligible market opportunities", () => {
   const broker = makeRival({ id: "rival-demon-lord:T-22", playstyle: "intel_broker" });
   const fighter = makeRival({ id: "rival-demon-lord:T-23", playstyle: "fighter" });
