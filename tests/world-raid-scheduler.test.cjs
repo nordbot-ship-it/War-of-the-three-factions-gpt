@@ -199,41 +199,36 @@ function fixture(options = {}) {
 function partyReorganizationFixture(options = {}) {
   const game = fixture({ partyNextDecisionDay: 999 });
   const source = game.party;
+  const destinationCountryId = options.destinationCountryId || "c1";
   const third = makeMember("m3", "c1", "p1", options.departingMember || {});
   game.registry.adventurers.m3 = third;
   source.memberIds.push("m3");
   game.source.adventurerIds.push("m3");
 
   const newMembers = [
-    makeMember("m4", "c1", "p2", options.destinationMemberOverrides || {}),
-    makeMember("m5", "c1", "p2", options.destinationMemberOverrides || {})
+    makeMember("m4", destinationCountryId, "p2", options.destinationMemberOverrides || {}),
+    makeMember("m5", destinationCountryId, "p2", options.destinationMemberOverrides || {})
   ];
-  for (const member of newMembers) {
-    game.registry.adventurers[member.id] = member;
-    game.source.adventurerIds.push(member.id);
-  }
-  const destination = makeParty("p2", options.destinationCountryId || "c1", ["m4", "m5"], {
+  for (const member of newMembers) game.registry.adventurers[member.id] = member;
+  const destination = makeParty("p2", destinationCountryId, ["m4", "m5"], {
     nextWorldDecisionDay: 999,
     ...options.destinationParty
   });
   game.registry.parties.p2 = destination;
-  game.registry.countries[destination.countryId].partyIds.push("p2");
-  if (destination.countryId === "c1") {
-    game.source.adventurerIds.push();
-    game.source.activePopulation += 3;
-    game.source.activeAdventurerCount += 3;
-  } else {
-    const country = game.registry.countries[destination.countryId];
-    country.adventurerIds = [...(country.adventurerIds || []), "m4", "m5"];
-    country.activePopulation += 2;
-    country.activeAdventurerCount += 2;
+  const destinationCountry = game.registry.countries[destinationCountryId];
+  destinationCountry.partyIds.push("p2");
+  destinationCountry.adventurerIds = [...(destinationCountry.adventurerIds || []), "m4", "m5"];
+  destinationCountry.activePopulation += 2;
+  destinationCountry.activeAdventurerCount += 2;
+  if (destinationCountryId === "c1") {
+    game.source.activePopulation += 1;
+    game.source.activeAdventurerCount += 1;
   }
   game.registry.totalActive += 3;
   game.registry.totalPopulation += 3;
   game.engineState.relationships = { ...(options.relationships || {}) };
   return { ...game, third, destination };
 }
-
 function processReorganizationThroughDay(game, day, seed = 1) {
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
   if (day > 1) {
