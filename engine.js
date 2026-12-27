@@ -1487,8 +1487,9 @@
       .55+.65*diplomacy+.35*pragmatism;
     return Math.max(.08,styleBase*relationshipFactor*traitFactor);
   }
-  function rivalIntelPreferredStyles(kind,traits){
+  function rivalIntelPreferredStyles(s,kind,traits){
     const styles=[];
+    if(String(s.player?.playstyle?.id||"")==="intel_broker")styles.push("intel_broker");
     if(Number(traits.diplomacy)>=65||Number(traits.pragmatism)>=75)styles.push("general","mastermind");
     if(kind==="sell"&&Number(traits.greed)>=70)styles.push("crafter","zerger");
     if(kind==="buy"&&Number(traits.caution)>=70)styles.push("ambusher","trickster","mage");
@@ -1510,7 +1511,7 @@
       if(!country||!dc||!leader||["dead","retired","inactive"].includes(String(leader.status||"").toLowerCase()))continue;
       const relation=getDiplomacyRelation(s,diplomacyActorId(s),leader.id);
       const lastTrade=Math.max(0,Number(dc.lastRivalIntelTradeDay)||0);
-      if(day-lastTrade>=RIVAL_INTEL_TRADE_COOLDOWN_DAYS){
+      if(lastTrade===0||day-lastTrade>=RIVAL_INTEL_TRADE_COOLDOWN_DAYS){
         const countryOwner=intelOwnerRef("country",countryId);
         const directions=[
           {direction:"buy",seller:countryOwner,buyer:playerOwner,kind:"buy"},
@@ -1532,7 +1533,7 @@
                 targetType:target.targetType,targetId:target.targetId,targetName:targetProfile.name,currency,
                 apCost:RIVAL_INTEL_TRADE_AP_COST,weight:rivalIntelPlaystyleWeight(s,kind,relation,playerTraits)*
                   (1+Math.min(1,price.amount/500)*.12),
-                preferredFor:rivalIntelPreferredStyles(kind,playerTraits)});
+                preferredFor:rivalIntelPreferredStyles(s,kind,playerTraits)});
               added++;
             }catch(error){}
           }
@@ -1540,7 +1541,7 @@
         }
       }
       const lastDeal=Math.max(0,Number(dc.lastRivalIntelDealDay)||0);
-      if(day-lastDeal<RIVAL_INTEL_DEAL_COOLDOWN_DAYS)continue;
+      if(lastDeal>0&&day-lastDeal<RIVAL_INTEL_DEAL_COOLDOWN_DAYS)continue;
       const activeTypes=new Set((d.treaties||[]).filter(t=>t.countryId===countryId&&t.status==="active").map(t=>t.type));
       const actorId=diplomacyActorId(s),pendingTypes=new Set((d.proposals||[]).filter(p=>p.countryId===countryId&&p.status==="pending"&&p.fromCountryId===actorId).map(p=>p.type));
       const dealWeight=rivalIntelPlaystyleWeight(s,"deal",relation,playerTraits);
