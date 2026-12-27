@@ -137,14 +137,20 @@ test("human-human wars require ninety days before mutually accepted white peace"
   assert.equal(registry.adventurers["member-1"].countryId, "country-b");
 });
 
-test("country casualties reduce authoritative population without going negative", () => {
-  const country = { currentPopulation: 100, populationLost: 0 };
-  assert.deepEqual(War.recordPopulationCasualties(country, 35), {
-    requested: 35, applied: 35, remainingPopulation: 65
+test("country casualties reduce population, reserve and world totals without going negative", () => {
+  const country = { currentPopulation: 100, reservePopulation: 60, populationLost: 0 };
+  const registry = { totalPopulation: 100, totalReserves: 60 };
+  assert.deepEqual(War.recordPopulationCasualties(country, 35, registry), {
+    requested: 35, applied: 35, reserveLost: 35, remainingPopulation: 65
   });
-  assert.equal(War.recordPopulationCasualties(country, 1000).applied, 65);
+  assert.equal(registry.totalPopulation, 65);
+  assert.equal(registry.totalReserves, 25);
+  assert.equal(War.recordPopulationCasualties(country, 1000, registry).applied, 65);
   assert.equal(country.currentPopulation, 0);
+  assert.equal(country.reservePopulation, 0);
   assert.equal(country.populationLost, 100);
+  assert.equal(registry.totalPopulation, 0);
+  assert.equal(registry.totalReserves, 0);
 });
 
 test("territory grouping unlocks at level five, requires a stationed Vassal, and applies halved AP", () => {
