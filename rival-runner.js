@@ -203,6 +203,23 @@ function filterRivalDemonLordHomeDefenseMembers(members,travellingMemberIds){
  const travelling=new Set((travellingMemberIds||[]).map(value=>String(value)));
  return (Array.isArray(members)?members:[]).filter(member=>member&& !travelling.has(String(member.id||"")));
 }
+// Keep the live page's scheduler adapters in one testable place. In particular,
+ // defender lookup must never silently reuse the restricted marching actor, and
+ // roster-update role must survive the page-to-profile callback boundary.
+function buildRivalDemonLordRaidProfileSchedulerAdapters(raidProfiles) {
+ const profiles = raidProfiles || {};
+ return {
+  getRivalDemonLordActor: id => typeof profiles.getRivalDemonLordActor === "function"
+   ? profiles.getRivalDemonLordActor(id) : null,
+  getRivalDemonLordDefenderActor: id => typeof profiles.getRivalDemonLordDefenderActor === "function"
+   ? profiles.getRivalDemonLordDefenderActor(id) : null,
+  onRivalRaidRosterUpdated: (id, roster, role) => {
+   if (typeof profiles.onRivalRaidRosterUpdated === "function")
+    return profiles.onRivalRaidRosterUpdated(id, roster, role);
+   return undefined;
+  }
+ };
+}
 // Keep a selected attached monster stack only when its owning Vassal is
 // selected in the same party. The Demon Lord is never a valid escort.
 function filterRivalDemonLordMarchPartyMembers(members, selectedMemberIds) {
@@ -471,4 +488,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline,String(index.databaseId||"rivals")+"|"+String(targetGlobalTurn))};
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
