@@ -839,6 +839,10 @@
           setTerritoryCountryOwner(world, territoryId, humanCountryId, 'neutral', options.registry);
         }
       }
+      if (world) {
+        world.territoryDemonLordOwners = object(world.territoryDemonLordOwners);
+        for (const territoryId of allTerritories) delete world.territoryDemonLordOwners[territoryId];
+      }
     } else {
       for (const territoryId of allTerritories) deletedUnits.push(...clone(list(options.unitsByTerritory?.[territoryId])));
     }
