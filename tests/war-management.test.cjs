@@ -116,7 +116,19 @@ test("human-human wars require ninety days before mutually accepted white peace"
     borderSettlement: "restore_original", gold: 100, intelligence: 10, partyIds: ["party-1"]
   }, 271);
   assert.equal(offer.status, "pending");
-  assert.equal(War.respondWhitePeace(world, war.id, offer.id, "defender", true, 271).result, "white_peace");
+  const registry = {
+    countries: {
+      "country-a": { id: "country-a", gold: 500, intelligence: 30, partyIds: [], adventurerIds: [], currentPopulation: 100, activePopulation: 0, activeAdventurerCount: 0 },
+      "country-b": { id: "country-b", gold: 100, intelligence: 10, partyIds: [], adventurerIds: [], currentPopulation: 100, activePopulation: 0, activeAdventurerCount: 0 }
+    },
+    parties: {}, adventurers: {}, governmentHeads: {}
+  };
+  const settled = War.respondWhitePeace(world, war.id, offer.id, "defender", true, 271, { registry });
+  assert.equal(settled.result, "white_peace");
+  assert.equal(registry.countries["country-a"].gold, 400);
+  assert.equal(registry.countries["country-b"].gold, 200);
+  assert.equal(registry.countries["country-a"].intelligence, 20);
+  assert.equal(registry.countries["country-b"].intelligence, 20);
 });
 
 test("country casualties reduce authoritative population without going negative", () => {
