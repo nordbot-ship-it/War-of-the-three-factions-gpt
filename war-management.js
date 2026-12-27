@@ -315,7 +315,92 @@
     return clone(record);
   }
 
-  function respondWhitePeace(world, warId, offerId, side, accept, turn) {
+  function transferPeaceGold(fromCountry, toCountry, amount) {
+    const value = Math.max(0, Number(amount) || 0);
+    if (!value) return 0;
+    if (!fromCountry || !toCountry) throw new Error('Both country records are required for a gold concession.');
+    let fromContainer, toContainer, key;
+    if (Number.isFinite(Number(fromCountry.gold))) {
+      fromContainer = fromCountry; toContainer = toCountry; key = 'gold';
+    } else if (fromCountry.resources && Number.isFinite(Number(fromCountry.resources.gold))) {
+      fromCountry.resources = object(fromCountry.resources); toCountry.resources = object(toCountry.resources);
+      fromContainer = fromCountry.resources; toContainer = toCountry.resources; key = 'gold';
+    } else if (Number.isFinite(Number(fromCountry.raidTreasury))) {
+      fromContainer = fromCountry; toContainer = toCountry; key = 'raidTreasury';
+    } else {
+      fromCountry.resources = object(fromCountry.resources); toCountry.resources = object(toCountry.resources);
+      fromContainer = fromCountry.resources; toContainer = toCountry.resources; key = 'gold';
+    }
+    if ((Number(fromContainer[key]) || 0) < value) throw new Error('The offering country does not have enough gold for this peace concession.');
+    fromContainer[key] = Math.max(0, Number(fromContainer[key]) - value);
+    toContainer[key] = Math.max(0, Number(toContainer[key]) || 0) + value;
+    return value;
+  }
+
+  function transferPeaceIntelligence(fromCountry, toCountry, amount) {
+    const value = Math.max(0, Number(amount) || 0);
+    if (!value) return 0;
+    if (!fromCountry || !toCountry) throw new Error('Both country records are required for an intelligence concession.');
+    if ((Number(fromCountry.intelligence) || 0) < value) throw new Error('The offering country does not have enough intelligence for this peace concession.');
+    fromCountry.intelligence = Math.max(0, Number(fromCountry.intelligence) - value);
+    toCountry.intelligence = Math.max(0, Number(toCountry.intelligence) || 0) + value;
+    return value;
+  }
+
+  function transferPeaceParty(registry, partyId, fromCountryId, toCountryId) {
+    const party = registry?.parties?.[id(partyId)];
+    const from = registry?.countries?.[id(fromCountryId)];
+    const to = registry?.countries?.[id(toCountryId)];
+    if (!party || !from || !to || id(party.countryId) !== id(fromCountryId)) throw new Error('The offered adventurer party is not owned by the offering country.');
+    if (party.status && party.status !== 'active') throw new Error('Only an active adventurer party can be transferred in a peace agreement.');
+    if (party.worldRaidExpeditionId || party.worldRaidOperationId || party.raidMissionId || party.intelMissionId) {
+      throw new Error('An expedition or mission party cannot be transferred before it returns.');
+    }
+    const memberIds = list(party.memberIds).map(id);
+    const members = memberIds.map(memberId => registry.adventurers?.[memberId] || registry.governmentHeads?.[memberId]).filter(Boolean);
+    if (members.length !== memberIds.length) throw new Error('Every party member must be present to transfer this party.');
+    from.partyIds = list(from.partyIds).filter(value => id(value) !== id(party.id));
+    to.partyIds = list(to.partyIds);
+    if (!to.partyIds.map(id).includes(id(party.id))) to.partyIds.push(id(party.id));
+    from.adventurerIds = list(from.adventurerIds).filter(value => !memberIds.includes(id(value)));
+    to.adventurerIds = list(to.adventurerIds);
+    for (const member of members) {
+      if (!to.adventurerIds.map(id).includes(id(member.id))) to.adventurerIds.push(member.id);
+      member.countryId = to.id;
+      member.country = to.name;
+    }
+    const count = members.length;
+    from.currentPopulation = Math.max(0, Number(from.currentPopulation) - count);
+    from.activePopulation = Math.max(0, Number(from.activePopulation) - count);
+    from.activeAdventurerCount = Math.max(0, Number(from.activeAdventurerCount) - count);
+    to.currentPopulation = Math.max(0, Number(to.currentPopulation) || 0) + count;
+    to.activePopulation = Math.max(0, Number(to.activePopulation) || 0) + count;
+    to.activeAdventurerCount = Math.max(0, Number(to.activeAdventurerCount) || 0) + count;
+    party.countryId = to.id;
+    party.country = to.name;
+    return { partyId: id(party.id), memberIds, fromCountryId: id(from.id), toCountryId: id(to.id) };
+  }
+
+  function applyPeaceConcessions(war, offer, options = {}) {
+    const proposerSide = offer.fromSide;
+    const recipientSide = proposerSide === 'attacker' ? 'defender' : 'attacker';
+    const registry = options.registry || null;
+    const countries = options.countries || registry?.countries || {};
+    const fromId = id(war[proposerSide]?.countryId);
+    const toId = id(war[recipientSide]?.countryId);
+    const from = countries[fromId], to = countries[toId];
+    const applied = { gold: 0, intelligence: 0, parties: [] };
+    if (Number(offer.gold) > 0) applied.gold = transferPeaceGold(from, to, offer.gold);
+    if (Number(offer.intelligence) > 0) applied.intelligence = transferPeaceIntelligence(from, to, offer.intelligence);
+    for (const partyId of list(offer.partyIds)) {
+      applied.parties.push(transferPeaceParty(registry, partyId, fromId, toId));
+    }
+    offer.concessionsApplied = true;
+    offer.appliedConcessions = applied;
+    return applied;
+  }
+
+  function respondWhitePeace(world, warId, offerId, side, accept, turn, options = {}) {
     const war = getWar(world, warId, turn);
     const current = currentTurnOf(world, turn);
     if (!war || war.status !== 'active' || war.kind !== 'human_human') throw new Error('No active human-human war exists.');
@@ -326,9 +411,10 @@
     offer.accepted = !!accept;
     offer.status = accept ? 'accepted' : 'rejected';
     if (accept) {
+      applyPeaceConcessions(war, offer, options);
       war.peaceSettlement = clone(offer);
       war.result = 'white_peace';
-      applyTerritorySettlement(world, war);
+      applyTerritorySettlement(world, war, options);
       war.status = 'settled';
       war.settledTurn = current;
       war.events.push({ turn: current, type: 'white_peace_accepted', offerId: offer.id });
@@ -403,6 +489,10 @@
     const eliminated = result.eliminatedSide || null;
     if (eliminated) {
       war.result = eliminated === 'attacker' ? 'defender_victory' : 'attacker_victory';
+    } else if (result.decisiveWinner === 'attacker') {
+      war.result = 'attacker_victory';
+    } else if (result.decisiveWinner === 'defender') {
+      war.result = 'defender_victory';
     } else if (attacker > defender * 1.18 && lossesA <= lossesD * 1.2) {
       war.result = 'attacker_victory';
     } else if (defender > attacker * 1.18 && lossesD <= lossesA * 1.2) {
@@ -413,7 +503,7 @@
     if (war.result === 'white_peace' && !war.peaceSettlement) {
       war.peaceSettlement = { borderSettlement: 'restore_original' };
     }
-    applyTerritorySettlement(world, war);
+    applyTerritorySettlement(world, war, { registry: result.registry });
     war.status = 'settled';
     war.settledTurn = current;
     war.events.push({ turn: current, type: 'war_resolved', result: war.result });
@@ -897,7 +987,8 @@
     isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, isBilateralTruced, canAttack,
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
     addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
-    respondWhitePeace, calculateWarSideStrength, resolveHumanHumanWar, resolveUrbanAssault,
+    respondWhitePeace, transferPeaceGold, transferPeaceIntelligence, transferPeaceParty, applyPeaceConcessions,
+    calculateWarSideStrength, resolveHumanHumanWar, resolveUrbanAssault,
     recordTerritoryChange, applyTerritorySettlement, setTerritoryCountryOwner, isTerritoryProtected, settleWar, processTurn,
     recordPopulationCasualties, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
