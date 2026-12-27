@@ -4432,7 +4432,7 @@ function blockRatingFor(unit,category="melee") {
   function diplomacyActorId(s){return s?.player?.isRivalDemonLord===true?String(s.player.id||"rival-demon-lord"):"player";}
   function diplomacyLeader(s,id){
     if(!id)return null;
-    if(id==="player"){
+    if(id==="player"||(s?.player?.isRivalDemonLord===true&&String(id)===String(s.player.id))){
       if(s?.player?.isRivalDemonLord===true&&s?.world?.rivalDemonLordHomeCountry)
         return {character:s.player,country:s.world.rivalDemonLordHomeCountry};
       return null;
