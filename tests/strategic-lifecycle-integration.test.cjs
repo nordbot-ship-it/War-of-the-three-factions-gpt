@@ -234,10 +234,9 @@ let databaseId = "strategic-lifecycle-integration-db";
 
 test("generated rival completes intelligence, autonomous expedition, real battle progression, database reload, and next cohort turn", async () => {
   databaseDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "wotf-lifecycle-idb-"));
-  global.self = globalThis;
-  global.postMessage = () => {};
   global.indexedDB = new FileBackedIndexedDB(databaseDirectory);
-  global.DemonLordSimulation = Simulation;
+  const workerScope = { postMessage: () => {}, indexedDB: global.indexedDB, DemonLordSimulation: Simulation };
+  global.self = workerScope;
   workerDatabase = require("../rival-worker.js");
   const db = await workerDatabase.openDatabase();
   const adapter = workerDatabase.databaseAdapter(db, databaseId);
