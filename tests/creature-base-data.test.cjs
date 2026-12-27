@@ -145,9 +145,13 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
   const expectedHealth = definition => {
     const rank = String(definition.rank || "E").toUpperCase();
     const rating = calibration.rankEquipmentRatings[rank];
-    const powerScale = statRankMultiplier[rank] * (1 + ((rankIndex[rank] ?? 1) - 1) * .12);
+    const overallMultiplier = 1 + ((rankIndex[rank] ?? 1) - 1) * .12;
+    const powerStatRank = rank === "S" ? "A" : rank;
+    const magicStatRank = rank === "S" ? "S" : rank;
+    const powerScale = statRankMultiplier[powerStatRank] * overallMultiplier;
+    const magicScale = statRankMultiplier[magicStatRank] * overallMultiplier;
     const physical = Math.round((1 + rating.weapon / 100) * powerScale * calibration.standardPhysicalSkillCoefficient);
-    const magical = Math.round(calibration.standardSpellBaseDamage * powerScale * (1 + rating.staff / 10000));
+    const magical = Math.round(calibration.standardSpellBaseDamage * magicScale * (1 + rating.staff / 10000));
     const physicalResistance = Math.max(0, Math.min(.85, Number(definition.physicalResistance ?? definition.baseStats?.physicalResistance) || 0));
     const magicalResistance = Math.max(0, Math.min(.85, Number(definition.magicalResistance ?? definition.baseStats?.magicalResistance) || 0));
     const reference = Math.max(1, physical * (1 - physicalResistance), magical * (1 - magicalResistance));
@@ -225,6 +229,26 @@ test("stack HP is per-individual health multiplied by the actual stack count", (
   assert.equal(stack.maxHp, units.wolf.hp * 4);
   assert.equal(stack.hp, units.wolf.hp * 4);
   assert.equal(stack.count, 4);
+});
+
+test("Vassal race HP baselines use the calibrated health scale and preserve rank/level progression", () => {
+  const races = ["human", "slime", "elf", "dark_elf", "dwarf", "orc", "goblin", "dragon", "vampire", "fairy", "fallen_angel"];
+  const baseline = Object.fromEntries(races.map(race => [race, E.vassalCombatStats({ race, level: 1, rank: "E" })]));
+  assert.equal(baseline.human.hp, 45, "Human Vassal starts from the canonical 45 HP anchor");
+  assert.ok(baseline.slime.hp > baseline.human.hp && baseline.slime.hp < 150,
+    "Slime Vassals use a finite creature-family health baseline rather than an immortal HP override");
+  assert.ok(baseline.dragon.hp > baseline.human.hp,
+    "Dragon Vassals retain a larger health pool than the Human anchor");
+  assert.ok(baseline.fairy.hp < baseline.human.hp,
+    "small Fairy Vassals retain a smaller health pool than the Human anchor");
+  for (const race of races) {
+    assert.ok(Number.isFinite(baseline[race].hp) && baseline[race].hp > 0 && baseline[race].hp < 200,
+      race + " Vassal baseline should be a finite race-scaled HP pool");
+  }
+  const ranked = E.vassalCombatStats({ race: "human", level: 1, rank: "S" });
+  const levelled = E.vassalCombatStats({ race: "human", level: 6, rank: "E" });
+  assert.equal(ranked.hp, Math.round(45 * 3.8), "Vassal rank scaling remains unchanged");
+  assert.equal(levelled.hp, Math.round(45 * 1.3), "Vassal level scaling remains unchanged");
 });
 
 test("save hydration rebases creature HP while preserving each living member's health percentage", () => {
