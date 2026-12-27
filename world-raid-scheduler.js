@@ -1098,6 +1098,7 @@
     }
     if(missionInfo.targetSite)missionInfo.targetSite.lastRaidDispatchDay=day;
     party.worldGoal=missionInfo.mission;
+    party.worldRaidHistory=list(party.worldRaidHistory);
     party.worldRaidHistory.unshift({day,mission:missionInfo.mission,requestId:missionInfo.requestId||null,targetSiteId:targetSite?.id||null,expeditionId:expedition.id,status:"in_transit"});
     if(party.worldRaidHistory.length>50)party.worldRaidHistory.length=50;
     appendHistory(state,{day,type:"party_dispatched",partyId:party.id,countryId:country.id,mission:missionInfo.mission,expeditionId:expedition.id,targetTileId:String(destination),forced:!!missionInfo.forced});
@@ -2000,14 +2001,14 @@
         const report=outcome.battleReport||{};
         const attackingSide=operation.warSide==="defender"?"defender":"attacker";
         const defendingSide=attackingSide==="attacker"?"defender":"attacker";
+        const targetCountryId=String(operation.targetCountryId||site?.ownerCountryId||"");
+        const targetCountry=targetCountryId?registry?.countries?.[targetCountryId]:null;
         if(outcome.warMetricsApplied!==true){
           const battleAttackerDeaths=Math.max(0,number(outcome.attackerDeaths,number(report.attackerDeaths)));
           const battleDefenderDeaths=Math.max(0,number(outcome.defenderDeaths,number(report.defenderDeaths)));
           war.metrics[attackingSide+"Losses"]+=battleAttackerDeaths;
           war.metrics[defendingSide+"Losses"]+=battleDefenderDeaths;
           const popLoss=Math.max(0,number(outcome.populationCasualties,number(report.populationCasualties)));
-          const targetCountryId=String(operation.targetCountryId||site?.ownerCountryId||"");
-          const targetCountry=targetCountryId?registry?.countries?.[targetCountryId]:null;
           if(popLoss&&targetCountry){
             const applied=warManagement.recordPopulationCasualties(targetCountry,popLoss,registry).applied;
             war.metrics[defendingSide+"PopulationLosses"]+=applied;
