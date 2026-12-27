@@ -153,3 +153,13 @@ This gate applies to every implementation task, including follow-up work in a lo
 - ORDER target selection may use a dungeon only when it is public/owned/explicitly known or when that specific country has a report and matching dossier each at 35% confidence or higher and both are non-stale. Dossier age may shorten, but never extend, the report's own staleAfterTurns window (24 turns by default). Country dossiers are isolated; report confidence and age inform eligibility and preference.
 - Expired report knowledge does not remain in the scheduler's cached known-target list after refresh. These rules are runtime derivations over existing reports/dossiers and do not require a save-version migration.
 
+
+
+## Creature base-health anchors and calibration
+
+- Canonical Human base HP is 45. Canonical Demon Lord and every Demon Lord race-profile base HP remain 100.
+- Universal Wolf base natural damage is 7 (not 1); Universal Slime remains 1. Non-humanoid natural attack values remain authored per species and must not be clamped by a global stack-output ceiling. Existing evolution damage multipliers remain unchanged.
+- Per-individual creature HP is derived from rank-matched equipment and the actual physical/spell formulas, including weapon rating / 100 as flat damage, Power/Magic stat scaling, the standard skill coefficient, staff rating / 10000 as a percentage, and target resistances. Size and defense increase HP within bounded factors; S-rank Dragons and Golems receive the confirmed elite-health factor.
+- A stack's aggregate HP is its per-individual HP times its current member count. Do not pre-multiply the individual's base HP by the maximum stack size.
+- Existing save compatibility is preserved. Hydration recalibrates saved creatures to catalogue HP while retaining per-member health percentages and injuries; no save-version migration is allowed for this change.
+- A world expedition with `missionStatus: "returned"` never counts as physical travel for home-defense exclusion, even if the expedition's status field remains `arrived`. Only genuinely deployed expedition member IDs keep the Lord/Vassals away from home defense.
