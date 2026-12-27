@@ -123,6 +123,73 @@ test("rival raid knowledge is reconstructed only from fresh, positive-confidence
   assert.equal(refreshed.nextDecisionDay, 20, "scheduler decision cadence remains scheduler-owned");
 });
 
+test("returned rival Vassal intelligence updates the persistent raid-target list", async () => {
+  const lord = makeLord({
+    simulationState: {
+      meta: { turn: 9, day: 3 },
+      player: { id: "rival-demon-lord:T-17", level: 12, hp: 480, maxHp: 500, stamina: 90, maxStamina: 100, mana: 80, maxMana: 100, sp: 0, stats: {}, equipment: {}, injuries: [], skills: [], rank: "B", territoryCount: 1 },
+      world: { intelligence: { demonLord: { reports: [], dossiers: { dungeons: {} } } } },
+      inventory: { gold: 100, silver: 0, copper: 0, rations: 0, materials: {}, items: [] },
+      units: [],
+      vassals: [],
+      prisoners: [],
+      prisonerHistory: [],
+      dungeon: { floors: [{ id: "floor-1" }], rooms: [], conditions: [] }
+    }
+  });
+  const engine = {
+    load: state => JSON.parse(JSON.stringify(state)),
+    prepareRivalDemonLordSimulationState: () => {},
+    processDiplomacyTurn: () => {},
+    tickIntelOperations: sim => {
+      const intel = sim.world.intelligence.demonLord;
+      intel.reports.push({
+        id: "returned-vassal-report",
+        targetType: "dungeon",
+        targetId: "scouted-world-dungeon",
+        turn: sim.meta.turn,
+        confidence: 88,
+        staleAfterTurns: 36
+      });
+      intel.dossiers.dungeons["scouted-world-dungeon"] = {
+        id: "scouted-world-dungeon",
+        confidence: 84,
+        lastUpdatedTurn: sim.meta.turn,
+        facts: [{ key: "dungeon_identity", value: "Scouted World Dungeon" }]
+      };
+      return { returned: 1 };
+    },
+    refreshRivalDemonLordUnitVeterancy: () => ({ refreshed: 0 }),
+    save: sim => JSON.parse(JSON.stringify(sim))
+  };
+  const simulation = {
+    async processDueCohorts(_index, _target, _io, strategy) {
+      await strategy.onLordTurnEnd(lord, { globalTurn: 10, day: 4 });
+      return { processed: true };
+    }
+  };
+
+  const result = await runRivalTurns({
+    engine,
+    simulation,
+    index: { databaseId: "rival-test-db" },
+    targetGlobalTurn: 10,
+    seed: 1,
+    io: { loadRecords: async () => [lord], saveRecords: async () => {} }
+  });
+
+  assert.equal(result.processed, true);
+  assert.deepEqual(lord.knownDungeonIds, ["scouted-world-dungeon"]);
+  assert.ok(lord.simulationState.world.intelligence.demonLord.reports.some(
+    report => report.id === "returned-vassal-report"
+  ));
+  assert.deepEqual(buildRivalDemonLordWorldRaidActor(lord, 5).knownDungeonIds, ["scouted-world-dungeon"]);
+
+  lord.simulationState.meta.turn += 100;
+  assert.deepEqual(buildRivalDemonLordWorldRaidActor(lord, 5).knownDungeonIds, [],
+    "the scheduler projection removes the discovery after its report expires");
+});
+
 test("the player-controlled world march uses the same level-10 and Vassal roster rules", () => {
   const player = {
     id: "player", name: "Player Demon Lord", status: "active", level: 9,
