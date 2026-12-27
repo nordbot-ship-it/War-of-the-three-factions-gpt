@@ -470,11 +470,12 @@
         const destination=best.destinationData.party;
         const rollKey="foreign-party-transfer|"+String(country.id)+"|"+String(foreign.country.id)+"|"+String(mover.id)+"|"+String(destination.id);
         if(roll(world,rollKey,day)*100>=best.chance)continue;
-        if(source.memberIds.length<=2||destination.memberIds.length>=20)continue;
+        if(source.memberIds.length<=2||destination.memberIds.length>=20||
+          !list(source.memberIds).some(id=>String(id)===String(mover.id))||
+          list(destination.memberIds).some(id=>String(id)===String(mover.id)))continue;
+        if(!moveAdventurerCountryAccounting(engineState,mover,country,foreign.country))continue;
         source.memberIds=list(source.memberIds).filter(id=>String(id)!==String(mover.id));
         destination.memberIds=list(destination.memberIds);
-        if(destination.memberIds.includes(mover.id)||source.memberIds.length<2)continue;
-        if(!moveAdventurerCountryAccounting(engineState,mover,country,foreign.country))continue;
         destination.memberIds.push(mover.id);
         mover.partyId=destination.id;
         mover.lastPartyChangeDay=day;
