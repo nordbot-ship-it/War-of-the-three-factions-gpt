@@ -204,7 +204,7 @@ test("rank, level, equipment, HP, and injuries affect member power without a fla
   const game = createWorldState();
   const experienced = simpleCombatant("experienced", {
     veterancy: 50, level: 8, rank: "C", overallRank: "C",
-    equipment: { weapon: { damage: 18, attack: 12, rarity: "legendary" } }
+    equipment: { weapon: { kind: "weapon", weaponType: "Sword", rank: "F", rating: 1800 } }
   });
   const healthyBaseline = simpleCombatant("healthy-baseline");
   const result = E.resolveWorldRaidBattle(game.state, {
@@ -221,7 +221,8 @@ test("rank, level, equipment, HP, and injuries affect member power without a fla
   assert.equal(member.statPowerMultiplier, 1, "combatants without stat data use a neutral stat multiplier");
   assert.ok(member.levelMultiplier > 1);
   assert.ok(member.rankMultiplier > 1);
-  assert.ok(member.equipmentMultiplier > 1);
+  assert.ok(member.effectiveAttackPower > 20, "flat weapon rating contributes to the attack power");
+  assert.equal(member.equipmentMultiplier, 1, "weapons are flat damage and are not counted a second time as a general equipment multiplier");
   assert.ok(result.battleReport.attackerPower > result.battleReport.defenderPower);
 
   const injured = simpleCombatant("injured", {
@@ -452,7 +453,8 @@ test("world battle kill and XP pools favor power, Vassals, and the Demon Lord an
     xp: beforeLordXP,
     totalXP: Number(game.state.player.totalXP) || beforeLordXP,
     rank: "S",
-    overallRank: "S"
+    overallRank: "S",
+    activeSkills: [{ id: "reward-lord-spell", kind: "active", actionType: "spell", baseDamage: 3000, range: 5 }]
   };
 
   const vassalState = {
@@ -616,7 +618,9 @@ test("world battle progression persists named adventurer levels and class skill 
     adventurer.sp = 0;
     adventurer.hp = 100;
     adventurer.maxHp = 100;
-    adventurer.damage = 500;
+    adventurer.damage = 1;
+    adventurer.baseDamage = 1;
+    adventurer.equipment = { weapon: { kind: "weapon", weaponType: "Martial Gauntlet", rating: 50000, rank: "S" } };
     adventurer.classProgression = {
       currentClassId: "world-reward-fighter", currentClassLevel: 1, characterLevel: 1,
       previousClasses: [], classUnlocks: [{ classId: "world-reward-fighter", level: 1 }],
