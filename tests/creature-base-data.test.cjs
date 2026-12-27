@@ -251,6 +251,32 @@ test("Vassal race HP baselines use the calibrated health scale and preserve rank
   assert.equal(levelled.hp, Math.round(45 * 1.3), "Vassal level scaling remains unchanged");
 });
 
+test("saved Vassals adopt their calibrated race HP while preserving their current health percentage", () => {
+  const state = createState();
+  state.vassals = [{
+    id: "saved-slime-vassal",
+    name: "Saved Slime Vassal",
+    race: "slime",
+    level: 5,
+    rank: "E",
+    status: "loyal",
+    hp: 60,
+    maxHp: 120,
+    statRanks: { Magic:"E", Mana:"E", Body:"E", Power:"E", Knowledge:"E" },
+    statInvestment: {},
+    statProgress: {},
+    injuries: [],
+    wounds: [],
+    statusEffects: []
+  }];
+  const loaded = E.load(state);
+  const vassal = loaded.vassals.find(member => member.id === "saved-slime-vassal");
+  const calibrated = E.vassalCombatStats(vassal);
+  assert.equal(vassal.maxHp, calibrated.hp, "saved Vassal max HP adopts the current calibrated baseline and rank/level growth");
+  assert.ok(Math.abs(vassal.hp / vassal.maxHp - .5) < .001,
+    "saved Vassal HP percentage survives the max-HP rebalance");
+});
+
 test("save hydration rebases creature HP while preserving each living member's health percentage", () => {
   const state = createState();
   const summonedWolf = E.summonUnit(state, "wolf", 2, { x: 2, y: 2 }, true);
