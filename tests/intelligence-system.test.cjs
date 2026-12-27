@@ -145,7 +145,7 @@ test("vassal field missions require Knowledge, a valid disguise, weapon, food, Z
   assert.throws(() => E.startDemonLordIntelOperation(state, {
     vassalId: vassal.id, targetType: "world", durationDays: 2,
     disguiseAsHuman: false, combatReady: false
-  }), /level 10 or higher/i,
+  }), /not yet capable of undertaking an expedition/i,
   "D-rank Knowledge reveals the feature, but the Vassal still must meet the level-10 field-readiness requirement");
   vassal.level = 10;
   assert.throws(() => E.startDemonLordIntelOperation(state, {
