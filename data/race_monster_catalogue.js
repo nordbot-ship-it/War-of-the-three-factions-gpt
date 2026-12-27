@@ -21747,12 +21747,19 @@
   const healthReferenceFor = unit => {
     const rank=String(unit?.rank||"E").toUpperCase();
     const rankIndex=HEALTH_RANK_INDEX[rank]??1;
-    const statMultiplier=(HEALTH_STAT_RANK_MULTIPLIERS[rank]??1)*(1+(rankIndex-1)*.12);
+    const overallMultiplier=1+(rankIndex-1)*.12;
+    // Creature root rank profiles follow the engine's CHARACTER_STAT_NAMES
+    // order: Magic, Mana, Body, Power, Knowledge. S-rank roots therefore use
+    // S Magic and A Power, not S for both attack lanes.
+    const powerStatRank=rank==="S"?"A":rank;
+    const magicStatRank=rank==="S"?"S":rank;
+    const powerMultiplier=(HEALTH_STAT_RANK_MULTIPLIERS[powerStatRank]??1)*overallMultiplier;
+    const magicMultiplier=(HEALTH_STAT_RANK_MULTIPLIERS[magicStatRank]??1)*overallMultiplier;
     const ratings=rankEquipmentRatings[rank]||rankEquipmentRatings.E;
     // Human base damage is 1. Weapon rating is flat damage (rating / 100),
     // while spell damage uses the staff's existing percentage multiplier.
-    const physical=Math.round((1+ratings.weapon/100)*statMultiplier*HEALTH_STANDARD_PHYSICAL_SKILL_COEFFICIENT);
-    const magical=Math.round(HEALTH_STANDARD_SPELL_BASE_DAMAGE*statMultiplier*(1+ratings.staff/10000));
+    const physical=Math.round((1+ratings.weapon/100)*powerMultiplier*HEALTH_STANDARD_PHYSICAL_SKILL_COEFFICIENT);
+    const magical=Math.round(HEALTH_STANDARD_SPELL_BASE_DAMAGE*magicMultiplier*(1+ratings.staff/10000));
     const physicalResistance=boundedResistance(unit?.physicalResistance??unit?.baseStats?.physicalResistance);
     const magicalResistance=boundedResistance(unit?.magicalResistance??unit?.baseStats?.magicalResistance);
     return Math.max(1,physical*(1-physicalResistance),magical*(1-magicalResistance));
