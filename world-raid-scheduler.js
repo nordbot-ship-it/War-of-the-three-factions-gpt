@@ -211,7 +211,7 @@
       weighted+=relationshipQuality(combined)*weight;
       totalWeight+=weight;
       const low=towardPeer.trust<40||towardPeer.bond<15;
-      const severe=(towardPeer.trust<=32&&towardPeer.bond<=12)||towardPeer.trust<=20||towardPeer.bond<=8;
+      const severe=towardPeer.trust<=32||towardPeer.bond<=12;
       const hasBetrayed=number(peer.conduct?.betrayals,number(peer.records?.betrayals))>0;
       if(low)lowCount++;
       if(severe)severeCount++;
