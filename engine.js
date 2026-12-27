@@ -7863,9 +7863,10 @@ function blockRatingFor(unit,category="melee") {
     if(b.urbanAssault){
       const assault=b.urbanAssault;
       const attackerWon=(b.enemies||[]).every(enemy=>["defeated","dead","captured"].includes(String(enemy.status||"")));
+      const defenderLosses=(b.enemies||[]).filter(enemy=>["defeated","dead"].includes(String(enemy.status||""))).length;
       s.pendingUrbanAssaultSettlement={warId:assault.warId,countryId:assault.countryId,territoryId:assault.territoryId,
         site:clone(assault.site),attackerWon,completedDay:Number(s.meta?.day)||assault.startedDay,
-        defenderLosses:(b.enemies||[]).filter(enemy=>["defeated","dead"].includes(String(enemy.status||""))).length};
+        defenderLosses,populationCasualties:defenderLosses};
       s.dungeon=clone(assault.originalDungeon);
       s.player.territory=clone(assault.originalPlayerTerritory);
       s.player.position=clone(assault.originalPlayerPosition);
