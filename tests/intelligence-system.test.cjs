@@ -138,7 +138,7 @@ test("vassal field missions require Knowledge, a valid disguise, weapon, food, Z
   assert.throws(() => E.startDemonLordIntelOperation(state, {
     vassalId: vassal.id, targetType: "world", durationDays: 2,
     disguiseAsHuman: true, combatReady: true
-  }), /Knowledge has not yet revealed/i);
+  }), /D-rank Knowledge or Demon Lord level 3/i);
 
   setKnowledge(state.player, "D");
   vassal.level = 9;
