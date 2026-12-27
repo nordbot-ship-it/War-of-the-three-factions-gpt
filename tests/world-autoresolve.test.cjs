@@ -866,8 +866,12 @@ test("default world dungeon guards use Human base damage and preferred weapons",
     random: () => 0.5
   });
   const guardian = result.battleReport.powerBreakdown.defender.unitBreakdown[0];
-  assert.equal(guardian.effectiveAttackPower, 11.5,
-    "default Tank garrison uses Human base 1 plus a 1050-rated sword-and-shield weapon (10.5 flat damage)");
+  const preferredWeapons = window.GameItemCatalog.list({ kind: "weapon" })
+    .filter(item => item.weaponType === "Sword and Shield" && item.rank === "F")
+    .sort((a, b) => Number(b.rating) - Number(a.rating));
+  assert.ok(preferredWeapons.length > 0, "the catalogue must contain a F-rank Tank weapon");
+  assert.equal(guardian.effectiveAttackPower, 1 + preferredWeapons[0].rating / 100,
+    "default Tank garrison uses Human base 1 plus the flat damage from its strongest available F-rank preferred weapon");
   assert.equal(guardian.equipmentMultiplier, 1,
     "the weapon is not counted a second time as generic equipment");
 });
