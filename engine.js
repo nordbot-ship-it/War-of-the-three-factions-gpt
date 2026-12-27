@@ -294,7 +294,8 @@
         elementalAffinity:demonLordBase.elementalAffinity||"dark",attackElement:demonLordBase.attackElement||null,elementalAttacks:[],
         stats:initialPlayer.stats,
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,countryId:start.countryId||null,lat:start.lat,lng:start.lng,terrain:start.terrain||null},
-        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:startingSkill?[clone(startingSkill)]:[],equipment:{},vassalIds:[],territoryCount:1},
+        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:startingSkill?[clone(startingSkill)]:[],equipment:{},vassalIds:[],territoryCount:1,territoryIds:[String(start.id)],
+        territoryGroups:[{id:"main",territoryIds:[String(start.id)],vassalIds:[],unsupervisedSinceDay:null}],territoryGroupsUnlocked:false},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false}],rooms:[{id:"throne-room-default",floorId:"floor-1",template:"throne_room",name:"Throne Room",x:8,y:9,dp:0,apCost:0,blocking:false,hostile:false,artVariant:randomDungeonArtVariant()}],lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
       units:[],vassals:[],inventory:{items:[],offerPool:[],materials:{herb:5,iron:5,hide:5,wood:5},gold:0,silver:0,copper:0},
       prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
@@ -10050,6 +10051,22 @@ function blockRatingFor(unit,category="melee") {
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
     }else advanceGlobalTurn(s);
     if(!isDemonLordWarAPRegenerationDisabled(s.world,s.player.id,s.meta.turn))s.player.ap=s.player.apMax;
+    if(Number(s.player.level)>=5)s.player.territoryGroupsUnlocked=true;
+    if(window.WarManagement){
+      const playerTerritoryIds=Array.isArray(s.player.territoryIds)&&s.player.territoryIds.length
+        ?s.player.territoryIds.map(String):[String(s.player.territory?.id||"")].filter(Boolean);
+      const territoryState={
+        id:String(s.player.id||"player"),level:Number(s.player.level)||1,
+        territoryIds:playerTerritoryIds,territoryCount:playerTerritoryIds.length,
+        territoryGroups:s.player.territoryGroups,vassals:s.vassals,armies:{stacks:s.units},units:s.units
+      };
+      const groupResult=window.WarManagement.processTerritoryGroups(territoryState,s.meta.day||1);
+      s.player.territoryGroups=territoryState.territoryGroups;
+      s.player.territoryIds=territoryState.territoryIds;
+      s.player.territoryCount=territoryState.territoryCount;
+      s.units=territoryState.armies.stacks;
+      if(groupResult.collapsed.length)addEvent(s,"territory",groupResult.collapsed.length+" separated territory group(s) collapsed after seven days without a stationed Vassal. All troops stationed there were lost.");
+    }
     for(const u of s.units||[])if(u.status==="active")u.worldBP=movementProfile(u).bp;
     if(!b?.active){
       const floorGroups=new Map();
