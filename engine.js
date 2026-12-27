@@ -1671,7 +1671,7 @@
         apCost:100,weight:race==="vampiric"?1.5:1,preferredFor:["ambusher","mastermind","trickster"]});
     }
     actions.push(...getRivalDemonLordDiplomacyActions(s,remaining));
-    const knownRaidTargetIds=list(s.world?.rivalDemonLordKnownDungeonIds).map(String);
+    const knownRaidTargetIds=Array.isArray(s.world?.rivalDemonLordKnownDungeonIds)?s.world.rivalDemonLordKnownDungeonIds.map(String):[];
     const needsRaidIntelligence=knownRaidTargetIds.length===0;
     const demonLordKnowledge=knowledgeRankIndex(p);
     if(demonLordKnowledge>=5){
