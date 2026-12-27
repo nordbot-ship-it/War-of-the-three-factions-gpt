@@ -1468,6 +1468,11 @@
     player.rank=String(record.rank||player.rank||"E");
     player.sp=Math.max(0,Math.floor(Number(record.sp??player.sp)||0));
     player.territoryCount=Math.max(1,Math.floor(Number(record.territoryCount)||record.territoryIds?.length||1));
+    player.territoryIds=Array.isArray(record.territoryIds)&&record.territoryIds.length
+      ?record.territoryIds.map(String):[String(record.homeTerritoryId||start.id)];
+    player.territoryGroups=Array.isArray(record.territoryGroups)&&record.territoryGroups.length
+      ?clone(record.territoryGroups):[{id:"main",territoryIds:[...player.territoryIds],vassalIds:[],unsupervisedSinceDay:null}];
+    player.territoryGroupsUnlocked=record.territoryGroupsUnlocked===true||player.level>=5;
     player.apMax=Math.max(1,Math.floor(Number(record.ap?.maxPerTurn)||100));
     player.ap=player.apMax;
     player.hp=Math.max(1,Math.min(player.maxHp,Number(record.hp)||player.maxHp));
