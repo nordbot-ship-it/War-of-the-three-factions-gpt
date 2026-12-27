@@ -1739,6 +1739,19 @@ window.addEventListener('message',async event=>{
   if(state.globalTurn>previousGlobalTurn&&state.world?.demonLordCohorts?.ready)
    processRivalDemonLordCohorts(state.globalTurn).catch(()=>{});
   renderGame();if($('game').classList.contains('active'))drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>previousGlobalTurn&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
+ }else if(data.type==='urban-assault-complete'){
+  state.pendingUrbanAssault= data.assault||null;
+  const modal=$('urbanAssaultModal');
+  const assault=state.pendingUrbanAssault;
+  $('urbanAssaultTitle').textContent=assault?.attackerWon?'Settlement secured':'Urban assault repelled';
+  $('urbanAssaultDetails').textContent=assault?.attackerWon
+   ?(String(assault.site?.name||assault.territoryId)+' has been secured. Choose whether to destroy it, occupy it, or leave it.')
+   :'The defenders held the settlement. No population or territory changes were made.';
+  ['urbanAssaultDestroyClaim','urbanAssaultDestroyLeave','urbanAssaultOccupy','urbanAssaultLeave'].forEach(id=>$(id).style.display=assault?.attackerWon?'inline-flex':'none');
+  modal.style.display='flex';
+ }else if(data.type==='urban-assault-error'){
+  const panel=$('warManagementPanel');const feedback=panel?.querySelector('#wmFeedback');
+  if(feedback)feedback.textContent=data.message||'The urban assault could not be started.';
  }else if(data.type==='diplomacy-action-result'){
   window.DiplomacyUI?.handleActionResult(data);
  }else if(data.type==='dungeon-init-failed'){
@@ -1764,6 +1777,30 @@ $('characterName').addEventListener('input',refreshCharacterContinue);
 document.querySelectorAll('input[name="characterGender"]').forEach(input=>input.addEventListener('change',refreshCharacterContinue));
 $('startingSkillChoices').addEventListener('change',event=>{if(event.target?.name==='startingSkill'){selectedStartingSkillId=event.target.value;refreshCharacterContinue()}});
 $('characterContinue').onclick=continueCharacterCreation;
+function settleUrbanAssault(choice,claimTerritory){
+ const assault=state?.pendingUrbanAssault;
+ if(!assault)return;
+ try{
+  const percentage=Math.min(100,Math.max(0,Number($('urbanAssaultCasualtyRate').value)||0));
+  const result=window.FantasyWars.resolveUrbanAssault({
+   assault,choice,claimTerritory,
+   casualtyFraction:choice==='destroy'?percentage/100:undefined
+  });
+  const el=$('warManagementPanel')?.querySelector('#wmFeedback');
+  if(el)el.textContent='Urban assault resolved: '+result.status+'. Population casualties: '+(result.populationCasualties||0)+'.';
+ }catch(error){
+  $('urbanAssaultDetails').textContent=String(error?.message||error);
+ }
+}
+$('urbanAssaultDestroyClaim').onclick=()=>settleUrbanAssault('destroy',true);
+$('urbanAssaultDestroyLeave').onclick=()=>settleUrbanAssault('destroy',false);
+$('urbanAssaultOccupy').onclick=()=>settleUrbanAssault('occupy',true);
+$('urbanAssaultLeave').onclick=()=>settleUrbanAssault('leave',false);
+$('urbanAssaultClose').onclick=()=>{
+ if(state?.pendingUrbanAssault?.attackerWon!==true){
+  window.FantasyWars?.resolveUrbanAssault({assault:state.pendingUrbanAssault,choice:'leave',claimTerritory:false});
+ }else $('urbanAssaultModal').style.display='none';
+};
 function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.rivalRaidProfileProcessing){alert('The world cannot advance while a rival raid is loading or resolving.');return;}if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
