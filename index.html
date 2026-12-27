@@ -373,10 +373,11 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
 
 // Runs the rival simulation in a background thread. Falls back to the page only if the worker cannot start.
 function runRivalTurnsInBackground(job,onProgress,runOnPage){
- if(typeof Worker!=="function")return runOnPage();
+ const applyResult=result=>{if(result?.diplomacyDelta)applyRivalDemonLordDiplomacyDelta(result.diplomacyDelta);return result;};
+ if(typeof Worker!=="function")return runOnPage().then(applyResult);
  return new Promise((resolve,reject)=>{
   let worker,started=false;
-  const fallBack=reason=>{worker?.terminate();console.warn("Rival worker unavailable; simulating on the page.",reason);runOnPage().then(resolve,reject);};
+  const fallBack=reason=>{worker?.terminate();console.warn("Rival worker unavailable; simulating on the page.",reason);runOnPage().then(applyResult).then(resolve,reject);};
   try{worker=new Worker("rival-worker.js?v=rival-world-raid-registration-20261226-10");}catch(error){fallBack(error);return;}
   worker.onerror=event=>{
    event.preventDefault();
@@ -397,7 +398,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage){
    worker.terminate();
    const {processing,processingFailed,lastProcessingError,...updated}=data.index;
    Object.assign(job.index,updated);
-   if(data.type==="done")resolve(data.result);else reject(new Error(data.message));
+   if(data.type==="done")resolve(applyResult(data.result));else reject(new Error(data.message));
   };
  });
 }
@@ -477,6 +478,89 @@ function buildRivalDemonLordIntelTargets(){
  return snapshots;
 }
 
+function rivalJsonClone(value){return value==null?value:JSON.parse(JSON.stringify(value));}
+function buildRivalDemonLordDiplomacyContext(){
+ const world=state?.world||{},source=world.order?.namedAdventurers||{},atlas=world.countries||{};
+ const sourceCountries=source.countries||{},heads=source.governmentHeads||{},adventurers=source.adventurers||{},sourceParties=source.parties||{};
+ const countries={},governmentHeads={},leaderAdventurers={},parties={};
+ for(const [id,country] of Object.entries(sourceCountries)){
+  const leaderId=String(country?.leaderId||country?.governmentHeadId||"");
+  countries[id]={id:String(country.id||id),name:String(country.name||id),leaderId,governmentHeadId:leaderId,
+   factionAlignment:country.factionAlignment||country.relationship||"neutral",neighborIds:(country.neighborIds||[]).map(String),
+   territoryCount:Math.max(1,Number(country.territoryCount)||country.territoryIds?.length||1),
+   currentPopulation:Number(country.currentPopulation)||0,startingPopulation:Number(country.startingPopulation)||0,
+   partyIds:(country.partyIds||[]).map(String),polityTitle:country.polityTitle||"Realm"};
+  const head=heads[leaderId]||adventurers[leaderId];
+  if(head){
+   const compact={id:String(head.id||leaderId),name:String(head.name||head.id||leaderId),countryId:String(head.countryId||id),
+    status:head.status||"active",morality:Number(head.morality??50),nationalLeadership:rivalJsonClone(head.nationalLeadership||{}),
+    stats:rivalJsonClone(head.stats||{}),statRanks:rivalJsonClone(head.statRanks||{}),rank:head.rank||"F",level:Math.max(1,Number(head.level)||1),
+    className:head.className||null,classRank:head.classRank||null,renown:Number(head.renown)||0,infamy:Number(head.infamy)||0};
+   if(heads[leaderId])governmentHeads[leaderId]=compact;else leaderAdventurers[leaderId]=compact;
+  }
+ }
+ for(const [id,party] of Object.entries(sourceParties))parties[id]={id:String(party.id||id),name:String(party.name||id),
+  countryId:party.countryId||null,renown:Number(party.renown)||0,infamy:Number(party.infamy)||0,
+  memberIds:[],leaderId:party.leaderId||null,guildId:party.guildId||null,guildName:party.guildName||null,rank:party.rank||party.overallRank||"F"};
+ const homeCountriesByTerritory={},index=world.demonLordCohorts||{},territoryToLord=index.territoryToDemonLordId||{};
+ const atlasCountries=new Map((atlas.countries||[]).map(country=>[String(country.id),country]));
+ for(const territoryId of Object.keys(territoryToLord)){
+  const countryId=String(atlas.territoryCountry?.[territoryId]||"");if(!countryId)continue;
+  const country=atlasCountries.get(countryId);if(!country)continue;
+  homeCountriesByTerritory[String(territoryId)]={id:countryId,name:country.name||countryId,
+   neighborIds:(country.neighborIds||[]).map(String),territoryCount:Math.max(1,Number(country.territoryIds?.length)||1)};
+ }
+ const orderIntelCountries={};
+ for(const [id,entry] of Object.entries(world.intelligence?.order?.countries||{}))
+  orderIntelCountries[id]={countryId:String(entry.countryId||id),reports:rivalJsonClone(entry.reports||[]),
+   dossiers:rivalJsonClone(entry.dossiers||{dungeons:{},countries:{},parties:{},prisoners:{},guilds:{}}),lastReportTurn:Number(entry.lastReportTurn)||0};
+ const currentMarket=world.intelligence?.market||{};
+ const market={quotes:{},transactions:rivalJsonClone((currentMarket.transactions||[]).slice(0,250)),
+  deliveryLedger:rivalJsonClone(currentMarket.deliveryLedger||{}),nextTransaction:Math.max(1,Number(currentMarket.nextTransaction)||1)};
+ const namedAdventurers={initialized:true,version:Number(source.version)||1,countries,governmentHeads,adventurers:leaderAdventurers,parties,
+  guilds:{},totalPopulation:Number(source.totalPopulation)||0,totalActive:Number(source.totalActive)||0};
+ return {namedAdventurers,orderIntelCountries,market,homeCountriesByTerritory};
+}
+function applyRivalDemonLordDiplomacyDelta(delta){
+ if(!delta||!state?.world)return;
+ const world=state.world,registry=world.order?.namedAdventurers||{},countries=registry.countries||{};
+ for(const change of delta.countryBalances||[]){
+  const country=countries[String(change.countryId)];if(!country)continue;
+  country.intelTreasury=Math.max(0,(Number(country.intelTreasury)||0)+(Number(change.gold)||0));
+  country.intelSilver=Math.max(0,(Number(country.intelSilver)||0)+(Number(change.silver)||0));
+  country.intelCopper=Math.max(0,(Number(country.intelCopper)||0)+(Number(change.copper)||0));
+ }
+ const intelligence=world.intelligence||(world.intelligence={}),order=intelligence.order||(intelligence.order={countries:{},guilds:{}});
+ order.countries=order.countries||{};
+ for(const update of delta.countryIntel||[]){
+  const id=String(update.countryId),target=order.countries[id]||(order.countries[id]={countryId:id,reports:[],dossiers:{countries:{},parties:{},dungeons:{},prisoners:{},guilds:{}}});
+  target.reports=Array.isArray(target.reports)?target.reports:[];
+  const seen=new Set(target.reports.map(report=>String(report.id||"")));
+  for(const report of update.reports||[])if(report?.id&&!seen.has(String(report.id))){target.reports.unshift(rivalJsonClone(report));seen.add(String(report.id));}
+  if(target.reports.length>100)target.reports.length=100;
+  target.dossiers=target.dossiers||{};
+  for(const [bucket,entries] of Object.entries(update.dossiers||{})){
+   target.dossiers[bucket]=target.dossiers[bucket]||{};
+   for(const [targetId,incoming] of Object.entries(entries||{})){
+    const prior=target.dossiers[bucket][targetId]||{},facts=new Map();
+    for(const fact of [...(prior.facts||[]),...(incoming.facts||[])]){
+     const key=String(fact.id||((fact.key||"")+"|"+(fact.value||"")+"|"+(fact.sourceReportId||fact.reportId||"")));
+     const old=facts.get(key);if(!old||Number(fact.confidence||0)>=Number(old.confidence||0))facts.set(key,rivalJsonClone(fact));
+    }
+    target.dossiers[bucket][targetId]={...prior,...rivalJsonClone(incoming),facts:[...facts.values()],
+     level:Math.max(Number(prior.level)||0,Number(incoming.level)||0),confidence:Math.max(Number(prior.confidence)||0,Number(incoming.confidence)||0),
+     lastUpdatedTurn:Math.max(Number(prior.lastUpdatedTurn)||0,Number(incoming.lastUpdatedTurn)||0)};
+   }
+  }
+ }
+ const market=intelligence.market||(intelligence.market={quotes:{},transactions:[],deliveryLedger:{},nextTransaction:1});
+ market.quotes=market.quotes||{};market.transactions=Array.isArray(market.transactions)?market.transactions:[];market.deliveryLedger=market.deliveryLedger||{};
+ const transactionIds=new Set(market.transactions.map(item=>String(item.id)));
+ for(const item of delta.transactions||[])if(item?.id&&!transactionIds.has(String(item.id))){market.transactions.unshift(rivalJsonClone(item));transactionIds.add(String(item.id));}
+ if(market.transactions.length>250)market.transactions.length=250;
+ for(const [key,value] of Object.entries(delta.deliveryLedger||{}))if(!(key in market.deliveryLedger))market.deliveryLedger[key]=rivalJsonClone(value);
+ market.nextTransaction=Math.max(Number(market.nextTransaction)||1,Number(delta.nextTransaction)||1);
+}
 async function processRivalDemonLordCohorts(targetGlobalTurn){
  const index=state?.world?.demonLordCohorts;
  if(!state?.started||!index?.ready||!(index.databaseId||index.storageSetId))return null;
@@ -494,8 +578,9 @@ async function processRivalDemonLordCohorts(targetGlobalTurn){
    if(status)status.textContent="Simulating rival Demon Lords · Turn "+progress.globalTurn+" · Sub-cohort "+progress.subCohortId+" · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
   };
   const intelligenceTargets=buildRivalDemonLordIntelTargets();
-   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets},showProgress,()=>runRivalTurns({
-   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,intelligenceTargets,
+   const diplomacyContext=buildRivalDemonLordDiplomacyContext();
+   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext},showProgress,()=>runRivalTurns({
+   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,intelligenceTargets,diplomacyContext,
    onRecordsSaved:actors=>registerWorldRivalDemonLordActors(actors,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)),
    io:{loadRecords:ids=>loadDemonLordRecordsByIds(databaseId,ids),saveRecords:records=>saveDemonLordCohort(databaseId,records)}
   }));
