@@ -189,3 +189,36 @@ test("class skill profiles provide preferred weapon types for common combat role
   assert.deepEqual(make("Longbow Bowman", "Ranged Fighter").preferredWeaponTypes.slice(0, 3), ["Great Bow", "Recurve Bow", "Short Bow"]);
   assert.deepEqual(make("Adept Martial Artist", "Melee Fighter").preferredWeaponTypes, ["Martial Gauntlet"]);
 });
+
+
+test("class specialization raises the stat profile and changes preferred equipment", () => {
+  const system = window.GameSkillSystem;
+  const catalogue = system.build([
+    { id: "test-f-class", class_name: "Fatebound Fighter", rank: "F", category: "Physical Fighter" },
+    { id: "test-a-class", class_name: "Grand Arcanist", rank: "A", category: "Mage" }
+  ]);
+  const unit = {
+    id: "specialization-test", level: 50, rank: "F", overallRank: "F", classRank: "F",
+    classId: "test-f-class", className: "Fatebound Fighter",
+    statRanks: { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" },
+    statInvestment: { Magic: 7, Mana: 2, Body: 4, Power: 3, Knowledge: 1 },
+    equipment: { weapon: window.GameItemCatalog.createInstance("f-bronze-long-sword") },
+    classProgression: {
+      currentClassId: "test-f-class", currentClassLevel: 50, characterLevel: 50,
+      previousClasses: [], classUnlocks: [], unlockedSkills: [], unlockedPassives: [],
+      unlockedUltimates: [], unlockedMilestones: []
+    }
+  };
+  system.specialize(unit, catalogue.classes["test-a-class"], catalogue, 50);
+  assert.equal(unit.classRank, "A");
+  assert.equal(unit.className, "Grand Arcanist");
+  for (const stat of ["Magic", "Mana", "Body", "Power", "Knowledge"]) {
+    assert.equal(unit.statRanks[stat], "A", stat + " should inherit the A-rank specialization profile");
+  }
+  assert.equal(unit.statInvestment.Magic, 7, "existing stat investments must be preserved");
+  assert.deepEqual(unit.preferredWeaponTypes, ["Staff", "Wand"]);
+  const loadout = E.assignPreferredWeaponLoadout(unit, true);
+  assert.equal(loadout.kind, "staff");
+  assert.equal(unit.equipment.staff.weaponType, "Staff");
+  assert.equal(unit.equipment.weapon, null);
+});
