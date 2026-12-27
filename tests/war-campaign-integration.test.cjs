@@ -301,12 +301,12 @@ test("a defending Demon Lord can kill the invading Lord and inherit every holdin
 test("a non-final human core loss kills only its ordinary garrison and retreats the Lord and Vassals", () => {
   const { world, scheduler, engineState, countries } = makeWorld();
   const target = actor("dl-core-retreat", "E", "country-b", 1, ["D", "E"]);
-  const vassal = target.members.find(member => member._raidMemberType === "vassal");
-  const stack = target.members.find(member => member._raidMemberType === "unit");
-  stack.territoryId = "E";
+  target.members.find(member => member._raidMemberType === "unit").territoryId = "E";
   target.members.find(member => member._raidMemberType === "demon_lord").territoryId = "E";
   Scheduler.registerRivalDemonLord(world, target);
   const lord = scheduler.rivalDemonLords.find(item => item.id === target.id);
+  const vassal = lord.members.find(member => member._raidMemberType === "vassal");
+  const stack = lord.members.find(member => member._raidMemberType === "unit");
   const snapshot = War.declareHumanWar(world, {
     turn: 3, kind: "human_vengeance",
     attackingCountry: countries["country-a"], defendingTarget: { id: lord.id }
