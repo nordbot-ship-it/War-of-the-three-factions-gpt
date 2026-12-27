@@ -1063,6 +1063,10 @@ test("ORDER dungeon reports unlock only the reporting country's current dossier 
   countryIntel.dossiers.dungeons[site.id].confidence = 0;
   assert.equal(Scheduler.siteKnownToCountry(site, "c1", game.engineState, 3), false,
     "zero-confidence intelligence cannot unlock a site");
+  countryIntel.reports[0].confidence = 20;
+  countryIntel.dossiers.dungeons[site.id].confidence = 25;
+  assert.equal(Scheduler.siteKnownToCountry(site, "c1", game.engineState, 3), false,
+    "below-threshold intelligence cannot unlock a site");
 
   site.publicKnowledge = true;
   assert.equal(Scheduler.siteKnownToCountry(site, "c2", game.engineState, 3), true,
