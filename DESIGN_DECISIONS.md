@@ -125,3 +125,11 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Existing saves remain compatible; no schema/version migration is needed for these runtime/catalogue default changes.
 
 - Generated default world garrisons use the canonical Human body and base damage 1, with class/role-preferred weapon loadouts; role does not define a separate attack damage baseline.
+
+
+## Rival Demon Lord intelligence and physical-presence rules
+
+- Rival Demon Lord market/diplomacy operations use the rival's persistent Demon Lord ID as the acting identity and intelligence owner. Do not treat the rival as the player Lord for Bond, trust, fear, report provenance, treaty ownership, or market transaction identity.
+- Neighbor-facing AI intelligence decisions use the actual country adjacency list around the Lord's home territory. Rival simulation saves retain that Lord's own relationships, agreements, reports and transaction history; canonical country balances/reports/market transactions are reconciled from compact worker/page deltas, not duplicated into each Lord save.
+- A Demon Lord participates in home defense only when the Lord is physically at home. Active expedition member IDs, rather than a leader/operation ID or the fact that a marching roster was generated, determine who is away. A travelling Lord must not also appear as a home defender; a Lord who stayed home must not be omitted.
+- No separate strategic personal-combat action is required. The battle roster is the source of participation.
