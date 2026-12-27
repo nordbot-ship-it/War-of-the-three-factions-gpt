@@ -120,7 +120,7 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Humanoid arm/hand injuries accumulate per side to 50% each (100% both); leg/foot injuries accumulate per side to 50% each (100% both). Do not average bilateral injuries.
 - Block score uses weapon block, matching physical/magical block rating, shield/fortified bonuses, and random roll; speed/evasion do not contribute.
 - Racial/magical stealth persists after attacking; ambush stance stealth is consumed on attack.
-- Every summon root explicitly records humanoid anatomy and weapon capability. Non-humanoids cannot use ordinary humanoid weapons. Humanoid root/evolved damage stays 1. Non-humanoid natural damage is species-specific and stack-calibrated.
+- Every summon root explicitly records humanoid anatomy and weapon capability. Non-humanoids cannot use ordinary humanoid weapons. Humanoid root/evolved damage stays 1. Non-humanoid natural damage is species-authored and is not truncated by a global stack-output ceiling.
 - Every class has preferred weapon data. Martial Artists use the Martial Gauntlet line across all materials/ranks; class loadouts are refreshed when specializing.
 - Existing saves remain compatible; no schema/version migration is needed for these runtime/catalogue default changes.
 
@@ -172,3 +172,14 @@ This gate applies to every implementation task, including follow-up work in a lo
 - A recorded teammate betrayal accompanied by low Trust/Bond, or severely damaged Trust/Bond toward current teammates, creates a strong preference to leave. Healthy members require a substantial destination improvement to reduce roster churn.
 - Reorganization is intra-country only. Parties and members tied up in raids, intelligence missions, travel, or tactical encounters are ineligible. A source party retains at least two members, a destination remains at or below 20, and a member cannot be reassigned again within 20 in-game days.
 - Review work is capped at 48 parties and four successful transfers per country per pass, with a saved rotating cursor. The scheduler uses deterministic seeded decisions and the existing persistent party/member relationship records; country population and save schema/version are unchanged.
+
+
+## Creature health pools and Vassal HP baselines
+
+- Canonical Human base HP is 45. Demon Lord and all Demon Lord race-profile base HP remain 100.
+- Universal creatures and all 140 race-summon roots use per-individual health calibrated against rank-specific weapon/staff damage, the shared physical and magical formulas, relevant Power/Magic rank multipliers, resistance, size, and defense. S-rank roots use their actual stat-rank profile (Magic/Mana S, Power/Body/Knowledge A). The S-rank Dragon/Golem pool receives the confirmed elite durability factor.
+- A stack's aggregate HP is its per-individual HP multiplied by its current living member count. Existing evolution health multipliers and authored natural damage progression remain unchanged.
+- The universal Wolf has 7 authored natural damage. Slime remains 1; non-humanoid natural damage is not clamped to a maximum stack-output budget.
+- Vassal race baselines are normalized against the Human 45-HP anchor from rank-normalized creature-family health; body size, authored natural damage, and Tank role add bounded durability. Existing Vassal level/rank scaling is preserved; the million-HP Slime override is removed.
+- Saved creature stacks and Vassals preserve their current health percentages during normal catalogue/profile hydration. No save schema/version migration is required.
+- A rival expedition marked `missionStatus: "returned"` never counts as physical travel for home-defense exclusion, even if its status remains `arrived`. Only IDs on genuinely deployed expeditions are removed from the home-defense roster.
