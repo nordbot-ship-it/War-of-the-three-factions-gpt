@@ -1650,7 +1650,7 @@
     const all=list(rival.members||rival.army),byId=new Map(all.map(member=>[String(member?.id||""),member]));
     const prior=rival.raidPartyMemberIds&&typeof rival.raidPartyMemberIds==="object"
       ?rival.raidPartyMemberIds:{};
-    const rawGroups={"1":list(prior["1"]).map(String),"2":list(prior["2"]).map(String),"3":list(prior["3"]).map(String)};
+    const rawGroups=Object.fromEntries(Array.from({length:10},(_,index)=>[String(index+1),list(prior[String(index+1)]).map(String)]));
     const anyAssigned=Object.values(rawGroups).some(ids=>ids.length);
     if(!anyAssigned){
       const legacy=world?.expeditions?.parties?.[String(rival.currentExpeditionId||"")]||
@@ -1663,7 +1663,7 @@
         rawGroups["1"]=[...new Set(legacyIds.map(String))];
       }
     }
-    const groups={"1":[],"2":[],"3":[]},assignedVassals=new Set();
+    const groups=Object.fromEntries(Array.from({length:10},(_,index)=>[String(index+1),[]])),assignedVassals=new Set();
     let assignedLord=false;
     const availableVassal=member=>member&&member._raidMemberType==="vassal"&&
       !["dead","defeated","captured","inactive","released","absorbed","imprisoned"].includes(String(member.status||"active"))&&
@@ -1674,7 +1674,7 @@
       number(member.hp,1)>0;
     // Preserve persisted Vassal-to-slot assignments, but strip duplicate Vassals,
     // proxy units, unattached units, and any invalid old assignment entries.
-    for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
+    for(let slot=1;slot<=10;slot++){
       const key=String(slot);
       for(const id of rawGroups[key]){
         const member=byId.get(id);
@@ -1690,7 +1690,7 @@
     for(const vassal of eligibleVassals){
       const id=String(vassal.id);
       if(assignedVassals.has(id))continue;
-      const counts=[1,2,3].map(slot=>({
+      const counts=Array.from({length:10},(_,index)=>index+1).map(slot=>({
         slot,count:groups[String(slot)].filter(memberId=>
           byId.get(memberId)?._raidMemberType==="vassal"
         ).length
@@ -1701,7 +1701,7 @@
     // Attached stacks are projected from their Vassal association only. A stack
     // is never carried over from a stale party assignment or sent without its owner.
     const assignedStacks=new Set();
-    for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
+    for(let slot=1;slot<=10;slot++){
       const key=String(slot);
       for(const vassalId of groups[key].slice()){
         const stack=all.find(member=>member&&member._raidMemberType==="unit"&&
@@ -1743,6 +1743,10 @@
     for(const rival of state.rivalDemonLords){
       if(!rival||rival.status==="dead"||rival.status==="inactive")continue;
       rival.nextDecisionDay=Math.max(0,Math.floor(number(rival.nextDecisionDay,day+1+(hash(rival.id)%5))));
+      if(warManagement?.activeWarsForLord(world,rival.id,day*3).length){
+        rival.nextDecisionDay=Math.max(number(rival.nextDecisionDay,day+1),day+1);
+        continue;
+      }
       if(day<rival.nextDecisionDay||!rival.tileId||!list(rival.members||rival.army).length)continue;
       // A legacy single-party expedition is kept intact while it is travelling,
       // engaged, awaiting a battle, or cooling down. Once its slot is reusable,
@@ -2133,6 +2137,118 @@
     return declared;
   }
 
+  function processRivalDivineWarCampaigns(world,tiles,engineState,state,day,options={}){
+    if(!warManagement)return [];
+    const registry=registryOf(engineState),currentTurn=Math.max(1,Math.floor(number(options.globalTurn,day*3)));
+    const deployed=[];
+    const wars=Object.values(warManagement.ensure(world,currentTurn).records).filter(war=>
+      war&&war.status==="active"&&war.divine&&
+      (war.kind==="divine_demon_lord"||war.kind==="divine_human_country"));
+    const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
+    if(typeof dispatch!=="function")return deployed;
+    for(const war of wars){
+      for(const side of ["attacker","defender"]){
+        const seat=war[side];
+        if(seat?.type!=="demon_lord")continue;
+        const rival=state.rivalDemonLords.find(item=>String(item.id)===String(seat.demonLordId)&&item.status!=="dead");
+        if(!rival||!list(rival.members||rival.army).length)continue;
+        const opponentSide=side==="attacker"?"defender":"attacker";
+        const opponent=war[opponentSide];
+        let targets=[];
+        if(opponent?.type==="demon_lord"){
+          const opponentLord=String(opponent.demonLordId)==="player"
+            ?(engineState?.player||engineState?.demonLord||null)
+            :state.rivalDemonLords.find(item=>String(item.id)===String(opponent.demonLordId));
+          const territories=[...new Set(list(opponentLord?.territoryIds).map(String).concat(
+            opponentLord?.tileId?[String(opponentLord.tileId)]:[]))];
+          for(const tileId of territories){
+            const existing=state.dungeonSites.find(site=>String(site.tileId)===tileId&&
+              String(site.ownerDemonLordId||"")===String(opponent.demonLordId));
+            targets.push(existing||{
+              id:"divine-war-site-"+String(opponent.demonLordId)+"-"+tileId,
+              tileId,name:(opponentLord?.name||"Demon Lord")+" Territory",
+              ownerDemonLordId:String(opponent.demonLordId),ownerCountryId:opponentLord?.countryId||null,
+              ownerFaction:"chaos",rank:opponentLord?.rank||"E",resourceImpact:100,
+              xpZone:false,lootPotential:25,publicKnowledge:true
+            });
+          }
+        }else if(opponent?.type==="human_country"){
+          const country=registry?.countries?.[String(opponent.countryId)];
+          if(country){
+            targets=countryWarTargetTiles(world,country).map(tileId=>({
+              id:"divine-war-country-site-"+String(country.id)+"-"+String(tileId),
+              tileId:String(tileId),name:String(world?.tileSets?.[tileId]||"Settlement").replace(/_/g," "),
+              ownerCountryId:String(country.id),ownerFaction:countryFaction(country),
+              rank:"E",resourceImpact:100,xpZone:false,lootPotential:20,publicKnowledge:true
+            }));
+          }
+        }
+        if(!targets.length)continue;
+        const assignments=assignRivalDemonLordPartyMembers(world,rival);
+        const activeTargets=new Set(Object.values(state.pendingOperations||{})
+          .filter(operation=>operation?.warId===war.id&&operation.status==="in_transit")
+          .map(operation=>String(operation.destinationTileId||"")));
+        for(let slot=1;slot<=10;slot++){
+          if(!warManagement.canDeployWarParty(world,war.id,side,currentTurn))break;
+          const members=rivalPartyMembers(rival,slot,assignments);
+          if(!members.length)continue;
+          const prior=Object.values(world?.expeditions?.parties||{}).filter(expedition=>
+            String(expedition.warId||"")===String(war.id)&&
+            String(expedition.demonLordId||"")===String(rival.id)&&
+            Number(expedition.raidPartySlot)===slot&&
+            ["in_transit","encounter","arrived"].includes(String(expedition.status||""))&&
+            String(expedition.missionStatus||"")!=="returned"
+          );
+          if(prior.length)continue;
+          const partyId=rivalPartySlotId(rival.id,slot);
+          const previous=Object.values(world?.expeditions?.parties||{}).filter(expedition=>
+            String(expedition.partyId||"")===partyId
+          ).sort((a,b)=>number(b.createdDay)-number(a.createdDay))[0];
+          if(previous&&day<=number(previous.orderLockUntilDay,0))continue;
+          const origin=String(previous?.currentTileId||rival.tileId);
+          const ranked=targets.map(site=>({
+            site,
+            load:activeTargets.has(String(site.tileId))?1:0,
+            distance:estimateDistance(world,tiles,origin,site.tileId,options)
+          })).filter(item=>Number.isFinite(item.distance))
+            .sort((a,b)=>a.load-b.load||a.distance-b.distance||String(a.site.tileId).localeCompare(String(b.site.tileId)));
+          const target=ranked[0]?.site;
+          if(!target)continue;
+          try{
+            const expedition=dispatch({
+              kind:"rival_demon_lord",partyId,demonLordId:String(rival.id),
+              raidPartySlot:slot,countryId:rival.countryId||null,faction:rival.faction||"chaos",
+              name:(rival.name||"Rival Demon Lord")+" — War Party "+slot,
+              originTileId:origin,destinationTileId:String(target.tileId),members,
+              day,mission:"rival_attack",warId:war.id,warSide:side,
+              hostileToCountryIds:target.ownerCountryId?[String(target.ownerCountryId)]:[]
+            });
+            if(!expedition?.id)continue;
+            const operationId=nextId(state,"world-operation");
+            state.pendingOperations[operationId]={
+              id:operationId,operationType:"rival_raid",rivalId:String(rival.id),
+              partyId,raidPartySlot:slot,expeditionId:expedition.id,mission:"rival_attack",
+              targetSiteId:target.id,targetSiteSnapshot:state.dungeonSites.some(site=>String(site.id)===String(target.id))?null:clone(target),
+              targetDemonLordId:target.ownerDemonLordId||null,targetCountryId:target.ownerCountryId||null,
+              destinationTileId:String(target.tileId),warId:war.id,warSide:side,
+              dispatchDay:day,status:"in_transit"
+            };
+            war.partyIdsBySide[side]=list(war.partyIdsBySide?.[side]);
+            if(!war.partyIdsBySide[side].includes(String(expedition.id)))war.partyIdsBySide[side].push(String(expedition.id));
+            activeTargets.add(String(target.tileId));
+            deployed.push({warId:war.id,lordId:String(rival.id),side,slot,expeditionId:expedition.id,targetTileId:String(target.tileId)});
+            logEvent(state,engineState,day,"divine_war_party_dispatched",
+              (rival.name||"A rival Demon Lord")+" deployed a war party against "+(target.name||target.tileId)+".",
+              {warId:war.id,lordId:rival.id,side,slot,expeditionId:expedition.id,targetTileId:target.tileId});
+          }catch(error){
+            appendHistory(state,{day,type:"divine_war_dispatch_failed",warId:war.id,lordId:rival.id,side,slot,error:String(error?.message||error)});
+          }
+        }
+      }
+    }
+    return deployed;
+  }
+
   function declareEligibleVengeanceWars(world,engineState,state,day){
     if(!warManagement||!registryOf(engineState)?.initialized)return [];
     const registry=registryOf(engineState),turn=Math.max(1,Math.floor(Number(day)*3)),declared=[];
@@ -2378,7 +2494,7 @@
       for(const neighbourId of neighbours){
         if(String(country.id).localeCompare(neighbourId)>=0)continue;
         const target=registry.countries?.[neighbourId];
-        if(!target||activeCountryIds.has(neighbourId))continue;
+        if(!target)continue;
         if(activeWars.some(war=>
           [String(war.attacker?.countryId||""),String(war.defender?.countryId||"")].includes(String(country.id))&&
           [String(war.attacker?.countryId||""),String(war.defender?.countryId||"")].includes(neighbourId)))continue;
@@ -2540,11 +2656,32 @@
           },day*3);
           if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
         }else if(day-war.declaredDay+1>=90){
-          const result=warManagement.resolveHumanHumanWar(world,war.id,{
-            attackerStrength:scores.attacker,defenderStrength:scores.defender,
-            attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses,registry
-          },day*3);
-          if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
+          const pending=war.offers.find(offer=>offer.status==="pending");
+          if(pending){
+            const recipient=pending.toSide;
+            const score=warManagement.whitePeaceAcceptanceScore(war,recipient,pending);
+            const accept=score>=62;
+            const result=warManagement.respondWhitePeace(world,war.id,pending.id,recipient,accept,day*3,{registry});
+            if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
+            war.lastPeaceResponseDay=day;
+          }else if(day-number(war.lastAIPeaceOfferDay,war.declaredDay)>=30){
+            const attackerAhead=scores.attacker>=scores.defender*1.08&&war.metrics.attackerLosses<=war.metrics.defenderLosses;
+            const defenderAhead=scores.defender>=scores.attacker*1.08&&war.metrics.defenderLosses<=war.metrics.attackerLosses;
+            const proposer=attackerAhead?"defender":defenderAhead?"attacker":
+              (war.metrics.attackerLosses>=war.metrics.defenderLosses?"attacker":"defender");
+            const offer=warManagement.offerWhitePeace(world,war.id,proposer,{
+              borderSettlement:"restore_original",gold:0,intelligence:0,partyIds:[]
+            },day*3);
+            war.lastAIPeaceOfferDay=day;
+            const recipient=offer.toSide;
+            const score=warManagement.whitePeaceAcceptanceScore(war,recipient,offer);
+            const accept=score>=62;
+            const result=warManagement.respondWhitePeace(world,war.id,offer.id,recipient,accept,day*3,{registry});
+            if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
+            logEvent(state,engineState,day,accept?"white_peace_accepted":"white_peace_rejected",
+              (accept?"The opposing country accepted":"The opposing country rejected")+" a mutual white-peace proposal.",
+              {warId:war.id,offerId:offer.id,proposer,recipient,acceptanceScore:score});
+          }
         }
       }
     }
@@ -2566,6 +2703,7 @@
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
       processRivalDivineWarDeclarations(world,engineState,state,current);
+      processRivalDivineWarCampaigns(world,tiles,engineState,state,current,runtimeOptions);
       processHumanHumanWarDeclarations(world,engineState,state,current);
       processHumanHumanWars(world,tiles,engineState,state,current,runtimeOptions);
       processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
@@ -2590,7 +2728,7 @@
   }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,processAutoBattles,
-    processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
+    processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processRivalDivineWarCampaigns,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel
