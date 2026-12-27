@@ -25,7 +25,7 @@
     "bp": 1,
     "ap": 1,
     "hp": 10,
-    "damage": 0,
+    "damage": 1,
     "size": 0.2,
     "icon": "🟢",
     "elementalAffinity": "water",
@@ -33,7 +33,7 @@
     "description": "A weak but adaptable general unit.",
     "baseStats": {
       "hp": 10,
-      "damage": 0,
+      "damage": 1,
       "size": 0.2
     },
     "skills": [],
@@ -1126,19 +1126,19 @@
   const baseCharacterTemplates = {
     human: {
       id:"human", name:"Human", rank:"E", role:"melee", race:"human", species:"human",
-      raceFamily:"human", baseXP:50, hp:65, damage:8, speed:25, range:1, size:1,
+      raceFamily:"human", baseXP:50, hp:65, damage:1, speed:25, range:1, size:1, isHumanoid:true, canUseWeapons:true,
       maxStack:1, elementalAffinity:"earth", attackElement:"earth",
       description:"Canonical Human base profile used by human adventurers and their XP rewards.",
-      baseStats:{hp:65,damage:8,speed:25,range:1,size:1},
+      baseStats:{hp:65,damage:1,speed:25,range:1,size:1},
       isBaseCharacterTemplate:true, summonable:false
     },
     demon_lord: {
       id:"demon_lord", name:"Demon Lord", rank:"E", role:"melee", race:"demon_lord",
-      species:"demon_lord", raceFamily:"demon_lord", baseXP:3000, hp:100, damage:8,
+      species:"demon_lord", raceFamily:"demon_lord", baseXP:3000, hp:100, damage:5, isHumanoid:true, canUseWeapons:true,
       speed:10, range:1, size:1, maxStack:1, elementalAffinity:"dark", attackElement:"dark",
       baseResources:{hp:100,stamina:100,mana:100},
       baseStatRanks:{...demonLordBaseStatRanks},humanStatEquivalencies:demonLordHumanStatEquivalencies,
-      baseStats:{hp:100,damage:8,speed:10,range:1,stamina:100,mana:100,size:1},
+      baseStats:{hp:100,damage:5,speed:10,range:1,stamina:100,mana:100,size:1},
       isBaseCharacterTemplate:true, isDemonLord:true, summonable:false
     }
   };
