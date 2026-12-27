@@ -283,10 +283,17 @@
       warManagement.processTerritoryGroups(lord,options.day);
     const groupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
     let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount);
-    const initialBudget=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount);
+    const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
+    const cycleStartTurn=simulationGlobalTurn,cycleEndTurn=simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1;
+    const lockStart=Math.max(0,Math.floor(Number(lord.divineWarAPLockStartTurn)||0));
+    const lockEnd=Math.max(0,Math.floor(Number(lord.divineWarAPLockUntilTurn)||0));
+    const suppressedTurns=lockStart>0&&lockEnd>=lockStart
+      ?Math.max(0,Math.min(cycleEndTurn,lockEnd)-Math.max(cycleStartTurn,lockStart)+1):0;
+    const availableTurns=Math.max(0,SIMULATED_TURNS_PER_COHORT_CYCLE-suppressedTurns);
+    const initialBudget=maximumAP*availableTurns;
     let remainingAP=initialBudget,actionsTaken=0,guard=0;
     const history=[];
-    const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
+    if(suppressedTurns>0)history.push({id:"divine_war_ap_lock",apCost:0,result:suppressedTurns+" world turns of this cohort cycle cannot regenerate AP."});
     while(remainingAP>0&&guard++<maxActions){
       await yieldIfSliceUsed();
       const available=await getAvailableActions(lord,{day:options.day,globalTurn:simulationGlobalTurn,cycleEndTurn:simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1,remainingAP,maximumAP,actionsTaken});
@@ -308,9 +315,9 @@
       const nextGroupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
       const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,nextGroupCount);
       if(nextMaximumAP!==maximumAP){
-        const oldCycleBudget=maximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
+        const oldCycleBudget=maximumAP*Math.max(1,availableTurns);
         const remainingFraction=oldCycleBudget>0?remainingAP/oldCycleBudget:0;
-        remainingAP=adjustRemainingSimulationAP(remainingAP,maximumAP,nextMaximumAP,remainingFraction);
+        remainingAP=oldCycleBudget>0?Math.max(0,remainingAP+(nextMaximumAP-maximumAP)*availableTurns*remainingFraction):0;
         maximumAP=nextMaximumAP;
       }
     }
@@ -320,6 +327,8 @@
     lord.ap.simulationBudgetPerCycle=maximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
     lord.ap.lastUnusedAP=remainingAP;
     lord.ap.remainingSimulationAP=0;
+    lord.ap.divineWarLockedTurns=suppressedTurns;
+    lord.ap.divineWarAvailableTurns=availableTurns;
     lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
     lord.scheduler.lastSimulatedGlobalTurn=simulationGlobalTurn;
     lord.scheduler.lastSimulatedDay=Math.ceil(simulationGlobalTurn/3);
