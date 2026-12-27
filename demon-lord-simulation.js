@@ -111,6 +111,10 @@
   function chooseStrategicAction(actions,playstyleId,personality,seed,key){
     const available=Array.isArray(actions)?actions.filter(action=>action&&action.id):[];
     if(!available.length)return null;
+    const targetDiscovery=available.filter(action=>action.strategicObjective==="discover_raid_targets");
+    if(targetDiscovery.length)return weightedPick(targetDiscovery,seed,String(key)+"|discover-raid-intel");
+    const intelligence=available.filter(action=>action.strategicObjective==="gather_intelligence");
+    if(intelligence.length)return weightedPick(intelligence,seed,String(key)+"|gather-intel");
     const style=PLAYSTYLE_BY_ID[String(playstyleId||"")],preferredIds=new Set(style?.preferredActions||[]);
     const preferred=available.filter(action=>preferredIds.has(String(action.id))||(Array.isArray(action.preferredFor)&&action.preferredFor.includes(playstyleId)));
     const other=available.filter(action=>!preferred.includes(action));
