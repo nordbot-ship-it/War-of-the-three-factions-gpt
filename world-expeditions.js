@@ -481,24 +481,24 @@
       }
     }
     if(origin===destination){
-      purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;
-      expedition.returningHome=String(destination)===String(expedition.homeTileId);
-      if(expedition.returningHome){expedition.missionStatus="returned";expedition.returningHome=false;expedition.returnedDay=day;}
-      else expedition.missionStatus="stopped";
-      return cloneRecord(expedition);
+      purgeExpeditionEvents(e,expedition.id);persistedExpedition.routeVersion++;persistedExpedition.destinationTileId=destination;persistedExpedition.route=[origin];persistedExpedition.legCosts=[];persistedExpedition.routeIndex=0;persistedExpedition.edgeProgress=0;persistedExpedition.status="arrived";persistedExpedition.visibleTileId=origin;persistedExpedition.itinerary=[];persistedExpedition.arrivalDay=day;
+      persistedExpedition.returningHome=String(destination)===String(persistedExpedition.homeTileId);
+      if(persistedExpedition.returningHome){persistedExpedition.missionStatus="returned";persistedExpedition.returningHome=false;persistedExpedition.returnedDay=day;}
+      else persistedExpedition.missionStatus="stopped";
+      return cloneRecord(persistedExpedition);
     }
-    purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;
-    expedition.originTileId=origin;expedition.destinationTileId=destination;expedition.visibleTileId=origin;
-    expedition.route=prepared.route.path;expedition.legCosts=prepared.route.legCosts;
-    expedition.totalRouteCost=prepared.route.cost;expedition.marchPoints=marchPoints;
-    expedition.departureDay=day;expedition.arrivalDay=prepared.timing.arrivalDay;
-    expedition.itinerary=prepared.timing.steps;expedition.routeIndex=0;expedition.edgeProgress=0;
-    expedition.status="in_transit";
-    expedition.returningHome=String(destination)===String(expedition.homeTileId);
-    expedition.missionStatus=expedition.returningHome?"returning":"travelling";
-    expedition.redirectedDay=day;
-    scheduleConflicts(world,tiles,expedition,day);
-    return cloneRecord(expedition);
+    purgeExpeditionEvents(e,expedition.id);persistedExpedition.routeVersion++;
+    persistedExpedition.originTileId=origin;persistedExpedition.destinationTileId=destination;persistedExpedition.visibleTileId=origin;
+    persistedExpedition.route=prepared.route.path;persistedExpedition.legCosts=prepared.route.legCosts;
+    persistedExpedition.totalRouteCost=prepared.route.cost;persistedExpedition.marchPoints=marchPoints;
+    persistedExpedition.departureDay=day;persistedExpedition.arrivalDay=prepared.timing.arrivalDay;
+    persistedExpedition.itinerary=prepared.timing.steps;persistedExpedition.routeIndex=0;persistedExpedition.edgeProgress=0;
+    persistedExpedition.status="in_transit";
+    persistedExpedition.returningHome=String(destination)===String(persistedExpedition.homeTileId);
+    persistedExpedition.missionStatus=persistedExpedition.returningHome?"returning":"travelling";
+    persistedExpedition.redirectedDay=day;
+    scheduleConflicts(world,tiles,persistedExpedition,day);
+    return cloneRecord(persistedExpedition);
   }
   function recallPlayer(world,tiles,day,members,raidPartyId){
     const expedition=getPlayerExpedition(world,day,raidPartyId);
