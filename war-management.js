@@ -703,7 +703,7 @@
           ['dead', 'defeated', 'eliminated', 'destroyed'].includes(id(lord.status).toLowerCase()) ||
           Number(lord.territoryCount) === 0 && Array.isArray(lord.territoryIds) && lord.territoryIds.length === 0
         );
-        const attackerAlive = !isEliminated(attackerLord);
+        const attackerAlive = !isEliminated(attackerLord) && war.attackerEliminated !== true;
         const defenderAlive = !isEliminated(defenderLord) && war.defenderEliminated !== true;
         const eliminatedEarly = !attackerAlive || !defenderAlive;
         const expired = current >= war.endsTurn;
