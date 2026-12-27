@@ -3018,7 +3018,7 @@
     if(item&&item.kind!=="armor")throw new Error("Armor slots require armor.");
     unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);
   }
-  function weaponEffectiveRating(weapon){return weapon&&["weapon","staff"].includes(weapon.kind)?Math.max(0,Number(weapon.rating)||0):0;}
+  function weaponEffectiveRating(weapon){const rating=weapon?.kind==="staff"?(weapon.rating??weapon.staffEffectRating):weapon?.rating;return weapon&&["weapon","staff"].includes(weapon.kind)?Math.max(0,Number(rating)||0):0;}
   function weaponFlatDamage(unit) {
     const weapon=unit?.equipment?.weapon;
     if(!weapon||weapon.kind!=="weapon"||String(weapon.weaponType||"").toLowerCase()==="wand")return 0;
