@@ -60,6 +60,13 @@ test("Demon Lord AP maximum excludes the starting territory and nine-turn budget
     ["A1","A2","A3","B1","B2","B3","C1","C2","C3"]);
   assert.equal(Simulation.getScheduledCohortForTurn(10),"A1");
 });
+test("territory-group AP efficiency halves the full nominal pool for each separated group",()=>{
+  assert.equal(Simulation.territoryGroupAPMultiplier(1),1);
+  assert.equal(Simulation.territoryGroupAPMultiplier(2),0.5);
+  assert.equal(Simulation.territoryGroupAPMultiplier(3),0.25);
+  assert.equal(Simulation.getMaximumAP(1,10,3),250);
+  assert.equal(Simulation.getSimulationAPBudget(1,10,3),2250);
+});
 test("level and territory changes adjust the remaining equivalent nine-turn budget",()=>{
   assert.equal(Simulation.adjustRemainingSimulationAP(2100,300,400,.5),2550);
   assert.equal(Simulation.adjustRemainingSimulationAP(2100,400,300,.5),1650);
