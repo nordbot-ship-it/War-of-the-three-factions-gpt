@@ -914,3 +914,201 @@ test("world Demon Lord attack power requires an unlocked offensive skill", () =>
   assert.ok(withSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0].effectiveAttackPower > 40,
     "an unlocked spell uses Magic scaling and the staff bonus");
 });
+
+test("world raid power calculation uses each rival combatant's own stat and equipment profile", () => {
+  const game = createWorldState();
+  const highInvestment = simpleCombatant("high-investment-creature", {
+    unitKey: "slime", _raidMemberType: "unit",
+    stats: { Power: "A", Magic: "C" },
+    statRanks: { Power: "A", Magic: "C" },
+    statInvestment: { Power: 45, Magic: 12 },
+    statProgress: { Power: 7 }, statPoints: { Power: 45 },
+    allocatedStats: { Power: 45 }, attributes: { Magic: 12 },
+    baseStats: { Power: 25, Magic: 18 },
+    baseDamage: 30, baseSpellDamage: 16, defense: 24,
+    equipment: { weapon: { kind: "weapon", weaponType: "Sword", rating: 400 } }
+  });
+  const lowInvestment = simpleCombatant("low-investment-creature", {
+    unitKey: "rat", _raidMemberType: "unit",
+    stats: { Power: "F", Magic: "F" },
+    statRanks: { Power: "F", Magic: "F" },
+    statInvestment: { Power: 0, Magic: 0 },
+    statProgress: { Power: 0 }, statPoints: { Power: 0 },
+    allocatedStats: { Power: 0 }, attributes: { Magic: 0 },
+    baseStats: { Power: 8, Magic: 6 },
+    baseDamage: 4, baseSpellDamage: 0, defense: 1,
+    equipment: {}
+  });
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "per-member-stat-profile", mission: "demon_party_hunt" },
+    attackerMembers: [highInvestment, lowInvestment],
+    defenderMembers: [simpleCombatant("profile-test-defender", { damage: 1 })],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+  const entries = result.battleReport.powerBreakdown.attacker.unitBreakdown;
+  assert.equal(entries.length, 2);
+  const high = entries.find(entry => entry.id === highInvestment.id);
+  const low = entries.find(entry => entry.id === lowInvestment.id);
+  assert.ok(high && low);
+  const highPowerStat = high.statBreakdown.find(item => item.stat === "Power");
+  const lowPowerStat = low.statBreakdown.find(item => item.stat === "Power");
+  assert.equal(highPowerStat.statRank, "A");
+  assert.equal(highPowerStat.investedPoints, 45);
+  assert.equal(lowPowerStat.statRank, "F");
+  assert.equal(lowPowerStat.investedPoints, 0);
+  assert.ok(high.effectiveAttackPower > low.effectiveAttackPower);
+  assert.ok(high.power > low.power);
+
+  const savedHigh = result.attackerRoster.find(member => member.id === highInvestment.id);
+  assert.deepEqual(savedHigh.statRanks, highInvestment.statRanks);
+  assert.deepEqual(savedHigh.statInvestment, highInvestment.statInvestment);
+  assert.deepEqual(savedHigh.statProgress, highInvestment.statProgress);
+  assert.deepEqual(savedHigh.baseStats, highInvestment.baseStats);
+  assert.deepEqual(savedHigh.equipment, highInvestment.equipment);
+});
+
+test("rival-owned unit and Vassal passive kill XP is credited to the exact absent Lord", () => {
+  const game = createWorldState();
+  const rival = {
+    id: "rival-demon-lord:passive-owner", name: "Rival Owner",
+    status: "active", hp: 500, maxHp: 500, xp: 0, totalXP: 0,
+    homeTerritoryId: "rival-home"
+  };
+  const ownUnit = simpleCombatant("rival-passive-unit", {
+    unitKey: "slime", _raidMemberType: "unit", ownerDemonLordId: rival.id,
+    stackRootId: "rival-passive-unit", stackGroupId: "rival-passive-unit",
+    damage: 5000, xp: 0, totalXP: 0
+  });
+  const ownVassal = simpleCombatant("rival-passive-vassal", {
+    _raidMemberType: "vassal", vassal: true, isVassal: true,
+    vassalId: "rival-passive-vassal", ownerDemonLordId: rival.id,
+    damage: 5000, xp: 0, totalXP: 0
+  });
+  const victims = [
+    simpleCombatant("rival-passive-victim-1", { baseXP: 4000, rank: "F", overallRank: "F", damage: 1 }),
+    simpleCombatant("rival-passive-victim-2", { baseXP: 4000, rank: "F", overallRank: "F", damage: 1 })
+  ];
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "rival-passive-kill-credit", mission: "demon_party_hunt" },
+    attackerMembers: [ownUnit, ownVassal],
+    defenderMembers: victims,
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    targetSite: { id: "rival-home-site", tileId: "rival-home", ownerDemonLordId: rival.id },
+    resolveDemonLordOwner: id => id === rival.id ? rival : null,
+    random: () => 0.5
+  });
+  const awards = result.battleReport.progressionAwards.attacker;
+  const killXP = E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" });
+  const expected = killXP * 2 * 0.02;
+
+  assert.equal(awards.demonLordPassiveRate, 0.02);
+  assert.equal(awards.demonLordPassiveKillCount, 2);
+  assert.equal(awards.demonLordPassiveXP, expected);
+  assert.deepEqual(awards.demonLordPassiveAwards.map(item => ({
+    ownerId: item.ownerId, xp: item.xp, kills: item.kills, rate: item.rate
+  })), [{ ownerId: rival.id, xp: expected, kills: 2, rate: 0.02 }]);
+  assert.equal(rival.xp, expected);
+  assert.equal(rival.totalXP, expected);
+  assert.equal(game.state.player.xp, 0,
+    "an absent rival owner must not have passive XP redirected to the player");
+  assert.equal(rival.veterancyRecord?.career?.kills || 0, 0,
+    "passive XP must not create Demon Lord Veterancy events");
+  assert.equal(result.attackerRoster.find(member => member.id === ownUnit.id).veterancyRecord.career.kills > 0, true,
+    "the participating units still receive their ordinary Veterancy kill credit");
+});
+
+test("rival passive XP is 1% outside home territory and is suppressed when that Lord participates", () => {
+  const game = createWorldState();
+  const rivalId = "rival-demon-lord:passive-rate";
+  const rival = {
+    id: rivalId, status: "active", hp: 500, maxHp: 500,
+    xp: 0, totalXP: 0, homeTerritoryId: "rival-home"
+  };
+  const unit = simpleCombatant("rival-rate-unit", {
+    _raidMemberType: "unit", ownerDemonLordId: rivalId,
+    stackRootId: "rival-rate-unit", damage: 5000
+  });
+  const victim = () => simpleCombatant("rival-rate-victim", {
+    baseXP: 4000, rank: "F", overallRank: "F", damage: 1
+  });
+  const outside = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "rival-passive-outside", mission: "demon_party_hunt" },
+    attackerMembers: [unit], defenderMembers: [victim()],
+    targetKind: "party", mission: "demon_party_hunt",
+    targetSite: { id: "foreign-site", tileId: "foreign-territory", ownerDemonLordId: "another-lord" },
+    resolveDemonLordOwner: id => id === rivalId ? rival : null,
+    random: () => 0.5
+  });
+  const baseKillXP = E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" });
+  assert.equal(outside.battleReport.progressionAwards.attacker.demonLordPassiveRate, 0.01);
+  assert.equal(rival.xp, baseKillXP * 0.01);
+
+  const beforeParticipationXP = rival.xp;
+  const participatingLeader = simpleCombatant(rivalId, {
+    isDemonLord: true, _raidMemberType: "demon_lord",
+    role: "demon_lord", damage: 5000, rank: "B", overallRank: "B",
+    xp: rival.xp, totalXP: rival.totalXP
+  });
+  const participating = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "rival-owner-participates", mission: "demon_party_hunt" },
+    attackerMembers: [participatingLeader, unit], defenderMembers: [victim()],
+    targetKind: "party", mission: "demon_party_hunt",
+    targetSite: { id: "rival-home-site", tileId: "rival-home", ownerDemonLordId: rivalId },
+    resolveDemonLordOwner: id => id === rivalId ? rival : null,
+    random: () => 0.5
+  });
+  assert.equal(participating.battleReport.progressionAwards.attacker.demonLordPassiveXP, 0);
+  assert.equal(participating.battleReport.progressionAwards.attacker.demonLordPassiveKillCount, 0);
+  assert.equal(rival.xp, beforeParticipationXP,
+    "a participating Lord must not receive a second, passive share");
+});
+
+test("rival creature evolution is deferred until its owning simulation turn", () => {
+  const game = createWorldState();
+  const rivalId = "rival-demon-lord:evolution-owner";
+  const unit = simpleCombatant("rival-evolving-slime", {
+    unitKey: "slime", _raidMemberType: "unit", ownerDemonLordId: rivalId,
+    deferCreatureEvolution: true,
+    stackRootId: "rival-evolving-slime", stackGroupId: "rival-evolving-slime",
+    count: 1, totalSize: 1, hp: 100, maxHp: 100, unitMaxHp: 100,
+    damage: 500, level: 29, xp: 0, totalXP: 0, sp: 0
+  });
+  game.state.units = [{ ...unit, deferCreatureEvolution: undefined }];
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "rival-deferred-evolution", mission: "demon_party_hunt" },
+    attackerMembers: [unit],
+    defenderMembers: [simpleCombatant("rival-evolution-xp-victim", { baseXP: 200000, damage: 1 })],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+  const afterBattle = result.attackerRoster[0];
+  assert.ok(afterBattle.level >= 30);
+  assert.equal(afterBattle.unitKey, "slime",
+    "the world battle retains the actual current creature form until the owner's normal turn");
+  assert.equal(afterBattle.evolution, 0);
+  assert.equal(afterBattle.evolutionMilestones, undefined);
+
+  const savedXP = afterBattle.xp;
+  const savedTotalXP = afterBattle.totalXP;
+  const savedSP = afterBattle.sp;
+  const savedVeterancy = structuredClone(afterBattle.veterancyRecord);
+  game.state.world.isRivalDemonLordSimulation = true;
+  game.state.units = [{ ...afterBattle, deferCreatureEvolution: undefined }];
+  E.prepareRivalDemonLordSimulationState(game.state, "oni");
+  const evolved = E.advanceRivalDemonLordUnitEvolutions(game.state);
+  assert.equal(evolved.groupsEvolved, 1);
+  assert.equal(game.state.units[0].unitKey, "slime_evo1");
+  assert.equal(game.state.units[0].level, afterBattle.level);
+  assert.equal(game.state.units[0].xp, savedXP);
+  assert.equal(game.state.units[0].totalXP, savedTotalXP);
+  assert.equal(game.state.units[0].sp, savedSP);
+  assert.deepEqual(game.state.units[0].veterancyRecord, savedVeterancy);
+
+  E.hydrateRivalDemonLordRaidProfiles(game.state);
+  assert.equal(game.state.units[0].name, "Slime Warrior");
+  assert.notEqual(game.state.units[0].deferRaidProfile, true);
+});
