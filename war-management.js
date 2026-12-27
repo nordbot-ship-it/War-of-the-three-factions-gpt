@@ -392,6 +392,39 @@
     return clone(entry);
   }
 
+  function setTerritoryCountryOwner(world, territoryId, countryId, alignment = null) {
+    const atlas = world?.countries;
+    const tileId = id(territoryId), ownerId = id(countryId);
+    if (!atlas?.territoryCountry || !tileId || !ownerId) return false;
+    const previousOwner = id(atlas.territoryCountry[tileId]);
+    atlas.territoryCountry[tileId] = ownerId;
+    const countries = list(atlas.countries);
+    for (const country of countries) {
+      country.territoryIds = list(country.territoryIds).filter(value => id(value) !== tileId);
+      if (id(country.id) === ownerId && !country.territoryIds.map(id).includes(tileId)) country.territoryIds.push(tileId);
+    }
+    const registry = world?.order?.namedAdventurers;
+    if (registry?.countries) {
+      const source = registry.countries[previousOwner];
+      const target = registry.countries[ownerId];
+      if (source && source !== target) source.territoryIds = list(source.territoryIds).filter(value => id(value) !== tileId);
+      if (target && !list(target.territoryIds).map(id).includes(tileId)) {
+        target.territoryIds = list(target.territoryIds);
+        target.territoryIds.push(tileId);
+      }
+    }
+    if (alignment != null) {
+      world.owners = world.owners || {};
+      world.owners[tileId] = String(alignment);
+    }
+    return true;
+  }
+
+  function isTerritoryProtected(world, territoryId, day) {
+    const protectedUntil = integer(world?.wars?.territoryProtection?.[id(territoryId)], 0);
+    return protectedUntil > 0 && Math.max(1, integer(day, 1)) < protectedUntil;
+  }
+
   function applyTerritorySettlement(world, war, options = {}) {
     const atlas = world?.countries;
     const ownership = atlas?.territoryCountry;
@@ -400,11 +433,9 @@
     for (const change of war.territoryChanges) {
       if (change.settled) continue;
       if (war.kind === 'human_human' && war.result === 'white_peace' && war.peaceSettlement?.borderSettlement === 'restore_original') {
-        ownership[change.territoryId] = change.fromOwnerId;
-        if (world.owners) world.owners[change.territoryId] = change.fromAlignment || 'neutral';
+        setTerritoryCountryOwner(world, change.territoryId, change.fromOwnerId, change.fromAlignment || 'neutral');
       } else if (change.toOwnerId) {
-        ownership[change.territoryId] = change.toOwnerId;
-        if (world.owners) world.owners[change.territoryId] = change.toAlignment || 'neutral';
+        setTerritoryCountryOwner(world, change.territoryId, change.toOwnerId, change.toAlignment || 'neutral');
       }
       change.settled = true;
       applied.push(change.territoryId);
@@ -499,9 +530,7 @@
       victor.territoryCount = victor.territoryIds.length;
       if (world?.countries?.territoryCountry) {
         const ownerId = id(options.victorCountryId || victor.countryId || victor.id);
-        for (const territoryId of allTerritories) world.countries.territoryCountry[territoryId] = ownerId;
-        world.owners = world.owners || {};
-        for (const territoryId of allTerritories) world.owners[territoryId] = 'chaos';
+        for (const territoryId of allTerritories) setTerritoryCountryOwner(world, territoryId, ownerId, 'chaos');
       }
       if (inheritedUnits.length && options.territoryChoice !== 'divided') {
         victor.armies = victor.armies || { stacks: [] };
@@ -519,9 +548,7 @@
       const ownership = world?.countries?.territoryCountry;
       if (ownership && humanCountryId) {
         for (const territoryId of allTerritories) {
-          ownership[territoryId] = humanCountryId;
-          world.owners = world.owners || {};
-          world.owners[territoryId] = 'neutral';
+          setTerritoryCountryOwner(world, territoryId, humanCountryId, 'neutral');
         }
       }
     } else {
@@ -777,9 +804,8 @@
     }
     if (isHuman && !options.liberatingCountryId) throw new Error('The liberating human party country is required.');
     if (options.world?.countries?.territoryCountry) {
-      options.world.countries.territoryCountry[territoryId] = id(options.liberatingCountryId || options.victorCountryId || '');
-      options.world.owners = options.world.owners || {};
-      options.world.owners[territoryId] = isHuman ? 'neutral' : 'chaos';
+      setTerritoryCountryOwner(options.world, territoryId,
+        id(options.liberatingCountryId || options.victorCountryId || ''), isHuman ? 'neutral' : 'chaos');
     }
     if (isHuman) {
       const safeTile = id(options.nearestSafeTerritoryId || lord.territoryIds[0] || '');
@@ -831,7 +857,7 @@
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
     addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
     respondWhitePeace, calculateWarSideStrength, resolveHumanHumanWar,
-    recordTerritoryChange, applyTerritorySettlement, settleWar, processTurn,
+    recordTerritoryChange, applyTerritorySettlement, setTerritoryCountryOwner, isTerritoryProtected, settleWar, processTurn,
     recordPopulationCasualties, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
