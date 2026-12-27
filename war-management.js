@@ -469,7 +469,7 @@
     if (!territoryId) throw new Error('The settlement territory ID is required to occupy it.');
     const previousOwner = id(world?.countries?.territoryCountry?.[territoryId] || country.id);
     const previousAlignment = String(world?.owners?.[territoryId] || 'neutral');
-    setTerritoryCountryOwner(world, territoryId, country.id, previousAlignment === 'order' ? 'neutral' : previousAlignment);
+    setTerritoryCountryOwner(world, territoryId, country.id, previousAlignment);
     site.ownerCountryId = id(country.id);
     site.occupied = true;
     return { status: 'occupied', populationCasualties: 0, territoryChanged: true, territoryId,
@@ -668,6 +668,9 @@
         victor.armies.stacks = [...list(victor.armies.stacks), ...inheritedUnits];
       }
       if (options.territoryChoice === 'absorb') {
+        // Absorption always destroys territory defenders; never retain a copied survivor list.
+        for (const unit of inheritedUnits) if (!deletedUnits.some(existing => id(existing?.id || existing) === id(unit?.id || unit))) deletedUnits.push(clone(unit));
+        inheritedUnits = [];
         absorbTerritories(victor, allTerritories, options);
       } else if (options.territoryChoice === 'divided' && integer(victor.level, 1) >= TERRITORY_GROUP_LEVEL && options.vassalId) {
         retainDividedTerritories(victor, allTerritories, { ...options, inheritedUnits });
