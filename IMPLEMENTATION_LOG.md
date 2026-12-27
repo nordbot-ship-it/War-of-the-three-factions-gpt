@@ -1275,3 +1275,34 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Existing same-country party reorganization cadence, relationship/betrayal, roster/capacity, and migration-by-travel regressions also passed in the same run.
 - Full configured suite: **425 tests, 424 passed, 1 failed**. The remaining failure is outside this task: tests/rival-world-raid-integration.test.cjs:633, “battle results update the Vassal record, its proxy unit, and its attached stack independently”. It throws “The canonical world-battle progression copier is required for rival roster write-back” from rival-runner.js:314. Concurrent rival battle-progression/ownership work changed engine.js and rival-runner.js; this party-mobility task did not modify those files.
 - The overall repository suite is not recorded as fully green. Focused cross-border and party scheduler regressions plus the JavaScript/embedded-page syntax checks passed.
+
+## 2026-12-26 — Rival world-battle ownership, per-member combat data, and progression persistence
+
+**Base main commit inspected:** `81bcb009c261b4740c90d50128b5fb9589b9ccb4`.  
+**Requirements/spec committed before gameplay edits:** `d576e002070e03e4edcc540c117d8ec1fccc3077` (`IMPLEMENTATION_SPEC.md`).  
+**Engine commits:** `143dc0f6c24acc2f879729591cd7e05a33b102a0`, `77254d1968744a77dbec0147bd08c29437505444`.  
+**Rival runner commit:** `a6c25b335a1706990ab9242020eeb998d621121d`.  
+**Page/worker bridge and cache commits:** `448879cdace3e1ceca623dd37c8d3b8b18bd985a`, `b0be34415e7da330be1767f9aa3a3c165d89aff6`, `cff7e4c11d8e85ebf3bec71644fa94a0518a6833`, `ed2052ec9b4940aba800596874bad4848aa1d1eb`, `aed7cca0d617505b2a581b8888b3550385ff0b55`.  
+**Regression-test commits:** `3f854cce3e1fb9e7a6d9fde51dfc90a6050d8d40`, `57b26b4b203d46f98ce7c7abb68870e718b6615d`, `6fc7b43bcde0f8baaeaddde0d4d825953857c2a6`, `42b0ce111a53fe912f71233f5b2b4d3f1b1655c5`, `e8993312771bc268b5451d6595a7d3d7c4d885e7`, `27bb4a46bf0068010bdb8e5b642fb61c806f465f`, `9ee1e2f1590aa211d1384efe407d6bff21741eb4`, `0ac67ae19faedd0e23c5fe7289797f52f644ff22`.  
+**Systems/design documentation commits:** `d1cdb051f64e5a4706217f20f4c11cd28b31824b`, `5069c12d630d509da1b12542e697ca03c62493db`.
+
+### Behavior implemented
+
+- World battle power continues to calculate each actual roster member independently. Rival member snapshots and the page/worker bridge now preserve individual stat ranks, stat investment/progress, base stats, equipment, damage/spell inputs, defence/resistances, health/count/size, skills, rank/level, and Veterancy instead of dropping those fields before the engine sees them.
+- The member's `unitKey` is preserved as the canonical creature catalogue identity used to load that current form and its abilities. It is not treated as a second stat set or as a replacement for the unit's actual saved combat values.
+- Each rival unit and Vassal receives transient owning-Lord metadata for battle attribution. When that Lord is absent, kill credit from only that Lord's units/Vassals adds the existing passive 2% home-territory / 1% elsewhere share to that exact persistent Demon Lord simulation record. The player record is not used as a fallback for a rival owner. The passive share adds no duplicate Veterancy event and is suppressed when the owning Lord participates.
+- Rival roster write-back now uses the engine's canonical `copyWorldBattleProgression` helper for XP, levels, SP/stat fields, Veterancy, creature identity/profile data, and available progression fields. The prior second hand-maintained progression whitelist was removed; combat conditions/equipment and Vassal/proxy synchronization remain.
+- Creature evolution is deferred while strategic world-battle XP is applied to rival unit stacks. At the owning Lord's next normal simulation turn, the existing level and creature-catalogue evolution path advances eligible members from their current `unitKey`, then the existing profile/Veterancy refresh restores the right form and abilities. No new evolution tracker or save field was introduced.
+- The rival Demon Lord's own standard level-up checks now run on its normal simulation turn, so passive XP can be processed by the existing level gate. Named Human Adventurers remain on the existing shared battle-XP/class-specialization route.
+- Strategic autoresolve remains a single-roll power estimate. No individual tactical skills/passives, healing, buffs, debuffs, control, or tactical turns were added.
+- No save-schema migration, version bump, or persistent duplicate owner/evolution metadata was added.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks, run #1424** (run ID `52071464904`), validated code/test head `0ac67ae19faedd0e23c5fe7289797f52f644ff22`: **success**.
+- JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks: **passed**.
+- Configured Node integration suite: **433 tests, 433 passed, 0 failed**.
+- New regressions cover individual per-member stat/equipment power, rival unit/Vassal passive XP ownership and 2%/1% rates, suppression while the owner participates, no passive Veterancy duplication, canonical rival roster progression write-back to units/Vassal/proxy, transient evolution deferral, and normal-turn Lord level/evolution sequencing.
+- The pre-existing named Adventurer level/class-skill progression regression is included in the same passing configured suite.
+- An earlier validation attempt identified two test-harness-only issues (a duplicate engine binding and the expected catalogue display name); both were corrected before the final green run.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md` record the implemented integration and lasting rules. Existing saves remain compatible.
