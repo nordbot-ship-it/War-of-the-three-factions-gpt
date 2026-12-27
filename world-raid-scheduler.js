@@ -1981,62 +1981,145 @@
       const war=warManagement.getWar(world,operation.warId,day*3);
       if(war){
         const report=outcome.battleReport||{};
-        const attackerDeaths=Math.max(0,number(outcome.attackerDeaths,number(report.attackerDeaths)));
-        const defenderDeaths=Math.max(0,number(outcome.defenderDeaths,number(report.defenderDeaths)));
-        if(attackerDeaths)war.metrics.attackerLosses+=attackerDeaths;
-        if(defenderDeaths)war.metrics.defenderLosses+=defenderDeaths;
+        const battleAttackerDeaths=Math.max(0,number(outcome.attackerDeaths,number(report.attackerDeaths)));
+        const battleDefenderDeaths=Math.max(0,number(outcome.defenderDeaths,number(report.defenderDeaths)));
+        const attackingSide=operation.warSide==="defender"?"defender":"attacker";
+        const defendingSide=attackingSide==="attacker"?"defender":"attacker";
+        war.metrics[attackingSide+"Losses"]+=battleAttackerDeaths;
+        war.metrics[defendingSide+"Losses"]+=battleDefenderDeaths;
         const popLoss=Math.max(0,number(outcome.populationCasualties,number(report.populationCasualties)));
-        if(popLoss&&country){
-          const applied=warManagement.recordPopulationCasualties(country,popLoss,registry).applied;
-          if(operation.warSide==="attacker")war.metrics.attackerPopulationLosses+=applied;
-          else war.metrics.defenderPopulationLosses+=applied;
+        const targetCountryId=String(operation.targetCountryId||site?.ownerCountryId||"");
+        const targetCountry=targetCountryId?registry?.countries?.[targetCountryId]:null;
+        if(popLoss&&targetCountry){
+          const applied=warManagement.recordPopulationCasualties(targetCountry,popLoss,registry).applied;
+          war.metrics[defendingSide+"PopulationLosses"]+=applied;
         }
-        const coreDestroyed=outcome.coreDestroyed===true||report.coreDestroyed===true;
-        const territoryCaptured=outcome.territoryCaptured===true||coreDestroyed;
-        const defeatedLordId=String(site?.ownerDemonLordId||operation.targetDemonLordId||operation.targetDemonLordId||"");
-        const defeatedLord=state.rivalDemonLords.find(item=>String(item.id)===defeatedLordId);
+        const defeatedLordId=String(site?.ownerDemonLordId||operation.targetDemonLordId||"");
+        const defeatedLord=state.rivalDemonLords.find(item=>String(item.id)===defeatedLordId)||
+          (defeatedLordId==="player"?(engineState?.player||null):null);
+        const attackerSeat=war[attackingSide];
+        const attackerDemonLord=attackerSeat?.type==="demon_lord"
+          ?(String(attackerSeat.demonLordId)==="player"?(engineState?.player||null):
+            state.rivalDemonLords.find(item=>String(item.id)===String(attackerSeat.demonLordId))||null)
+          :null;
+        if(attackerDemonLord&&!Array.isArray(attackerDemonLord.vassals)){
+          attackerDemonLord.vassals=list(attackerDemonLord.members).filter(member=>
+            member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true);
+        }
         const defenderDeathIds=[...list(outcome.defenderDeaths),...list(report.defenderDeathIds),...list(outcome.defenderRoster)
           .filter(member=>["dead","defeated"].includes(String(member?.status||"").toLowerCase()))
           .map(member=>String(member?.id||""))].map(String);
-        const directLordKill=outcome.defenderLordKilled===true||report.defenderLordKilled===true||defenderDeathIds.includes(defeatedLordId);
-        if(territoryCaptured&&site?.tileId&&country){
-          const tileId=String(site.tileId),previousOwner=String(world?.countries?.territoryCountry?.[tileId]||site.ownerCountryId||"");
-          if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
-            warManagement.recordTerritoryChange(world,war.id,{
-              territoryId:tileId,fromOwnerId:previousOwner,toOwnerId:country.id,
-              fromAlignment:world?.owners?.[tileId]||"chaos",toAlignment:"neutral"
-            },day*3);
-            warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral",registry);
+        const directLordKill=!!defeatedLord&&(outcome.defenderLordKilled===true||report.defenderLordKilled===true||
+          defenderDeathIds.includes(defeatedLordId));
+        const explicitCoreDestroyed=outcome.coreDestroyed===true||report.coreDestroyed===true||
+          outcome.lastCoreDestroyed===true||report.lastCoreDestroyed===true;
+        // A victorious war assault on a Demon Lord's territory destroys that
+        // territory's core; ordinary non-war dungeon raids remain simple raids.
+        const coreDestroyed=!!defeatedLord&&war.divine&&success&&
+          (explicitCoreDestroyed||operation.mission==="rival_attack"||operation.mission==="vengeance"||
+           operation.mission==="war_attack");
+        const territoryCaptured=outcome.territoryCaptured===true||report.territoryCaptured===true||
+          coreDestroyed||(success&&war.kind==="divine_human_country"&&!!site?.ownerCountryId);
+        if(defeatedLord&&(directLordKill||coreDestroyed)){
+          const holdings=[...new Set(list(defeatedLord.territoryIds).map(String))];
+          if(site?.tileId&&!holdings.includes(String(site.tileId)))holdings.push(String(site.tileId));
+          const unitsByTerritory=Object.fromEntries(holdings.map(tileId=>[tileId,[]]));
+          const roster=[...list(defeatedLord.members),...list(defeatedLord.vassals),
+            ...list(defeatedLord.units),...list(defeatedLord.armies?.stacks)];
+          const seenUnits=new Set();
+          for(const member of roster){
+            if(!member||!member.id||seenUnits.has(String(member.id)))continue;
+            seenUnits.add(String(member.id));
+            const memberTile=String(member.territoryId||member.stationTerritoryId||member.assignedTerritoryId||
+              member.homeTerritoryId||defeatedLord.tileId||holdings[0]||"");
+            const targetTile=holdings.includes(memberTile)?memberTile:(holdings.length===1?holdings[0]:String(defeatedLord.tileId||holdings[0]||""));
+            if(targetTile&&unitsByTerritory[targetTile])unitsByTerritory[targetTile].push(member);
           }
-          if(defeatedLord){
-            defeatedLord.territoryIds=list(defeatedLord.territoryIds).filter(id=>String(id)!==tileId);
-            defeatedLord.territoryCount=defeatedLord.territoryIds.length;
-            defeatedLord.tileId=String(defeatedLord.territoryIds[0]||"");
+          const defeatedUnitsAtSite=unitsByTerritory[String(site?.tileId||"")]||[];
+          let territoryChoice=operation.territoryChoice||"absorb",vassalId=operation.territoryOverseerVassalId||null;
+          if(directLordKill&&attackerDemonLord&&!operation.territoryChoice){
+            const candidates=list(attackerDemonLord.vassals).filter(vassal=>{
+              const status=String(vassal.status||"loyal").toLowerCase();
+              return !["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(status)&&
+                number(vassal.hp,1)>0&&!vassal.expeditionId&&!vassal.intelMissionId;
+            });
+            const valid=candidates.find(vassal=>warManagement.canRetainDividedTerritories(attackerDemonLord,holdings,{
+              vassalId:String(vassal.id),day
+            }));
+            if(valid){territoryChoice="divided";vassalId=String(valid.id);}
           }
-          if(site.ownerDemonLordId){site.ownerDemonLordId=null;site.ownerCountryId=country.id;site.ownerFaction="neutral";}
-        }
-        if(directLordKill||outcome.lastCoreDestroyed===true||report.lastCoreDestroyed===true||
-          (defeatedLord&&defeatedLord.territoryCount===0)){
-          if(defeatedLord){
-            const remainingTerritories=list(defeatedLord.territoryIds).map(String);
-            for(const tileId of remainingTerritories){
-              const previousOwner=String(world?.countries?.territoryCountry?.[tileId]||defeatedLord.countryId||"");
-              if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
-                warManagement.recordTerritoryChange(world,war.id,{
-                  territoryId:tileId,fromOwnerId:previousOwner,toOwnerId:country?.id||previousOwner,
-                  fromAlignment:world?.owners?.[tileId]||"chaos",toAlignment:"neutral"
-                },day*3);
-              }
-              if(country)warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral",registry);
-              for(const remainingSite of state.dungeonSites.filter(item=>String(item.ownerDemonLordId||"")===defeatedLordId&&String(item.tileId)===tileId)){
-                remainingSite.ownerDemonLordId=null;remainingSite.ownerCountryId=country?.id||null;remainingSite.ownerFaction="neutral";
+          let settlement;
+          if(directLordKill){
+            settlement=warManagement.resolveDemonLordDefeat(world,{
+              defeatedLord,victoriousDemonLord:attackerDemonLord,
+              reason:attackerDemonLord?"direct_kill":"human_last_core",
+              killerType:attackerDemonLord?"demon_lord_or_vassal":"human_party",
+              liberatingCountryId:country?.id||null,victorCountryId:attackerDemonLord?.countryId||null,
+              remainingTerritories:holdings,unitsByTerritory,territoryChoice,vassalId,
+              registry,world,day,turn:day*3
+            });
+          }else{
+            settlement=warManagement.resolveTerritoryCoreDestruction(world,{
+              defendingLord:defeatedLord,territoryId:String(site.tileId),
+              killerType:attackerDemonLord?"demon_lord_or_vassal":"human_party",
+              victoriousDemonLord:attackerDemonLord,
+              victorCountryId:attackerDemonLord?.countryId||null,
+              liberatingCountryId:country?.id||null,
+              unitsByTerritory,unitsAtTerritory:defeatedUnitsAtSite,
+              territoryChoice,vassalId,registry,world,day,turn:day*3
+            });
+          }
+          if(settlement?.defeatedLordId){
+            defeatedLord.status="dead";defeatedLord.territoryIds=[];defeatedLord.territoryCount=0;
+            defeatedLord.tileId="";defeatedLord.currentExpeditionId=null;
+            defeatedLord.members=[];defeatedLord.vassals=[];defeatedLord.units=[];
+            war.defenderEliminated=true;war.defenderEliminatedTurn=day*3;
+            if(attackerDemonLord&&settlement.inheritedUnits?.length){
+              const known=new Set(list(attackerDemonLord.members).map(member=>String(member?.id||"")));
+              attackerDemonLord.members=list(attackerDemonLord.members);
+              for(const unit of settlement.inheritedUnits)if(unit?.id&&!known.has(String(unit.id)))attackerDemonLord.members.push(clone(unit));
+            }
+          }
+          if(attackerDemonLord){
+            const affected=directLordKill?holdings:[String(site.tileId)];
+            world.owners=object(world.owners);world.territoryDemonLordOwners=object(world.territoryDemonLordOwners);
+            for(const tileId of affected){
+              world.owners[tileId]="chaos";world.territoryDemonLordOwners[tileId]=String(attackerDemonLord.id);
+              for(const changedSite of state.dungeonSites.filter(item=>String(item.tileId)===tileId&&
+                String(item.ownerDemonLordId||"")===defeatedLordId)){
+                changedSite.ownerDemonLordId=String(attackerDemonLord.id);
+                changedSite.ownerFaction="chaos";
               }
             }
-            defeatedLord.status="dead";defeatedLord.territoryIds=[];defeatedLord.territoryCount=0;
-            defeatedLord.tileId="";defeatedLord.members=[];defeatedLord.currentExpeditionId=null;
+          }else{
+            const affected=directLordKill?holdings:[String(site.tileId)];
+            for(const tileId of affected){
+              for(const changedSite of state.dungeonSites.filter(item=>String(item.tileId)===tileId&&
+                String(item.ownerDemonLordId||"")===defeatedLordId)){
+                changedSite.ownerDemonLordId=null;changedSite.ownerCountryId=country?.id||null;changedSite.ownerFaction="neutral";
+              }
+            }
           }
-          war.defenderEliminated=true;
-          war.defenderEliminatedTurn=day*3;
+          if(territoryCaptured&&site?.tileId&&!directLordKill){
+            const tileId=String(site.tileId);
+            if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
+              warManagement.recordTerritoryChange(world,war.id,{
+                territoryId:tileId,
+                fromOwnerId:targetCountry?.id||defeatedLordId||null,
+                toOwnerId:attackerDemonLord?.id||country?.id||null,
+                fromAlignment:world?.owners?.[tileId]||"chaos",
+                toAlignment:attackerDemonLord?"chaos":"neutral"
+              },day*3);
+            }
+          }
+        }else if(territoryCaptured&&site?.tileId&&targetCountry&&attackerDemonLord){
+          const tileId=String(site.tileId);
+          attackerDemonLord.territoryIds=[...new Set([...list(attackerDemonLord.territoryIds).map(String),tileId])];
+          attackerDemonLord.territoryCount=attackerDemonLord.territoryIds.length;
+          world.owners=object(world.owners);world.owners[tileId]="chaos";
+          world.territoryDemonLordOwners=object(world.territoryDemonLordOwners);
+          world.territoryDemonLordOwners[tileId]=String(attackerDemonLord.id);
+          if(site){site.ownerDemonLordId=String(attackerDemonLord.id);site.ownerFaction="chaos";}
         }
       }
     }
