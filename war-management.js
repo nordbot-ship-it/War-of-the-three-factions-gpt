@@ -196,6 +196,17 @@
     });
   }
 
+  function isBilateralTruced(world, attacker, target, turn) {
+    const current = currentTurnOf(world, turn);
+    const wars = ensure(world, current);
+    const pair = wars.bilateralTruces || [];
+    const a = id(attacker?.id || attacker?.demonLordId);
+    const b = id(target?.id || target?.demonLordId);
+    return pair.some(truce => current <= integer(truce.untilTurn) &&
+      ((id(truce.attackerLordId) === a && id(truce.defenderLordId) === b) ||
+       (id(truce.attackerLordId) === b && id(truce.defenderLordId) === a)));
+  }
+
   function canAttack(world, context = {}) {
     const turn = currentTurnOf(world, context.turn);
     const war = context.warId ? getWar(world, context.warId, turn) : null;
@@ -203,6 +214,7 @@
     const target = context.target || {};
     if (war) return isWarOpponent(world, war.id, attacker, target, turn);
     if (isProtectedFromOutside(world, target, turn)) return false;
+    if (isBilateralTruced(world, attacker, target, turn)) return false;
     return true;
   }
 
@@ -466,7 +478,7 @@
     const directlyKilledByDemonLord = options.reason === 'direct_kill' &&
       options.killerType === 'demon_lord_or_vassal' && !!victor?.id;
     const humanVictory = options.killerType === 'human_party' || options.reason === 'human_last_core';
-    const transferToVictor = !!victor?.id && (directlyKilledByDemonLord || allCoresDestroyed);
+    const transferToVictor = !!victor?.id && !humanVictory && (directlyKilledByDemonLord || allCoresDestroyed);
     const deletedUnits = [];
     let inheritedUnits = [];
     if (transferToVictor) {
@@ -478,6 +490,12 @@
       }
       victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), ...allTerritories])];
       victor.territoryCount = victor.territoryIds.length;
+      if (world?.countries?.territoryCountry) {
+        const ownerId = id(options.victorCountryId || victor.countryId || victor.id);
+        for (const territoryId of allTerritories) world.countries.territoryCountry[territoryId] = ownerId;
+        world.owners = world.owners || {};
+        for (const territoryId of allTerritories) world.owners[territoryId] = 'chaos';
+      }
       if (inheritedUnits.length) {
         victor.armies = victor.armies || { stacks: [] };
         victor.armies.stacks = [...list(victor.armies.stacks), ...inheritedUnits];
@@ -674,7 +692,7 @@
     VERSION, WAR_PARTY_LIMIT, DIVINE_WAR_TURNS, DIVINE_GRACE_TURNS, DIVINE_TRUCE_TURNS,
     HUMAN_PEACE_MIN_DAYS, TERRITORY_GROUP_LEVEL, GROUP_VASSAL_GRACE_DAYS,
     ensure, declareDemonLordWar, declareHumanWar, getWar, activeWarsForLord,
-    isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, canAttack,
+    isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, isBilateralTruced, canAttack,
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
     addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
     respondWhitePeace, calculateWarSideStrength, resolveHumanHumanWar,
