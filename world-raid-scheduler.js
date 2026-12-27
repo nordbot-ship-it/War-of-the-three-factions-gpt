@@ -16,7 +16,7 @@
   const RANK_SCORE=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6,"S+":6,SS:6,SSR:6});
   const ACTIVE_PARTY_STATUSES=new Set(["active"]);
   const OPEN_REQUEST_STATUSES=new Set(["open","offered"]);
-  const HOSTILE_OBJECTIVES=new Set(["dungeon_clear","vengeance","dungeon_snipe","rival_attack","demon_party_hunt"]);
+  const HOSTILE_OBJECTIVES=new Set(["dungeon_clear","vengeance","dungeon_snipe","rival_attack","demon_party_hunt","war_attack"]);
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const clone=value=>JSON.parse(JSON.stringify(value));
   const number=(value,fallback=0)=>Number.isFinite(Number(value))?Number(value):fallback;
@@ -2181,8 +2181,8 @@
       }
       const sideA=sideCountries.attacker,sideD=sideCountries.defender;
       if(sideA&&sideD&&scores.attacker>0&&scores.defender>0){
-        const casualtyA=Math.max(0,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
-        const casualtyD=Math.max(0,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
+        const casualtyA=Math.max(1,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
+        const casualtyD=Math.max(1,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
         const lossA=warManagement.recordPopulationCasualties(sideA,casualtyA).applied;
         const lossD=warManagement.recordPopulationCasualties(sideD,casualtyD).applied;
         war.metrics.attackerLosses+=lossA;war.metrics.defenderLosses+=lossD;
