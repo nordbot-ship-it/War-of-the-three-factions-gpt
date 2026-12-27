@@ -1632,7 +1632,7 @@ test("refusing a Vengeance War applies severe infamy and reputation losses exact
     turn: 1, kind: "human_vengeance",
     attackingCountry: { id: "c1" }, defendingTarget: { id: "dl-target" }
   });
-  const refusalSeed = findSeed(war.id + "|participate|p1", value => value >= 0.825, 1);
+  const refusalSeed = findSeed(war.id + "|participate|p1", value => value >= 0.775, 1);
   assert.ok(refusalSeed);
   const beforeReputation = game.party.reputation;
   const beforeInfamy = game.party.infamy;
