@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const path = require("node:path");
 global.window = {};
 require("../items.js");
 window.GameSkillCatalogue = {
@@ -18,6 +17,8 @@ require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
 
+
+const path = require("node:path");
 global.window = {};
 require("../items.js");
 window.GameSkillCatalogue = {
