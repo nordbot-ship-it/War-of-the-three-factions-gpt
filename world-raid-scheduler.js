@@ -2031,6 +2031,13 @@
           (explicitLosingLordDeath||losingLordDeathIds.includes(String(losingDemonLord.id)));
         const defeatedLord=directLordKill?losingDemonLord:targetLord;
         const defeatedLordId=String(defeatedLord?.id||targetLordId);
+        if(defeatedLord===engineState?.player){
+          // Share the engine's authoritative human-Vassal and unit arrays with the
+          // canonical conquest helper so non-final-core casualties and retreats
+          // are reflected in the live player roster, not only in a temporary copy.
+          defeatedLord.vassals=list(engineState?.vassals);
+          defeatedLord.units=list(engineState?.units);
+        }
         if(victoriousDemonLord&&!Array.isArray(victoriousDemonLord.vassals)){
           victoriousDemonLord.vassals=victoriousDemonLord===engineState?.player
             ?list(engineState?.vassals)
@@ -2047,7 +2054,9 @@
           (war.kind==="human_vengeance"&&operation.mission==="vengeance")
         );
         const territoryCaptured=outcome.territoryCaptured===true||report.territoryCaptured===true||
-          coreDestroyed||(success&&war.kind==="divine_human_country"&&!!site?.ownerCountryId);
+          coreDestroyed||
+          (success&&war.kind==="divine_human_country"&&!!site?.ownerCountryId)||
+          (success&&war.kind==="human_human"&&operation.mission==="war_attack"&&!!site?.ownerCountryId);
         if(defeatedLord&&(directLordKill||coreDestroyed)){
           const holdings=[...new Set(list(defeatedLord.territoryIds).map(String))];
           if(site?.tileId&&!directLordKill&&!holdings.includes(String(site.tileId)))holdings.push(String(site.tileId));
@@ -2195,6 +2204,21 @@
             warManagement.recordTerritoryChange(world,war.id,{
               territoryId:tileId,fromOwnerId:targetCountry.id,toOwnerId:targetCountry.id,
               fromAlignment:world?.owners?.[tileId]||"neutral",toAlignment:"chaos"
+            },day*3);
+          }
+         }else if(territoryCaptured&&site?.tileId&&targetCountry&&victoriousCountryId){
+          const tileId=String(site.tileId);
+          const alignment=String(world?.owners?.[tileId]||"neutral");
+          warManagement.setTerritoryCountryOwner(world,tileId,victoriousCountryId,alignment,registry);
+          if(site){
+            site.ownerCountryId=String(victoriousCountryId);
+            site.ownerDemonLordId=null;
+            site.ownerFaction=alignment;
+          }
+          if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
+            warManagement.recordTerritoryChange(world,war.id,{
+              territoryId:tileId,fromOwnerId:targetCountry.id,toOwnerId:victoriousCountryId,
+              fromAlignment:alignment,toAlignment:alignment
             },day*3);
           }
         }
