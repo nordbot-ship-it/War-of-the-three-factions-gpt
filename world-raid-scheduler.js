@@ -1646,24 +1646,25 @@
       (slot===1&&String(expedition.partyId||"")===String(rivalId))
     ).sort((a,b)=>number(b.createdDay)-number(a.createdDay)||String(b.id).localeCompare(String(a.id)))[0]||null;
   }
-  function assignRivalDemonLordPartyMembers(world,rival){
+  function assignRivalDemonLordPartyMembers(world,rival,partyLimit=RIVAL_DEMON_LORD_PARTY_LIMIT){
     const all=list(rival.members||rival.army),byId=new Map(all.map(member=>[String(member?.id||""),member]));
-    const prior=rival.raidPartyMemberIds&&typeof rival.raidPartyMemberIds==="object"
-      ?rival.raidPartyMemberIds:{};
-    const rawGroups=Object.fromEntries(Array.from({length:10},(_,index)=>[String(index+1),list(prior[String(index+1)]).map(String)]));
+    const assignmentField=partyLimit>RIVAL_DEMON_LORD_PARTY_LIMIT?"warPartyMemberIds":"raidPartyMemberIds";
+    const prior=rival[assignmentField]&&typeof rival[assignmentField]==="object"
+      ?rival[assignmentField]:{};
+    const rawGroups=Object.fromEntries(Array.from({length:partyLimit},(_,index)=>[String(index+1),list(prior[String(index+1)]).map(String)]));
     const anyAssigned=Object.values(rawGroups).some(ids=>ids.length);
     if(!anyAssigned){
-      const legacy=world?.expeditions?.parties?.[String(rival.currentExpeditionId||"")]||
+      const legacy=partyLimit===RIVAL_DEMON_LORD_PARTY_LIMIT?(world?.expeditions?.parties?.[String(rival.currentExpeditionId||"")]||
         (world?.expeditions?.parties?Object.values(world.expeditions.parties).find(expedition=>
           isDeployedRivalExpedition(expedition,rival.id)&&String(expedition.partyId||"")===String(rival.id)
-        ):null);
+        ):null):null;
       if(legacy){
         const legacyIds=Array.isArray(legacy.memberIds)?legacy.memberIds:
           (Array.isArray(legacy.membersSnapshot)?legacy.membersSnapshot.map(member=>member.id).filter(Boolean):[]);
         rawGroups["1"]=[...new Set(legacyIds.map(String))];
       }
     }
-    const groups=Object.fromEntries(Array.from({length:10},(_,index)=>[String(index+1),[]])),assignedVassals=new Set();
+    const groups=Object.fromEntries(Array.from({length:partyLimit},(_,index)=>[String(index+1),[]])),assignedVassals=new Set();
     let assignedLord=false;
     const availableVassal=member=>member&&member._raidMemberType==="vassal"&&
       !["dead","defeated","captured","inactive","released","absorbed","imprisoned"].includes(String(member.status||"active"))&&
@@ -1674,7 +1675,7 @@
       number(member.hp,1)>0;
     // Preserve persisted Vassal-to-slot assignments, but strip duplicate Vassals,
     // proxy units, unattached units, and any invalid old assignment entries.
-    for(let slot=1;slot<=10;slot++){
+    for(let slot=1;slot<=partyLimit;slot++){
       const key=String(slot);
       for(const id of rawGroups[key]){
         const member=byId.get(id);
@@ -1690,7 +1691,7 @@
     for(const vassal of eligibleVassals){
       const id=String(vassal.id);
       if(assignedVassals.has(id))continue;
-      const counts=Array.from({length:10},(_,index)=>index+1).map(slot=>({
+      const counts=Array.from({length:partyLimit},(_,index)=>index+1).map(slot=>({
         slot,count:groups[String(slot)].filter(memberId=>
           byId.get(memberId)?._raidMemberType==="vassal"
         ).length
@@ -1701,7 +1702,7 @@
     // Attached stacks are projected from their Vassal association only. A stack
     // is never carried over from a stale party assignment or sent without its owner.
     const assignedStacks=new Set();
-    for(let slot=1;slot<=10;slot++){
+    for(let slot=1;slot<=partyLimit;slot++){
       const key=String(slot);
       for(const vassalId of groups[key].slice()){
         const stack=all.find(member=>member&&member._raidMemberType==="unit"&&
@@ -1716,7 +1717,7 @@
     }
     const lord=all.find(availableLord);
     if(lord&&!assignedLord)groups["1"].unshift(String(lord.id));
-    rival.raidPartyMemberIds=groups;
+    rival[assignmentField]=groups;
     return groups;
   }
   function rivalPartyMembers(rival,slot,assignments){
@@ -2287,13 +2288,17 @@
           }
         }
         if(!targets.length)continue;
-        const assignments=assignRivalDemonLordPartyMembers(world,rival);
+        const assignments=assignRivalDemonLordPartyMembers(world,rival,10);
+        const activeMemberIds=new Set(rivalExpeditions(world,rival.id)
+          .filter(expedition=>!expedition.warId)
+          .flatMap(expedition=>list(expedition.memberIds).map(String)));
         const activeTargets=new Set(Object.values(state.pendingOperations||{})
           .filter(operation=>operation?.warId===war.id&&operation.status==="in_transit")
           .map(operation=>String(operation.destinationTileId||"")));
         for(let slot=1;slot<=10;slot++){
           if(!warManagement.canDeployWarParty(world,war.id,side,currentTurn))break;
-          const members=rivalPartyMembers(rival,slot,assignments);
+          const members=rivalPartyMembers(rival,slot,assignments)
+            .filter(member=>!activeMemberIds.has(String(member?.id||"")));
           if(!members.length)continue;
           const prior=Object.values(world?.expeditions?.parties||{}).filter(expedition=>
             String(expedition.warId||"")===String(war.id)&&
