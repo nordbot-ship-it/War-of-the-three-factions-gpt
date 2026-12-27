@@ -157,7 +157,8 @@ test("rival intelligence sale transfers only its own acquired dossier and pays t
   assert.ok(neighbor.intelTreasury < beforeCountryGold, "the country buyer pays from its own treasury");
   const boughtCopy = sim.world.intelligence.order.countries.neighbor.dossiers.countries.target;
   assert.equal(boughtCopy.facts[0].id, "rival-fact-1");
-  assert.equal(boughtCopy.provenance.originalSourceOwner, "demonlord:" + sim.player.id);
+  assert.equal(boughtCopy.facts[0].originalSourceOwner, "demonlord:" + sim.player.id);
+  assert.ok(boughtCopy.marketProvenance.some(item => item.sourceOwner === "demonlord:" + sim.player.id));
 });
 
 test("rival market owner identities are independent between Demon Lords", () => {
