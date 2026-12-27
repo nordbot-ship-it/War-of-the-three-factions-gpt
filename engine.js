@@ -3073,9 +3073,7 @@ function blockRatingFor(unit,category="melee") {
     const key=magical?"magicalBlockRating":"physicalBlockRating",shortKey=magical?"magic":"physical";
     const raw=unit?.[key]??unit?.blockRatings?.[shortKey]??unit?.stats?.[key]??unit?.baseStats?.[key];
     if(raw!==undefined&&raw!==null&&raw!=="")return clamp(Number(raw)||0,0,100);
-    // Body supplies the defensive physical block profile; Magic supplies the
-    // magical block profile. These use the same live rank/SP progression as attacks.
-    return clamp(combatStatValue(unit,magical?"magic":"body",10).value,0,100);
+    return 0;
   }
   function defensiveShieldBonus(unit) {
     const weapon=unit?.equipment?.weapon||{},shield=unit?.equipment?.shield||unit?.equipment?.offhand||unit?.shield;
@@ -4191,13 +4189,9 @@ function blockRatingFor(unit,category="melee") {
   }
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
     const id=uid("adventurer"),cls=adventurerClassRoster(classRank),name=adventurerName(country,registry.nextNameIndex++);
-    const baseClassRank=["F","E","D","C","B","A","S"].includes(String(classRank||"").toUpperCase())?String(classRank).toUpperCase():"F";
-    const baseClassStatRanks=baseClassRank==="S"
-      ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
-      :{Magic:baseClassRank,Mana:baseClassRank,Body:baseClassRank,Power:baseClassRank,Knowledge:baseClassRank};
     const statRanks=options.governmentHead
       ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
-      :baseClassStatRanks;
+      :{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"};
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
     const character={
