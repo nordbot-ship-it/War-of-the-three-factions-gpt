@@ -1874,3 +1874,15 @@ The original documentation bootstrap created the project implementation records 
 The exact missing final instruction from Diplomacy System Design (4) remains unavailable. The user has now independently supplied the trap-detection mechanics in the current conversation; only the trap requirements written under the current task above are authorized for implementation. Do not infer any of the still-missing dungeon-artwork or unused-tile requirements from other chats, summaries, or assistant recollections.
 
 ## Mandatory pre-code documentation gate
+## Current follow-up: close remaining integration-test failures (2026-12-26)
+
+**User request:** Fix the remaining implementation/test failures from the shared-combat integration run.
+
+### Requirements and acceptance criteria
+
+1. World dungeon fallback garrisons use the canonical Human body baseline and class-preferred item catalogue. Their expected attack power is computed from the actual item equipped and the shared rank/Power model; tests must not assume a specific F-rank material's rating. Weapons remain flat damage and are not counted a second time as general equipment.
+2. One-off intelligence trade money follows the same buyer/seller semantics as Intelligence Supplier Agreements: the buyer is debited and seller is credited in the selected denomination. For a player sale to a country, country silver/copper/gold decreases and player currency in that same denomination increases. No denomination conversion occurs.
+3. A stale-quote regression mutates the seller's dossier/report data while the quote is still within its one-day lifetime; it must fail with a seller-dossier/report-list validation error, with no funds or reports transferred. The independent expiry rule remains: a quote expires at the start of the next in-game day and an unchanged quote must fail as expired.
+4. No gameplay balance formula is weakened to satisfy a stale test. Update only incorrect assertions/fixtures when they conflict with the already documented directional trade semantics or actual catalogue entries.
+5. Full acceptance run: both JavaScript syntax checks pass and the repository's full integration workflow passes all tests with zero failures. Existing save compatibility is preserved; no save schema/version bump.
+
