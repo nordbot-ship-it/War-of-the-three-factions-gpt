@@ -1233,3 +1233,45 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Vassal baseline and final size/damage factors: `90359cb502b3668ca8372d65ea98b18f102653d8`, `4ed3c6fba3054f04a27797fcb6e08426483c0cfe`.
 - Returned expedition helper/page/Worker: `c333ba3324d1433001a86260e2af1bebe3e8c19f`, `5549cca9b589e5af9eb11b0a28fc4a33795de421`, `c6fc057997d97439fa5be3b858908c47a2c242c2`, `6b820f7b39942202e08368b585dba517d2b2c4ae`.
 - Final Vassal save-health regression: `e87824330e692b142485301586644c4b4eae3765`.
+
+
+## 2026-12-26 — Diplomatic cross-border party and member movement
+
+**Status:** Implemented on main. All six focused cross-border tests pass. The full configured suite reports 424 passed and one unrelated rival Vassal battle-progression failure.  \
+**Requirements-first specification commit:** `10cf51c1001e6d057c5864d557b91355ec0ce055`.  \
+**Cross-border scheduler implementation commit:** `a18d6963d79ce373e50e3c6d27c758888d4ff917`.  \
+**Atomic country-accounting guard commit:** `207e4535edbed1f04f787ddef227a441f3d7653f`.  \
+**Regression-test commits:** `3d13e89268ee95e8bf54b106dcabee1183f877ac`, `bb9b75ed3c3bacde4c1b779dcc3d5af49901b97a`.  \
+**Browser scheduler cache commit:** `59cb4bd868f47a97656623cf711439953c9a4186`.  \
+**System/design documentation commits:** `31fbbdd395ae59d8a90306dba426af3f2c36f68d`, `71575cb511e1f2062142ecc5bc61c3520c13906d`.  \
+**Validated code/test head:** `bb9b75ed3c3bacde4c1b779dcc3d5af49901b97a`.  
+**No save schema/version migration.**
+
+### Behavior implemented
+
+- Reuses the existing ten-day party reorganization pass for occasional individual cross-border transfers. No new daily or per-turn optimization loop was added.
+- A foreign party destination is eligible only when the source and destination country records show a reciprocal friendly, cooperative, or allied stance and the destination's existing permitsForeignAdventurers flag is explicitly true. Missing, one-sided, neutral, unfriendly, hostile, or at-war relations and closed borders block entry.
+- Individual adventurers may occasionally leave their active party to join a more attractive existing party in the best eligible partner country. Destination choice combines the member's existing relationship fit, party fame/renown/reputation/organization, country reputation/attractiveness, and a small party-capacity/helping bonus.
+- The ordinary individual transfer chance is 1.5–5%; strained relationships raise it to 4–8%; severe Trust/Bond damage or betrayal raises it to 7–12%. Diplomatic access and destination improvement remain mandatory; low Trust/Bond never overrides closed or unfriendly borders.
+- Individual transfers share the existing four-move-per-country-per-review cap, use at most one best eligible foreign destination country and at most 12 foreign party candidates, and use the existing touched-party protection and 20-day party-change cooldown plus a 30-day country-change cooldown.
+- An individual foreign transfer updates the source and destination party rosters, member party/country IDs, source/destination country population and active/adventurer counts, and both country rank pools. It preserves the global world population/active totals. A departing source-party leader is replaced by a remaining member.
+- Whole-party movement continues to use the existing world expedition migration path. A country with reputation at or below 25 has a stronger exodus preference; a cooperative exchange from a more stable country is also eligible when the destination country is at least 8 reputation points better and country attractiveness is at least 25 points better. The party migration chance is capped at 12% per eligible migration check.
+- Whole-party migration requires the same reciprocal diplomacy and explicit foreign-entry permission. Its roster and country membership remain at the source during travel; the existing arrival handler changes party/member country references and country population/rank accounting once after arrival.
+- Migrations are processed before the ten-day individual reorganization pass so a party entering travel is excluded from individual transfers in that review.
+- Updated the scheduler script cache token. Existing same-country reorganization, expedition systems, diplomatic progression/controls, and save format remain unchanged.
+
+### Files changed
+
+- world-raid-scheduler.js — bilateral diplomacy/entry gate, best partner-country selection, low-frequency individual foreign party transfers, country accounting/rank-pool refresh, and smaller cooperative whole-party migration chance.
+- tests/world-raid-scheduler.test.cjs — foreign-entry permission and reciprocity denial, eligible individual transfer/country counts, unfriendly/closed-border denial, whole-party migration border denial, cooperative whole-party exchange, and arrival-time accounting.
+- index.html — refreshed the world raid scheduler cache token.
+- SYSTEMS.md and DESIGN_DECISIONS.md — documented the actual diplomacy gate, transfer limits, movement/accounting rules, and no-save-migration boundary.
+- IMPLEMENTATION_SPEC.md — current-chat requirements and acceptance criteria were committed before gameplay/source edits.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #52071014169**, at validated head `bb9b75ed3c3bacde4c1b779dcc3d5af49901b97a`: JavaScript syntax checks and embedded index.html / dev.html script syntax checks **passed**.
+- All six cross-border-specific regression cases **passed**, including reciprocal access, permission denial, individual foreign transfer accounting, closed/unfriendly border denial, whole-party border denial, and stable-country cooperative migration.
+- Existing same-country party reorganization cadence, relationship/betrayal, roster/capacity, and migration-by-travel regressions also passed in the same run.
+- Full configured suite: **425 tests, 424 passed, 1 failed**. The remaining failure is outside this task: tests/rival-world-raid-integration.test.cjs:633, “battle results update the Vassal record, its proxy unit, and its attached stack independently”. It throws “The canonical world-battle progression copier is required for rival roster write-back” from rival-runner.js:314. Concurrent rival battle-progression/ownership work changed engine.js and rival-runner.js; this party-mobility task did not modify those files.
+- The overall repository suite is not recorded as fully green. Focused cross-border and party scheduler regressions plus the JavaScript/embedded-page syntax checks passed.
