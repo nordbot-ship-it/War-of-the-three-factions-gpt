@@ -28,6 +28,7 @@ function worldRaidDecisionOffset(id) {
  }
  return (hash >>> 0) % 5;
 }
+const MIN_RIVAL_RAID_INTEL_CONFIDENCE=35;
 function freshRivalReportedDungeonIds(simulationState,currentTurnOverride=null) {
  const world=simulationState?.world||{},intel=world.intelligence?.demonLord||{};
  const reports=Array.isArray(intel.reports)?intel.reports:[];
@@ -41,11 +42,10 @@ function freshRivalReportedDungeonIds(simulationState,currentTurnOverride=null) 
   if(!dossier||!Array.isArray(dossier.facts)||!dossier.facts.length)continue;
   const confidence=Math.max(0,Math.min(100,Number(report.confidence)||0));
   const dossierConfidence=Math.max(0,Math.min(100,Number(dossier.confidence??confidence)||0));
-  if(confidence<=0||dossierConfidence<=0)continue;
+  if(confidence<MIN_RIVAL_RAID_INTEL_CONFIDENCE||dossierConfidence<MIN_RIVAL_RAID_INTEL_CONFIDENCE)continue;
   const reportTurn=Math.max(1,Math.floor(Number(report.turn||report.day)||currentTurn));
   const dossierTurn=Math.max(1,Math.floor(Number(dossier.lastUpdatedTurn)||reportTurn));
-  const effectiveTurn=Math.max(reportTurn,dossierTurn);
-  const ageTurns=Math.max(0,currentTurn-effectiveTurn);
+  const ageTurns=Math.max(0,currentTurn-reportTurn,currentTurn-dossierTurn);
   const staleAfterTurns=Math.max(1,Math.floor(Number(report.staleAfterTurns)||24));
   if(ageTurns>staleAfterTurns)continue;
   const prior=byId.get(id);
