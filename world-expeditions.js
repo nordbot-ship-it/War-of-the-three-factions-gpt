@@ -1,9 +1,10 @@
 (function(root,factory){
-  const api=factory();
+  const api=factory(root);
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   if(root)root.WorldExpeditions=api;
-})(typeof window!=="undefined"?window:globalThis,function(){
+})(typeof window!=="undefined"?window:globalThis,function(root){
   "use strict";
+  const warManagement=root?.WarManagement||(typeof require==="function"?require("./war-management.js"):null);
   const VERSION=1;
   const TERRAIN_COST=Object.freeze({
     plains:1,forest:1.3,riverland:1.25,desert:1.4,mountains:2,hills:1.25,
@@ -303,17 +304,26 @@
       if(previous&&["in_transit","encounter"].includes(previous.status))throw new Error("This party is already travelling or engaged.");
       if(previous&&day<=Number(previous.orderLockUntilDay||0))throw new Error("This party is recovering from its last expedition and cannot be redirected yet.");
     }
-    if(demonLordId){
+    const warId=options.warId?String(options.warId):null;
+    const warSide=options.warSide?String(options.warSide):null;
+    if(warId){
+      if(!warManagement)throw new Error("War management is not loaded.");
+      const war=warManagement.getWar(world,warId,day*3);
+      if(!war||war.status!=="active")throw new Error("The requested war is not active.");
+      if(!["attacker","defender"].includes(warSide))throw new Error("A war expedition must identify its side.");
+      if(!warManagement.canDeployWarParty(world,warId,warSide,day*3))throw new Error("This war side already has ten outgoing parties deployed.");
+    } else if(demonLordId){
       const deployed=countDeployedExpeditions(world,demonLordId,day)-(isDeployedExpedition(previousExpedition)?1:0);
       if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("This Demon Lord already has three parties deployed.");
-      assertNoDeployedMemberOverlap(world,demonLordId,Array.isArray(options.members)?options.members:[],previousExpedition?.id,day);
     }
+    if(demonLordId)assertNoDeployedMemberOverlap(world,demonLordId,Array.isArray(options.members)?options.members:[],previousExpedition?.id,day);
     const origin=String(options.originTileId||""),destination=String(options.destinationTileId||"");
     const members=Array.isArray(options.members)?options.members:[];
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     const id=idFor(e,"expedition"),expedition={
       id,kind:String(options.kind||"npc"),partyId:partyId||null,demonLordId:demonLordId||null,
+      warId,warSide,warParty:!!warId,
       raidPartySlot:Number.isInteger(Number(options.raidPartySlot))?Number(options.raidPartySlot):null,
       name:String(options.name||"Unknown Expedition"),
       countryId:options.countryId||null,faction:options.faction||null,
@@ -383,14 +393,24 @@
     const existing=getPlayerExpedition(world,options.day,raidPartyId);
     if(!Array.isArray(options.members)||!options.members.length)throw new Error("Select at least one member for your raiding party before dispatching.");
     if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("This raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
-    const deployed=countDeployedExpeditions(world,"player",options.day)-(isDeployedExpedition(existing)?1:0);
-    if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("Your Demon Lord already has three parties deployed. Recall a party home before sending another.");
+    const warId=options.warId?String(options.warId):null,warSide=options.warSide?String(options.warSide):null;
+    if(warId){
+      if(!warManagement)throw new Error("War management is not loaded.");
+      const war=warManagement.getWar(world,warId,options.day*3);
+      if(!war||war.status!=="active"||!warManagement.canDeployWarParty(world,warId,warSide,options.day*3))
+        throw new Error("This war side cannot deploy another party.");
+    }else{
+      const deployed=countDeployedExpeditions(world,"player",options.day)-(isDeployedExpedition(existing)?1:0);
+      if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("Your Demon Lord already has three parties deployed. Recall a party home before sending another.");
+    }
     assertNoDeployedMemberOverlap(world,"player",options.members,existing?.id,options.day);
     if(existing){
       purgeExpeditionEvents(e,existing.id);
       existing.status="archived";existing.missionStatus="superseded";existing.archivedDay=Number(options.day)||1;
     }
-    return createPlayerRecord(world,tiles,{...options,raidPartyId});
+    const expedition=createPlayerRecord(world,tiles,{...options,raidPartyId,warId,warSide,warParty:!!warId});
+    if(warId){expedition.warId=warId;expedition.warSide=warSide;expedition.warParty=true;}
+    return expedition;
   }
   function redirectPlayer(world,tiles,destinationTileId,day,members,raidPartyId){
     const e=ensure(world,day),expedition=getPlayerExpedition(world,day,raidPartyId);
