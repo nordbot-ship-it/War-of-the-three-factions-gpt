@@ -144,7 +144,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-expeditions.js?v=three-party-expeditions-20261226-1"></script>
 <script src="world-raid-scheduler.js?v=party-reorganization-20261226-2"></script>
 <script src="demon-lord-simulation.js?v=raid-intel-priority-20261226-1"></script>
-<script src="rival-runner.js?v=rival-home-defense-returned-20261226-12"></script>
+<script src="rival-runner.js?v=rival-battle-progression-20261226-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
 <script>
@@ -278,16 +278,27 @@ function buildRivalDemonLordRaidRoster(lord,sim,{marching=false}={}){
  });
 }
 function summarizeRivalRaidRoster(members){
- const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise","rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isVassal","isDemonLord","isLeader","_raidMemberType","attachedVassalId","stackUnitId","stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","kills","veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId"];
+ const fields=["id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise",
+ "rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily","elementalAffinity","attackElement",
+ "damage","baseDamage","baseSpellDamage","defense","defence","armor","physicalResistance","magicalResistance","magicAttackMultiplier",
+ "lifestealPercent","baseStats","speed","range","role","vassalId","vassal","isVassal","isDemonLord","isLeader","isAdventurer",
+ "isNamedAdventurer","adventurer","_raidMemberType","ownerDemonLordId","deferCreatureEvolution","attachedVassalId",
+ "stackUnitId","stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","kills","veterancy","veterancyRecord",
+ "veterancyXP","veterancySP","veterancyStars","veterancyBaseName","veterancyRank","veterancyLevel","veterancyTitle",
+ "veterancyBadge","veterancyPersonality","veterancySkillState","veterancyPerks","veterancyModifiers","equipment","position",
+ "floorId","canUseWeapons","isHumanoid","stats","statRanks","statInvestment","statProgress","statPoints","allocatedStats",
+ "attributes","sp","skills","activeSkills","passiveSkills","startingSkill","unlockedSkills","unlockedSkillIds",
+ "unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds","classProgression","classPersonality",
+ "creatureSkillPools","skillPools","evolution","evolutionMilestones","evolutionHistory","evolutionRootId"];
  return (members||[]).map(member=>{const out={};for(const key of fields)if(member?.[key]!==undefined)out[key]=copyRivalRaidData(member[key]);return out;});
 }
-function applyRivalRaidRosterToSimulation(sim,members){
- return applyRivalDemonLordRaidRosterToSimulation(sim,members);
+function applyRivalRaidRosterToSimulation(sim,members,engine){
+ return applyRivalDemonLordRaidRosterToSimulation(sim,members,engine);
 }
 async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
  const index=state?.world?.demonLordCohorts,scheduler=state?.world?.expeditions?.scheduler;
  const noOp={getRivalDemonLordActor:()=>null,getRivalDemonLordDefenderActor:()=>null,
-  onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
+  getDemonLordOwner:()=>null,onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
  if(!index?.ready||!(index.databaseId||index.storageSetId)||!scheduler)return noOp;
  const expeditions=state.world.expeditions?.parties||{},encounters=state.world.expeditions?.encounters||[];
  const knownLordIds=new Set([...Object.values(index.cohortIds||{}).flat(),...Object.values(index.subCohortIds||{}).flat(),...Object.values(index.territoryToDemonLordId||{})].map(String));
@@ -356,6 +367,7 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
  return {
   getRivalDemonLordActor:id=>contexts.get(String(id))?.marchingActor||null,
   getRivalDemonLordDefenderActor:id=>contexts.get(String(id))?.defenderActor||null,
+  getDemonLordOwner:id=>contexts.get(String(id))?.sim?.player||null,
   onRivalRaidRosterUpdated:(id,roster,role)=>{
    const context=contexts.get(String(id));if(!context)return;
    context.raidResolved=true;
@@ -370,7 +382,7 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
    for(const {lord,sim,marchingActor,defenderActor,fullHomeRoster,updatedMembers,raidResolved} of contexts.values()){
     if(raidResolved){
      const mergedRoster=fullHomeRoster.map(member=>updatedMembers.get(String(member.id))||member);
-     applyRivalRaidRosterToSimulation(sim,mergedRoster);
+     applyRivalRaidRosterToSimulation(sim,mergedRoster,engine);
      const player=sim.player||{};
      if(["dead","defeated"].includes(String(player.status||""))||Number(player.hp)<=0)lord.status="dead";
      else if(String(player.status||"")==="captured")lord.status="captured";
@@ -1672,7 +1684,8 @@ window.addEventListener('message',async event=>{
         completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
         resolveBattle:context=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
-         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24});
+         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24,
+          resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
         }
        });
       }finally{await raidProfiles.finish();}
