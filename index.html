@@ -1802,6 +1802,7 @@ function settleUrbanAssault(choice,claimTerritory){
   const percentage=Math.min(100,Math.max(0,Number($('urbanAssaultCasualtyRate').value)||0));
   const result=window.FantasyWars.resolveUrbanAssault({
    assault,choice,claimTerritory,
+   battlePopulationCasualties:Number(assault.populationCasualties??assault.defenderLosses??0),
    casualtyFraction:choice==='destroy'?percentage/100:undefined
   });
   const el=$('warManagementPanel')?.querySelector('#wmFeedback');
