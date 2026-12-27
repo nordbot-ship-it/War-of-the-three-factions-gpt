@@ -1896,6 +1896,8 @@
       divineWarCooldownUntilTurn:Math.max(Number(existing?.divineWarCooldownUntilTurn)||0,Number(actor.divineWarCooldownUntilTurn)||0),
       divineWarAPLockStartTurn:Math.max(Number(existing?.divineWarAPLockStartTurn)||0,Number(actor.divineWarAPLockStartTurn)||0),
       divineWarAPLockUntilTurn:Math.max(Number(existing?.divineWarAPLockUntilTurn)||0,Number(actor.divineWarAPLockUntilTurn)||0),
+      nationalLeadership:clone(actor.nationalLeadership||existing?.nationalLeadership||{}),
+      playstyle:clone(actor.playstyle||existing?.playstyle||{}),
       members:list(actor.members||actor.army).map(member=>clone(member)),
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
