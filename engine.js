@@ -2962,8 +2962,16 @@
     return ["Long Sword","Sword and Shield","Spear","Martial Gauntlet"];
   }
   function assignPreferredWeaponLoadout(unit) {
-    if(!unit||unit.id==="player"||!unitCanUseWeapons(unit)||!window.GameItemCatalog?.list)return null;
+    if(!unit||unit.id==="player")return null;
     unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
+    if(!unitCanUseWeapons(unit)){
+      for(const slot of ["weapon","staff","mainHand","offHand"]){
+        const item=unit.equipment[slot];
+        if(item&&["weapon","staff"].includes(item.kind))unit.equipment[slot]=null;
+      }
+      return null;
+    }
+    if(!window.GameItemCatalog?.list)return null;
     if(unit.equipment.weapon||unit.equipment.staff)return unit.equipment.weapon||unit.equipment.staff;
     const preferences=preferredWeaponTypesForUnit(unit),items=[
       ...window.GameItemCatalog.list({kind:"weapon"}),
@@ -6013,7 +6021,7 @@ function blockRatingFor(unit,category="melee") {
       if(unit.isNamedAdventurer||unit.isAdventurer||unit.unitKey||unit.veterancyRecord)applyVeterancyState(unit);
       else unit.veterancyPersonality=normalizePlaystyle(unit.veterancyPersonality??unit.veterancy?.personality??{});
       unit.playstyle=averagePlaystyleProfiles(unit.classPersonality,unit.veterancyPersonality);
-      if(unitCanUseWeapons(unit))assignPreferredWeaponLoadout(unit);
+      assignPreferredWeaponLoadout(unit);
     }
     return units;
   }
