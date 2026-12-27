@@ -675,7 +675,24 @@ function applyRivalDemonLordDiplomacyDelta(delta){
  }
  if(deltaId){market.appliedRivalDeltas.push(deltaId);if(market.appliedRivalDeltas.length>1000)market.appliedRivalDeltas=market.appliedRivalDeltas.slice(-1000);}
 }
-async function processRivalDemonLordCohorts(targetGlobalTurn){
+async function buildRivalDivineWarContext(){
+ const world=state?.world||{},wars=world.wars||{},context={};
+ for(const [lordId,untilTurn] of Object.entries(wars.declarationCooldowns||{})){
+  const previous=context[String(lordId)]||{};
+  context[String(lordId)]={...previous,divineWarCooldownUntilTurn:Math.max(Number(previous.divineWarCooldownUntilTurn)||0,Number(untilTurn)||0)};
+ }
+ for(const war of Object.values(wars.records||{})){
+  if(!war||war.status!=="active"||!war.divine||!war.apDisabledLordId)continue;
+  const lordId=String(war.apDisabledLordId),previous=context[lordId]||{};
+  context[lordId]={
+   ...previous,
+   divineWarAPLockStartTurn:Math.max(Number(previous.divineWarAPLockStartTurn)||0,Number(war.graceUntilTurn||war.declaredTurn)+1),
+   divineWarAPLockUntilTurn:Math.max(Number(previous.divineWarAPLockUntilTurn)||0,Number(war.endsTurn)||0)
+  };
+ }
+ return context;
+}
+function processRivalDemonLordCohorts(targetGlobalTurn){
  const index=state?.world?.demonLordCohorts;
  if(!state?.started||!index?.ready||!(index.databaseId||index.storageSetId))return null;
  if(rivalDemonLordProcessingPromise)return rivalDemonLordProcessingPromise;
@@ -693,8 +710,9 @@ async function processRivalDemonLordCohorts(targetGlobalTurn){
   };
   const intelligenceTargets=buildRivalDemonLordIntelTargets();
    const diplomacyContext=buildRivalDemonLordDiplomacyContext();
-   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext},showProgress,()=>runRivalTurns({
-   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,intelligenceTargets,diplomacyContext,
+   const warContext=buildRivalDivineWarContext();
+   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext,warContext},showProgress,()=>runRivalTurns({
+   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,intelligenceTargets,diplomacyContext,warContext,
    onRecordsSaved:actors=>registerWorldRivalDemonLordActors(actors,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)),
    io:{loadRecords:ids=>loadDemonLordRecordsByIds(databaseId,ids),saveRecords:records=>saveDemonLordCohort(databaseId,records)}
   }));
