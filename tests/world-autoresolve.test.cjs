@@ -866,12 +866,18 @@ test("default world dungeon guards use Human base damage and preferred weapons",
     random: () => 0.5
   });
   const guardian = result.battleReport.powerBreakdown.defender.unitBreakdown[0];
-  const preferredWeapons = window.GameItemCatalog.list({ kind: "weapon" })
-    .filter(item => item.weaponType === "Sword and Shield" && item.rank === "F")
-    .sort((a, b) => Number(b.rating) - Number(a.rating));
-  assert.ok(preferredWeapons.length > 0, "the catalogue must contain a F-rank Tank weapon");
-  assert.equal(guardian.effectiveAttackPower, 1 + preferredWeapons[0].rating / 100,
-    "default Tank garrison uses Human base 1 plus the flat damage from its strongest available F-rank preferred weapon");
+  const expectedTank = {
+    id: "expected-default-tank", className: "Tank", classRank: "F", rank: "F",
+    overallRank: "F", role: "tank", isHumanoid: true, canUseWeapons: true,
+    baseDamage: 1, damage: 1, equipment: {}
+  };
+  const preferredWeapon = E.assignPreferredWeaponLoadout(expectedTank);
+  assert.ok(preferredWeapon, "the catalogue must assign a preferred F-rank Tank weapon");
+  const expectedPower = (1 + E.weaponEffectiveRating(preferredWeapon) / 100);
+  assert.equal(guardian.effectiveAttackPower, expectedPower,
+    "default Tank garrison uses Human base 1 plus its actual preferred weapon as flat damage");
+  assert.equal(guardian.equipmentMultiplier, 1,
+    "the weapon is not counted a second time as generic equipment");
   assert.equal(guardian.equipmentMultiplier, 1,
     "the weapon is not counted a second time as generic equipment");
 });
