@@ -111,6 +111,28 @@ test("strategic action selection prefers playstyle actions without excluding val
   assert.ok(actions.some(action=>action.id===chosen?.id));
   assert.equal(Simulation.chooseStrategicAction([{id:"trade"}],"fighter",{ambition:50,pragmatism:50},5,"other").id,"trade");
 });
+
+test("rivals without raid targets prioritize dungeon intelligence regardless of playstyle", () => {
+  const actions = [
+    { id: "personal_combat", weight: 100, preferredFor: ["fighter", "zerger", "trickster"] },
+    { id: "room_expansion", weight: 100, preferredFor: ["general", "mastermind"] },
+    { id: "dungeon_scout", type: "intel_operation", weight: 1, strategicObjective: "discover_raid_targets" },
+    { id: "country_survey", type: "intel_operation", weight: 1, strategicObjective: "gather_intelligence" }
+  ];
+  for (const style of Simulation.PLAYSTYLES) {
+    const chosen = Simulation.chooseStrategicAction(actions, style.id,
+      { ambition: 50, pragmatism: 50 }, 42, "no-targets|" + style.id);
+    assert.equal(chosen.id, "dungeon_scout",
+      style.id + " must gather a dungeon target before returning to ordinary objectives");
+  }
+  const fallback = Simulation.chooseStrategicAction([
+    { id: "room_expansion", weight: 100 },
+    { id: "country_survey", strategicObjective: "gather_intelligence", weight: 1 }
+  ], "fighter", {}, 42, "fallback-intel");
+  assert.equal(fallback.id, "country_survey",
+    "when no dungeon candidate is available, other legal intelligence remains ahead of ordinary actions");
+});
+
 test("one aggregated strategic cycle spends AP and adjusts remaining AP when territory increases",async()=>{
   const lord={id:"rival-test",level:1,territoryIds:["FR-1"],territoryCount:1,ap:{maxPerTurn:100,simulationBudgetPerCycle:900},
     playstyle:{id:"general"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},scheduler:{}};
