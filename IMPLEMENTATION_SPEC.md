@@ -2450,3 +2450,48 @@ The existing tests validate important individual bridges, but they do not establ
 - A fresh ORDER intelligence mission produces its own country report/dossier; only that country gains target authorization; the scheduler dispatches toward the newly known target only after the report is completed.
 - No prewritten rival `knownDungeonIds`, directly injected rival report/dossier, mock combat outcome, or transient-memory-only save is accepted as a substitute for the relevant production path.
 - Existing tests continue to pass; the complete configured suite is green; no save-format change, schema/version bump, or unrelated gameplay/balance change is introduced.
+
+
+## Current task — Deterministic party departure after recorded betrayal or abandonment
+
+**Status:** Requirements recorded before gameplay edits; implementation pending the user's explicit approval of the proposed change set.  
+**Date:** 2026-12-26 (America/Los_Angeles).  
+**Verified pre-change main commit:** `3e480e510e69706b3078ce4167e92dfc9bbf8412`.  
+**Save rule:** Preserve save compatibility. Do not change IndexedDB schema/version or introduce a save migration.
+
+### Existing gap
+
+The current party reorganization code recognizes a betrayal relationship only as a high-propensity tier and still applies a 90–96% random transfer roll. It also retains ordinary destination-improvement and party/member eligibility constraints that can prevent departure. The profile currently does not treat recorded abandonment as an equivalent reason to leave. The engine's betrayal and abandonment record functions already know the affected victim IDs, but the named-adventurer conduct record does not currently retain a direct victim-to-offender link for party reorganization to consume.
+
+### Proposed confirmed behavior
+
+1. A named Adventurer who is directly recorded as the victim of a party member's betrayal or abandonment must leave that party at the first safe reorganization opportunity. This is a deterministic 100% departure rule, not a probability bonus.
+2. Persist the exact offender ID on the affected victim's existing conduct record when `recordBetrayal` or `recordAbandonment` runs. The scheduler must match that recorded offender to a current party member; an unrelated betrayal/abandonment elsewhere must not cause false departures. Existing saves without these optional arrays remain readable; no schema/version migration is allowed.
+3. A betrayed/abandoned member bypasses the ordinary party-switch random roll, destination-appeal improvement threshold, and 20-day party-change cooldown. They must not remain in the offending party merely because the destination is only similarly ranked or a random roll failed.
+4. Prefer the best available destination party. Same-country reassignment remains subject to ordinary active-party, availability, capacity, uniqueness, and roster-integrity checks. A foreign destination remains subject to the existing reciprocal friendly/cooperative/allied stance and explicit destination foreign-adventurer permission; forced departure must never bypass diplomacy or border-entry rules.
+5. If no eligible destination party can accept the member during that review, remove them from the offending party and leave them as an active unassigned adventurer (`partyId: null`) in their current country. Preserve their country affiliation, adventurer registry entry, population/active counts, and rank pools. Do not silently retain them in the offending party.
+6. Resolve any source-party singleton/disbanding case safely using the game's existing party lifecycle conventions. Do not leave duplicate or orphaned roster membership, stale leader IDs, or a party record in an invalid state.
+7. A member whose Trust/Bond is low without a recorded direct betrayal/abandonment retains the existing probabilistic party-choice behavior. The new deterministic rule is reserved for the explicit recorded event.
+8. Keep the bounded ten-day scheduler review and existing per-country transfer caps; do not add a daily full-registry scan or alter whole-party migration behavior.
+
+### Proposed implementation files and tests
+
+- `engine.js`: record exact victim/offender links for betrayal and abandonment in existing Adventurer conduct data.
+- `world-raid-scheduler.js`: recognize direct betrayal/abandonment, force departure without chance/appeal/cooldown vetoes, apply destination and unassigned fallback, and maintain source/destination roster integrity.
+- `tests/world-raid-scheduler.test.cjs` plus the existing engine conduct/social regression test file: deterministic 100% betrayal departure, deterministic abandonment departure, no false departure for unrelated offenders, cooldown and low-appeal override, cross-border diplomacy still enforced, no-destination unassignment, and source-party singleton handling.
+- `index.html` only if the scheduler script cache token must be refreshed.
+- `IMPLEMENTATION_LOG.md`: record exact changed files, tests, results, and commit SHAs after implementation.
+- Update `SYSTEMS.md` and `DESIGN_DECISIONS.md` only after the behavior is approved and implemented.
+
+### Acceptance criteria
+
+1. A recorded betrayal targeting a current party member causes that victim to leave the offending party with 100% certainty at the next safe reorganization review, regardless of RNG seed, ordinary cooldown, or destination appeal score.
+2. A recorded abandonment targeting a current party member produces the same deterministic departure.
+3. A betrayal/abandonment record targeting someone else does not force this member to leave.
+4. A legal same-country destination receives the member with both rosters and leadership references consistent. A foreign move still requires all existing bilateral diplomacy and destination-entry checks.
+5. When no legal destination exists, the victim is unassigned from the offending party but remains an active Adventurer in the same country; country/global population and active totals do not change.
+6. Source parties reduced to one member or zero members are resolved consistently with existing lifecycle rules; no stale party or member references remain.
+7. Ordinary strained/low-Trust members continue to use the current probabilistic rules; the existing ten-day cadence, work caps, and whole-party migration behavior remain unchanged.
+8. Focused scheduler, engine conduct, migration, and relevant lifecycle tests pass. JavaScript syntax and embedded-page checks pass.
+9. No save format, IndexedDB schema/version, migration, or unrelated diplomacy rule changes are introduced.
+
