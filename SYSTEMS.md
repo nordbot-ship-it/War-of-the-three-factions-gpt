@@ -634,6 +634,8 @@ All tactical combatants use shared hit, formation, defensive reaction, armor, re
 - Non-humanoid creatures cannot equip ordinary humanoid weapons or staffs. Existing saved equipment that violates this anatomy rule is removed during profile hydration; saves are not migrated or version-bumped.
 - Martial Gauntlet is a supported weapon type with entries for every existing material/rank pair. Class skill profiles provide preferred weapon types; generated and hydrated Adventurers equip a suitable item in their preferred order. Specialization refreshes the weapon preference and loadout.
 - Adventurers use the canonical Human template for base HP, size, speed, range, and damage. Ordinary field Adventurers remain F-stat-profiled until their level-50 specialization. Specialization applies the new class-rank stat profile while preserving allocated stat points. S-rank profiles begin with two class-focus S attributes and the remaining attributes at A; the focus is Body/Power for physical classes, Magic/Mana for Mage, Magic/Knowledge for Healer, and Knowledge/Mana for Support.
+
+- Generated default world dungeon garrisons use the canonical Human base body (including base damage 1) and assign Tank/role-preferred weapons. Role no longer supplies a separate garrison base-damage value.
 - Demon Lord Power investment is the canonical Body investment; Magic investment is the canonical Magic investment. Tactical and strategic calculations read those canonical investment pools for both paired attributes.
 
 No save format or save-version change is part of these rules.
