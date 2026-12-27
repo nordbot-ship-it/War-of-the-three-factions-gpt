@@ -497,7 +497,7 @@
         world.owners = world.owners || {};
         for (const territoryId of allTerritories) world.owners[territoryId] = 'chaos';
       }
-      if (inheritedUnits.length) {
+      if (inheritedUnits.length && options.territoryChoice !== 'divided') {
         victor.armies = victor.armies || { stacks: [] };
         victor.armies.stacks = [...list(victor.armies.stacks), ...inheritedUnits];
       }
@@ -546,8 +546,19 @@
     if (!lord.territoryGroups.some(group => group.id === 'main')) {
       lord.territoryGroups.unshift({ id: 'main', territoryIds: [], vassalIds: [], unsupervisedSinceDay: null });
     }
-    const assigned = new Set(lord.territoryGroups.flatMap(group => group.territoryIds));
-    for (const territoryId of territories) if (!assigned.has(territoryId)) lord.territoryGroups[0].territoryIds.push(territoryId);
+    const claimed = new Set();
+    for (const group of lord.territoryGroups) {
+      group.territoryIds = group.territoryIds.filter(territoryId => {
+        if (claimed.has(territoryId)) return false;
+        claimed.add(territoryId);
+        return true;
+      });
+    }
+    for (const territoryId of territories) if (!claimed.has(territoryId)) {
+      lord.territoryGroups[0].territoryIds.push(territoryId);
+      claimed.add(territoryId);
+    }
+    lord.territoryGroups = lord.territoryGroups.filter((group,index) => index === 0 || group.territoryIds.length > 0);
     lord.territoryGroups[0].territoryIds = [...new Set(lord.territoryGroups[0].territoryIds)];
     return lord.territoryGroups;
   }
@@ -575,6 +586,7 @@
     if (!selected.length) throw new Error('A territory group must contain at least one territory.');
     if (selected.some(territoryId => !list(lord.territoryIds).map(id).includes(territoryId))) throw new Error('Every grouped territory must belong to this Demon Lord.');
     const main = groups.find(group => group.id === 'main');
+    if (!validateVassalInGroup(lord, main, options.day)) throw new Error('A living Vassal must remain stationed in the main territory group before creating a split group.');
     const newId = id(options.id || 'group-' + (groups.length + 1));
     if (groups.some(group => group.id === newId)) throw new Error('Territory group IDs must be unique.');
     if (main.territoryIds.length - selected.length < 1) throw new Error('The main group must retain at least one territory.');
@@ -623,7 +635,28 @@
     const currentDay = Math.max(1, integer(day, 1));
     const groups = ensureTerritoryGroups(lord);
     const collapsed = [];
-    for (const group of groups) {
+    const main = groups.find(group => group.id === 'main');
+    if (groups.length > 1) {
+      if (validateVassalInGroup(lord, main, currentDay)) main.unsupervisedSinceDay = null;
+      else if (main.unsupervisedSinceDay == null) main.unsupervisedSinceDay = currentDay;
+      if (main.unsupervisedSinceDay != null && currentDay - main.unsupervisedSinceDay >= GROUP_VASSAL_GRACE_DAYS) {
+        for (const group of groups.filter(item => item.id !== 'main')) {
+          main.territoryIds.push(...group.territoryIds);
+          const groupTerritories = new Set(group.territoryIds);
+          const lostTroops = list(lord.armies?.stacks).filter(unit =>
+            groupTerritories.has(id(unit.territoryId || unit.stationTerritoryId || unit.homeTerritoryId)) ||
+            id(unit.territoryGroupId) === group.id);
+          lord.armies = lord.armies || { stacks: [] };
+          lord.armies.stacks = list(lord.armies.stacks).filter(unit => !lostTroops.includes(unit));
+          list(lord.units).filter(unit => groupTerritories.has(id(unit.territoryId || unit.homeTerritoryId)) || id(unit.territoryGroupId) === group.id)
+            .forEach(unit => { unit.status = 'dead'; unit.hp = 0; });
+          collapsed.push({ groupId: group.id, territoryIds: [...group.territoryIds], troopsLost: lostTroops.length, reason: 'main_group_unstaffed' });
+        }
+        lord.territoryGroups = [main];
+        main.unsupervisedSinceDay = currentDay;
+      }
+    }
+    for (const group of [...lord.territoryGroups]) {
       if (group.id === 'main') continue;
       if (validateVassalInGroup(lord, group, currentDay)) {
         group.unsupervisedSinceDay = null;
@@ -631,7 +664,6 @@
       }
       if (group.unsupervisedSinceDay == null) group.unsupervisedSinceDay = currentDay;
       if (currentDay - group.unsupervisedSinceDay < GROUP_VASSAL_GRACE_DAYS) continue;
-      const main = groups.find(item => item.id === 'main');
       main.territoryIds.push(...group.territoryIds);
       const groupTerritories = new Set(group.territoryIds);
       const lostTroops = list(lord.armies?.stacks).filter(unit =>
@@ -641,7 +673,7 @@
       lord.armies.stacks = list(lord.armies.stacks).filter(unit => !lostTroops.includes(unit));
       list(lord.units).filter(unit => groupTerritories.has(id(unit.territoryId || unit.homeTerritoryId)) || id(unit.territoryGroupId) === group.id)
         .forEach(unit => { unit.status = 'dead'; unit.hp = 0; });
-      collapsed.push({ groupId: group.id, territoryIds: [...group.territoryIds], troopsLost: lostTroops.length });
+      collapsed.push({ groupId: group.id, territoryIds: [...group.territoryIds], troopsLost: lostTroops.length, reason: 'group_unstaffed' });
       lord.territoryGroups = lord.territoryGroups.filter(item => item.id !== group.id);
     }
     if (collapsed.length) {
