@@ -381,7 +381,46 @@
     return { partyId: id(party.id), memberIds, fromCountryId: id(from.id), toCountryId: id(to.id) };
   }
 
+  function validatePeaceConcessions(war, offer, options = {}) {
+    const proposerSide = offer.fromSide;
+    const recipientSide = proposerSide === 'attacker' ? 'defender' : 'attacker';
+    const registry = options.registry || null;
+    const countries = options.countries || registry?.countries || {};
+    const fromId = id(war[proposerSide]?.countryId);
+    const toId = id(war[recipientSide]?.countryId);
+    const from = countries[fromId], to = countries[toId];
+    if ((Number(offer.gold) > 0 || Number(offer.intelligence) > 0 || list(offer.partyIds).length) && (!from || !to)) {
+      throw new Error('Both countries must be present to apply peace concessions.');
+    }
+    if (Number(offer.gold) > 0) {
+      const balance = Number.isFinite(Number(from.gold)) ? Number(from.gold) :
+        Number.isFinite(Number(from.resources?.gold)) ? Number(from.resources.gold) : Number(from.raidTreasury) || 0;
+      if (balance < Number(offer.gold)) throw new Error('The offering country does not have enough gold for this peace concession.');
+    }
+    if (Number(offer.intelligence) > 0 && (Number(from.intelligence) || 0) < Number(offer.intelligence)) {
+      throw new Error('The offering country does not have enough intelligence for this peace concession.');
+    }
+    const seen = new Set();
+    for (const partyId of list(offer.partyIds).map(id)) {
+      if (seen.has(partyId)) throw new Error('A peace offer cannot transfer the same party more than once.');
+      seen.add(partyId);
+      const party = registry?.parties?.[partyId];
+      if (!party || id(party.countryId) !== fromId) throw new Error('The offered adventurer party is not owned by the offering country.');
+      if (party.status && party.status !== 'active') throw new Error('Only an active adventurer party can be transferred in a peace agreement.');
+      if (party.worldRaidExpeditionId || party.worldRaidOperationId || party.raidMissionId || party.intelMissionId) {
+        throw new Error('An expedition or mission party cannot be transferred before it returns.');
+      }
+      const memberIds = list(party.memberIds).map(id);
+      if (memberIds.some(memberId => !registry.adventurers?.[memberId] && !registry.governmentHeads?.[memberId])) {
+        throw new Error('Every party member must be present to transfer this party.');
+      }
+    }
+    return true;
+  }
+
   function applyPeaceConcessions(war, offer, options = {}) {
+    if (offer.concessionsApplied) throw new Error('Peace concessions have already been applied.');
+    validatePeaceConcessions(war, offer, options);
     const proposerSide = offer.fromSide;
     const recipientSide = proposerSide === 'attacker' ? 'defender' : 'attacker';
     const registry = options.registry || null;
@@ -407,17 +446,24 @@
     if (current - war.declaredTurn < HUMAN_PEACE_MIN_DAYS * 3) throw new Error('White peace cannot be concluded before ninety days of war.');
     const offer = war.offers.find(item => item.id === id(offerId) && item.status === 'pending');
     if (!offer || offer.toSide !== side) throw new Error('This peace offer is not awaiting this side.');
-    offer.respondedTurn = current;
-    offer.accepted = !!accept;
-    offer.status = accept ? 'accepted' : 'rejected';
     if (accept) {
+      // Validate and apply all concessions before changing offer/war status. A failed
+      // transfer leaves the offer pending and cannot partially settle the war.
       applyPeaceConcessions(war, offer, options);
+      offer.respondedTurn = current;
+      offer.accepted = true;
+      offer.status = 'accepted';
       war.peaceSettlement = clone(offer);
       war.result = 'white_peace';
       applyTerritorySettlement(world, war, options);
       war.status = 'settled';
       war.settledTurn = current;
       war.events.push({ turn: current, type: 'white_peace_accepted', offerId: offer.id });
+    } else {
+      offer.respondedTurn = current;
+      offer.accepted = false;
+      offer.status = 'rejected';
+      war.events.push({ turn: current, type: 'white_peace_rejected', offerId: offer.id });
     }
     return clone(war);
   }
@@ -536,11 +582,11 @@
       war.result = 'attacker_victory';
     } else if (defender > attacker * 1.18 && lossesD <= lossesA * 1.2) {
       war.result = 'defender_victory';
-    } else if (current - war.declaredTurn >= HUMAN_PEACE_MIN_DAYS * 3 && Math.abs(lossesA - lossesD) <= Math.max(5, Math.max(lossesA, lossesD) * 0.1)) {
-      war.result = 'white_peace';
-    } else return { status: 'active', result: null };
-    if (war.result === 'white_peace' && !war.peaceSettlement) {
-      war.peaceSettlement = { borderSettlement: 'restore_original' };
+    } else {
+      // Ninety days only makes mutual negotiation available. It never settles a
+      // human-human war automatically or bypasses the opponent's response.
+      return { status: 'active', result: null,
+        peaceEligible: current - war.declaredTurn >= HUMAN_PEACE_MIN_DAYS * 3 };
     }
     applyTerritorySettlement(world, war, { registry: result.registry });
     war.status = 'settled';
@@ -985,11 +1031,20 @@
     const main = groups.find(group => group.id === 'main');
     if (!main || !main.territoryIds.length || groups.some(group =>
       id(group.id) === id(options.groupId || 'conquered-' + (groups.length + 1)))) return false;
-    if (!validateVassalInGroup(victor, main, options.day)) return false;
+    const mainVassals = list(victor.vassals).filter(vassal => {
+      const station = id(vassal?.stationTerritoryId || vassal?.territoryId || vassal?.assignedTerritoryId);
+      return station && main.territoryIds.includes(station) &&
+        !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(vassal?.status || 'loyal').toLowerCase()) &&
+        Number(vassal?.hp ?? vassal?.maxHp ?? 1) > 0 && !vassal?.expeditionId && !vassal?.intelMissionId;
+    });
+    if (!mainVassals.length) return false;
     const overseer = list(victor.vassals).find(vassal => id(vassal?.id) === id(options.vassalId));
-    return !!overseer &&
+    const overseerAlive = !!overseer &&
       !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(overseer.status || 'loyal').toLowerCase()) &&
       Number(overseer.hp ?? overseer.maxHp ?? 1) > 0 && !overseer.expeditionId && !overseer.intelMissionId;
+    // Moving the sole main-group overseer would violate the requirement that every
+    // retained group, including the main group, remains independently staffed.
+    return overseerAlive && mainVassals.some(vassal => id(vassal.id) !== id(options.vassalId));
   }
 
   function retainDividedTerritories(victor, territoryIds, options = {}) {
@@ -1111,7 +1166,7 @@
     isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, isBilateralTruced, canAttack,
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
     addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
-    respondWhitePeace, transferPeaceGold, transferPeaceIntelligence, transferPeaceParty, applyPeaceConcessions,
+    respondWhitePeace, transferPeaceGold, transferPeaceIntelligence, transferPeaceParty, validatePeaceConcessions, applyPeaceConcessions,
     calculateWarSideStrength, resolveHumanHumanWar, resolveUrbanAssault,
     recordTerritoryChange, applyTerritorySettlement, setTerritoryCountryOwner, isTerritoryProtected, settleWar, processTurn,
     recordPopulationCasualties, applyOrderHomelandDefense, resolveDemonLordDefeat, ensureTerritoryGroups,
