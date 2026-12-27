@@ -2056,7 +2056,7 @@ Preserve existing save compatibility. Keep per-Lord relationships, agreements, m
 
 ## Follow-up task: Wire the dedicated rival home-defender roster into the live scheduler path
 
-**Status:** Requirements recorded; implementation pending.
+**Status:** Implemented and CI-verified on main; see completion record below.
 **Date:** 2026-12-26 (America/Los_Angeles).
 **Verified main baseline:** `a58faac13f1e802b951f03bba23a56cba7279cde`.
 **Current relevant blobs:** `index.html` = `7044a46fc456021082d5a5cdf2d25d69ceebdebc`; `world-raid-scheduler.js` = `98eee6f0b85e74e8f96352a415c942d15e6d4a37`; `rival-runner.js` = `c46daecac73ffe9cf139a64240fe41a4ee2e20b3`; `tests/rival-world-raid-integration.test.cjs` = `cf37d790b448f03eb84b0755e808f585f52276f5`.
@@ -2114,12 +2114,20 @@ Preserve existing save compatibility. Keep per-Lord relationships, agreements, m
 - Relevant integration tests, scheduler tests, syntax checks and configured CI all pass.
 - No save-format version change or migration.
 
+### Implementation completion — verified
+
+- The live page now passes both marching and home-defender actor providers to the scheduler through the tested page adapter.
+- The page-to-profile callback preserves the `attacker` / `defender` role.
+- Page and Worker runner cache versions are synchronized. The regression suite checks these URLs.
+- Current main preserves the completed implementation from commits `0a41354721db3f192f7e123f492654a9e0ac7bc9`, `fca646989866b91d4dd5555c8ea8ed80db285c7a`, `18bbed281449497e1c400b0f8c3a66da0517567e`, `0ff0703a827f7c6ba9c0a16b61491178392fabce`, `a3948ae4ef8778055882807218eb60ce0e8f7ad6`, and `fb2e931b6edb629ab0635cbcf8f6512a7b8f771a`.
+- GitHub Actions run `52057913100` (**399 passed, 0 failed**) and the later current-main run `52058039461` (**399 passed, 0 failed**) both passed. GitHub Pages run `52058037975` succeeded. No save migration or version change.
+
 
 ---
 
 ### Final integration addendum: Canonical shared diplomacy contracts and proposals
 
-**Status:** Required follow-up within the same rival-intelligence implementation. Added after review found the original market delta context did not yet carry `world.diplomacy` contract/proposal records. No gameplay source edits are made before this addendum.
+**Status:** Core shared-state reconciliation is implemented on main; actor-scope hydration and multi-Lord isolation tests remain open. The configured current-main suite passes 399 tests, but the addendum acceptance criteria are not yet fully proven.
 
 #### Required canonical ownership
 
