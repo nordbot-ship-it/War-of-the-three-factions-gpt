@@ -2197,3 +2197,53 @@ Preserve existing save compatibility. Keep per-Lord relationships, agreements, m
 
 **Final gameplay/test commit:** `3d93a130a662710e0b6d010f9e350b25598d658f`.  
 **Final validation:** GitHub Actions Tactical skill AI checks run [#1318](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52058631500) — **success**, **402 passed, 0 failed**. GitHub Pages build [#2387](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52058630718) — **success**. No save schema/version migration or destructive rewrite.
+
+
+## Current task: Rebalance creature health against the real combat formulas; restore Wolf natural damage; exclude returned expeditions from home-defense travel locks
+
+**Status:** Requirements specified before gameplay/source edits.  
+**Date:** 2026-12-26 (America/Los_Angeles).  
+**Verified pre-code main commit:** `c584a950ee82aac22ac978dea2b6236967c633df`.  
+**Pre-code IMPLEMENTATION_SPEC.md blob:** `a1a6a8733e261c7ac72504a4d3f9f17b8f6b8d5f`.  
+**Save rule:** Preserve existing save compatibility; do not add a save-version bump or migration.
+
+### Confirmed user requirements
+
+1. **Do not recalculate or flatten creature natural-damage values as a balancing method.** Preserve each catalogue creature's authored natural base damage and the existing evolution-stage damage growth. Remove the previous non-humanoid stack-size cap that constrained aggregate natural damage to the single Primordial Dragon's 68-point reference. Keep humanoid natural/base damage at 1 and Demon Lord base damage at 5, as already specified.
+2. The universal **Wolf's natural base damage is 7**, restored from the pre-combat-rework catalogue at commit `ae6eb59939458d12898141575410c135abef850b`. It must not be 1. Universal Slime remains at least 1 (currently 1).
+3. The canonical Human base-character template must have **45 base HP**, including `baseStats.hp`. The canonical Demon Lord and all 11 Demon Lord race profiles must remain at **100 base HP**, including `baseResources.hp` and `baseStats.hp`.
+4. Rebalance the base HP of every universal and race-summon creature around the actual combat pipeline, not around a fixed Dragon damage cap. A creature's base HP is per individual; a stack's total HP is per-individual HP multiplied by its actual count. Stack count already multiplies aggregate attack output in the shared physical/spell formulas, so do not multiply per-individual HP by maximum stack size a second time.
+5. The health calculation must account for the existing flat weapon rating conversion, stat-rank scaling, Power/Magic scaling, staff percentage, ordinary skill output, body size, defense and physical/magical resistance. The existing combat rules remain authoritative:
+   - Physical: `(base damage + weapon rating / 100) × Power scaling × skill coefficient × attacker count`.
+   - Magical: `base spell damage × Magic scaling × (1 + staff rating / 10000) × attacker count`.
+   - Weapon rating remains flat damage (1,000 rating = +10 damage); it is not a damage multiplier. A 1,000-rated staff adds 10% to the spell/effect output.
+6. Use a representative same-rank attack profile derived from actual rank equipment values and the existing stat-rank multipliers. Size and defensive profile may increase the individual health pool, but the result must remain bounded by practical combat time-to-defeat: ordinary same-rank attackers should generally need several successful attacks, large S-rank Dragons and Golems should have the largest base health pools and require materially more attacks, strong burst/ultimate skills should still matter, and normal encounters must not drift toward 100-hit fights. S-rank Dragons/Golems must be visibly tougher than ordinary same-rank creatures.
+7. Generated evolution forms must inherit the new root HP calibration and continue using the existing evolution HP multipliers. Their natural damage and existing evolution damage progression must not be altered by the HP balancing pass.
+8. Existing saved creature stacks must receive the current catalogue per-individual/max HP through normal hydration without losing their current health percentage, individual-stack HP allocation, injuries, Veterancy, evolution or equipment. No destructive save rewrite or schema migration.
+9. In the live rival home-defense preparation, an expedition whose `missionStatus` is `returned` must not contribute travelling member IDs, even if its status field is still `arrived`. Keep the existing physical-member-ID rule for active `in_transit`, `encounter` and genuinely deployed `arrived` expeditions.
+
+### Health calibration model to implement and regression-test
+
+Use the shared combat's actual rank multipliers and catalogue weapon progression as the reference, rather than hard-coded creature damage caps. The expected same-rank standard attack reference should include a representative physical skill (coefficient 1.5, from the existing generated active-skill range) and a representative spell base (40, the midpoint of the generated spell range), each using the exact rank's flat weapon/staff value and the current Power/Magic stat-rank multipliers. Calibrate individual HP against the stronger expected normal physical/magical lane, then apply bounded size and defensive-profile factors. Keep an explicit modest elite multiplier for S-rank Dragon/Golem roots so they are the largest base-health profiles. Record the implemented constants in SYSTEMS.md and cover the resulting expected hit ranges in tests. This is an HP rebalance only: catalogue natural damage remains species-authored, with the explicit Wolf restoration above.
+
+### Required implementation files and tests
+
+- `data/monster_catalogue.js`: Human base HP 45; Wolf base damage 7 and matching baseStats.damage.
+- `data/race_monster_catalogue.js`: remove the 68-point non-humanoid natural-stack damage cap for both roots and generated evolutions; calibrate per-individual HP for all 140 universal/race roots before generating evolutions; keep humanoid and Demon Lord damage rules unchanged.
+- `engine.js`: synchronize current catalogue HP into saved creature stacks during normal hydration while preserving health ratios and individual HP; do not alter their natural damage as part of hydration.
+- `rival-runner.js` and `index.html`: centralize or share travelling-member extraction and exclude `missionStatus: "returned"` before building home defenders.
+- `tests/creature-base-data.test.cjs`: replace the obsolete 68-point stack cap assertions with regressions for Human/Demon Lord HP anchors, Wolf 7 / Slime 1 damage, preservation of natural damage above the old cap, health scaling across ranks/sizes, largest S Dragon/Golem HP, stack total-HP behavior, and evolution HP propagation.
+- `tests/creature-evolution.test.cjs` or focused engine tests: verify saved-stack HP recalibration preserves the current HP percentage and individual HP state.
+- `tests/rival-world-raid-integration.test.cjs`: verify returned expeditions (including `status: "arrived", missionStatus: "returned"`) do not remove the Lord or returned members from home defense, while genuinely deployed expedition IDs still do.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document the confirmed HP anchors, real-formula health model, preserved natural-damage rules, returned-expedition behavior, actual files/tests/commits, and observed validation results.
+
+### Acceptance criteria
+
+1. Human base HP and baseStats HP are exactly 45; Demon Lord and each Demon Lord race profile remain exactly 100 HP and baseResources HP.
+2. Wolf and Wolf baseStats natural damage are exactly 7; Slime natural damage remains at least 1.
+3. No non-humanoid root or evolved form is truncated to `68 / maxStack`; authored natural damage and existing evolution damage multipliers remain intact.
+4. All 140 base summonable creature roots receive rank-, equipment-, stat-, skill-, size- and defense-aware HP. S-rank Dragon and Golem roots have the largest base HP pools. Evolved forms inherit the balanced root HP through the existing 1.35 / 1.8 / 2.4 stage multipliers.
+5. A representative same-rank attacker does not one-shot large S-rank Dragons/Golems, and ordinary same-rank creatures do not require anything approaching 100 successful attacks. Regression tests assert the actual expected ranges using the current shared formulas.
+6. Existing saved stacks adopt current per-individual/max HP on hydration while preserving current HP percentage and individual member HP distribution; no save version change/migration.
+7. A returned expedition never marks its member IDs as travelling for home-defense exclusion, even when its expedition status is stale `arrived`; genuine deployed expeditions still exclude only their listed members.
+8. Existing race, equipment, combat, evolution, raid and save-compatibility regressions continue to pass.
