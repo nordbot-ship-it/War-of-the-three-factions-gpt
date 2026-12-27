@@ -1010,3 +1010,60 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 
 - None for the confirmed passive Demon Lord kill share and trap-owner XP scope. Territory ownership that cannot be positively verified uses the 1% outside-territory rate, by design.
 
+
+
+## 2026-12-26 — Add autonomous rival intelligence market/deal AI and correct physical home-defense presence
+
+**Status:** Implemented and CI-verified.  
+**Pre-code specification commit:** `6c4833ef1e846c20ec7b70c0b369115377835467`.  
+**Final verified gameplay/test commit:** `d9eb9547ac48a4c8eafab64c62cf746c80c967d8`.
+
+### Behavior implemented
+
+- Rival Demon Lords can buy or sell target-specific intelligence from/to neighboring known countries through the existing quote/complete market pipeline. Eligibility requires genuine seller-owned reports/dossiers, an information improvement, valid currency/funds, and existing transfer validation/provenance.
+- Rival AI can propose the existing Intelligence Sharing and Intelligence Supplier Agreements. Sharing uses the existing two-way Bond >=60 eligibility gate and normal acceptance pipeline. Supplier agreements use existing supplier/buyer direction, Knowledge-based weekly rates, currency wallet, initial prepayment, recurring billing, partial final period, 90-day expiry, and payment-default termination.
+- Intel Broker strongly prefers market and treaty actions. Other playstyles have lower availability weights adjusted by diplomacy, greed, pragmatism, caution, deceitfulness, and the rival's own trust/Bond relationship with the neighbor.
+- Rival actions use the real local neighboring countries identified from the world country-border adjacency index. They do not select from an arbitrary global top-five country list.
+- Rival Demon Lord identity is distinct from the player in relationship calculations, fear, offer acceptance, proposals/responses, market ownership, transaction IDs, and intelligence report ownership. Per-Lord relationships, treaties, market activity, and acquired intelligence persist with that Lord.
+- Page and Worker simulation receive compact neighbor-only country/leader/wallet/intelligence context. Country-side currency/report/dossier/transaction changes are emitted as deterministic compact deltas and merged into canonical world state exactly once. Shared global country registry and market state are excluded from each Lord's own simulation serialization.
+- Daily diplomacy processing is advanced through each rival's cohort window so treaties, supplier payments, expirations, proposals, and diplomacy state progress on simulated days.
+- Home-defense profile preparation now uses a separate defender roster from the marching roster. Actual active expedition member IDs determine who is away; a Demon Lord remains eligible to defend unless he is physically listed as travelling. A single living Demon Lord is sufficient to form a defending party.
+- Existing base-only summon filter remains. No evolved-form recruitment was added.
+
+### Files changed
+
+- `engine.js` — rival owner identity, report attribution, actor-aware relationships/fear/diplomacy, rival market/deal action candidates and executors, cooldown/duplicate checks.
+- `index.html` — per-Lord neighbor context, canonical delta merge and idempotency, physical home-defense roster selection/persistence.
+- `rival-runner.js` — context hydration, daily diplomacy ticking, stripped shared context during serialization, compact delta generation, home roster helper.
+- `rival-worker.js` — pass neighbor diplomacy context into background rival simulation.
+- `world-raid-scheduler.js` — defender roster access and single-Demon-Lord defense.
+- `tests/rival-diplomacy-ai.test.cjs` — one-off buying/selling, independent Lord identity, sharing Bond gate, supplier direction and billing, playstyle preference.
+- `tests/rival-world-raid-integration.test.cjs` — actual travelling-member home-defense filtering.
+- `.github/workflows/tactical-skill-ai.yml` — include the new rival intelligence suite.
+
+### Key commits
+
+- Specification-first task requirements: `6c4833ef1e846c20ec7b70c0b369115377835467`.
+- Initial market and treaty candidate/execution implementation: `3c3917f7888a88ce95802dc9c24f51ed15a4342c`.
+- Neighbor context and canonical world delta plumbing: `9c80e7873c5e4481f67aa17517b03e138bbf81a2`, `4841a3fb2c66e7557aea541c99f5612a14b7bad1`.
+- Separate home-defense roster and travel-ID filtering: `836d164e412c556e002189d2b2fa9fe8fa4eb756`, `475d41ba569eebb157da774b5c2703b9a2d6658c`.
+- Market/diplomacy regression suite and CI inclusion: `fdabc2558e76e05169eb7259a6ef6deee76d6026`, `40ca14d98c4d016da586195f517467ff3310af6c`.
+- Acting-rival report and diplomacy identity corrections: `96d5b94c838fce8ad7b873fdbc7b877f8265015a`, `10b4cc569e194b854796d67624ad81817e09792d`, `e77b9801179cf0f72067fd2f3485e2ed20987fab`.
+- Shared delta idempotency and first-time deal cooldown/preference correction: `bece6acdbd8a98a3e427fa9609092f0067287518`, `d9eb9547ac48a4c8eafab64c62cf746c80c967d8`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #1286**, commit `d9eb9547ac48a4c8eafab64c62cf746c80c967d8`: **success**.
+- Configured Node regression suite: **398 passed, 0 failed**.
+- New market/deal tests cover quote/complete buy, sale provenance and denomination balances, per-Lord transaction identity, sharing's bilateral Bond rule, supplier direction/first payment, and Intel Broker weighting.
+- New home-defense test covers a Lord staying home while a Vassal group travels, removal of the actual travelling Vassal/stack, and removal of the Lord only when his own ID appears on the expedition.
+- No save schema/version change, migration, or destructive rewrite.
+
+### Explicitly not implemented in this task
+
+- Personal training; separate XP/training action.
+- Territory conquest/annexation and war opportunity analysis (War Update).
+- Independent personal-combat strategic action.
+- New formation, role-slot, specialized-deployment, reinforcement, or reserve-planning system.
+- Recruitment of evolved creature forms.
+- Demon Lord XP/level requirement, SP amount, or stat-investment balance changes.
