@@ -388,8 +388,8 @@ test("canonical creature profiles define Human, Slime, and every Demon Lord base
   const demonLord = templates.demon_lord;
   const slime = E.catalogs.units.slime;
   assert.equal(human.baseXP, 50);
-  assert.equal(human.hp, 65);
-  assert.equal(human.baseStats.hp, 65);
+  assert.equal(human.hp, 45);
+  assert.equal(human.baseStats.hp, 45);
   assert.equal(human.size, 1);
   assert.equal(slime.hp, 10);
   assert.equal(slime.baseStats.hp, 10);
