@@ -335,12 +335,14 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  // are projected. Ordinary home-garrison stacks remain in the unified database.
  const isEligible = !isDead && recordStatus === "active" && simulated && members.length > 0;
  const safeDay = Math.max(1, Math.floor(Number(day) || 1));
+ const persistedSimulationState=rivalSimulationStateFromRecord(lord);
+ const knownDungeonIds=persistedSimulationState
+  ? deriveRivalKnownDungeonIds(lord,persistedSimulationState)
+  : (Array.isArray(lord.knownDungeonIds)?[...new Set(lord.knownDungeonIds.map(String))]:[]);
  return {
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
   tileId: territoryId, members,
-  knownDungeonIds: deriveRivalKnownDungeonIds(lord).length
-   ? deriveRivalKnownDungeonIds(lord)
-   : (Array.isArray(lord.knownDungeonIds) ? [...lord.knownDungeonIds].map(String) : []),
+  knownDungeonIds,
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
    Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
