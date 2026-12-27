@@ -1,0 +1,207 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const War = require("../war-management.js");
+const Expeditions = require("../world-expeditions.js");
+const Simulation = require("../demon-lord-simulation.js");
+
+const map = [
+  { id: "A", neighbors: ["B"], terrain: "plains" },
+  { id: "B", neighbors: ["A", "C"], terrain: "plains" },
+  { id: "C", neighbors: ["B"], terrain: "plains" }
+];
+
+function divineWar(world = {}, turn = 1, targetType = "demon_lord") {
+  return War.declareDemonLordWar(world, {
+    turn,
+    declaringLord: { id: "dl-a", level: 10 },
+    targetType,
+    target: { id: targetType === "demon_lord" ? "dl-b" : "country-b" }
+  });
+}
+
+test("divine war requires level 10 and records a single grace turn", () => {
+  const world = {};
+  assert.throws(() => War.declareDemonLordWar(world, {
+    turn: 1, declaringLord: { id: "dl-a", level: 9 },
+    targetType: "demon_lord", target: { id: "dl-b" }
+  }), /level 10/);
+  const war = divineWar(world);
+  assert.equal(war.kind, "divine_demon_lord");
+  assert.equal(war.graceUntilTurn, 2);
+  assert.equal(war.endsTurn, 91);
+  assert.equal(War.isWarOpponent(world, war.id,
+    { type: "demon_lord", id: "dl-a" }, { type: "demon_lord", id: "dl-b" }, 2), false);
+  assert.equal(War.isWarOpponent(world, war.id,
+    { type: "demon_lord", id: "dl-a" }, { type: "demon_lord", id: "dl-b" }, 3), true);
+});
+
+test("Demon Lord divine war protects both Demon Lords from outsiders", () => {
+  const world = {}, war = divineWar(world);
+  assert.equal(War.isProtectedFromOutside(world, { type: "demon_lord", id: "dl-a" }, 3), true);
+  assert.equal(War.isProtectedFromOutside(world, { type: "demon_lord", id: "dl-b" }, 3), true);
+  assert.equal(War.canAttack(world, {
+    turn: 3, attacker: { type: "human_country", id: "country-x" },
+    target: { type: "demon_lord", id: "dl-b" }
+  }), false);
+  assert.equal(War.canAttack(world, {
+    turn: 3, warId: war.id, attacker: { type: "demon_lord", id: "dl-a" },
+    target: { type: "demon_lord", id: "dl-b" }
+  }), true);
+});
+
+test("Demon Lord vs human divine war protects only the declaring Demon Lord", () => {
+  const world = {}, war = divineWar(world, 1, "human_country");
+  assert.equal(war.kind, "divine_human_country");
+  assert.equal(War.isProtectedFromOutside(world, { type: "demon_lord", id: "dl-a" }, 3), true);
+  assert.equal(War.isProtectedFromOutside(world, { type: "human_country", id: "country-b" }, 3), false);
+  assert.equal(War.canAttack(world, {
+    turn: 3, attacker: { type: "demon_lord", id: "dl-x" },
+    target: { type: "human_country", id: "country-b" }
+  }), true);
+});
+
+test("divine AP lock starts after grace, lasts through turn 90, and declaration cooldown follows settlement", () => {
+  const world = {}, lord = { id: "dl-a", level: 10 };
+  const war = War.declareDemonLordWar(world, {
+    turn: 1, declaringLord: lord, targetType: "demon_lord", target: { id: "dl-b" }
+  });
+  assert.equal(War.canRegenerateAP(world, "dl-a", 2), true);
+  assert.equal(War.canRegenerateAP(world, "dl-a", 3), false);
+  assert.equal(War.canRegenerateAP(world, "dl-a", 91), false);
+  assert.equal(War.canRegenerateAP(world, "dl-a", 92), true);
+  const settled = War.settleWar(world, War.getWar(world, war.id), 91, { declaringLord: lord });
+  assert.equal(settled.status, "settled");
+  assert.equal(lord.divineWarCooldownUntilTurn, 181);
+  assert.throws(() => War.declareDemonLordWar(world, {
+    turn: 150, declaringLord: lord, targetType: "demon_lord", target: { id: "dl-c" }
+  }), /cooldown/);
+  assert.doesNotThrow(() => War.declareDemonLordWar(world, {
+    turn: 182, declaringLord: lord, targetType: "demon_lord", target: { id: "dl-c" }
+  }));
+});
+
+test("surviving Demon Lords receive a bilateral truce after their divine war", () => {
+  const world = {}, war = divineWar(world);
+  War.settleWar(world, War.getWar(world, war.id), 91, { attackerAlive: true, defenderAlive: true });
+  assert.equal(War.isBilateralTruced(world,
+    { id: "dl-a" }, { id: "dl-b" }, 92), true);
+  assert.equal(War.isBilateralTruced(world,
+    { id: "dl-a" }, { id: "dl-c" }, 92), false);
+});
+
+test("two different Demon Lords can independently declare war on the same human country", () => {
+  const world = {};
+  const a = War.declareDemonLordWar(world, {
+    turn: 1, declaringLord: { id: "dl-a", level: 10 },
+    targetType: "human_country", target: { id: "country-b" }
+  });
+  const b = War.declareDemonLordWar(world, {
+    turn: 1, declaringLord: { id: "dl-c", level: 10 },
+    targetType: "human_country", target: { id: "country-b" }
+  });
+  assert.notEqual(a.id, b.id);
+  assert.equal(Object.values(world.wars.records).filter(item => item.status === "active").length, 2);
+});
+
+test("human-human wars require ninety days before mutually accepted white peace", () => {
+  const world = {};
+  const war = War.declareHumanWar(world, {
+    turn: 1, kind: "human_human", attackingCountry: { id: "country-a" },
+    defendingTarget: { id: "country-b" }
+  });
+  assert.throws(() => War.offerWhitePeace(world, war.id, "attacker",
+    { borderSettlement: "restore_original" }, 270), /ninety days/);
+  const offer = War.offerWhitePeace(world, war.id, "attacker", {
+    borderSettlement: "restore_original", gold: 100, intelligence: 10, partyIds: ["party-1"]
+  }, 271);
+  assert.equal(offer.status, "pending");
+  assert.equal(War.respondWhitePeace(world, war.id, offer.id, "defender", true, 271).result, "white_peace");
+});
+
+test("country casualties reduce authoritative population without going negative", () => {
+  const country = { currentPopulation: 100, populationLost: 0 };
+  assert.deepEqual(War.recordPopulationCasualties(country, 35), {
+    requested: 35, applied: 35, remainingPopulation: 65
+  });
+  assert.equal(War.recordPopulationCasualties(country, 1000).applied, 65);
+  assert.equal(country.currentPopulation, 0);
+  assert.equal(country.populationLost, 100);
+});
+
+test("territory grouping unlocks at level five, requires a stationed Vassal, and applies halved AP", () => {
+  const lord = {
+    id: "dl-a", level: 5, territoryIds: ["A", "B", "C"],
+    vassals: [{ id: "v1", status: "loyal", hp: 100, maxHp: 100 }],
+    armies: { stacks: [] }
+  };
+  assert.throws(() => War.createTerritoryGroup({ ...lord, level: 4 }, ["B"], { vassalId: "v1" }), /level 5/);
+  const group = War.createTerritoryGroup(lord, ["B", "C"], { id: "east", vassalId: "v1", day: 1 });
+  assert.deepEqual(group.territoryIds, ["B", "C"]);
+  assert.deepEqual(lord.territoryGroups[0].territoryIds, ["A"]);
+  assert.equal(War.territoryGroupAPMultiplier(lord), 0.5);
+  assert.equal(Simulation.getMaximumAP(5, 3, 2), 350);
+  assert.equal(Simulation.getMaximumAP(5, 3, 3), 175);
+});
+
+test("an unsupervised group collapses after seven days and destroys its stationed troops", () => {
+  const lord = {
+    id: "dl-a", level: 5, territoryIds: ["A", "B"],
+    vassals: [{ id: "v1", status: "loyal", hp: 100, maxHp: 100 }],
+    armies: { stacks: [{ id: "troop-1", territoryGroupId: "east" }] }
+  };
+  War.createTerritoryGroup(lord, ["B"], { id: "east", vassalId: "v1", day: 1 });
+  lord.vassals[0].status = "dead";
+  assert.deepEqual(War.processTerritoryGroups(lord, 2).collapsed, []);
+  assert.deepEqual(War.processTerritoryGroups(lord, 8).collapsed, []);
+  const result = War.processTerritoryGroups(lord, 9);
+  assert.equal(result.collapsed.length, 1);
+  assert.deepEqual(lord.territoryGroups.map(group => group.id), ["main"]);
+  assert.equal(lord.armies.stacks.length, 0);
+  assert.equal(War.territoryGroupAPMultiplier(lord), 1);
+});
+
+test("direct Demon Lord or Vassal kill transfers divided territory and surviving units", () => {
+  const world = { countries: { territoryCountry: { B: "old-country" } }, owners: { B: "chaos" } };
+  const defeated = { id: "dl-b", territoryIds: ["B"], territoryCount: 1, armies: { stacks: [{ id: "old" }] } };
+  const victor = { id: "dl-a", territoryIds: ["A"], territoryCount: 1, armies: { stacks: [] } };
+  const result = War.resolveDemonLordDefeat(world, {
+    defeatedLord: defeated, victoriousDemonLord: victor, reason: "direct_kill",
+    killerType: "demon_lord_or_vassal", unitsByTerritory: { B: [{ id: "survivor", territoryId: "B" }] }
+  });
+  assert.deepEqual(result.transferredTerritories, ["B"]);
+  assert.equal(result.inheritedUnits.length, 1);
+  assert.deepEqual(victor.territoryIds, ["A", "B"]);
+  assert.equal(world.countries.territoryCountry.B, "dl-a");
+  assert.equal(world.owners.B, "chaos");
+  assert.equal(defeated.status, "dead");
+});
+
+test("destroying every Demon Lord core transfers territory but wipes every remaining unit", () => {
+  const world = {};
+  const defeated = { id: "dl-b", territoryIds: ["B", "C"], territoryCount: 2, armies: { stacks: [] } };
+  const victor = { id: "dl-a", territoryIds: ["A"], armies: { stacks: [] } };
+  const result = War.resolveDemonLordDefeat(world, {
+    defeatedLord: defeated, victoriousDemonLord: victor, reason: "all_cores_destroyed",
+    killerType: "demon_lord_or_vassal",
+    unitsByTerritory: { B: [{ id: "unit-b" }], C: [{ id: "unit-c" }] }
+  });
+  assert.deepEqual(victor.territoryIds, ["A", "B", "C"]);
+  assert.equal(result.inheritedUnits.length, 0);
+  assert.equal(result.deletedUnits.length, 2);
+  assert.equal(defeated.armies.stacks.length, 0);
+});
+
+test("human destruction of the last core releases every territory as neutral to its country", () => {
+  const world = { countries: { territoryCountry: { B: "old-country", C: "old-country" } }, owners: { B: "chaos", C: "chaos" } };
+  const defeated = { id: "dl-b", territoryIds: ["B", "C"], territoryCount: 2, armies: { stacks: [] } };
+  const result = War.resolveDemonLordDefeat(world, {
+    defeatedLord: defeated, reason: "human_last_core", killerType: "human_party",
+    liberatingCountryId: "order-country",
+    unitsByTerritory: { B: [{ id: "unit-b" }], C: [{ id: "unit-c" }] }
+  });
+  assert.equal(result.deletedUnits.length, 2);
+  assert.equal(world.countries.territoryCountry.B, "order-country");
+  assert.equal(world.countries.territoryCountry.C, "order-country");
+  assert.equal(world.owners.B, "neutral");
+  assert.equal(world.owners.C, "neutral");
+});
