@@ -144,7 +144,11 @@ test("active ten-party war deployments and rival roster slots survive save reloa
   });
   assert.equal(repeated.filter(item => item.side === "attacker").length, 0);
   assert.equal(War.countDeployedWarParties(saved, loadedWar.id, "attacker", 6), 10);
-  assert.equal(Object.values(loadedScheduler.pendingOperations).filter(operation => operation.warId === loadedWar.id).length, 10);
+  const reloadedOperations = Object.values(loadedScheduler.pendingOperations)
+    .filter(operation => operation.warId === loadedWar.id);
+  assert.equal(reloadedOperations.filter(operation => operation.warSide === "attacker").length, 10);
+  assert.equal(reloadedOperations.filter(operation => operation.warSide === "defender").length, 1);
+  assert.equal(reloadedOperations.length, 11);
 });
 
 test("human-country defenders deploy war-tagged parties against a Demon Lord divine-war attacker", () => {
