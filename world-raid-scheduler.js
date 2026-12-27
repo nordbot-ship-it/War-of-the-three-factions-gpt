@@ -1851,6 +1851,9 @@
     const record={
       id:String(actor.id),name:String(actor.name||"Rival Demon Lord"),countryId:actor.countryId||null,
       faction:String(actor.faction||"chaos").toLowerCase(),tileId:String(actor.tileId),
+      territoryIds:[...new Set((list(actor.territoryIds).length?actor.territoryIds:[actor.tileId]).map(String))],
+      territoryCount:Math.max(1,number(actor.territoryCount,list(actor.territoryIds).length||1)),
+      level:Math.max(1,Math.floor(number(actor.level,1))),rank:String(actor.rank||"E"),
       members:list(actor.members||actor.army).map(member=>clone(member)),
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
@@ -2037,8 +2040,21 @@
       }
       const alliedCountryIds=list(war.coalition?.attackerCountryIds).map(String);
       const countries=[...new Set([hostId,...alliedCountryIds])].map(countryId=>registry.countries?.[countryId]).filter(Boolean);
-      const targetSites=state.dungeonSites.filter(site=>String(site.ownerDemonLordId||"")===targetLordId&&site.tileId);
       const targetLord=state.rivalDemonLords.find(item=>String(item.id)===targetLordId);
+      if(targetLord&&targetLord.status!=="dead"){
+        const holdings=[...new Set((list(targetLord.territoryIds).length?targetLord.territoryIds:[targetLord.tileId]).map(String))];
+        for(const territoryId of holdings){
+          if(!state.dungeonSites.some(site=>String(site.tileId)===territoryId&&String(site.ownerDemonLordId||"")===targetLordId)){
+            registerDungeon(world,{
+              id:"war-dungeon-"+targetLordId+"-"+territoryId,tileId:territoryId,
+              name:targetLord.name+" Territory",ownerCountryId:targetLord.countryId||null,
+              ownerFaction:"chaos",ownerDemonLordId:targetLordId,rank:targetLord.rank||"E",
+              resourceImpact:100,xpZone:false,lootPotential:25,publicKnowledge:true
+            });
+          }
+        }
+      }
+      const targetSites=state.dungeonSites.filter(site=>String(site.ownerDemonLordId||"")===targetLordId&&site.tileId);
       const targetTerritoryCount=Math.max(1,number(targetLord?.territoryCount,targetLord?.territoryIds?.length||targetSites.length||1));
       if(war.initialTargetTerritoryCount==null)war.initialTargetTerritoryCount=targetTerritoryCount;
       if(war.initialHostPopulation==null)war.initialHostPopulation=Math.max(1,number(host.startingPopulation,number(host.currentPopulation,1)));
