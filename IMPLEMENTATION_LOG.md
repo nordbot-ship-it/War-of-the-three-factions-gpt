@@ -1110,3 +1110,46 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - No independent strategic personal-combat action; physical roster participation is the rule.
 - No new formation/deployment system.
 - No evolved-form recruitment.
+
+
+## 2026-12-26 — Intelligence-gated rival raids and ORDER dossier target visibility
+
+**Status:** Implemented; regression suite passed.  
+**Requirements-first specification commit:** `6f09076838ff9c9ce3a77a3289ec2270d5350d80`.  
+**Confirmed lasting decisions commit:** `496190baec40f079f5ade4b6a8e1d455d058a44a`.  
+**Validated gameplay/test head:** `f9604292f5f089ecc9bf7bf9214ac32020747a97`.  
+**Final documentation/cache-busting head at log entry:** pending final ref verification.
+
+### Behavior implemented
+
+- Rival world raids now require an explicit match against the rival's `knownDungeonIds`. Missing/empty knowledge grants zero raid targets; it never grants access to every registered dungeon.
+- A rival with no known raid target prioritizes legal field-intelligence actions. Dungeon scouting is the first priority across all playstyles; other field intelligence and prisoner interrogation are the fallback intelligence objective. Normal playstyle weighting resumes when the rival has a known target.
+- Rival intelligence candidates now include actual dungeon entries from the dungeon engine's `world.order.dungeons` registry plus registered world/scheduler dungeon sites, using their exact IDs. A candidate is not treated as a known raid target merely because it is available to scout.
+- After due rival Vassal intelligence operations are processed, the runner derives scheduler-visible dungeon IDs from the rival's own reports and matching dungeon dossiers. Both report and dossier must have at least 35% confidence and remain within the freshness window; the dossier age may shorten, but cannot extend, the report's `staleAfterTurns` window (24-turn fallback).
+- Report-backed target knowledge is refreshed into the unified persistent rival record and scheduler projection. An explicit empty refresh clears expired or insufficiently confident targets. Older scheduler discovery data is preserved only when no report/dossier update is supplied, maintaining legacy-save behavior without overriding explicit empty results.
+- ORDER's `siteKnownToCountry` visibility path now consults the matching country's own dungeon dossier and latest relevant report. The country must have both report and dossier at or above the 35% confidence threshold, and they must be current. Dossier freshness cannot extend the report expiry. Confidence/freshness also contributes to target preference.
+- Intelligence is country-isolated. Another country's dossier does not unlock a site. Existing public visibility, site ownership, and explicit `knownToCountryIds` visibility continue to work independently.
+- No save schema/version change, migration, or destructive save rewrite.
+- Updated versioned asset URLs in `index.html`, `dev.html`, and `rival-worker.js` so browsers and Workers load the changed scheduler, engine, simulation and runner sources.
+
+### Files changed
+
+- `world-raid-scheduler.js` — empty-list raid restriction; country dossier/report lookup; confidence, expiry and target-scoring integration.
+- `engine.js` — marks legal field-intelligence and interrogation actions as the required objective when no raid target is known; safe array handling for target IDs.
+- `demon-lord-simulation.js` — selects dungeon discovery intelligence before ordinary strategic actions for all playstyles when no raid target is known.
+- `rival-runner.js` — fresh report/dossier-derived discovery IDs; persistence and scheduler refresh; explicit-empty versus absent-update handling; legacy knowledge fallback when no report history exists.
+- `index.html` — builds scoutable dungeon candidates from actual engine/world registries; cache-busting for scheduler, simulation, runner, worker and dungeon iframe.
+- `rival-worker.js`, `dev.html` — refreshed Worker import and dungeon engine cache references.
+- `tests/world-raid-scheduler.test.cjs` — empty knowledge does not raid; known IDs restrict exact target selection; country-specific dossier access; confidence and stale-report checks.
+- `tests/intelligence-system.test.cjs` — dungeon intelligence actions are marked as the no-target objective.
+- `tests/demon-lord-simulation.test.cjs` — forced intelligence objective across all playstyles.
+- `tests/rival-world-raid-integration.test.cjs` — returned Vassal report persistence, report/dossier freshness and confidence, actor refresh clearing.
+- `IMPLEMENTATION_SPEC.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md` — requirements, lasting rules and system behavior.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #1347** on gameplay/test commit `f9604292f5f089ecc9bf7bf9214ac32020747a97`: **success**.
+- Configured Node regression suite: **409 passed, 0 failed**.
+- `node --check` checks and embedded `index.html` / `dev.html` script syntax checks: **passed**.
+- Final confidence threshold regressions verify that reports/dossiers below 35% cannot authorize ORDER or rival raids.
+- Final cache-busting references were committed after this validated source/test head; final branch and Pages workflow are checked separately.
