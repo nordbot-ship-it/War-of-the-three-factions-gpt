@@ -245,31 +245,42 @@ test("player direct Lord kill persists an absorb/divide choice and accepts only 
   assert.equal(invader.status, "active", "the Lord must not be eliminated before the player chooses");
   assert.deepEqual(engineState.player.territoryIds, ["A"]);
 
+  // Pending conquest choices are part of the existing world/engine save payload.
+  const savedWorld = JSON.parse(JSON.stringify(world));
+  const savedEngineState = JSON.parse(JSON.stringify(engineState));
+  const loadedScheduler = Scheduler.ensure(savedWorld, 1);
+  const loadedChoice = Object.values(loadedScheduler.pendingConquestChoices)[0];
+  const loadedInvader = loadedScheduler.rivalDemonLords.find(item => item.id === invader.id);
+  assert.ok(loadedChoice);
+  assert.equal(loadedScheduler.pendingOperations["op-player-conquest"].status, "awaiting_player_conquest_choice");
+  assert.equal(loadedInvader.status, "active");
+  assert.deepEqual(savedEngineState.player.territoryIds, ["A"]);
+
   assert.throws(() => Scheduler.resolvePendingConquestChoice(
-    world, engineState, pending[0].id, "divided", "player-v-main", 1
+    savedWorld, savedEngineState, loadedChoice.id, "divided", "player-v-main", 1
   ), /separate living available Vassal/);
-  assert.equal(Object.values(scheduler.pendingConquestChoices).length, 1);
-  assert.equal(scheduler.pendingOperations["op-player-conquest"].status, "awaiting_player_conquest_choice");
+  assert.equal(Object.values(loadedScheduler.pendingConquestChoices).length, 1);
+  assert.equal(loadedScheduler.pendingOperations["op-player-conquest"].status, "awaiting_player_conquest_choice");
 
   const settled = Scheduler.resolvePendingConquestChoice(
-    world, engineState, pending[0].id, "divided", "player-v-split", 1
+    savedWorld, savedEngineState, loadedChoice.id, "divided", "player-v-split", 1
   );
   assert.equal(settled.status, "resolved");
-  assert.equal(invader.status, "dead");
-  assert.deepEqual(invader.territoryIds, []);
-  assert.deepEqual(engineState.player.territoryIds.sort(), ["A", "C", "D"]);
-  assert.deepEqual(engineState.player.territoryGroups.map(group => ({
+  assert.equal(loadedInvader.status, "dead");
+  assert.deepEqual(loadedInvader.territoryIds, []);
+  assert.deepEqual(savedEngineState.player.territoryIds.sort(), ["A", "C", "D"]);
+  assert.deepEqual(savedEngineState.player.territoryGroups.map(group => ({
     id: group.id, territoryIds: group.territoryIds
   })), [
     { id: "main", territoryIds: ["A"] },
     { id: "conquered-2", territoryIds: ["C", "D"] }
   ]);
-  assert.equal(engineState.vassals.find(vassal => vassal.id === "player-v-split").stationTerritoryId, "C");
-  assert.equal(engineState.units.length, 1);
-  assert.equal(engineState.units[0].territoryGroupId, "conquered-2");
-  assert.equal(world.territoryDemonLordOwners.C, "player");
-  assert.equal(world.territoryDemonLordOwners.D, "player");
-  assert.equal(Object.values(scheduler.pendingConquestChoices).length, 0);
+  assert.equal(savedEngineState.vassals.find(vassal => vassal.id === "player-v-split").stationTerritoryId, "C");
+  assert.equal(savedEngineState.units.length, 1);
+  assert.equal(savedEngineState.units[0].territoryGroupId, "conquered-2");
+  assert.equal(savedWorld.territoryDemonLordOwners.C, "player");
+  assert.equal(savedWorld.territoryDemonLordOwners.D, "player");
+  assert.equal(Object.values(loadedScheduler.pendingConquestChoices).length, 0);
 });
 
 test("a rival Lord killed in a divine war is eliminated through the canonical defeat helper", () => {
