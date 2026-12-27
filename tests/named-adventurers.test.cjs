@@ -419,3 +419,25 @@ test("singleton replacement does not invent a resident when the country has no r
   assert.equal(registry.totalActive, totalActiveBefore);
   assert.equal(registry.totalPopulation, totalPopulationBefore);
 });
+
+
+test("combat-copy betrayal and abandonment events write offender IDs to the canonical victim record", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "test-country", name: "Test Country", origin: "Old English", startingAdventurerPopulation: 20000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const party = registry.parties[registry.countries["test-country"].partyIds[0]];
+  const [offenderId, victimId] = party.memberIds;
+  const combatActor = { ...registry.adventurers[offenderId], conduct: { betrayals: 0, abandonments: 0 } };
+  const combatVictim = { ...registry.adventurers[victimId], conduct: {} };
+  state.combat = { enemies: [combatActor, combatVictim] };
+
+  E.recordBetrayal(state, offenderId, victimId);
+  E.recordAbandonment(state, offenderId, [victimId]);
+
+  assert.ok(combatVictim.conduct.betrayedByIds.includes(offenderId));
+  assert.ok(combatVictim.conduct.abandonedByIds.includes(offenderId));
+  assert.ok(registry.adventurers[victimId].conduct.betrayedByIds.includes(offenderId));
+  assert.ok(registry.adventurers[victimId].conduct.abandonedByIds.includes(offenderId));
+});
