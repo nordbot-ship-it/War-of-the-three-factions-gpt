@@ -64,6 +64,9 @@
   function countDeployedExpeditions(world,demonLordId,day){
     return getDeployedExpeditions(world,demonLordId,day).length;
   }
+  function countOrdinaryDeployedExpeditions(world,demonLordId,day){
+    return getDeployedExpeditions(world,demonLordId,day).filter(expedition=>!expedition.warId).length;
+  }
   function deployedMemberIds(expedition){
     if(Array.isArray(expedition?.memberIds))return expedition.memberIds.map(String);
     return Array.isArray(expedition?.membersSnapshot)
@@ -313,7 +316,7 @@
       if(!["attacker","defender"].includes(warSide))throw new Error("A war expedition must identify its side.");
       if(!warManagement.canDeployWarParty(world,warId,warSide,day*3))throw new Error("This war side already has ten outgoing parties deployed.");
     } else if(demonLordId){
-      const deployed=countDeployedExpeditions(world,demonLordId,day)-(isDeployedExpedition(previousExpedition)?1:0);
+      const deployed=countOrdinaryDeployedExpeditions(world,demonLordId,day)-(isDeployedExpedition(previousExpedition)&&!previousExpedition?.warId?1:0);
       if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("This Demon Lord already has three parties deployed.");
     }
     if(demonLordId)assertNoDeployedMemberOverlap(world,demonLordId,Array.isArray(options.members)?options.members:[],previousExpedition?.id,day);
@@ -400,7 +403,7 @@
       if(!war||war.status!=="active"||!warManagement.canDeployWarParty(world,warId,warSide,options.day*3))
         throw new Error("This war side cannot deploy another party.");
     }else{
-      const deployed=countDeployedExpeditions(world,"player",options.day)-(isDeployedExpedition(existing)?1:0);
+      const deployed=countOrdinaryDeployedExpeditions(world,"player",options.day)-(isDeployedExpedition(existing)&&!existing?.warId?1:0);
       if(deployed>=MAX_DEMON_LORD_PARTIES)throw new Error("Your Demon Lord already has three parties deployed. Recall a party home before sending another.");
     }
     assertNoDeployedMemberOverlap(world,"player",options.members,existing?.id,options.day);
