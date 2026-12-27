@@ -380,9 +380,12 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const knownDungeonIds=hasReportHistory
   ? deriveRivalKnownDungeonIds(lord,persistedSimulationState)
   : (hasLegacyTargets?[...new Set(lord.knownDungeonIds.map(String))]:null);
+ const territoryIds=[...new Set((Array.isArray(lord.territoryIds)&&lord.territoryIds.length?lord.territoryIds:[territoryId]).map(String))];
  const actor={
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
-  tileId: territoryId, members,
+  tileId: territoryId, territoryIds, territoryCount:territoryIds.length,
+  level:Math.max(1,Math.floor(Number(lord.level)||1)),rank:String(lord.rank||"E"),
+  members,
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
    Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
