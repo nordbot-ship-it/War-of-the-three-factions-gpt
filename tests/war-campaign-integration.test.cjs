@@ -196,6 +196,82 @@ test("human-country defenders deploy war-tagged parties against a Demon Lord div
   ).every(expedition => expedition.kind === "adventurer"));
 });
 
+test("player direct Lord kill persists an absorb/divide choice and accepts only a valid Vassal overseer", () => {
+  const { world, scheduler, engineState } = makeWorld();
+  engineState.player.level = 5;
+  engineState.player.countryId = "country-a";
+  engineState.player.territoryIds = ["A"];
+  engineState.player.territoryCount = 1;
+  engineState.player.territoryGroups = [{
+    id: "main", territoryIds: ["A"], vassalIds: ["player-v-main"], unsupervisedSinceDay: null
+  }];
+  engineState.vassals = [
+    { id: "player-v-main", name: "Main Overseer", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A", territoryId: "A" },
+    { id: "player-v-split", name: "Conquest Overseer", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A", territoryId: "A" }
+  ];
+  Scheduler.registerRivalDemonLord(world, actor("dl-killed-by-player", "C", "country-b", 1, ["C", "D"]));
+  const invader = scheduler.rivalDemonLords.find(item => item.id === "dl-killed-by-player");
+  const warSnapshot = War.declareDemonLordWar(world, {
+    turn: 3, declaringLord: invader,
+    targetType: "demon_lord", target: { id: "player" }
+  });
+  const war = War.getWar(world, warSnapshot.id, 3);
+  scheduler.dungeonSites.push({
+    id: "player-home-site", tileId: "A", ownerDemonLordId: "player",
+    ownerCountryId: "country-a", ownerFaction: "chaos", name: "Player Home"
+  });
+  world.expeditions.parties["exp-player-defence"] = {
+    id: "exp-player-defence", kind: "rival_demon_lord", demonLordId: invader.id,
+    partyId: invader.id + "::raid-party-1", memberIds: [invader.id],
+    status: "arrived", missionStatus: "travelling", destinationTileId: "A"
+  };
+  scheduler.pendingOperations["op-player-conquest"] = {
+    id: "op-player-conquest", operationType: "rival_raid", rivalId: invader.id,
+    partyId: invader.id + "::raid-party-1", expeditionId: "exp-player-defence",
+    mission: "rival_attack", targetSiteId: "player-home-site",
+    targetDemonLordId: "player", targetCountryId: "country-a",
+    destinationTileId: "A", warId: war.id, warSide: "attacker",
+    status: "awaiting_tactical_resolution"
+  };
+
+  const pendingOperation = Scheduler.resolveOperation(world, engineState, "op-player-conquest", {
+    success: false, day: 1, attackerDeaths: [invader.id],
+    battleReport: { winner: "defender", attackerDeaths: 1, attackerDeathIds: [invader.id] }
+  });
+  assert.equal(pendingOperation.status, "awaiting_player_conquest_choice");
+  const pending = Object.values(scheduler.pendingConquestChoices);
+  assert.equal(pending.length, 1);
+  assert.deepEqual(pending[0].territoryIds.sort(), ["C", "D"]);
+  assert.equal(invader.status, "active", "the Lord must not be eliminated before the player chooses");
+  assert.deepEqual(engineState.player.territoryIds, ["A"]);
+
+  assert.throws(() => Scheduler.resolvePendingConquestChoice(
+    world, engineState, pending[0].id, "divided", "player-v-main", 1
+  ), /separate living available Vassal/);
+  assert.equal(Object.values(scheduler.pendingConquestChoices).length, 1);
+  assert.equal(scheduler.pendingOperations["op-player-conquest"].status, "awaiting_player_conquest_choice");
+
+  const settled = Scheduler.resolvePendingConquestChoice(
+    world, engineState, pending[0].id, "divided", "player-v-split", 1
+  );
+  assert.equal(settled.status, "resolved");
+  assert.equal(invader.status, "dead");
+  assert.deepEqual(invader.territoryIds, []);
+  assert.deepEqual(engineState.player.territoryIds.sort(), ["A", "C", "D"]);
+  assert.deepEqual(engineState.player.territoryGroups.map(group => ({
+    id: group.id, territoryIds: group.territoryIds
+  })), [
+    { id: "main", territoryIds: ["A"] },
+    { id: "conquered-2", territoryIds: ["C", "D"] }
+  ]);
+  assert.equal(engineState.vassals.find(vassal => vassal.id === "player-v-split").stationTerritoryId, "C");
+  assert.equal(engineState.units.length, 1);
+  assert.equal(engineState.units[0].territoryGroupId, "conquered-2");
+  assert.equal(world.territoryDemonLordOwners.C, "player");
+  assert.equal(world.territoryDemonLordOwners.D, "player");
+  assert.equal(Object.values(scheduler.pendingConquestChoices).length, 0);
+});
+
 test("a rival Lord killed in a divine war is eliminated through the canonical defeat helper", () => {
   const { world, scheduler, engineState } = makeWorld();
   Scheduler.registerRivalDemonLord(world, actor("dl-winner", "A", "country-a", 1));
