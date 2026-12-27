@@ -133,3 +133,13 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Neighbor-facing AI intelligence decisions use the actual country adjacency list around the Lord's home territory. Rival simulation saves retain that Lord's own relationships, agreements, reports and transaction history; canonical country balances/reports/market transactions are reconciled from compact worker/page deltas, not duplicated into each Lord save.
 - A Demon Lord participates in home defense only when the Lord is physically at home. Active expedition member IDs, rather than a leader/operation ID or the fact that a marching roster was generated, determine who is away. A travelling Lord must not also appear as a home defender; a Lord who stayed home must not be omitted.
 - No separate strategic personal-combat action is required. The battle roster is the source of participation.
+
+
+## Canonical diplomacy ownership for rival Demon Lords
+
+- `state.dungeonState.world.diplomacy` is the only shared, canonical world store for treaties, proposals, country treaty references and diplomacy history. The Diplomacy screen reads this engine-world object.
+- Every rival-created treaty, proposal and history entry records its acting Demon Lord ID. Legacy private records loaded from older per-Lord simulation saves are attributed to that Lord when migrated into the shared record set; legacy player records remain player-owned.
+- Each Lord's directed Trust/Bond relationships, fear map, diplomacy processing cursor and deterministic resolution sequence remain private to that Lord's simulation save. Shared contract arrays are rehydrated from the canonical world state and stripped again before per-Lord serialization.
+- Supplier billing, treaty expiry, daily treaty relationship effects and proposal expiry run only for the acting owner. A rival cohort must never advance another rival's or the player's contract. Country-to-country deception processing stays on the normal world/player diplomacy tick instead of being repeated for every rival cohort.
+- Country-generated AI proposal cooldowns are keyed by actor ID. One Lord's diplomatic proposal cadence does not suppress another Lord or the player.
+- Worker/page deltas are deterministic, applied once, and upsert canonical records by ID. Country wallet, dossier/report, market transaction, delivery-ledger, treaty reference and contract changes merge into shared state; per-Lord relationship/cursor state does not.
