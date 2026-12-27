@@ -118,10 +118,12 @@ test("human-human wars require ninety days before mutually accepted white peace"
   assert.equal(offer.status, "pending");
   const registry = {
     countries: {
-      "country-a": { id: "country-a", gold: 500, intelligence: 30, partyIds: [], adventurerIds: [], currentPopulation: 100, activePopulation: 0, activeAdventurerCount: 0 },
+      "country-a": { id: "country-a", gold: 500, intelligence: 30, partyIds: ["party-1"], adventurerIds: ["member-1"], currentPopulation: 100, activePopulation: 1, activeAdventurerCount: 1 },
       "country-b": { id: "country-b", gold: 100, intelligence: 10, partyIds: [], adventurerIds: [], currentPopulation: 100, activePopulation: 0, activeAdventurerCount: 0 }
     },
-    parties: {}, adventurers: {}, governmentHeads: {}
+    parties: { "party-1": { id: "party-1", countryId: "country-a", status: "active", memberIds: ["member-1"] } },
+    adventurers: { "member-1": { id: "member-1", countryId: "country-a", country: "A", partyId: "party-1", status: "active" } },
+    governmentHeads: {}
   };
   const settled = War.respondWhitePeace(world, war.id, offer.id, "defender", true, 271, { registry });
   assert.equal(settled.result, "white_peace");
@@ -129,6 +131,10 @@ test("human-human wars require ninety days before mutually accepted white peace"
   assert.equal(registry.countries["country-b"].gold, 200);
   assert.equal(registry.countries["country-a"].intelligence, 20);
   assert.equal(registry.countries["country-b"].intelligence, 20);
+  assert.deepEqual(registry.countries["country-a"].partyIds, []);
+  assert.deepEqual(registry.countries["country-b"].partyIds, ["party-1"]);
+  assert.equal(registry.parties["party-1"].countryId, "country-b");
+  assert.equal(registry.adventurers["member-1"].countryId, "country-b");
 });
 
 test("country casualties reduce authoritative population without going negative", () => {
