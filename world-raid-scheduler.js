@@ -2072,7 +2072,10 @@
               victorCountryId:attackerDemonLord?.countryId||null,
               liberatingCountryId:country?.id||null,
               unitsByTerritory,unitsAtTerritory:defeatedUnitsAtSite,
-              territoryChoice,vassalId,registry,world,day,turn:day*3
+              territoryChoice,vassalId,
+              allCoresDestroyed:outcome.lastCoreDestroyed===true||report.lastCoreDestroyed===true||
+                outcome.allCoresDestroyed===true||report.allCoresDestroyed===true,
+              registry,world,day,turn:day*3
             });
           }
           if(settlement?.defeatedLordId){
@@ -2095,6 +2098,10 @@
                 },day*3);
               }
             }
+          }
+          if(defeatedLord&&!settlement?.defeatedLordId){
+            defeatedLord.tileId=String(settlement?.returnedDemonLordTo||
+              defeatedLord.territoryIds?.[0]||"");
           }
           if(attackerDemonLord){
             const affected=directLordKill?holdings:[String(site.tileId)];
