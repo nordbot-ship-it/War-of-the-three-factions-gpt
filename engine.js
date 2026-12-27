@@ -1736,7 +1736,7 @@
     const knownRaidTargetIds=Array.isArray(s.world?.rivalDemonLordKnownDungeonIds)?s.world.rivalDemonLordKnownDungeonIds.map(String):[];
     const needsRaidIntelligence=knownRaidTargetIds.length===0;
     const demonLordKnowledge=knowledgeRankIndex(p);
-    if(demonLordKnowledge>=5){
+    if(demonLordKnowledge>=2||Math.max(1,Math.floor(Number(p.level)||1))>=3){
       const targets=Array.isArray(s.world?.rivalDemonLordIntelTargets)&&s.world.rivalDemonLordIntelTargets.length
         ?s.world.rivalDemonLordIntelTargets:[{targetType:"world",targetId:"world",targetName:"The wider world",knowledgeRank:"F",facts:[]}];
       const methods=[
@@ -5726,7 +5726,7 @@ function blockRatingFor(unit,category="melee") {
     if(rank>=3)mechanics.push({id:"stat_investment",title:"Stat Investment",text:"Each attribute has its own rank progression. Investment is not interchangeable with class rank or overall combat rank.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:82,verified:false});
     if(rank>=2)mechanics.push({id:"standard_race_requirements",title:"Standard Race Requirements",text:"D-rank Knowledge reveals the attribute and summon-count requirements for Human, Oni, Demonic, Elf, Dwarf, Slime, Beast, and Fairy race choices. Race selection itself becomes visible at level 3 regardless of Knowledge.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:86,verified:true});
     if(rank>=3)mechanics.push({id:"advanced_race_requirements",title:"Advanced Race Requirements",text:"C-rank Knowledge reveals the special unlock conditions for Vampiric, Dragon, and Fallen Angel. Eligibility is still enforced at every Knowledge rank; only the detailed explanations are concealed.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:86,verified:true});
-    if(rank>=5)mechanics.push({id:"vassal_expeditions",title:"Vassal Expedition Permission",text:"A loyal vassal at level 10 or higher can be sent beyond the Demon Lord's territory on an expedition, provided the vassal is supplied and properly equipped.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:90,verified:true});
+    if(rank>=2||Math.max(1,Math.floor(Number(player.level)||1))>=3)mechanics.push({id:"vassal_expeditions",title:"Vassal Expedition Permission",text:"D-rank Knowledge or Demon Lord level 3 reveals that loyal level-10+ Vassals can undertake field-intelligence expeditions when properly equipped and supplied.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:90,verified:true});
     if(rank>=3)mechanics.push({id:"progression_requirements",title:"Level Experience Threshold",text:"C-rank Knowledge reveals the exact experience threshold needed for the next Demon Lord level. Player-kill and monster-kill requirements are always apparent, regardless of Knowledge rank. Dungeon optimization doctrine is still unknown and must be learned through experimentation.",source:"Knowledge insight",turn:s.meta?.turn||1,confidence:86,verified:true});
     return {rank:knowledgeRankName(player),rankIndex:rank,lore:knownLore,mechanics,bestiary:clone(ensureIntelligenceSystems(s).demonLord.codex.bestiary)};
   }
@@ -5769,7 +5769,7 @@ function blockRatingFor(unit,category="melee") {
     const root=ensureIntelligenceSystems(s),durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
     if(!v||v.status!=="loyal")throw new Error("Choose one of your loyal vassals for the expedition.");
     if(v.intelMissionId)throw new Error("That vassal is already away on an intelligence expedition.");
-    if(knowledgeRankIndex(s.player)<5)throw new Error("Your Knowledge has not yet revealed how to send a vassal beyond your territory.");
+    if(knowledgeRankIndex(s.player)<2&&Math.max(1,Math.floor(Number(s.player.level)||1))<3)throw new Error("D-rank Knowledge or Demon Lord level 3 is required to learn how to send a Vassal on a field-intelligence expedition.");
     if(Math.floor(Number(v.level)||1)<10)throw new Error("This vassal is not yet capable of undertaking an expedition beyond your territory.");
     const disguiseAsHuman=!!options.disguiseAsHuman,combatReady=options.combatReady!==false,nonHuman=!/human/i.test(String(v.race||""));
     if(disguiseAsHuman&&nonHuman&&!activeEquipment(v.equipment?.helmet||v.equipment?.Helmet||v.equipment?.headCovering||v.equipment?.HeadCovering))throw new Error("A non-human vassal needs an intact helmet or head covering to pass as human.");
