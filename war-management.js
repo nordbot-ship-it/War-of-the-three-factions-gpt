@@ -717,7 +717,8 @@
             result,
             attackerAlive: outcome.attackerAlive ?? attackerAlive,
             defenderAlive: outcome.defenderAlive ?? defenderAlive,
-            declaringLord: callbacks.getLord?.(war.apDisabledLordId)
+            declaringLord: callbacks.getLord?.(war.apDisabledLordId),
+            force: eliminatedEarly
           }));
         }
       }
@@ -1027,18 +1028,21 @@
     if (!victor || integer(victor.level, 1) < TERRITORY_GROUP_LEVEL || !options.vassalId) return false;
     const selected = [...new Set(list(territoryIds).map(id).filter(Boolean))];
     if (!selected.length) return false;
-    const groups = ensureTerritoryGroups(victor);
+    // Normalize a candidate copy only. This predicate must not mutate the
+    // authoritative Lord even when older saves are missing optional group fields.
+    const candidate = clone(victor);
+    const groups = ensureTerritoryGroups(candidate);
     const main = groups.find(group => group.id === 'main');
     if (!main || !main.territoryIds.length || groups.some(group =>
       id(group.id) === id(options.groupId || 'conquered-' + (groups.length + 1)))) return false;
-    const mainVassals = list(victor.vassals).filter(vassal => {
+    const mainVassals = list(candidate.vassals).filter(vassal => {
       const station = id(vassal?.stationTerritoryId || vassal?.territoryId || vassal?.assignedTerritoryId);
       return station && main.territoryIds.includes(station) &&
         !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(vassal?.status || 'loyal').toLowerCase()) &&
         Number(vassal?.hp ?? vassal?.maxHp ?? 1) > 0 && !vassal?.expeditionId && !vassal?.intelMissionId;
     });
     if (!mainVassals.length) return false;
-    const overseer = list(victor.vassals).find(vassal => id(vassal?.id) === id(options.vassalId));
+    const overseer = list(candidate.vassals).find(vassal => id(vassal?.id) === id(options.vassalId));
     const overseerAlive = !!overseer &&
       !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(overseer.status || 'loyal').toLowerCase()) &&
       Number(overseer.hp ?? overseer.maxHp ?? 1) > 0 && !overseer.expeditionId && !overseer.intelMissionId;
