@@ -281,6 +281,46 @@ test("divided direct-kill retention is atomic when the only Vassal would abandon
   assert.equal(result.deletedUnits.length, 1);
 });
 
+test("explicit valid divided direct-kill retention creates a staffed group and preserves its garrison", () => {
+  const world = { countries: { territoryCountry: { B: "old-country" } }, owners: { B: "chaos" } };
+  const victor = {
+    id: "dl-a", level: 5, countryId: "victor-country",
+    territoryIds: ["A"], territoryCount: 1,
+    territoryGroups: [{ id: "main", territoryIds: ["A"], vassalIds: ["v-main"] }],
+    vassals: [
+      { id: "v-main", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A" },
+      { id: "v-east", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A" }
+    ],
+    armies: { stacks: [] }
+  };
+  const defeated = {
+    id: "dl-b", territoryIds: ["B"], territoryCount: 1,
+    armies: { stacks: [{ id: "old" }] }
+  };
+  const result = War.resolveDemonLordDefeat(world, {
+    defeatedLord: defeated, victoriousDemonLord: victor,
+    reason: "direct_kill", killerType: "demon_lord_or_vassal",
+    territoryChoice: "divided", vassalId: "v-east",
+    unitsByTerritory: { B: [{ id: "survivor", territoryId: "B", hp: 40, count: 1 }] }
+  });
+  assert.deepEqual(victor.territoryIds.sort(), ["A", "B"]);
+  assert.equal(victor.territoryCount, 2);
+  assert.deepEqual(victor.territoryGroups.map(group => ({
+    id: group.id, territories: group.territoryIds
+  })), [
+    { id: "main", territories: ["A"] },
+    { id: "conquered-2", territories: ["B"] }
+  ]);
+  assert.equal(victor.vassals.find(vassal => vassal.id === "v-east").stationTerritoryId, "B");
+  assert.equal(victor.armies.stacks.length, 1);
+  assert.equal(victor.armies.stacks[0].id, "survivor");
+  assert.equal(victor.armies.stacks[0].territoryGroupId, "conquered-2");
+  assert.equal(result.inheritedUnits[0].territoryGroupId, "conquered-2");
+  assert.equal(world.countries.territoryCountry.B, "victor-country");
+  assert.equal(world.territoryDemonLordOwners.B, "dl-a");
+  assert.equal(result.deletedUnits.length, 0);
+});
+
 test("destroying every Demon Lord core transfers territory but wipes every remaining unit", () => {
   const world = {};
   const defeated = { id: "dl-b", territoryIds: ["B", "C"], territoryCount: 2, armies: { stacks: [] } };
