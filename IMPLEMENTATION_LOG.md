@@ -1,6 +1,6 @@
 ## 2026-12-26 — Unify combat damage, anatomy, equipment and class progression
 
-**Status:** Core implementation and regression coverage committed; final CI and balance simulations pending.
+**Status:** Core implementation verified; 389/391 tests pass. Tactical/strategic balance simulations remain pending.
 **Requirements-first commit:** 04e2c5a4beabeb30613e747288523dc3578d6c06.
 **Spec correction:** 188a24d0e4e9a1a0f34ab1fad37cb7fc45342e60 (staff rating conversion: 1,000 → +10%).
 **Current main head before this documentation entry:** 11a5cbe83ca8d65b76257516e54abfd1e7cde817 (the documentation commits below advance main).
@@ -35,12 +35,22 @@
 - a5dcbcf543b80760425c4a704c435efd06ca8b38 — Human-template Adventurer hydration and preferred loadout refresh.
 - Later source/test follow-ups are included in the current main head referenced above.
 
+
+### Verified follow-up — CI run #1244
+
+- Replaced the default strategic dungeon garrison's role damage with the canonical Human base profile and class-preferred weapon loadouts.
+- Added tests that verify default garrison attack power from the actual preferred weapon catalogue and confirm the Demon Lord has zero strategic attack power without an unlocked offensive skill.
+- Updated the world-autoresolve test fixture to load the real item catalogue, then made the expected garrison weapon damage derive from the highest available F-rank Sword and Shield record rather than hard-coding a material/rating.
+- Added a duration regression verifying Mana-scaled magical control receives the 1,000-rating staff +10% bonus and non-magical utility uses Knowledge without a staff bonus.
+- Latest completed Actions run #1244: syntax checks passed; **389/391 passed**. The only remaining failures are the two unrelated intelligence-market baseline assertions.
+- Balance matchups remain explicitly unverified.
+
 ### Validation and remaining work
 
 - Inline JavaScript in dev.html passed syntax validation after fixing the combat skill tile renderer.
-- An earlier full CI run reported 12 failures. Follow-up work corrected the 140-vs-132 summon-root fixture count, specialization roster classId lookup, the block fallback, stale dungeon iframe cache expectation, ordinary Adventurer starting-rank profile, and world combat fixtures that still used legacy direct-damage fields. The newest main head has not yet produced a verifiable CI result.
-- The two known intelligence-market failures (currency transfer and stale quote error ordering) are unrelated to this combat scope and had appeared in earlier project runs.
-- Tactical and strategic balance targets (12 E adventurers vs 20 E creatures; Demon Lord level3 vs human levels15–20/25/+5–10; natural stack comparisons) remain to be simulated and tuned. No balance pass is claimed.
+- GitHub Actions run #1244 on source/test head `a80f5d97c5a5785c208b7a20db881731318f44f8`: both JavaScript syntax checks passed; **389 passed, 2 failed (391 total)**. All new combat formula, injury, block, creature anatomy/evolution, preferred loadout, duration-scaling and generated world-garrison/Demon Lord skill-only tests passed.
+- The two remaining failures are the known unrelated intelligence-market purchase/sale currency-balance and stale-quote validation assertions.
+- Tactical and strategic balance targets (12 E adventurers vs 20 E creatures; Demon Lord level3 vs human levels15–20/25/+5–10; natural stack comparisons) still need representative simulations and tuning. No balance pass is claimed.
 - No save schema/version migration.
 
 ---
