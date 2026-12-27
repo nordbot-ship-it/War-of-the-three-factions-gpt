@@ -449,6 +449,7 @@
     const choice = id(options.choice);
     if (!['destroy', 'occupy', 'leave'].includes(choice)) throw new Error('Choose whether to destroy, occupy, or leave the settlement.');
     if (choice === 'leave') return { status: 'won_left', populationCasualties: 0, territoryChanged: false };
+    let populationCasualties = 0, remainingPopulation = Number(site.population ?? site.settlementPopulation ?? 0);
     if (choice === 'destroy') {
       let casualties;
       if (options.populationCasualties != null) casualties = Math.max(0, integer(options.populationCasualties));
@@ -457,23 +458,47 @@
         casualties = Math.ceil(settlementPopulation * clamp(options.casualtyFraction, 0, 1));
       } else throw new Error('A casualty count or explicit settlement casualty fraction is required to destroy a settlement.');
       const accounting = recordPopulationCasualties(country, casualties);
+      populationCasualties = accounting.applied;
       site.population = Math.max(0, Number(site.population ?? site.settlementPopulation ?? 0) - accounting.applied);
       site.settlementPopulation = site.population;
+      remainingPopulation = site.population;
       site.destroyed = true;
       site.infrastructureDestroyed = true;
       site.resourceImpact = 0;
       site.xpZone = false;
-      return { status: 'destroyed', populationCasualties: accounting.applied, remainingPopulation: accounting.remainingPopulation, territoryChanged: false };
     }
+    const shouldClaim = options.claimTerritory === true || choice === 'occupy';
+    if (!shouldClaim) return { status: 'destroyed_left', populationCasualties, remainingPopulation, territoryChanged: false };
     const territoryId = id(site.tileId || site.territoryId || options.territoryId);
-    if (!territoryId) throw new Error('The settlement territory ID is required to occupy it.');
+    if (!territoryId) throw new Error('The settlement territory ID is required to claim it.');
     const previousOwner = id(world?.countries?.territoryCountry?.[territoryId] || country.id);
     const previousAlignment = String(world?.owners?.[territoryId] || 'neutral');
-    setTerritoryCountryOwner(world, territoryId, country.id, previousAlignment);
-    site.ownerCountryId = id(country.id);
+    const demonLordId = id(options.claimingDemonLordId);
+    if (demonLordId) {
+      world.owners = world.owners || {};
+      world.owners[territoryId] = 'chaos';
+      world.territoryDemonLordOwners = object(world.territoryDemonLordOwners);
+      world.territoryDemonLordOwners[territoryId] = demonLordId;
+      const lord = options.demonLordRecord;
+      if (lord) {
+        lord.territoryIds = [...new Set([...list(lord.territoryIds).map(id), territoryId])];
+        lord.territoryCount = lord.territoryIds.length;
+        lord.territoryGroups = ensureTerritoryGroups(lord);
+        lord.territoryGroups[0].territoryIds = [...new Set([...lord.territoryGroups[0].territoryIds, territoryId])];
+        if (Number.isFinite(Number(lord.baseApMax))) lord.baseApMax += 100;
+      }
+      site.ownerDemonLordId = demonLordId;
+      site.ownerFaction = 'chaos';
+      site.ownerCountryId = country.id;
+    } else {
+      setTerritoryCountryOwner(world, territoryId, country.id, previousAlignment, options.registry);
+      site.ownerCountryId = id(country.id);
+    }
     site.occupied = true;
-    return { status: 'occupied', populationCasualties: 0, territoryChanged: true, territoryId,
-      fromOwnerId: previousOwner, toOwnerId: id(country.id) };
+    return { status: choice === 'destroy' ? 'destroyed_claimed' : 'occupied', populationCasualties,
+      remainingPopulation, territoryChanged: true, territoryId, fromOwnerId: previousOwner,
+      toOwnerId: demonLordId || id(country.id), toAlignment: demonLordId ? 'chaos' : previousAlignment,
+      claimingDemonLordId: demonLordId || null };
   }
 
   function resolveHumanHumanWar(world, warId, result = {}, turn) {
