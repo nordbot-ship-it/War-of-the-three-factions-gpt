@@ -3057,8 +3057,11 @@
 function blockRatingFor(unit,category="melee") {
     const magical=category==="magic"||category==="debuff"||category==="control";
     const key=magical?"magicalBlockRating":"physicalBlockRating",shortKey=magical?"magic":"physical";
-    const raw=unit?.[key]??unit?.blockRatings?.[shortKey]??unit?.stats?.[key]??unit?.baseStats?.[key]??0;
-    return clamp(Number(raw)||0,0,100);
+    const raw=unit?.[key]??unit?.blockRatings?.[shortKey]??unit?.stats?.[key]??unit?.baseStats?.[key];
+    if(raw!==undefined&&raw!==null&&raw!=="")return clamp(Number(raw)||0,0,100);
+    // Body supplies the defensive physical block profile; Magic supplies the
+    // magical block profile. These use the same live rank/SP progression as attacks.
+    return clamp(combatStatValue(unit,magical?"magic":"body",10).value,0,100);
   }
   function defensiveShieldBonus(unit) {
     const weapon=unit?.equipment?.weapon||{},shield=unit?.equipment?.shield||unit?.equipment?.offhand||unit?.shield;
