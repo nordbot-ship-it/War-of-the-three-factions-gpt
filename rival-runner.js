@@ -427,6 +427,9 @@ function syncRivalDemonLordRecordFromState(lord,sim){
  lord.prisonerHistory=JSON.parse(JSON.stringify(sim.prisonerHistory||[]));
  lord.prisonerSystem=JSON.parse(JSON.stringify(sim.prisonerSystem||{}));
  lord.territoryCount=Math.max(1,Math.floor(Number(p.territoryCount)||lord.territoryIds?.length||1));
+ lord.territoryIds=Array.isArray(p.territoryIds)?JSON.parse(JSON.stringify(p.territoryIds)):(lord.territoryIds||[]);
+ lord.territoryGroups=JSON.parse(JSON.stringify(p.territoryGroups||lord.territoryGroups||[{id:"main",territoryIds:lord.territoryIds,vassalIds:[],unsupervisedSinceDay:null}]));
+ lord.territoryGroupsUnlocked=p.territoryGroupsUnlocked===true||Number(p.level)>=5;
  lord.dungeon={...(lord.dungeon||{}),generated:true,revision:Math.max(1,Number(lord.dungeon?.revision)||0)+1,
   floorCount:sim.dungeon?.floors?.length||1,roomCount:sim.dungeon?.rooms?.length||0,
   conditionCount:sim.dungeon?.conditions?.length||0};
