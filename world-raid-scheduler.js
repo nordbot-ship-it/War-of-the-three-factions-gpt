@@ -2079,6 +2079,16 @@
               attackerDemonLord.members=list(attackerDemonLord.members);
               for(const unit of settlement.inheritedUnits)if(unit?.id&&!known.has(String(unit.id)))attackerDemonLord.members.push(clone(unit));
             }
+            for(const tileId of holdings){
+              if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
+                warManagement.recordTerritoryChange(world,war.id,{
+                  territoryId:tileId,
+                  fromOwnerId:String(world?.countries?.territoryCountry?.[tileId]||null),
+                  toOwnerId:attackerDemonLord?.id||country?.id||null,
+                  fromAlignment:"chaos",toAlignment:attackerDemonLord?"chaos":"neutral"
+                },day*3);
+              }
+            }
           }
           if(attackerDemonLord){
             const affected=directLordKill?holdings:[String(site.tileId)];
