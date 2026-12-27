@@ -411,7 +411,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage){
  return new Promise((resolve,reject)=>{
   let worker,started=false;
   const fallBack=reason=>{worker?.terminate();console.warn("Rival worker unavailable; simulating on the page.",reason);runOnPage().then(applyResult).then(resolve,reject);};
-  try{worker=new Worker("rival-worker.js?v=rival-home-defense-returned-20261226-12");}catch(error){fallBack(error);return;}
+  try{worker=new Worker("rival-worker.js?v=rival-battle-progression-20261226-1");}catch(error){fallBack(error);return;}
   worker.onerror=event=>{
    event.preventDefault();
    if(!started)return fallBack(event.message);
