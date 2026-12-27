@@ -1306,3 +1306,53 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - The pre-existing named Adventurer level/class-skill progression regression is included in the same passing configured suite.
 - An earlier validation attempt identified two test-harness-only issues (a duplicate engine binding and the expected catalogue display name); both were corrected before the final green run.
 - `SYSTEMS.md` and `DESIGN_DECISIONS.md` record the implemented integration and lasting rules. Existing saves remain compatible.
+
+
+## 2026-12-26 — Full rival Demon Lord and ORDER intelligence lifecycle integration coverage
+
+**Status:** Complete. GitHub Actions run #1440 (run ID `52072281605`) on commit `5ce14b33c65cb4c0de15aa941efcd59ee0da6925` succeeded. The configured test command reports **436 passed, 0 failed**. JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks also passed.
+
+### Vassal intelligence unlock correction
+
+- Demon Lord Vassal field-intelligence awareness is now unlocked by either D-rank Knowledge or Demon Lord level 3, whichever comes first. The prior A-rank Knowledge gate has been removed.
+- The Vassal's own operational requirements remain: loyal status, level 10 or higher, required equipment for the selected mission, enough Zenny/AP, and two travel rations per mission day.
+- The same unlock condition is used by the Demon Lord codex, the AI available-action builder, and the authoritative `startDemonLordIntelOperation` entry point.
+- Regression tests cover both independent feature-discovery paths and confirm that a level-9 Vassal still cannot be dispatched even when the feature is known.
+
+### Integration coverage added
+
+- `tests/strategic-lifecycle-integration.test.cjs` now exercises a generated rival through the real cohort generator and strategic runner, a legal Vassal intelligence operation and report/dossier completion, report-derived dungeon knowledge, autonomous scheduler dispatch, real `WorldExpeditions` travel/arrival, and `GameEngine.resolveWorldRaidBattle`.
+- The rival scenario checks correctly owned battle XP, normal level progression, Veterancy kills/XP, stat-point investment, synchronized authoritative Vassal/stack records, database persistence, a fresh database-handle reload, and the next due strategic cohort turn without replaying the same battle XP or Veterancy awards.
+- The rival scenario respects the AI's actual 2-, 3-, or 5-day intelligence choice: when its mission remains active after the first cohort window, it advances the next due cohort until the normal completion/report pipeline returns the Vassal. It does not inject a report or target ID.
+- A separate fresh-generation reachability assertion proves that a level-1/E-Knowledge generated rival does not know the feature yet, while level 3 independently makes the real AI field-intelligence action available.
+- The ORDER scenario uses a real country party and `startAdventurerIntelOperation` / `tickIntelOperations`, checks that the dungeon is not actionable before its report, verifies the reporting country's report and dossier unlock it, and confirms a different country's scheduler still cannot see the private target.
+- The rival worker's existing production `openDatabase` and `databaseAdapter` are exported for CommonJS tests. The lifecycle test exercises that adapter with a file-backed IndexedDB test implementation and reopens the database through a new handle; it does not substitute an in-memory `io.saveRecords` mock for persistence.
+- `.github/workflows/tactical-skill-ai.yml` includes the new integration test in the configured Node test command.
+
+### Files changed
+
+- `engine.js` — D Knowledge / level-3 Vassal-intelligence feature gate in the codex, AI action builder, and authoritative mission start.
+- `tests/intelligence-system.test.cjs` — regression coverage for D Knowledge and level-3 unlocks plus retained Vassal readiness checks.
+- `tests/strategic-lifecycle-integration.test.cjs` — generated-rival and ORDER end-to-end lifecycle tests, including persistence/reload.
+- `rival-worker.js` — CommonJS exports for the production IndexedDB adapter test boundary; worker runtime behavior is unchanged.
+- `.github/workflows/tactical-skill-ai.yml` — includes the new lifecycle test.
+- `DESIGN_DECISIONS.md` and `SYSTEMS.md` — record the confirmed Vassal-intelligence unlock rule.
+- `IMPLEMENTATION_SPEC.md` — records the accepted unlock correction, full lifecycle requirements, and acceptance criteria.
+
+### Verification
+
+- GitHub Actions run #1440 / run ID `52072281605`: **436 tests passed, 0 failed**.
+- `node --check` syntax checks for the game JavaScript modules: passed.
+- Inline JavaScript syntax checks for `index.html` and `dev.html`: passed.
+- ORDER and rival lifecycle subtests both passed in the full run.
+- No save format, IndexedDB version, schema version, or save migration was changed.
+
+### Relevant commit SHAs
+
+- Specification unlock correction: `5907b385fb63afa648df1d03c98eed4442999418`.
+- Engine unlock implementation: `c8f733f8fb7c128fa811eb8b64e9e710776b89e3`.
+- Intelligence-system unlock regressions: `fc6c58dbd5b806f3f7579a6dc121fe84f7261a86`, `45932e295254617d2c7cf3082554c419a5fcf97b`, `7faf1e1e397b265a7da546b6ef3cfe78489f0ac3`.
+- New lifecycle integration test and corrections: `989e87a265bcb6527d7ab8c32d47a13be9d657dd`, `a4818dbb60c9dcbf39d2a872b311451a52a3f378`, `5f3d54aabe4d6c75199c5aad14f1d4f0d8b0a345`, `5ce14b33c65cb4c0de15aa941efcd59ee0da6925`.
+- Worker database adapter test export: `7b4ed5812c4653d761f2596f7953c707c28b2f27`.
+- CI workflow inclusion: `6e05f9b644db97a11c10ed0fe233a2f903b0391a`.
+- Durable rule documentation: `8855a7b552872684fbda88e66376a297ef04414c` (`DESIGN_DECISIONS.md`) and `fa94ea1e660078f00ee7958b3d0750989ffcbb9b` (`SYSTEMS.md`).
