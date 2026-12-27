@@ -4196,8 +4196,9 @@ function blockRatingFor(unit,category="melee") {
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
     const character={
       id,creatureDefinitionId:HUMAN_BASE_DEFINITION.id,baseXP:Number(HUMAN_BASE_DEFINITION.baseXP),baseDamage:Number(HUMAN_BASE_DEFINITION.damage)||1,damage:Number(HUMAN_BASE_DEFINITION.damage)||1,
-      race:"Human",species:HUMAN_BASE_DEFINITION.species,isHumanoid:true,canUseWeapons:true,size:Number(HUMAN_BASE_DEFINITION.size)||1,
-      baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,
+      hp:Number(HUMAN_BASE_DEFINITION.hp)||65,maxHp:Number(HUMAN_BASE_DEFINITION.hp)||65,baseMaxHp:Number(HUMAN_BASE_DEFINITION.hp)||65,
+      race:"Human",species:HUMAN_BASE_DEFINITION.species,isHumanoid:true,canUseWeapons:true,size:Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(HUMAN_BASE_DEFINITION.size)||1,
+      speed:Number(HUMAN_BASE_DEFINITION.speed)||25,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,range:Number(HUMAN_BASE_DEFINITION.range)||1,
       name:name.name,firstName:name.firstName,lastName:name.lastName,sex:Math.random()<.5?"Female":"Male",age:18+Math.floor(Math.random()*35),
       country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
       isAdventurer:true,isNamedAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
@@ -6036,7 +6037,7 @@ function blockRatingFor(unit,category="melee") {
       if(unit.isNamedAdventurer||unit.isAdventurer||unit.unitKey||unit.veterancyRecord)applyVeterancyState(unit);
       else unit.veterancyPersonality=normalizePlaystyle(unit.veterancyPersonality??unit.veterancy?.personality??{});
       unit.playstyle=averagePlaystyleProfiles(unit.classPersonality,unit.veterancyPersonality);
-      assignPreferredWeaponLoadout(unit);
+      assignPreferredWeaponLoadout(unit,unit.isNamedAdventurer===true||unit.isAdventurer===true);
     }
     return units;
   }
