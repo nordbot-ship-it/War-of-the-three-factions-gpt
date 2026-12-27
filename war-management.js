@@ -325,8 +325,9 @@
     offer.status = accept ? 'accepted' : 'rejected';
     if (accept) {
       war.peaceSettlement = clone(offer);
-      war.status = 'settled';
       war.result = 'white_peace';
+      applyTerritorySettlement(world, war);
+      war.status = 'settled';
       war.settledTurn = current;
       war.events.push({ turn: current, type: 'white_peace_accepted', offerId: offer.id });
     }
@@ -569,14 +570,16 @@
     const main = groups.find(group => group.id === 'main');
     const newId = id(options.id || 'group-' + (groups.length + 1));
     if (groups.some(group => group.id === newId)) throw new Error('Territory group IDs must be unique.');
-    for (const territoryId of selected) {
-      if (main.territoryIds.length <= 1) throw new Error('The main group must retain at least one territory.');
-      main.territoryIds = main.territoryIds.filter(item => item !== territoryId);
+    if (main.territoryIds.length - selected.length < 1) throw new Error('The main group must retain at least one territory.');
+    const overseer = list(lord.vassals).find(vassal => id(vassal?.id) === id(options.vassalId));
+    if (!overseer || ['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(overseer.status || 'loyal').toLowerCase()) ||
+        Number(overseer.hp ?? overseer.maxHp ?? 1) <= 0 || overseer.expeditionId || overseer.intelMissionId) {
+      throw new Error('A living, available Vassal must be assigned to oversee the new territory group.');
     }
+    for (const territoryId of selected) main.territoryIds = main.territoryIds.filter(item => item !== territoryId);
     const created = { id: newId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
     groups.push(created);
-    if (options.vassalId) stationVassal(lord, options.vassalId, selected[0]);
-    if (!validateVassalInGroup(lord, created, options.day)) throw new Error('A living Vassal must be stationed in every separated territory group.');
+    stationVassal(lord, options.vassalId, selected[0]);
     return clone(created);
   }
 
