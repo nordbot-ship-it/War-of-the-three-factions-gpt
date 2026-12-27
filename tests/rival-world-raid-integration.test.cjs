@@ -473,9 +473,9 @@ test("the live page wires separate marching/defender actors and forwards roster 
     "the live WorldRaidScheduler.processDay options must spread the tested adapters");
   assert.ok(!indexHtml.includes("getRivalDemonLordActor:id=>raidProfiles.getRivalDemonLordActor(id)"),
     "the live page must not leave the old marching-only adapter in place");
-  const runnerCacheKey = indexHtml.match(/rival-runner\\.js\\?v=([^"'\\s]+)/)?.[1];
-  const workerCacheKey = indexHtml.match(/new Worker\\("rival-worker\\.js\\?v=([^"]+)/)?.[1];
-  const workerRunnerCacheKey = workerJs.match(/rival-runner\\.js\\?v=([^"'\\s]+)/)?.[1];
+  const runnerCacheKey = indexHtml.split('"rival-runner.js?v=')[1]?.split('"')[0];
+  const workerCacheKey = indexHtml.split('new Worker("rival-worker.js?v=')[1]?.split('"')[0];
+  const workerRunnerCacheKey = workerJs.split("'rival-runner.js?v=")[1]?.split("'")[0];
   assert.ok(runnerCacheKey && workerCacheKey && workerRunnerCacheKey,
     "page and Worker script URLs must keep explicit cache versions");
   assert.equal(runnerCacheKey, workerRunnerCacheKey,
