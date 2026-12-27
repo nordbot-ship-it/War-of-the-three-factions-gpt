@@ -1011,3 +1011,149 @@ test("a level-10 autonomous rival assigns the Demon Lord to exactly one of three
   assert.equal(new Set(members.map(member => String(member.id))).size, 17);
   assert.equal(dispatchedMembers.filter(group => group.some(member => member._raidMemberType === "demon_lord")).length, 1);
 });
+
+test("ORDER dungeon reports unlock only the reporting country's current dossier targets", () => {
+  const game = fixture();
+  const site = {
+    id: "order-intel-dungeon",
+    tileId: "C",
+    name: "Hidden Archive",
+    ownerCountryId: "c2",
+    ownerDemonLordId: "rival-owner",
+    rank: "B",
+    resourceImpact: 80,
+    xpZone: true,
+    lootPotential: 70,
+    publicKnowledge: false,
+    knownToCountryIds: []
+  };
+  game.world.dungeonSites.push(site);
+  const countryIntel = {
+    reports: [{
+      id: "order-report-fresh",
+      targetType: "dungeon",
+      targetId: site.id,
+      turn: 8,
+      confidence: 82,
+      staleAfterTurns: 12
+    }],
+    dossiers: {
+      dungeons: {
+        [site.id]: { id: site.id, confidence: 78, lastUpdatedTurn: 8, facts: [{ key: "room_observations", value: "Observed rooms" }] }
+      }
+    }
+  };
+  game.engineState.meta.turn = 15;
+  game.engineState.world.intelligence = {
+    order: { countries: { c1: countryIntel, c2: { reports: [], dossiers: { dungeons: {} } } } }
+  };
+
+  assert.equal(Scheduler.siteKnownToCountry(site, "c1", game.engineState, 5), true,
+    "a fresh positive-confidence report in this country's own dossier makes the dungeon targetable");
+  assert.equal(Scheduler.siteKnownToCountry(site, "c2", game.engineState, 5), false,
+    "another country's dossier must not reveal the dungeon");
+  assert.equal(Scheduler.countryDungeonIntel(site, "c1", game.engineState, 5).confidence, 78);
+
+  game.engineState.meta.turn = 21;
+  assert.equal(Scheduler.siteKnownToCountry(site, "c1", game.engineState, 7), false,
+    "the report stops authorizing the site after its staleAfterTurns window");
+
+  game.engineState.meta.turn = 9;
+  countryIntel.reports[0].confidence = 0;
+  countryIntel.dossiers.dungeons[site.id].confidence = 0;
+  assert.equal(Scheduler.siteKnownToCountry(site, "c1", game.engineState, 3), false,
+    "zero-confidence intelligence cannot unlock a site");
+
+  site.publicKnowledge = true;
+  assert.equal(Scheduler.siteKnownToCountry(site, "c2", game.engineState, 3), true,
+    "public knowledge remains valid independently of private reports");
+});
+
+test("rival Demon Lords with an empty known-target list cannot raid even public registered dungeons", () => {
+  const game = fixture();
+  Scheduler.registerDungeon(game.world, {
+    id: "public-but-unknown-site",
+    tileId: "D",
+    name: "Publicly Registered Lair",
+    ownerCountryId: "c2",
+    ownerDemonLordId: "player",
+    rank: "B",
+    resourceImpact: 100,
+    xpZone: true,
+    lootPotential: 100,
+    publicKnowledge: true
+  });
+  const actor = {
+    id: "rival-no-targets",
+    name: "Uninformed Rival",
+    countryId: "c1",
+    faction: "chaos",
+    tileId: "A",
+    status: "active",
+    nextDecisionDay: 1,
+    knownDungeonIds: [],
+    members: [
+      { id: "rival-no-targets", name: "Uninformed Rival", status: "active", hp: 500, maxHp: 500, rank: "B", isDemonLord: true, isLeader: true, speed: 10 },
+      { id: "rival-no-targets-vassal", name: "Scout", status: "active", hp: 150, maxHp: 150, rank: "C", count: 1, speed: 8, vassal: true, isVassal: true, _raidMemberType: "vassal", vassalId: "rival-no-targets-vassal" }
+    ]
+  };
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(992));
+  const scheduler = Scheduler.ensure(game.world, 1);
+  assert.deepEqual(scheduler.rivalDemonLords[0].knownDungeonIds, []);
+  assert.equal(Object.values(scheduler.pendingOperations).some(operation =>
+    operation.operationType === "rival_raid" && operation.rivalId === actor.id
+  ), false);
+  assert.equal(Object.values(game.world.expeditions.parties || {}).some(expedition =>
+    expedition.kind === "rival_demon_lord" && expedition.demonLordId === actor.id
+  ), false);
+});
+
+test("rival Demon Lords can raid only the exact dungeon IDs in their known-target list", () => {
+  const game = fixture();
+  Scheduler.registerDungeon(game.world, {
+    id: "known-site-only",
+    tileId: "D",
+    name: "Known Lair",
+    ownerCountryId: "c2",
+    ownerDemonLordId: "player",
+    rank: "B",
+    resourceImpact: 100,
+    xpZone: true,
+    lootPotential: 80,
+    publicKnowledge: true
+  });
+  Scheduler.registerDungeon(game.world, {
+    id: "unknown-higher-loot-site",
+    tileId: "C",
+    name: "Unknown Rich Lair",
+    ownerCountryId: "c2",
+    ownerDemonLordId: "other-lord",
+    rank: "A",
+    resourceImpact: 100,
+    xpZone: true,
+    lootPotential: 100,
+    publicKnowledge: true
+  });
+  const actor = {
+    id: "rival-one-known-target",
+    name: "Partially Informed Rival",
+    countryId: "c1",
+    faction: "chaos",
+    tileId: "A",
+    status: "active",
+    nextDecisionDay: 1,
+    knownDungeonIds: ["known-site-only"],
+    members: [
+      { id: "rival-one-known-target", name: "Partially Informed Rival", status: "active", hp: 500, maxHp: 500, rank: "B", isDemonLord: true, isLeader: true, speed: 10 },
+      { id: "rival-one-known-target-vassal", name: "Scout", status: "active", hp: 150, maxHp: 150, rank: "C", count: 1, speed: 8, vassal: true, isVassal: true, _raidMemberType: "vassal", vassalId: "rival-one-known-target-vassal" }
+    ]
+  };
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(993));
+  const operations = Object.values(Scheduler.ensure(game.world, 1).pendingOperations)
+    .filter(operation => operation.operationType === "rival_raid" && operation.rivalId === actor.id);
+  assert.ok(operations.length > 0);
+  assert.ok(operations.every(operation => operation.destinationTileId === "D"),
+    "a higher-loot dungeon absent from knownDungeonIds must never be chosen");
+});
