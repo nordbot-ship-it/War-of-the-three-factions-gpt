@@ -804,10 +804,21 @@
     const canDivide = requestedDivision && canRetainDividedTerritories(victor, allTerritories, options);
     const deletedUnits = [];
     let inheritedUnits = [];
+    const survivingForcesAt = territoryId => list(options.unitsByTerritory?.[id(territoryId)]).filter(unit => {
+      const unitId = id(unit?.id || unit);
+      if (unitId && unitId === id(lord.id)) return false;
+      if (!unit || typeof unit !== 'object') return true;
+      if (unit.isDemonLord === true || id(unit._raidMemberType) === 'demon_lord') return false;
+      const status = id(unit.status || 'active').toLowerCase();
+      if (['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive', 'destroyed'].includes(status)) return false;
+      if (unit.hp != null && Number(unit.hp) <= 0) return false;
+      if (unit.count != null && Number(unit.count) <= 0) return false;
+      return true;
+    });
     if (transferToVictor) {
       const conquered = list(options.remainingTerritories || allTerritories);
       for (const territoryId of conquered) {
-        const currentUnits = list(options.unitsByTerritory?.[id(territoryId)]);
+        const currentUnits = survivingForcesAt(territoryId);
         if (canDivide) inheritedUnits.push(...clone(currentUnits));
         else deletedUnits.push(...clone(currentUnits));
       }
@@ -830,7 +841,7 @@
         absorbTerritories(victor, allTerritories, options);
       }
     } else if (humanVictory) {
-      for (const territoryId of allTerritories) deletedUnits.push(...clone(list(options.unitsByTerritory?.[territoryId])));
+      for (const territoryId of allTerritories) deletedUnits.push(...clone(survivingForcesAt(territoryId)));
       const ownership = world?.countries?.territoryCountry;
       if (ownership && humanCountryId) {
         for (const territoryId of allTerritories) {
@@ -842,7 +853,7 @@
         for (const territoryId of allTerritories) delete world.territoryDemonLordOwners[territoryId];
       }
     } else {
-      for (const territoryId of allTerritories) deletedUnits.push(...clone(list(options.unitsByTerritory?.[territoryId])));
+      for (const territoryId of allTerritories) deletedUnits.push(...clone(survivingForcesAt(territoryId)));
     }
     lord.status = 'dead';
     lord.defeatReason = options.reason || 'eliminated';
