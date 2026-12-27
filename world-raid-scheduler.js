@@ -2453,7 +2453,9 @@
         if(!targets.length)continue;
         const assignments=assignRivalDemonLordPartyMembers(world,rival,10);
         const activeMemberIds=new Set(rivalExpeditions(world,rival.id)
-          .filter(expedition=>!expedition.warId)
+          .filter(expedition=>String(expedition.warId||"")!==String(war.id)&&
+            ["in_transit","encounter","arrived"].includes(String(expedition.status||""))&&
+            String(expedition.missionStatus||"")!=="returned")
           .flatMap(expedition=>list(expedition.memberIds).map(String)));
         const activeTargets=new Set(Object.values(state.pendingOperations||{})
           .filter(operation=>operation?.warId===war.id&&operation.status==="in_transit")
