@@ -436,18 +436,38 @@
     const marchPoints=calculateMarchPoints(roster);
     const requestedWarId=warAssignment?.warId?String(warAssignment.warId):null;
     const requestedWarSide=warAssignment?.warSide?String(warAssignment.warSide):null;
+    const currentTurn=Math.max(1,Math.floor(Number(day)||1))*3;
+    let requestedWar=null;
     if(requestedWarId){
       if(!warManagement)throw new Error("War management is not loaded.");
-      const war=warManagement.getWar(world,requestedWarId,Math.max(1,Math.floor(Number(day)||1))*3);
-      if(!war||war.status!=="active"||!["attacker","defender"].includes(requestedWarSide))
+      requestedWar=warManagement.getWar(world,requestedWarId,currentTurn);
+      if(!requestedWar||requestedWar.status!=="active"||!["attacker","defender"].includes(requestedWarSide))
         throw new Error("The selected divine war or war side is no longer active.");
       const alreadyInSameSlot=String(expedition.warId||"")===requestedWarId&&String(expedition.warSide||"")===requestedWarSide;
-      if(!alreadyInSameSlot&&!warManagement.canDeployWarParty(world,requestedWarId,requestedWarSide,Math.max(1,Math.floor(Number(day)||1))*3))
+      if(!alreadyInSameSlot&&!warManagement.canDeployWarParty(world,requestedWarId,requestedWarSide,currentTurn))
         throw new Error("This war side already has ten outgoing parties deployed.");
+    }
+    // Route validation precedes the slot mutation, so an impassable destination
+    // cannot strand the party in a war assignment it never reached.
+    const prepared=origin===destination?null:prepareRoute(world,tiles,origin,destination,day,marchPoints);
+    const previousWarId=String(expedition.warId||""),previousWarSide=String(expedition.warSide||"");
+    if(previousWarId&&previousWarSide&&warManagement){
+      const previousWar=warManagement.getWar(world,previousWarId,currentTurn);
+      if(previousWar?.partyIdsBySide?.[previousWarSide]){
+        previousWar.partyIdsBySide[previousWarSide]=list(previousWar.partyIdsBySide[previousWarSide])
+          .filter(id=>String(id)!==String(expedition.id));
+      }
     }
     expedition.warId=requestedWarId;
     expedition.warSide=requestedWarId?requestedWarSide:null;
     expedition.warParty=!!requestedWarId;
+    if(requestedWar){
+      requestedWar.partyIdsBySide=requestedWar.partyIdsBySide||{attacker:[],defender:[]};
+      requestedWar.partyIdsBySide[requestedWarSide]=list(requestedWar.partyIdsBySide[requestedWarSide]);
+      if(!requestedWar.partyIdsBySide[requestedWarSide].includes(String(expedition.id))){
+        requestedWar.partyIdsBySide[requestedWarSide].push(String(expedition.id));
+      }
+    }
     if(origin===destination){
       purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;
       expedition.returningHome=String(destination)===String(expedition.homeTileId);
@@ -455,7 +475,6 @@
       else expedition.missionStatus="stopped";
       return cloneRecord(expedition);
     }
-    const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
     purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;
     expedition.originTileId=origin;expedition.destinationTileId=destination;expedition.visibleTileId=origin;
     expedition.route=prepared.route.path;expedition.legCosts=prepared.route.legCosts;
