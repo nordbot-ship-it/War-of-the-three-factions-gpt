@@ -905,12 +905,16 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   });
   supplier.intelSilver = 500;
   const countrySilver = supplier.intelSilver;
+  const playerSilver = Number(state.inventory.silver) || 0;
   const sale = E.applyDiplomacyAction(state, {
     type: "complete_intel_trade",
     countryId: supplier.id,
     quoteId: sellQuote.quote.id
   });
-  assert.equal(supplier.intelSilver, countrySilver + sellQuote.quote.amount);
+  assert.equal(supplier.intelSilver, countrySilver - sellQuote.quote.amount,
+    "The country buying the player's report pays from its selected silver balance.");
+  assert.equal(state.inventory.silver, playerSilver + sellQuote.quote.amount,
+    "The player selling the report receives the same silver denomination.");
   assert.ok(state.world.intelligence.order.countries[supplier.id].reports.some(item => item.originalReportId === lordReport.id));
   assert.equal(supplier.intelTreasury, countryBalance, "Gold is not converted when a sale uses silver.");
   const restored = E.load(E.save(state));
@@ -1042,7 +1046,11 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
     currency: "gold"
   });
   const beforeGold = state.inventory.gold;
-  createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
+  // Change the seller's dossier in-place without advancing the world day;
+  // expiry is tested separately and retains its beginning-of-next-day rule.
+  const sellerDossier = state.world.intelligence.order.countries[supplier.id].dossiers.countries["market-target"];
+  assert.ok(sellerDossier);
+  sellerDossier.lastUpdatedTurn = Number(sellerDossier.lastUpdatedTurn || 0) + 1;
   assert.throws(() => E.applyDiplomacyAction(state, {
     type: "complete_intel_trade",
     countryId: supplier.id,
