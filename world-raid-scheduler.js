@@ -2387,8 +2387,8 @@
             if(!warManagement.canDeployWarParty(world,war.id,side,currentTurn))break;
             if(!partyAvailable(registry,party))continue;
             ensureParty(party,day);
-            party.warParticipation=object(party.warParticipation);
-            if(["refused","fled"].includes(String(party.warParticipation[war.id]||"")))continue;
+            const participation=countryWarParticipation(country,party,war,day,world,engineState);
+            if(participation==="refused"||participation==="fled")continue;
             const origin=partyOrigin(world,party,country,options);
             if(!origin)continue;
             const ranked=targets.map(site=>({
