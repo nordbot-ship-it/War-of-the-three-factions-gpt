@@ -12,7 +12,7 @@ function openDatabase(){
   request.onerror=()=>reject(request.error||new Error('Could not open the save database.'));
  });
 }
-function databaseAdapter(db,databaseId){
+function databaseAdapter(db,databaseId,warContext={}){
  const key=id=>self.DemonLordSimulation.recordKey(databaseId,id);
  const run=(mode,work)=>new Promise((resolve,reject)=>{
   const tx=db.transaction(SAVE_DB_STORE,mode),result=work(tx.objectStore(SAVE_DB_STORE));
@@ -25,6 +25,12 @@ function databaseAdapter(db,databaseId){
    return requests.map((request,i)=>{
     const record=request.result?.value;
     if(!record)throw new Error('A Demon Lord record is missing from the unified database: '+ids[i]);
+    const lock=warContext?.[String(ids[i])];
+    if(lock){
+     record.divineWarCooldownUntilTurn=Math.max(Number(record.divineWarCooldownUntilTurn)||0,Number(lock.divineWarCooldownUntilTurn)||0);
+     record.divineWarAPLockStartTurn=Math.max(Number(record.divineWarAPLockStartTurn)||0,Number(lock.divineWarAPLockStartTurn)||0);
+     record.divineWarAPLockUntilTurn=Math.max(Number(record.divineWarAPLockUntilTurn)||0,Number(lock.divineWarAPLockUntilTurn)||0);
+    }
     return record;
    });
   },
@@ -36,7 +42,7 @@ function databaseAdapter(db,databaseId){
 
 let db=null;
 self.onmessage=async({data})=>{
- const {index,targetGlobalTurn,databaseId,seed,runtimeItems,intelligenceTargets,diplomacyContext}=data;
+ const {index,targetGlobalTurn,databaseId,seed,runtimeItems,intelligenceTargets,diplomacyContext,warContext={}}=data;
  try{
   // Items registered during play must exist before items.js reads them.
   if(runtimeItems)storedItems.set('wotf.runtimeItems.v1',runtimeItems);
@@ -51,7 +57,7 @@ self.onmessage=async({data})=>{
  try{
   const result=await runRivalTurns({
    engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,diplomacyContext,
-   io:databaseAdapter(db,databaseId),
+   io:databaseAdapter(db,databaseId,warContext),
    onRecordsSaved:actors=>self.postMessage({type:'actors-saved',actors,day:Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)}),
    onProgress:progress=>self.postMessage({type:'progress',progress,completed:{
     lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
