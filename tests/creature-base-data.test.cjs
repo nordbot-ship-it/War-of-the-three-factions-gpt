@@ -238,7 +238,7 @@ test("Vassal race HP baselines use the calibrated health scale and preserve rank
   assert.ok(baseline.slime.hp > 0 && baseline.slime.hp < 150,
     "Slime Vassals use a finite creature-family health baseline rather than an immortal HP override");
   assert.ok(baseline.dragon.hp > baseline.human.hp,
-    "Dragon Vassals retain a larger health pool than the Human anchor");
+    "Dragon Vassal baseline should exceed Human: " + JSON.stringify(Object.fromEntries(["human","slime","elf","dwarf","orc","goblin","dragon","vampire","fairy","fallen_angel"].map(race => [race, baseline[race].hp]))));
   assert.ok(baseline.fairy.hp < baseline.human.hp,
     "small Fairy Vassals retain a smaller health pool than the Human anchor");
   for (const race of races) {
