@@ -1,6 +1,6 @@
 ## Current task — Defer Prison Cell capacity checks until permanent custody
 
-**Status:** Gameplay implementation committed; final CI verification is pending.  
+**Status:** Implemented and verified on `main`; full integration workflow passed.  
 **Date:** 2026-12-26  
 **Verified pre-code main commit:** `42672527d8f7cc73ddd686ab59c74aae3ce889a4`.  
 **Verified pre-code baseline files:** `engine.js` blob `31a3dd6b2bed1a3743cc02728dc5eb755a3b9df4`; `tests/prisoner-rescue.test.cjs` blob `1c87ca8b176e4ddb8699c82685506acf3dc04ff9`; `SYSTEMS.md` blob `7c8835b4f5222e3c2dc89959052af11986d178a3`.  
@@ -50,9 +50,13 @@
 - `SYSTEMS.md` documentation commit: `a11c2477a92365f90f7d82509ec59b9ed6c49033`. Durable requirements and design-decision addenda include the surrender path.
 - Old in-progress save records may still contain `reservedCellId`; finalization ignores that stale field and deletes it when creating the permanent prisoner record. No save schema/version change.
 
-### Validation in progress
+### Validation — PASSED
 
-- GitHub Actions runs `52074721679` (run 1461), `52074757911` (run 1462), and `52074780158` (run 1463) were triggered by the source, test, and documentation commits. Engine and embedded dungeon-script syntax checks passed in runs 1461 and 1462; configured integration tests are still running.
+- GitHub Actions run `52074780158` (run 1463) completed successfully: **447 passed, 0 failed, 0 skipped**.
+- Engine JavaScript syntax and embedded `dev.html` script syntax checks passed.
+- All eight prisoner/rescue regression cases passed, including no-cell capture, capacity freed before transfer, full-at-transfer execution, sequential allocation across cells, group surrender, and both existing engagement-rescue rules.
+- Earlier runs 1461 and 1462 each reported one failure in a separate creature-evolution AI preference assertion; the subsequent full run 1463 passed all 447 tests. No unrelated creature/combat behavior was changed to address those transient failures.
+- No save schema/version change or migration.
 
 ### Implementation progress — 2026-12-26
 
