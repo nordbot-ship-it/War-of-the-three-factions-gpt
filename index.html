@@ -2583,8 +2583,21 @@ function renderExpeditionPanel(){
   status.textContent="World expedition systems are initializing.";estimate.textContent="";dispatch.disabled=true;recall.disabled=true;return;
  }
  const active=playerExpedition(),selected=selectedTileId?tileById.get(selectedTileId):null;
- const deployedParties=getPlayerDeployedExpeditions(),deployedCount=deployedParties.length;
- const deploymentLabel="Deployed parties: "+deployedCount+"/"+(window.WorldExpeditions.MAX_DEMON_LORD_PARTIES||3)+". ";
+ const deployedParties=getPlayerDeployedExpeditions();
+ const warAssignment=selected?playerWarAssignmentForTile(selected.id):null;
+ const ordinaryDeployedParties=deployedParties.filter(expedition=>!expedition.warId);
+ const ordinaryDeployedCount=ordinaryDeployedParties.length;
+ const warDeployedCount=warAssignment?deployedParties.filter(expedition=>
+  String(expedition.warId||"")===String(warAssignment.warId)&&
+  String(expedition.warSide||"")===String(warAssignment.warSide)
+ ).length:0;
+ const activeOrdinaryDeployed=playerPartyIsDeployed(active)&&!active?.warId;
+ const activeInSelectedWar=playerPartyIsDeployed(active)&&
+  String(active?.warId||"")===String(warAssignment?.warId||"")&&
+  String(active?.warSide||"")===String(warAssignment?.warSide||"");
+ const deploymentLabel=warAssignment
+  ?"War parties deployed: "+warDeployedCount+"/10 for this side. "
+  :"Ordinary parties deployed: "+ordinaryDeployedCount+"/3. ";
  if(active?.status==="encounter"){
   const encounter=state.world.expeditions.encounters.find(item=>item.id===active.encounterId);
   status.textContent=deploymentLabel+"Selected party is engaged at "+(encounter?.tileId||active.currentTileId)+". Resolve the encounter before redirecting it.";
@@ -2606,7 +2619,10 @@ function renderExpeditionPanel(){
   estimate.textContent="Select a different territory to preview its route and travel time.";
  }
  const origin=active?.currentTileId||state.startTerritoryId;
- const activeIsDeployed=playerPartyIsDeployed(active),canUseAnotherSlot=!!activeIsDeployed||deployedCount<(window.WorldExpeditions.MAX_DEMON_LORD_PARTIES||3);
+ const activeIsDeployed=playerPartyIsDeployed(active);
+ const canUseAnotherSlot=warAssignment
+  ?activeInSelectedWar||warDeployedCount<10
+  :activeOrdinaryDeployed||ordinaryDeployedCount<(window.WorldExpeditions.MAX_DEMON_LORD_PARTIES||3);
  dispatch.textContent=activeIsDeployed?"Redirect selected party":"Dispatch selected party";
  dispatch.disabled=!getPlayerMarchRoster().length||!selected||!summary||!!summary.error||selected.id===origin||active?.status==="encounter"||!canUseAnotherSlot;
  recall.disabled=!activeIsDeployed||active.status==="encounter"||active.currentTileId===active.homeTileId;
@@ -2636,14 +2652,14 @@ function playerWarAssignmentForTile(territoryId){
 function dispatchSelectedExpedition(){
  if(!state?.started||!selectedTileId||!window.WorldExpeditions)return;
  const active=playerExpedition(),members=getPlayerMarchRoster(),day=Number(state.day)||1,raidPartyId=String(state.world.raidPartyId||"legacy");
+ const warAssignment=playerWarAssignmentForTile(selectedTileId);
  try{
   if(active?.status==="encounter")throw new Error("This party must resolve its current encounter first.");
   if(playerPartyIsDeployed(active)){
-   window.WorldExpeditions.redirectPlayer(state.world,tiles,selectedTileId,day,members,raidPartyId);
+   window.WorldExpeditions.redirectPlayer(state.world,tiles,selectedTileId,day,members,raidPartyId,warAssignment);
   }else{
    const origin=active?.currentTileId||state.startTerritoryId;
    const party=state.world.raidParties?.find(item=>String(item.id)===raidPartyId);
-   const warAssignment=playerWarAssignmentForTile(selectedTileId);
    window.WorldExpeditions.dispatchPlayer(state.world,tiles,{
     day,raidPartyId,originTileId:origin,destinationTileId:selectedTileId,homeTileId:state.startTerritoryId,
     countryId:state.world.countries?.territoryCountry?.[state.startTerritoryId]||null,faction:"chaos",members,
