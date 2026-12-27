@@ -1,3 +1,155 @@
+## Current task — War Update: divine wars, human wars, territory groups, conquest, and population losses
+
+**Status:** Requirements recorded on main. Gameplay implementation is pending explicit approval of the proposed change set below.  
+**Date:** 2026-12-27  
+**Verified pre-code main commit:** `a31c536bcfbdbad8a1157782578d033b8948ae05`.  
+**Pre-code source baselines:** `engine.js` `e8e830f823b60c7e8d5840f46d46ee71ff55d878`; `world-expeditions.js` `7c97b0ad3936e5eac5f6e775ce5142f6b60e242d`; `world-raid-scheduler.js` `d0cecf44614071f8a1601f8cdd5ac048a39064fe`; `demon-lord-simulation.js` `4fe142ba3915488e21f49d7d615109e5f2284100`; `rival-runner.js` `d65f8412f752e6e054087cf648c78f30ad2d2543`; `rival-worker.js` `139842e0a425faa16c34d4f8e8e11df4cd1956c5`; `index.html` `209c9a002374ce4dbe2994e3060e1cb66253c973`; `SYSTEMS.md` `e9678414ad9595c2a295c3ce1b0a9278dd97590d`.  
+**Existing behavior verified:** ordinary Demon Lord world deployment is capped at three deployed expeditions; rival Demon Lord nominal AP is calculated from level and owned territory count; country sovereignty (`world.countries.territoryCountry`) and territory alignment (`world.owners`) are separate records; the world clock advances three turns per day; Vengeance eligibility and target-focused objectives exist, but a persistent national war campaign does not.  
+**Save compatibility constraint:** Do not introduce a database-version bump, destructive migration, or break existing saves. The proposed implementation needs additive optional war/territory-group fields in the existing world and Demon Lord records; older saves must hydrate with empty/default state. This additive persistence extension is part of the change set and requires approval before gameplay-code edits.
+
+### Confirmed requirements — USER-SPECIFIED
+
+#### 1. War types and shared performance limit
+
+Implement four distinct war types:
+1. Demon Lord vs Demon Lord — the Evil God’s divine-war system.
+2. Demon Lord vs human country — the Demon Lord invokes the Evil God’s system against a human country.
+3. Human country vs Demon Lord — a human Vengeance War using ordinary human military rules, not the Evil God system.
+4. Human country vs human country — ordinary political/military warfare, not the Evil God system.
+
+Every active war has a maximum of **10 outgoing parties per side at one time**. The limit counts deployed parties/expeditions, not the number of troops or units inside each party. Each party may carry uncapped troops for that war, subject to normal individual unit/stack validity. A coalition is one war side and shares that side’s 10-party limit. A party cannot be assigned to two concurrent wars or deployed twice. Count parties while they are in transit, engaged, or deployed away from home and not yet returned. As a party returns and is released, another eligible party may deploy.
+
+This is a **war-only** cap. Preserve the ordinary three-party Demon Lord deployment cap and ordinary non-war expedition limits. Do not globally raise the normal cap.
+
+#### 2. Demon Lord vs Demon Lord — divine war
+
+- Only a Demon Lord at level 10 or above may declare.
+- The war lasts 90 world turns (30 days at three turns per day). Turn 1 is a grace period: neither participant can attack the other.
+- During the 90-turn war, no outside party can attack either participant. This includes other Demon Lords, their raid parties, human countries, and human adventurer parties. Existing outside attacks that would violate the protection must be safely suspended, recalled, or otherwise prevented from resolving against either protected participant.
+- From turns 2–90 (89 turns), the declaring Demon Lord regenerates no AP. Do not drain already-held AP. The defending Demon Lord retains normal AP regeneration.
+- War parties may carry units without the ordinary Vassal-count-based expedition cap. Dungeon special attacker/invader restrictions, including the 12-invader restriction, are lifted for battles belonging to this divine war.
+- Demon Lords below level 10 remain unable to leave their own territory personally. Level 10 remains the threshold for personal travel.
+- At the end of turn 90, territory changes made during the war settle and become permanent. If both Lords survive, enforce a 90-turn bilateral truce. Neither can attack/raid the other during the truce. The former declarer may still raid other Demon Lords and countries.
+- After the divine war ends, the declarer cannot declare another Evil-God-system war against any Demon Lord or human country for 90 turns. This declaration cooldown is separate from the bilateral truce.
+- If either Lord is eliminated before the scheduled end, settle the conquest immediately; do not keep a dead Lord’s war active.
+
+#### 3. Demon Lord vs human country — divine war
+
+- A level-10-or-higher Demon Lord may declare divine war on a human country.
+- The declaring Demon Lord alone receives 90-turn protection from outside attacks. The target human country receives no protection and remains vulnerable to other countries, Demon Lords, and adventurer parties.
+- Turn 1 is a grace period between the declaring Lord and target. The declaring Lord regenerates no AP on turns 2–90.
+- The war-only 10-outgoing-party limit applies to each side. Each outgoing party may carry uncapped troops; divine-war dungeon restrictions, including invader limits and Vassal-based unit caps, are lifted for the declaring Lord’s war operations.
+- Human territories conquered through this divine-war system become the Demon Lord’s permanent territories when conquest settles and are established as dungeons/extensions of the Demon Lord’s territory. Use the same territory absorb/divide choice for the newly acquired land.
+- There is no bilateral truce with the human target after this war. The Demon Lord may resume ordinary raids against that same country after the declaration cooldown; the 90-turn declaration cooldown still prevents another divine-war declaration.
+- Two or more Demon Lords may independently declare divine war against the same human country at the same time. Each war has its own declaration, participants, clock, and conquest attribution. A human party may not be duplicated across concurrent wars.
+
+#### 4. Human country vs Demon Lord — Vengeance War
+
+- This is a human military campaign and does not invoke the Evil God’s system.
+- It must not grant the Demon Lord divine-war immunity, stop Demon Lord AP regeneration, remove dungeon-special restrictions, or lift ordinary Vassal/army limits.
+- Reuse the existing Vengeance threat, target identification, vendetta, raid objective, and event infrastructure, but build a persistent national campaign on top of it. This is not merely the existing occasional Vengeance objective.
+- The host country targets all territories held by the Demon Lord and keeps sending available parties as deployment slots open. The country may have up to 10 campaign parties deployed at once.
+- Friendly neighboring countries that have the appropriate relations and independently want the Demon Lord eliminated may join as allies. The host and allies form a coalition side sharing the 10-outgoing-party limit for this Vengeance War.
+- Parties may refuse to participate. A party refusing a Vengeance War receives a severe infamy increase and reputation loss. Exact numeric magnitudes are balancing values to be tuned in tests, not invented as new hard-coded values in this specification.
+- End the campaign when any applicable condition occurs:
+  A. The Demon Lord is killed or all of the Demon Lord’s territories are eliminated.
+  B. The coalition has destroyed enough Demon Lord territory while suffering such heavy losses that continuing is unjustifiable.
+  C. The host country’s deployed war forces are personally wiped out.
+  D. Host-country casualties exceed its national tolerance; the host withdraws, with the agreed allied-country benefit/boost applied.
+  E. Losses and reinforcement travel delays make continued operations impractical.
+  F. A more important threat forces reprioritization: another Demon Lord becomes a greater danger, a major atrocity or equivalent threat occurs elsewhere, another country declares war, or another pressing national emergency requires forces to be recalled.
+- A larger threat can cause strategic withdrawal even when the Vengeance campaign is not a military defeat.
+
+#### 5. Human country vs human country
+
+- Countries may declare ordinary war because of hostile relations, opportunistic expansion against a weak neighbor, or a neighbor weakened by another war. This is not an Evil God system.
+- Model both actual adventurer parties and abstract/imaginary armies representing each country’s population. Actual parties can volunteer, refuse and continue ordinary adventuring, or flee their country. A sufficiently disreputable/authoritarian country may forcibly conscript non-participating parties.
+- The imaginary army derives manpower from population. Wealth improves equipment/supplies; intelligence improves tactics/command and strategic assessment. Infrastructure, experience, strategic terrain, and actual adventurer parties also contribute to effective strength.
+- Resolve strategic engagements around important territories/features such as cities, towns, ports, castles, and capitals. Compare both sides’ imaginary strength and actual active parties at the territory. Apply casualties to real country population and actual character records, not only to ephemeral battle scores.
+- Countries engaging in human-human war receive substantial infamy/negative diplomatic reputation from other countries. Parties that voluntarily join receive the corresponding participation penalty. Forcefully conscripted parties do not receive the voluntary-participant penalty.
+- War outcomes include white peace after a minimum of 90 days, declarer victory, declarer defeat, or a side being eliminated by an outside party.
+- White peace supports two territorial settlements: restore the original borders, or let each side retain captured territories. When offered the restore-borders option, the currently losing side strongly favors acceptance. When offered retention of captured borders, the currently winning side strongly favors acceptance. These are acceptance preferences, not forced outcomes.
+- Either side may offer negotiated white peace with concessions of gold, intelligence, or transfer of specified adventurer parties. A negotiated settlement still requires mutual acceptance and the 90-day minimum, except where a side is eliminated or an outside force wipes it out.
+- A currently winning country may still seek white peace when a more pressing threat, repeated Demon Lord raids, population losses, or another war makes continuing strategically unsound.
+- The AI must be able to assess whether it is currently winning/losing using strategic territory control, remaining military strength, actual party strength, casualties and settlement/capital control.
+
+#### 6. Population damage and urban assaults
+
+- Attacks by Demon Lord armies, imaginary armies, or adventurer parties against cities/towns/settlements must cause population casualties.
+- A player-directed assault on a defended city/settlement opens a 10×10 tactical grid, reusing the dungeon combat framework where possible. The player must defeat the defenders before choosing to destroy, occupy/claim, or leave the settlement/territory as allowed by the war.
+- Destroying a settlement kills a calculated percentage of its population and damages/removes settlement infrastructure as appropriate. Remove those people from the owning country’s actual population accounting.
+- AI/abstract battles use a strategic casualty calculation but must update the same authoritative population totals. Do not double-count adventurer casualties that are separately removed from active population.
+- The percentage/casualty curve is a balance value; tests must verify accounting invariants and plausible scaling rather than enforce an unapproved fixed percentage.
+
+#### 7. Territory sovereignty, tile alignment, and Order homeland rules
+
+- Country sovereignty and tile alignment are distinct. A country may own a tile whose alignment is Order (white), Neutral (gray), or Demon Lord (purple).
+- When a human party liberates a Demon Lord territory, the territory becomes **Neutral/gray** but is owned by the country of the party that liberated it. This remains true when that country is an Order country.
+- Order/white-aligned territories cannot be expanded or created by ordinary conquest. A country may nevertheless own newly liberated neutral/gray territories.
+- Humans defending from Order/white-aligned territory receive a temporary 2× defensive combat progression modifier to their stats and effective level-based combat strength. Do not permanently double saved character stats, levels, XP, or progression fields.
+
+#### 8. Demon Lord territory conquest and consolidation
+
+- When a Demon Lord destroys a territory core, the Demon Lord becomes the territory owner. If the original enemy Demon Lord is still alive, all units remaining on the captured territory are killed/deleted and cannot be inherited. Offer the absorb/divide territory choice for the captured land.
+- A Demon Lord who loses all territories is eliminated and all of that Lord’s remaining units are wiped out. All of the Lord’s territories go to the winning Demon Lord.
+- If a Demon Lord or that Lord’s Vassals destroy all of another Demon Lord’s territory cores, the Evil God deletes the defeated Lord and all their remaining units. All of the defeated Lord’s territories go to the victorious Demon Lord. This is not a route for inheriting the defeated Lord’s units.
+- Preserve the original distinction for a direct Demon Lord kill before all territory cores have been destroyed: where the defeated Lord is directly killed rather than eliminated by losing every territory/core, the winner receives all territories and may use the absorb/divide decision; surviving units on retained, unabsorbed territories may be inherited, while units on absorbed territories are deleted. This is the only proposed surviving-unit inheritance route and must not override the all-territories/all-cores-eliminated wipe rule.
+- **Absorb:** reset/regenerate the dungeon layout as a combined dungeon; delete all units in the territories actually absorbed; protect only those exact absorbed territory IDs for one game day; recalculate AP through the existing territory AP formula exactly once. Do not grant an extra 100 AP on top of territory-based AP.
+- **Keep divided:** preserve the separate dungeon layouts and units eligible to survive under the direct-kill rule; assign the acquired territories to explicit territory groups. The number of independent split groups applies the AP penalty below.
+- When an individual territory is conquered while its original Demon Lord survives, the remaining units on that territory are deleted even if the winner chooses to keep the territory divided.
+- A Demon Lord cannot establish a new core/dungeon on human territory through ordinary raiding. That requires the Demon Lord’s divine war declaration. Exception: on an empty human tile with no defenders and no city/town settlement feature, a qualifying army must occupy the tile for three days and spend half the Demon Lord’s nominal total AP to claim it. The AP is charged once when occupation begins; occupation is interrupted if the army is dislodged.
+- A human party destroying a non-final Demon Lord core kills all ordinary units on that territory, but the Demon Lord and Vassals there are returned to the nearest safe territory they still own. The captured tile becomes neutral/gray and is owned by the liberating party’s country.
+- If humans destroy the last remaining core or kill the Demon Lord, the Demon Lord and all remaining units are deleted. All of the Demon Lord’s territories become neutral/gray and are owned by the country of the human party responsible. This rule also applies when a human party kills the Lord directly.
+
+#### 9. Demon Lord territory groups — level 5 unlock
+
+- A Demon Lord unlocks the ability to split owned territories into explicit groups at level 5. This applies to the player and simulated/rival Demon Lords.
+- Every group must contain at least one territory and have at least one living Vassal physically stationed within that group to oversee it. A Vassal assigned to another group, travelling, dead, captured, or absent does not satisfy the supervision requirement.
+- If a group has no stationed Vassal for seven consecutive game days, automatically merge that group back into the main territory group and delete all troops stationed in that group. If a supervising Vassal returns before the seven-day deadline, clear the absence timer.
+- Each territory belongs to exactly one group. Moving a territory/group between groups must not duplicate territory ownership, dungeon state, units, or AP.
+- Each separated group outside the main group halves the Demon Lord’s nominal AP pool. Effective AP = nominal AP × 0.5 to the power of the number of non-main groups. Thus 10 territories with 1,000 nominal AP and 3 total groups (main plus two separated groups) yield 250 effective AP. Regrouping restores the corresponding AP efficiency. Reuse the existing nominal AP formula; do not add a second territory AP award.
+- The level-5 grouping right remains unlocked once reached. The main group and each separated group must stay valid after conquest, Lord death, Vassal movement, reload, and old-save hydration.
+
+### Proposed implementation change set — awaiting explicit approval before gameplay edits
+
+1. Add a dedicated `war-management.js` module as the authoritative manager for war declarations, participants/coalitions, turn timers, party slots, protection/target filters, settlement, diplomatic offers, termination conditions, territory claims and persistent war events.
+2. Update `world-expeditions.js` to carry optional war ID/side metadata and enforce a 10-deployed-party limit for war participants while preserving the existing three-party cap for ordinary Demon Lord expeditions. Preserve no-overlap/member ownership checks. Add divine-war-only overrides for troop-count/Vassal caps and dungeon invasion restrictions through explicit battle context.
+3. Update `world-raid-scheduler.js` to run persistent Vengeance campaigns and human-human mobilization, recruit/dispatch eligible parties as war slots open, collect coalition participation, process refusals/conscription and reputation consequences, and avoid assigning a party to more than one war.
+4. Update `engine.js` for AP regeneration locks, core-destruction outcomes, territory capture/absorb/divide settlement, exact one-day tile protection, human liberation, city assault casualties, Order homeland defensive modifiers and compatible save hydration.
+5. Update `demon-lord-simulation.js` and `rival-runner.js` for AI war decisions, level-5 territory grouping, Vassal stationing/absence timers, effective AP calculations, persistent campaign actions and territory-group state. Update `rival-worker.js` if its processing bridge requires additional war/territory context.
+6. Update `index.html` and `dev.html` for war declaration/status, territory group management, party mobilization, peace/territory settlement choices, and the player-directed 10×10 urban assault entry point. Integrate with existing diplomacy/world-map UI rather than creating a parallel country/territory registry.
+7. Add `tests/war-management.test.cjs`; expand `tests/world-expeditions.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/demon-lord-simulation.test.cjs`, `tests/strategic-lifecycle-integration.test.cjs`, and relevant engine/diplomacy/urban-combat tests. Add new test files to `.github/workflows/tactical-skill-ai.yml`.
+8. Update `SYSTEMS.md` and `DESIGN_DECISIONS.md` with implemented behavior, and update `IMPLEMENTATION_LOG.md` only after actual code changes and verification.
+
+### Acceptance criteria
+
+- A level-9 Lord cannot declare divine war; a level-10 Lord can. Declaration is persisted and idempotent; invalid/duplicate declarations do not partially mutate state.
+- Divine-war turn 1 blocks participant attacks; turns 2–90 permit participant attacks, protect the required participants from outsiders, and suppress only the declarer’s AP regeneration for exactly 89 turns. Settlement occurs at the end of turn 90.
+- A surviving Demon Lord pair receives exactly 90 turns of bilateral truce. The declarer’s 90-turn global divine-war declaration cooldown is independent of that truce. A human target receives no postwar truce and remains vulnerable to outsiders during a Demon Lord divine war.
+- Multiple Demon Lords can independently declare divine war against one human country simultaneously. Distinct parties are never deployed twice or assigned to overlapping active wars.
+- Every war side has at most 10 deployed parties concurrently; return of a party releases a slot. Every party can carry uncapped troops for war under the appropriate rules. Ordinary non-war Demon Lord deployment remains capped at three.
+- Divine-war operations lift Vassal-based unit restrictions and dungeon invader limits; human-declared Vengeance and human-human wars do not receive those divine overrides.
+- Vengeance campaigns target all eligible territories, refill up to 10 coalition deployment slots, invite qualifying friendly neighboring countries, apply refusal penalties, and terminate correctly for every A–F condition.
+- Human-human armies derive power from population/wealth/intelligence and other approved factors, fight at important strategic territories, account for actual party forces and casualties, and produce the approved victory/defeat/white-peace outcomes.
+- White peace cannot be concluded before the 90-day minimum except for elimination/outside wipe. Both border options, gold/intelligence/party concessions, mutual acceptance, and winning/losing-side preferences work and persist.
+- Player city assault uses a 10×10 tactical grid, requires the defenders to be overcome before settlement destruction/occupation, and reduces the true owning country population exactly once. AI/imaginary army casualty paths update the same totals without double-counting actual party deaths.
+- Country sovereignty and tile alignment remain separate. Liberated tiles become neutral/gray but are owned by the liberating party’s country, including Order countries. White Order tiles cannot be created by expansion; their temporary defensive 2× modifier never alters saved permanent stats/levels.
+- Core destruction, direct Lord kill, Lord territory elimination, conquest ownership, unit wipe/inheritance, absorption, division, exact one-day absorbed-tile protection, three-day empty-tile occupation, and the human last-core liberation outcome follow the rules above.
+- Level-5 grouping validates non-empty groups and stationed Vassals, tracks seven consecutive days without supervision, auto-merges and deletes group troops at the deadline, and applies/restores the exact AP multiplier without duplicate territory AP.
+- Player and rival state survives save/load and worker processing. Old saves load with no war/group data and no destructive migration, DB-version change, or save-version bump.
+- Deterministic regression tests cover timing boundaries, simultaneous wars, party-slot accounting, party exclusivity, coalition mobilization, all termination conditions, population conservation, country/alignment separation, core outcomes, group supervision/AP, save/reload and ordinary behavior unchanged.
+- All configured JavaScript, embedded UI syntax and integration-test workflows pass. No unrelated test or game rule is weakened to obtain a green run.
+
+### Baseline inspection notes
+
+- `world-expeditions.js` currently exports `MAX_DEMON_LORD_PARTIES = 3`; both NPC and player deployment paths enforce it.
+- `demon-lord-simulation.js` computes nominal AP as 100 × (level + territories − 1), then uses the nominal value for its 9-turn simulation budget.
+- `world-raid-scheduler.js` has existing targeted Vengeance eligibility and party request dispatch. Its ordinary daily dispatch limit defaults to three; war dispatch must be separately bounded by the concurrent war-party slots, not by raising the ordinary limit globally.
+- `index.html` keeps country ownership in `world.countries.territoryCountry` and tile alignment in `world.owners`; the implementation must continue to preserve that distinction.
+- The existing world clock uses three turns per game day. Existing rival Demon Lord persistence uses one IndexedDB database version and unified per-Lord records; do not introduce a new IndexedDB version just for wars.
+
+---
+
 ## Current task — Defer Prison Cell capacity checks until permanent custody
 
 **Status:** Implemented and verified on `main`; full integration workflow passed.  
