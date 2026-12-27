@@ -117,6 +117,36 @@ test("rival divine-war campaign deploys up to ten separate parties and never exc
   assert.equal(War.countDeployedWarParties(world, war.id, "attacker", 3), 10);
 });
 
+test("active ten-party war deployments and rival roster slots survive save reload without duplicate dispatch", () => {
+  const { world, scheduler, engineState } = makeWorld();
+  Scheduler.registerRivalDemonLord(world, actor("dl-save-a", "A", "country-a", 12));
+  Scheduler.registerRivalDemonLord(world, actor("dl-save-b", "E", "country-b", 0));
+  const attacker = scheduler.rivalDemonLords.find(item => item.id === "dl-save-a");
+  const defender = scheduler.rivalDemonLords.find(item => item.id === "dl-save-b");
+  const warSnapshot = War.declareDemonLordWar(world, {
+    turn: 3, declaringLord: attacker,
+    targetType: "demon_lord", target: { id: defender.id }
+  });
+  const dispatchNPC = options => Expeditions.dispatchNPC(world, tiles, options);
+  const first = Scheduler.processRivalDivineWarCampaigns(world, tiles, engineState, scheduler, 1, {
+    globalTurn: 3, dispatchNPC
+  });
+  assert.equal(first.filter(item => item.side === "attacker").length, 10);
+  const saved = JSON.parse(JSON.stringify(world));
+  const loadedScheduler = Scheduler.ensure(saved, 2);
+  const loadedWar = War.getWar(saved, warSnapshot.id, 6);
+  assert.equal(loadedWar.status, "active");
+  assert.equal(War.countDeployedWarParties(saved, loadedWar.id, "attacker", 6), 10);
+  assert.equal(Object.keys(loadedScheduler.rivalDemonLords.find(item => item.id === attacker.id).warPartyMemberIds).length, 10);
+  const repeated = Scheduler.processRivalDivineWarCampaigns(saved, tiles, engineState, loadedScheduler, 2, {
+    globalTurn: 6,
+    dispatchNPC: options => Expeditions.dispatchNPC(saved, tiles, options)
+  });
+  assert.equal(repeated.filter(item => item.side === "attacker").length, 0);
+  assert.equal(War.countDeployedWarParties(saved, loadedWar.id, "attacker", 6), 10);
+  assert.equal(Object.values(loadedScheduler.pendingOperations).filter(operation => operation.warId === loadedWar.id).length, 10);
+});
+
 test("human-country defenders deploy war-tagged parties against a Demon Lord divine-war attacker", () => {
   const { world, scheduler, engineState, registry, countries } = makeWorld();
   Scheduler.registerRivalDemonLord(world, actor("dl-attacker-country-war", "A", "country-a", 0, ["A", "B"]));
