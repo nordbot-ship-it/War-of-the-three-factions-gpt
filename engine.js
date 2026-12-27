@@ -245,7 +245,7 @@
     return Math.max(0,mult);
   }
   function processStatusTurn(unit){if(!unit||typeof unit!=="object")return [];unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const log=[],maxHp=Math.max(1,Number(unit.maxHp)||100),maxStamina=effectiveMaxStamina(unit),maxMana=effectiveMaxMana(unit);const damage=(key,pct)=>{const amount=statusAmount(unit,key);if(amount<=0)return;const tier=amount<=15?0:amount<=30?1:amount<=65?2:3;const rates={bleeding:[.01,.025,.05,.1],poisoned:[.005,.01,.025,.05],burning:[.01,.02,.04,.08],hexed:[.01,.02,.04,.08]};const rate=rates[key]?.[tier]||0;if(!rate)return;const loss=Math.max(1,Math.round((key==="hexed"?maxMana:maxHp)*rate));if(key==="hexed"){unit.mana=Math.max(0,(Number(unit.mana)||0)-loss);unit.manaCapReduced=true;}else{unit.hp=Math.max(0,(Number(unit.hp)||0)-loss);if(key==="poisoned"){unit.stamina=Math.max(0,(Number(unit.stamina)||0)-Math.max(1,Math.round(maxStamina*rate)));unit.mana=Math.max(0,(Number(unit.mana)||0)-Math.max(1,Math.round(maxMana*rate)));}}log.push(key+" dealt "+loss+" "+(key==="hexed"?"mana":"HP")+" damage.");};if(!hasStatus(unit,"stabilized"))damage("bleeding");damage("poisoned");damage("burning");damage("hexed");if(hasStatus(unit,"frozen")){applyWound(unit,1,"frostbite");log.push("Frozen: Frostbite injury worsened.");}const wither=statusEffect(unit,"wither");if(wither){wither.turns=(Number(wither.turns)||0)+1;wither.stage=Math.min(4,Math.floor(wither.turns/3));if(wither.stage>=4){unit.hp=0;unit.status="dead";log.push("Wither reached Death.");}else log.push("Wither advanced to "+["Tired","Drained","Frail","Husk"][wither.stage]+".");if(wither.stage===2&&!wither.frailApplied){unit.maxHp=Math.max(1,Math.round(maxHp*.5));unit.hp=Math.min(unit.hp,unit.maxHp);unit.maxMana=Math.max(1,Math.round(maxMana*.5));wither.frailApplied=true;}}const regen=statusEffect(unit,"regenerating");if(regen){const tier=regen.amount<=15?0:regen.amount<=35?1:regen.amount<=80?2:3,pct=[.05,.15,.25,.55][tier],gain=Math.min(maxHp-(Number(unit.hp)||0),Math.max(1,Math.round(maxHp*pct)));unit.hp=Math.min(maxHp,(Number(unit.hp)||0)+gain);log.push("Regenerating restored "+gain+" HP.");}const expired=unit.statusEffects.filter(effect=>Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0&&effect.remainingTurns<=1).map(effect=>effect.key);for(const effect of unit.statusEffects){if(Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0)effect.remainingTurns--;effect.turns=(Number(effect.turns)||0)+1;}unit.statusEffects=unit.statusEffects.filter(effect=>!Number.isFinite(effect.remainingTurns)||effect.remainingTurns>0);if(expired.includes("last_stand")&&unit.lastStandPendingDeath){unit.hp=0;unit.lastStandPendingDeath=false;log.push("Last Stand expired; the character could no longer resist death.");}if(unit.hp<=0){unit.hp=0;unit.status="dead";unit.deathCause=hasStatus(unit,"bleeding")?"bleeding":hasStatus(unit,"poisoned")?"poison":"status effect";}return log;}
-  function consumeAttackPreparation(unit,category){let bonus=1;for(const [key,kind] of [["channeling","magic"],["charging","physical"]]){const effect=statusEffect(unit,key);if(effect&&((category==="magic")=== (kind==="magic"))){bonus*=1+.25*Math.max(1,Number(effect.stacks)||1);removeStatusEffect(unit,key);}}return bonus;}
+  function consumeAttackPreparation(unit,category){let bonus=1;const magical=category==="magic"||category==="control"||category==="debuff";for(const [key,kind] of [["channeling","magic"],["charging","physical"]]){const effect=statusEffect(unit,key);if(effect&&((magical)===(kind==="magic"))){bonus*=1+.25*Math.max(1,Number(effect.stacks)||1);removeStatusEffect(unit,key);}}return bonus;}
   function applySpecialSurvival(unit,damage,source="physical"){let dealt=Math.max(0,Math.round(damage));const light=/light|holy|radiant|smite/i.test(String(source));if(dealt>=Number(unit.hp||0)&&hasStatus(unit,"undead")&&!light){dealt=Math.max(0,Number(unit.hp||1)-1);unit.hp=1;return {damage:dealt,saved:"undead"};}if(dealt>=Number(unit.hp||0)&&hasStatus(unit,"last_stand")){dealt=Math.max(0,Number(unit.hp||1)-1);unit.hp=1;unit.lastStandPendingDeath=true;return {damage:dealt,saved:"last_stand"};}return {damage:dealt,saved:null};}
   function trySplitEnemy(b,target,damage){if(!hasStatus(target,"splitting")||target.splitDisabled||target.splitFrom)return {damage,split:false};if(Math.random()>=.25)return {damage,split:false};const p=target.position||{x:0,y:0},occupied=q=>b.enemies.some(e=>e!==target&&e.status==="active"&&e.position?.x===q.x&&e.position?.y===q.y),options=[{x:p.x,y:p.y-1},{x:p.x+1,y:p.y},{x:p.x,y:p.y+1},{x:p.x-1,y:p.y}].filter(q=>q.x>=0&&q.y>=0&&q.x<b.mapWidth&&q.y<b.mapHeight&&!occupied(q));if(!options.length)return {damage,split:false};const reduced=Math.max(1,Math.round(damage*.5));const totalHp=Math.max(2,Number(target.hp)||2),first=Math.ceil(totalHp/2),second=Math.floor(totalHp/2);target.hp=first;target.maxHp=Math.max(first,Math.ceil((Number(target.maxHp)||totalHp)/2));target.splitDisabled=true;removeStatusEffect(target,"splitting");const child=clone(target);child.id=uid("split");child.name=(target.name||"Unit")+" Split";child.hp=second;child.maxHp=Math.max(1,Math.floor((Number(target.maxHp)||totalHp)/1));child.position=options[0];child.splitFrom=target.id;child.splitDisabled=true;child.statusEffects=(child.statusEffects||[]).filter(x=>x.key!=="splitting");b.enemies.push(child);b.log.unshift(target.name+" split into two units! The triggering attack dealt half damage.");return {damage:reduced,split:true};}
   function triggerDefensiveEffects(defender,attacker,damage,b,attackerIsPlayer=false){if(!defender||!attacker||damage<=0)return 0;let retaliation=0;if(hasStatus(defender,"thorns"))retaliation+=Math.max(1,Math.round(damage*.2));if(hasStatus(defender,"reflecting"))retaliation+=Math.max(1,Math.round(damage*.3));if(hasStatus(defender,"overwatch")){retaliation+=Math.max(1,Math.round((Number(defender.damage)||5)*1.5));removeStatusEffect(defender,"overwatch");}if(retaliation>0){if(attackerIsPlayer){attacker.hp=Math.max(0,attacker.hp-retaliation);staminaDamage(attacker,retaliation);}else{attacker.hp=Math.max(0,(Number(attacker.hp)||0)-retaliation);if(attacker.hp<=0)attacker.status="defeated";}b.log.unshift(defender.name+" triggered defensive effects for "+retaliation+" retaliation damage.");}return retaliation;}
@@ -2994,7 +2994,7 @@
     if(item&&item.kind!=="armor")throw new Error("Armor slots require armor.");
     unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);
   }
-  function weaponEffectiveRating(weapon){return weapon&&["weapon","staff"].includes(weapon.kind)?Math.round(Math.max(0,Number(weapon.rating)||0)*gearRankMultiplier(weapon.rank)):0;}
+  function weaponEffectiveRating(weapon){return weapon&&["weapon","staff"].includes(weapon.kind)?Math.max(0,Number(weapon.rating)||0):0;}
   function weaponFlatDamage(unit) {
     const weapon=unit?.equipment?.weapon;
     if(!weapon||weapon.kind!=="weapon"||String(weapon.weaponType||"").toLowerCase()==="wand")return 0;
@@ -9891,10 +9891,14 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     function worldStatPowerProfile(member){
       const worldStatPoints=(subject,stat)=>{
         const key=stat.toLowerCase();
+        const canonical=subject?.id==="player"
+          ?(["body","power"].includes(key)?"Body":["magic","mana"].includes(key)?"Magic":stat)
+          :stat;
+        const canonicalKey=String(canonical).toLowerCase();
         const pools=[subject?.statPoints,subject?.statProgress,subject?.statInvestment,subject?.allocatedStats,subject?.attributes,subject?.stats];
         const values=[];
-        for(const pool of pools){const value=pool?.[stat]??pool?.[key];if(value!==""&&Number.isFinite(Number(value)))values.push(Math.max(0,Number(value)));}
-        const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["powerSPLevel","powerSP","powerLevel"],magic:["magicSPLevel","magicSP","magicLevel"]};
+        for(const pool of pools){const value=pool?.[canonical]??pool?.[canonicalKey]??pool?.[stat]??pool?.[key];if(value!==""&&Number.isFinite(Number(value)))values.push(Math.max(0,Number(value)));}
+        const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["bodySPLevel","bodySP","bodyLevel"],magic:["magicSPLevel","magicSP","magicLevel"],mana:["magicSPLevel","magicSP","magicLevel"]};
         for(const field of aliases[key]||[])if(Number.isFinite(Number(subject?.[field])))values.push(Math.max(0,Number(subject[field])));
         return values.length?Math.max(...values):0;
       };
@@ -9929,14 +9933,32 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       }
       if(!attributes.length)return {multiplier:1,attributes:[]};
       const average=attributes.reduce((sum,item)=>sum+item.normalizedMultiplier,0)/attributes.length;
-      return {multiplier:round(clampBattle(average,.5,2)),attributes};
+      return {multiplier:round(clampBattle(average,.5,10)),attributes};
     }
     function unitPower(member){
       const count=countOf(member);
       const maxHp=Math.max(1,Number(member.maxHp)||Number(member.hp)||30);
       const hp=Math.max(0,Number(member.hp??maxHp));
       const unitMaxHp=Math.max(1,Number(member.unitMaxHp)||maxHp/count);
-      const attack=Math.max(1,Number(member.damage)||Number(member.baseDamage)||Number(member.attack)||unitMaxHp*.12);
+      const baseDamage=Math.max(0,Number(member.baseDamage??member.damage??member.attack)||0);
+      const equipment=member.equipment||member.equippedItems||member.gear||{};
+      const weapon=equipment.weapon&&equipment.weapon.kind==="weapon"?equipment.weapon:null;
+      const staff=equipment.staff||(String(weapon?.weaponType||"").toLowerCase()==="wand"?weapon:null);
+      const weaponDamage=weapon&&String(weapon.weaponType||"").toLowerCase()!=="wand"&&member.canUseWeapons!==false
+        ?Math.max(0,Number(weapon.rating)||0)/100:0;
+      const staffMultiplier=staff&&member.canUseWeapons!==false?1+Math.max(0,Number(staff.rating??staff.staffEffectRating)||0)/1000:1;
+      const statsForAttack=worldStatPowerProfile(member);
+      const statMultiplier=stat=>Math.max(.1,Number(statsForAttack.attributes.find(item=>item.stat.toLowerCase()===stat.toLowerCase())?.normalizedMultiplier)||1);
+      const isMagic=String(member.role||"").toLowerCase()==="mage"||member.isDemonLord===true;
+      const activeSkills=[...(Array.isArray(member.activeSkills)?member.activeSkills:[]),...(member.startingSkill?[member.startingSkill]:[])].filter(skill=>skill&&skill.kind!=="passive");
+      const physicalSkill=activeSkills.filter(skill=>["physical","ranged"].includes(String(skill.actionType||"").toLowerCase()));
+      const magicSkill=activeSkills.filter(skill=>["spell","control","debuff"].includes(String(skill.actionType||"").toLowerCase()));
+      const skillPhysicalMultiplier=Math.max(1,...physicalSkill.map(skill=>Number(skill.damageMultiplier)||1));
+      const skillSpellBase=Math.max(0,...magicSkill.map(skill=>Number(skill.baseDamage)||0));
+      const physicalAttack=(baseDamage+weaponDamage)*statMultiplier("Power")*skillPhysicalMultiplier;
+      const spellBase=skillSpellBase||Math.max(0,Number(member.baseSpellDamage)|| (isMagic?baseDamage:0));
+      const spellAttack=spellBase*statMultiplier("Magic")*staffMultiplier;
+      const attack=Math.max(1,isMagic?Math.max(spellAttack,physicalSkill.length?physicalAttack:0):Math.max(physicalAttack,spellAttack));
       const defense=Math.max(0,Number(member.defense)||Number(member.armor)||Number(member.defence)||0);
       const size=Math.max(.1,Number(member.size)||Number(member.unitSize)||(count>1?Number(member.totalSize)/count:Number(member.totalSize))||1);
       const baseXP=Math.max(0,Number(member.baseXP)||0);
@@ -9950,7 +9972,8 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       let rankKey=String(member.overallRank||member.rank||"F").toUpperCase();
       if(["SS","SSR","S+","S-"].includes(rankKey))rankKey="S";
       const rankMultiplier=rankMultipliers[rankKey]||1;
-      const equipmentScore=equipmentValue(member.equipment||member.equippedItems||member.gear||{});
+      const defensiveEquipment={...equipment};delete defensiveEquipment.weapon;delete defensiveEquipment.staff;delete defensiveEquipment.mainHand;delete defensiveEquipment.offHand;
+      const equipmentScore=equipmentValue(defensiveEquipment);
       const equipmentMultiplier=1+Math.min(.6,equipmentScore/100);
       const hpRatio=clampBattle(hp/maxHp,0,1);
       const healthMultiplier=.35+.65*hpRatio;
@@ -9968,7 +9991,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const total=baseTypePower*veterancyMultiplier*statPowerMultiplier*levelMultiplier*rankMultiplier*equipmentMultiplier*healthMultiplier*injuryMultiplier*skillMultiplier;
       return {
         id:String(member.id),name:String(member.name||member.unitKey||member.id),role:getRole(member),count,
-        baseTypePower:round(baseTypePower),veterancyScore:round(vet),veterancyStars:vet,veterancyEligible,veterancyMultiplier:round(veterancyMultiplier),
+        baseTypePower:round(baseTypePower),effectiveAttackPower:round(attack),attackType:isMagic?"magic":"physical",veterancyScore:round(vet),veterancyStars:vet,veterancyEligible,veterancyMultiplier:round(veterancyMultiplier),
         statPowerMultiplier:round(statPowerMultiplier),statBreakdown:statProfile.attributes,
         level,levelMultiplier:round(levelMultiplier),rank:rankKey,rankMultiplier:round(rankMultiplier),
         equipmentScore:round(equipmentScore),equipmentMultiplier:round(equipmentMultiplier),
