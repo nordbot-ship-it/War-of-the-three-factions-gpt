@@ -367,6 +367,10 @@
     } else if (current - war.declaredTurn >= HUMAN_PEACE_MIN_DAYS * 3 && Math.abs(lossesA - lossesD) <= Math.max(5, Math.max(lossesA, lossesD) * 0.1)) {
       war.result = 'white_peace';
     } else return { status: 'active', result: null };
+    if (war.result === 'white_peace' && !war.peaceSettlement) {
+      war.peaceSettlement = { borderSettlement: 'restore_original' };
+    }
+    applyTerritorySettlement(world, war);
     war.status = 'settled';
     war.settledTurn = current;
     war.events.push({ turn: current, type: 'war_resolved', result: war.result });
