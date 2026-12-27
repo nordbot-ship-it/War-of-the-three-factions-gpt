@@ -1945,6 +1945,12 @@
         }
         const coreDestroyed=outcome.coreDestroyed===true||report.coreDestroyed===true;
         const territoryCaptured=outcome.territoryCaptured===true||coreDestroyed;
+        const defeatedLordId=String(site?.ownerDemonLordId||operation.targetDemonLordId||operation.targetDemonLordId||"");
+        const defeatedLord=state.rivalDemonLords.find(item=>String(item.id)===defeatedLordId);
+        const defenderDeathIds=[...list(outcome.defenderDeaths),...list(report.defenderDeathIds),...list(outcome.defenderRoster)
+          .filter(member=>["dead","defeated"].includes(String(member?.status||"").toLowerCase()))
+          .map(member=>String(member?.id||""))].map(String);
+        const directLordKill=outcome.defenderLordKilled===true||report.defenderLordKilled===true||defenderDeathIds.includes(defeatedLordId);
         if(territoryCaptured&&site?.tileId&&country){
           const tileId=String(site.tileId),previousOwner=String(world?.countries?.territoryCountry?.[tileId]||site.ownerCountryId||"");
           if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
@@ -1953,10 +1959,34 @@
               fromAlignment:world?.owners?.[tileId]||"chaos",toAlignment:"neutral"
             },day*3);
             warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral");
-            if(site.ownerDemonLordId){site.ownerDemonLordId=null;site.ownerCountryId=country.id;site.ownerFaction="neutral";}
           }
+          if(defeatedLord){
+            defeatedLord.territoryIds=list(defeatedLord.territoryIds).filter(id=>String(id)!==tileId);
+            defeatedLord.territoryCount=defeatedLord.territoryIds.length;
+            defeatedLord.tileId=String(defeatedLord.territoryIds[0]||"");
+          }
+          if(site.ownerDemonLordId){site.ownerDemonLordId=null;site.ownerCountryId=country.id;site.ownerFaction="neutral";}
         }
-        if(outcome.defenderLordKilled===true||outcome.lastCoreDestroyed===true||report.defenderLordKilled===true||report.lastCoreDestroyed===true){
+        if(directLordKill||outcome.lastCoreDestroyed===true||report.lastCoreDestroyed===true||
+          (defeatedLord&&defeatedLord.territoryCount===0)){
+          if(defeatedLord){
+            const remainingTerritories=list(defeatedLord.territoryIds).map(String);
+            for(const tileId of remainingTerritories){
+              const previousOwner=String(world?.countries?.territoryCountry?.[tileId]||defeatedLord.countryId||"");
+              if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
+                warManagement.recordTerritoryChange(world,war.id,{
+                  territoryId:tileId,fromOwnerId:previousOwner,toOwnerId:country?.id||previousOwner,
+                  fromAlignment:world?.owners?.[tileId]||"chaos",toAlignment:"neutral"
+                },day*3);
+              }
+              if(country)warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral");
+              for(const remainingSite of state.dungeonSites.filter(item=>String(item.ownerDemonLordId||"")===defeatedLordId&&String(item.tileId)===tileId)){
+                remainingSite.ownerDemonLordId=null;remainingSite.ownerCountryId=country?.id||null;remainingSite.ownerFaction="neutral";
+              }
+            }
+            defeatedLord.status="dead";defeatedLord.territoryIds=[];defeatedLord.territoryCount=0;
+            defeatedLord.tileId="";defeatedLord.members=[];defeatedLord.currentExpeditionId=null;
+          }
           war.defenderEliminated=true;
           war.defenderEliminatedTurn=day*3;
         }
