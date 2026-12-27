@@ -144,7 +144,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-expeditions.js?v=three-party-expeditions-20261226-1"></script>
 <script src="world-raid-scheduler.js?v=raid-intel-gate-20261226-1"></script>
 <script src="demon-lord-simulation.js?v=raid-intel-priority-20261226-1"></script>
-<script src="rival-runner.js?v=raid-intel-gate-20261226-1"></script>
+<script src="rival-runner.js?v=rival-home-defense-returned-20261226-12"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
 <script>
@@ -295,18 +295,13 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
  const addLordId=id=>{const key=String(id||"");if(key&&knownLordIds.has(key))ids.add(key);};
  const addMarchingLordId=id=>{const key=String(id||"");if(!key)return;addLordId(key);if(knownLordIds.has(key))marchingLordIds.add(key);};
  const addDefenderLordId=id=>{const key=String(id||"");if(!key)return;addLordId(key);if(knownLordIds.has(key))defenderLordIds.add(key);};
- // Physical travel is determined from the member IDs on every deployed expedition,
- // not from the existence of a Lord-level operation or a marching-roster eligibility flag.
- for(const expedition of Object.values(expeditions)){
-  if(String(expedition?.kind||"")!=="rival_demon_lord"||
-    !["in_transit","encounter","arrived"].includes(String(expedition.status||"")))continue;
-  const lordId=String(expedition.demonLordId||expedition.partyId||"");
+ // Physical travel comes only from actual member IDs on genuinely deployed expeditions.
+ // Returned expeditions can still have status="arrived"; their old member snapshot is not travel.
+ for(const [lordId,memberIds] of getActiveRivalDemonLordTravellingMemberIdsByLord(expeditions)){
   if(!knownLordIds.has(lordId))continue;
   let travelling=travellingMemberIdsByLord.get(lordId);
   if(!travelling){travelling=new Set();travellingMemberIdsByLord.set(lordId,travelling);}
-  const idsOnExpedition=Array.isArray(expedition.memberIds)?expedition.memberIds:
-   (Array.isArray(expedition.membersSnapshot)?expedition.membersSnapshot.map(member=>member?.id).filter(Boolean):[]);
-  for(const memberId of idsOnExpedition)travelling.add(String(memberId));
+  for(const memberId of memberIds)travelling.add(memberId);
  }
  for(const operation of Object.values(scheduler.pendingOperations||{})){
   if(!operation||["resolved","completed","cancelled"].includes(String(operation.status||"")))continue;
