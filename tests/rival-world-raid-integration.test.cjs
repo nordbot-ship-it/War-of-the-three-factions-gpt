@@ -93,13 +93,15 @@ test("rival raid knowledge is reconstructed only from fresh, positive-confidence
             { id: "report-fresh", targetType: "dungeon", targetId: "site-fresh", turn: 45, confidence: 85, staleAfterTurns: 10 },
             { id: "report-stale", targetType: "dungeon", targetId: "site-stale", turn: 10, confidence: 95, staleAfterTurns: 10 },
             { id: "report-zero", targetType: "dungeon", targetId: "site-zero", turn: 48, confidence: 0, staleAfterTurns: 10 },
+            { id: "report-low", targetType: "dungeon", targetId: "site-low", turn: 48, confidence: 20, staleAfterTurns: 10 },
             { id: "report-no-dossier", targetType: "dungeon", targetId: "site-no-dossier", turn: 49, confidence: 90, staleAfterTurns: 10 }
           ],
           dossiers: {
             dungeons: {
               "site-fresh": { id: "site-fresh", confidence: 80, lastUpdatedTurn: 47, facts: [{ key: "dungeon_identity", value: "Fresh" }] },
               "site-stale": { id: "site-stale", confidence: 95, lastUpdatedTurn: 10, facts: [{ key: "dungeon_identity", value: "Stale" }] },
-              "site-zero": { id: "site-zero", confidence: 80, lastUpdatedTurn: 48, facts: [{ key: "dungeon_identity", value: "Zero confidence report" }] }
+              "site-zero": { id: "site-zero", confidence: 80, lastUpdatedTurn: 48, facts: [{ key: "dungeon_identity", value: "Zero confidence report" }] },
+              "site-low": { id: "site-low", confidence: 25, lastUpdatedTurn: 48, facts: [{ key: "dungeon_identity", value: "Low confidence report" }] }
             }
           }
         }
