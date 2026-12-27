@@ -88,6 +88,14 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  else if (Array.isArray(existing.knownDungeonIds))
   actor.knownDungeonIds = [...existing.knownDungeonIds];
  actor.currentExpeditionId = existing.currentExpeditionId || null;
+ // Territorial battle results are world-owned. Worker refreshes must not
+ // restore a dead Lord or territories already liberated/conquered.
+ if (existing.status === "dead") actor.status = "dead";
+ if (Array.isArray(existing.territoryIds)) {
+  actor.territoryIds = [...existing.territoryIds];
+  actor.territoryCount = actor.territoryIds.length;
+  actor.tileId = actor.territoryIds[0] || "";
+ }
  // Party-slot rosters are scheduler-owned deployment state. Cohort actor
  // refreshes must not reassign Vassals that are already deployed in another group.
  actor.raidPartyMemberIds = existing.raidPartyMemberIds
