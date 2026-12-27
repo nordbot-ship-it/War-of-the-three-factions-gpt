@@ -120,10 +120,11 @@ test("a rival Lord killed in a divine war is eliminated through the canonical de
   Scheduler.registerRivalDemonLord(world, actor("dl-loser", "E", "country-b", 0, ["E", "D"]));
   const attacker = scheduler.rivalDemonLords.find(item => item.id === "dl-winner");
   const defender = scheduler.rivalDemonLords.find(item => item.id === "dl-loser");
-  const war = War.declareDemonLordWar(world, {
+  const warSnapshot = War.declareDemonLordWar(world, {
     turn: 3, declaringLord: attacker,
     targetType: "demon_lord", target: { id: defender.id }
   });
+  const war = War.getWar(world, warSnapshot.id, 3);
   scheduler.dungeonSites.push({
     id: "defender-core", tileId: "E", ownerDemonLordId: defender.id,
     ownerCountryId: "country-b", ownerFaction: "chaos", rank: "B", name: "Defender Core"
