@@ -1,6 +1,25 @@
+
+## 2026-12-26 — Close remaining shared-combat integration test failures
+
+**Status:** Complete. GitHub Actions run 52055321240 on commit 7e8eca1c9a0c09e4b56fea21683065bde1907ce8 succeeded with 391/391 tests passing and zero failures. JavaScript syntax checks and embedded dungeon UI script syntax checks passed.
+
+### Corrections made
+
+- `tests/world-autoresolve.test.cjs`: the fallback Tank garrison expected power is now calculated from `E.assignPreferredWeaponLoadout` and the actual equipped item's flat rating, not an assumed material rating. Confirms that the equipped weapon is not also counted through `equipmentMultiplier`.
+- `tests/intelligence-system.test.cjs`: corrected sale payment assertions to the documented direction. When a country buys a player's report, its selected currency balance decreases and the player's same-denomination balance increases. No currency exchange occurs.
+- `tests/intelligence-system.test.cjs`: stale quote mutation now updates the seller dossier signature without advancing the world day into the quote's one-day expiry. The independent expiry test remains responsible for next-day quote expiration.
+
+These were inconsistent fixtures/assertions rather than defects in the underlying transaction or damage formulas; no combat or intelligence engine formula was weakened to satisfy the tests.
+
+### Verification
+
+- Full configured workflow: 391 tests, 391 passed, 0 failed.
+- JavaScript engine/skill-system syntax and embedded `dev.html` script syntax: passed.
+- No save schema/version migration.
+
 ## 2026-12-26 — Unify combat damage, anatomy, equipment and class progression
 
-**Status:** Core implementation verified; 389/391 tests pass. Tactical/strategic balance simulations remain pending.
+**Status:** Core implementation verified; latest full CI 391/391 tests pass. Tactical/strategic balance simulations remain pending.
 **Requirements-first commit:** 04e2c5a4beabeb30613e747288523dc3578d6c06.
 **Spec correction:** 188a24d0e4e9a1a0f34ab1fad37cb7fc45342e60 (staff rating conversion: 1,000 → +10%).
 **Current main head before this documentation entry:** 11a5cbe83ca8d65b76257516e54abfd1e7cde817 (the documentation commits below advance main).
