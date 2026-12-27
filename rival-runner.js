@@ -88,6 +88,9 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  else if (Array.isArray(existing.knownDungeonIds))
   actor.knownDungeonIds = [...existing.knownDungeonIds];
  actor.currentExpeditionId = existing.currentExpeditionId || null;
+ actor.divineWarCooldownUntilTurn=Math.max(Number(actor.divineWarCooldownUntilTurn)||0,Number(existing.divineWarCooldownUntilTurn)||0);
+ actor.divineWarAPLockStartTurn=Math.max(Number(actor.divineWarAPLockStartTurn)||0,Number(existing.divineWarAPLockStartTurn)||0);
+ actor.divineWarAPLockUntilTurn=Math.max(Number(actor.divineWarAPLockUntilTurn)||0,Number(existing.divineWarAPLockUntilTurn)||0);
  // Territorial battle results are world-owned. Worker refreshes must not
  // restore a dead Lord or territories already liberated/conquered.
  if (existing.status === "dead") actor.status = "dead";
@@ -393,6 +396,9 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
   tileId: territoryId, territoryIds, territoryCount:territoryIds.length,
   level:Math.max(1,Math.floor(Number(lord.level)||1)),rank:String(lord.rank||"E"),
+  divineWarCooldownUntilTurn:Math.max(0,Number(lord.divineWarCooldownUntilTurn)||0),
+  divineWarAPLockStartTurn:Math.max(0,Number(lord.divineWarAPLockStartTurn)||0),
+  divineWarAPLockUntilTurn:Math.max(0,Number(lord.divineWarAPLockUntilTurn)||0),
   members,
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
@@ -441,6 +447,9 @@ function syncRivalDemonLordRecordFromState(lord,sim){
  lord.territoryIds=Array.isArray(p.territoryIds)?JSON.parse(JSON.stringify(p.territoryIds)):(lord.territoryIds||[]);
  lord.territoryGroups=JSON.parse(JSON.stringify(p.territoryGroups||lord.territoryGroups||[{id:"main",territoryIds:lord.territoryIds,vassalIds:[],unsupervisedSinceDay:null}]));
  lord.territoryGroupsUnlocked=p.territoryGroupsUnlocked===true||Number(p.level)>=5;
+ lord.divineWarCooldownUntilTurn=Math.max(0,Number(p.divineWarCooldownUntilTurn)||Number(lord.divineWarCooldownUntilTurn)||0);
+ lord.divineWarAPLockStartTurn=Math.max(0,Number(p.divineWarAPLockStartTurn)||Number(lord.divineWarAPLockStartTurn)||0);
+ lord.divineWarAPLockUntilTurn=Math.max(0,Number(p.divineWarAPLockUntilTurn)||Number(lord.divineWarAPLockUntilTurn)||0);
  lord.dungeon={...(lord.dungeon||{}),generated:true,revision:Math.max(1,Number(lord.dungeon?.revision)||0)+1,
   floorCount:sim.dungeon?.floors?.length||1,roomCount:sim.dungeon?.rooms?.length||0,
   conditionCount:sim.dungeon?.conditions?.length||0};
