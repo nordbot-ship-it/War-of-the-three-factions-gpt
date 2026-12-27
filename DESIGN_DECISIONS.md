@@ -123,3 +123,5 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Every summon root explicitly records humanoid anatomy and weapon capability. Non-humanoids cannot use ordinary humanoid weapons. Humanoid root/evolved damage stays 1. Non-humanoid natural damage is species-specific and stack-calibrated.
 - Every class has preferred weapon data. Martial Artists use the Martial Gauntlet line across all materials/ranks; class loadouts are refreshed when specializing.
 - Existing saves remain compatible; no schema/version migration is needed for these runtime/catalogue default changes.
+
+- Generated default world garrisons use the canonical Human body and base damage 1, with class/role-preferred weapon loadouts; role does not define a separate attack damage baseline.
