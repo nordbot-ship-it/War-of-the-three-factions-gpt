@@ -2052,3 +2052,64 @@ Preserve existing save compatibility. Keep per-Lord relationships, agreements, m
 - `tests/rival-world-raid-integration.test.cjs` — home roster removes only members physically listed on travelling expedition, including Lord only when he actually travelled.
 - GitHub Actions run **#1286**: [Tactical skill AI checks](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52057161464) — **success**, **398 passed, 0 failed**.
 - No save-format version change, migration, or destructive rewrite.
+
+
+## Follow-up task: Wire the dedicated rival home-defender roster into the live scheduler path
+
+**Status:** Requirements recorded; implementation pending.
+**Date:** 2026-12-26 (America/Los_Angeles).
+**Verified main baseline:** `a58faac13f1e802b951f03bba23a56cba7279cde`.
+**Current relevant blobs:** `index.html` = `7044a46fc456021082d5a5cdf2d25d69ceebdebc`; `world-raid-scheduler.js` = `98eee6f0b85e74e8f96352a415c942d15e6d4a37`; `rival-runner.js` = `c46daecac73ffe9cf139a64240fe41a4ee2e20b3`; `tests/rival-world-raid-integration.test.cjs` = `cf37d790b448f03eb84b0755e808f585f52276f5`.
+
+### Confirmed existing behavior
+
+- The rival raid-profile loader in `index.html` constructs two separate projections for each relevant Lord: a restricted `marchingActor` and a full local `defenderActor` whose roster is filtered by actual travelling member IDs.
+- `world-raid-scheduler.js` already prefers `options.getRivalDemonLordDefenderActor` for rival-owned dungeon defense and falls back to `options.getRivalDemonLordActor` only when the dedicated callback is unavailable.
+- The live `WorldRaidScheduler.processDay()` call in `index.html` currently supplies only `getRivalDemonLordActor`; it does not supply `getRivalDemonLordDefenderActor`. Consequently the real page integration falls back to the scheduler/marching projection instead of using the separate full home-defense projection.
+- The live page wrapper for `onRivalRaidRosterUpdated` currently forwards only `id` and `roster`, dropping the scheduler's third `role` argument. The profile loader uses `role === "defender"` to refresh its defender projection immediately.
+- Existing tests cover the roster-building/filter helper and scheduler logic in isolation, but do not prove that the actual page adapter passes the defender getter and role argument through.
+
+### Confirmed requirements — USER-SPECIFIED / CLARIFIED
+
+1. Do not add a separate Demon Lord personal-combat strategic action. Physical participation is determined by the actual battle roster.
+2. When an enemy attacks a rival Demon Lord's home territory/dungeon, the living Demon Lord must be included as a defender whenever he is physically at home.
+3. Exclude the Demon Lord from home defense only when his own ID is present in the member IDs of an active travelling expedition. An outgoing expedition made up of his Vassals/units must not make the Lord disappear from home.
+4. Use the full home-defense roster for defense: the living Lord, eligible living Vassals, and local garrison. Keep the current restricted marching roster for outgoing expeditions.
+5. If the Lord actually travelled with the outgoing party, do not duplicate him as a home defender.
+6. Forward role information from the scheduler roster-update callback so defender updates are reflected in the defender actor during the same processing window and persisted once at profile completion.
+7. Do not change the world autoresolver's battle model, combat participation rules, raid target selection, or army grouping policy beyond wiring the already-implemented role-specific roster correctly.
+
+### Required implementation
+
+- In the live `WorldRaidScheduler.processDay()` options object in `index.html`, add `getRivalDemonLordDefenderActor: id => raidProfiles.getRivalDemonLordDefenderActor(id)`.
+- Change the `onRivalRaidRosterUpdated` adapter in `index.html` to forward all three parameters: `(id, roster, role) => raidProfiles.onRivalRaidRosterUpdated(id, roster, role)`.
+- Keep `getRivalDemonLordActor` bound to the marching actor; do not swap the two projections or merge them into one roster.
+- Add an integration regression that exercises the actual scheduler options adapter (or a small exported/testable adapter helper) and proves:
+  - a Lord below level 10 who stays home is present in the defender roster while his Vassals/units are marching;
+  - a Lord who appears in the actual travelling member IDs is absent from home defense;
+  - unattached local garrison units stay in the home roster and are not silently replaced with the marching subset;
+  - defender roster updates forward the `"defender"` role and refresh the correct defender projection;
+  - outgoing marching roster behavior remains unchanged.
+- Re-run the relevant rival world-raid integration and scheduler regressions, JavaScript syntax checks, and configured CI workflow. Record only observed results in the implementation log.
+
+### Explicit exclusions
+
+- No personal-training action or separate XP/training action.
+- No territory conquest/annexation or war opportunity analysis; both remain deferred to the War Update.
+- No independent personal-combat strategic action.
+- No new formation, role-slot, reinforcement, reserve, garrison-assignment, or specialized-deployment rules.
+- No evolved-form recruitment; base creatures evolve through normal progression.
+- No changes to Demon Lord XP, leveling, stat-point, Veterancy, or stat-investment rules.
+- No save schema/version change, migration, or destructive rewrite.
+
+### Acceptance criteria
+
+- The live page passes the dedicated defender-roster callback to the scheduler.
+- The scheduler uses the separate full home-defense projection for rival-owned dungeon defense, rather than falling back to the restricted marching projection.
+- The Demon Lord is included when he stayed home even if another party containing his Vassals or units is travelling.
+- The Demon Lord is excluded only when his ID is physically present in an active travelling expedition's member list.
+- Local non-marching garrison units remain eligible home defenders.
+- The scheduler's `"attacker"` / `"defender"` role is preserved through the page callback and reflected in same-window roster refresh/persistence.
+- Existing outgoing march limits, Vassal-to-slot distribution, attached-stack escort rules, and dungeon target selection are unchanged.
+- Relevant integration tests, scheduler tests, syntax checks and configured CI all pass.
+- No save-format version change or migration.
