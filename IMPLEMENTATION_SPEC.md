@@ -4,16 +4,16 @@
 - Martial Gauntlets were generated for all 34 existing material/rank combinations. Class skill profiles now expose preferred weapon types. Adventurer creation/hydration and creature stack creation wire compatible loadouts; non-humanoid gear is stripped/rejected.
 - Tactical physical, spell, healing, support, control, and duration paths use shared stat-based helpers. Demon Lord basic attacks were replaced by unlocked skills. World battle attack power uses flat weapons and stat-scaled spell/physical inputs.
 - Bilateral injury penalties, explicit physical/magical block inputs, resistance application, armor comparison and stealth source handling were unified/updated. No save-version bump or migration.
-- Regression coverage was added for formulas, injuries, block, race/evolution flags, natural stack caps, weapon restrictions, class loadouts and specialization stat profiles. Final GitHub Actions run #1244 reports 389 passed and 2 failed (391 total). Both JavaScript syntax checks and all new combat/catalogue/world-garrison regressions pass. The only two failures are the known unrelated intelligence-market purchase/sale currency-balance and stale-quote validation tests.
+- Regression coverage was added for formulas, injuries, block, race/evolution flags, natural stack caps, weapon restrictions, class loadouts and specialization stat profiles. Final GitHub Actions run 52055321240 reports 391 passed and 0 failed (391 total). Both JavaScript syntax checks and the full integration suite pass. The three previously reported failures were closed by correcting the world-garrison expected value to use the actual equipped item, correcting the one-off sale payment-direction assertion, and testing stale dossier mutation without advancing the quote into its expiry day.
 
 ### Remaining validation / unresolved tuning
 
-- Full configured test suite: 389 passed, 2 failed (391 total). The two remaining failures are unrelated pre-existing intelligence-market currency-transfer and stale-quote validation assertions.
+- Full configured test suite: 391 passed, 0 failed in GitHub Actions run 52055321240. JavaScript syntax checks and embedded dungeon UI script syntax checks passed.
 - Still run tactical and strategic matchup simulations for 12 E-rank Adventurers vs 20 E-rank creatures, Demon Lord level 3 vs human levels 15–20 / 25 / +5–10, and stackable creatures vs a single large Dragon. These balance goals are not claimed as passed yet.
 - Class-focus S-rank stat profiles are implemented as a category-based interpretation: physical classes use Body/Power; Mage uses Magic/Mana; Healer uses Magic/Knowledge; Support uses Knowledge/Mana. This mapping should be treated as balance-tunable.
 ## Current task: Unify combat damage, anatomy, creature equipment, and class loadouts
 
-**Status:** Core implementation and regressions verified (389/391); encounter balance simulations remain pending.  
+**Status:** Core implementation and regressions verified (391/391); encounter balance simulations remain pending.  
 **Date:** 2026-12-26  
 **Task type:** Replace divergent damage calculations with one shared stat-driven pipeline; correct body-part penalties; normalize humanoid, monster, adventurer, and Demon Lord attack data; assign anatomy/equipment capability and class weapon preferences.  
 **Requirements source:** Current user requirements and clarifications in this conversation, including the prior combat audit discussion.  
@@ -2011,3 +2011,11 @@ The exact missing final instruction from Diplomacy System Design (4) remains una
 ### Save/persistence constraints
 
 Preserve existing save compatibility. Keep per-Lord relationships, agreements, market history, and purchased/sold bundles in the existing rival simulation save/unified Demon Lord record. Keep country-side dossiers, report copies, treasury changes, and source provenance in the canonical shared world intelligence/economy state. A compact delta may be used to communicate changes from the Worker, but it must be reconciled against the live canonical state before commit; it is not a second source of truth. If a schema change is necessary, stop and request approval.
+
+### Follow-up resolution — remaining integration failures
+
+- The world-garrison test now derives expected attack power from the same preferred-weapon assignment function used by the garrison generator, instead of assuming one material's F-rank rating. The flat-weapon calculation is unchanged.
+- One-off sale money was verified against the existing buyer/seller contract: a country buying a player's intel pays from its chosen denomination and the player receives that denomination. The test now asserts the country balance decreases and player balance increases; gold remains unchanged during a silver sale.
+- The stale-quote test now changes seller dossier metadata in-place while the quote remains within its one-day lifetime. The independent expiry regression still verifies that unchanged quotes expire at the beginning of the next day.
+- Final GitHub Actions run 52055321240 on commit 7e8eca1c9a0c09e4b56fea21683065bde1907ce8: 391/391 tests passed; 0 failures. JavaScript syntax and embedded dungeon UI syntax checks passed.
+- This follow-up required correcting regression fixtures/assertions only; the underlying payment direction, one-day expiry rule, and garrison flat-damage calculation were already consistent with the documented rules.
