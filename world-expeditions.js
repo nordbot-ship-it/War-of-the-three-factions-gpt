@@ -427,13 +427,27 @@
     if(warId){expedition.warId=warId;expedition.warSide=warSide;expedition.warParty=true;}
     return expedition;
   }
-  function redirectPlayer(world,tiles,destinationTileId,day,members,raidPartyId){
+  function redirectPlayer(world,tiles,destinationTileId,day,members,raidPartyId,warAssignment=null){
     const e=ensure(world,day),expedition=getPlayerExpedition(world,day,raidPartyId);
     if(!expedition)throw new Error("You do not have an active raiding expedition.");
     if(expedition.status==="encounter")throw new Error("Your party is engaged in an encounter and cannot change its destination.");
     const origin=String(expedition.currentTileId||expedition.originTileId),destination=String(destinationTileId||"");
     const roster=Array.isArray(members)?members:[];
     const marchPoints=calculateMarchPoints(roster);
+    const requestedWarId=warAssignment?.warId?String(warAssignment.warId):null;
+    const requestedWarSide=warAssignment?.warSide?String(warAssignment.warSide):null;
+    if(requestedWarId){
+      if(!warManagement)throw new Error("War management is not loaded.");
+      const war=warManagement.getWar(world,requestedWarId,Math.max(1,Math.floor(Number(day)||1))*3);
+      if(!war||war.status!=="active"||!["attacker","defender"].includes(requestedWarSide))
+        throw new Error("The selected divine war or war side is no longer active.");
+      const alreadyInSameSlot=String(expedition.warId||"")===requestedWarId&&String(expedition.warSide||"")===requestedWarSide;
+      if(!alreadyInSameSlot&&!warManagement.canDeployWarParty(world,requestedWarId,requestedWarSide,Math.max(1,Math.floor(Number(day)||1))*3))
+        throw new Error("This war side already has ten outgoing parties deployed.");
+    }
+    expedition.warId=requestedWarId;
+    expedition.warSide=requestedWarId?requestedWarSide:null;
+    expedition.warParty=!!requestedWarId;
     if(origin===destination){
       purgeExpeditionEvents(e,expedition.id);expedition.routeVersion++;expedition.destinationTileId=destination;expedition.route=[origin];expedition.legCosts=[];expedition.routeIndex=0;expedition.edgeProgress=0;expedition.status="arrived";expedition.visibleTileId=origin;expedition.itinerary=[];expedition.arrivalDay=day;
       expedition.returningHome=String(destination)===String(expedition.homeTileId);
