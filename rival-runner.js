@@ -248,6 +248,21 @@ function filterRivalDemonLordHomeDefenseMembers(members,travellingMemberIds){
  const travelling=new Set((travellingMemberIds||[]).map(value=>String(value)));
  return (Array.isArray(members)?members:[]).filter(member=>member&& !travelling.has(String(member.id||"")));
 }
+function getActiveRivalDemonLordTravellingMemberIdsByLord(expeditions){
+ const byLord=new Map();
+ for(const expedition of Object.values(expeditions||{})){
+  if(String(expedition?.kind||"")!=="rival_demon_lord"||
+    !["in_transit","encounter","arrived"].includes(String(expedition.status||""))||
+    String(expedition?.missionStatus||"")==="returned")continue;
+  const lordId=String(expedition.demonLordId||expedition.partyId||"");
+  if(!lordId)continue;
+  let ids=byLord.get(lordId);if(!ids){ids=new Set();byLord.set(lordId,ids);}
+  const memberIds=Array.isArray(expedition.memberIds)?expedition.memberIds:
+   (Array.isArray(expedition.membersSnapshot)?expedition.membersSnapshot.map(member=>member?.id).filter(Boolean):[]);
+  for(const memberId of memberIds){const id=String(memberId||"");if(id)ids.add(id);}
+ }
+ return byLord;
+}
 // Keep the live page's scheduler adapters in one testable place. In particular,
  // defender lookup must never silently reuse the restricted marching actor, and
  // roster-update role must survive the page-to-profile callback boundary.
@@ -732,4 +747,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline,String(index.databaseId||"rivals")+"|"+String(targetGlobalTurn))};
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta,freshRivalReportedDungeonIds,deriveRivalKnownDungeonIds};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,getActiveRivalDemonLordTravellingMemberIdsByLord,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta,freshRivalReportedDungeonIds,deriveRivalKnownDungeonIds};
