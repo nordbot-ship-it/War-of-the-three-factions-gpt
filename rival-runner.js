@@ -651,11 +651,12 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     }
     attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
     sim.meta=sim.meta||{};
+    const knowledgeTurn=Math.max(1,Number(sim.meta.turn)||1,Number(context.globalTurn)||1);
     sim.meta.turn=Math.max(1,Number(context.globalTurn)||Number(sim.meta.turn)||1);
     sim.meta.day=Math.max(1,Number(context.day)||Number(sim.meta.day)||1);
     sim.world=sim.world||{};
     if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
-    lord.knownDungeonIds=deriveRivalKnownDungeonIds(lord,sim,context.globalTurn);
+    lord.knownDungeonIds=deriveRivalKnownDungeonIds(lord,sim,knowledgeTurn);
     sim.world.rivalDemonLordKnownDungeonIds=[...lord.knownDungeonIds];
     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
