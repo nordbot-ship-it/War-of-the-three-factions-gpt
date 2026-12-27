@@ -2288,3 +2288,35 @@ Use the shared combat's actual rank multipliers and catalogue weapon progression
 6. A country with a current, usable report/dossier for a dungeon can select it for an ORDER raid even if `knownToCountryIds` is empty; a different country without a report cannot. Stale or zero-confidence reports do not unlock the site; public/owned/explicitly-known access still works.
 7. Regression tests cover no-target suppression, forced intel objective across playstyles, target discovery/persistence, ORDER country isolation, confidence/staleness, and unchanged ordinary targeting.
 8. Existing configured integration tests and JavaScript/embedded HTML syntax checks pass. No save-format version change or migration.
+
+
+## Current task — Periodic named-adventurer party membership reorganization
+
+**Status:** Requirements recorded before gameplay/source-code edits; implementation and regression validation pending.  
+**Date:** 2026-12-26 (America/Los_Angeles).  
+**Verified pre-code main commit:** `91617b99f1b0bc42affa7de69d07ceb0d046099d`.  
+**Pre-code spec blob:** `cf33900fae678556daf5261646960b6d17f1a0f2`.  
+**Save rule:** Preserve existing save compatibility. No save-version bump, migration, destructive rewrite, or duplicate party registry.
+
+### Confirmed user requirements and implementation scope
+
+1. Add a general-purpose, autonomous system that occasionally transfers individual named adventurers between existing parties. This fills the current gap where membership is initially partitioned but is not later optimized.
+2. Run the reorganization pass on a **10 in-game day cadence**, not on every turn or every day. Persist the next due day under the existing world expedition scheduler so saves, reloads, and multi-day advances do not cause repeat or missed runs.
+3. Prefer a party that offers the member better interpersonal relationships (Trust/Bond), fame/renown, reputation, and organization/cohesion. Existing party-level explicit organization/cohesion/morale data should be honored when present; otherwise derive a lightweight cohesion/organization estimate from the existing member relationship records rather than introducing a second organization system.
+4. A character must be strongly motivated to leave a party when their Trust/Bond toward the leader or fellow members is severely damaged, especially when existing relationship records show a betrayal. Low Trust/Bond is on the game's 0–100 scale; do not interpret it as a signed numeric score. Relationship direction matters: use the member's relationship toward the teammate and account for the teammate's reciprocal relationship where useful.
+5. Restrict transfers to existing parties in the **same country**. This task is party reorganization, not country migration. Do not create parties, change country affiliation/population, or transfer a member into a party belonging to another country.
+6. Only move living, active, available named adventurers. Do not move characters or parties that are travelling, in combat/encounters, awaiting a world-raid resolution, on an intelligence/raid mission, or otherwise unavailable. Do not disturb any in-flight expedition roster or mission roster.
+7. Preserve valid party sizes and references: parties remain within the existing 2–20-member model; do not reduce a source below two members; do not exceed a destination's 20-member limit; keep every member ID unique across party rosters; update both party `memberIds` arrays and the character's `partyId`; replace a departing leader with a remaining member. Country-wide active/adventurer population counts remain unchanged.
+8. Keep the pass bounded: evaluate only on its due 10-day cadence, select only worthwhile moves, cap the number of transfers per pass/country, and prevent a party from repeatedly sending or receiving multiple members in one pass. Use deterministic seeded selection so the same save/seed/day does not reroll membership decisions.
+9. Preserve all unrelated systems: party goals, party decision scheduling, raids, migrations, guild affiliation, combat, intelligence, and existing relationship progression. Do not create a parallel relationship store or duplicate full-world registry.
+
+### Acceptance criteria
+
+1. A new/legacy scheduler initializes an additive next-reorganization day and does no party-member scan before it is due; after each pass it advances the due day by exactly ten in-game days, including when the world advances across multiple days in one call.
+2. An eligible member can move to a better same-country party based on the combined relationship, fame/renown, reputation, and organization/cohesion appeal. Members with severely low Trust/Bond toward their current party, especially a leader/teammate who betrayed them, receive a strong leave preference and can leave even when the destination's non-relationship appeal is only comparable.
+3. Members with healthy relationships do not churn between parties for negligible differences. Parties do not reshuffle randomly when no reasonable improvement exists.
+4. Active missions, expeditions, encounters, unavailable/dead members, non-active parties, source parties with only two members (unless a safe reciprocal exchange is explicitly implemented), and full destination parties are protected.
+5. Every successful move updates both party rosters and the member's `partyId`, repairs the source leader if necessary, preserves country membership/population counts, and produces no duplicate, orphaned, or oversized roster entries.
+6. Work is bounded by the due cadence and a documented small transfer cap; no per-turn optimization loop or scan of world territories is introduced.
+7. Add focused deterministic regression tests for cadence, relationship/fame/organization preference, betrayal/low Trust/Bond motivation, active mission/travel guards, size/cap limits, leader replacement, and roster consistency. Run relevant tests and syntax checks, record actual outcomes and commit SHAs in `IMPLEMENTATION_LOG.md`, and document only confirmed durable rules in `DESIGN_DECISIONS.md` / `SYSTEMS.md`.
+8. No save schema/version migration and no unrelated game balance or scheduler behavior changes.
