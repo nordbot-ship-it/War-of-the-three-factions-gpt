@@ -1546,7 +1546,7 @@
       const lastDeal=Math.max(0,Number(countryCooldown.dealDay)||0);
       if(lastDeal>0&&day-lastDeal<RIVAL_INTEL_DEAL_COOLDOWN_DAYS)continue;
       const activeTypes=new Set((d.treaties||[]).filter(t=>t.countryId===countryId&&t.status==="active").map(t=>t.type));
-      const actorId=diplomacyActorId(s),pendingTypes=new Set((d.proposals||[]).filter(p=>p.countryId===countryId&&p.status==="pending"&&p.fromCountryId===actorId).map(p=>p.type));
+      const actorId=diplomacyActorId(s),pendingTypes=new Set((d.proposals||[]).filter(p=>p.countryId===countryId&&p.status==="pending").map(p=>p.type));
       const dealWeight=rivalIntelPlaystyleWeight(s,"deal",relation,playerTraits);
       if(!activeTypes.has("intelligence_sharing")&&!pendingTypes.has("intelligence_sharing")&&
         intelSharingRelationshipEligible(s,countryId)&&remainingAP>=8){
