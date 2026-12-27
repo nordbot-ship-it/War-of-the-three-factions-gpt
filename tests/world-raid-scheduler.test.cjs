@@ -1676,3 +1676,38 @@ test("human-human war mobilizes a voluntary party, applies diplomatic penalties,
   assert.equal(WarManagement.countDeployedWarParties(game.world, war.id, "attacker", 3), 1);
   assert.ok(result.events.some(event => event.type === "party_dispatched" && event.partyId === "p1"));
 });
+
+
+test("high country Vengeance threat automatically declares a national war against the identified Demon Lord",()=>{
+  const WarManagement=require("../war-management.js");
+  const game=fixture({partyNextDecisionDay:999});
+  Scheduler.registerRivalDemonLord(game.world,{
+    id:"dl-target",name:"Target Lord",tileId:"D",territoryIds:["D"],territoryCount:1,
+    level:4,status:"active",members:[]
+  });
+  const state=Scheduler.ensure(game.world,1);
+  state.countryThreat.c1={value:80,vengeanceEligible:true,lastEventDay:1,reason:"city_raided",targetDemonLordId:"dl-target"};
+  Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(19));
+  const war=Object.values(game.world.wars.records||{}).find(item=>
+    item.kind==="human_vengeance"&&item.attacker?.countryId==="c1"&&item.defender?.demonLordId==="dl-target");
+  assert.ok(war,"the threatened country should declare a persistent Vengeance War");
+  assert.equal(war.status,"active");
+  assert.equal(WarManagement.WAR_PARTY_LIMIT,10);
+});
+
+test("aggressive rival Demon Lords can autonomously invoke divine war at level ten",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const actor={
+    id:"dl-aggressor",name:"Aggressive Lord",tileId:"B",territoryIds:["B"],territoryCount:1,
+    level:10,status:"active",nationalLeadership:{traits:{aggression:100,ambition:100}}
+  };
+  Scheduler.registerRivalDemonLord(game.world,actor);
+  const seed=findSeed("dl-aggressor|divine-war-decision",value=>value<0.026,1);
+  Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(seed));
+  const war=Object.values(game.world.wars.records||{}).find(item=>item.kind==="divine_human_country"&&
+    item.attacker?.demonLordId==="dl-aggressor");
+  assert.ok(war,"an eligible aggressive level-10 rival should declare a divine war");
+  assert.equal(war.divine,true);
+  assert.equal(war.graceUntilTurn,1);
+  assert.equal(game.world.expeditions.scheduler.rivalDemonLords.find(item=>item.id==="dl-aggressor").divineWarAPLockStartTurn,2);
+});
