@@ -2774,7 +2774,7 @@ The existing tests validate important individual bridges, but they do not establ
 
 ## Current task — Deterministic party departure after recorded betrayal or abandonment
 
-**Status:** Requirements recorded before gameplay edits; implementation pending the user's explicit approval of the proposed change set.  
+**Status:** User-approved; implementation in progress. The latest clarification also requires any sole survivor of a two-member source party to be rehomed with the same acceptor-or-new-party fallback as the original victim.  
 **Date:** 2026-12-26 (America/Los_Angeles).  
 **Verified pre-change main commit:** `3e480e510e69706b3078ce4167e92dfc9bbf8412`.  
 **Save rule:** Preserve save compatibility. Do not change IndexedDB schema/version or introduce a save migration.
@@ -2864,3 +2864,28 @@ Corrected acceptance criteria:
 
 - An existing same-country or foreign destination party counts as accepting the forced mover only when it passes the existing active/available/capacity/unique-roster/diplomacy rules and the destination appeal is no more than 8 points below the mover's current-party appeal (the established strong-motivation floor). This threshold is used only to decide whether another party accepts them; failure to meet it never blocks the 100% departure and instead triggers the new victim-led party fallback.
 - If multiple parties pass, select the highest-scoring party, with deterministic party-ID tie-breaking. The same acceptance floor applies to foreign candidates after applying the existing country-attractiveness bonus. The new victim-led party fallback is used only after all eligible candidates fail this acceptance gate or no eligible destination exists.
+
+
+### User-approved amendment — rehome the sole survivor of a two-member source party
+
+This amendment supersedes the earlier fallback instruction that left a one-member source-party survivor active but unassigned. The user confirmed that the remaining member must be assigned to another party using the same resolution path as the original forced leaver.
+
+1. If the source party had exactly two members before the recorded betrayal/abandonment victim departs, the second (remaining) member must also be removed from the old party during that same reorganization operation. This applies whether or not the remaining member was the recorded offender; it is a source-party integrity rule, not an accusation that the survivor committed misconduct.
+2. Resolve the remaining member independently using the same destination acceptance rules as the original victim: only a currently eligible existing party that is not already touched by this reorganization and that meets the `-8` appeal floor may accept them. Foreign movement still requires reciprocal friendly/cooperative/allied relations and explicit destination foreign-adventurer permission.
+3. The remaining member must not join the first victim's destination during the same review, and must not be added to a newly created victim-led party. The two former members are resolved independently so a directly offending member is not silently reunited with the victim through the fallback.
+4. If no eligible existing party accepts the remaining member, create a separate new party led by that remaining member, with exactly one newly generated level-one canonical Adventurer companion drawn from the remaining member's current country's reserve population. The victim and the remaining member therefore form separate two-member parties when both require the new-party fallback.
+5. Apply the same population accounting to this second companion: country/global reserves decrease by one; country active population, active Adventurer count, and registry global active count increase by one; country current population and registry global total population stay unchanged. Register the companion canonically and refresh the country rank pool.
+6. After both former source members have been removed/resolved, delete the old source-party record and its ID from the country's `partyIds`. No singleton source party may remain, and neither former member may be left with a stale old `partyId`.
+7. If the source party had three or more members before the victim leaves, do not cascade this rule to the other members: retain the source party with its remaining two or more members and repair its leader reference as needed.
+8. The pair resolution is atomic with respect to the existing per-country transfer budget. A two-member source-party case consumes two forced-move slots; if fewer than two slots remain in the current bounded review, defer that source-party departure to the next scheduled review rather than completing only half of the party resolution.
+9. If there is no eligible destination and reserve population is exhausted, keep that person active and unassigned, with no fabricated resident, negative population counter, or invalid singleton party. The old source party is still deleted. Process the original victim first, then the remaining member, so reserve allocation is deterministic if only one companion can be recruited.
+
+### Additional acceptance criteria
+
+- For a two-member source party, both original members leave the old party. Each is independently transferred to a different eligible existing destination, or independently becomes leader of a new two-member party with a newly generated companion, or remains active/unassigned only when no accepting party and no reserve companion are available.
+- Neither member is reattached to the other member's just-created new party or to an already-touched destination party in the same review.
+- The old party record and country party-list entry are removed after the pair is resolved; all Adventurer country/party references, leader IDs, rosters, registry entries, active/reserve counters, total population, and rank pools are consistent.
+- A three-or-more-member source party retains its unaffected members and is not dissolved.
+- The two-member pair is never partially processed when the bounded per-country move budget cannot accommodate both forced moves.
+- Add scheduler/engine regression cases for: victim and survivor each accepted by distinct existing parties; one accepted and the other receives a new party; both receive separate new parties; one companion available for both; no reserve for either; a three-member source remains intact; save/reload compatibility and country/global accounting.
+- Keep the ten-day cadence, existing foreign-border checks, appeal acceptance floor, deterministic departure, save format, and IndexedDB version unchanged.
