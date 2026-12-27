@@ -259,6 +259,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   assert.deepEqual(lord.stats, { Body: "E", Magic: "E", Knowledge: "E", Creation: "E", Alchemy: "E" });
   assert.deepEqual(lord.knownDungeonIds || [], []);
   assert.equal(lord.simulationState || null, null);
+  const freshGeneratedRecord = JSON.parse(JSON.stringify(lord));
 
   // This is an established-rival field-mission precondition, not preseeded intelligence:
   // the rival has reached level 3 and D Knowledge and has a loyal, equipped level-10 Vassal.
@@ -277,7 +278,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
 
   // A fresh level-1/E-Knowledge Lord does not yet know the feature. The level-3
   // disclosure path independently makes the real engine offer a legal mission.
-  const freshSim = E.createRivalDemonLordState(generated.records[0], {
+  const freshSim = E.createRivalDemonLordState(freshGeneratedRecord, {
     country: "Chaos", countryId: "chaos-country", lat: 0, lng: 0
   });
   const freshScout = { ...vassal, equipment: { weapon: { kind: "weapon", name: "Bronze Sword", durability: 100 } } };
