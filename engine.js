@@ -9997,16 +9997,20 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const staffMultiplier=staff&&member.canUseWeapons!==false?1+Math.max(0,Number(staff.rating??staff.staffEffectRating)||0)/10000:1;
       const statsForAttack=worldStatPowerProfile(member);
       const statMultiplier=stat=>Math.max(.1,Number(statsForAttack.attributes.find(item=>item.stat.toLowerCase()===stat.toLowerCase())?.normalizedMultiplier)||1);
-      const isMagic=String(member.role||"").toLowerCase()==="mage"||member.isDemonLord===true;
+      const isDemonLord=member?.isDemonLord===true||member?.id==="player";
+      const isMage=String(member.role||"").toLowerCase()==="mage";
       const activeSkills=[...(Array.isArray(member.activeSkills)?member.activeSkills:[]),...(member.startingSkill?[member.startingSkill]:[])].filter(skill=>skill&&skill.kind!=="passive");
       const physicalSkill=activeSkills.filter(skill=>["physical","ranged"].includes(String(skill.actionType||"").toLowerCase()));
       const magicSkill=activeSkills.filter(skill=>["spell","control","debuff"].includes(String(skill.actionType||"").toLowerCase()));
       const skillPhysicalMultiplier=Math.max(1,...physicalSkill.map(skill=>Number(skill.damageMultiplier)||1));
       const skillSpellBase=Math.max(0,...magicSkill.map(skill=>Number(skill.baseDamage)||0));
       const physicalAttack=(baseDamage+weaponDamage)*statMultiplier("Power")*skillPhysicalMultiplier;
-      const spellBase=skillSpellBase||Math.max(0,Number(member.baseSpellDamage)|| (isMagic?baseDamage:0));
+      const spellBase=skillSpellBase||Math.max(0,Number(member.baseSpellDamage)||0);
       const spellAttack=spellBase*statMultiplier("Magic")*staffMultiplier;
-      const attack=Math.max(1,isMagic?Math.max(spellAttack,physicalSkill.length?physicalAttack:0):Math.max(physicalAttack,spellAttack));
+      const attack=isDemonLord
+        ?Math.max(0,physicalSkill.length?physicalAttack:0,magicSkill.length?spellAttack:0)
+        :Math.max(1,isMage?Math.max(spellAttack,physicalAttack):Math.max(physicalAttack,spellAttack));
+      const attackType=attack<=0?"none":magicSkill.length>0&&spellAttack>=physicalAttack?"magic":"physical";
       const defense=Math.max(0,Number(member.defense)||Number(member.armor)||Number(member.defence)||0);
       const size=Math.max(.1,Number(member.size)||Number(member.unitSize)||(count>1?Number(member.totalSize)/count:Number(member.totalSize))||1);
       const baseXP=Math.max(0,Number(member.baseXP)||0);
@@ -10039,7 +10043,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const total=baseTypePower*veterancyMultiplier*statPowerMultiplier*levelMultiplier*rankMultiplier*equipmentMultiplier*healthMultiplier*injuryMultiplier*skillMultiplier;
       return {
         id:String(member.id),name:String(member.name||member.unitKey||member.id),role:getRole(member),count,
-        baseTypePower:round(baseTypePower),effectiveAttackPower:round(attack),attackType:isMagic?"magic":"physical",veterancyScore:round(vet),veterancyStars:vet,veterancyEligible,veterancyMultiplier:round(veterancyMultiplier),
+        baseTypePower:round(baseTypePower),effectiveAttackPower:round(attack),attackType,veterancyScore:round(vet),veterancyStars:vet,veterancyEligible,veterancyMultiplier:round(veterancyMultiplier),
         statPowerMultiplier:round(statPowerMultiplier),statBreakdown:statProfile.attributes,
         level,levelMultiplier:round(levelMultiplier),rank:rankKey,rankMultiplier:round(rankMultiplier),
         equipmentScore:round(equipmentScore),equipmentMultiplier:round(equipmentMultiplier),
