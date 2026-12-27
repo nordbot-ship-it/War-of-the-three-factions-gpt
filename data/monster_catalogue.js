@@ -444,7 +444,7 @@
     "bp": 3,
     "ap": 3,
     "hp": 24,
-    "damage": 7,
+    "damage": 1,
     "size": 0.8,
     "icon": "🐺",
     "elementalAffinity": "earth",
@@ -452,7 +452,7 @@
     "description": "A fast hunting unit.",
     "baseStats": {
       "hp": 24,
-      "damage": 7,
+      "damage": 1,
       "size": 0.8
     },
     "skills": [],
