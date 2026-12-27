@@ -322,8 +322,38 @@
     }
     return state.dungeonSites.filter(site=>tileIds.size===0||tileIds.has(String(site.tileId)));
   }
-  function siteKnownToCountry(site,countryId){
-    return !!site&&(site.publicKnowledge||String(site.ownerCountryId||"")===String(countryId||"")||list(site.knownToCountryIds).map(String).includes(String(countryId)));
+  function countryDungeonIntel(site,countryId,engineState,day=1){
+    const id=String(site?.id||""),owner=engineState?.world?.intelligence?.order?.countries?.[String(countryId||"")];
+    const dossier=owner?.dossiers?.dungeons?.[id];
+    if(!id||!owner||!dossier||!Array.isArray(dossier.facts)||!dossier.facts.length)return null;
+    const currentTurn=Math.max(1,Math.floor(number(engineState?.meta?.turn,Math.max(1,Math.floor(number(day,1))))));
+    const reports=list(owner.reports).filter(report=>
+      report&&String(report.targetType||"")==="dungeon"&&String(report.targetId||"")===id
+    ).map(report=>{
+      const reportTurn=Math.max(1,Math.floor(number(report.turn,number(report.day,currentTurn))));
+      return {
+        report,reportTurn,
+        confidence:clamp(number(report.confidence),0,100),
+        staleAfterTurns:Math.max(1,Math.floor(number(report.staleAfterTurns,24)))
+      };
+    }).filter(item=>item.confidence>0)
+      .sort((a,b)=>b.reportTurn-a.reportTurn||b.confidence-a.confidence);
+    const latest=reports[0];
+    if(!latest)return null;
+    const dossierTurn=Math.max(1,Math.floor(number(dossier.lastUpdatedTurn,latest.reportTurn)));
+    const effectiveTurn=Math.max(latest.reportTurn,dossierTurn);
+    const ageTurns=Math.max(0,currentTurn-effectiveTurn);
+    if(ageTurns>latest.staleAfterTurns||number(dossier.confidence,latest.confidence)<=0)return null;
+    return {
+      confidence:Math.min(latest.confidence,clamp(number(dossier.confidence,latest.confidence),0,100)),
+      ageTurns,staleAfterTurns:latest.staleAfterTurns,reportId:latest.report.id||null
+    };
+  }
+  function siteKnownToCountry(site,countryId,engineState=null,day=1){
+    if(!site)return false;
+    if(site.publicKnowledge||String(site.ownerCountryId||"")===String(countryId||"")||
+      list(site.knownToCountryIds).map(String).includes(String(countryId)))return true;
+    return !!countryDungeonIntel(site,countryId,engineState,day);
   }
   function partyHasVendetta(party,site,registry){
     const targetIds=new Set([site?.id,site?.ownerDemonLordId].filter(Boolean).map(String));
@@ -408,7 +438,7 @@
   function siteTarget(world,tiles,registry,state,country,party,mission,options,day){
     const threat=overallThreat(options.engineState||{},state,country.id);
     const origin=partyOrigin(world,party,country,options);
-    const candidates=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id)&&siteMatchesMission(site,mission,party,registry,state,country.id,threat,world,day));
+    const candidates=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,options.engineState||null,day)&&siteMatchesMission(site,mission,party,registry,state,country.id,threat,world,day));
     if(mission==="demon_party_hunt"){
       const ownFaction=countryFaction(country);
       for(const expedition of activeExpeditions(world)){
@@ -455,6 +485,8 @@
       if(!Number.isFinite(distance))continue;
       const rank=siteRankScore(site);
       let score=Number(site.lootPotential||0)*0.15+Number(site.resourceImpact||0)*0.05-rank*1.5-distance*0.7;
+      const dossierIntel=countryDungeonIntel(site,country.id,options.engineState||null,day);
+      if(dossierIntel)score+=dossierIntel.confidence*0.06+Math.max(0,3-dossierIntel.ageTurns/8);
       if(mission==="grinding"&&site.xpZone)score+=35;
       if(mission==="demon_party_hunt")score+=45-number(site.localDistance||0)*2+number(site.rank?RANK_SCORE[String(site.rank).toUpperCase()]:1)*1.5;
       if(mission==="looting")score+=Number(site.lootPotential||0)*0.6;
@@ -741,8 +773,8 @@
   }
   function countryAttractiveness(world,engineState,state,country,options,day){
     const registry=registryOf(engineState),traits=leaderTraits(registry,country);
-    const knownSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id)).length;
-    const growthSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id)&&site.xpZone).length;
+    const knownSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)).length;
+    const growthSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)&&site.xpZone).length;
     const treasury=number(country.raidTreasury);
     return number(country.reputation,50)*0.55+(100-traits.aggression)*0.18+traits.diplomacy*0.07+
       Math.min(20,treasury/100)*0.6+knownSites*3+growthSites*2;
@@ -1289,11 +1321,12 @@
           const ownTarget=String(previous.targetSiteId||previous.destinationTileId||"");
           excludedTargets.delete(ownTarget);
         }
-        const targets=state.dungeonSites.filter(site=>
+        const knownDungeonIds=new Set(list(rival.knownDungeonIds).map(String));
+        const targets=knownDungeonIds.size?state.dungeonSites.filter(site=>
           String(site.ownerDemonLordId||"")!==String(rival.id)&&site.tileId&&
-          (!list(rival.knownDungeonIds).length||list(rival.knownDungeonIds).includes(site.id))&&
+          knownDungeonIds.has(String(site.id))&&
           !excludedTargets.has(String(site.id))&&!excludedTargets.has(String(site.tileId))
-        ).sort((a,b)=>number(b.lootPotential)-number(a.lootPotential));
+        ).sort((a,b)=>number(b.lootPotential)-number(a.lootPotential)):[];
         const target=targets[0];
         if(!target)continue;
         let expedition;
@@ -1535,6 +1568,6 @@
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,processAutoBattles,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
-    countryAttractiveness,acceptanceChance
+    countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel
   });
 });
