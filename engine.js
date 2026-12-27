@@ -4616,7 +4616,9 @@ function blockRatingFor(unit,category="melee") {
       dc.autonomy=Number.isFinite(dc.autonomy)?clamp(dc.autonomy,0,100):100;dc.loyalty=Number.isFinite(dc.loyalty)?clamp(dc.loyalty,0,100):100;
       dc.embassy=!!dc.embassy;dc.treatyIds=Array.isArray(dc.treatyIds)?dc.treatyIds:[];
       dc.aidReceived=dc.aidReceived&&typeof dc.aidReceived==="object"?dc.aidReceived:{gold:0,silver:0,copper:0,herb:0,iron:0,hide:0,wood:0};
-      dc.lastAiProposalDay=Number(dc.lastAiProposalDay)||0;d.countries[country.id]=dc;
+      dc.lastAiProposalDay=Number(dc.lastAiProposalDay)||0;
+      dc.lastAiProposalDayByActor=dc.lastAiProposalDayByActor&&typeof dc.lastAiProposalDayByActor==="object"?dc.lastAiProposalDayByActor:{};
+      d.countries[country.id]=dc;
       if(dc.subjectStatus==="vassal"){country.factionAlignment="chaos";dc.factionAlignment="chaos";dc.protectionFaction="chaos";dc.victoryProtection=dc.victoryProtection||{faction:"chaos",reason:"political_vassalage",originalFactionAlignment:dc.originalFactionAlignment||dc.initialFactionAlignment||"neutral",appliedDay:Number(s.meta?.day)||1};}
     }
     const leaders=Object.values(registry.countries||{}).filter(country=>country.leaderId&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]));
@@ -4738,7 +4740,7 @@ function blockRatingFor(unit,category="melee") {
     const initialized=ensureDiplomacy(s);if(!initialized.initialized)return {processed:false};
     const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));if(d.lastProcessedDay===day)return {processed:false,day};
     d.lastProcessedDay=day;const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
-    processDiplomaticDeceptions(s,registry,d,day);
+    if(!s.player?.isRivalDemonLord)processDiplomaticDeceptions(s,registry,d,day);
     for(const treaty of d.treaties){
       const treatyActorId=String(treaty.actorId||treaty.fromCountryId||"player");
       if(treatyActorId!==actorId||treaty.status!=="active")continue;
@@ -4759,7 +4761,9 @@ function blockRatingFor(unit,category="melee") {
         const relation=getRelationship(s,leader.id,actorId);
         dc.loyalty=clamp(Math.round((Number(dc.loyalty)||0)+(relation.trust-45)*.012+(relation.bond-20)*.006),0,100);
       }
-      if(day-(Number(dc.lastAiProposalDay)||0)<12)continue;
+      dc.lastAiProposalDayByActor=dc.lastAiProposalDayByActor&&typeof dc.lastAiProposalDayByActor==="object"?dc.lastAiProposalDayByActor:{};
+      const lastActorProposalDay=Math.max(0,Number(dc.lastAiProposalDayByActor[actorId]??(actorId==="player"?dc.lastAiProposalDay:0))||0);
+      if(day-lastActorProposalDay<12)continue;
       const neighbors=(country.neighborIds||[]).map(id=>registry.countries[id]).filter(Boolean);
       let rival=null,rivalFear=0;
       for(const neighbor of neighbors){
@@ -4776,7 +4780,9 @@ function blockRatingFor(unit,category="melee") {
       }else if(faction==="order"&&rivalFear>playerRelation.fear+12&&(Number(traits.pragmatism)||0)>=65&&(Number(traits.deceitfulness)||0)>=55){
         proposalType="covert_trade";proposalChance=6+(rivalFear-playerRelation.fear)*.55+(Number(traits.pragmatism)||50)*.14;
       }
-      if(!proposalType)continue;dc.lastAiProposalDay=day;
+      if(!proposalType)continue;
+      dc.lastAiProposalDayByActor[actorId]=day;
+      if(actorId==="player")dc.lastAiProposalDay=day;
       const roll=diplomacySeed(s,country.id+"|ai-proposal|"+day)%100;if(roll>=clamp(proposalChance,0,80))continue;
       const secret=proposalType==="covert_trade",title=proposalType==="request_protection"?"Request for Chaos Protection":"Secret Offer of Cooperation";
       const description=proposalType==="request_protection"
