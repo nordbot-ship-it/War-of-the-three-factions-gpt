@@ -33,6 +33,7 @@ jobs:
           node -e "const fs=require('fs');const vm=require('vm');const html=fs.readFileSync('dev.html','utf8');const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());scripts.forEach((script,index)=>new vm.Script(script,{filename:'dev.html inline script '+index}));"
       # Full integration run includes shared combat damage, creature anatomy, class loadouts, and autoresolve tests.
       # 2026-12-26 final integration follow-up: verify generated Human garrisons and skill-only Demon Lord world power.
+      # Final correction: verify directional intel payments, stale quote tests, and catalogue-derived garrison power.
       # Ensure tests run with the actual item catalogue and generated class loadouts.
       # Verify the preferred weapon regression derives the actual catalogue rating.
       - name: Run tactical skill AI tests
