@@ -183,3 +183,13 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Vassal race baselines are normalized against the Human 45-HP anchor from rank-normalized creature-family health; body size, authored natural damage, and Tank role add bounded durability. Existing Vassal level/rank scaling is preserved; the million-HP Slime override is removed.
 - Saved creature stacks and Vassals preserve their current health percentages during normal catalogue/profile hydration. No save schema/version migration is required.
 - A rival expedition marked `missionStatus: "returned"` never counts as physical travel for home-defense exclusion, even if its status remains `arrived`. Only IDs on genuinely deployed expeditions are removed from the home-defense roster.
+
+
+## Diplomatic cross-border named-adventurer movement
+
+- Cross-border party and member movement is part of the existing ten-day party reorganization review and reuses the existing named-adventurer registry, Order country diplomacy records, and foreign-adventurer permission flag.
+- A foreign destination is eligible only when the source and destination have reciprocal friendly, cooperative, or allied country stances and the destination explicitly permits foreign adventurers. One-sided friendliness, hostile/at-war/unfriendly/neutral stances, missing records, or closed borders never authorize entry.
+- Individual members may rarely transfer to a more attractive existing foreign party. Country standing and party appeal contribute to destination choice; severely strained Trust/Bond or betrayal increases willingness but cannot bypass diplomatic access. A foreign member transfer changes the member's country/party IDs, both party rosters, country active/population/adventurer counts, and country rank pools exactly once; global world population/active totals remain unchanged.
+- Whole-party movement continues through the existing world expedition migration route. Low-standing source countries have a stronger exodus preference; a substantially better, cooperative destination may also rarely attract a party from a non-failing country. The party and its full roster remain registered to the source until arrival; the existing arrival handler changes country ownership and counts once.
+- Foreign review is bounded to one most-attractive eligible partner country per source country and at most 12 candidate foreign parties. Cross-border member moves share the existing maximum of four transfers per source country per pass and the member/party cooldowns. Whole-party migration chance is capped at 12% per eligible migration check.
+- Existing same-country reorganization, diplomacy controls/progression, expedition mechanics, and save schema/version remain unchanged.
