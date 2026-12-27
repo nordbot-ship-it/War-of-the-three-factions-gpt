@@ -352,19 +352,94 @@ function syncRivalDemonLordRecordFromState(lord,sim){
 }
 
 function cloneRivalData(value){return value==null?value:JSON.parse(JSON.stringify(value));}
+function upsertRivalDiplomacyRecord(records,incoming,replace=true){
+ const list=Array.isArray(records)?records:([]);
+ const id=String(incoming?.id||"");if(!id)return list;
+ const index=list.findIndex(item=>String(item?.id||"")===id);
+ if(index<0)list.unshift(cloneRivalData(incoming));
+ else if(replace)list[index]=cloneRivalData(incoming);
+ return list;
+}
+function mergeLegacyRivalDiplomacy(context,legacy,lordId){
+ if(!context||!legacy)return;
+ const shared=context.diplomacy||(context.diplomacy={schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
+ shared.treaties=Array.isArray(shared.treaties)?shared.treaties:[];
+ shared.proposals=Array.isArray(shared.proposals)?shared.proposals:[];
+ shared.history=Array.isArray(shared.history)?shared.history:[];
+ for(const item of legacy.treaties||[]){
+  const copy=cloneRivalData(item);copy.actorId=String(copy.actorId||copy.fromCountryId||lordId);
+  copy.fromCountryId=copy.fromCountryId||copy.actorId;
+  upsertRivalDiplomacyRecord(shared.treaties,copy,false);
+ }
+ for(const item of legacy.proposals||[]){
+  const copy=cloneRivalData(item);
+  copy.actorId=String(copy.actorId||((copy.fromCountryId===String(lordId)||copy.toCountryId===String(lordId))?lordId:copy.fromCountryId||lordId));
+  upsertRivalDiplomacyRecord(shared.proposals,copy,false);
+ }
+ for(const item of legacy.history||[]){
+  const copy=cloneRivalData(item);copy.actorId=String(copy.actorId||lordId);
+  upsertRivalDiplomacyRecord(shared.history,copy,false);
+ }
+}
+function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId){
+ if(!context||!simDiplomacy)return;
+ const actorId=String(lordId),shared=context.diplomacy||(context.diplomacy={schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
+ shared.countries=shared.countries&&typeof shared.countries==="object"?shared.countries:{};
+ shared.treaties=Array.isArray(shared.treaties)?shared.treaties:[];
+ shared.proposals=Array.isArray(shared.proposals)?shared.proposals:[];
+ shared.history=Array.isArray(shared.history)?shared.history:[];
+ for(const treaty of simDiplomacy.treaties||[]){
+  if(String(treaty.actorId||treaty.fromCountryId||"player")===actorId)upsertRivalDiplomacyRecord(shared.treaties,treaty,true);
+ }
+ for(const proposal of simDiplomacy.proposals||[]){
+  const owner=String(proposal.actorId||
+   (proposal.fromCountryId===actorId||proposal.toCountryId===actorId?actorId:
+    proposal.fromCountryId==="player"||proposal.toCountryId==="player"?"player":proposal.fromCountryId||"player"));
+  if(owner===actorId)upsertRivalDiplomacyRecord(shared.proposals,proposal,true);
+ }
+ for(const entry of simDiplomacy.history||[]){
+  if(String(entry.actorId||"player")===actorId)upsertRivalDiplomacyRecord(shared.history,entry,true);
+ }
+ for(const [countryId,source] of Object.entries(simDiplomacy.countries||{})){
+  if(!source)continue;
+  const target=shared.countries[countryId]||(shared.countries[countryId]=cloneRivalData(source));
+  if(target!==source){
+   target.treatyIds=[...new Set([...(target.treatyIds||[]),...(source.treatyIds||[])].map(String))];
+   target.lastAiProposalDay=Math.max(Number(target.lastAiProposalDay)||0,Number(source.lastAiProposalDay)||0);
+   for(const [key,value] of Object.entries(source))if(target[key]===undefined)target[key]=cloneRivalData(value);
+  }
+ }
+ shared.initialized=shared.initialized||!!simDiplomacy.initialized;
+ if(!shared.rules&&simDiplomacy.rules)shared.rules=cloneRivalData(simDiplomacy.rules);
+}
 function attachRivalDemonLordDiplomacyContext(sim,lord,context){
  if(!context)return;
- const world=sim.world||(sim.world={});
+ const world=sim.world||(sim.world={}),lordId=String(lord.id);
  const home=cloneRivalData(context.homeCountriesByTerritory?.[String(lord.homeTerritoryId||lord.territoryIds?.[0]||"")])||null;
  const contacts=Array.isArray(home?.neighborIds)?home.neighborIds.map(String):[];
- const named=context.namedAdventurers||{initialized:true,countries:{},adventurers:{},governmentHeads:{},parties:{}};
+ const named=cloneRivalData(context.namedAdventurers||{initialized:true,countries:{},adventurers:{},governmentHeads:{},parties:{}});
  named.initialized=true;
  world.order=world.order&&typeof world.order==="object"?world.order:{};
  world.order.namedAdventurers=named;
  world.intelligence=world.intelligence&&typeof world.intelligence==="object"?world.intelligence:{};
  world.intelligence.order={countries:{},guilds:{}};
- for(const countryId of contacts){const entry=context.orderIntelCountries?.[countryId];if(entry)world.intelligence.order.countries[countryId]=entry;}
- world.intelligence.market=context.market||world.intelligence.market||{quotes:{},transactions:[],deliveryLedger:{},nextTransaction:1};
+ for(const countryId of contacts){const entry=context.orderIntelCountries?.[countryId];if(entry)world.intelligence.order.countries[countryId]=cloneRivalData(entry);}
+ world.intelligence.market=cloneRivalData(context.market||world.intelligence.market||{quotes:{},transactions:[],deliveryLedger:{},nextTransaction:1});
+ const privateState=world.rivalDemonLordDiplomacyPrivate&&typeof world.rivalDemonLordDiplomacyPrivate==="object"
+  ?world.rivalDemonLordDiplomacyPrivate:{};
+ const legacy=world.diplomacy&&typeof world.diplomacy==="object"?world.diplomacy:null;
+ if(!privateState.sharedContractsImported&&legacy)mergeLegacyRivalDiplomacy(context,legacy,lordId);
+ const shared=cloneRivalData(context.diplomacy||{schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
+ shared.countries=shared.countries&&typeof shared.countries==="object"?shared.countries:{};
+ shared.treaties=Array.isArray(shared.treaties)?shared.treaties:[];
+ shared.proposals=Array.isArray(shared.proposals)?shared.proposals:[];
+ shared.history=Array.isArray(shared.history)?shared.history:[];
+ shared.fearRelations=cloneRivalData(privateState.fearRelations||legacy?.fearRelations||{});
+ shared.lastProcessedDay=Math.max(0,Math.floor(Number(privateState.lastProcessedDay??legacy?.lastProcessedDay)||0));
+ shared.resolutionSequence=Math.max(0,Math.floor(Number(privateState.resolutionSequence??legacy?.resolutionSequence)||0));
+ world.diplomacy=shared;
+ world.rivalDemonLordDiplomacyPrivate={version:1,sharedContractsImported:true,
+  fearRelations:cloneRivalData(shared.fearRelations),lastProcessedDay:shared.lastProcessedDay,resolutionSequence:shared.resolutionSequence};
  world.rivalDemonLordHomeCountry=home?{id:"rival-home:"+String(lord.homeTerritoryId||lord.id),name:home.name||"Chaos",factionAlignment:"chaos",neighborIds:contacts,territoryCount:Math.max(1,Number(home.territoryCount)||1)}:{id:"rival-home:"+String(lord.homeTerritoryId||lord.id),name:"Chaos",factionAlignment:"chaos",neighborIds:[]};
  world.rivalDemonLordDiplomacyContacts=contacts;
  sim.player.nationalLeadership=cloneRivalData(lord.nationalLeadership||lord.personality||sim.player.nationalLeadership||{});
@@ -372,17 +447,36 @@ function attachRivalDemonLordDiplomacyContext(sim,lord,context){
  sim.player.playstyle=cloneRivalData(lord.playstyle||sim.player.playstyle||{});
 }
 function saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim){
- const world=sim.world||{},order=world.order||{},intelligence=world.intelligence||{};
- const saved={namedAdventurers:order.namedAdventurers,orderIntel:intelligence.order,market:intelligence.market,homeCountry:world.rivalDemonLordHomeCountry,contacts:world.rivalDemonLordDiplomacyContacts};
- try{delete order.namedAdventurers;delete intelligence.order;delete intelligence.market;delete world.rivalDemonLordHomeCountry;delete world.rivalDemonLordDiplomacyContacts;return engine.save(sim);}
- finally{if(saved.namedAdventurers!==undefined)order.namedAdventurers=saved.namedAdventurers;if(saved.orderIntel!==undefined)intelligence.order=saved.orderIntel;if(saved.market!==undefined)intelligence.market=saved.market;if(saved.homeCountry!==undefined)world.rivalDemonLordHomeCountry=saved.homeCountry;if(saved.contacts!==undefined)world.rivalDemonLordDiplomacyContacts=saved.contacts;}
+ const world=sim.world||{},order=world.order||{},intelligence=world.intelligence||{},diplomacy=world.diplomacy||{};
+ const previousPrivate=world.rivalDemonLordDiplomacyPrivate||{};
+ world.rivalDemonLordDiplomacyPrivate={version:1,sharedContractsImported:true,
+  fearRelations:cloneRivalData(diplomacy.fearRelations||previousPrivate.fearRelations||{}),
+  lastProcessedDay:Math.max(0,Math.floor(Number(diplomacy.lastProcessedDay)||0)),
+  resolutionSequence:Math.max(0,Math.floor(Number(diplomacy.resolutionSequence)||0))};
+ const saved={namedAdventurers:order.namedAdventurers,orderIntel:intelligence.order,market:intelligence.market,
+  diplomacy:world.diplomacy,homeCountry:world.rivalDemonLordHomeCountry,contacts:world.rivalDemonLordDiplomacyContacts};
+ try{
+  delete order.namedAdventurers;delete intelligence.order;delete intelligence.market;delete world.diplomacy;
+  delete world.rivalDemonLordHomeCountry;delete world.rivalDemonLordDiplomacyContacts;
+  return engine.save(sim);
+ }finally{
+  if(saved.namedAdventurers!==undefined)order.namedAdventurers=saved.namedAdventurers;
+  if(saved.orderIntel!==undefined)intelligence.order=saved.orderIntel;
+  if(saved.market!==undefined)intelligence.market=saved.market;
+  if(saved.diplomacy!==undefined)world.diplomacy=saved.diplomacy;
+  if(saved.homeCountry!==undefined)world.rivalDemonLordHomeCountry=saved.homeCountry;
+  if(saved.contacts!==undefined)world.rivalDemonLordDiplomacyContacts=saved.contacts;
+ }
 }
 function captureRivalDiplomacyBaseline(context){
  if(!context)return null;
  const balances={};
  for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{}))balances[id]={gold:Number(country.intelTreasury)||0,silver:Number(country.intelSilver)||0,copper:Number(country.intelCopper)||0};
  const market=context.market||{};
- return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),deliveryLedgerKeys:new Set(Object.keys(market.deliveryLedger||{})),nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
+ return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),
+  diplomacy:cloneRivalData(context.diplomacy||{}),
+  transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),
+  deliveryLedgerKeys:new Set(Object.keys(market.deliveryLedger||{})),nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
 }
 function buildRivalDiplomacyDelta(context,baseline,deltaId){
  if(!context||!baseline)return null;
@@ -403,7 +497,18 @@ function buildRivalDiplomacyDelta(context,baseline,deltaId){
  }
  const market=context.market||{},transactions=(market.transactions||[]).filter(item=>!baseline.transactionIds.has(String(item.id))),deliveryLedger={};
  for(const [key,value] of Object.entries(market.deliveryLedger||{}))if(!baseline.deliveryLedgerKeys.has(key))deliveryLedger[key]=value;
- return {id:String(deltaId||""),countryBalances:balances,countryIntel,transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
+ const currentDiplomacy=context.diplomacy||{},beforeDiplomacy=baseline.diplomacy||{};
+ const upserts=(key)=>{const prior=new Map((beforeDiplomacy[key]||[]).map(item=>[String(item.id),JSON.stringify(item)]));
+  return (currentDiplomacy[key]||[]).filter(item=>!prior.has(String(item.id))||prior.get(String(item.id))!==JSON.stringify(item)).map(cloneRivalData);};
+ const countryDiplomacy=[];
+ for(const [id,country] of Object.entries(currentDiplomacy.countries||{})){
+  if(JSON.stringify(country)!==JSON.stringify(beforeDiplomacy.countries?.[id]))countryDiplomacy.push({countryId:id,record:cloneRivalData(country)});
+ }
+ const diplomacyDelta={initialized:!!currentDiplomacy.initialized,
+  rules:cloneRivalData(currentDiplomacy.rules||null),
+  treaties:upserts("treaties"),proposals:upserts("proposals"),history:upserts("history"),countries:countryDiplomacy};
+ return {id:String(deltaId||""),countryBalances:balances,countryIntel,diplomacy:diplomacyDelta,
+  transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
 }
 async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,diplomacyContext,onRecordsSaved}){
  const runtimeStates=new Map();
@@ -476,6 +581,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     const firstDiplomacyDay=Math.max(1,Math.floor(Number(diplomacy.lastProcessedDay)||0)+1);
     for(let day=firstDiplomacyDay;day<=finalDay;day++){sim.meta.day=day;engine.processDiplomacyTurn(sim);}
     sim.meta.day=finalDay;
+    mergeRivalDiplomacyStateIntoContext(diplomacyContext,sim.world?.diplomacy,lord.id);
     const intelResults=engine.tickIntelOperations(sim);
     const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
     syncRivalDemonLordRecordFromState(lord,sim);
