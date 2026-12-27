@@ -4,16 +4,16 @@
 - Martial Gauntlets were generated for all 34 existing material/rank combinations. Class skill profiles now expose preferred weapon types. Adventurer creation/hydration and creature stack creation wire compatible loadouts; non-humanoid gear is stripped/rejected.
 - Tactical physical, spell, healing, support, control, and duration paths use shared stat-based helpers. Demon Lord basic attacks were replaced by unlocked skills. World battle attack power uses flat weapons and stat-scaled spell/physical inputs.
 - Bilateral injury penalties, explicit physical/magical block inputs, resistance application, armor comparison and stealth source handling were unified/updated. No save-version bump or migration.
-- Regression coverage was added for formulas, injuries, block, race/evolution flags, natural stack caps, weapon restrictions, class loadouts and specialization stat profiles. An earlier CI run had 12 failures; several were incorrect fixtures or stale cache expectations and have since been corrected. Final CI validation is not yet available for the newest head.
+- Regression coverage was added for formulas, injuries, block, race/evolution flags, natural stack caps, weapon restrictions, class loadouts and specialization stat profiles. Final GitHub Actions run #1244 reports 389 passed and 2 failed (391 total). Both JavaScript syntax checks and all new combat/catalogue/world-garrison regressions pass. The only two failures are the known unrelated intelligence-market purchase/sale currency-balance and stale-quote validation tests.
 
 ### Remaining validation / unresolved tuning
 
-- Run the full suite on the current main head and resolve all new failures. The two established intelligence-market failures may remain baseline issues, but must be reported separately from this task.
-- Run tactical and strategic matchup simulations for 12 E-rank Adventurers vs 20 E-rank creatures, Demon Lord level 3 vs human levels 15–20 / 25 / +5–10, and stackable creatures vs a single large Dragon. These balance goals are not claimed as passed yet.
-- The exact numeric per-class S-rank stat-focus profile and any additional S-class level thresholds beyond the existing stat-count-based S+/SS/SSR progression remain tuning points; no unsupported thresholds have been invented.
+- Full configured test suite: 389 passed, 2 failed (391 total). The two remaining failures are unrelated pre-existing intelligence-market currency-transfer and stale-quote validation assertions.
+- Still run tactical and strategic matchup simulations for 12 E-rank Adventurers vs 20 E-rank creatures, Demon Lord level 3 vs human levels 15–20 / 25 / +5–10, and stackable creatures vs a single large Dragon. These balance goals are not claimed as passed yet.
+- Class-focus S-rank stat profiles are implemented as a category-based interpretation: physical classes use Body/Power; Mage uses Magic/Mana; Healer uses Magic/Knowledge; Support uses Knowledge/Mana. This mapping should be treated as balance-tunable.
 ## Current task: Unify combat damage, anatomy, creature equipment, and class loadouts
 
-**Status:** Core code and regression tests committed; final CI and balance validation pending.  
+**Status:** Core implementation and regressions verified (389/391); encounter balance simulations remain pending.  
 **Date:** 2026-12-26  
 **Task type:** Replace divergent damage calculations with one shared stat-driven pipeline; correct body-part penalties; normalize humanoid, monster, adventurer, and Demon Lord attack data; assign anatomy/equipment capability and class weapon preferences.  
 **Requirements source:** Current user requirements and clarifications in this conversation, including the prior combat audit discussion.  
