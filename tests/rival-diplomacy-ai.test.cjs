@@ -25,6 +25,7 @@ require("../data/race_monster_catalogue.js");
 require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
+const RivalRunner = require("../rival-runner.js");
 
 const COUNTRIES = [
   { id: "neighbor", name: "Neighbor Realm", origin: "Neighbor", startingAdventurerPopulation: 50000,
@@ -226,6 +227,189 @@ test("rival AI offers a legal one-way Intelligence Supplier Agreement using its 
   } else {
     assert.equal(neighbor.intelTreasury, beforeCountryGold, "a rejected offer must not collect supplier fees");
   }
+});
+
+test("rival contract processing never bills or expires a different Lord's supplier agreement", () => {
+  const { sim, neighbor } = makeRival({ id: "rival-demon-lord:T-25" });
+  sim.meta.day = 30;
+  const beforeGold = neighbor.intelTreasury;
+  const foreignTreaty = {
+    id: "foreign-supplier-contract",
+    actorId: "rival-demon-lord:OTHER",
+    fromCountryId: "rival-demon-lord:OTHER",
+    type: "intelligence_supplier",
+    countryId: "neighbor",
+    countryName: "Neighbor Realm",
+    status: "active",
+    createdDay: 1,
+    expiresDay: 10,
+    terms: {
+      supplier: { type: "player", id: "rival-demon-lord:OTHER" },
+      buyer: { type: "country", id: "neighbor" },
+      currency: "gold",
+      weeklyRate: 100,
+      expiresDay: 10,
+      nextPaymentDay: 2,
+      paidThroughDay: 7
+    }
+  };
+  const foreignProposal = {
+    id: "foreign-expired-proposal",
+    actorId: "rival-demon-lord:OTHER",
+    fromCountryId: "rival-demon-lord:OTHER",
+    toCountryId: "neighbor",
+    countryId: "neighbor",
+    type: "intelligence_supplier",
+    status: "pending",
+    expiresDay: 5
+  };
+  sim.world.diplomacy.treaties.push(foreignTreaty);
+  sim.world.diplomacy.proposals.push(foreignProposal);
+  const result = E.processDiplomacyTurn(sim);
+  assert.equal(result.processed, true);
+  assert.equal(foreignTreaty.status, "active", "a different Lord's treaty must not be expired by this cohort");
+  assert.equal(foreignProposal.status, "pending", "a different Lord's proposal must not be expired by this cohort");
+  assert.equal(neighbor.intelTreasury, beforeGold, "a different Lord's supplier contract must not debit its buyer");
+});
+
+test("neighbor proposal cooldowns are independent for each rival Demon Lord", () => {
+  const { sim, neighbor, target, leaderId } = makeRival({ id: "rival-demon-lord:T-26" });
+  const dc = sim.world.diplomacy.countries.neighbor;
+  const otherLeaderId = target.leaderId;
+  neighbor.factionAlignment = "neutral";
+  dc.factionAlignment = "neutral";
+  const leader = sim.world.order.namedAdventurers.governmentHeads[leaderId] ||
+    sim.world.order.namedAdventurers.adventurers[leaderId];
+  leader.nationalLeadership = {
+    primaryGoal: "seek_chaos_protection",
+    secondaryGoals: [],
+    traits: { diplomacy: 90, pragmatism: 90, fearfulness: 100, deceitfulness: 20, independence: 10, loyalty: 80 }
+  };
+  sim.world.diplomacy.fearRelations[leaderId + "::" + otherLeaderId] = 100;
+  sim.world.diplomacy.fearRelations[leaderId + "::" + sim.player.id] = 0;
+  sim.relationships[leaderId + "::" + sim.player.id] = { trust: 90, bond: 80 };
+  dc.lastAiProposalDay = 100; // legacy player-only cooldown must not block this rival.
+  dc.lastAiProposalDayByActor = { "rival-demon-lord:OTHER": 19 };
+  sim.meta.day = 20;
+  sim.meta.turn = 60;
+  sim.world.diplomacy.lastProcessedDay = 0;
+  E.processDiplomacyTurn(sim);
+  assert.equal(dc.lastAiProposalDay, 100, "the rival must not change the player's legacy cooldown");
+  assert.equal(dc.lastAiProposalDayByActor[sim.player.id], 20,
+    "the country should maintain a distinct proposal cooldown for this rival");
+  assert.equal(dc.lastAiProposalDayByActor["rival-demon-lord:OTHER"], 19,
+    "another rival's proposal cooldown must remain independent");
+});
+
+test("rival shared-world deltas publish contracts, wallets and intelligence once while private saves omit shared contracts", () => {
+  const { sim, leaderId } = makeRival({ id: "rival-demon-lord:T-27" });
+  const lord = {
+    id: sim.player.id,
+    homeTerritoryId: "T-17",
+    territoryIds: ["T-17"],
+    nationalLeadership: sim.player.nationalLeadership,
+    personality: sim.player.personality,
+    playstyle: sim.player.playstyle
+  };
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const context = {
+    namedAdventurers: clone(sim.world.order.namedAdventurers),
+    orderIntelCountries: clone(sim.world.intelligence.order.countries),
+    market: clone(sim.world.intelligence.market),
+    diplomacy: clone(sim.world.diplomacy),
+    homeCountriesByTerritory: {
+      "T-17": { id: "rival-home", name: "Chaos", neighborIds: ["neighbor"], territoryCount: 1 }
+    }
+  };
+  RivalRunner.attachRivalDemonLordDiplomacyContext(sim, lord, context);
+  const ownerId = sim.player.id;
+  const initialCountryGold = context.namedAdventurers.countries.neighbor.intelTreasury;
+  sim.world.order.namedAdventurers.countries.neighbor.intelTreasury -= 125;
+  const report = {
+    id: "rival-returned-report",
+    targetType: "country",
+    targetId: "target",
+    title: "Fresh Neighbor Report",
+    confidence: 92,
+    level: 4,
+    facts: [{ id: "rival-returned-fact", key: "fortification", value: "A newly observed bastion", confidence: 92 }]
+  };
+  const countryLedger = sim.world.intelligence.order.countries.neighbor;
+  countryLedger.reports.push(report);
+  countryLedger.dossiers.countries.target = {
+    targetType: "country",
+    targetId: "target",
+    name: "Target Realm",
+    level: 4,
+    confidence: 92,
+    lastUpdatedTurn: 18,
+    facts: clone(report.facts)
+  };
+  const transaction = {
+    id: "intel-transaction:" + ownerId + ":1",
+    direction: "sell",
+    targetType: "country",
+    targetId: "target",
+    buyer: { type: "country", id: "neighbor" },
+    seller: { type: "player", id: ownerId },
+    currency: "gold",
+    amount: 125
+  };
+  sim.world.intelligence.market.transactions.unshift(transaction);
+  sim.world.intelligence.market.deliveryLedger["rival-delivery-1"] = { delivered: true, transactionId: transaction.id };
+  const treaty = {
+    id: "rival-shared-supplier",
+    actorId: ownerId,
+    fromCountryId: ownerId,
+    type: "intelligence_supplier",
+    countryId: "neighbor",
+    status: "active",
+    createdDay: 20,
+    expiresDay: 110,
+    terms: { supplier: { type: "player", id: ownerId }, buyer: { type: "country", id: "neighbor" }, currency: "gold" }
+  };
+  const proposal = {
+    id: "rival-shared-proposal",
+    actorId: ownerId,
+    fromCountryId: ownerId,
+    toCountryId: "neighbor",
+    countryId: "neighbor",
+    type: "intelligence_supplier",
+    status: "pending",
+    createdDay: 20,
+    expiresDay: 50
+  };
+  sim.world.diplomacy.treaties.unshift(treaty);
+  sim.world.diplomacy.proposals.unshift(proposal);
+  sim.world.diplomacy.history.unshift({ id: "rival-shared-history", actorId: ownerId, countryId: "neighbor", action: "agreement_created" });
+  sim.world.diplomacy.countries.neighbor.treatyIds.push(treaty.id);
+  sim.world.diplomacy.lastProcessedDay = 20;
+  sim.world.diplomacy.resolutionSequence = 14;
+  sim.world.diplomacy.fearRelations[leaderId + "::" + ownerId] = 41;
+
+  RivalRunner.mergeRivalDemonLordSimulationWorldIntoContext(context, sim.world, ownerId);
+  assert.equal(context.namedAdventurers.countries.neighbor.intelTreasury, initialCountryGold - 125);
+  assert.ok(context.orderIntelCountries.neighbor.reports.some(item => item.id === report.id));
+  assert.equal(context.orderIntelCountries.neighbor.dossiers.countries.target.facts[0].id, "rival-returned-fact");
+  assert.ok(context.market.transactions.some(item => item.id === transaction.id));
+  assert.ok(context.market.deliveryLedger["rival-delivery-1"]);
+  assert.ok(context.diplomacy.treaties.some(item => item.id === treaty.id && item.actorId === ownerId));
+  assert.ok(context.diplomacy.proposals.some(item => item.id === proposal.id && item.actorId === ownerId));
+  assert.ok(context.diplomacy.history.some(item => item.id === "rival-shared-history" && item.actorId === ownerId));
+  assert.ok(context.diplomacy.countries.neighbor.treatyIds.includes(treaty.id));
+
+  const relationshipKey = leaderId + "::" + ownerId;
+  const expectedRelationship = clone(sim.relationships[relationshipKey]);
+  const saved = RivalRunner.saveRivalSimulationWithoutSharedDiplomacyContext(E, sim);
+  const loaded = E.load(saved);
+  assert.equal(loaded.world.diplomacy, undefined, "the per-Lord save must not retain an authoritative copy of shared contracts");
+  assert.equal(loaded.world.order?.namedAdventurers, undefined);
+  assert.equal(loaded.world.intelligence?.order, undefined);
+  assert.equal(loaded.world.intelligence?.market, undefined);
+  assert.equal(loaded.world.rivalDemonLordDiplomacyPrivate.lastProcessedDay, 20);
+  assert.equal(loaded.world.rivalDemonLordDiplomacyPrivate.resolutionSequence, 14);
+  assert.deepEqual(loaded.relationships[relationshipKey], expectedRelationship,
+    "the rival's own relationship values must remain in its private save");
 });
 
 test("Intel Broker weighting exceeds Fighter weighting for equivalent eligible market opportunities", () => {
