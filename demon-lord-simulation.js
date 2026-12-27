@@ -1,10 +1,11 @@
 /* Persistent rival Demon Lord database, race quotas, cohort scheduling and AP-batched strategy. */
 (function(root,factory){
-  const api=factory();
+  const api=factory(root);
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   if(root)root.DemonLordSimulation=api;
-})(typeof window!=="undefined"?window:globalThis,function(){
+})(typeof window!=="undefined"?window:globalThis,function(root){
   "use strict";
+  const warManagement=root?.WarManagement||(typeof require==="function"?require("./war-management.js"):null);
   const RACE_DISTRIBUTION=Object.freeze([
     Object.freeze({id:"human",weight:5,elementalAffinity:"earth"}),
     Object.freeze({id:"oni",weight:15,elementalAffinity:"fire"}),
@@ -81,13 +82,18 @@
     const index=Math.floor(randomUnit(seed,String(key)+"|playstyle")*PLAYSTYLES.length);
     return PLAYSTYLES[Math.min(PLAYSTYLES.length-1,index)];
   }
-  function getMaximumAP(level,totalTerritories){
+  function territoryGroupAPMultiplier(territoryGroupCount=1){
+    const count=Math.max(1,Math.floor(Number(territoryGroupCount)||1));
+    return Math.pow(0.5,count-1);
+  }
+  function getMaximumAP(level,totalTerritories,territoryGroupCount=1){
     const safeLevel=Math.max(1,Math.floor(Number(level)||1));
     const territoryCount=Math.max(1,Math.floor(Number(totalTerritories)||1));
-    return 100*(safeLevel+Math.max(0,territoryCount-1));
+    const nominal=100*(safeLevel+Math.max(0,territoryCount-1));
+    return Math.floor(nominal*territoryGroupAPMultiplier(territoryGroupCount));
   }
-  function getSimulationAPBudget(level,totalTerritories){
-    return getMaximumAP(level,totalTerritories)*SIMULATED_TURNS_PER_COHORT_CYCLE;
+  function getSimulationAPBudget(level,totalTerritories,territoryGroupCount=1){
+    return getMaximumAP(level,totalTerritories,territoryGroupCount)*SIMULATED_TURNS_PER_COHORT_CYCLE;
   }
   function adjustRemainingSimulationAP(remainingAP,oldMaximumAP,newMaximumAP,remainingFraction){
     const fraction=Math.max(0,Math.min(1,Number(remainingFraction)||0));
@@ -142,6 +148,8 @@
     if(secondary===primary)secondary=goals[(goals.indexOf(primary)+1)%goals.length];
     return {traits,primaryGoal:primary,secondaryGoals:[secondary],assignedDay:Math.max(1,Number(day)||1),goalVersion:1};
   }
+  function integerLevel(value){return Math.max(1,Math.floor(Number(value)||1));}
+  const TERRITORY_GROUP_LEVEL=5;
   function createRivalRecord(tileId,cohortId,seed,options={}){
     const id="rival-demon-lord:"+String(tileId);
     const raceId=options.raceByTerritory?.[String(tileId)]||options.raceId;
@@ -191,6 +199,8 @@
       injuries:[],skills:[],equipment:{},nationalLeadership:leadership,personality:leadership,
       playstyle:{id:style.id,name:style.name,preferredActions:[...style.preferredActions],preferredActionShare:.65,otherActionShare:.35},
       worldSeed:Math.max(1,Math.floor(Number(seed)||1)),homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
+      territoryGroups:[{id:"main",territoryIds:[String(tileId)],vassalIds:[],unsupervisedSinceDay:null}],
+      territoryGroupsUnlocked:false,
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
       armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
@@ -268,8 +278,12 @@
     const getAvailableActions=options.getAvailableActions||(()=>[]);
     const executeAction=options.executeAction||(()=>null);
     const maxActions=Math.max(1,Math.floor(Number(options.maxActions)||1000));
-    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
-    const initialBudget=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+    if(integerLevel(lord.level)>=TERRITORY_GROUP_LEVEL)lord.territoryGroupsUnlocked=true;
+    if(warManagement?.processTerritoryGroups&&Number.isFinite(Number(options.day)))
+      warManagement.processTerritoryGroups(lord,options.day);
+    const groupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
+    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount);
+    const initialBudget=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount);
     let remainingAP=initialBudget,actionsTaken=0,guard=0;
     const history=[];
     const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
@@ -291,7 +305,8 @@
       if(cost>remainingAP+1e-9)throw new Error("Rival Demon Lord action exceeded its remaining AP budget: "+selected.id+".");
       remainingAP=Math.max(0,remainingAP-cost);actionsTaken++;
       history.push({id:String(selected.id),apCost:cost,result:result.event||null});
-      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1);
+      const nextGroupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
+      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,nextGroupCount);
       if(nextMaximumAP!==maximumAP){
         const oldCycleBudget=maximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
         const remainingFraction=oldCycleBudget>0?remainingAP/oldCycleBudget:0;
@@ -381,6 +396,7 @@
   return Object.freeze({
     VERSION:3,RACE_DISTRIBUTION,RACE_WEIGHT_TOTAL,PERSONALITY_TRAITS,STAT_NAMES,COHORT_IDS,SUB_COHORT_IDS,
     SIMULATED_TURNS_PER_COHORT_CYCLE,PLAYSTYLES,stableHash,randomUnit,calculateRaceQuotas,
+    territoryGroupAPMultiplier,
     assignGuaranteedRaces,choosePlaystyle,getMaximumAP,getSimulationAPBudget,
     adjustRemainingSimulationAP,getPlaystyleActionShare,chooseStrategicAction,getScheduledCohortForDay,getScheduledCohortForTurn,getMainCohortForSubCohort,
     createRivalRecord,generateCohorts,recordKey,legacyCohortKey,runLordStrategicCycle,processDueCohorts
