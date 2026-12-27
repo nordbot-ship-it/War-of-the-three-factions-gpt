@@ -1632,17 +1632,7 @@ test("refusing a Vengeance War applies severe infamy and reputation losses exact
     turn: 1, kind: "human_vengeance",
     attackingCountry: { id: "c1" }, defendingTarget: { id: "dl-target" }
   });
-  const refusalSeed = Array.from({ length: 5000 }, (_, index) => index + 1).find(seed => {
-    const chance = 0.72;
-    return require("../world-raid-scheduler.js").objectiveWeights(1, 75) && seed > 0 &&
-      (() => {
-        let hash = 2166136261;
-        const key = String(war.id + "|participate|p1");
-        for (let i = 0; i < key.length; i++) { hash ^= key.charCodeAt(i); hash = Math.imul(hash, 16777619); }
-        const value = ((hash >>> 0) / 4294967296);
-        return value >= chance;
-      })();
-  });
+  const refusalSeed = findSeed(war.id + "|participate|p1", value => value >= 0.825, 1);
   assert.ok(refusalSeed);
   const beforeReputation = game.party.reputation;
   const beforeInfamy = game.party.infamy;
