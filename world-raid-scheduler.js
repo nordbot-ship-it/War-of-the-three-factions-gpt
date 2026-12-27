@@ -1654,10 +1654,12 @@
     const rawGroups=Object.fromEntries(Array.from({length:partyLimit},(_,index)=>[String(index+1),list(prior[String(index+1)]).map(String)]));
     const anyAssigned=Object.values(rawGroups).some(ids=>ids.length);
     if(!anyAssigned){
-      const legacy=partyLimit===RIVAL_DEMON_LORD_PARTY_LIMIT?(world?.expeditions?.parties?.[String(rival.currentExpeditionId||"")]||
-        (world?.expeditions?.parties?Object.values(world.expeditions.parties).find(expedition=>
-          isDeployedRivalExpedition(expedition,rival.id)&&String(expedition.partyId||"")===String(rival.id)
-        ):null):null;
+      const legacy=partyLimit===RIVAL_DEMON_LORD_PARTY_LIMIT
+        ?(world?.expeditions?.parties?.[String(rival.currentExpeditionId||"")]||
+          (world?.expeditions?.parties?Object.values(world.expeditions.parties).find(expedition=>
+            isDeployedRivalExpedition(expedition,rival.id)&&String(expedition.partyId||"")===String(rival.id)
+          ):null))
+        :null;
       if(legacy){
         const legacyIds=Array.isArray(legacy.memberIds)?legacy.memberIds:
           (Array.isArray(legacy.membersSnapshot)?legacy.membersSnapshot.map(member=>member.id).filter(Boolean):[]);
