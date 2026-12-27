@@ -190,6 +190,15 @@ test("Intelligence Sharing proposals use the rival's own bilateral Bond and cann
   const result = E.executeRivalDemonLordAction(sim, sharing);
   assert.equal(result.success, true);
   assert.equal(typeof result.result.accepted, "boolean", "the normal diplomacy acceptance roll must be used");
+  const proposal = sim.world.diplomacy.proposals.find(item => item.id === result.result.proposalId);
+  assert.ok(proposal);
+  assert.equal(proposal.actorId, sim.player.id, "the proposal must identify its actual rival owner");
+  if (result.result.accepted) {
+    const treaty = sim.world.diplomacy.treaties.find(item => item.id === result.result.treaty?.id ||
+      (item.type === "intelligence_sharing" && item.countryId === "neighbor" && item.status === "active"));
+    assert.ok(treaty);
+    assert.equal(treaty.actorId, sim.player.id);
+  }
   actions = E.getRivalDemonLordAvailableActions(sim, { remainingAP: 100 });
   assert.equal(actions.some(action => action.type === "rival_intel_treaty" &&
     action.countryId === "neighbor" && action.treatyType === "intelligence_sharing"), false,
@@ -223,7 +232,7 @@ test("rival AI offers a legal one-way Intelligence Supplier Agreement using its 
     assert.ok(neighbor.intelTreasury < beforeCountryGold, "the country prepays the supplier's first period");
     assert.ok(sim.world.diplomacy.treaties.some(treaty =>
       treaty.type === "intelligence_supplier" && treaty.status === "active" &&
-      treaty.terms?.supplier?.id === sim.player.id));
+      treaty.actorId === sim.player.id && treaty.terms?.supplier?.id === sim.player.id));
   } else {
     assert.equal(neighbor.intelTreasury, beforeCountryGold, "a rejected offer must not collect supplier fees");
   }
@@ -398,6 +407,22 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
   assert.ok(context.diplomacy.proposals.some(item => item.id === proposal.id && item.actorId === ownerId));
   assert.ok(context.diplomacy.history.some(item => item.id === "rival-shared-history" && item.actorId === ownerId));
   assert.ok(context.diplomacy.countries.neighbor.treatyIds.includes(treaty.id));
+
+  const second = makeRival({ id: "rival-demon-lord:T-28" });
+  addRivalSourceBundle(second.sim);
+  const secondLord = {
+    id: second.sim.player.id,
+    homeTerritoryId: "T-17",
+    territoryIds: ["T-17"],
+    nationalLeadership: second.sim.player.nationalLeadership,
+    personality: second.sim.player.personality,
+    playstyle: second.sim.player.playstyle
+  };
+  RivalRunner.attachRivalDemonLordDiplomacyContext(second.sim, secondLord, context);
+  const secondActions = E.getRivalDemonLordAvailableActions(second.sim, { remainingAP: 100 });
+  assert.equal(secondActions.some(action => action.type === "rival_intel_treaty" &&
+    action.countryId === "neighbor" && action.treatyType === "intelligence_supplier"), false,
+    "another Lord must see the active canonical contract and avoid duplicate proposal");
 
   const relationshipKey = leaderId + "::" + ownerId;
   const expectedRelationship = clone(sim.relationships[relationshipKey]);
