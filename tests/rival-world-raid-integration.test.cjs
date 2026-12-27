@@ -10,7 +10,9 @@ const {
   filterRivalDemonLordHomeDefenseMembers,
   buildRivalDemonLordRaidProfileSchedulerAdapters,
   applyRivalDemonLordRaidRosterToSimulation,
-  mergeRivalDemonLordWorldRaidActor
+  mergeRivalDemonLordWorldRaidActor,
+  freshRivalReportedDungeonIds,
+  deriveRivalKnownDungeonIds
 } = require("../rival-runner.js");
 
 function makeLord(overrides = {}) {
@@ -79,6 +81,46 @@ test("new rival Lords are registered inactive, then become raid-eligible with th
   assert.deepEqual(initialized.members.map(member => member.id), [lord.id, "vassal-1", "unit-living"]);
   assert.equal(initialized.members[1]._raidMemberType, "vassal");
   assert.equal(initialized.members[2]._raidMemberType, "unit");
+});
+
+test("rival raid knowledge is reconstructed only from fresh, positive-confidence dungeon reports", () => {
+  const simulationState = {
+    meta: { turn: 50 },
+    world: {
+      intelligence: {
+        demonLord: {
+          reports: [
+            { id: "report-fresh", targetType: "dungeon", targetId: "site-fresh", turn: 45, confidence: 85, staleAfterTurns: 10 },
+            { id: "report-stale", targetType: "dungeon", targetId: "site-stale", turn: 10, confidence: 95, staleAfterTurns: 10 },
+            { id: "report-zero", targetType: "dungeon", targetId: "site-zero", turn: 48, confidence: 0, staleAfterTurns: 10 },
+            { id: "report-no-dossier", targetType: "dungeon", targetId: "site-no-dossier", turn: 49, confidence: 90, staleAfterTurns: 10 }
+          ],
+          dossiers: {
+            dungeons: {
+              "site-fresh": { id: "site-fresh", confidence: 80, lastUpdatedTurn: 47, facts: [{ key: "dungeon_identity", value: "Fresh" }] },
+              "site-stale": { id: "site-stale", confidence: 95, lastUpdatedTurn: 10, facts: [{ key: "dungeon_identity", value: "Stale" }] },
+              "site-zero": { id: "site-zero", confidence: 80, lastUpdatedTurn: 48, facts: [{ key: "dungeon_identity", value: "Zero confidence report" }] }
+            }
+          }
+        }
+      }
+    }
+  };
+  assert.deepEqual(freshRivalReportedDungeonIds(simulationState), ["site-fresh"]);
+  const lord = makeLord({
+    knownDungeonIds: ["stale-legacy-cache"],
+    simulationState
+  });
+  assert.deepEqual(deriveRivalKnownDungeonIds(lord), ["site-fresh"]);
+  assert.deepEqual(buildRivalDemonLordWorldRaidActor(lord, 12).knownDungeonIds, ["site-fresh"],
+    "a persisted simulation report/dossier is authoritative over an old scheduler cache");
+  const refreshed = mergeRivalDemonLordWorldRaidActor(
+    { id: lord.id, nextDecisionDay: 20, knownDungeonIds: ["site-fresh"] },
+    { id: lord.id, nextDecisionDay: 12, knownDungeonIds: [] }
+  );
+  assert.deepEqual(refreshed.knownDungeonIds, [],
+    "an explicit empty report-derived refresh clears targets that are no longer fresh");
+  assert.equal(refreshed.nextDecisionDay, 20, "scheduler decision cadence remains scheduler-owned");
 });
 
 test("the player-controlled world march uses the same level-10 and Vassal roster rules", () => {
