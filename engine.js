@@ -3004,7 +3004,7 @@
     const staff=unit?.equipment?.staff||(String(unit?.equipment?.weapon?.weaponType||"").toLowerCase()==="wand"?unit.equipment.weapon:null);
     return staff?weaponEffectiveRating(staff):0;
   }
-  function staffEffectMultiplierFor(unit) {return 1+staffRatingFor(unit)/1000;}
+  function staffEffectMultiplierFor(unit) {return 1+staffRatingFor(unit)/10000;}
   function weaponDamageMultiplier(unit,category="melee") {
     if(category==="magic"||category==="debuff"||category==="control")return staffEffectMultiplierFor(unit);
     return 1;
@@ -9946,7 +9946,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const staff=equipment.staff||(String(weapon?.weaponType||"").toLowerCase()==="wand"?weapon:null);
       const weaponDamage=weapon&&String(weapon.weaponType||"").toLowerCase()!=="wand"&&member.canUseWeapons!==false
         ?Math.max(0,Number(weapon.rating)||0)/100:0;
-      const staffMultiplier=staff&&member.canUseWeapons!==false?1+Math.max(0,Number(staff.rating??staff.staffEffectRating)||0)/1000:1;
+      const staffMultiplier=staff&&member.canUseWeapons!==false?1+Math.max(0,Number(staff.rating??staff.staffEffectRating)||0)/10000:1;
       const statsForAttack=worldStatPowerProfile(member);
       const statMultiplier=stat=>Math.max(.1,Number(statsForAttack.attributes.find(item=>item.stat.toLowerCase()===stat.toLowerCase())?.normalizedMultiplier)||1);
       const isMagic=String(member.role||"").toLowerCase()==="mage"||member.isDemonLord===true;
