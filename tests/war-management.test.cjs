@@ -327,3 +327,46 @@ test("urban occupation changes country sovereignty but preserves the tile alignm
   assert.deepEqual(world.countries.countries.find(item => item.id === "c1").territoryIds, []);
   assert.deepEqual(world.countries.countries.find(item => item.id === "c2").territoryIds, ["T"]);
 });
+
+
+test("Order homeland modifier doubles a transient combat copy without mutating the saved character",()=>{
+  const defender={
+    id:"order-guard",level:12,hp:80,maxHp:100,damage:15,speed:20,
+    baseStats:{Power:10,Body:20},stats:{Magic:5},statInvestment:{Power:3},
+    equipment:{weapon:{rating:400}}
+  };
+  const boosted=War.applyOrderHomelandDefense(defender,"order");
+  assert.equal(boosted.level,24);
+  assert.equal(boosted.hp,160);
+  assert.equal(boosted.maxHp,200);
+  assert.equal(boosted.damage,30);
+  assert.equal(boosted.baseStats.Power,20);
+  assert.equal(boosted.stats.Magic,10);
+  assert.equal(boosted.statInvestment.Power,6);
+  assert.equal(boosted.homelandDefenseMultiplier,2);
+  assert.equal(defender.level,12);
+  assert.equal(defender.hp,80);
+  assert.equal(defender.baseStats.Power,10);
+});
+
+test("a Demon Lord claiming an urban settlement changes tile alignment while retaining country sovereignty",()=>{
+  const world={
+    countries:{territoryCountry:{T:"country-a"},countries:[{id:"country-a",territoryIds:["T"]}]},
+    owners:{T:"neutral"}
+  };
+  const country={id:"country-a",currentPopulation:1000};
+  const lord={id:"dl-a",level:10,baseApMax:100,territoryIds:["A"],territoryCount:1,
+    territoryGroups:[{id:"main",territoryIds:["A"],vassalIds:[],unsupervisedSinceDay:null}]};
+  const site={id:"city-T",tileId:"T",feature:"city",population:500};
+  const result=War.resolveUrbanAssault(world,{
+    site,ownerCountry:country,attackerWon:true,choice:"occupy",claimTerritory:true,
+    claimingDemonLordId:"dl-a",demonLordRecord:lord
+  });
+  assert.equal(result.toAlignment,"chaos");
+  assert.equal(world.countries.territoryCountry.T,"country-a");
+  assert.equal(world.owners.T,"chaos");
+  assert.equal(world.territoryDemonLordOwners.T,"dl-a");
+  assert.deepEqual(world.countries.countries[0].territoryIds,["T"]);
+  assert.deepEqual(lord.territoryIds,["A","T"]);
+  assert.equal(lord.territoryCount,2);
+});
