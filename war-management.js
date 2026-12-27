@@ -433,7 +433,7 @@
     return clone(entry);
   }
 
-  function setTerritoryCountryOwner(world, territoryId, countryId, alignment = null) {
+  function setTerritoryCountryOwner(world, territoryId, countryId, alignment = null, registryOverride = null) {
     const atlas = world?.countries;
     const tileId = id(territoryId), ownerId = id(countryId);
     if (!atlas?.territoryCountry || !tileId || !ownerId) return false;
@@ -444,7 +444,7 @@
       country.territoryIds = list(country.territoryIds).filter(value => id(value) !== tileId);
       if (id(country.id) === ownerId && !country.territoryIds.map(id).includes(tileId)) country.territoryIds.push(tileId);
     }
-    const registry = world?.order?.namedAdventurers;
+    const registry = registryOverride || world?.order?.namedAdventurers;
     if (registry?.countries) {
       const source = registry.countries[previousOwner];
       const target = registry.countries[ownerId];
@@ -474,9 +474,9 @@
     for (const change of war.territoryChanges) {
       if (change.settled) continue;
       if (war.kind === 'human_human' && war.result === 'white_peace' && war.peaceSettlement?.borderSettlement === 'restore_original') {
-        setTerritoryCountryOwner(world, change.territoryId, change.fromOwnerId, change.fromAlignment || 'neutral');
+        setTerritoryCountryOwner(world, change.territoryId, change.fromOwnerId, change.fromAlignment || 'neutral', options.registry);
       } else if (change.toOwnerId) {
-        setTerritoryCountryOwner(world, change.territoryId, change.toOwnerId, change.toAlignment || 'neutral');
+        setTerritoryCountryOwner(world, change.territoryId, change.toOwnerId, change.toAlignment || 'neutral', options.registry);
       }
       change.settled = true;
       applied.push(change.territoryId);
@@ -564,14 +564,14 @@
       const conquered = list(options.remainingTerritories || allTerritories);
       for (const territoryId of conquered) {
         const currentUnits = list(options.unitsByTerritory?.[id(territoryId)]);
-        if (directlyKilledByDemonLord && options.absorb !== true) inheritedUnits.push(...clone(currentUnits));
+        if (directlyKilledByDemonLord && options.absorb !== true && options.territoryChoice !== 'absorb') inheritedUnits.push(...clone(currentUnits));
         else deletedUnits.push(...clone(currentUnits));
       }
       victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), ...allTerritories])];
       victor.territoryCount = victor.territoryIds.length;
       if (world?.countries?.territoryCountry) {
         const ownerId = id(options.victorCountryId || victor.countryId || victor.id);
-        for (const territoryId of allTerritories) setTerritoryCountryOwner(world, territoryId, ownerId, 'chaos');
+        for (const territoryId of allTerritories) setTerritoryCountryOwner(world, territoryId, ownerId, 'chaos', options.registry);
       }
       if (inheritedUnits.length && options.territoryChoice !== 'divided') {
         victor.armies = victor.armies || { stacks: [] };
@@ -589,7 +589,7 @@
       const ownership = world?.countries?.territoryCountry;
       if (ownership && humanCountryId) {
         for (const territoryId of allTerritories) {
-          setTerritoryCountryOwner(world, territoryId, humanCountryId, 'neutral');
+          setTerritoryCountryOwner(world, territoryId, humanCountryId, 'neutral', options.registry);
         }
       }
     } else {
@@ -830,7 +830,7 @@
       const defeated = resolveDemonLordDefeat(world, {
         defeatedLord: lord, victoriousDemonLord: options.victoriousDemonLord,
         victorCountryId: options.victorCountryId, reason: options.allCoresDestroyed ? 'all_cores_destroyed' : 'all_territories_lost',
-        killerType: 'demon_lord_or_vassal', remainingTerritories: allTerritories,
+        killerType: 'demon_lord_or_vassal', remainingTerritories: allTerritories, registry: options.registry,
         unitsByTerritory, territoryChoice: options.territoryChoice, vassalId: options.vassalId,
         world, day: options.day, turn: options.turn, resetDungeon: options.resetDungeon
       });
@@ -846,7 +846,7 @@
     if (isHuman && !options.liberatingCountryId) throw new Error('The liberating human party country is required.');
     if (options.world?.countries?.territoryCountry) {
       setTerritoryCountryOwner(options.world, territoryId,
-        id(options.liberatingCountryId || options.victorCountryId || ''), isHuman ? 'neutral' : 'chaos');
+        id(options.liberatingCountryId || options.victorCountryId || ''), isHuman ? 'neutral' : 'chaos', options.registry);
     }
     if (isHuman) {
       const safeTile = id(options.nearestSafeTerritoryId || lord.territoryIds[0] || '');
