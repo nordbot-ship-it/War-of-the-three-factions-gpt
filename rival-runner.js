@@ -399,6 +399,8 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   divineWarCooldownUntilTurn:Math.max(0,Number(lord.divineWarCooldownUntilTurn)||0),
   divineWarAPLockStartTurn:Math.max(0,Number(lord.divineWarAPLockStartTurn)||0),
   divineWarAPLockUntilTurn:Math.max(0,Number(lord.divineWarAPLockUntilTurn)||0),
+  nationalLeadership:JSON.parse(JSON.stringify(lord.nationalLeadership||lord.personality||{})),
+  playstyle:JSON.parse(JSON.stringify(lord.playstyle||{})),
   members,
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
