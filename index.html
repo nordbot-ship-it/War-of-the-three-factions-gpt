@@ -2389,13 +2389,19 @@ function renderWarManagementPanel(){
  const urbanTargets=active.filter(war=>war.kind==="divine_human_country"&&
    String(war.attacker?.demonLordId||"")===playerId&&turn>Number(war.graceUntilTurn||0))
   .flatMap(war=>{
-   const country=registry.countries?.[String(war.defender?.countryId||"")];
-   return (country?.territoryIds||[]).map(territoryId=>({
-    warId:war.id,territoryId:String(territoryId),countryId:String(country.id),
-    feature:String(world.tileSets?.[String(territoryId)]||"").toLowerCase(),
-    name:(String(world.tileSets?.[String(territoryId)]||"settlement").replaceAll("_"," ")+" · "+String(territoryId))
+   const countryId=String(war.defender?.countryId||"");
+   const country=registry.countries?.[countryId]||
+    (world.countries?.countries||[]).find(item=>String(item.id)===countryId)||null;
+   const territoryIds=[...new Set([
+    ...((country?.territoryIds||[]).map(String)),
+    ...Object.entries(world.countries?.territoryCountry||{}).filter(([,owner])=>String(owner)===countryId).map(([tileId])=>String(tileId))
+   ])];
+   return territoryIds.map(territoryId=>({
+    warId:war.id,territoryId,countryId,
+    feature:String(world.tileSets?.[territoryId]||"").toLowerCase(),
+    name:(String(world.tileSets?.[territoryId]||"settlement").replaceAll("_"," ")+" · "+territoryId)
    }));
-  }).filter(item=>["city","town","port","castle"].includes(item.feature));
+  }).filter(item=>["city","town","port","castle","capital"].includes(item.feature));
  const uniqueUrbanTargets=[...new Map(urbanTargets.map(item=>[item.territoryId,item])).values()];
  const urbanHtml=uniqueUrbanTargets.map(item=>'<option value="'+escapeCharacterOptionText(item.territoryId)+'">'+escapeCharacterOptionText(item.name)+'</option>').join("");
  panel.innerHTML=
