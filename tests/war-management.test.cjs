@@ -212,3 +212,94 @@ test("human destruction of the last core releases every territory as neutral to 
   assert.equal(world.owners.B, "neutral");
   assert.equal(world.owners.C, "neutral");
 });
+
+
+test("the main territory group must be overseen and its absence collapses every satellite group", () => {
+  const lord = {
+    id: "dl-a", level: 5, territoryIds: ["A", "B", "C"],
+    vassals: [
+      { id: "v-main", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A" },
+      { id: "v-east", status: "loyal", hp: 100, maxHp: 100 }
+    ],
+    armies: { stacks: [{ id: "east-troop", territoryGroupId: "east" }] }
+  };
+  const group = War.createTerritoryGroup(lord, ["B", "C"], { id: "east", vassalId: "v-east", day: 1 });
+  assert.ok(group);
+  lord.vassals.find(vassal => vassal.id === "v-main").status = "dead";
+  assert.deepEqual(War.processTerritoryGroups(lord, 2).collapsed, []);
+  assert.deepEqual(War.processTerritoryGroups(lord, 8).collapsed, []);
+  const result = War.processTerritoryGroups(lord, 9);
+  assert.equal(result.collapsed.length, 1);
+  assert.equal(result.collapsed[0].reason, "main_group_unstaffed");
+  assert.deepEqual(lord.territoryGroups.map(item => item.id), ["main"]);
+  assert.deepEqual(lord.territoryGroups[0].territoryIds.sort(), ["A", "B", "C"]);
+  assert.equal(lord.armies.stacks.length, 0);
+});
+
+test("a divided direct Demon Lord kill inherits each survivor exactly once", () => {
+  const world = {};
+  const defeated = {
+    id: "dl-b", territoryIds: ["B"], territoryCount: 1,
+    armies: { stacks: [{ id: "old-survivor" }] }
+  };
+  const victor = {
+    id: "dl-a", level: 5, territoryIds: ["A"], territoryCount: 1,
+    territoryGroups: [{ id: "main", territoryIds: ["A"], vassalIds: ["v-main"] }],
+    vassals: [
+      { id: "v-main", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A" },
+      { id: "v-new", status: "loyal", hp: 100, maxHp: 100 }
+    ],
+    armies: { stacks: [] }
+  };
+  const survivor = { id: "survivor", territoryId: "B" };
+  const result = War.resolveDemonLordDefeat(world, {
+    defeatedLord: defeated, victoriousDemonLord: victor, reason: "direct_kill",
+    killerType: "demon_lord_or_vassal", territoryChoice: "divided", groupId: "annex",
+    vassalId: "v-new", unitsByTerritory: { B: [survivor] }
+  });
+  assert.equal(result.inheritedUnits.length, 1);
+  assert.equal(victor.armies.stacks.filter(unit => unit.id === "survivor").length, 1);
+  assert.equal(victor.territoryGroups.find(group => group.id === "annex").territoryIds[0], "B");
+});
+
+test("absorbing after a direct Demon Lord kill deletes surviving units rather than inheriting them", () => {
+  const world = {};
+  const defeated = { id: "dl-b", territoryIds: ["B"], territoryCount: 1, armies: { stacks: [] } };
+  const victor = { id: "dl-a", level: 5, territoryIds: ["A"], territoryCount: 1,
+    territoryGroups: [{ id: "main", territoryIds: ["A"], vassalIds: [] }], armies: { stacks: [] } };
+  const result = War.resolveDemonLordDefeat(world, {
+    defeatedLord: defeated, victoriousDemonLord: victor, reason: "direct_kill",
+    killerType: "demon_lord_or_vassal", territoryChoice: "absorb",
+    unitsByTerritory: { B: [{ id: "absorbed-survivor" }] }
+  });
+  assert.equal(result.inheritedUnits.length, 0);
+  assert.equal(result.deletedUnits.length, 1);
+  assert.equal(victor.armies.stacks.length, 0);
+});
+
+test("urban assault destroys settlement population only after attacker victory and an explicit casualty rate", () => {
+  const world = { countries: { territoryCountry: { T: "c1" }, countries: [{ id: "c1", territoryIds: ["T"] }] }, owners: { T: "neutral" } };
+  const country = { id: "c1", currentPopulation: 1000 };
+  const site = { id: "city", tileId: "T", feature: "city", population: 200, resourceImpact: 100, xpZone: true };
+  assert.equal(War.resolveUrbanAssault(world, { site, ownerCountry: country, attackerWon: false, choice: "destroy", casualtyFraction: 0.5 }).populationCasualties, 0);
+  assert.throws(() => War.resolveUrbanAssault(world, { site, ownerCountry: country, attackerWon: true, choice: "destroy" }), /casualty fraction/);
+  const result = War.resolveUrbanAssault(world, { site, ownerCountry: country, attackerWon: true, choice: "destroy", casualtyFraction: 0.25 });
+  assert.equal(result.populationCasualties, 50);
+  assert.equal(country.currentPopulation, 950);
+  assert.equal(site.population, 150);
+  assert.equal(site.destroyed, true);
+});
+
+test("urban occupation changes country sovereignty but preserves the tile alignment", () => {
+  const world = { countries: { territoryCountry: { T: "c1" }, countries: [
+    { id: "c1", territoryIds: ["T"] }, { id: "c2", territoryIds: [] }
+  ] }, owners: { T: "order" } };
+  const country = { id: "c2", currentPopulation: 1000 };
+  const site = { id: "castle", tileId: "T", feature: "castle", population: 50 };
+  const result = War.resolveUrbanAssault(world, { site, ownerCountry: country, attackerWon: true, choice: "occupy" });
+  assert.equal(result.status, "occupied");
+  assert.equal(world.countries.territoryCountry.T, "c2");
+  assert.equal(world.owners.T, "order");
+  assert.deepEqual(world.countries.countries.find(item => item.id === "c1").territoryIds, []);
+  assert.deepEqual(world.countries.countries.find(item => item.id === "c2").territoryIds, ["T"]);
+});
