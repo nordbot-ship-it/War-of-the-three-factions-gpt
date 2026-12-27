@@ -1,6 +1,6 @@
 ## 2026-12-26 — Defer Prison Cell capacity checks until permanent custody
 
-**Status:** Implemented; full CI verification pending.  
+**Status:** Complete. GitHub Actions run 1463 passed 447/447 tests.  
 **Requirements recorded before gameplay edits:** `IMPLEMENTATION_SPEC.md` commits `88605ad5acdd89ba4b3e300c3512bdd436f69288` and `363cb0b18d8ad122337bc1394ec00c5d4f804931`.  
 **Pre-code baseline:** Main commit `42672527d8f7cc73ddd686ab59c74aae3ce889a4`; engine blob `31a3dd6b2bed1a3743cc02728dc5eb755a3b9df4`; prisoner regression-test blob `1c87ca8b176e4ddb8699c82685506acf3dc04ff9`.
 
@@ -23,7 +23,10 @@
 ### Tests and validation
 
 - New regressions cover capture without a cell, a full cell that becomes available before transfer, automatic execution when full at transfer, sequential allocation across two cells, and group surrender without cell capacity. Existing same-engagement rescue tests remain.
-- GitHub Actions runs `52074721679` (1461), `52074757911` (1462), and `52074780158` (1463) were triggered for the code, test, and documentation pushes. Syntax checks passed in the first two runs; the integration-test outcomes are pending at this log entry.
+- GitHub Actions run `52074780158` (run 1463) completed successfully: **447 tests, 447 passed, 0 failed, 0 skipped**. The `Check JavaScript syntax`, `Check dungeon UI script syntax`, and full configured integration-test steps all passed.
+- All eight prisoner/rescue regression cases passed in that run. Earlier runs 1461 and 1462 each reported one failure in the separate creature-evolution AI preference test ("Uncaring Slimes prefer Devour"); the subsequent full run 1463 passed the entire suite. No unrelated creature/AI code was changed.
+- Specification verification update: `IMPLEMENTATION_SPEC.md` commit `b0ab4d73e59a49d18284b429a578ce3309083e82`.
+- No save schema/version migration.
 
 ## 2026-12-26 — Close remaining shared-combat integration test failures
 
