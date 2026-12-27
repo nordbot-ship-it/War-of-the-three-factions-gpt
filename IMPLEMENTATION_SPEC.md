@@ -1,10 +1,10 @@
 ## Current task — War Update: divine wars, human wars, territory groups, conquest, and population losses
 
-**Status:** Core war systems and gameplay vertical slices are implemented on `main`. Completion audit on 2026-12-27 found remaining live-integration gaps; this specification addendum defines the completion pass. Gameplay-code changes remain gated on approval of the exact change set below.  
+**Status:** The 2026-12-27 War Update completion pass is implemented on `main`. Final code verification: GitHub Actions run #1640 succeeded with **495 tests passed, 0 failed**, plus JavaScript and embedded dungeon-page syntax checks; the latest panel eligibility-refresh change is included in the subsequent verification run. No gameplay work remains gated on the former change-set proposal.  
 **Date:** 2026-12-27  
-**Verified pre-code main commit:** `a31c536bcfbdbad8a1157782578d033b8948ae05`.  
+**Verified pre-code main commit:** `0f23ec06573428eb9ce21080b25d3405e6df9636`.  
 **Pre-code source baselines:** `engine.js` `e8e830f823b60c7e8d5840f46d46ee71ff55d878`; `world-expeditions.js` `7c97b0ad3936e5eac5f6e775ce5142f6b60e242d`; `world-raid-scheduler.js` `d0cecf44614071f8a1601f8cdd5ac048a39064fe`; `demon-lord-simulation.js` `4fe142ba3915488e21f49d7d615109e5f2284100`; `rival-runner.js` `d65f8412f752e6e054087cf648c78f30ad2d2543`; `rival-worker.js` `139842e0a425faa16c34d4f8e8e11df4cd1956c5`; `index.html` `209c9a002374ce4dbe2994e3060e1cb66253c973`; `SYSTEMS.md` `e9678414ad9595c2a295c3ce1b0a9278dd97590d`.  
-**Existing behavior verified:** ordinary Demon Lord world deployment is capped at three deployed expeditions; rival Demon Lord nominal AP is calculated from level and owned territory count; country sovereignty (`world.countries.territoryCountry`) and territory alignment (`world.owners`) are separate records; the world clock advances three turns per day; Vengeance eligibility and target-focused objectives exist, but a persistent national war campaign does not.  
+**Existing behavior verified:** ordinary Demon Lord world deployment is capped at three deployed expeditions; rival Demon Lord nominal AP is calculated from level and owned territory count; country sovereignty (`world.countries.territoryCountry`) and territory alignment (`world.owners`) are separate records; the world clock advances three turns per day; Vengeance eligibility, target-focused objectives, and persistent national war campaigns are integrated into the shared war records and scheduler.  
 **Save compatibility constraint:** Do not introduce a database-version bump, destructive migration, or break existing saves. The proposed implementation needs additive optional war/territory-group fields in the existing world and Demon Lord records; older saves must hydrate with empty/default state. This additive persistence extension is part of the change set and requires approval before gameplay-code edits.
 
 
@@ -35,7 +35,7 @@
 8. **Vengeance and human-war campaign outcomes need full-campaign verification.** Party roster persistence already exists in the engine; the completion pass must verify it end-to-end while integrating real battle deaths, aggregate civilian casualties, territory/core outcomes, reinforcement/coalition behavior, greater-threat withdrawal, and exactly-once campaign settlement.
 9. **Project documentation is stale.** The current task status still says gameplay implementation is pending, `IMPLEMENTATION_LOG.md` has no War Update implementation entry, and `SYSTEMS.md` still describes conquest/absorption as a future integration. Update all four project documents after the code and CI results are verified.
 
-### Proposed completion-pass change set — exact scope for approval
+### Implemented completion-pass change set
 
 1. **`war-management.js` — authoritative lifecycle, peace, casualty, and conquest rules**
    - Settle a divine war immediately when a Demon Lord participant is dead/eliminated; release protection/AP suppression and apply the bilateral truce only when both Demon Lords survive.
@@ -190,6 +190,33 @@ This is a **war-only** cap. Preserve the ordinary three-party Demon Lord deploym
 - Each territory belongs to exactly one group. Moving a territory/group between groups must not duplicate territory ownership, dungeon state, units, or AP.
 - Each separated group outside the main group halves the Demon Lord’s nominal AP pool. Effective AP = nominal AP × 0.5 to the power of the number of non-main groups. Thus 10 territories with 1,000 nominal AP and 3 total groups (main plus two separated groups) yield 250 effective AP. Regrouping restores the corresponding AP efficiency. Reuse the existing nominal AP formula; do not add a second territory AP award.
 - The level-5 grouping right remains unlocked once reached. The main group and each separated group must stay valid after conquest, Lord death, Vassal movement, reload, and old-save hydration.
+
+### Completion results — 2026-12-27
+
+**Implementation status:** The completion-pass code is on `main`; the most recent baseline verification run before the final UI-only preview refresh was GitHub Actions run #1640 (run ID `52183587054`) on code head `f33616e1abcd1502832a8b7f31466acbfef548cb`: **495 tests passed, 0 failed**. Both CI syntax stages passed. Run #1641 validates the later UI preview refresh (`1130daf460913f850a26caba06988622e80b4716`); the final documentation commit will receive its own CI run.
+
+**Implemented outcomes:**
+
+1. Rival Demon Lords declare and deploy divine-war campaigns through dedicated, persisted ten-slot war-party assignments, independently of the ordinary three-party raid groups. Human-country participants in Demon Lord divine wars now mobilize eligible national parties as defenders using the existing voluntary participation, refusal, and forced-conscription rules. Active war rosters do not overlap.
+2. Player expedition dispatch/redirection registers and removes party IDs on the corresponding war side. The expedition UI displays the correct separate ten-party war-side quota and three-party ordinary quota.
+3. Divine wars settle immediately if either Demon Lord is eliminated. A bilateral truce is applied only when both Demon Lords survive.
+4. Completed war battles invoke the canonical core-destruction and Demon Lord-defeat settlement helpers for the applicable attacker/defender and human/Demon Lord combinations. Country sovereignty, tile alignment, and Demon Lord ownership remain separate. Non-final human core losses kill the ordinary garrison and retreat the living Lord/Vassals; final-core, all-territory, and elimination outcomes destroy the defeated Lord's remaining forces.
+5. Direct Demon Lord/Vassal kills inherit surviving garrison forces only after an explicit valid divided choice. The defeated Lord's own leader record and non-surviving forces are never inherited. The main group must remain staffed; the divided group requires a separate living available Vassal.
+6. When the player is the victorious Demon Lord in a direct-kill war battle, the operation pauses in a persistent `awaiting_player_conquest_choice` state. War Management always offers Absorb and only offers Keep Divided when level five and a valid separate overseer are available. The pending decision and battle result survive a world/engine save reload; invalid overseer choices leave the decision pending without mutation.
+7. Human-human wars do not auto-settle as white peace at 90 days. The AI makes and responds to scored proposals using strength, casualties, leadership preferences, territorial crisis, and third-party threats; only the recipient's acceptance settles the war and applies prevalidated concessions exactly once.
+8. Opportunistic weakened-neighbor targeting is reachable without allowing an aggressor to begin duplicate or multiple concurrent wars under the existing one-active-war rule.
+9. Successful urban assaults carry battle-driven garrison/civilian losses into settlement resolution for destroy, occupy, and leave. The destroy fraction applies only to the remaining settlement population; population and reserve accounting remains capped and exact. The duplicate flat +100 AP award was removed; the existing territory AP formula remains authoritative.
+
+**Verification and persistence:**
+
+- The new `tests/war-campaign-integration.test.cjs` covers ten-party rival deployment, human defender dispatch, direct Lord kills from both war sides, non-final core retreat, human Vengeance liberation, human-human sovereignty capture, negotiated white peace, save/reload of deployed war parties, and player direct-kill conquest choices.
+- `tests/war-management.test.cjs` and `tests/world-expeditions.test.cjs` cover atomic division, absorption fallback, early termination, peace concessions, urban population/AP effects, and player expedition war-slot registration/redirection.
+- `.github/workflows/tactical-skill-ai.yml` runs the new integration file and syntax-checks `war-management.js`.
+- Cache-busting tokens were refreshed for the changed scheduler, engine, expedition, parent, and dungeon-page scripts as applicable. The iframe cache assertion now accepts versioned tokens rather than pinning one stale string.
+- No save format or schema migration, IndexedDB version bump, or destructive migration was introduced. Optional war, war-slot, and pending-choice fields hydrate through the existing world save state.
+- The root `README.md` is absent on `main`; the implementation used the existing `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`, and `IMPLEMENTATION_LOG.md` records and did not invent a README.
+
+**Key implementation commits:** `0cb513ec7b5c8fef156f93aa4966fcd1f37d97d9` (persisted player conquest choices); `91c3873d558464f24cff341999461ac906d77a83` (War Management choice UI); `0fcec5dd30b0febb32cf3120e32dbf76c1d610a0` (player choice integration test); `9b5e645df7c7b127c0f6c46a3c6d8b72ee402b71` (pending-choice save/reload test); `6c65e5320a43bdee1fd4e1208ea30785b504556d` (defeated leader excluded from inherited forces); `f33616e1abcd1502832a8b7f31466acbfef548cb` (refresh canonical player Vassal roster); `1130daf460913f850a26caba06988622e80b4716` (UI eligibility preview uses canonical Vassals); `9e7896399fdafd738da6659341c0bff08b34f666` (runtime cache refresh).
 
 ### Original initial implementation plan — historical record; completion work is specified in the addendum above
 
