@@ -351,75 +351,109 @@ test("betrayal and abandonment records identify the exact Adventurer offender on
   assert.equal(registry.adventurers[offenderId].conduct.abandonments, 1);
 });
 
-test("singleton party replacement converts one country reserve resident into an active Adventurer", () => {
+test("forced departure creates a fresh victim-led party and converts one country reserve resident", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, [
     { id: "test-country", name: "Test Country", origin: "Old English", startingAdventurerPopulation: 20000 }
   ]);
   const registry = state.world.order.namedAdventurers;
   const country = registry.countries["test-country"];
-  const party = registry.parties[country.partyIds[0]];
-  const survivorId = party.memberIds[0];
-  party.memberIds = [survivorId];
-  registry.adventurers[survivorId].partyId = party.id;
+  const sourceParty = registry.parties[country.partyIds[0]];
+  const victimId = sourceParty.memberIds[0];
+  for (const id of sourceParty.memberIds) registry.adventurers[id].partyId = null;
+  sourceParty.memberIds = [];
 
   const reserveBefore = country.reservePopulation;
   const activeBefore = country.activePopulation;
   const adventurersBefore = country.activeAdventurerCount;
   const totalReservesBefore = registry.totalReserves;
   const totalActiveBefore = registry.totalActive;
-  const populationBefore = country.currentPopulation;
+  const currentPopulationBefore = country.currentPopulation;
   const totalPopulationBefore = registry.totalPopulation;
+  const orderPoolBefore = { ...state.world.order.countries[country.name].adventurers };
 
-  const replacement = E.replenishSingletonAdventurerParty(state, party.id);
-
-  assert.ok(replacement);
-  assert.ok(replacement.id);
-  assert.equal(replacement.isNamedAdventurer, true);
-  assert.equal(replacement.status, "active");
-  assert.equal(replacement.countryId, country.id);
-  assert.equal(replacement.partyId, party.id);
-  assert.equal(registry.adventurers[replacement.id].id, replacement.id);
-  assert.ok(country.adventurerIds.includes(replacement.id));
-  assert.equal(party.memberIds.length, 2);
-  assert.ok(party.memberIds.includes(replacement.id));
+  const result = E.resolveForcedPartyDeparture(state, victimId, sourceParty.id, true);
+  assert.ok(result);
+  assert.ok(result.party);
+  assert.ok(result.companion);
+  const party = registry.parties[result.party.id];
+  const companion = registry.adventurers[result.companion.id];
+  const victim = registry.adventurers[victimId];
+  assert.ok(party);
+  assert.notEqual(party.id, sourceParty.id);
+  assert.equal(party.leaderId, victimId);
+  assert.deepEqual(party.memberIds, [victimId, companion.id]);
+  assert.equal(victim.partyId, party.id);
+  assert.equal(victim.status, "active");
+  assert.equal(companion.id, result.companion.id);
+  assert.equal(companion.isNamedAdventurer, true);
+  assert.equal(companion.isAdventurer, true);
+  assert.equal(companion.race, "Human");
+  assert.equal(companion.level, 1);
+  assert.equal(companion.characterLevel, 1);
+  assert.equal(companion.status, "active");
+  assert.equal(companion.countryId, country.id);
+  assert.equal(companion.partyId, party.id);
+  assert.ok(country.adventurerIds.includes(companion.id));
+  assert.ok(!country.partyIds.includes(sourceParty.id));
+  assert.ok(!registry.parties[sourceParty.id]);
+  assert.ok(country.partyIds.includes(party.id));
   assert.equal(country.reservePopulation, reserveBefore - 1);
   assert.equal(registry.totalReserves, totalReservesBefore - 1);
   assert.equal(country.activePopulation, activeBefore + 1);
   assert.equal(country.activeAdventurerCount, adventurersBefore + 1);
   assert.equal(registry.totalActive, totalActiveBefore + 1);
-  assert.equal(country.currentPopulation, populationBefore);
+  assert.equal(country.currentPopulation, currentPopulationBefore);
   assert.equal(registry.totalPopulation, totalPopulationBefore);
+  const orderPoolAfter = state.world.order.countries[country.name].adventurers;
+  assert.equal(orderPoolAfter.localTotal, orderPoolBefore.localTotal + 1);
+  assert.equal(orderPoolAfter.localByRank[companion.overallRank], (orderPoolBefore.localByRank?.[companion.overallRank] || 0) + 1);
+
+  const restored = E.load(E.save(state));
+  const restoredRegistry = restored.world.order.namedAdventurers;
+  const restoredParty = restoredRegistry.parties[party.id];
+  assert.deepEqual(restoredParty.memberIds, [victimId, companion.id]);
+  assert.equal(restoredParty.leaderId, victimId);
+  assert.equal(restoredRegistry.adventurers[companion.id].level, 1);
+  assert.equal(restoredRegistry.countries[country.id].reservePopulation, reserveBefore - 1);
 });
 
-test("singleton replacement does not invent a resident when the country has no reserve population", () => {
+test("forced departure with no country reserves dissolves the old source and leaves the member active but unassigned", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, [
     { id: "test-country", name: "Test Country", origin: "Old English", startingAdventurerPopulation: 20000 }
   ]);
   const registry = state.world.order.namedAdventurers;
   const country = registry.countries["test-country"];
-  const party = registry.parties[country.partyIds[0]];
-  const survivorId = party.memberIds[0];
-  party.memberIds = [survivorId];
-  registry.adventurers[survivorId].partyId = party.id;
+  const sourceParty = registry.parties[country.partyIds[0]];
+  const victimId = sourceParty.memberIds[0];
+  for (const id of sourceParty.memberIds) registry.adventurers[id].partyId = null;
+  sourceParty.memberIds = [];
   country.reservePopulation = 0;
-
-  const reserveBefore = country.reservePopulation;
+  registry.totalReserves = 0;
   const activeBefore = country.activePopulation;
-  const activeAdventurersBefore = country.activeAdventurerCount;
+  const adventurersBefore = country.activeAdventurerCount;
   const totalActiveBefore = registry.totalActive;
+  const currentPopulationBefore = country.currentPopulation;
   const totalPopulationBefore = registry.totalPopulation;
 
-  assert.equal(E.replenishSingletonAdventurerParty(state, party.id), null);
-  assert.deepEqual(party.memberIds, [survivorId]);
-  assert.equal(country.reservePopulation, reserveBefore);
+  const result = E.resolveForcedPartyDeparture(state, victimId, sourceParty.id, true);
+  assert.ok(result);
+  assert.equal(result.party, null);
+  assert.equal(result.companion, null);
+  assert.equal(result.unassigned, true);
+  assert.equal(registry.adventurers[victimId].status, "active");
+  assert.equal(registry.adventurers[victimId].partyId, null);
+  assert.ok(!registry.parties[sourceParty.id]);
+  assert.ok(!country.partyIds.includes(sourceParty.id));
+  assert.equal(country.reservePopulation, 0);
+  assert.equal(registry.totalReserves, 0);
   assert.equal(country.activePopulation, activeBefore);
-  assert.equal(country.activeAdventurerCount, activeAdventurersBefore);
+  assert.equal(country.activeAdventurerCount, adventurersBefore);
   assert.equal(registry.totalActive, totalActiveBefore);
+  assert.equal(country.currentPopulation, currentPopulationBefore);
   assert.equal(registry.totalPopulation, totalPopulationBefore);
 });
-
 
 test("combat-copy betrayal and abandonment events write offender IDs to the canonical victim record", () => {
   const state = createState();
