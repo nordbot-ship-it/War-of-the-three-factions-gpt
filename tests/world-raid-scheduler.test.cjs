@@ -1018,7 +1018,7 @@ test("ORDER dungeon reports unlock only the reporting country's current dossier 
     id: "order-intel-dungeon",
     tileId: "C",
     name: "Hidden Archive",
-    ownerCountryId: "c2",
+    ownerCountryId: "c3",
     ownerDemonLordId: "rival-owner",
     rank: "B",
     resourceImpact: 80,
@@ -1154,6 +1154,9 @@ test("rival Demon Lords can raid only the exact dungeon IDs in their known-targe
   const operations = Object.values(Scheduler.ensure(game.world, 1).pendingOperations)
     .filter(operation => operation.operationType === "rival_raid" && operation.rivalId === actor.id);
   assert.ok(operations.length > 0);
-  assert.ok(operations.every(operation => operation.destinationTileId === "D"),
+  assert.ok(operations.every(operation => operation.targetSiteId === "known-site-only"),
     "a higher-loot dungeon absent from knownDungeonIds must never be chosen");
+  for (const operation of operations) {
+    assert.equal(game.world.expeditions.parties[operation.expeditionId].destinationTileId, "D");
+  }
 });
