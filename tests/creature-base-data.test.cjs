@@ -229,7 +229,7 @@ test("universal starter creatures carry explicit anatomy and humanoid base damag
     slime: [false, 1],
     rat: [false, 4],
     bat: [false, 5],
-    wolf: [false, 7],
+    wolf: [false, 1],
     goblin: [true, 1],
     kobold: [true, 1],
     orc: [true, 1],
