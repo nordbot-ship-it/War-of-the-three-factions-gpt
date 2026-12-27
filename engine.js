@@ -4192,9 +4192,12 @@ function blockRatingFor(unit,category="melee") {
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
     const id=uid("adventurer"),cls=adventurerClassRoster(classRank),name=adventurerName(country,registry.nextNameIndex++);
     const baseClassRank=["F","E","D","C","B","A","S"].includes(String(classRank||"").toUpperCase())?String(classRank).toUpperCase():"F";
-    const statRanks=options.governmentHead
+    const baseClassStatRanks=baseClassRank==="S"
       ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
       :{Magic:baseClassRank,Mana:baseClassRank,Body:baseClassRank,Power:baseClassRank,Knowledge:baseClassRank};
+    const statRanks=options.governmentHead
+      ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
+      :baseClassStatRanks;
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
     const character={
