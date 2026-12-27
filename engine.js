@@ -9869,22 +9869,30 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         const guardian=targetSite?.guardian&&typeof targetSite.guardian==="object"?clone(targetSite.guardian):{};
         const guardCount=Math.max(1,Math.min(5,Math.floor(Number(targetSite?.defenderCount)||rankIndex+1)));
         const roles=["tank","melee","ranged","mage","healer"];
-        const guardianHp=Math.max(30,Number(guardian.maxHp)||Number(targetSite?.guardianHp)||70+rankIndex*48);
-        defenderMembers.push({
+        const guardianHp=Math.max(30,Number(guardian.maxHp)||Number(targetSite?.guardianHp)||Number(HUMAN_BASE_DEFINITION.hp)||65);
+        const guardianMember={
           ...guardian,id:String(guardian.id||("world-guardian-"+String(targetSite?.id||options.operation?.id||"site"))),
           name:String(guardian.name||targetSite?.guardianName||((targetSite?.name||"Dungeon")+" Guardian")),
           rank:String(guardian.rank||rank),overallRank:String(guardian.overallRank||guardian.rank||rank),
+          className:guardian.className||"Tank",classCategory:guardian.classCategory||"Tank",classRank:String(guardian.classRank||rank),
           level:Math.max(1,Number(guardian.level)||1+rankIndex*5),hp:Math.max(1,Number(guardian.hp)||guardianHp),
-          maxHp:guardianHp,damage:Math.max(4,Number(guardian.damage)||7+rankIndex*3),
-          role:guardian.role||"tank",count:1,isLeader:true
-        });
+          maxHp:guardianHp,baseDamage:Number(guardian.baseDamage??guardian.damage??HUMAN_BASE_DEFINITION.damage??1),
+          damage:Number(guardian.baseDamage??guardian.damage??HUMAN_BASE_DEFINITION.damage??1),
+          isHumanoid:true,canUseWeapons:true,role:guardian.role||"tank",count:1,isLeader:true
+        };
+        assignPreferredWeaponLoadout(guardianMember);
+        defenderMembers.push(guardianMember);
         for(let index=1;index<guardCount;index++){
-          const hp=24+rankIndex*13;
-          defenderMembers.push({
+          const hp=Number(HUMAN_BASE_DEFINITION.hp)||65,role=roles[index%roles.length];
+          const guard={
             id:"world-guard-"+String(options.operation?.id||targetSite?.id||"site")+"-"+index,
             name:"Dungeon Guard "+index,rank,overallRank:rank,level:Math.max(1,1+rankIndex*3),
-            hp,maxHp:hp,damage:5+rankIndex*2,role:roles[index%roles.length],count:1
-          });
+            className:role,classCategory:({tank:"Tank",melee:"Melee Fighter",ranged:"Ranged Fighter",mage:"Mage",healer:"Healer"}[role]||"Support"),
+            classRank:rank,hp,maxHp:hp,baseDamage:Number(HUMAN_BASE_DEFINITION.damage)||1,damage:Number(HUMAN_BASE_DEFINITION.damage)||1,
+            isHumanoid:true,canUseWeapons:true,role,count:1
+          };
+          assignPreferredWeaponLoadout(guard);
+          defenderMembers.push(guard);
         }
       }
     }
