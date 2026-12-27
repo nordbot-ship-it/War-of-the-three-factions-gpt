@@ -322,6 +322,7 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
     playstyle: sim.player.playstyle
   };
   const clone = value => JSON.parse(JSON.stringify(value));
+  sim.world.intelligence.market.deliveryLedger["existing-shared-delivery"] = { delivered: false, version: 1 };
   const context = {
     namedAdventurers: clone(sim.world.order.namedAdventurers),
     orderIntelCountries: clone(sim.world.intelligence.order.countries),
@@ -367,6 +368,7 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
   };
   sim.world.intelligence.market.transactions.unshift(transaction);
   sim.world.intelligence.market.deliveryLedger["rival-delivery-1"] = { delivered: true, transactionId: transaction.id };
+  sim.world.intelligence.market.deliveryLedger["existing-shared-delivery"] = { delivered: true, version: 2 };
   const treaty = {
     id: "rival-shared-supplier",
     actorId: ownerId,
@@ -403,6 +405,7 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
   assert.equal(context.orderIntelCountries.neighbor.dossiers.countries.target.facts[0].id, "rival-returned-fact");
   assert.ok(context.market.transactions.some(item => item.id === transaction.id));
   assert.ok(context.market.deliveryLedger["rival-delivery-1"]);
+  assert.deepEqual(context.market.deliveryLedger["existing-shared-delivery"], { delivered: true, version: 2 });
   assert.ok(context.diplomacy.treaties.some(item => item.id === treaty.id && item.actorId === ownerId));
   assert.ok(context.diplomacy.proposals.some(item => item.id === proposal.id && item.actorId === ownerId));
   assert.ok(context.diplomacy.history.some(item => item.id === "rival-shared-history" && item.actorId === ownerId));
