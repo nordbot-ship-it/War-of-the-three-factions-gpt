@@ -2574,3 +2574,27 @@ Acceptance additions:
 2. The replacement has a unique ID, correct country/party affiliation, canonical Human Adventurer profile and registry record, and is included in country adventurer IDs/order pools.
 3. Reserve population decreases by exactly one; active Adventurer and active population counts increase by one; current country population and global total population remain unchanged.
 4. With no available reserve population, the party remains a valid singleton and all population/active counters remain nonnegative and consistent.
+
+
+### User clarification — new party belongs to the departing victim, not the source party
+
+This clarification supersedes the previous singleton-replacement interpretation above. The user means that when no existing party wants to or can accept a betrayed/abandoned Adventurer, the departing Adventurer forms a new party as its leader and receives one newly generated Adventurer companion from their own country's population. Do not replenish the old/offending party with a replacement member.
+
+Corrected behavior:
+1. At the forced departure review, first search all eligible same-country parties and eligible foreign parties under the existing diplomatic entry rules. A destination is only considered an accepting party if it is active, available, not deployed/on a mission/in travel/in an encounter, has fewer than 20 members, has unique roster membership, and passes the scheduler's compatibility/appeal acceptance gate. An unsuitable party must not be selected merely because it is the only record in the candidate list.
+2. If an existing party accepts the departing member, transfer them as already specified. No new party or companion is created.
+3. If no existing party accepts them, recruit exactly one new Adventurer from the departing member's own country's existing reserve population, then create a brand-new persistent party containing the departing member first and the new companion second. The departing member is the party leader. Use the engine's canonical Adventurer constructor and persistent-party creation path; the new party gets a fresh ID/name and is included in the country's party roster.
+4. Population accounting for the companion: decrement the country's reservePopulation and global totalReserves by one; increment country's activePopulation, activeAdventurerCount, and global totalActive by one. Do not increase or decrease currentPopulation or global totalPopulation: the companion is an existing resident converted from the aggregate reserve pool, not an additional resident. Register the companion under registry.adventurers and country.adventurerIds, and synchronize the country's local rank pool.
+5. The old source party does not receive a replacement. If removing the departing member leaves exactly one member behind, dissolve the now-invalid singleton source party, remove its ID from country.partyIds, and leave its remaining member active but unassigned in that same country. If two or more members remain, keep the source party and repair its leader reference if necessary.
+6. If no eligible destination party exists but the country has no reserve resident available for the new companion, do not fabricate population, allow negative counts, or leave a one-member party record. The departing member remains active and unassigned; the old source party is still resolved using rule 5.
+7. The departing victim's new party must never include the offender unless that offender independently qualifies as a member of a separate destination party; do not move, clone, or reattach the offender as part of new-party creation.
+8. Keep deterministic 100% departure, no ordinary cooldown, no destination-improvement veto for leaving the offending party, existing foreign-diplomacy restrictions, the ten-day cadence, and per-country work caps. No save-schema/version change or new persistent registry.
+
+Corrected acceptance criteria:
+- A forced victim with no accepting existing party receives a newly created party with the victim as leader and exactly one new level-one canonical Adventurer companion from their own country's reserve.
+- The new party has two unique members, fresh party ID/name, correct country affiliation, and both members' partyId fields point to it.
+- Reserve decreases by one; active counts increase by one; current country and global total population remain unchanged; registry and local rank pools include the new Adventurer.
+- The old party never receives the new Adventurer. If it became a singleton, its record is deleted and its sole remaining member becomes active/unassigned; if it retained at least two members, it remains valid.
+- A legal existing party still receives the victim without creating a new party or companion.
+- With no destination and no reserve resident, the victim is active/unassigned and no invalid singleton party or population counter is created.
+- Add regression coverage for same-country and foreign acceptances, new-party fallback/leadership, source party sizes of two and three, companion recruitment accounting, and empty-reserve fallback.
