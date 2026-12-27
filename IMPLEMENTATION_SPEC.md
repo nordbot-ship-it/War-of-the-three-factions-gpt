@@ -1886,3 +1886,128 @@ The exact missing final instruction from Diplomacy System Design (4) remains una
 4. No gameplay balance formula is weakened to satisfy a stale test. Update only incorrect assertions/fixtures when they conflict with the already documented directional trade semantics or actual catalogue entries.
 5. Full acceptance run: both JavaScript syntax checks pass and the repository's full integration workflow passes all tests with zero failures. Existing save compatibility is preserved; no save schema/version bump.
 
+
+
+---
+
+## Current task: Connect rival Demon Lords to the existing intelligence market and diplomatic intelligence agreements; correct home-defense presence
+
+**Status:** Requirements recorded before gameplay/source edits.  
+**Date:** 2026-12-26  
+**Verified pre-code main commit:** `7e8eca1c9a0c09e4b56fea21683065bde1907ce8`.  
+**Verified key baseline files:**  
+- `engine.js` = `d80c9a96c3febc133d504d2af56afadf9219d6f0`  
+- `index.html` = `793c17b124ab5c4c0ac55d7f9ccbe51269bb4b32`  
+- `rival-runner.js` = `2dfe376820cb074263e33510c4104f866545a63f`  
+- `rival-worker.js` = `f3f7373ac2fad3a94b21a3d943fb6d2a92389836`  
+- `world-raid-scheduler.js` = `9ef3b20abf8a5f57c7f090219ced3275cda8e657`  
+- `demon-lord-simulation.js` = `622b1e75e24c7a75660388007518061284e4f952`  
+- `tests/intelligence-system.test.cjs` = `23593d04ace6f38319bfda5c69af43879bf9b692`  
+- `tests/rival-world-raid-integration.test.cjs` = `a14c4b5cccaab3e3f8afae5cf578a322bdf477c3`  
+
+### Corrected feature scope — USER-CONFIRMED
+
+1. **Personal training is not a feature.** Do not add a training action or invent one. Demon Lords become stronger through their existing level/XP requirements, Demon Lord stat points, unit progression, and Veterancy.
+2. **Do not add a separate Demon Lord XP action.** XP/leveling/stat investment is a distinct progression concern to audit separately. It is not part of this intelligence-market task. Do not silently change the Demon Lord level requirements or stat-investment rules here.
+3. **Territory conquest and annexation are deferred to the War Update.** Do not implement conquest now.
+4. **Personal combat is not a strategic action.** The world auto-battler must include a Demon Lord as an ordinary participating combatant when that Lord is physically present at the territory/dungeon being attacked. Do not add a separate `personal_combat` action.
+5. **Autonomous intelligence trading is required now.** Rival Lords must use the existing one-off intelligence purchase/sale options when legal and strategically appropriate.
+6. **Autonomous diplomatic intelligence deals are required now.** Rival Lords must use the existing Intelligence Sharing Agreement and Intelligence Supplier Agreement through their current diplomacy, relationships, and intelligence systems.
+7. **War opportunity analysis is deferred to the War Update.** Do not implement it now.
+8. **Formation and deployment are not being specified for implementation in this task.** The current implementation is a fixed three-party roster partition plus generic dungeon-raid dispatch. This task records that distinction but does not invent new formation or mission rules.
+9. **Do not recruit evolved creature forms.** Preserve the strategic summon filter that recruits base forms only. Creature evolution must happen through the existing base-creature progression/evolution system.
+10. Do not turn unused playstyle preference labels into standalone actions unless the user has explicitly defined the corresponding feature. In particular, do not implement personal training, personal combat, conquest, or war opportunity analysis as actions.
+
+### Repository-verified existing systems to reuse
+
+- `engine.js` already implements one-off `quote_intel_trade` and `complete_intel_trade` actions, seller/buyer validation, price calculation, quote expiry, currency transfer, dossier/report copying, provenance, and duplicate-purchase prevention.
+- `engine.js` already implements `intelligence_sharing` and `intelligence_supplier` treaties, mutual Bond eligibility for sharing, supplier direction/currency, 90-day terms, weekly billing, payment default, report delivery, and agreement persistence.
+- Rival Demon Lord simulations already run through `runRivalTurns()` in `rival-runner.js`, with the same engine action generator/executor used on the page and in the Worker.
+- Rival simulations currently receive compact intelligence target snapshots for Vassal field operations, but the action generator does not offer one-off market trades or diplomatic intelligence treaty actions.
+- The existing market and diplomacy implementation treats the simulation's `s.player` as its acting Demon Lord and `countryId` as the country counterparty. The rival AI must use that same existing engine pipeline, not create a second market or treaty system.
+- Main-world country intelligence and treasury are shared world data. The rival integration must not turn a stale per-Lord copy into an authoritative country ledger. Any rival sale/purchase, treasury change, or delivered country dossier must be applied to the canonical shared world state exactly once.
+- Current rival raid roster preparation shares a Lord-ID context when preparing same-day battles. If a Lord has an outgoing expedition and a separate force attacks the Lord's home dungeon in the same processing window, the restricted marching roster can be reused for home defense. The home-defense roster must instead be based on actual physical presence: include the Lord and local garrison if the Lord did not travel with an active expedition; exclude the Lord from home defense only when the actual travelling roster includes that Lord. Keep outgoing march rosters restricted to eligible marching members.
+
+### Confirmed AI behavior requirements — USER-SPECIFIED
+
+#### A. One-off intelligence market
+
+- Use the existing quote-then-complete flow. A completed AI trade must call the same authoritative quote/validation/transfer mechanics as the player UI.
+- Allow both directions:
+  - **Buy:** rival Demon Lord purchases a neighboring/known country's already-acquired dossier bundle about a target.
+  - **Sell:** rival Demon Lord sells information it has already acquired to a neighboring/known country.
+- Preserve the existing target restrictions (country/ruler or adventurer party), currencies (gold, silver, copper), Knowledge/quality/notoriety/morality pricing, one-day quote expiry, duplicate prevention, and full source provenance.
+- Do not reveal facts absent from the seller's acquired dossier. Do not fabricate a report or allow copied intelligence to become a new original source.
+- A trade is only a candidate when the relevant counterparty is a valid neighbor/known diplomatic contact, the seller actually owns a non-empty dossier/report bundle, the buyer does not already hold an equal-or-better bundle, and the buyer can afford the quoted price.
+- AI can choose not to trade. Avoid repeatedly paying for the same information or repeatedly offering a sale already completed.
+
+#### B. Diplomatic intelligence agreements
+
+- Rival AI must be able to propose the existing `intelligence_sharing` and `intelligence_supplier` agreements to eligible neighbor/known country counterparts.
+- Use the existing relationship calculations, Bond/trust/fear, leader personality, country faction/alignment, and existing diplomacy offer acceptance path. Do not bypass acceptance or force treaties.
+- Intelligence Sharing Agreement must continue to use its existing bilateral Bond threshold (60 in both directions), two-way report delivery, 90-day duration, and no retroactive transfer.
+- Intelligence Supplier Agreement must continue to use the existing one-way supplier/buyer direction, Knowledge-locked weekly rate, selected currency, prepayment, weekly billing, final partial period, 90-day expiry, and payment-default termination.
+- Consider whether the rival should buy intelligence from a country or sell/supply its own intelligence to that country. Require legal currency balances and use existing supplier billing. Do not create debt or currency conversion.
+- Do not propose an agreement already active with that country. Do not issue duplicate proposals on every cohort turn. Keep rejected/expired history and retry only after a sensible in-game cooldown.
+- Deal preferences must respect the existing ten playstyles and leadership traits. Intel Broker should strongly favor appropriate intelligence trades/deals. Other styles may use them at lower weights when their greed, diplomacy, pragmatism, caution, deceitfulness, aggression, and actual relationship/intelligence situation make the decision sensible. Do not force all styles to behave identically.
+- AI must use its **own neighbor/contact relationships**. It must not treat player-to-country Bond as the rival Lord's relationship. Seed or calculate the rival-to-country relationship using the existing diplomacy relationship rules and persist the rival's resulting relationship state in its own unified Demon Lord record/simulation save.
+
+#### C. Shared world and Worker integration
+
+- Build compact per-Lord diplomatic context from the actual neighboring/known countries around the Lord's home territory, not simply the five largest countries globally.
+- Context may include only the information needed for legal AI decisions: country and living leader identity; faction; neighbor status; existing relationship values; leader traits/Knowledge; the country treasury's gold/silver/copper; and country-owned reports/dossiers the AI is legally able to buy.
+- The rival's own intelligence reports/dossiers and transaction history remain in its existing persistent Demon Lord simulation record.
+- Country reports/dossiers, balances, treaties/contract state, and copied report provenance remain in the canonical world/diplomacy/intelligence state. Synchronize updates from Worker and page-thread execution without duplicate transfers or overwriting newer country data.
+- Do not persist the full global world registry into every Demon Lord save. Do not introduce a parallel authoritative intelligence market or country registry.
+- Keep one-off trades and treaties on the same engine code paths as player diplomacy. Any required AI-only adapter must be a narrow wrapper over those existing functions.
+- Use deterministic identifiers/decision keys and cooldown state so the same cohort replay does not duplicate a completed transaction.
+
+#### D. Correct home-defense physical presence
+
+- Keep separate marching and home-defense roster contexts for a Lord when both contexts are needed in one world-turn scheduler pass.
+- Outgoing expedition rosters remain restricted by current travel/escort rules.
+- A home-defense roster contains the Demon Lord if the Lord is alive and was not included in an active travelling expedition; it also contains the Lord's living Vassals and local garrison according to the home-defense roster builder.
+- If the Demon Lord actually travelled with the outgoing party, do not spawn the same Lord again as a home defender.
+- The defender context must never accidentally reuse a restricted marching roster merely because both contexts share the same Lord ID.
+
+### Explicit exclusions
+
+- No personal-training action.
+- No separate strategic personal-combat action.
+- No territory conquest/annexation.
+- No war opportunity analysis.
+- No evolved-form summoning.
+- No new army formation/deployment rules in this task. Preserve the current automatic Vassal grouping, attached-stack escort rules, three-party cap, target selection, and raid behavior except for the physical-presence roster correction above.
+- No Demon Lord level requirement, XP formula, level-up requirement, stat-point amount, or stat-investment balance changes in this task.
+- No save schema/version migration or destructive rewrite.
+
+### Planned implementation files and tests
+
+- `engine.js`: rival AI market/deal candidate actions and execution adapters over existing quote/complete and treaty methods; prevent duplicate agreements/transactions; retain existing base-form-only recruitment.
+- `index.html`: construct compact per-Lord neighbor/relationship/intelligence context from canonical world data and apply compact market/diplomacy updates from Worker or page execution to the canonical shared world.
+- `rival-runner.js` and `rival-worker.js`: pass per-Lord context to the same strategy callback, preserve simulation-owned contracts/relationships, publish compact canonical-world updates after saved batches.
+- `world-raid-scheduler.js` and `index.html`: role-separated attacker/defender roster access and actual-presence filtering for same-window outgoing raid and home defense.
+- `tests/rival-diplomacy-ai.test.cjs` (new): legal buy/sell, quote/complete provenance, no hidden facts, affordability, duplicate prevention, neighbor filtering, relationship/playstyle weighting, existing sharing Bond gate, supplier direction/payment/expiry/default, persistence, and deterministic replay.
+- `tests/rival-world-raid-integration.test.cjs` and/or focused scheduler tests: one Lord simultaneously associated with an outgoing party and a home defense; included when he stayed home; excluded only when he actually travelled; full local garrison remains.
+- `tests/demon-lord-simulation.test.cjs`: action selection respects playstyle preferences and does not introduce excluded actions.
+- `IMPLEMENTATION_LOG.md`: actual file changes, acceptance results, commit SHAs, syntax checks, test suite and CI results.
+
+### Acceptance criteria
+
+- Rival AI generates one-off buy/sell actions only when a genuine owned source bundle, valid known counterparty, target, currency, buyer funds, and quality improvement exist.
+- AI executes all successful transactions through the existing quote and complete pipeline; stale/invalid quotes fail without partial payment or dossier transfer.
+- Country treasury/balance and country-side copied dossier/report updates reach the canonical shared world exactly once; rival-owned copies and its own money persist through the unified Lord record.
+- Rival AI can propose both existing intelligence agreements, uses the actual rival-to-country relationship, observes sharing's bilateral Bond >=60 rule, uses the current offer acceptance calculation, and respects 90-day/weekly supplier terms.
+- AI trade/agreement choices vary by playstyle and personality and react to neighbor relationships and available intelligence; Intel Broker has the strongest preference.
+- Repeated cohort turns do not duplicate purchases, completed sales, active contracts, or pending proposals.
+- Worker and page-thread paths produce the same resulting transactions and state updates.
+- No AI receives information that the seller has not acquired; copied intel retains original source, immediate source, acquisition and transaction/agreement provenance.
+- A rival Lord present at home is included in home defense even if a different party from that Lord has an outgoing expedition in the same processing window. A Lord included in the actual travelling roster is not duplicated at home.
+- Existing marching restrictions and home-garrison rules remain intact.
+- No personal training, personal-combat action, conquest, war-opportunity analysis, evolved-form recruitment, formation rewrite, or Demon Lord leveling/stat balance change is introduced.
+- Existing intelligence, diplomacy, rival cohort, world raid, autoresolve, and configured regression suites pass without unrelated regressions.
+- No save schema/version change or destructive migration.
+
+### Save/persistence constraints
+
+Preserve existing save compatibility. Keep per-Lord relationships, agreements, market history, and purchased/sold bundles in the existing rival simulation save/unified Demon Lord record. Keep country-side dossiers, report copies, treasury changes, and source provenance in the canonical shared world intelligence/economy state. A compact delta may be used to communicate changes from the Worker, but it must be reconciled against the live canonical state before commit; it is not a second source of truth. If a schema change is necessary, stop and request approval.
