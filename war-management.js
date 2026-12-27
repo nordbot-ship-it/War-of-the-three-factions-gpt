@@ -349,6 +349,47 @@
     return manpower + adventurerPower + terrainBonus;
   }
 
+  function resolveUrbanAssault(world, options = {}) {
+    const site = options.site;
+    const country = options.ownerCountry;
+    if (!site || typeof site !== 'object') throw new Error('A settlement site is required for an urban assault.');
+    if (!country || typeof country !== 'object') throw new Error('The settlement owning country is required.');
+    const feature = id(site.feature || site.settlementType || site.type).toLowerCase();
+    if (!['city', 'town', 'port', 'castle', 'capital'].includes(feature) &&
+        !['city', 'town', 'port', 'castle', 'capital'].includes(id(options.feature).toLowerCase())) {
+      throw new Error('Urban assault requires a city, town, port, castle, or capital settlement.');
+    }
+    if (options.attackerWon !== true) return { status: 'defended', populationCasualties: 0, territoryChanged: false };
+    const choice = id(options.choice);
+    if (!['destroy', 'occupy', 'leave'].includes(choice)) throw new Error('Choose whether to destroy, occupy, or leave the settlement.');
+    if (choice === 'leave') return { status: 'won_left', populationCasualties: 0, territoryChanged: false };
+    if (choice === 'destroy') {
+      let casualties;
+      if (options.populationCasualties != null) casualties = Math.max(0, integer(options.populationCasualties));
+      else if (options.casualtyFraction != null) {
+        const settlementPopulation = Math.max(0, Number(site.population ?? site.settlementPopulation) || 0);
+        casualties = Math.ceil(settlementPopulation * clamp(options.casualtyFraction, 0, 1));
+      } else throw new Error('A casualty count or explicit settlement casualty fraction is required to destroy a settlement.');
+      const accounting = recordPopulationCasualties(country, casualties);
+      site.population = Math.max(0, Number(site.population ?? site.settlementPopulation ?? 0) - accounting.applied);
+      site.settlementPopulation = site.population;
+      site.destroyed = true;
+      site.infrastructureDestroyed = true;
+      site.resourceImpact = 0;
+      site.xpZone = false;
+      return { status: 'destroyed', populationCasualties: accounting.applied, remainingPopulation: accounting.remainingPopulation, territoryChanged: false };
+    }
+    const territoryId = id(site.tileId || site.territoryId || options.territoryId);
+    if (!territoryId) throw new Error('The settlement territory ID is required to occupy it.');
+    const previousOwner = id(world?.countries?.territoryCountry?.[territoryId] || country.id);
+    const previousAlignment = String(world?.owners?.[territoryId] || 'neutral');
+    setTerritoryCountryOwner(world, territoryId, country.id, previousAlignment === 'order' ? 'neutral' : previousAlignment);
+    site.ownerCountryId = id(country.id);
+    site.occupied = true;
+    return { status: 'occupied', populationCasualties: 0, territoryChanged: true, territoryId,
+      fromOwnerId: previousOwner, toOwnerId: id(country.id) };
+  }
+
   function resolveHumanHumanWar(world, warId, result = {}, turn) {
     const war = getWar(world, warId, turn);
     if (!war || war.kind !== 'human_human' || war.status !== 'active') throw new Error('The requested human-human war is not active.');
@@ -856,7 +897,7 @@
     isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, isBilateralTruced, canAttack,
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
     addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
-    respondWhitePeace, calculateWarSideStrength, resolveHumanHumanWar,
+    respondWhitePeace, calculateWarSideStrength, resolveHumanHumanWar, resolveUrbanAssault,
     recordTerritoryChange, applyTerritorySettlement, setTerritoryCountryOwner, isTerritoryProtected, settleWar, processTurn,
     recordPopulationCasualties, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
