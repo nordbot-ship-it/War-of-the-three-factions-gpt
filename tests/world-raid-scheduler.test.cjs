@@ -593,6 +593,12 @@ test("a party leaves a disreputable country by traveling before its membership i
   assert.ok(game.target.partyIds.includes("p1"));
   assert.equal(game.party.worldTileId, "D");
   assert.equal(game.party.fame, 55);
+  assert.equal(game.source.currentPopulation, 9998);
+  assert.equal(game.target.currentPopulation, 10002);
+  assert.equal(game.source.activeAdventurerCount, 0);
+  assert.equal(game.target.activeAdventurerCount, 2);
+  assert.equal(game.registry.totalPopulation, 20000);
+  assert.equal(game.registry.totalActive, 2);
 });
 
 test("non-player adventurer and rival expedition kinds respect the same recovery cooldown", () => {
@@ -1430,4 +1436,45 @@ test("cross-border movement favors a better partner country but does not use unf
   closed.engineState.relationships["m3::m1"] = { trust: 20, bond: 8 };
   processReorganizationThroughDay(closed, 11, 7);
   assert.equal(closed.third.countryId, "c1");
+});
+
+test("a disreputable country cannot migrate a party into a country that has not opened friendly borders", () => {
+  const game = fixture({
+    sourceReputation: 5,
+    targetReputation: 95,
+    sourceMigrationDay: 1,
+    partyNextDecisionDay: 999,
+    partyOverrides: { reputation: 80, fame: 55, worldTileId: "A" },
+    dungeonSites: [{
+      id: "target-opportunity", tileId: "D", name: "Target Opportunity",
+      ownerCountryId: "c2", rank: "E", resourceImpact: 100,
+      xpZone: true, lootPotential: 80, publicKnowledge: true
+    }]
+  });
+  const dispatched = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(1701));
+  assert.equal(dispatched.dispatches.length, 0);
+  assert.equal(game.party.countryId, "c1");
+  assert.equal(game.party.worldRaidStatus, "idle");
+});
+
+test("a cooperative exchange can rarely relocate a party even when its source country is not failing", () => {
+  const game = fixture({
+    sourceReputation: 45,
+    targetReputation: 95,
+    sourceMigrationDay: 1,
+    allowForeignAdventurers: true,
+    sourceRelationships: { Target: "cooperative" },
+    targetRelationships: { Source: "friendly" },
+    partyNextDecisionDay: 999,
+    partyOverrides: { reputation: 40, fame: 35, worldTileId: "A" }
+  });
+  const seed = findSeed("p1|migration", value => value < 0.08);
+  const dispatched = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  assert.equal(dispatched.dispatches.length, 1);
+  const operation = Object.values(game.world.expeditions.scheduler.pendingOperations)[0];
+  assert.equal(operation.operationType, "migration");
+  assert.equal(operation.sourceCountryId, "c1");
+  assert.equal(operation.destinationCountryId, "c2");
+  assert.equal(game.party.countryId, "c1", "country ownership changes only after the party arrives");
+  assert.equal(game.party.worldRaidStatus, "migrating");
 });
