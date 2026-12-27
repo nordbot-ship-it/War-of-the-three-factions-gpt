@@ -293,7 +293,7 @@
         mana:initialMana,maxMana:initialMana,baseMaxMana:initialMana,manaPotionsUsed:0,xpNext:10000,sp:10,
         elementalAffinity:demonLordBase.elementalAffinity||"dark",attackElement:demonLordBase.attackElement||null,elementalAttacks:[],
         stats:initialPlayer.stats,
-        ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,countryId:start.countryId||null,lat:start.lat,lng:start.lng,terrain:start.terrain||null},
+        ap:100,apMax:100,baseApMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,countryId:start.countryId||null,lat:start.lat,lng:start.lng,terrain:start.terrain||null},
         kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:startingSkill?[clone(startingSkill)]:[],equipment:{},vassalIds:[],territoryCount:1,territoryIds:[String(start.id)],
         territoryGroups:[{id:"main",territoryIds:[String(start.id)],vassalIds:[],unsupervisedSinceDay:null}],territoryGroupsUnlocked:false},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false}],rooms:[{id:"throne-room-default",floorId:"floor-1",template:"throne_room",name:"Throne Room",x:8,y:9,dp:0,apCost:0,blocking:false,hostile:false,artVariant:randomDungeonArtVariant()}],lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
@@ -712,6 +712,7 @@
   function levelUp(s) {
     const check=checkLevelRequirements(s);if(!check.canLevel)throw new Error(check.reason);
     const old=s.player.level;s.player.level++;s.player.sp+=5;
+    if(s.player.level>=5)s.player.territoryGroupsUnlocked=true;
     if(s.player.isRivalDemonLord)activateRivalAssignedDemonLordRace(s);
     s.player.xpProgressionType="demonLord";s.player.xpNext=xpThresholdForLevel(s.player.level+1,"demonLord");
     s.player.apMax+=100;if(Number.isFinite(Number(s.player.baseApMax))){s.player.baseApMax+=100;syncVassalApCapacity(s);}s.player.dpCapacity+=2;
@@ -4065,12 +4066,16 @@ function blockRatingFor(unit,category="melee") {
     if(!s?.player)return 0;
     const totals=elfCovenantApTotals(s);
     if(!Number.isFinite(Number(s.player.baseApMax))||Number(s.player.baseApMax)<=0)s.player.baseApMax=elfCovenantBaseAp(s);
-    const baseAp=Math.max(1,Number(s.player.baseApMax)||100),activePenalties=Math.ceil(baseAp*totals.rate)+totals.fixed;
+    const baseAp=Math.max(1,Number(s.player.baseApMax)||100);
+    const groupMultiplier=window.WarManagement?.territoryGroupAPMultiplier
+      ?window.WarManagement.territoryGroupAPMultiplier(s.player):1;
+    const effectiveBaseAp=Math.max(1,Math.floor(baseAp*groupMultiplier));
+    const activePenalties=Math.ceil(effectiveBaseAp*totals.rate)+totals.fixed;
     for(const v of activeElfCovenants(s)){
-      if(v.apCapacityRate!==undefined&&v.apCapacityRate!==null)v.apCapacityPenalty=Math.ceil(baseAp*Math.max(0,Number(v.apCapacityRate)||0))+Math.max(0,Number(v.apCapacityFlat)||0);
+      if(v.apCapacityRate!==undefined&&v.apCapacityRate!==null)v.apCapacityPenalty=Math.ceil(effectiveBaseAp*Math.max(0,Number(v.apCapacityRate)||0))+Math.max(0,Number(v.apCapacityFlat)||0);
       else if(v.apCapacityFlat!==undefined&&v.apCapacityFlat!==null)v.apCapacityPenalty=Math.max(0,Number(v.apCapacityFlat)||0);
     }
-    s.player.apMax=Math.max(1,Math.floor(baseAp-activePenalties));
+    s.player.apMax=Math.max(1,Math.floor(effectiveBaseAp-activePenalties));
     s.player.ap=Math.min(Math.max(0,Number(s.player.ap)||0),s.player.apMax);
     s.player.vassalApPenalty=activePenalties;
     return activePenalties;
@@ -10030,6 +10035,50 @@ function blockRatingFor(unit,category="melee") {
     return Object.values(world?.wars?.records||{}).some(war=>war&&war.status==="active"&&war.divine===true&&
       String(war.apDisabledLordId||"")===owner&&current>Number(war.graceUntilTurn||0)&&current<=Number(war.endsTurn||0));
   }
+  function playerTerritoryGroupAdapter(s){
+    const territoryIds=Array.isArray(s.player.territoryIds)&&s.player.territoryIds.length
+      ?s.player.territoryIds.map(String):[String(s.player.territory?.id||"")].filter(Boolean);
+    return {
+      id:String(s.player.id||"player"),level:Number(s.player.level)||1,
+      territoryIds,territoryCount:territoryIds.length,
+      territoryGroups:s.player.territoryGroups,vassals:s.vassals,
+      armies:{stacks:s.units},units:s.units
+    };
+  }
+  function syncPlayerTerritoryGroupAdapter(s,adapter){
+    s.player.territoryIds=[...adapter.territoryIds];
+    s.player.territoryCount=s.player.territoryIds.length;
+    s.player.territoryGroups=clone(adapter.territoryGroups||[]);
+    s.units=adapter.armies?.stacks||s.units;
+    syncVassalApCapacity(s);
+  }
+  function createPlayerTerritoryGroup(s,territoryIds,vassalId,options={}){
+    if(!s?.player)throw new Error("A live Demon Lord state is required.");
+    if(Number(s.player.level)<5)throw new Error("Territory groups unlock at Demon Lord level 5.");
+    s.player.territoryGroupsUnlocked=true;
+    const adapter=playerTerritoryGroupAdapter(s);
+    const result=window.WarManagement.createTerritoryGroup(adapter,territoryIds,{...options,vassalId,day:s.meta.day});
+    syncPlayerTerritoryGroupAdapter(s,adapter);
+    addEvent(s,"territory", "Created territory group "+result.id+" with "+result.territoryIds.length+" territory(ies).");
+    return clone(result);
+  }
+  function stationPlayerTerritoryOverseer(s,vassalId,territoryId){
+    if(!s?.player)throw new Error("A live Demon Lord state is required.");
+    const adapter=playerTerritoryGroupAdapter(s);
+    const result=window.WarManagement.stationVassal(adapter,vassalId,territoryId);
+    syncPlayerTerritoryGroupAdapter(s,adapter);
+    addEvent(s,"territory","Assigned Vassal "+vassalId+" to oversee territory "+territoryId+".");
+    return clone(result);
+  }
+  function processPlayerTerritoryGroups(s){
+    if(!s?.player||!window.WarManagement)return {collapsed:[],apMultiplier:1};
+    if(Number(s.player.level)>=5)s.player.territoryGroupsUnlocked=true;
+    const adapter=playerTerritoryGroupAdapter(s);
+    const result=window.WarManagement.processTerritoryGroups(adapter,s.meta.day||1);
+    syncPlayerTerritoryGroupAdapter(s,adapter);
+    if(result.collapsed.length)addEvent(s,"territory",result.collapsed.length+" territory group(s) auto-merged after seven days without Vassal oversight; their troops were lost.");
+    return result;
+  }
   function endTurn(s) {
     const b=s.combat?.active?s.combat:null;let simulated=0;
     if(b){
@@ -10056,22 +10105,7 @@ function blockRatingFor(unit,category="melee") {
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
     }else advanceGlobalTurn(s);
     if(!isDemonLordWarAPRegenerationDisabled(s.world,s.player.id,s.meta.turn))s.player.ap=s.player.apMax;
-    if(Number(s.player.level)>=5)s.player.territoryGroupsUnlocked=true;
-    if(window.WarManagement){
-      const playerTerritoryIds=Array.isArray(s.player.territoryIds)&&s.player.territoryIds.length
-        ?s.player.territoryIds.map(String):[String(s.player.territory?.id||"")].filter(Boolean);
-      const territoryState={
-        id:String(s.player.id||"player"),level:Number(s.player.level)||1,
-        territoryIds:playerTerritoryIds,territoryCount:playerTerritoryIds.length,
-        territoryGroups:s.player.territoryGroups,vassals:s.vassals,armies:{stacks:s.units},units:s.units
-      };
-      const groupResult=window.WarManagement.processTerritoryGroups(territoryState,s.meta.day||1);
-      s.player.territoryGroups=territoryState.territoryGroups;
-      s.player.territoryIds=territoryState.territoryIds;
-      s.player.territoryCount=territoryState.territoryCount;
-      s.units=territoryState.armies.stacks;
-      if(groupResult.collapsed.length)addEvent(s,"territory",groupResult.collapsed.length+" separated territory group(s) collapsed after seven days without a stationed Vassal. All troops stationed there were lost.");
-    }
+    processPlayerTerritoryGroups(s);
     for(const u of s.units||[])if(u.status==="active")u.worldBP=movementProfile(u).bp;
     if(!b?.active){
       const floorGroups=new Map();
@@ -10921,6 +10955,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,replenishSingletonAdventurerParty,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
+    createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
