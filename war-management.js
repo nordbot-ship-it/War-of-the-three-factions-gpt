@@ -811,8 +811,6 @@
         if (canDivide) inheritedUnits.push(...clone(currentUnits));
         else deletedUnits.push(...clone(currentUnits));
       }
-      victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), ...allTerritories])];
-      victor.territoryCount = victor.territoryIds.length;
       if (world?.countries?.territoryCountry) {
         const ownerId = id(options.victorCountryId || victor.countryId || victor.id);
         for (const territoryId of allTerritories) setTerritoryCountryOwner(world, territoryId, ownerId, 'chaos', options.registry);
@@ -1037,8 +1035,10 @@
     const candidate = clone(victor);
     const groups = ensureTerritoryGroups(candidate);
     const main = groups.find(group => group.id === 'main');
-    if (!main || !main.territoryIds.length || groups.some(group =>
-      id(group.id) === id(options.groupId || 'conquered-' + (groups.length + 1)))) return false;
+    const currentTerritories = new Set(list(candidate.territoryIds).map(id));
+    if (!main || !main.territoryIds.length ||
+      selected.some(territoryId => currentTerritories.has(territoryId)) ||
+      groups.some(group => id(group.id) === id(options.groupId || 'conquered-' + (groups.length + 1)))) return false;
     const mainVassals = list(candidate.vassals).filter(vassal => {
       const station = id(vassal?.stationTerritoryId || vassal?.territoryId || vassal?.assignedTerritoryId);
       return station && main.territoryIds.includes(station) &&
@@ -1168,8 +1168,6 @@
       }
     }
     if (victor?.id) {
-      victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), territoryId])];
-      victor.territoryCount = victor.territoryIds.length;
       if (retainDivided) {
         retainDividedTerritories(victor, [territoryId], { ...options, world: territoryWorld, day: options.day, inheritedUnits: [] });
       } else {
