@@ -1,11 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   runRivalTurns,
   buildRivalDemonLordWorldRaidActor,
   buildRivalDemonLordRaidMembers,
   filterRivalDemonLordMarchPartyMembers,
   filterRivalDemonLordHomeDefenseMembers,
+  buildRivalDemonLordRaidProfileSchedulerAdapters,
   applyRivalDemonLordRaidRosterToSimulation,
   mergeRivalDemonLordWorldRaidActor
 } = require("../rival-runner.js");
@@ -443,6 +446,32 @@ test("home defense excludes only members physically listed on an active travelli
     "home-stack",
     "unattached-home-guard"
   ]);
+});
+
+test("the live page wires separate marching/defender actors and forwards roster update roles", () => {
+  const lordId = "rival-demon-lord:T-17";
+  const marchingActor = { id: lordId, kind: "marching", members: [{ id: "march-vassal" }] };
+  const defenderActor = { id: lordId, kind: "home-defender", members: [{ id: lordId }, { id: "home-garrison" }] };
+  const calls = [];
+  const adapters = buildRivalDemonLordRaidProfileSchedulerAdapters({
+    getRivalDemonLordActor: id => id === lordId ? marchingActor : null,
+    getRivalDemonLordDefenderActor: id => id === lordId ? defenderActor : null,
+    onRivalRaidRosterUpdated: (...args) => calls.push(args)
+  });
+
+  assert.strictEqual(adapters.getRivalDemonLordActor(lordId), marchingActor);
+  assert.strictEqual(adapters.getRivalDemonLordDefenderActor(lordId), defenderActor,
+    "home defense must use the full defender projection rather than the marching projection");
+  const updatedRoster = [{ id: lordId, hp: 410, status: "active" }];
+  adapters.onRivalRaidRosterUpdated(lordId, updatedRoster, "defender");
+  assert.deepEqual(calls, [[lordId, updatedRoster, "defender"]],
+    "the attacker/defender role must survive the page adapter");
+
+  const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.ok(indexHtml.includes("...buildRivalDemonLordRaidProfileSchedulerAdapters(raidProfiles)"),
+    "the live WorldRaidScheduler.processDay options must spread the tested adapters");
+  assert.ok(!indexHtml.includes("getRivalDemonLordActor:id=>raidProfiles.getRivalDemonLordActor(id)"),
+    "the live page must not leave the old marching-only adapter in place");
 });
 
 test("battle results update the Vassal record, its proxy unit, and its attached stack independently", () => {
