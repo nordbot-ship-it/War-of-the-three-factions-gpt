@@ -1134,19 +1134,36 @@
         id(options.liberatingCountryId || options.victorCountryId || victor?.countryId || victor?.id || ''),
         isHuman ? 'neutral' : 'chaos', options.registry);
     }
-    if (isHuman) {
-      if (territoryWorld) {
-        territoryWorld.owners = object(territoryWorld.owners);
-        territoryWorld.owners[territoryId] = 'neutral';
-      }
+    if (isHuman && territoryWorld) {
+      territoryWorld.owners = object(territoryWorld.owners);
+      territoryWorld.owners[territoryId] = 'neutral';
+      territoryWorld.territoryDemonLordOwners = object(territoryWorld.territoryDemonLordOwners);
+      delete territoryWorld.territoryDemonLordOwners[territoryId];
+    }
+    // The surviving Lord and all surviving Vassals stationed with the destroyed
+    // core must retreat to territory that remains under the Lord's control.
+    if (isHuman || id(lord.tileId) === territoryId || id(lord.currentTerritoryId) === territoryId) {
       for (const vassal of list(lord.vassals)) {
         if (['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(vassal?.status || 'loyal').toLowerCase()) ||
             Number(vassal?.hp ?? vassal?.maxHp ?? 1) <= 0) continue;
-        vassal.stationTerritoryId = safeTile;
-        vassal.territoryId = safeTile;
-        vassal.assignedTerritoryId = safeTile;
+        const station = id(vassal.stationTerritoryId || vassal.territoryId || vassal.assignedTerritoryId);
+        if (isHuman || station === territoryId) {
+          vassal.stationTerritoryId = safeTile;
+          vassal.territoryId = safeTile;
+          vassal.assignedTerritoryId = safeTile;
+        }
       }
-    } else if (victor?.id) {
+      for (const member of list(lord.members)) {
+        if (!isVassal(member)) continue;
+        const station = id(member.stationTerritoryId || member.territoryId || member.assignedTerritoryId);
+        if (isHuman || station === territoryId) {
+          member.stationTerritoryId = safeTile;
+          member.territoryId = safeTile;
+          member.assignedTerritoryId = safeTile;
+        }
+      }
+    }
+    if (victor?.id) {
       victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), territoryId])];
       victor.territoryCount = victor.territoryIds.length;
       if (retainDivided) {
