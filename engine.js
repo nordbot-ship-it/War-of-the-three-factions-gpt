@@ -7428,11 +7428,11 @@ function blockRatingFor(unit,category="melee") {
     return s.prisonerSystem;
   }
   function prisonCellRooms(s){return (s.dungeon?.rooms||[]).filter(room=>room.template==="prison_cell");}
-  function prisonCellOccupancy(s,cellId,battle=null){return (s.prisoners||[]).filter(p=>p.cellId===cellId).length+((battle?.temporaryCaptives||s.combat?.temporaryCaptives||[]).filter(p=>p.reservedCellId===cellId).length);}
-  function findAvailablePrisonCell(s,battle=null){ensurePrisonerSystems(s);for(const cell of prisonCellRooms(s))if(prisonCellOccupancy(s,cell.id,battle)<PRISON_CELL_CAPACITY)return cell;return null;}
-  function createTemporaryCaptiveRecord(s,battle,target,cell,witnessIds=[],extra={}){
+  function prisonCellOccupancy(s,cellId){return (s.prisoners||[]).filter(p=>p.cellId===cellId).length;}
+  function findAvailablePrisonCell(s){ensurePrisonerSystems(s);for(const cell of prisonCellRooms(s))if(prisonCellOccupancy(s,cell.id)<PRISON_CELL_CAPACITY)return cell;return null;}
+  function createTemporaryCaptiveRecord(s,battle,target,witnessIds=[],extra={}){
     const countryId=target.countryId||battle.partyState?.countryId||null,countryName=target.country||target.countryName||battle.partyState?.country||battle.partyState?.hostCountry||null,registry=s.world?.order?.namedAdventurers,country=registry?.countries?.[countryId]||Object.values(registry?.countries||{}).find(c=>c.name===countryName),resolvedCountryId=country?.id||countryId;
-    return {id:uid("prisoner"),capturedFromId:target.id,capturedInEngagementId:battle.partyState?.engagementId||null,reservedCellId:cell.id,name:target.name,role:target.role,color:target.color,rank:target.rank,overallRank:target.overallRank||target.rank,level:Number(target.level||target.characterLevel)||1,status:"temporary_capture",capturedAtTurn:s.meta.turn,capturedDay:s.meta.day||1,countryId:resolvedCountryId,countryName:country?.name||countryName||null,partyId:target.partyId||battle.partyState?.primaryPartyId||null,floorId:battle.floorId,position:{...target.position},captureWitnessed:witnessIds.length>0,witnessIds:[...witnessIds],witnessCountryIds:resolvedCountryId?[...new Set([resolvedCountryId,...Object.values(registry?.countries||{}).filter(other=>{if(!other?.id||other.id===resolvedCountryId)return false;const forward=String(country?.relationships?.[other.id]||country?.relationship||"").toLowerCase(),reverse=String(other.relationships?.[resolvedCountryId]||other.relationship||"").toLowerCase();return ["friendly","cooperative","allied"].includes(forward)&&["friendly","cooperative","allied"].includes(reverse);}).map(other=>other.id)])]:[],will:100,hunger:3,character:clone(target),...extra};
+    return {id:uid("prisoner"),capturedFromId:target.id,capturedInEngagementId:battle.partyState?.engagementId||null,name:target.name,role:target.role,color:target.color,rank:target.rank,overallRank:target.overallRank||target.rank,level:Number(target.level||target.characterLevel)||1,status:"temporary_capture",capturedAtTurn:s.meta.turn,capturedDay:s.meta.day||1,countryId:resolvedCountryId,countryName:country?.name||countryName||null,partyId:target.partyId||battle.partyState?.primaryPartyId||null,floorId:battle.floorId,position:{...target.position},captureWitnessed:witnessIds.length>0,witnessIds:[...witnessIds],witnessCountryIds:resolvedCountryId?[...new Set([resolvedCountryId,...Object.values(registry?.countries||{}).filter(other=>{if(!other?.id||other.id===resolvedCountryId)return false;const forward=String(country?.relationships?.[other.id]||country?.relationship||"").toLowerCase(),reverse=String(other.relationships?.[resolvedCountryId]||other.relationship||"").toLowerCase();return ["friendly","cooperative","allied"].includes(forward)&&["friendly","cooperative","allied"].includes(reverse);}).map(other=>other.id)])]:[],will:100,hunger:3,character:clone(target),...extra};
   }
   function addPrisonerHistory(s,p,status="held",extra={}){
     ensurePrisonerSystems(s);
@@ -7480,13 +7480,14 @@ function blockRatingFor(unit,category="melee") {
     if(!survivorsGone)return {transferred:0,executed:0,pending:true};
     ensurePrisonerSystems(s);let transferred=0,executed=0;
     for(const temp of [...captives]){
-      const target=(battle.enemies||[]).find(member=>member.id===temp.capturedFromId)||temp.character||temp,reserved=(s.dungeon?.rooms||[]).find(room=>room.id===temp.reservedCellId&&room.template==="prison_cell");
-      if(!reserved||prisonCellOccupancy(s,reserved.id,battle)>PRISON_CELL_CAPACITY){
+      const target=(battle.enemies||[]).find(member=>member.id===temp.capturedFromId)||temp.character||temp,cell=findAvailablePrisonCell(s);
+      if(!cell){
         target.status="dead";target.hp=0;target.executed=true;setPrisonerFate(s,temp,"executed",{reason:"No prison capacity remained at permanent transfer."});recordPrisonerDeath(s,temp,"executed");applyPrisonerPoliticalConsequences(s,temp,"executed");executed++;
         addEvent(s,"prisoner",temp.name+" was automatically executed because no Prison Cell space remained when the raid ended.",{capturedFromId:temp.capturedFromId});continue;
       }
-      const prisoner={...clone(temp),status:"prisoner",cellId:reserved.id,reservedCellId:null,legacyHolding:false,actualStatus:"held",will:100,hunger:3,hungerMax:3,character:clone(target),position:{x:reserved.x,y:reserved.y},permanentCaptureDay:s.meta.day||1,lastStatusIntelDay:null,statusIntelByCountries:{},fateBeliefByCountry:{}};
-      s.prisoners.push(prisoner);addPrisonerHistory(s,prisoner,"held");transferred++;addEvent(s,"prisoner",temp.name+" was transferred into permanent custody in "+reserved.name+".",{prisonerId:prisoner.id,cellId:reserved.id});
+      const prisoner={...clone(temp),status:"prisoner",cellId:cell.id,legacyHolding:false,actualStatus:"held",will:100,hunger:3,hungerMax:3,character:clone(target),position:{x:cell.x,y:cell.y},permanentCaptureDay:s.meta.day||1,lastStatusIntelDay:null,statusIntelByCountries:{},fateBeliefByCountry:{}};
+      delete prisoner.reservedCellId;
+      s.prisoners.push(prisoner);addPrisonerHistory(s,prisoner,"held");transferred++;addEvent(s,"prisoner",temp.name+" was transferred into permanent custody in "+cell.name+".",{prisonerId:prisoner.id,cellId:cell.id});
     }
     battle.temporaryCaptives=[];return {transferred,executed};
   }
@@ -8024,17 +8025,10 @@ function blockRatingFor(unit,category="melee") {
       log("The Demon Lord taunted "+targets.map(u=>u.name).join(", ")+".");
     }else if(type==="enemy_surrender"){
       ensurePrisonerSystems(s);b.temporaryCaptives=Array.isArray(b.temporaryCaptives)?b.temporaryCaptives:[];
-      const staged=[],provisional=new Map();
+      const staged=[];
       for(const u of targets){
-        let cell=null;
-        for(const candidate of prisonCellRooms(s)){
-          const occupied=prisonCellOccupancy(s,candidate.id,b)+(provisional.get(candidate.id)||0);
-          if(occupied<PRISON_CELL_CAPACITY){cell=candidate;break;}
-        }
-        if(!cell)throw new Error("There is not enough Prison Cell capacity to accept the entire surrender.");
-        provisional.set(cell.id,(provisional.get(cell.id)||0)+1);
         const witnesses=b.enemies.filter(member=>member.id!==u.id&&["active","downed"].includes(member.status)).map(member=>member.id);
-        staged.push({target:u,temp:createTemporaryCaptiveRecord(s,b,u,cell,witnesses,{disarmed:true,surrendered:true})});
+        staged.push({target:u,temp:createTemporaryCaptiveRecord(s,b,u,witnesses,{disarmed:true,surrendered:true})});
       }
       for(const entry of staged){b.temporaryCaptives.push(entry.temp);entry.target.status="captured";entry.target.icon="⛓️";entry.target.hp=0;entry.target.retreating=false;entry.target.equipment={};}
       log(targets.map(u=>u.name).join(", ")+" surrendered, were disarmed, and were captured. They remain battlefield captives until the surviving allies flee.");
@@ -8056,9 +8050,6 @@ function blockRatingFor(unit,category="melee") {
     if(!target)throw new Error("Only a downed invading party member can be captured.");
     const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
     if(distance>1)throw new Error("You must be on the same tile or an adjacent tile to capture an enemy.");
-    ensurePrisonerSystems(s);
-    const reservedCell=findAvailablePrisonCell(s,b);
-    if(!reservedCell)throw new Error("No Prison Cell has available capacity. The invader cannot be captured and must be left behind.");
     spendCombatBP(s,8);
     const targetWounds=woundTotals(target);
     const captureChance=clamp(5+Math.min(20,targetWounds.healthPct*100*.5)+Math.min(20,(Number(target.pain)||0)*.25)+(target.downedShock?20:0)+(statusAmount(target,"marked")*.2),1,95);
@@ -8070,7 +8061,7 @@ function blockRatingFor(unit,category="melee") {
       party.mode="combat";
       b.temporaryCaptives=Array.isArray(b.temporaryCaptives)?b.temporaryCaptives:[];
       const witnessIds=b.enemies.filter(member=>member.id!==target.id&&["active","downed"].includes(member.status)).map(member=>member.id);
-      b.temporaryCaptives.push(createTemporaryCaptiveRecord(s,b,target,reservedCell,witnessIds));
+      b.temporaryCaptives.push(createTemporaryCaptiveRecord(s,b,target,witnessIds));
       b.log.unshift("Capture successful: "+target.name+" is held on the battlefield; permanent custody waits until the surviving allies flee · "+Math.round(captureChance)+"% chance · 8 BP spent.");
     }else{
       b.log.unshift("Capture failed: "+target.name+" resisted · "+Math.round(captureChance)+"% chance · 8 BP spent.");
