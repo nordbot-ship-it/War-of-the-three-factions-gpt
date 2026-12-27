@@ -1356,3 +1356,54 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Worker database adapter test export: `7b4ed5812c4653d761f2596f7953c707c28b2f27`.
 - CI workflow inclusion: `6e05f9b644db97a11c10ed0fe233a2f903b0391a`.
 - Durable rule documentation: `8855a7b552872684fbda88e66376a297ef04414c` (`DESIGN_DECISIONS.md`) and `fa94ea1e660078f00ee7958b3d0750989ffcbb9b` (`SYSTEMS.md`).
+
+
+## 2026-12-26/27 — Deterministic departure after party betrayal or abandonment
+
+**Status:** Complete. Requirements were added to `IMPLEMENTATION_SPEC.md` before gameplay/source changes. User-approved singleton resolution recruits a new Adventurer from the source country's existing reserve population.  
+**Base main inspected:** `3e480e510e69706b3078ce4167e92dfc9bbf8412`.  
+**Spec commits:** `567aba76a95e5dcf88a7ae08da14a74e03ce1d0e` (deterministic forced departure) and `10c8b65f2d40b2711519921c48113fff9bb43a63` (singleton replacement population accounting).
+
+### Behavior implemented
+
+- `recordBetrayal` and `recordAbandonment` now store the exact offender ID on each victim's `conduct.betrayedByIds` or `conduct.abandonedByIds`. When a combat event operates on a temporary enemy/combat copy, the evidence is also written through to the authoritative persistent Adventurer/government-head record, so it survives the encounter.
+- At the next safe ten-day party-reorganization review, a victim who has a current party member recorded as their direct betrayer or abandoner leaves the offending party deterministically. The forced path does not use an RNG roll and ignores the ordinary 20-day party-change cooldown and destination-appeal threshold. It cannot be blocked by poor destination ranking or an unlucky seed.
+- The forced mover is placed into the best eligible existing same-country party where possible. An eligible foreign party may be used when needed, but only after the existing reciprocal friendly/cooperative/allied diplomacy and explicit destination foreign-adventurer permission checks succeed. Forced departure does not bypass party/member availability, roster uniqueness, capacity, travel/mission/encounter protection, or border access.
+- If no eligible party can receive the victim, the victim is removed from the offending party and remains active and unassigned in their existing country. They do not remain with the party that betrayed or abandoned them.
+- When the departure leaves the source party with one member, the scheduler calls the engine's canonical recruitment helper. It creates a new named Adventurer from the country's existing reserve population and adds the new unique record to the persistent Adventurer registry, country Adventurer IDs, source party roster, and leader state. The reserve pool and global reserve count decrease by one; active population, active Adventurer count, and global active count increase by one. Current country population and global total population do not change because the replacement was already included in the aggregate reserve population. If no reserve resident exists, the party remains a valid singleton and no counter becomes negative.
+- Ordinary low-Trust/Bond movement retains the existing probabilistic behaviour, appeal thresholds, cooldowns, and ten-day cadence. Whole-party migration and diplomacy progression are unchanged.
+- No save schema/version migration or new persistent registry was introduced.
+
+### Files changed
+
+- `IMPLEMENTATION_SPEC.md` — exact requirements and acceptance criteria, committed before code changes.
+- `engine.js` — direct victim/offender evidence for betrayal and abandonment, canonical write-through from combat copies, and singleton reserve-recruitment helper.
+- `world-raid-scheduler.js` — deterministic forced departure, legal local/foreign destination selection, active unassigned fallback, and singleton replacement callback.
+- `index.html` — passes the engine recruitment callback to the world scheduler and refreshes scheduler/iframe cache tokens.
+- `dev.html` — refreshes the engine script cache token.
+- `tests/world-raid-scheduler.test.cjs` — deterministic betrayal and abandonment departure, unrelated offender denial, no-destination unassignment, reserve replacement counters, and foreign diplomacy gates.
+- `tests/named-adventurers.test.cjs` — exact offender recording, combat-copy write-through persistence, canonical singleton replacement, reserve/active/population accounting, and no-reserve fallback.
+- `tests/dungeon-tiles.test.cjs` — expects the updated dungeon iframe cache token.
+- `SYSTEMS.md` — documents the direct-consequence and population-conversion rules.
+- `DESIGN_DECISIONS.md` — records the confirmed durable party and diplomatic movement rules.
+- `IMPLEMENTATION_LOG.md` — this entry.
+
+### Verification
+
+- GitHub Actions **Tactical skill AI checks, run #1453** (run ID `52074258153`) on test/code head `467181f2486f90dbf718bca815239ce26e02e00e`: **success**.
+- Configured Node test command: **445 tests, 445 passed, 0 failed**.
+- CI JavaScript syntax check: passed.
+- CI dungeon UI / embedded-script syntax check: passed.
+- The final green run includes the new scheduler and engine regressions. Earlier validation attempts exposed and corrected the engine reserve guard and stale iframe-cache assertion. One intermediate run also encountered an unrelated/flaky Slime Devour AI assertion; the final full run passed without changing that unrelated system.
+- No save format, IndexedDB schema/version, migration, or unrelated diplomacy/game-balance rule was changed.
+
+### Relevant commit SHAs
+
+- Spec: `567aba76a95e5dcf88a7ae08da14a74e03ce1d0e`, `10c8b65f2d40b2711519921c48113fff9bb43a63`.
+- Engine logic and persistent-victim write-through: `00ff9bd368d8bbfa0857b9db01faeab4345522ef`, `2cdb63caf93434a6e4490fa2777732387fae987e`, `42672527d8f7cc73ddd686ab59c74aae3ce889a4`.
+- Scheduler logic: `730eca7527f3b9c17a070c5e9d786928a4536835`.
+- Runtime bridge/cache refresh: `b8c3c476e097f8f51c52981892b9ef58226bc919`, `ab10b5282d1e65829eeaaf899ec0ddf5fad4c687`.
+- Scheduler tests: `bfce339bb07366cf436a71de44d6fa82fa32ad12`.
+- Engine and combat-copy persistence tests: `8114d3b0819a7673f79227a18aa71e1dbb1e1923`, `467181f2486f90dbf718bca815239ce26e02e00e`.
+- Cache assertion test: `9ec5d8267d5e062092bf3cbba40fd2785d4febf4`.
+- System/design docs: `9237f10960d0c3e2a6f47a1a37677e9c45d24e56` (`SYSTEMS.md`), `2b76806926a3b877527717cf0539ff508e812870` (`DESIGN_DECISIONS.md`).
