@@ -591,12 +591,19 @@
   function demonLordTerritoryKillShareRate(s,context={},assumeHomeWhenUnspecified=false,ownerIdValue=null){
     const lordId=String(ownerIdValue??s?.player?.id??"player");
     const playerId=String(s?.player?.id||"player");
-    const explicitOwner=context?.territoryOwnerDemonLordId??context?.targetSite?.ownerDemonLordId??context?.ownerDemonLordId??context?.dungeonOwnerDemonLordId;
+    const explicitOwner=context?.territoryOwnerDemonLordId??context?.battleTile?.ownerDemonLordId??
+      context?.targetSite?.ownerDemonLordId??context?.ownerDemonLordId??context?.dungeonOwnerDemonLordId;
     if(explicitOwner!==undefined&&explicitOwner!==null&&String(explicitOwner)!=="")return String(explicitOwner)===lordId ? .02 : .01;
     if(context?.targetKind==="player_dungeon"||context?.targetSite?.id==="player-dungeon")return lordId===playerId ? .02 : .01;
     const territoryId=String(context?.battleTileId||context?.battleTile?.id||context?.territoryId||context?.targetSite?.tileId||context?.targetSite?.territoryId||context?.destinationTileId||"");
     if(territoryId){
-      if(lordId===playerId&&territoryId===String(s?.player?.territory?.id||""))return .02;
+      const owner=lordId===playerId?s?.player:
+        (typeof context?.resolveDemonLordOwner==="function"?context.resolveDemonLordOwner(lordId):null);
+      const ownedTerritories=[
+        owner?.territory?.id,owner?.homeTerritoryId,owner?.homeTerritory?.id,
+        ...(Array.isArray(owner?.territoryIds)?owner.territoryIds:[])
+      ].filter(Boolean).map(String);
+      if(ownedTerritories.includes(territoryId))return .02;
       const ledger=Array.isArray(s?.world?.territoryLedger)?s.world.territoryLedger:[];
       const owned=ledger.some(entry=>{
         const id=String(entry?.id||entry?.tileId||entry?.territoryId||"");
