@@ -720,6 +720,7 @@
     }
     if (!options.vassalId) throw new Error('A Vassal must be assigned to oversee the new territory group.');
     const main = groups.find(group => group.id === 'main');
+    if (!validateVassalInGroup(victor, main, options.day)) throw new Error('A living Vassal must remain stationed in the main territory group before keeping conquered land divided.');
     main.territoryIds = main.territoryIds.filter(territoryId => !selected.includes(territoryId));
     if (!main.territoryIds.length) throw new Error('The main territory group must retain at least one territory.');
     const group = { id: groupId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
