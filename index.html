@@ -506,7 +506,7 @@ function buildRivalDemonLordIntelTargets(){
 
 function rivalJsonClone(value){return value==null?value:JSON.parse(JSON.stringify(value));}
 function buildRivalDemonLordDiplomacyContext(){
- const world=state?.world||{},source=world.order?.namedAdventurers||{},atlas=world.countries||{};
+ const outerWorld=state?.world||{},world=state?.dungeonState?.world||{},source=world.order?.namedAdventurers||{},atlas=outerWorld.countries||{};
  const sourceCountries=source.countries||{},heads=source.governmentHeads||{},adventurers=source.adventurers||{},sourceParties=source.parties||{};
  const countries={},governmentHeads={},leaderAdventurers={},parties={};
  for(const [id,country] of Object.entries(sourceCountries)){
@@ -530,7 +530,7 @@ function buildRivalDemonLordDiplomacyContext(){
  for(const [id,party] of Object.entries(sourceParties))parties[id]={id:String(party.id||id),name:String(party.name||id),
   countryId:party.countryId||null,renown:Number(party.renown)||0,infamy:Number(party.infamy)||0,
   memberIds:[],leaderId:party.leaderId||null,guildId:party.guildId||null,guildName:party.guildName||null,rank:party.rank||party.overallRank||"F"};
- const homeCountriesByTerritory={},index=world.demonLordCohorts||{},territoryToLord=index.territoryToDemonLordId||{};
+ const homeCountriesByTerritory={},index=outerWorld.demonLordCohorts||{},territoryToLord=index.territoryToDemonLordId||{};
  const atlasCountries=new Map((atlas.countries||[]).map(country=>[String(country.id),country]));
  for(const territoryId of Object.keys(territoryToLord)){
   const countryId=String(atlas.territoryCountry?.[territoryId]||"");if(!countryId)continue;
@@ -548,11 +548,12 @@ function buildRivalDemonLordDiplomacyContext(){
   nextTransaction:Math.max(1,Number(currentMarket.nextTransaction)||1)};
  const namedAdventurers={initialized:true,version:Number(source.version)||1,countries,governmentHeads,adventurers:leaderAdventurers,parties,
   guilds:{},totalPopulation:Number(source.totalPopulation)||0,totalActive:Number(source.totalActive)||0};
- return {namedAdventurers,orderIntelCountries,market,homeCountriesByTerritory};
+ const diplomacy=rivalJsonClone(world.diplomacy||{schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
+ return {namedAdventurers,orderIntelCountries,market,homeCountriesByTerritory,diplomacy};
 }
 function applyRivalDemonLordDiplomacyDelta(delta){
- if(!delta||!state?.world)return;
- const world=state.world,intelligence=world.intelligence||(world.intelligence={});
+ if(!delta||!state?.dungeonState?.world)return;
+ const world=state.dungeonState.world,intelligence=world.intelligence||(world.intelligence={});
  const market=intelligence.market||(intelligence.market={quotes:{},transactions:[],deliveryLedger:{},nextTransaction:1});
  market.appliedRivalDeltas=Array.isArray(market.appliedRivalDeltas)?market.appliedRivalDeltas:[];
  const deltaId=String(delta.id||"");
@@ -593,6 +594,35 @@ function applyRivalDemonLordDiplomacyDelta(delta){
  if(market.transactions.length>250)market.transactions.length=250;
  for(const [key,value] of Object.entries(delta.deliveryLedger||{}))if(!(key in market.deliveryLedger))market.deliveryLedger[key]=rivalJsonClone(value);
  market.nextTransaction=Math.max(Number(market.nextTransaction)||1,Number(delta.nextTransaction)||1);
+
+ const updateDiplomacy=delta.diplomacy;
+ if(updateDiplomacy){
+  const canonical=world.diplomacy||(world.diplomacy={schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
+  canonical.schemaVersion=1;canonical.initialized=canonical.initialized||!!updateDiplomacy.initialized;
+  if(updateDiplomacy.rules)canonical.rules=rivalJsonClone(updateDiplomacy.rules);
+  canonical.countries=canonical.countries||{};
+  const mergeRecords=(key,updates,max)=>{
+   canonical[key]=Array.isArray(canonical[key])?canonical[key]:[];
+   const byId=new Map(canonical[key].map((item,index)=>[String(item?.id||""),index]));
+   for(const item of updates||[]){
+    const id=String(item?.id||"");if(!id)continue;
+    const index=byId.get(id);
+    if(index===undefined){canonical[key].unshift(rivalJsonClone(item));byId.set(id,0);}
+    else canonical[key][index]={...canonical[key][index],...rivalJsonClone(item)};
+   }
+   if(max&&canonical[key].length>max)canonical[key].length=max;
+  };
+  mergeRecords("treaties",updateDiplomacy.treaties,200);
+  mergeRecords("proposals",updateDiplomacy.proposals,100);
+  mergeRecords("history",updateDiplomacy.history,100);
+  for(const change of updateDiplomacy.countries||[]){
+   const id=String(change.countryId||"");if(!id||!change.record)continue;
+   const prior=canonical.countries[id]||{},record=rivalJsonClone(change.record);
+   canonical.countries[id]={...prior,...record,
+    treatyIds:[...new Set([...(prior.treatyIds||[]),...(record.treatyIds||[])].map(String))],
+    lastAiProposalDay:Math.max(Number(prior.lastAiProposalDay)||0,Number(record.lastAiProposalDay)||0)};
+  }
+ }
  if(deltaId){market.appliedRivalDeltas.push(deltaId);if(market.appliedRivalDeltas.length>1000)market.appliedRivalDeltas=market.appliedRivalDeltas.slice(-1000);}
 }
 async function processRivalDemonLordCohorts(targetGlobalTurn){
