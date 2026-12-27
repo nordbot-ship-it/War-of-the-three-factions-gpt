@@ -19,21 +19,6 @@ const E = window.GameEngine;
 
 
 const path = require("node:path");
-global.window = {};
-require("../items.js");
-window.GameSkillCatalogue = {
-  classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
-    classId: "rival-world-test-" + rank,
-    className: "Rival World Test " + rank,
-    rank,
-    category: "Physical Fighter"
-  }]))
-};
-require("../data/monster_catalogue.js");
-require("../data/race_monster_catalogue.js");
-require("../skill-system.js");
-require("../engine.js");
-const E = window.GameEngine;
 
 const {
   runRivalTurns,
