@@ -7419,47 +7419,144 @@ function blockRatingFor(unit,category="melee") {
     if(!updateBattleClearState(b))throw new Error("You can end the battle after every enemy has fled, died, or been captured.");
     b.active=false;b.completed=true;finishCombat(s,b);addEvent(s,"combat","You ended the battle after clearing every enemy.");return {active:false,completed:true,globalTurn:s.meta.turn};
   }
-  function combatAttack(s,enemyId,style="slash") {
+  function combatAttack(s,targetId,skillId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     if(s.player.cannotAttackUntilStanceEnds)throw new Error("You cannot attack while in Recon stance. Leave the stance first.");
-    const attacks={slash:{range:1,physicalMultiplier:1,damage:1,element:null},cleave:{range:1,physicalMultiplier:1.2,damage:1,element:null},dark_blast:{range:2,damage:18,element:"dark"},immolate:{range:2,damage:20,element:"fire"}};
-    const attack=attacks[style];if(!attack)throw new Error("Choose a valid attack.");
-    if(attack.element&&(hasStatus(s.player,"silenced")||hasStatus(s.player,"disrupted")||(hasStatus(s.player,"wither")&&Number(statusEffect(s.player,"wither")?.stage)>=3)))throw new Error("Your current status prevents magical attacks.");
     if(hasStatus(s.player,"stunned"))throw new Error("You are stunned and cannot act.");
     if(hasStatus(s.player,"resting"))throw new Error("You are resting and cannot act.");
-    const target=b.enemies.find(e=>e.id===enemyId&&e.status==="active");
-    if(!target)throw new Error("That human is no longer alive.");
-    if(stealthTargetHidden(s.player,target))throw new Error("You have not detected that hidden target.");
-    const distance=Math.max(Math.abs(target.position.x-b.playerPosition.x),Math.abs(target.position.y-b.playerPosition.y));
-    if(distance>attack.range)throw new Error(`Target is ${distance} tiles away; this attack reaches only ${attack.range}.`);
-    if(isBehindFacing(b.playerPosition,b.playerFacing||"N",target.position))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
-    const category=attack.range>1?(attack.element?"magic":"ranged"):"melee";
-    s.player.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
-    s.player.lastVeterancyWeaponType=String(s.player.equipment?.weapon?.type||style||"").toLowerCase();
-    const physical=category==="melee"||category==="ranged";
-    const preDefenseBase=physical?physicalAttackPower(s.player,attack.physicalMultiplier||1):spellAttackPower(s.player,attack.damage);
-    if(physical){initializeStamina(s.player);if(s.player.stamina<2)throw new Error("Not enough stamina. Physical attacks require 2 stamina.");}
-    const manaCost=physical?0:manaCostForSpell(s.player,{strength:attack.damage,duration:0});if(!physical){initializeMana(s.player);if(s.player.mana<=effectiveMaxMana(s.player)*.05)throw new Error("Mana is too low to cast spells or use mana skills.");if(s.player.mana<manaCost)throw new Error("Not enough mana. This spell requires "+manaCost+" mana.");}
-    const bpCost=physical?b.bp:Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
-    if(!b.infiniteBP&&b.bp<Math.max(1,bpCost))throw new Error(`Not enough BP. This attack requires ${Math.max(1,bpCost)} BP; have ${b.bp}.`);
+    const skillPool=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...(s.player.startingSkill?[s.player.startingSkill]:[])];
+    const skill=skillPool.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
+    if(!skill)throw new Error("Demon Lords must use an unlocked active skill or spell; ordinary basic attacks are not available.");
+    const actionType=String(skill.actionType||"physical").toLowerCase();
+    const physical=actionType==="physical"||actionType==="ranged";
+    const magical=actionType==="spell"||actionType==="control"||actionType==="debuff"||skill.isMagical===true;
+    const support=actionType==="support";
+    const targetEnemy=b.enemies.find(unit=>unit.id===targetId&&unit.status==="active")||null;
+    const targetAlly=targetId==="player"?s.player:(s.units||[]).find(unit=>unit.id===targetId&&unit.status==="active"&&Number(unit.hp)>0)||null;
+    const target=targetEnemy||targetAlly;
+    if(!target)throw new Error("Choose a living target for this skill.");
+    const targetPosition=target===s.player?b.playerPosition:target.position;
+    if(!targetPosition)throw new Error("The selected target has no battle position.");
+    const origin=targetEnemy?b.playerPosition:(s.player.position||b.playerPosition);
+    const distance=Math.max(Math.abs((targetPosition.x||0)-(origin.x||0)),Math.abs((targetPosition.y||0)-(origin.y||0)));
+    const range=Math.max(1,Number(skill.range)|| (support?3:1));
+    if(distance>range)throw new Error("Target is "+distance+" tiles away; "+skill.name+" reaches only "+range+".");
+    if(targetEnemy&&stealthTargetHidden(s.player,targetEnemy))throw new Error("You have not detected that hidden target.");
+    if(targetEnemy&&isBehindFacing(b.playerPosition,b.playerFacing||"N",targetPosition))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
+    if(support&&!targetAlly)throw new Error("Support skills must target the Demon Lord or a living allied unit.");
+    if(!support&&!targetEnemy)throw new Error("Offensive skills must target an active enemy.");
+    if(magical&&(hasStatus(s.player,"silenced")||hasStatus(s.player,"disrupted")||(hasStatus(s.player,"wither")&&Number(statusEffect(s.player,"wither")?.stage)>=3)))
+      throw new Error("Your current status prevents magical attacks and skills.");
+
+    const category=physical?(actionType==="ranged"?"ranged":"melee"):magical?(actionType==="control"||actionType==="debuff"?"control":"magic"):"support";
+    const skillDamageMultiplier=Math.max(0,Number(skill.damageMultiplier)||1);
+    const baseSpellDamage=Math.max(0,Number(skill.baseDamage)||0);
+    const staffRating=staffRatingFor(s.player);
+    const resolved=window.GameSkillSystem?.resolveValues
+      ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:combatStatValue(s.player,"magic",10).multiplier})
+      :{damage:spellAttackPower(s.player,baseSpellDamage),healing:spellAttackPower(s.player,Number(skill.baseHealing)||0),shield:spellAttackPower(s.player,Number(skill.baseShield)||0)};
+    const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1):
+      magical?spellAttackPower(s.player,baseSpellDamage,1):0;
+    const resourceKey=physical?"stamina":(skill.resource==="stamina"?"stamina":"mana");
+    const resourceCost=Math.max(0,Math.ceil(Number(physical?skill.staminaCost:skill.manaCost)|| (physical?2:0)));
+    if(resourceKey==="stamina"){
+      initializeStamina(s.player);
+      if(s.player.stamina<resourceCost)throw new Error("Not enough stamina. "+skill.name+" requires "+resourceCost+" stamina.");
+    }else{
+      initializeMana(s.player);
+      const manaCost=Math.max(resourceCost,Math.ceil(manaCostForSpell(s.player,{strength:preDefenseBase||baseSpellDamage,duration:Math.max(0,...(skill.statusEffects||[]).map(effect=>Number(effect.duration)||0))})));
+      if(s.player.mana<=effectiveMaxMana(s.player)*.05||s.player.mana<manaCost)
+        throw new Error("Not enough mana to use "+skill.name+". Required: "+manaCost+"; available: "+s.player.mana+".");
+    }
+    const bpCost=Math.max(1,Math.ceil(Number(skill.bpCost)||1));
+    if(!b.infiniteBP&&b.bp<bpCost)throw new Error("Not enough BP. "+skill.name+" requires "+bpCost+" BP; have "+b.bp+".");
     if(!b.infiniteBP)b.bp-=bpCost;
+    if(resourceKey==="stamina")s.player.stamina=Math.max(0,s.player.stamina-resourceCost);
+    else{
+      const manaCost=Math.max(resourceCost,Math.ceil(manaCostForSpell(s.player,{strength:preDefenseBase||baseSpellDamage,duration:Math.max(0,...(skill.statusEffects||[]).map(effect=>Number(effect.duration)||0))})));
+      drainMana(s.player,manaCost);
+      const manaRatio=s.player.mana/Math.max(1,s.player.baseMaxMana||maxManaFor(s.player));
+      if(manaRatio<.25){const strain=Math.ceil((preDefenseBase||baseSpellDamage)*( .25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}
+    }
     b.playerContributedToCombat=true;
-    if(!physical){drainMana(s.player,manaCost);const manaRatio=s.player.mana/Math.max(1,s.player.baseMaxMana||maxManaFor(s.player));if(manaRatio<.25){const strain=Math.ceil(attack.damage*(.25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}}
-    const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:combatStatRank(s.player,"body")},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
-    const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition),incomingDamage:preDefenseBase,turn:b.turn,guardians:b.enemies.filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
-    if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
+    s.player.lastVeterancyActionType=physical?(actionType==="ranged"?"ranged":"physical"):magical?"spell":"support";
+    s.player.lastVeterancyWeaponType=String(s.player.equipment?.weapon?.weaponType||s.player.equipment?.staff?.weaponType||"skill").toLowerCase();
+
+    if(support){
+      const targetPassives=creaturePassiveModifiers(target);
+      const healing=Math.min(Math.max(0,Number(target.maxHp||0)-Number(target.hp||0)),
+        Math.max(0,Math.round((Number(resolved.healing)||0)*targetPassives.healingReceivedMultiplier)));
+      const shield=Math.max(0,Math.round(Number(resolved.shield)||0));
+      if(healing>0){target.hp=Math.min(Number(target.maxHp)||target.hp+healing,(Number(target.hp)||0)+healing);target.lastHealedTurn=b.turn;}
+      if(shield>0){target.skillShield=Math.max(0,Number(target.skillShield)||0)+shield;target.lastShieldedTurn=b.turn;}
+      const applied=[];
+      for(const effect of skill.statusEffects||[]){
+        if(Math.random()>Number(effect.chance??1))continue;
+        const duration=skillEffectDuration(skill,s.player,effect.duration);
+        if(Math.random()<creaturePassiveModifiers(target).statusResistance)continue;
+        try{
+          const value=effect.key==="taunted"?applyCombatTaunt(target,s.player,duration,b.turn):
+            applyStatusEffect(target,effect.key,{amount:effect.amount,duration,source:skill.id,turn:b.turn,element:skill.affinity||s.player.attackElement||null});
+          if(value)applied.push(effect.key);
+        }catch(error){}
+      }
+      b.log.unshift(s.player.name+" used "+skill.name+" on "+(target.name||"the Demon Lord")+
+        (healing?" and restored "+healing+" HP":"")+(shield?" and granted "+shield+" shield":"")+
+        (applied.length?" ("+applied.join(", ")+")":"")+".");
+      if(healing>0||shield>0||applied.length)recordCombatActionWitnessThreat(s,b,s.player,target,healing?"healing":"buff",Math.max(4,healing+shield),2,{excludeAffected:true});
+      if(!b.infiniteBP&&physical)b.bp=0;
+      return {damage:0,healing,shield,bpCost,target:clone(target),active:b.active};
+    }
+
+    if(!targetEnemy)throw new Error("An offensive skill needs a hostile target.");
+    if(physical)initializeStamina(s.player);
+    const formation=formationDamage({role:physical&&actionType==="ranged"?"ranged":"melee",behaviors:[physical&&actionType==="ranged"?"backline":"frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:combatStatRank(s.player,"body")},target,b.playerPosition,{ranged:physical&&actionType==="ranged"||magical,protectors:b.enemies});
+    const check=resolveCombatAttackCheck(s.player,target,{
+      category,distance,range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),
+      light:ambientLightAt(s,b.playerPosition),accuracyModifier:Number(skill.accuracy)||0,
+      incomingDamage:Math.max(1,preDefenseBase),turn:b.turn,
+      guardians:b.enemies.filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)
+    });
     const stealthStrike=stealthEffectiveTier(s.player)>0&&!stealthAware(target,s.player);
     if(stealthEffectiveTier(s.player)>0)handleStealthAttack(s,b,s.player,target);
-    const raw=rollDamage(preDefenseBase)*(stealthStrike?1.25:1);
-    const localized=localizedInjuryEffects(s.player),damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?localized.meleeDamageMultiplier:1)*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(category==="magic"?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*consumeAttackPreparation(s.player,category)));
-    const priorStatus=target.status;if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,style,category,attackRatingFor(s.player,category,preDefenseBase),check.durabilityDamageBase,s.player,s);if(damage>0){target.lastDamagedTurn=b.turn;triggerDefensiveEffects(target,s.player,damage,b,true);}}
-      b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+(s.player.name||'The Demon Lord')+"'s attack.":check.outcome==="perfect_block"?(target.name+" perfectly blocked the attack; armor lost 5% durability."):check.outcome==="blocked"?(target.name+" partially blocked the attack ("+Math.round(check.damageMultiplier*100)+"% damage passed through)."):check.outcome==="block_failed"?(target.name+" failed to block; armor took 150% durability damage."):check.outcome==="parried"?(target.name+" parried the attack and countered for "+(check.counterDamage||0)+" damage."):check.outcome==="parry_failed"?(target.name+" failed to parry and took increased damage."):check.outcome==="dodge_failed"?(target.name+" attempted to dodge but failed."):check.outcome==="critical_miss"?(s.player.name||'The Demon Lord')+" critically missed "+target.name+".":formation.face==="backstab"?(s.player.name||'The Demon Lord')+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":(s.player.name||'The Demon Lord')+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
+    const preparation=consumeAttackPreparation(s.player,category);
+    const localized=localizedInjuryEffects(s.player);
+    const raw=preDefenseBase>0?rollDamage(preDefenseBase):0;
+    const damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*
+      (physical?localized.meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*
+      (hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*
+      (1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*
+      (magical?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*preparation));
+    const priorStatus=target.status;
+    if(damage>0||check.durabilityDamageBase>0){
+      resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(s.player,category,preDefenseBase),check.durabilityDamageBase,s.player,s);
+      if(damage>0){target.lastDamagedTurn=b.turn;triggerDefensiveEffects(target,s.player,damage,b,true);}
+    }
+    const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
+    const applied=[];
+    if(landed){
+      for(const effect of skill.statusEffects||[]){
+        if(Math.random()>Number(effect.chance??1))continue;
+        const duration=skillEffectDuration(skill,s.player,effect.duration);
+        if(Math.random()<creaturePassiveModifiers(target).statusResistance)continue;
+        try{
+          const value=effect.key==="taunted"?applyCombatTaunt(target,s.player,duration,b.turn):
+            applyStatusEffect(target,effect.key,{amount:effect.amount,duration,source:skill.id,turn:b.turn,element:skill.affinity||s.player.attackElement||null});
+          if(value)applied.push(effect.key);
+        }catch(error){}
+      }
+    }
+    b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+s.player.name+"'s "+skill.name+".":
+      check.outcome==="perfect_block"?target.name+" perfectly blocked "+skill.name+".":
+      check.outcome==="critical_miss"?s.player.name+"'s "+skill.name+" critically missed "+target.name+".":
+      s.player.name+" used "+skill.name+" on "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit)"+
+      (applied.length?" and applied "+applied.join(", "):"")+".");
     if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
     if(target.status==="defeated"&&priorStatus!=="defeated"){s.player.kills.players++;awardCombatKillXP(s,b,target,s.player);}
     updateBattleClearState(b);
-    return {damage,bpCost,manaCost,face:formation.face,multiplier:formation.damage,target:clone(target),active:b.active};
+    return {damage,bpCost,target:clone(target),active:b.active,skillId:skill.id};
   }
   function combatExecute(s,enemyId,style) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
