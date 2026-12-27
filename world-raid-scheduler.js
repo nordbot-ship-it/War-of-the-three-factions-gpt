@@ -1067,7 +1067,7 @@
       hostileToCountryIds:hostile&&missionInfo.targetCountryId&&String(missionInfo.targetCountryId)!==String(country.id)?[String(missionInfo.targetCountryId)]:[],
       hostileToFactionIds:hostile&&targetSite?.ownerFaction&&targetSite.ownerFaction!==countryFaction(country)?[String(targetSite.ownerFaction)]:[]
     };
-    const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNPC);
+    const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
     if(typeof dispatch!=="function")return null;
     let expedition;
     try{expedition=dispatch(expeditionOptions);}catch(error){
@@ -1294,7 +1294,7 @@
       const origin=partyOrigin(world,party,source,options),destination=countryAnchor(best,options);
       if(!origin||!destination||String(origin)===String(destination))continue;
       if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))continue;
-      const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNPC);
+      const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
       if(typeof dispatch!=="function")continue;
       let expedition;
       try{
@@ -1791,7 +1791,7 @@
       const reservedTargets=new Set(active.filter(expedition=>
         expedition.targetSiteId||expedition.destinationTileId
       ).map(expedition=>String(expedition.targetSiteId||expedition.destinationTileId)));
-      const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNPC);
+      const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
       if(typeof dispatch!=="function")continue;
       let dispatched=0,earliestRetry=day+8;
       for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
@@ -2351,7 +2351,7 @@
     const wars=Object.values(warManagement.ensure(world,currentTurn).records).filter(war=>
       war&&war.status==="active"&&war.divine&&
       (war.kind==="divine_demon_lord"||war.kind==="divine_human_country"));
-    const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNPC);
+    const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
     if(typeof dispatch!=="function")return deployed;
     for(const war of wars){
       for(const side of ["attacker","defender"]){
