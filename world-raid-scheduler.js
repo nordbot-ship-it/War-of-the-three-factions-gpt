@@ -2667,8 +2667,8 @@
           }else if(day-number(war.lastAIPeaceOfferDay,war.declaredDay)>=30){
             const attackerAhead=scores.attacker>=scores.defender*1.08&&war.metrics.attackerLosses<=war.metrics.defenderLosses;
             const defenderAhead=scores.defender>=scores.attacker*1.08&&war.metrics.defenderLosses<=war.metrics.attackerLosses;
-            const proposer=attackerAhead?"defender":defenderAhead?"attacker":
-              (war.metrics.attackerLosses>=war.metrics.defenderLosses?"attacker":"defender");
+            const proposer=attackerAhead?"attacker":defenderAhead?"defender":
+              (war.metrics.attackerLosses<=war.metrics.defenderLosses?"attacker":"defender");
             const offer=warManagement.offerWhitePeace(world,war.id,proposer,{
               borderSettlement:"restore_original",gold:0,intelligence:0,partyIds:[]
             },day*3);
