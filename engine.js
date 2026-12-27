@@ -4520,7 +4520,7 @@ function blockRatingFor(unit,category="melee") {
     return Math.sqrt(territories*population);
   }
   function diplomacyFearDefault(s,fromId,toId){
-    const from=fromId==="player"?null:diplomacyLeader(s,fromId),to=toId==="player"?null:diplomacyLeader(s,toId);
+    const from=diplomacyLeader(s,fromId),to=diplomacyLeader(s,toId);
     if(!from&&!to)return 0;
     if(from&&!to){
       const rankIndex=Math.max(0,["F","E","D","C","B","A","S","S+","SS","SSR"].indexOf(String(s.player?.rank||"E").toUpperCase()));
