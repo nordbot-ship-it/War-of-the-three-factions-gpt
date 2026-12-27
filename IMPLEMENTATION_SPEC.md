@@ -2247,3 +2247,45 @@ Use the shared combat's actual rank multipliers and catalogue weapon progression
 6. Existing saved stacks adopt current per-individual/max HP on hydration while preserving current HP percentage and individual member HP distribution; no save version change/migration.
 7. A returned expedition never marks its member IDs as travelling for home-defense exclusion, even when its expedition status is stale `arrived`; genuine deployed expeditions still exclude only their listed members.
 8. Existing race, equipment, combat, evolution, raid and save-compatibility regressions continue to pass.
+
+
+## Current task — Make intelligence the gate and recovery path for rival raids; connect ORDER dossiers to raid targeting
+
+**Status:** Requirements specified; implementation not yet started.  
+**Date:** 2026-12-26  
+**Verified pre-code main commit:** `6bdf641d3549f01cebea161d8762dde804d5c00b`.  
+**Pre-code spec blob:** `974bca24e05c1e40cf5d51fccea2cdce4dc4fc0a`.  
+**Save rule:** Preserve existing save compatibility; no schema/version migration or destructive save rewrite.
+
+### Confirmed user requirements
+
+1. A rival Demon Lord with no known dungeon targets must not dispatch a world raid. An empty or missing `knownDungeonIds` list means **zero known targets**, never permission to target every registered dungeon.
+2. When a rival has no known raid targets, its strategic objective must switch to gathering intelligence. Where a legal Vassal, AP, supplies, and target are available, the cohort AI must prioritize Vassal intelligence operations over ordinary non-intelligence strategic actions until it has discovered a raid target. Intel gathering must work for all playstyles, not only Intel Broker.
+3. Ensure rival AI can actually obtain dungeon targets to investigate. Build its candidate intelligence target list from real registered world dungeon sites as well as the existing ORDER dungeon registry. Use real site IDs and names, preserve target Knowledge/facts where available, and avoid inventing sites. Do not expose these candidate records as already-known raid targets.
+4. When a rival Vassal intelligence operation successfully returns a report identifying a dungeon, persist that discovered dungeon ID onto the rival Demon Lord record and its scheduler actor. Only report-backed, sufficiently confident and non-stale discoveries may become raid targets. Existing saved rival intelligence dossiers/reports should be usable to reconstruct the known-target list safely.
+5. Scheduler actor refresh must not overwrite newly earned target knowledge with an old empty list. Conversely, an explicitly refreshed empty list must remove targets whose intelligence has expired; do not preserve expired targets indefinitely in the scheduler cache.
+6. Connect ORDER country intelligence to automated raid targeting. The country-specific ORDER dossier/report for a dungeon must be consulted by `siteKnownToCountry` (or a shared helper used by it). A valid report can make a dungeon known to that country even when the legacy `knownToCountryIds` field has not been separately populated. Reports remain owner-isolated: another country’s dossier must not reveal the target.
+7. ORDER intelligence confidence and staleness must affect eligibility/selection. A report must have positive/usable confidence and remain within its own `staleAfterTurns` window (fallback 24 turns); prefer fresher and more confident reports when comparing known targets. A stale or unusable report alone must not unlock a target. Public knowledge and explicit country ownership/visibility remain valid independent knowledge sources.
+8. Preserve existing raid travel, dispatch, autoresolve, and battle persistence pipelines. No new raid party/formation mechanics. No changes to the player's own intelligence rules.
+
+### Implementation scope to inspect/change
+
+- `world-raid-scheduler.js`: remove the empty-list omniscience fallback; require explicit membership in `knownDungeonIds`; extend country site-knowledge evaluation to inspect the matching ORDER country dossier and its latest relevant report, including confidence and staleness; use that report quality in target scoring where appropriate.
+- `index.html`: include actual registered dungeon sites in rival intelligence candidate snapshots; retain real IDs/tile linkage/rank; ensure the candidate set is large enough for the existing per-Lord action generator; pass/reconcile current known-dungeon state into rival simulations and scheduler actor registration.
+- `rival-runner.js`: derive rival known dungeon IDs from its own report-backed fresh dossiers/reports after the intelligence tick; persist the discovered IDs on the unified Demon Lord record; pass the current target knowledge into action generation; make refresh behavior honor explicit updates, including an empty list.
+- `engine.js`: mark legal dungeon intelligence operations as the forced/priority objective when the rival has no known raid targets, while keeping the existing Vassal mission requirements, AP/Zenny/food/equipment gates, Knowledge calculation, report provenance, and normal operation completion.
+- `demon-lord-simulation.js`: when the action list contains a legal action explicitly marked as the required raid-intelligence objective, select from those intelligence actions before ordinary actions. Preserve normal weighted playstyle behavior when the rival already has known raid targets or no legal intelligence action exists.
+- Tests: `tests/world-raid-scheduler.test.cjs`, `tests/rival-world-raid-integration.test.cjs`, `tests/intelligence-system.test.cjs`, and/or a focused rival-intelligence scheduling test. Add ORDER dossier-to-target coverage to the scheduler suite.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`: document durable rules and actual implementation/test/commit results.
+
+### Acceptance criteria
+
+1. Empty/missing rival `knownDungeonIds` dispatches no raid, even when many dungeon sites are registered and public. A non-empty list dispatches only to matching IDs.
+2. A rival with no known targets chooses a legal dungeon intelligence operation ahead of unrelated available strategic actions, regardless of playstyle; its raid scheduler still dispatches nothing during that state.
+3. The rival intelligence candidate builder exposes real registered dungeon sites by their exact scheduler site IDs, allowing Vassals to investigate targets that can later be raided.
+4. Completing a rival Vassal dungeon intelligence operation with a valid report updates the unified Lord's `knownDungeonIds`; the actor refresh receives the same list. Save/load and page/Worker paths preserve it.
+5. An expired/low-confidence report does not authorize a raid. Newly refreshed report state can remove an expired ID from the scheduler actor.
+6. A country with a current, usable report/dossier for a dungeon can select it for an ORDER raid even if `knownToCountryIds` is empty; a different country without a report cannot. Stale or zero-confidence reports do not unlock the site; public/owned/explicitly-known access still works.
+7. Regression tests cover no-target suppression, forced intel objective across playstyles, target discovery/persistence, ORDER country isolation, confidence/staleness, and unchanged ordinary targeting.
+8. Existing configured integration tests and JavaScript/embedded HTML syntax checks pass. No save-format version change or migration.
+
