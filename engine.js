@@ -5145,7 +5145,7 @@ function blockRatingFor(unit,category="melee") {
     const registry=adventurerWorld(s),party=registry.parties[String(partyId)];
     if(!party||!Array.isArray(party.memberIds)||party.memberIds.length!==1)return null;
     const country=registry.countries[String(party.countryId)];
-    if(!country||number(country.reservePopulation)<=0)return null;
+    if(!country||!(Number(country.reservePopulation)>0))return null;
     const replacement=promoteAdventurerReserve(s,registry,country,party);
     return replacement?clone(replacement):null;
   }
