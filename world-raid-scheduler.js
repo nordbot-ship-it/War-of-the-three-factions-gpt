@@ -6,6 +6,7 @@
   "use strict";
 
   const VERSION=1;
+  const MIN_RAID_INTEL_CONFIDENCE=35;
   const RANKS=["F","E","D","C","B","A","S"];
   const RANK_SCORE=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6,"S+":6,SS:6,SSR:6});
   const ACTIVE_PARTY_STATUSES=new Set(["active"]);
@@ -336,16 +337,16 @@
         confidence:clamp(number(report.confidence),0,100),
         staleAfterTurns:Math.max(1,Math.floor(number(report.staleAfterTurns,24)))
       };
-    }).filter(item=>item.confidence>0)
+    }).filter(item=>item.confidence>=MIN_RAID_INTEL_CONFIDENCE)
       .sort((a,b)=>b.reportTurn-a.reportTurn||b.confidence-a.confidence);
     const latest=reports[0];
     if(!latest)return null;
     const dossierTurn=Math.max(1,Math.floor(number(dossier.lastUpdatedTurn,latest.reportTurn)));
-    const effectiveTurn=Math.max(latest.reportTurn,dossierTurn);
-    const ageTurns=Math.max(0,currentTurn-effectiveTurn);
-    if(ageTurns>latest.staleAfterTurns||number(dossier.confidence,latest.confidence)<=0)return null;
+    const ageTurns=Math.max(0,currentTurn-latest.reportTurn,currentTurn-dossierTurn);
+    const dossierConfidence=clamp(number(dossier.confidence,latest.confidence),0,100);
+    if(ageTurns>latest.staleAfterTurns||dossierConfidence<MIN_RAID_INTEL_CONFIDENCE)return null;
     return {
-      confidence:Math.min(latest.confidence,clamp(number(dossier.confidence,latest.confidence),0,100)),
+      confidence:Math.min(latest.confidence,dossierConfidence),
       ageTurns,staleAfterTurns:latest.staleAfterTurns,reportId:latest.report.id||null
     };
   }
