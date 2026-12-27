@@ -1153,3 +1153,41 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - `node --check` checks and embedded `index.html` / `dev.html` script syntax checks: **passed**.
 - Final confidence threshold regressions verify that reports/dossiers below 35% cannot authorize ORDER or rival raids.
 - Final cache-busting references were committed after this validated source/test head; final branch and Pages workflow are checked separately.
+
+
+## 2026-12-26 — Periodic named-adventurer party reorganization
+
+**Status:** Implemented on `main`; all six focused party-reorganization regressions pass. The full repository test run has one unrelated Vassal race-HP baseline failure (details below).  \
+**Requirements-first specification commit:** `b1f65bd3d6531449590f239d8721c2580bf9f0b6`.  \
+**Scheduler implementation commit:** `4940303d67bf8abaafa0c51181e4145f57f95797`.  \
+**Trust/Bond motivation refinement commit:** `b6acc0eba0f3d1802500ff37387d30b69a0a6f8a`.  \
+**Regression-test commits:** `fb2d0272662cfde47299caa6e140bdf41de140d0`, `0e856f99608e343b536df72b7d2ce6aa559f4e6c`, `acb0e58ce681e65c047b00cee14309b2370705a7`.  \
+**System/design documentation commits:** `f85478cfc723ff40d4041973e8b53376c3e91ebe`, `7e3a45fb94895277487e16cbdd40669b0e4d8d79`.  \
+**Browser cache-reference commits:** `6cc225b7d21905e1f205b9179de86cd07059907d`, `51acd4e35a905157600f433bf18f024ac82347c3`.
+
+### Behavior implemented
+
+- Added an additive scheduler due-day field. The first review is scheduled ten in-game days after scheduler initialization; each completed review schedules the next one exactly ten days later. Multi-day advances process the due date inside the existing daily scheduler loop.
+- The review examines at most 48 party records per country per pass, using a persisted rotating cursor. It performs at most four successful transfers per country per pass. The rest of the scheduler does not scan party rosters for reorganization on non-due days.
+- Destination appeal combines the member's directed relationship fit with party fame, renown, reputation, and organization/cohesion. Existing numeric organization/cohesion/morale fields are honored; when none exist, organization is estimated from the existing reciprocal member-to-leader Trust/Bond records.
+- A teammate with a recorded betrayal and damaged Trust/Bond strongly motivates departure. Very low Trust **or** very low Bond independently also creates strong leave motivation. Moderately strained relationships increase the chance to move; healthy members require a substantial improvement, which limits unnecessary roster churn.
+- Transfers are restricted to living/active/available named adventurers and existing parties in the same country. Parties or members tied to raid/intelligence missions, travel, world-raid operations, or tactical resolution are excluded.
+- Source parties retain at least two members; destination parties remain at or below 20 members. Both rosters and the member's `partyId` are updated together, a departing leader is replaced by a remaining member, and country population/adventurer counts are unchanged.
+- A member has a 20-day transfer cooldown; a party touched as either source or destination cannot participate in another transfer in the same review. Decisions use the scheduler's deterministic seed.
+- No duplicate relationship store, party registry, save-format migration, or save-version bump was added.
+
+### Files changed
+
+- `world-raid-scheduler.js` — ten-day due-date state, bounded/cursor-based review, relationship/standing appeal scoring, eligibility guards, transfer logic, event recording and exports.
+- `tests/world-raid-scheduler.test.cjs` — six focused regression cases covering the cadence, betrayal, very low Trust/Bond, low-churn behavior, in-flight/unavailable/capacity guards, same-country membership and minimum source size.
+- `index.html` — cache-busted scheduler script reference.
+- `SYSTEMS.md` — runtime behavior and limits.
+- `DESIGN_DECISIONS.md` — confirmed lasting party-reorganization rules.
+- `IMPLEMENTATION_SPEC.md` — current-chat requirements and acceptance criteria, committed before gameplay edits.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #52068903134**, at validated head `73f73c232ed2619d70463475a5856d37b3163cf3`: JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks **passed**.
+- All six new party-reorganization regression cases **passed** in `tests/world-raid-scheduler.test.cjs`.
+- Full configured suite: **419 tests, 418 passed, 1 failed**. The lone failure is outside this task: `tests/creature-base-data.test.cjs:240`, assertion “Dragon Vassals retain a larger health pool than the Human anchor” in the Vassal race-HP baseline test. The test and related Vassal HP calibration were being modified separately on the same branch; no party-reorganization file is involved in that failure.
+- Party-reorganization functionality is therefore validated by its focused regressions and syntax checks; the overall repository suite is not recorded as fully green.
