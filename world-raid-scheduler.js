@@ -2355,6 +2355,65 @@
     for(const war of wars){
       for(const side of ["attacker","defender"]){
         const seat=war[side];
+        if(seat?.type==="human_country"&&war.kind==="divine_human_country"){
+          const country=registry?.countries?.[String(seat.countryId)];
+          const enemySeat=war[side==="attacker"?"defender":"attacker"];
+          const targetLordId=String(enemySeat?.demonLordId||"");
+          const targetLord=targetLordId==="player"?(engineState?.player||null):
+            state.rivalDemonLords.find(item=>String(item.id)===targetLordId&&item.status!=="dead");
+          if(!country||!targetLord)continue;
+          const territories=[...new Set(list(targetLord.territoryIds).map(String).concat(
+            targetLord.tileId?[String(targetLord.tileId)]:[]))];
+          const targets=[];
+          for(const tileId of territories){
+            const existing=state.dungeonSites.find(site=>String(site.tileId)===tileId&&
+              String(site.ownerDemonLordId||"")===targetLordId);
+            targets.push(existing||{
+              id:"divine-war-defence-site-"+targetLordId+"-"+tileId,
+              tileId,name:(targetLord.name||"Demon Lord")+" Territory",
+              ownerDemonLordId:targetLordId,ownerCountryId:targetLord.countryId||null,
+              ownerFaction:"chaos",rank:targetLord.rank||"E",resourceImpact:100,
+              xpZone:false,lootPotential:20,publicKnowledge:true
+            });
+          }
+          if(!targets.length)continue;
+          const activeTargets=new Set(Object.values(state.pendingOperations||{})
+            .filter(operation=>operation?.warId===war.id&&operation.warSide===side&&operation.status==="in_transit")
+            .map(operation=>String(operation.destinationTileId||"")));
+          const parties=availableParties(registry,country).sort((a,b)=>
+            partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
+          for(const party of parties){
+            if(!warManagement.canDeployWarParty(world,war.id,side,currentTurn))break;
+            if(!partyAvailable(registry,party))continue;
+            party.warParticipation=object(party.warParticipation);
+            if(["refused","fled"].includes(String(party.warParticipation[war.id]||"")))continue;
+            const origin=partyOrigin(world,party,country,options);
+            if(!origin)continue;
+            const ranked=targets.map(site=>({
+              site,load:activeTargets.has(String(site.tileId))?1:0,
+              distance:estimateDistance(world,tiles,origin,site.tileId,options)
+            })).filter(item=>Number.isFinite(item.distance))
+              .sort((a,b)=>a.load-b.load||a.distance-b.distance||String(a.site.tileId).localeCompare(String(b.site.tileId)));
+            const target=ranked[0]?.site;
+            if(!target)continue;
+            const expedition=dispatchParty(world,engineState,state,country,party,{
+              mission:"war_attack",targetSite:target,targetCountryId:target.ownerCountryId||null,
+              targetDemonLordId:targetLordId
+                ?targetLordId:null,warId:war.id,warSide:side
+            },day,options);
+            if(!expedition?.id)continue;
+            war.partyIdsBySide[side]=list(war.partyIdsBySide?.[side]);
+            if(!war.partyIdsBySide[side].includes(String(expedition.id)))war.partyIdsBySide[side].push(String(expedition.id));
+            activeTargets.add(String(target.tileId));
+            deployed.push({warId:war.id,countryId:String(country.id),side,partyId:String(party.id),
+              expeditionId:expedition.id,targetTileId:String(target.tileId)});
+            logEvent(state,engineState,day,"divine_war_defence_dispatched",
+              (party.name||"A defending adventurer party")+" deployed to defend "+country.name+" from the divine war.",
+              {warId:war.id,countryId:country.id,side,partyId:party.id,
+                targetDemonLordId:targetLordId,targetTileId:target.tileId,expeditionId:expedition.id});
+          }
+          continue;
+        }
         if(seat?.type!=="demon_lord")continue;
         const rival=state.rivalDemonLords.find(item=>String(item.id)===String(seat.demonLordId)&&item.status!=="dead");
         if(!rival||!list(rival.members||rival.army).length)continue;
