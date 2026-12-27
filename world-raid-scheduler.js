@@ -1983,7 +1983,7 @@
         if(defenderDeaths)war.metrics.defenderLosses+=defenderDeaths;
         const popLoss=Math.max(0,number(outcome.populationCasualties,number(report.populationCasualties)));
         if(popLoss&&country){
-          const applied=warManagement.recordPopulationCasualties(country,popLoss).applied;
+          const applied=warManagement.recordPopulationCasualties(country,popLoss,registry).applied;
           if(operation.warSide==="attacker")war.metrics.attackerPopulationLosses+=applied;
           else war.metrics.defenderPopulationLosses+=applied;
         }
@@ -2436,8 +2436,8 @@
       if(sideA&&sideD&&scores.attacker>0&&scores.defender>0){
         const casualtyA=Math.max(1,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
         const casualtyD=Math.max(1,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
-        const lossA=warManagement.recordPopulationCasualties(sideA,casualtyA).applied;
-        const lossD=warManagement.recordPopulationCasualties(sideD,casualtyD).applied;
+        const lossA=warManagement.recordPopulationCasualties(sideA,casualtyA,registry).applied;
+        const lossD=warManagement.recordPopulationCasualties(sideD,casualtyD,registry).applied;
         war.metrics.attackerLosses+=lossA;war.metrics.defenderLosses+=lossD;
         war.metrics.attackerPopulationLosses+=lossA;war.metrics.defenderPopulationLosses+=lossD;
         // Periodic territorial engagements happen only at strategic settlements.
