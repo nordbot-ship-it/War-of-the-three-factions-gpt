@@ -852,3 +852,62 @@ test("an explicit foreign Demon Lord ledger owner overrides generic Chaos territ
     E.calculateKillXP({ baseXP: 4000, rank: "F", overallRank: "F" }) * 0.01);
 });
 
+
+
+test("default world dungeon guards use Human base damage and preferred weapons", () => {
+  const game = createWorldState();
+  const attacker = [{
+    id: "baseline-attacker", name: "Baseline Adventurer", isAdventurer: true,
+    race: "Human", species: "human", isHumanoid: true, canUseWeapons: true,
+    baseDamage: 1, damage: 1, baseXP: 50,
+    rank: "E", overallRank: "E", level: 1, hp: 65, maxHp: 65,
+    role: "melee", className: "Swordsman", classRank: "F",
+    equipment: { weapon: { kind: "weapon", weaponType: "Long Sword", rank: "F", rating: 1000 } }
+  }];
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "human-template-guard-test", mission: "dungeon_clear" },
+    attackerMembers: attacker,
+    targetSite: { id: "default-garrison", tileId: "garrison", name: "Default Garrison", rank: "F" },
+    targetKind: "dungeon",
+    mission: "dungeon_clear",
+    random: () => 0.5
+  });
+  const guardian = result.battleReport.powerBreakdown.defender.unitBreakdown[0];
+  assert.equal(guardian.effectiveAttackPower, 11.5,
+    "default Tank garrison uses Human base 1 plus a 1050-rated sword-and-shield weapon (10.5 flat damage)");
+  assert.equal(guardian.equipmentMultiplier, 1,
+    "the weapon is not counted a second time as generic equipment");
+});
+
+test("world Demon Lord attack power requires an unlocked offensive skill", () => {
+  const game = createWorldState();
+  const lord = {
+    id: "player", name: "Demon Lord", isDemonLord: true,
+    baseDamage: 5, damage: 5, rank: "E", overallRank: "E", level: 3,
+    isHumanoid: true, canUseWeapons: true, hp: 100, maxHp: 100,
+    stats: { Body: "E", Magic: "E", Knowledge: "E", Creation: "E", Alchemy: "E" },
+    statInvestment: { Body: 10, Magic: 10 }, activeSkills: [],
+    equipment: {}
+  };
+  const noSkill = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "lord-no-basic", mission: "dungeon_clear" },
+    attackerMembers: [lord],
+    defenderMembers: [{ id: "target-guard", name: "Target Guard", baseDamage: 1, damage: 1, hp: 65, maxHp: 65, rank: "E", overallRank: "E", level: 1 }],
+    targetSite: { id: "target", tileId: "target", name: "Target", rank: "E" },
+    targetKind: "party", mission: "dungeon_clear", random: () => 0.5
+  });
+  assert.equal(noSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0].effectiveAttackPower, 0,
+    "the Demon Lord receives no free basic attack in strategic combat");
+
+  lord.activeSkills = [{ id: "lord-spell", kind: "active", actionType: "spell", baseDamage: 40, range: 4 }];
+  lord.equipment = { staff: { kind: "staff", weaponType: "Staff", rank: "F", rating: 1000 } };
+  const withSkill = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "lord-unlocked-spell", mission: "dungeon_clear" },
+    attackerMembers: [lord],
+    defenderMembers: [{ id: "target-guard-2", name: "Target Guard", baseDamage: 1, damage: 1, hp: 65, maxHp: 65, rank: "E", overallRank: "E", level: 1 }],
+    targetSite: { id: "target-2", tileId: "target-2", name: "Target", rank: "E" },
+    targetKind: "party", mission: "dungeon_clear", random: () => 0.5
+  });
+  assert.ok(withSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0].effectiveAttackPower > 40,
+    "an unlocked spell uses Magic scaling and the staff bonus");
+});
