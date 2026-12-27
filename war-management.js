@@ -457,7 +457,7 @@
         const settlementPopulation = Math.max(0, Number(site.population ?? site.settlementPopulation) || 0);
         casualties = Math.ceil(settlementPopulation * clamp(options.casualtyFraction, 0, 1));
       } else throw new Error('A casualty count or explicit settlement casualty fraction is required to destroy a settlement.');
-      const accounting = recordPopulationCasualties(country, casualties);
+      const accounting = recordPopulationCasualties(country, casualties, options.registry);
       populationCasualties = accounting.applied;
       site.population = Math.max(0, Number(site.population ?? site.settlementPopulation ?? 0) - accounting.applied);
       site.settlementPopulation = site.population;
@@ -652,14 +652,23 @@
     return { turn: current, settled };
   }
 
-  function recordPopulationCasualties(country, casualties) {
+  function recordPopulationCasualties(country, casualties, registry = null) {
     if (!country || typeof country !== 'object') throw new Error('A country record is required.');
     const amount = Math.max(0, integer(casualties, 0));
     const current = Math.max(0, Number(country.currentPopulation ?? country.startingPopulation) || 0);
     const applied = Math.min(current, amount);
     country.currentPopulation = current - applied;
     country.populationLost = Math.max(0, Number(country.populationLost) || 0) + applied;
-    return { requested: amount, applied, remainingPopulation: country.currentPopulation };
+    const reserveBefore = Math.max(0, Number(country.reservePopulation) || 0);
+    const reserveLost = Math.min(reserveBefore, applied);
+    if (country.reservePopulation != null) country.reservePopulation = reserveBefore - reserveLost;
+    if (registry && Number.isFinite(Number(registry.totalPopulation))) {
+      registry.totalPopulation = Math.max(0, Number(registry.totalPopulation) - applied);
+    }
+    if (registry && Number.isFinite(Number(registry.totalReserves))) {
+      registry.totalReserves = Math.max(0, Number(registry.totalReserves) - reserveLost);
+    }
+    return { requested: amount, applied, reserveLost, remainingPopulation: country.currentPopulation };
   }
 
   function resolveDemonLordDefeat(world, options = {}) {
