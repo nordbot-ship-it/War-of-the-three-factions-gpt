@@ -198,6 +198,139 @@ test("a human Vengeance campaign destroys only the captured non-final core and l
   assert.ok(war.territoryChanges.some(change => change.territoryId === "E"));
 });
 
+test("a defending Demon Lord can kill the invading Lord and inherit every holding", () => {
+  const { world, scheduler, engineState } = makeWorld();
+  Scheduler.registerRivalDemonLord(world, actor("dl-invader", "A", "country-a", 1, ["A", "B"]));
+  Scheduler.registerRivalDemonLord(world, actor("dl-defender", "E", "country-b", 0, ["E"]));
+  const invader = scheduler.rivalDemonLords.find(item => item.id === "dl-invader");
+  const defender = scheduler.rivalDemonLords.find(item => item.id === "dl-defender");
+  const snapshot = War.declareDemonLordWar(world, {
+    turn: 3, declaringLord: invader,
+    targetType: "demon_lord", target: { id: defender.id }
+  });
+  const war = War.getWar(world, snapshot.id, 3);
+  scheduler.dungeonSites.push({
+    id: "defender-home-core", tileId: "E", ownerDemonLordId: defender.id,
+    ownerCountryId: "country-b", ownerFaction: "chaos", name: "Defender Core"
+  });
+  const expedition = {
+    id: "exp-invading-lord", kind: "rival_demon_lord",
+    demonLordId: invader.id, partyId: "dl-invader::raid-party-1",
+    memberIds: [invader.id], status: "arrived", missionStatus: "travelling",
+    destinationTileId: "E"
+  };
+  world.expeditions.parties[expedition.id] = expedition;
+  scheduler.pendingOperations["op-invading-lord"] = {
+    id: "op-invading-lord", operationType: "rival_raid",
+    rivalId: invader.id, partyId: expedition.partyId,
+    expeditionId: expedition.id, mission: "rival_attack",
+    targetSiteId: "defender-home-core", targetDemonLordId: defender.id,
+    targetCountryId: "country-b", destinationTileId: "E",
+    warId: war.id, warSide: "attacker", status: "awaiting_tactical_resolution"
+  };
+
+  const resolved = Scheduler.resolveOperation(world, engineState, "op-invading-lord", {
+    success: false, day: 1, attackerLordKilled: true,
+    attackerDeathIds: [invader.id],
+    battleReport: { winner: "defender", attackerLordKilled: true, attackerDeathIds: [invader.id] }
+  });
+  assert.equal(resolved.status, "resolved");
+  assert.equal(invader.status, "dead");
+  assert.deepEqual(invader.territoryIds, []);
+  assert.deepEqual(invader.members, []);
+  assert.deepEqual(defender.territoryIds.sort(), ["A", "B", "E"]);
+  assert.equal(world.territoryDemonLordOwners.A, defender.id);
+  assert.equal(world.territoryDemonLordOwners.B, defender.id);
+  assert.ok(war.territoryChanges.some(change => change.territoryId === "A"));
+  assert.ok(war.territoryChanges.some(change => change.territoryId === "B"));
+  assert.ok(war.defenderEliminated);
+});
+
+test("a non-final human core loss kills only its ordinary garrison and retreats the Lord and Vassals", () => {
+  const { world, scheduler, engineState, countries } = makeWorld();
+  const target = actor("dl-core-retreat", "E", "country-b", 1, ["D", "E"]);
+  const vassal = target.members.find(member => member._raidMemberType === "vassal");
+  const stack = target.members.find(member => member._raidMemberType === "unit");
+  stack.territoryId = "E";
+  target.members.find(member => member._raidMemberType === "demon_lord").territoryId = "E";
+  Scheduler.registerRivalDemonLord(world, target);
+  const lord = scheduler.rivalDemonLords.find(item => item.id === target.id);
+  const snapshot = War.declareHumanWar(world, {
+    turn: 3, kind: "human_vengeance",
+    attackingCountry: countries["country-a"], defendingTarget: { id: lord.id }
+  });
+  const war = War.getWar(world, snapshot.id, 3);
+  scheduler.dungeonSites.push({
+    id: "retreat-core", tileId: "E", ownerDemonLordId: lord.id,
+    ownerCountryId: "country-b", ownerFaction: "chaos", name: "Outer Core"
+  });
+  scheduler.pendingOperations["op-retreat-core"] = {
+    id: "op-retreat-core", operationType: "adventurer_raid",
+    countryId: "country-a", mission: "vengeance", expeditionId: "exp-retreat-core",
+    targetSiteId: "retreat-core", targetDemonLordId: lord.id,
+    targetCountryId: "country-b", destinationTileId: "E",
+    warId: war.id, warSide: "attacker", status: "awaiting_tactical_resolution"
+  };
+  world.expeditions.parties["exp-retreat-core"] = {
+    id: "exp-retreat-core", kind: "adventurer", partyId: "human-party",
+    status: "arrived", missionStatus: "travelling", memberIds: [], destinationTileId: "E"
+  };
+
+  const resolved = Scheduler.resolveOperation(world, engineState, "op-retreat-core", {
+    success: true, day: 1, coreDestroyed: true,
+    battleReport: { coreDestroyed: true, attackerDeaths: 0, defenderDeaths: 1 }
+  });
+  assert.equal(resolved.status, "resolved");
+  assert.equal(lord.status, "active");
+  assert.deepEqual(lord.territoryIds, ["D"]);
+  assert.equal(lord.tileId, "D");
+  assert.equal(vassal.status, "active");
+  assert.equal(vassal.stationTerritoryId, "D");
+  assert.equal(vassal.territoryId, "D");
+  assert.equal(stack.status, "dead");
+  assert.equal(stack.hp, 0);
+  assert.equal(world.countries.territoryCountry.E, "country-a");
+  assert.equal(world.owners.E, "neutral");
+  assert.equal(world.territoryDemonLordOwners.E, undefined);
+});
+
+test("a successful human-human war attack transfers country sovereignty without changing tile alignment", () => {
+  const { world, scheduler, engineState, countries } = makeWorld();
+  world.owners.C = "neutral";
+  const snapshot = War.declareHumanWar(world, {
+    turn: 3, kind: "human_human",
+    attackingCountry: countries["country-a"], defendingTarget: countries["country-b"]
+  });
+  const war = War.getWar(world, snapshot.id, 3);
+  scheduler.dungeonSites.push({
+    id: "human-war-tile-C", tileId: "C", ownerCountryId: "country-b",
+    ownerFaction: "neutral", name: "Border Town"
+  });
+  scheduler.pendingOperations["op-human-war-capture"] = {
+    id: "op-human-war-capture", operationType: "adventurer_raid",
+    countryId: "country-a", mission: "war_attack", expeditionId: "exp-human-war-capture",
+    targetSiteId: "human-war-tile-C", targetCountryId: "country-b",
+    destinationTileId: "C", warId: war.id, warSide: "attacker",
+    status: "awaiting_tactical_resolution"
+  };
+  world.expeditions.parties["exp-human-war-capture"] = {
+    id: "exp-human-war-capture", kind: "adventurer", partyId: "party-a",
+    countryId: "country-a", status: "arrived", missionStatus: "travelling",
+    memberIds: [], destinationTileId: "C"
+  };
+
+  const resolved = Scheduler.resolveOperation(world, engineState, "op-human-war-capture", {
+    success: true, day: 1, battleReport: { winner: "attacker", attackerDeaths: 0, defenderDeaths: 0 }
+  });
+  assert.equal(resolved.status, "resolved");
+  assert.equal(world.countries.territoryCountry.C, "country-a");
+  assert.equal(world.owners.C, "neutral");
+  assert.ok(countries["country-a"].territoryIds.includes("C"));
+  assert.ok(!countries["country-b"].territoryIds.includes("C"));
+  assert.ok(war.territoryChanges.some(change =>
+    change.territoryId === "C" && change.fromOwnerId === "country-b" && change.toOwnerId === "country-a"));
+});
+
 test("mutual AI white-peace negotiation is connected after ninety days", () => {
   const { world, scheduler, engineState, registry, countries } = makeWorld();
   countries["country-a"].currentPopulation = 1000;
