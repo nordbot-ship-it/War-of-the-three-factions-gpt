@@ -478,6 +478,24 @@ test("player redirects retain the selected party roster", () => {
 });
 
 
+test("a newly dispatched player expedition can join a divine war and is registered on its side", () => {
+  const WarManagement = require("../war-management.js");
+  const world = {};
+  const war = WarManagement.declareDemonLordWar(world, {
+    turn: 1, declaringLord: { id: "dl-a", level: 10 },
+    targetType: "demon_lord", target: { id: "dl-b" }
+  });
+  const expedition = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "player-party", originTileId: "A", destinationTileId: "D",
+    homeTileId: "A", members: [{ id: "player", speed: 10 }, { id: "vassal-1", speed: 5 }],
+    warId: war.id, warSide: "attacker"
+  });
+  assert.equal(expedition.warId, war.id);
+  assert.equal(expedition.warSide, "attacker");
+  assert.equal(WarManagement.countDeployedWarParties(world, war.id, "attacker", 3), 1);
+  assert.deepEqual(WarManagement.getWar(world, war.id, 3).partyIdsBySide.attacker, [expedition.id]);
+});
+
 test("redirecting a deployed player party joins and leaves a divine-war deployment slot", () => {
   const WarManagement = require("../war-management.js");
   const world = {};
