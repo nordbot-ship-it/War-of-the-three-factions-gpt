@@ -1926,6 +1926,39 @@
       }
     }
     const site=operation.targetSiteId?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null):null;
+    if(operation.warId&&warManagement){
+      const war=warManagement.getWar(world,operation.warId,day*3);
+      if(war){
+        const report=outcome.battleReport||{};
+        const attackerDeaths=Math.max(0,number(outcome.attackerDeaths,number(report.attackerDeaths)));
+        const defenderDeaths=Math.max(0,number(outcome.defenderDeaths,number(report.defenderDeaths)));
+        if(attackerDeaths)war.metrics.attackerLosses+=attackerDeaths;
+        if(defenderDeaths)war.metrics.defenderLosses+=defenderDeaths;
+        const popLoss=Math.max(0,number(outcome.populationCasualties,number(report.populationCasualties)));
+        if(popLoss&&country){
+          const applied=warManagement.recordPopulationCasualties(country,popLoss).applied;
+          if(operation.warSide==="attacker")war.metrics.attackerPopulationLosses+=applied;
+          else war.metrics.defenderPopulationLosses+=applied;
+        }
+        const coreDestroyed=outcome.coreDestroyed===true||report.coreDestroyed===true;
+        const territoryCaptured=outcome.territoryCaptured===true||coreDestroyed;
+        if(territoryCaptured&&site?.tileId&&country){
+          const tileId=String(site.tileId),previousOwner=String(world?.countries?.territoryCountry?.[tileId]||site.ownerCountryId||"");
+          if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
+            warManagement.recordTerritoryChange(world,war.id,{
+              territoryId:tileId,fromOwnerId:previousOwner,toOwnerId:country.id,
+              fromAlignment:world?.owners?.[tileId]||"chaos",toAlignment:"neutral"
+            },day*3);
+            warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral");
+            if(site.ownerDemonLordId){site.ownerDemonLordId=null;site.ownerCountryId=country.id;site.ownerFaction="neutral";}
+          }
+        }
+        if(outcome.defenderLordKilled===true||outcome.lastCoreDestroyed===true||report.defenderLordKilled===true||report.lastCoreDestroyed===true){
+          war.defenderEliminated=true;
+          war.defenderEliminatedTurn=day*3;
+        }
+      }
+    }
     if(party){
       party.records=object(party.records);
       if(outcome.combatRecordsApplied!==true){
@@ -2005,7 +2038,56 @@
       const alliedCountryIds=list(war.coalition?.attackerCountryIds).map(String);
       const countries=[...new Set([hostId,...alliedCountryIds])].map(countryId=>registry.countries?.[countryId]).filter(Boolean);
       const targetSites=state.dungeonSites.filter(site=>String(site.ownerDemonLordId||"")===targetLordId&&site.tileId);
-      if(!targetSites.length)continue;
+      const targetLord=state.rivalDemonLords.find(item=>String(item.id)===targetLordId);
+      const targetTerritoryCount=Math.max(1,number(targetLord?.territoryCount,targetLord?.territoryIds?.length||targetSites.length||1));
+      if(war.initialTargetTerritoryCount==null)war.initialTargetTerritoryCount=targetTerritoryCount;
+      if(war.initialHostPopulation==null)war.initialHostPopulation=Math.max(1,number(host.startingPopulation,number(host.currentPopulation,1)));
+      if(war.initialHostActiveAdventurers==null)war.initialHostActiveAdventurers=Math.max(1,number(host.activeAdventurerCount,0));
+      const initialHostPartyCount=Math.max(0,list(host.partyIds).length);
+      if(war.initialHostPartyCount==null)war.initialHostPartyCount=initialHostPartyCount;
+      let termination=null;
+      if(war.defenderEliminated||targetLord?.status==="dead"||number(targetLord?.territoryCount,targetLord?.territoryIds?.length??1)<=0){
+        termination="demon_lord_eliminated";
+      }else if(war.metrics.territoriesCaptured>=Math.max(1,Math.ceil(war.initialTargetTerritoryCount*0.5))&&
+        war.metrics.attackerLosses>=Math.max(5,Math.ceil(war.initialHostActiveAdventurers*0.25))){
+        termination="pyrrhic_withdrawal";
+      }else if(war.hostForcesWiped===true||
+        (war.initialHostPartyCount>0&&number(host.activeAdventurerCount)<=0&&
+         !Object.values(world?.expeditions?.parties||{}).some(expedition=>expedition.warId===war.id&&expedition.warSide==="attacker"&&ACTIVE_EXPEDITION_STATUSES.has(String(expedition.status))))){
+        termination="national_force_wiped";
+      }else if(war.metrics.attackerPopulationLosses>=war.initialHostPopulation*0.25){
+        termination="national_casualty_tolerance";
+      }else{
+        const available=availableParties(registry,host);
+        const origin=available.length?partyOrigin(world,available[0],host,options):countryAnchor(host,options);
+        const reinforcementDistance=origin&&targetSites.length
+          ?Math.min(...targetSites.map(site=>estimateDistance(world,tiles,origin,site.tileId,options)).filter(Number.isFinite))
+          :Infinity;
+        if(war.metrics.attackerLosses>0&&reinforcementDistance>30)termination="reinforcement_impractical";
+        const threat=countryThreatState(state,hostId);
+        const greaterThreat=number(threat.value)>=85&&String(threat.targetDemonLordId||"")!==targetLordId;
+        const overlappingWar=Object.values(warManagement.ensure(world,day*3).records).some(other=>
+          other&&other.id!==war.id&&other.status==="active"&&(
+            String(other.attacker?.countryId||"")===hostId||String(other.defender?.countryId||"")===hostId));
+        if(greaterThreat||overlappingWar)termination="reprioritized_greater_threat";
+      }
+      if(termination){
+        if(termination==="national_casualty_tolerance"){
+          for(const allyId of list(war.coalition?.attackerCountryIds).map(String)){
+            if(allyId===hostId)continue;
+            const ally=registry.countries?.[allyId];if(ally)adjustReputation(ally,"reputation",5);
+          }
+        }
+        war.terminationReason=termination;
+        warManagement.settleWar(world,war,currentTurn,{result:termination,force:true});
+        logEvent(state,engineState,day,"vengeance_war_ended","The Vengeance campaign ended: "+termination.replace(/_/g," ")+".",{warId:war.id,countryId:hostId,targetDemonLordId:targetLordId});
+        continue;
+      }
+      if(!targetSites.length){
+        if(targetLord&&targetLord.status!=="dead")continue;
+        warManagement.settleWar(world,war,currentTurn,{result:"demon_lord_eliminated",force:true});
+        continue;
+      }
       const targetLoad=new Map();
       for(const operation of Object.values(state.pendingOperations||{})){
         if(operation?.warId!==war.id||operation.status!=="in_transit")continue;
