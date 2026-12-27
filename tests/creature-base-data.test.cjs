@@ -222,3 +222,47 @@ test("class specialization raises the stat profile and changes preferred equipme
   assert.equal(unit.equipment.staff.weaponType, "Staff");
   assert.equal(unit.equipment.weapon, null);
 });
+
+
+test("universal starter creatures carry explicit anatomy and humanoid base damage", () => {
+  const expected = {
+    slime: [false, 1],
+    rat: [false, 4],
+    bat: [false, 5],
+    wolf: [false, 7],
+    goblin: [true, 1],
+    kobold: [true, 1],
+    orc: [true, 1],
+    dark_elf: [true, 1]
+  };
+  for (const [id, [humanoid, damage]] of Object.entries(expected)) {
+    const unit = units[id];
+    assert.ok(unit, "missing universal base creature " + id);
+    assert.equal(unit.isHumanoid, humanoid, id + " humanoid flag");
+    assert.equal(unit.canUseWeapons, humanoid, id + " weapon capability");
+    assert.equal(unit.damage, damage, id + " base damage");
+    assert.equal(unit.baseStats.damage, damage, id + " baseStats damage");
+    assert.ok(unit.damage * E.maxStackForSize(unit.size) <= 68,
+      id + " natural stack output must remain within the large-single-creature reference");
+  }
+});
+
+test("S-rank class specialization begins with two S attributes and other A attributes", () => {
+  const system = window.GameSkillSystem;
+  const catalogue = system.build([
+    { id: "test-a-class", class_name: "A Veteran", rank: "A", category: "Physical Fighter" },
+    { id: "test-s-class", class_name: "S Grandmaster", rank: "S", category: "Melee Fighter" }
+  ]);
+  const unit = {
+    id: "s-specialization-test", level: 50, rank: "A", overallRank: "A", classRank: "A",
+    statRanks: { Magic: "A", Mana: "A", Body: "A", Power: "A", Knowledge: "A" },
+    classProgression: {
+      currentClassId: "test-a-class", currentClassLevel: 50, characterLevel: 50,
+      previousClasses: [], classUnlocks: [], unlockedSkills: [], unlockedPassives: [],
+      unlockedUltimates: [], unlockedMilestones: []
+    }
+  };
+  system.specialize(unit, catalogue.classes["test-s-class"], catalogue, 50);
+  assert.equal(unit.rank, "S");
+  assert.deepEqual(unit.statRanks, { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "A" });
+});
