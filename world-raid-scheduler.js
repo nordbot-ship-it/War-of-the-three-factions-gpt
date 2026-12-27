@@ -2363,6 +2363,56 @@
     }
     war.diplomacyPenaltiesApplied=true;
   }
+  function processHumanHumanWarDeclarations(world,engineState,state,day){
+    if(!warManagement||!registryOf(engineState)?.initialized)return [];
+    const registry=registryOf(engineState),turn=Math.max(1,Math.floor(Number(day)*3)),declared=[];
+    const activeWars=Object.values(warManagement.ensure(world,turn).records).filter(war=>
+      war&&war.status==="active"&&war.kind==="human_human");
+    const countries=Object.values(registry.countries||{}).filter(Boolean)
+      .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    const activeCountryIds=new Set(activeWars.flatMap(war=>[String(war.attacker?.countryId||""),String(war.defender?.countryId||"")]));
+    for(const country of countries){
+      if(activeCountryIds.has(String(country.id)))continue;
+      const leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
+      const neighbours=list(country.neighborIds).map(String).sort();
+      for(const neighbourId of neighbours){
+        if(String(country.id).localeCompare(neighbourId)>=0)continue;
+        const target=registry.countries?.[neighbourId];
+        if(!target||activeCountryIds.has(neighbourId))continue;
+        if(activeWars.some(war=>
+          [String(war.attacker?.countryId||""),String(war.defender?.countryId||"")].includes(String(country.id))&&
+          [String(war.attacker?.countryId||""),String(war.defender?.countryId||"")].includes(neighbourId)))continue;
+        const sourceRecord=countryOrderRecord(engineState,country),targetRecord=countryOrderRecord(engineState,target);
+        const forward=String(sourceRecord?.relationships?.[String(target.name||target.id)]||sourceRecord?.relationship||"neutral").toLowerCase();
+        const reverse=String(targetRecord?.relationships?.[String(country.name||country.id)]||targetRecord?.relationship||"neutral").toLowerCase();
+        const hostile=new Set(["hostile","at_war"]).has(forward)||new Set(["hostile","at_war"]).has(reverse);
+        const unfriendly=forward==="unfriendly"||reverse==="unfriendly";
+        const targetAlreadyBusy=activeWars.some(war=>
+          String(war.attacker?.countryId||"")===neighbourId||String(war.defender?.countryId||"")===neighbourId);
+        const populationRatio=number(target.currentPopulation,1)/Math.max(1,number(country.currentPopulation,1));
+        const opportunistic=(populationRatio<=0.62||targetAlreadyBusy)&&traits.aggression>=72&&traits.ambition>=65;
+        if(!hostile&&!unfriendly&&!opportunistic)continue;
+        const base=hostile?0.002:unfriendly?0.001:0.0005;
+        const chance=clamp(base+traits.aggression*0.00011+traits.ambition*0.00008,0.001,0.024);
+        if(roll(world,String(country.id)+"|human-war-decision|"+neighbourId,day)>=chance)continue;
+        try{
+          const record=warManagement.declareHumanWar(world,{
+            turn,kind:"human_human",attackingCountry:country,defendingTarget:target
+          });
+          declared.push({warId:record.id,attackingCountryId:String(country.id),defendingCountryId:neighbourId});
+          logEvent(state,engineState,day,"human_war_declared",
+            country.name+" declared war on "+target.name+".",
+            {warId:record.id,attackingCountryId:country.id,defendingCountryId:target.id,reason:hostile?"hostile_relations":unfriendly?"unfriendly_relations":"opportunistic_expansion"});
+          activeCountryIds.add(String(country.id));activeCountryIds.add(neighbourId);
+          break;
+        }catch(error){
+          appendHistory(state,{day,type:"human_war_declaration_failed",countryId:country.id,targetCountryId:neighbourId,error:String(error?.message||error)});
+        }
+      }
+    }
+    return declared;
+  }
+
   function processHumanHumanWars(world,tiles,engineState,state,day,options={}){
     if(!warManagement||!registryOf(engineState)?.initialized)return [];
     const registry=registryOf(engineState),processed=[];
@@ -2516,6 +2566,7 @@
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
       processRivalDivineWarDeclarations(world,engineState,state,current);
+      processHumanHumanWarDeclarations(world,engineState,state,current);
       processHumanHumanWars(world,tiles,engineState,state,current,runtimeOptions);
       processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
       const globalTurn=Math.max(1,Math.floor(number(options.globalTurn,current*3)));
@@ -2539,7 +2590,7 @@
   }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,processAutoBattles,
-    processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,declareEligibleVengeanceWars,
+    processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel
