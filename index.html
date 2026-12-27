@@ -1616,8 +1616,7 @@ window.addEventListener('message',async event=>{
          const game=state.dungeonState||{},unitIds=new Set((game.units||[]).map(member=>String(member.id))),vassalIds=new Set((game.vassals||[]).map(member=>String(member.id)));
          return getPlayerMarchRoster().map(member=>({...member,_raidMemberType:String(member.id)==="player"?"player":vassalIds.has(String(member.id))?"vassal":unitIds.has(String(member.id))?"unit":"member"}));
         },
-        getRivalDemonLordActor:id=>raidProfiles.getRivalDemonLordActor(id),
-        onRivalRaidRosterUpdated:(id,roster)=>raidProfiles.onRivalRaidRosterUpdated(id,roster),
+        ...buildRivalDemonLordRaidProfileSchedulerAdapters(raidProfiles),
         completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
         resolveBattle:context=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
