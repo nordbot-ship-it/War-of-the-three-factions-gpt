@@ -1,22 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-global.window = {
-  GameItemCatalog: {
-    get: () => null,
-    list: () => [],
-    register: () => null,
-    createInstance: () => null,
-    recipes: {}
-  },
-  GameSkillCatalogue: {
-    classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
-      classId: "world-test-" + rank,
-      className: "World Test " + rank + " Class",
-      rank,
-      category: "Physical Fighter"
-    }]))
-  }
+global.window = {};
+require("../items.js");
+window.GameSkillCatalogue = {
+  classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
+    classId: "world-test-" + rank,
+    className: "World Test " + rank + " Class",
+    rank,
+    category: "Physical Fighter"
+  }]))
 };
 
 require("../data/monster_catalogue.js");
