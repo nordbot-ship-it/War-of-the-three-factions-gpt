@@ -8,7 +8,7 @@
 
 ### Confirmed behavior — USER-SPECIFIED
 
-1. A valid capture attempt must not check Prison Cell capacity and must not reserve a cell. Lack of an available cell must never reject a capture attempt before its normal Battle Point cost and capture roll.
+1. A valid capture attempt, including an accepted group surrender, must not check Prison Cell capacity and must not reserve a cell. Lack of an available cell must never reject ordinary capture before its normal Battle Point cost and capture roll, or reject an otherwise accepted group surrender.
 2. A successful capture becomes a **temporary battlefield captive**. It remains tied to the current engagement and eligible for the existing same-engagement rescue behavior while surviving invaders remain in the dungeon.
 3. Capacity is checked only when the surviving invaders have fled and temporary captives are about to enter permanent custody. The finalization guard must continue to wait until every invader is captured, escaped, defeated, or dead.
 4. At that transfer point, allocate a currently available Prison Cell to each captive. Existing permanent prisoners occupy capacity. Newly transferred captives consume capacity sequentially during the same finalization, so one raid can fill a cell up to its eight-prisoner limit and use additional cells if present.
@@ -25,7 +25,7 @@
 
 ### Expected implementation files
 
-- `engine.js` — remove capacity gating and reservation from `combatCapture` and temporary-captive creation; make occupancy reflect only permanent cell occupants; allocate a free cell inside `finalizeTemporaryCaptives` immediately before each transfer; execute only when no cell is free at that moment. Ignore stale `reservedCellId` values on temporary captive records from older in-progress saves when finalizing; re-evaluate current capacity.
+- `engine.js` — remove capacity gating and reservation from `combatCapture`, `enemy_surrender`, and temporary-captive creation; keep group surrender staging atomic; make occupancy reflect only permanent cell occupants; allocate a free cell inside `finalizeTemporaryCaptives` immediately before each transfer; execute only when no cell is free at that moment. Ignore stale `reservedCellId` values on temporary captive records from older in-progress saves when finalizing; re-evaluate current capacity.
 - `tests/prisoner-rescue.test.cjs` — replace early-rejection tests and add regressions for capture with no cell, a full cell at capture time that becomes available before transfer, full-at-transfer automatic execution, and multiple captives filling capacity sequentially. Keep and rerun the existing engagement-rescue tests.
 - `SYSTEMS.md` — document that temporary captives do not occupy cells and that the capacity check occurs at permanent transfer after invaders are gone.
 - `DESIGN_DECISIONS.md` — record this as the confirmed permanent custody/capacity rule.
@@ -33,7 +33,7 @@
 
 ### Acceptance criteria
 
-1. A downed invader can be captured with no Prison Cell built; the capture attempt still uses the normal 8 BP cost and chance, and a successful captive remains temporary until finalization.
+1. A downed invader can be captured with no Prison Cell built; the capture attempt still uses the normal 8 BP cost and chance, and a successful captive remains temporary until finalization. An accepted group surrender likewise stages all targets as temporary captives without checking or reserving capacity.
 2. Capturing is allowed while all existing cells are full; temporary captives have no reserved cell and do not consume capacity.
 3. If a cell becomes available before the invaders leave, the captive is transferred into that cell instead of executed.
 4. If no cell is available after all invaders are captured/escaped/defeated/dead, the captive is automatically executed and the existing death, prisoner-history, political-consequence, and event paths run.
