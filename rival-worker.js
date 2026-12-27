@@ -36,7 +36,7 @@ function databaseAdapter(db,databaseId){
 
 let db=null;
 self.onmessage=async({data})=>{
- const {index,targetGlobalTurn,databaseId,seed,runtimeItems,intelligenceTargets}=data;
+ const {index,targetGlobalTurn,databaseId,seed,runtimeItems,intelligenceTargets,diplomacyContext}=data;
  try{
   // Items registered during play must exist before items.js reads them.
   if(runtimeItems)storedItems.set('wotf.runtimeItems.v1',runtimeItems);
@@ -50,7 +50,7 @@ self.onmessage=async({data})=>{
  }catch(error){self.postMessage({type:'load-failed',message:String(error?.message||error)});return;}
  try{
   const result=await runRivalTurns({
-   engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,
+   engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,diplomacyContext,
    io:databaseAdapter(db,databaseId),
    onRecordsSaved:actors=>self.postMessage({type:'actors-saved',actors,day:Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)}),
    onProgress:progress=>self.postMessage({type:'progress',progress,completed:{
