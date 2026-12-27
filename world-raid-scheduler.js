@@ -2055,6 +2055,177 @@
     }
     return dispatched;
   }
+  function countryWarTargetTiles(world, country) {
+    const atlas=world?.countries?.territoryCountry||{};
+    const owned=list(country?.territoryIds).map(String);
+    const critical=new Set(["city","town","port","castle","capital"]);
+    const targets=owned.filter(tileId=>critical.has(String(world?.tileSets?.[tileId]||"").toLowerCase())&&
+      String(atlas[tileId]||country?.id)===String(country?.id));
+    const capital=String(country?.capitalTerritoryId||country?.capitalTileId||country?.capitalId||"");
+    if(capital&&owned.includes(capital)&&!targets.includes(capital))targets.unshift(capital);
+    return targets.length?targets:owned;
+  }
+  function warPartyPower(registry,party){
+    const members=partyMembers(registry,party);
+    return members.reduce((sum,member)=>sum+
+      4+partyRankScore({rank:member.overallRank||member.rank},registry)*3+
+      Math.max(1,number(member.level,1))*0.35,0);
+  }
+  function countryWarParticipation(country,party,war,day,world,engineState){
+    party.warParticipation=object(party.warParticipation);
+    const existing=party.warParticipation[war.id];
+    if(existing==="refused"||existing==="fled")return existing;
+    if(existing==="volunteer"||existing==="conscripted")return existing;
+    const force=country.forcedConscription===true||number(country.infamy)>=60||number(country.reputation,50)<=20;
+    if(force){
+      party.warParticipation[war.id]="conscripted";
+      country.forcedConscriptionCount=Math.max(0,Math.floor(number(country.forcedConscriptionCount)))+1;
+      logEvent(world.expeditions.scheduler,engineState,day,"war_party_conscripted",party.name+" was forcibly conscripted by "+country.name+".",{warId:war.id,countryId:country.id,partyId:party.id});
+      return "conscripted";
+    }
+    const morality=partyMorality(registryOf(engineState),party),traits=leaderTraits(registryOf(engineState),country);
+    const chance=clamp(0.48+(number(country.reputation,50)-50)*0.002+
+      (morality-50)*0.002+(traits.loyalty-50)*0.001+(traits.patriotism-50)*0.001,0.1,0.9);
+    if(roll(world,war.id+"|human-war-participation|"+party.id,day)>=chance){
+      party.warParticipation[war.id]="refused";
+      return "refused";
+    }
+    party.warParticipation[war.id]="volunteer";
+    if(!list(party.warInfamyAppliedTo).includes(war.id)){
+      party.infamy=clamp(number(party.infamy)+15,0,100);
+      adjustReputation(party,"reputation",-10);
+      party.warInfamyAppliedTo=list(party.warInfamyAppliedTo);
+      party.warInfamyAppliedTo.push(war.id);
+    }
+    return "volunteer";
+  }
+  function applyHumanWarCountryPenalties(war,engineState,state,day){
+    if(war.diplomacyPenaltiesApplied)return;
+    const registry=registryOf(engineState);
+    for(const countryId of [war.attacker?.countryId,war.defender?.countryId].filter(Boolean)){
+      const country=registry?.countries?.[String(countryId)];
+      if(!country)continue;
+      country.infamy=clamp(number(country.infamy)+20,0,100);
+      adjustReputation(country,"reputation",-15);
+      country.lastHumanWarDeclarationDay=day;
+      for(const other of Object.values(registry.countries||{})){
+        if(!other||String(other.id)===String(country.id))continue;
+        const otherRecord=countryOrderRecord(engineState,other);
+        if(otherRecord){
+          otherRecord.relationships=object(otherRecord.relationships);
+          const name=String(country.name||country.id);
+          const current=String(otherRecord.relationships[name]||otherRecord.relationship||"neutral").toLowerCase();
+          if(current==="allied"||current==="friendly"||current==="cooperative")otherRecord.relationships[name]="neutral";
+          else if(current==="neutral")otherRecord.relationships[name]="unfriendly";
+        }
+      }
+      logEvent(state,engineState,day,"human_country_war_penalty",country.name+" suffered major diplomatic infamy for participating in a human war.",{warId:war.id,countryId:country.id});
+    }
+    war.diplomacyPenaltiesApplied=true;
+  }
+  function processHumanHumanWars(world,tiles,engineState,state,day,options={}){
+    if(!warManagement||!registryOf(engineState)?.initialized)return [];
+    const registry=registryOf(engineState),processed=[];
+    const wars=Object.values(warManagement.ensure(world,day*3).records).filter(war=>
+      war&&war.status==="active"&&war.kind==="human_human");
+    for(const war of wars){
+      applyHumanWarCountryPenalties(war,engineState,state,day);
+      const sides={
+        attacker:{countryId:String(war.attacker?.countryId||""),opponentId:String(war.defender?.countryId||"")},
+        defender:{countryId:String(war.defender?.countryId||""),opponentId:String(war.attacker?.countryId||"")}
+      };
+      const deployed={attacker:[],defender:[]},sideCountries={};
+      for(const [side,info] of Object.entries(sides)){
+        const country=registry.countries?.[info.countryId],enemy=registry.countries?.[info.opponentId];
+        if(!country||!enemy)continue;
+        sideCountries[side]=country;
+        const targetTiles=countryWarTargetTiles(world,enemy);
+        const parties=list(country.partyIds).map(id=>registry.parties?.[String(id)]).filter(party=>party&&String(party.countryId)===String(country.id))
+          .sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
+        for(const party of parties){
+          if(!warManagement.canDeployWarParty(world,war.id,side,day*3))break;
+          const participation=countryWarParticipation(country,party,war,day,world,engineState);
+          if(participation==="refused"||participation==="fled")continue;
+          if(!partyAvailable(registry,party))continue;
+          const origin=partyOrigin(world,party,country,options);
+          if(!origin||!targetTiles.length)continue;
+          const loads=targetTiles.map(tileId=>({
+            tileId,
+            load:Object.values(state.pendingOperations||{}).filter(op=>op?.warId===war.id&&op.warSide===side&&op.status==="in_transit"&&
+              String(op.destinationTileId)===String(tileId)).length,
+            distance:estimateDistance(world,tiles,origin,tileId,options)
+          })).filter(item=>Number.isFinite(item.distance)).sort((a,b)=>a.load-b.load||a.distance-b.distance||a.tileId.localeCompare(b.tileId));
+          const target=loads[0];
+          if(!target)continue;
+          const targetSite={
+            id:"human-war-territory-"+target.tileId,tileId:target.tileId,
+            name:String(world?.tileSets?.[target.tileId]||"Strategic Territory").replace(/_/g," "),
+            ownerCountryId:enemy.id,ownerFaction:countryFaction(enemy),rank:"E",
+            resourceImpact:100,xpZone:false,lootPotential:0,publicKnowledge:true
+          };
+          const expedition=dispatchParty(world,engineState,state,country,party,{
+            mission:"war_attack",targetSite,targetCountryId:enemy.id,warId:war.id,warSide:side
+          },day,options);
+          if(!expedition)continue;
+          deployed[side].push({party,power:warPartyPower(registry,party),expedition});
+        }
+      }
+      const partiesBySide={attacker:deployed.attacker.map(item=>({power:item.power})),
+        defender:deployed.defender.map(item=>({power:item.power}))};
+      const scores={};
+      for(const side of ["attacker","defender"]){
+        const country=sideCountries[side];
+        if(!country){scores[side]=0;continue;}
+        scores[side]=warManagement.calculateWarSideStrength(country,partiesBySide[side],{});
+        war.metrics["strategicScore"+side[0].toUpperCase()+side.slice(1)]=scores[side];
+      }
+      const sideA=sideCountries.attacker,sideD=sideCountries.defender;
+      if(sideA&&sideD&&scores.attacker>0&&scores.defender>0){
+        const casualtyA=Math.max(0,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
+        const casualtyD=Math.max(0,Math.floor(Math.min(scores.attacker,scores.defender)*0.001));
+        const lossA=warManagement.recordPopulationCasualties(sideA,casualtyA).applied;
+        const lossD=warManagement.recordPopulationCasualties(sideD,casualtyD).applied;
+        war.metrics.attackerLosses+=lossA;war.metrics.defenderLosses+=lossD;
+        war.metrics.attackerPopulationLosses+=lossA;war.metrics.defenderPopulationLosses+=lossD;
+        // Periodic territorial engagements happen only at strategic settlements.
+        if(day-number(war.lastTerritorialBattleDay,war.declaredDay)>=10){
+          const stronger=scores.attacker>=scores.defender?"attacker":"defender";
+          const ratio=Math.max(scores.attacker,scores.defender)/Math.max(1,Math.min(scores.attacker,scores.defender));
+          if(ratio>=1.12){
+            const winner=sideCountries[stronger],loser=stronger==="attacker"?sideD:sideA;
+            const targetTiles=countryWarTargetTiles(world,loser).filter(tileId=>
+              !war.territoryChanges.some(change=>String(change.territoryId)===String(tileId)&&String(change.toOwnerId)===String(winner.id)));
+            const tileId=targetTiles[0];
+            if(tileId){
+              const fromAlignment=world?.owners?.[tileId]||"neutral";
+              warManagement.recordTerritoryChange(world,war.id,{territoryId:tileId,fromOwnerId:loser.id,
+                toOwnerId:winner.id,fromAlignment,toAlignment:fromAlignment},day*3);
+              war.lastTerritorialBattleDay=day;
+              war.metrics["territories"+(stronger==="attacker"?"Captured":"Lost")]+=1;
+            }
+          }
+        }
+        const eliminatedSide=number(sideA.currentPopulation)<=0?"attacker":number(sideD.currentPopulation)<=0?"defender":null;
+        if(eliminatedSide){
+          const result=warManagement.resolveHumanHumanWar(world,war.id,{
+            attackerStrength:scores.attacker,defenderStrength:scores.defender,
+            attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses,
+            eliminatedSide
+          },day*3);
+          processed.push({warId:war.id,result:result?.result||null});
+          continue;
+        }
+        if(day-war.declaredDay+1>=90){
+          const result=warManagement.resolveHumanHumanWar(world,war.id,{
+            attackerStrength:scores.attacker,defenderStrength:scores.defender,
+            attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses
+          },day*3);
+          if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
+        }
+      }
+    }
+    return processed;
+  }
   function processDay(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
@@ -2070,6 +2241,7 @@
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
+      processHumanHumanWars(world,tiles,engineState,state,current,runtimeOptions);
       processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
       const globalTurn=Math.max(1,Math.floor(number(options.globalTurn,current*3)));
       processVengeanceCampaigns(world,tiles,engineState,state,current,{...runtimeOptions,globalTurn});
@@ -2092,7 +2264,7 @@
   }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,processAutoBattles,
-    processVengeanceCampaigns,
+    processVengeanceCampaigns,processHumanHumanWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel
