@@ -1653,18 +1653,22 @@ window.addEventListener('message',async event=>{
   const reportedDay=Math.max(previousDay,Number(data.day)||previousDay);
   if(window.WarManagement&&state.world){
    try{
+    const getWarLord=lordId=>{
+     if(String(lordId)==="player")return state.dungeonState?.player||null;
+     return (state.world?.expeditions?.scheduler?.rivalDemonLords||[]).find(item=>String(item.id)===String(lordId))||null;
+    };
+    const isWarLordAlive=participant=>{
+     if(participant?.type!=="demon_lord")return true;
+     const lord=getWarLord(participant.demonLordId);
+     return !!lord&&String(lord.status||"active")!=="dead"&&Number(lord.hp??1)>0;
+    };
     const warTurnResult=window.WarManagement.processTurn(state.world,state.globalTurn,{
-     getLord:lordId=>String(lordId)==="player"?state.dungeonState?.player:
-      (state.world?.rivalDemonLordRecords?.[String(lordId)]||null),
-     evaluateDivineWar:war=>{
-      const attackerAlive=war.attacker?.type!=="demon_lord"||String(war.attacker.demonLordId)!=="player"||
-       (state.dungeonState?.player?.status!=="dead"&&Number(state.dungeonState?.player?.hp||1)>0);
-      const rivalRecords=state.world?.rivalDemonLordRecords||{};
-      const defenderAlive=war.defender?.type!=="demon_lord"||String(war.defender.demonLordId)!=="player"||
-       (state.dungeonState?.player?.status!=="dead"&&Number(state.dungeonState?.player?.hp||1)>0)||
-       (rivalRecords[String(war.defender.demonLordId)]?.status!=="dead");
-      return {result:"time_expired",attackerAlive,defenderAlive};
-     }
+     getLord:getWarLord,
+     evaluateDivineWar:war=>({
+      result:"time_expired",
+      attackerAlive:isWarLordAlive(war.attacker),
+      defenderAlive:isWarLordAlive(war.defender)
+     })
     });
     if(warTurnResult.settled.length)syncWorldRaidStateToDungeon();
    }catch(error){console.error("War management turn processing failed:",error);}
