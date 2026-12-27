@@ -371,11 +371,17 @@
     if(ids.length>64)ids.splice(0,ids.length-64);
     conduct[field]=ids;
   }
+  function rememberConductOffenderForVictim(s,target,targetId,field,offenderId){
+    rememberConductOffender(target,field,offenderId);
+    const registry=s.world?.order?.namedAdventurers;
+    const persistent=registry?.adventurers?.[String(targetId)]||registry?.governmentHeads?.[String(targetId)];
+    if(persistent&&persistent!==target)rememberConductOffender(persistent,field,offenderId);
+  }
   function recordBetrayal(s,actorId,targetId,style="self_serving"){
     const actor=findCharacter(s,actorId),target=findCharacter(s,targetId);if(!actor||!target)throw new Error("Betrayal requires two existing characters.");
     const d=actor.isNamedAdventurer?ensureMorality(actor):ensureDisloyaltyProfile(actor);
     d.betrayals++;
-    rememberConductOffender(target,"betrayedByIds",actorId);
+    rememberConductOffenderForVictim(s,target,targetId,"betrayedByIds",actorId);
     if(actor.isNamedAdventurer)actor.morality=clamp(actor.morality-8,0,100);
     else d.secrets.push({type:"betrayal",targetId,style,turn:s.meta?.turn||0});
     adjustRelationship(s,targetId,actorId,{trust:-18,bond:-8});
@@ -388,7 +394,7 @@
     else for(const targetId of targetIds)d.secrets.push({type:"abandonment",targetId,turn:s.meta?.turn||0});
     for(const targetId of targetIds){
       const target=findCharacter(s,targetId);if(!target)continue;
-      rememberConductOffender(target,"abandonedByIds",actorId);
+      rememberConductOffenderForVictim(s,target,targetId,"abandonedByIds",actorId);
       adjustRelationship(s,targetId,actorId,{trust:-12,bond:-5});
     }
     return {recorded:true,count:d.abandonments,morality:actor.morality};
