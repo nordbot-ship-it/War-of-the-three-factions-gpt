@@ -5,6 +5,7 @@ const {
   buildRivalDemonLordWorldRaidActor,
   buildRivalDemonLordRaidMembers,
   filterRivalDemonLordMarchPartyMembers,
+  filterRivalDemonLordHomeDefenseMembers,
   applyRivalDemonLordRaidRosterToSimulation,
   mergeRivalDemonLordWorldRaidActor
 } = require("../rival-runner.js");
@@ -403,6 +404,45 @@ test("home defenders keep the Demon Lord and local garrison while outgoing march
   });
   assert.deepEqual(marching.map(member => member.id), ["vassal-home"]);
   assert.deepEqual(defenders.map(member => member.id), [lord.id, "vassal-home", "ordinary-home-stack"]);
+});
+
+test("home defense excludes only members physically listed on an active travelling expedition", () => {
+  const lord = makeLord({
+    level: 4,
+    vassals: [
+      { id: "home-vassal", status: "loyal", hp: 100, maxHp: 100, stackUnitId: "home-stack" },
+      { id: "march-vassal", status: "loyal", hp: 100, maxHp: 100, stackUnitId: "march-stack" }
+    ],
+    armies: { stacks: [
+      { id: "home-stack", status: "active", hp: 100, maxHp: 100, count: 2, vassalIds: ["home-vassal"], vassalLeaderId: "home-vassal" },
+      { id: "march-stack", status: "active", hp: 100, maxHp: 100, count: 2, vassalIds: ["march-vassal"], vassalLeaderId: "march-vassal" },
+      { id: "unattached-home-guard", status: "active", hp: 500, maxHp: 500, count: 10 }
+    ] }
+  });
+  const fullHomeRoster = buildRivalDemonLordRaidMembers(lord, { marching: false });
+  const travellingIds = [
+    "march-vassal",
+    "march-stack"
+  ];
+  const home = filterRivalDemonLordHomeDefenseMembers(fullHomeRoster, travellingIds);
+  assert.deepEqual(home.map(member => member.id), [
+    lord.id,
+    "home-vassal",
+    "home-stack",
+    "unattached-home-guard"
+  ]);
+
+  // When the Lord is actually included in the expedition's member IDs, he is
+  // removed from home defense. Merely creating a marching roster is not enough.
+  const lordTravelled = filterRivalDemonLordHomeDefenseMembers(fullHomeRoster, [
+    lord.id,
+    ...travellingIds
+  ]);
+  assert.deepEqual(lordTravelled.map(member => member.id), [
+    "home-vassal",
+    "home-stack",
+    "unattached-home-guard"
+  ]);
 });
 
 test("battle results update the Vassal record, its proxy unit, and its attached stack independently", () => {
