@@ -2495,3 +2495,22 @@ The current party reorganization code recognizes a betrayal relationship only as
 8. Focused scheduler, engine conduct, migration, and relevant lifecycle tests pass. JavaScript syntax and embedded-page checks pass.
 9. No save format, IndexedDB schema/version, migration, or unrelated diplomacy rule changes are introduced.
 
+
+
+### User-approved amendment — preserve a two-member minimum after forced departure
+
+The user approved the proposed deterministic betrayal/abandonment departure behavior and specified that a singleton party should be resolved by generating a replacement Adventurer in the world roster and charging that replacement against the country's population.
+
+Implementation interpretation using the engine's existing population model:
+- If removing the victim leaves the source party with exactly one member, create one new named Adventurer and add it to the same party.
+- Draw the new Adventurer from that country's existing reserve population: decrement `country.reservePopulation` by one, increment `country.activePopulation`, `country.activeAdventurerCount`, and `registry.totalActive`, and add the member to `registry.adventurers`, `country.adventurerIds`, and the party roster.
+- Do not increment `country.currentPopulation` or `registry.totalPopulation`: the new Adventurer is converted from an existing country resident, not added as new population. This keeps `currentPopulation = activePopulation + reservePopulation` and global population accounting consistent.
+- Use the engine's canonical named-Adventurer constructor and country-order/rank-pool synchronization rather than cloning an existing character.
+- If the country has no reserve population available, do not create an unbudgeted resident or allow reserve counts to go negative; retain a valid singleton party until the country has a resident available for conversion.
+- The departing victim remains unassigned only when there is no legal party destination; the source party's replacement is a separate new Adventurer and does not reattach the victim.
+
+Acceptance additions:
+1. A same-country forced departure from a two-member source party leaves the original survivor plus one newly generated Adventurer in the source party.
+2. The replacement has a unique ID, correct country/party affiliation, canonical Human Adventurer profile and registry record, and is included in country adventurer IDs/order pools.
+3. Reserve population decreases by exactly one; active Adventurer and active population counts increase by one; current country population and global total population remain unchanged.
+4. With no available reserve population, the party remains a valid singleton and all population/active counters remain nonnegative and consistent.
