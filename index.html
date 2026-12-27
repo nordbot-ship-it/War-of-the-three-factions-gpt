@@ -344,7 +344,7 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
   const lordId=String(lord.id),travellingIds=travellingMemberIdsByLord.get(lordId)||new Set();
   const fullHomeRoster=buildRivalDemonLordRaidRoster(lord,sim,{marching:false});
   const marchingRoster=buildRivalDemonLordRaidRoster(lord,sim,{marching:true});
-  const defenderRoster=fullHomeRoster.filter(member=>!travellingIds.has(String(member.id)));
+  const defenderRoster=filterRivalDemonLordHomeDefenseMembers(fullHomeRoster,[...travellingIds]);
   const schedulerActor=(scheduler.rivalDemonLords||[]).find(item=>String(item.id)===lordId)||null;
   const fallbackActor={id:lordId,name:String(lord.name||"Rival Demon Lord"),countryId:lord.countryId||null,faction:"chaos",
    tileId:String(lord.homeTerritoryId||lord.territoryIds?.[0]||""),status:lord.status||"active",
