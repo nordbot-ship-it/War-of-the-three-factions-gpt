@@ -1249,6 +1249,20 @@ test("a betrayed member is strongly motivated to leave even for a similarly rank
   assert.ok(game.third.lastPartyChangeDay === 11);
 });
 
+test("severely low Trust or Bond alone strongly motivates a member to leave", () => {
+  const lowTrust = partyReorganizationFixture();
+  lowTrust.engineState.relationships["m3::m1"] = { trust: 25, bond: 20 };
+  const trustSeed = findSeed("party-reorganization|c1|m3|p2", value => value < 0.9, 11);
+  processReorganizationThroughDay(lowTrust, 11, trustSeed);
+  assert.equal(lowTrust.third.partyId, "p2", "very low Trust must strongly encourage departure even without a betrayal marker");
+
+  const lowBond = partyReorganizationFixture();
+  lowBond.engineState.relationships["m3::m1"] = { trust: 50, bond: 8 };
+  const bondSeed = findSeed("party-reorganization|c1|m3|p2", value => value < 0.9, 11);
+  processReorganizationThroughDay(lowBond, 11, bondSeed);
+  assert.equal(lowBond.third.partyId, "p2", "very low Bond must strongly encourage departure even without a betrayal marker");
+});
+
 test("healthy members do not churn toward parties with only a small standing advantage", () => {
   const game = partyReorganizationFixture({
     destinationParty: { fame: 20, renown: 20, reputation: 55, organizationScore: 55 }
