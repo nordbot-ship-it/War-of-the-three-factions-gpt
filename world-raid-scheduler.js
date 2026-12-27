@@ -1998,11 +1998,11 @@
       const war=warManagement.getWar(world,operation.warId,day*3);
       if(war){
         const report=outcome.battleReport||{};
+        const attackingSide=operation.warSide==="defender"?"defender":"attacker";
+        const defendingSide=attackingSide==="attacker"?"defender":"attacker";
         if(outcome.warMetricsApplied!==true){
           const battleAttackerDeaths=Math.max(0,number(outcome.attackerDeaths,number(report.attackerDeaths)));
           const battleDefenderDeaths=Math.max(0,number(outcome.defenderDeaths,number(report.defenderDeaths)));
-          const attackingSide=operation.warSide==="defender"?"defender":"attacker";
-          const defendingSide=attackingSide==="attacker"?"defender":"attacker";
           war.metrics[attackingSide+"Losses"]+=battleAttackerDeaths;
           war.metrics[defendingSide+"Losses"]+=battleDefenderDeaths;
           const popLoss=Math.max(0,number(outcome.populationCasualties,number(report.populationCasualties)));
@@ -2385,6 +2385,7 @@
           for(const party of parties){
             if(!warManagement.canDeployWarParty(world,war.id,side,currentTurn))break;
             if(!partyAvailable(registry,party))continue;
+            ensureParty(party,day);
             party.warParticipation=object(party.warParticipation);
             if(["refused","fled"].includes(String(party.warParticipation[war.id]||"")))continue;
             const origin=partyOrigin(world,party,country,options);
