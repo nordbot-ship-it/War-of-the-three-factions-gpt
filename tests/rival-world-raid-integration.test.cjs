@@ -36,8 +36,6 @@ const {
 
 const applyRivalRoster = (sim, members) => applyRivalDemonLordRaidRosterToSimulation(sim, members, E);
 
-const applyRivalRoster = (sim, members) => applyRivalDemonLordRaidRosterToSimulation(sim, members, E);
-
 function makeLord(overrides = {}) {
   return {
     id: "rival-demon-lord:T-17",
