@@ -126,6 +126,7 @@ test("human-country defenders deploy war-tagged parties against a Demon Lord div
     targetType: "human_country", target: { id: "country-b" }
   });
   const war = War.getWar(world, warSnapshot.id, 3);
+  countries["country-b"].forcedConscription = true;
 
   for (let index = 1; index <= 2; index++) {
     const memberIds = ["defender-" + index + "-a", "defender-" + index + "-b"];
