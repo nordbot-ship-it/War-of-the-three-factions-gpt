@@ -1,9 +1,9 @@
 ## Current task — Defer Prison Cell capacity checks until permanent custody
 
-**Status:** Requirements and repository diagnosis recorded; gameplay implementation is pending explicit approval of the change set below.  
+**Status:** Gameplay implementation committed; final CI verification is pending.  
 **Date:** 2026-12-26  
 **Verified pre-code main commit:** `42672527d8f7cc73ddd686ab59c74aae3ce889a4`.  
-**Verified baseline files:** `engine.js` blob `eccb252d44b9c8b6a24d695f6b4ad4fe0c5f1453`; `tests/prisoner-rescue.test.cjs` blob `1c87ca8b176e4ddb8699c82685506acf3dc04ff9`; `SYSTEMS.md` inspected on `main`.  
+**Verified pre-code baseline files:** `engine.js` blob `31a3dd6b2bed1a3743cc02728dc5eb755a3b9df4`; `tests/prisoner-rescue.test.cjs` blob `1c87ca8b176e4ddb8699c82685506acf3dc04ff9`; `SYSTEMS.md` blob `7c8835b4f5222e3c2dc89959052af11986d178a3`.  
 **Save constraint:** Preserve existing saves. No save-format/schema version change or migration is needed or authorized.
 
 ### Confirmed behavior — USER-SPECIFIED
@@ -41,6 +41,18 @@
 6. Existing same-engagement rescue behavior continues to work before permanent custody; prior-engagement captives remain ineligible.
 7. Existing saves and prisoner records remain compatible; no schema/version bump or migration.
 8. JavaScript syntax checks and the repository's configured integration-test workflow pass with zero failures.
+
+### Implementation progress — 2026-12-26
+
+- `engine.js` implementation commit: `4aca3acaf3f8ec0d5d6a01aec2df8ab14a65d4c3`. `combatCapture` no longer checks or reserves capacity; temporary captive records no longer include `reservedCellId`; cell occupancy counts only permanent prisoners; `finalizeTemporaryCaptives` finds a fresh available cell for each captive immediately before transfer and executes overflow only when no cell is free.
+- The `enemy_surrender` dialogue path also stages the entire accepted group without capacity checks or reservations, preserving atomic staging.
+- `tests/prisoner-rescue.test.cjs` regression commit: `58a381d509546925ac307f7e2cad3ea62019a3a8`. Replaced early-rejection assertions with coverage for no-cell capture, transfer-time execution, capacity freed before transfer, sequential allocation across cells, and group surrender. Existing engagement-rescue cases remain.
+- `SYSTEMS.md` documentation commit: `a11c2477a92365f90f7d82509ec59b9ed6c49033`. Durable requirements and design-decision addenda include the surrender path.
+- Old in-progress save records may still contain `reservedCellId`; finalization ignores that stale field and deletes it when creating the permanent prisoner record. No save schema/version change.
+
+### Validation in progress
+
+- GitHub Actions runs `52074721679` (run 1461), `52074757911` (run 1462), and `52074780158` (run 1463) were triggered by the source, test, and documentation commits. Engine and embedded dungeon-script syntax checks passed in runs 1461 and 1462; configured integration tests are still running.
 
 ### Implementation progress — 2026-12-26
 
