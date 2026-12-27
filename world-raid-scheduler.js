@@ -1416,6 +1416,40 @@
       const site=operation.targetSiteId
         ?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null)
         :null;
+      const currentTurn=Math.max(1,Math.floor(number(options.globalTurn,day*3)));
+      const targetLordId=String(site?.ownerDemonLordId||operation.targetDemonLordId||"");
+      if(!operation.warId&&targetLordId&&warManagement?.isProtectedFromOutside(world,{type:"demon_lord",id:targetLordId},currentTurn)){
+        operation.autoResolveAttemptDay=day;
+        operation.autoResolveError="Attack suspended: the target Demon Lord is protected by an active divine war.";
+        appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
+        continue;
+      }
+      let operationWar=null;
+      if(operation.warId&&warManagement){
+        operationWar=warManagement.getWar(world,operation.warId,currentTurn);
+        if(!operationWar||operationWar.status!=="active"){
+          operation.status="cancelled";operation.cancelledDay=day;operation.cancelReason="The associated war has ended.";
+          expedition.status="arrived";expedition.missionStatus="returned";expedition.returnedDay=day;
+          appendHistory(state,{day,type:"war_expedition_cancelled",operationId:operation.id,warId:operation.warId,reason:operation.cancelReason});
+          continue;
+        }
+        if(currentTurn<=Number(operationWar.graceUntilTurn||0)){
+          operation.autoResolveAttemptDay=day;
+          operation.autoResolveError="War grace period: no attacks are permitted until the following turn.";
+          continue;
+        }
+        const side=String(operation.warSide||"");
+        const attackerSeat=operationWar[side];
+        const targetParticipant=site?.ownerDemonLordId
+          ?{type:"demon_lord",id:String(site.ownerDemonLordId)}
+          :{type:"human_country",id:String(operation.targetCountryId||site?.ownerCountryId||"")};
+        const defenderSide=warManagement.sideForParticipant(operationWar,targetParticipant);
+        if(!attackerSeat||!defenderSide||defenderSide===side){
+          operation.autoResolveAttemptDay=day;
+          operation.autoResolveError="This target is not an opposing participant in the assigned war.";
+          continue;
+        }
+      }
       let targetKind=playerDungeonTarget(site,options)?"player_dungeon":"dungeon";
       let defenderMembers=[];
       let defenderActor=null;
@@ -1493,7 +1527,12 @@
           attackerCountryName:registry?.countries?.[String(operation.countryId||attacker.party?.countryId||"")]?.name||null,
           targetExpeditionId:targetExpeditionId?String(targetExpeditionId):null,
           destinationTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId||null,
-          mission:operation.mission,day
+          mission:operation.mission,day,
+          warId:operation.warId||null,warSide:operation.warSide||null,
+          divineWar:!!operationWar?.divine,
+          uncappedWarTroops:!!operationWar?.divine,
+          ignoreDungeonInvaderRestrictions:!!operationWar?.divine,
+          ignoreVassalUnitCaps:!!operationWar?.divine
         });
       }catch(error){
         operation.autoResolveError=String(error?.message||error);
