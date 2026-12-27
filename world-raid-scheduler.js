@@ -2015,9 +2015,11 @@
           outcome.lastCoreDestroyed===true||report.lastCoreDestroyed===true;
         // A victorious war assault on a Demon Lord's territory destroys that
         // territory's core; ordinary non-war dungeon raids remain simple raids.
-        const coreDestroyed=!!defeatedLord&&war.divine&&success&&
-          (explicitCoreDestroyed||operation.mission==="rival_attack"||operation.mission==="vengeance"||
-           operation.mission==="war_attack");
+        const coreDestroyed=!!defeatedLord&&success&&(
+          explicitCoreDestroyed||
+          (war.divine&&["rival_attack","vengeance","war_attack"].includes(String(operation.mission)))||
+          (war.kind==="human_vengeance"&&operation.mission==="vengeance")
+        );
         const territoryCaptured=outcome.territoryCaptured===true||report.territoryCaptured===true||
           coreDestroyed||(success&&war.kind==="divine_human_country"&&!!site?.ownerCountryId);
         if(defeatedLord&&(directLordKill||coreDestroyed)){
