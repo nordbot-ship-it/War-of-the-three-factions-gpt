@@ -597,6 +597,8 @@ test("rival AI selects a Vassal, operation, target and AP cost, buying only the 
   const action = actions.find(item => item.type === "intel_operation" && item.vassalId === vassal.id &&
     item.targetId === "ai-target-country" && item.method === "scouting" && item.durationDays === 2);
   assert.ok(action, "AI action list should include a legal Scout/Investigation alias operation");
+  assert.equal(action.strategicObjective, "gather_intelligence",
+    "a rival with no known raid targets should treat available field intelligence as its objective");
   assert.equal(action.apCost, 9);
   assert.equal(action.zennyCost, 55);
   assert.equal(action.rationsPurchaseCount, 4);
@@ -622,6 +624,41 @@ test("rival AI selects a Vassal, operation, target and AP cost, buying only the 
   const reportId = restored.world.intelligence.operations[operation.id].reportId;
   assert.ok(restored.world.intelligence.demonLord.reports.some(report => report.id === reportId));
   assert.equal(restored.vassals[0].intelMissionId, undefined);
+});
+
+test("rival AI marks real dungeon scouting as the highest-priority way to acquire a raid target", () => {
+  const state = createState();
+  setKnowledge(state.player, "A");
+  state.player.ap = 100;
+  state.player.apMax = 100;
+  state.inventory.gold = 1000;
+  const vassal = addFieldVassal(state, {
+    id: "ai-dungeon-scout",
+    knowledge: "B",
+    equipment: { weapon: { kind: "weapon", name: "Bronze Sword", durability: 100 } }
+  });
+  state.world.rivalDemonLordKnownDungeonIds = [];
+  state.world.rivalDemonLordIntelTargets = [{
+    targetType: "dungeon",
+    targetId: "registered-world-lair",
+    targetName: "Registered World Lair",
+    tileId: "T-17",
+    knowledgeRank: "F",
+    facts: [{ level: 1, key: "dungeon_identity", value: "Registered World Lair" }]
+  }];
+
+  const action = E.getRivalDemonLordAvailableActions(state, { remainingAP: 100, playstyleId: "fighter" })
+    .find(item => item.type === "intel_operation" && item.vassalId === vassal.id &&
+      item.targetType === "dungeon" && item.targetId === "registered-world-lair" && item.method === "scouting");
+  assert.ok(action);
+  assert.equal(action.strategicObjective, "discover_raid_targets");
+
+  state.world.rivalDemonLordKnownDungeonIds = ["registered-world-lair"];
+  const afterDiscovery = E.getRivalDemonLordAvailableActions(state, { remainingAP: 100, playstyleId: "fighter" })
+    .find(item => item.type === "intel_operation" && item.targetId === "registered-world-lair" && item.method === "scouting");
+  assert.ok(afterDiscovery);
+  assert.equal(afterDiscovery.strategicObjective, null,
+    "once a target is known, ordinary playstyle weighting resumes");
 });
 
 test("rival AI exposes prisoner interrogation as an AP-costed strategic action", () => {
