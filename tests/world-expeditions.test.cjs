@@ -476,3 +476,41 @@ test("player redirects retain the selected party roster", () => {
   ]);
   assert.deepEqual(redirected.memberIds, initial.memberIds);
 });
+
+
+test("war sides deploy ten outgoing parties with uncapped party rosters without changing ordinary limits", () => {
+  const WarManagement = require("../war-management.js");
+  const world = {};
+  const war = WarManagement.declareDemonLordWar(world, {
+    turn: 1, declaringLord: { id: "dl-a", level: 10 },
+    targetType: "demon_lord", target: { id: "dl-b" }
+  });
+  for (let partyIndex = 0; partyIndex < 10; partyIndex++) {
+    const members = Array.from({ length: 150 }, (_, memberIndex) => ({
+      id: "war-" + partyIndex + "-" + memberIndex, speed: 10
+    }));
+    const expedition = WorldExpeditions.dispatchNPC(world, territories, {
+      day: 1, kind: "rival_demon_lord", demonLordId: "dl-a",
+      partyId: "war-party-" + partyIndex, warId: war.id, warSide: "attacker",
+      originTileId: "A", destinationTileId: "C", members
+    });
+    assert.equal(expedition.memberIds.length, 150);
+    assert.equal(expedition.warId, war.id);
+    assert.equal(expedition.warSide, "attacker");
+  }
+  assert.equal(WarManagement.countDeployedWarParties(world, war.id, "attacker", 3), 10);
+  assert.throws(() => WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "dl-a",
+    partyId: "war-party-overflow", warId: war.id, warSide: "attacker",
+    originTileId: "A", destinationTileId: "C", members: [{ id: "extra", speed: 10 }]
+  }), /ten outgoing parties/);
+  // War parties do not consume the ordinary three-party deployment quota.
+  for (let partyIndex = 0; partyIndex < 3; partyIndex++) {
+    WorldExpeditions.dispatchNPC(world, territories, {
+      day: 1, kind: "rival_demon_lord", demonLordId: "dl-a",
+      partyId: "ordinary-party-" + partyIndex,
+      originTileId: "A", destinationTileId: "C", members: [{ id: "ordinary-" + partyIndex, speed: 10 }]
+    });
+  }
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "dl-a", 1), 13);
+});
