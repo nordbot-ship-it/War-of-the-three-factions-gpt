@@ -366,92 +366,128 @@
       let countryMoves=0;
       // Directly betrayed or abandoned members leave deterministically at the first safe review.
       for(const sourceData of partyData){
-        if(countryMoves>=MAX_PARTY_REORGANIZATION_MOVES_PER_COUNTRY)break;
-        const source=sourceData.party;
-        if(touched.has(String(source.id))||sourceData.members.length<2)continue;
+        const source=sourceData.party,sourceId=String(source.id);
+        if(countryMoves>=MAX_PARTY_REORGANIZATION_MOVES_PER_COUNTRY||touched.has(sourceId)||sourceData.members.length<2)continue;
         let mover=null,moverProfile=null,moverPriority=-Infinity;
         for(const member of sourceData.members){
-          if(String(member.partyId||"")!==String(source.id)||rosterCounts.get(String(member.id))!==1)continue;
+          if(String(member.partyId||"")!==sourceId||rosterCounts.get(String(member.id))!==1)continue;
           const profile=memberPartyRelationshipProfile(engineState,registry,member,source);
           if(!profile.forcedDeparture)continue;
           const priority=profile.betrayalCount*100+profile.abandonmentCount*95+
-            (100-profile.score)*0.25+(hash(String(country.id)+"|forced|"+String(source.id)+"|"+String(member.id))%1000)/100000;
+            (100-profile.score)*0.25+(hash(String(country.id)+"|forced|"+sourceId+"|"+String(member.id))%1000)/100000;
           if(priority>moverPriority){mover=member;moverProfile=profile;moverPriority=priority;}
         }
         if(!mover||!moverProfile)continue;
-        const sourceAppeal=partyAppealScore(engineState,mover,source,sourceData).score;
-        let best=null;
-        const consider=(destinationData,isForeign=false,countryBonus=0)=>{
-          const destination=destinationData?.party;
-          if(!destination||destination===source||touched.has(String(destination.id))||
-            destinationData.members.length>=20||list(destination.memberIds).length>=20||
-            list(destination.memberIds).some(id=>String(id)===String(mover.id)))return;
-          const appeal=partyAppealScore(engineState,mover,destination,destinationData).score;
-          const capacityHelp=Math.min(5,Math.max(0,8-destinationData.members.length)*0.6);
-          const score=appeal+countryBonus+capacityHelp;
-          if(!best||score>best.score||(score===best.score&&String(destination.id).localeCompare(String(best.destination.id))<0)){
-            best={destinationData,destination,score,isForeign};
-          }
-        };
-        for(const destinationData of partyData)consider(destinationData,false,0);
-        const foreign=foreignDestinationForCountry(world,engineState,state,registry,country,day,options,true);
-        if(foreign?.parties?.length){
-          const countryBonus=(number(foreign.country.reputation)-number(country.reputation))*0.18+
-            clamp(foreign.score-foreign.sourceScore,-40,40)*0.12;
-          for(const destinationData of foreign.parties)consider(destinationData,true,countryBonus);
+
+        const sourceMemberIds=list(source.memberIds).map(String);
+        const isTwoMemberSource=sourceMemberIds.length===2;
+        const departureMembers=[mover];
+        if(isTwoMemberSource){
+          // Pair resolution is atomic: the sole survivor receives the same destination-or-new-party process.
+          const survivor=sourceData.members.find(member=>String(member.id)!==String(mover.id)&&
+            String(member.partyId||"")===sourceId&&rosterCounts.get(String(member.id))===1);
+          if(!survivor)continue;
+          departureMembers.push(survivor);
         }
-        let destinationId=null;
-        if(best){
-          if(best.isForeign&&!moveAdventurerCountryAccounting(engineState,mover,country,best.destinationData.party.countryId
-            ?registry.countries[String(best.destinationData.party.countryId)]
-            :best.destinationData.party.country)){
-            // A stale or incomplete country record must not create a partial transfer.
+        if(countryMoves+departureMembers.length>MAX_PARTY_REORGANIZATION_MOVES_PER_COUNTRY)continue;
+
+        const moveOutcomes=[];
+        for(let departureIndex=0;departureIndex<departureMembers.length;departureIndex++){
+          const member=departureMembers[departureIndex];
+          const primary=departureIndex===0;
+          const profile=primary?moverProfile:memberPartyRelationshipProfile(engineState,registry,member,source);
+          const sourceAppeal=partyAppealScore(engineState,member,source,sourceData).score;
+          let best=null;
+          const consider=(destinationData,isForeign=false,countryBonus=0)=>{
+            const destination=destinationData?.party;
+            if(!destination||destination===source||touched.has(String(destination.id))||
+              destinationData.members.length>=20||list(destination.memberIds).length>=20||
+              list(destination.memberIds).some(id=>String(id)===String(member.id)))return;
+            const appeal=partyAppealScore(engineState,member,destination,destinationData).score;
+            const capacityHelp=Math.min(5,Math.max(0,8-destinationData.members.length)*0.6);
+            const score=appeal+countryBonus+capacityHelp;
+            // An existing party only accepts when it is no more than eight points below the source appeal.
+            if(score-sourceAppeal< -8)return;
+            if(!best||score>best.score||(score===best.score&&String(destination.id).localeCompare(String(best.destination.id))<0)){
+              best={destinationData,destination,score,isForeign};
+            }
+          };
+          for(const destinationData of partyData)consider(destinationData,false,0);
+          const foreign=foreignDestinationForCountry(world,engineState,state,registry,country,day,options,true);
+          if(foreign?.parties?.length){
+            const countryBonus=(number(foreign.country.reputation)-number(country.reputation))*0.18+
+              clamp(foreign.score-foreign.sourceScore,-40,40)*0.12;
+            for(const destinationData of foreign.parties)consider(destinationData,true,countryBonus);
+          }
+          if(best&&best.isForeign&&!moveAdventurerCountryAccounting(engineState,member,country,
+            best.destinationData.party.countryId?registry.countries[String(best.destinationData.party.countryId)]:best.destinationData.party.country)){
             best=null;
           }
-        }
-        if(best){
-          source.memberIds=list(source.memberIds).filter(id=>String(id)!==String(mover.id));
-          best.destination.memberIds=list(best.destination.memberIds);
-          best.destination.memberIds.push(mover.id);
-          mover.partyId=best.destination.id;
-          destinationId=best.destination.id;
-          if(best.isForeign)mover.lastCountryChangeDay=day;
-          best.destination.lastMemberReorganizationDay=day;
-          touched.add(String(best.destination.id));
-        }else{
-          source.memberIds=list(source.memberIds).filter(id=>String(id)!==String(mover.id));
-          mover.partyId=null;
-          mover.status="active";
-          mover.availableForAdventure=true;
-        }
-        mover.lastPartyChangeDay=day;
-        if(String(source.leaderId||"")===String(mover.id))source.leaderId=source.memberIds[0]||null;
-        source.lastMemberReorganizationDay=day;
-        let replacementAdventurerId=null;
-        if(source.memberIds.length===1&&typeof options.spawnPartyReplacementAdventurer==="function"){
-          const replacement=options.spawnPartyReplacementAdventurer(source.id);
-          const replacementId=String(replacement?.id||"");
-          if(replacementId&&registry.adventurers?.[replacementId]){
-            if(!list(source.memberIds).map(String).includes(replacementId))source.memberIds.push(replacementId);
-            registry.adventurers[replacementId].partyId=source.id;
-            registry.adventurers[replacementId].status="active";
-            source.leaderId=source.leaderId||source.memberIds[0];
-            replacementAdventurerId=replacementId;
+
+          source.memberIds=list(source.memberIds).filter(id=>String(id)!==String(member.id));
+          let destinationId=null;
+          if(best){
+            best.destination.memberIds=list(best.destination.memberIds);
+            best.destination.memberIds.push(member.id);
+            member.partyId=best.destination.id;
+            member.status="active";
+            member.availableForAdventure=true;
+            destinationId=best.destination.id;
+            if(best.isForeign)member.lastCountryChangeDay=day;
+            best.destination.lastMemberReorganizationDay=day;
+            touched.add(String(best.destination.id));
+          }else{
+            member.partyId=null;
+            member.status="active";
+            member.availableForAdventure=true;
           }
+          member.lastPartyChangeDay=day;
+          const reasonText=primary
+            ?(moverProfile.betrayalCount?"betrayal":"abandonment")
+            :"source-party-singleton-resolution";
+          moveOutcomes.push({member,profile,reasonText,best,destinationId,isSingletonSurvivor:!primary&&isTwoMemberSource});
         }
-        touched.add(String(source.id));
-        countryMoves++;totalMoves++;
-        const moved=!!destinationId;
-        const eventType=moved?"party_member_transferred":"party_member_unassigned_after_betrayal_or_abandonment";
-        const reasonText=moverProfile.betrayalCount?"betrayal":"abandonment";
-        const detail=moved
-          ?(mover.name||mover.id)+" left "+(source.name||source.id)+" after a recorded "+reasonText+" and joined "+(best.destination.name||best.destination.id)+"."
-          :(mover.name||mover.id)+" left "+(source.name||source.id)+" after a recorded "+reasonText+" and is now unassigned.";
-        logEvent(state,engineState,day,eventType,detail,{
-          countryId:country.id,memberId:mover.id,fromPartyId:source.id,toPartyId:destinationId,
-          reason:reasonText,directOffenderIds:moverProfile.directOffenderIds,
-          replacementAdventurerId,deterministic:true
-        });
+
+        if(source.memberIds.length>=2){
+          if(!source.leaderId||!source.memberIds.map(String).includes(String(source.leaderId)))source.leaderId=source.memberIds[0]||null;
+        }else source.leaderId=null;
+        source.lastMemberReorganizationDay=day;
+        touched.add(sourceId);
+
+        // The engine deletes the emptied source record and creates a distinct two-person party
+        // only for each mover that did not find an accepting existing party.
+        if(typeof options.resolveForcedPartyDeparture!=="function"&&source.memberIds.length===0){
+          delete registry.parties[source.id];
+          country.partyIds=list(country.partyIds).filter(id=>String(id)!==sourceId);
+        }
+        for(const outcome of moveOutcomes){
+          const resolution=typeof options.resolveForcedPartyDeparture==="function"
+            ?(options.resolveForcedPartyDeparture(outcome.member.id,source.id,!outcome.destinationId)||null)
+            :null;
+          const createdParty=resolution?.party||null;
+          const companion=resolution?.companion||null;
+          const moved=!!outcome.destinationId;
+          const eventType=moved
+            ?"party_member_transferred"
+            :createdParty
+              ?"party_new_party_formed_after_betrayal_or_abandonment"
+              :"party_member_unassigned_after_betrayal_or_abandonment";
+          const displayName=outcome.member.name||outcome.member.id;
+          const detail=moved
+            ?displayName+" left "+(source.name||source.id)+" after a recorded "+outcome.reasonText+" and joined "+(outcome.best.destination.name||outcome.best.destination.id)+"."
+            :createdParty
+              ?displayName+" left "+(source.name||source.id)+" and formed "+(createdParty.name||createdParty.id)+" with a new country-reserve Adventurer."
+              :displayName+" left "+(source.name||source.id)+" and remains active but unassigned because no accepting party or reserve companion was available.";
+          logEvent(state,engineState,day,eventType,detail,{
+            countryId:outcome.member.countryId||country.id,memberId:outcome.member.id,fromPartyId:source.id,
+            toPartyId:outcome.destinationId||createdParty?.id||null,newPartyId:createdParty?.id||null,
+            companionId:companion?.id||null,sourcePartyDissolved:!!resolution?.sourcePartyDeleted,
+            reason:outcome.reasonText,directOffenderIds:primary?moverProfile.directOffenderIds:[],
+            singletonSurvivor:outcome.isSingletonSurvivor===true,deterministic:true
+          });
+        }
+        countryMoves+=moveOutcomes.length;
+        totalMoves+=moveOutcomes.length;
       }
       if(partyData.length>=2){
         for(const sourceData of partyData){
