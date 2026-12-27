@@ -592,7 +592,7 @@ function applyRivalDemonLordDiplomacyDelta(delta){
  const transactionIds=new Set(market.transactions.map(item=>String(item.id)));
  for(const item of delta.transactions||[])if(item?.id&&!transactionIds.has(String(item.id))){market.transactions.unshift(rivalJsonClone(item));transactionIds.add(String(item.id));}
  if(market.transactions.length>250)market.transactions.length=250;
- for(const [key,value] of Object.entries(delta.deliveryLedger||{}))if(!(key in market.deliveryLedger))market.deliveryLedger[key]=rivalJsonClone(value);
+ for(const [key,value] of Object.entries(delta.deliveryLedger||{}))if(JSON.stringify(market.deliveryLedger[key])!==JSON.stringify(value))market.deliveryLedger[key]=rivalJsonClone(value);
  market.nextTransaction=Math.max(Number(market.nextTransaction)||1,Number(delta.nextTransaction)||1);
 
  const updateDiplomacy=delta.diplomacy;
