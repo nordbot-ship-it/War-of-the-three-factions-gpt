@@ -2767,31 +2767,64 @@
           },day*3);
           if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
         }else if(day-war.declaredDay+1>=90){
+          const peaceScore=(side,offer)=>{
+            const own=sideCountries[side],opponent=side==="attacker"?sideD:sideA;
+            const traits=leaderTraits(registry,own);
+            const threat=countryThreatState(state,own?.id);
+            const thirdPartyThreat=number(threat.value)>=80&&
+              String(threat.targetDemonLordId||"")!==String(opponent?.id||"");
+            const personality=(number(traits.caution,50)*0.12+number(traits.diplomacy,50)*0.12-
+              number(traits.aggression,50)*0.12-number(traits.ambition,50)*0.06);
+            const threatBonus=thirdPartyThreat?Math.min(18,8+(number(threat.value)-80)*0.5):0;
+            const remainingLand=number(war.initialTerritoriesBySide?.[side]?.length,0);
+            const capturedAgainst=war.territoryChanges.filter(change=>
+              String(change.fromOwnerId)===String(own?.id)&&String(change.toOwnerId)===String(opponent?.id)).length;
+            const territorialCrisis=capturedAgainst>0&&remainingLand>0&&capturedAgainst/remainingLand>=0.35?7:0;
+            return clamp(warManagement.whitePeaceAcceptanceScore(war,side,offer)+personality+threatBonus+territorialCrisis,0,100);
+          };
           const pending=war.offers.find(offer=>offer.status==="pending");
           if(pending){
             const recipient=pending.toSide;
-            const score=warManagement.whitePeaceAcceptanceScore(war,recipient,pending);
+            const score=peaceScore(recipient,pending);
             const accept=score>=62;
             const result=warManagement.respondWhitePeace(world,war.id,pending.id,recipient,accept,day*3,{registry});
             if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
             war.lastPeaceResponseDay=day;
+            logEvent(state,engineState,day,accept?"white_peace_accepted":"white_peace_rejected",
+              (accept?"The opposing country accepted":"The opposing country rejected")+" a mutual white-peace proposal.",
+              {warId:war.id,offerId:pending.id,recipient,acceptanceScore:score,personalityAdjusted:true});
           }else if(day-number(war.lastAIPeaceOfferDay,war.declaredDay)>=30){
             const attackerAhead=scores.attacker>=scores.defender*1.08&&war.metrics.attackerLosses<=war.metrics.defenderLosses;
             const defenderAhead=scores.defender>=scores.attacker*1.08&&war.metrics.defenderLosses<=war.metrics.attackerLosses;
-            const proposer=attackerAhead?"attacker":defenderAhead?"defender":
-              (war.metrics.attackerLosses<=war.metrics.defenderLosses?"attacker":"defender");
+            const attackerThreat=countryThreatState(state,sideA.id);
+            const defenderThreat=countryThreatState(state,sideD.id);
+            const attackerTraits=leaderTraits(registry,sideA),defenderTraits=leaderTraits(registry,sideD);
+            const peacePreference=traits=>number(traits.caution,50)*0.22+number(traits.diplomacy,50)*0.2-
+              number(traits.aggression,50)*0.14-number(traits.ambition,50)*0.1;
+            const urgentAttackerThreat=number(attackerThreat.value)>=85&&
+              String(attackerThreat.targetDemonLordId||"")!==String(sideD.id);
+            const urgentDefenderThreat=number(defenderThreat.value)>=85&&
+              String(defenderThreat.targetDemonLordId||"")!==String(sideA.id);
+            const proposer=urgentAttackerThreat&&!urgentDefenderThreat?"attacker":
+              urgentDefenderThreat&&!urgentAttackerThreat?"defender":
+              attackerAhead?"attacker":defenderAhead?"defender":
+              peacePreference(attackerTraits)>=peacePreference(defenderTraits)?"attacker":"defender";
+            const proposerIsAhead=proposer==="attacker"?attackerAhead:defenderAhead;
+            const hasCapturedLand=war.territoryChanges.some(change=>change.settled!==true);
+            const borderSettlement=proposerIsAhead&&hasCapturedLand?"retain_captured":"restore_original";
             const offer=warManagement.offerWhitePeace(world,war.id,proposer,{
-              borderSettlement:"restore_original",gold:0,intelligence:0,partyIds:[]
+              borderSettlement,gold:0,intelligence:0,partyIds:[]
             },day*3);
             war.lastAIPeaceOfferDay=day;
             const recipient=offer.toSide;
-            const score=warManagement.whitePeaceAcceptanceScore(war,recipient,offer);
+            const score=peaceScore(recipient,offer);
             const accept=score>=62;
             const result=warManagement.respondWhitePeace(world,war.id,offer.id,recipient,accept,day*3,{registry});
             if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
             logEvent(state,engineState,day,accept?"white_peace_accepted":"white_peace_rejected",
               (accept?"The opposing country accepted":"The opposing country rejected")+" a mutual white-peace proposal.",
-              {warId:war.id,offerId:offer.id,proposer,recipient,acceptanceScore:score});
+              {warId:war.id,offerId:offer.id,proposer,recipient,acceptanceScore:score,
+                borderSettlement,urgentAttackerThreat,urgentDefenderThreat,personalityAdjusted:true});
           }
         }
       }
