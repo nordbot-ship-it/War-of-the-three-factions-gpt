@@ -1959,6 +1959,54 @@ window.FantasyWorldExpeditions=Object.freeze({
  registerRivalDemonLord:registerWorldRivalDemonLord,
  getRaidSchedulerState:()=>state?.world?.expeditions?.scheduler?JSON.parse(JSON.stringify(state.world.expeditions.scheduler)):null
 });
+window.FantasyWars=Object.freeze({
+ declareDivineWar:(targetType,targetId)=>{
+  if(!state?.started||!window.WarManagement)throw new Error("War management is not initialized.");
+  const war=window.WarManagement.declareDemonLordWar(state.world,{
+   turn:state.globalTurn||1,declaringLord:state.dungeonState.player,
+   targetType,target:{id:String(targetId)}
+  });
+  syncWorldRaidStateToDungeon();renderGame();return war;
+ },
+ declareHumanWar:(kind,attackingCountryId,defendingId)=>{
+  if(!state?.started||!window.WarManagement)throw new Error("War management is not initialized.");
+  const registry=state.dungeonState?.world?.order?.namedAdventurers;
+  const attacker=registry?.countries?.[String(attackingCountryId)];
+  const defender=kind==="human_human"?registry?.countries?.[String(defendingId)]:{id:String(defendingId)};
+  const war=window.WarManagement.declareHumanWar(state.world,{
+   turn:state.globalTurn||1,kind,attackingCountry:attacker,defendingTarget:defender
+  });
+  syncWorldRaidStateToDungeon();renderGame();return war;
+ },
+ offerWhitePeace:(warId,side,offer)=>{
+  const result=window.WarManagement.offerWhitePeace(state.world,warId,side,offer,state.globalTurn||1);
+  syncWorldRaidStateToDungeon();return result;
+ },
+ respondWhitePeace:(warId,offerId,side,accept)=>{
+  const registry=state.dungeonState?.world?.order?.namedAdventurers;
+  const result=window.WarManagement.respondWhitePeace(state.world,warId,offerId,side,accept,state.globalTurn||1,{registry});
+  syncWorldRaidStateToDungeon();renderGame();return result;
+ },
+ createTerritoryGroup:(territoryIds,vassalId,options={})=>{
+  const engine=$('dungeonFrame')?.contentWindow?.GameEngine;
+  if(!engine||!state?.dungeonState)throw new Error("The Demon Lord state is not available.");
+  const group=engine.createPlayerTerritoryGroup(state.dungeonState,territoryIds,vassalId,options);
+  syncWorldRaidStateToDungeon();renderGame();return group;
+ },
+ stationTerritoryOverseer:(vassalId,territoryId)=>{
+  const engine=$('dungeonFrame')?.contentWindow?.GameEngine;
+  if(!engine||!state?.dungeonState)throw new Error("The Demon Lord state is not available.");
+  const group=engine.stationPlayerTerritoryOverseer(state.dungeonState,vassalId,territoryId);
+  syncWorldRaidStateToDungeon();renderGame();return group;
+ },
+ resolveUrbanAssault:(options={})=>{
+  const registry=state.dungeonState?.world?.order?.namedAdventurers;
+  const country=registry?.countries?.[String(options.countryId||"")];
+  const result=window.WarManagement.resolveUrbanAssault(state.world,{...options,ownerCountry:country});
+  syncWorldRaidStateToDungeon();renderGame();return result;
+ },
+ getWars:()=>Object.values(window.WarManagement.ensure(state.world,state.globalTurn||1).records).map(war=>JSON.parse(JSON.stringify(war)))
+});
 function escapeCharacterOptionText(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
 async function loadAuraKnightStartingSkillPool(){
  const frame=$('dungeonFrame');
