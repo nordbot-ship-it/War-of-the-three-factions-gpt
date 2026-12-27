@@ -27,12 +27,13 @@ test("divine war requires level 10 and records a single grace turn", () => {
   }), /level 10/);
   const war = divineWar(world);
   assert.equal(war.kind, "divine_demon_lord");
-  assert.equal(war.graceUntilTurn, 2);
-  assert.equal(war.endsTurn, 91);
+  assert.equal(war.graceUntilTurn, 1);
+  assert.equal(war.startsAttackTurn, 2);
+  assert.equal(war.endsTurn, 90);
   assert.equal(War.isWarOpponent(world, war.id,
-    { type: "demon_lord", id: "dl-a" }, { type: "demon_lord", id: "dl-b" }, 2), false);
+    { type: "demon_lord", id: "dl-a" }, { type: "demon_lord", id: "dl-b" }, 1), false);
   assert.equal(War.isWarOpponent(world, war.id,
-    { type: "demon_lord", id: "dl-a" }, { type: "demon_lord", id: "dl-b" }, 3), true);
+    { type: "demon_lord", id: "dl-a" }, { type: "demon_lord", id: "dl-b" }, 2), true);
 });
 
 test("Demon Lord divine war protects both Demon Lords from outsiders", () => {
@@ -65,28 +66,28 @@ test("divine AP lock starts after grace, lasts through turn 90, and declaration 
   const war = War.declareDemonLordWar(world, {
     turn: 1, declaringLord: lord, targetType: "demon_lord", target: { id: "dl-b" }
   });
-  assert.equal(War.canRegenerateAP(world, "dl-a", 2), true);
-  assert.equal(War.canRegenerateAP(world, "dl-a", 3), false);
-  assert.equal(War.canRegenerateAP(world, "dl-a", 91), false);
-  assert.equal(War.canRegenerateAP(world, "dl-a", 92), true);
-  const settled = War.settleWar(world, War.getWar(world, war.id), 91, { declaringLord: lord });
+  assert.equal(War.canRegenerateAP(world, "dl-a", 1), true);
+  assert.equal(War.canRegenerateAP(world, "dl-a", 2), false);
+  assert.equal(War.canRegenerateAP(world, "dl-a", 90), false);
+  assert.equal(War.canRegenerateAP(world, "dl-a", 91), true);
+  const settled = War.settleWar(world, War.getWar(world, war.id), 90, { declaringLord: lord });
   assert.equal(settled.status, "settled");
-  assert.equal(lord.divineWarCooldownUntilTurn, 181);
+  assert.equal(lord.divineWarCooldownUntilTurn, 180);
   assert.throws(() => War.declareDemonLordWar(world, {
     turn: 150, declaringLord: lord, targetType: "demon_lord", target: { id: "dl-c" }
   }), /cooldown/);
   assert.doesNotThrow(() => War.declareDemonLordWar(world, {
-    turn: 182, declaringLord: lord, targetType: "demon_lord", target: { id: "dl-c" }
+    turn: 181, declaringLord: lord, targetType: "demon_lord", target: { id: "dl-c" }
   }));
 });
 
 test("surviving Demon Lords receive a bilateral truce after their divine war", () => {
   const world = {}, war = divineWar(world);
-  War.settleWar(world, War.getWar(world, war.id), 91, { attackerAlive: true, defenderAlive: true });
+  War.settleWar(world, War.getWar(world, war.id), 90, { attackerAlive: true, defenderAlive: true });
   assert.equal(War.isBilateralTruced(world,
-    { id: "dl-a" }, { id: "dl-b" }, 92), true);
+    { id: "dl-a" }, { id: "dl-b" }, 91), true);
   assert.equal(War.isBilateralTruced(world,
-    { id: "dl-a" }, { id: "dl-c" }, 92), false);
+    { id: "dl-a" }, { id: "dl-c" }, 91), false);
 });
 
 test("two different Demon Lords can independently declare war on the same human country", () => {
