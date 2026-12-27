@@ -1671,6 +1671,8 @@
         apCost:100,weight:race==="vampiric"?1.5:1,preferredFor:["ambusher","mastermind","trickster"]});
     }
     actions.push(...getRivalDemonLordDiplomacyActions(s,remaining));
+    const knownRaidTargetIds=list(s.world?.rivalDemonLordKnownDungeonIds).map(String);
+    const needsRaidIntelligence=knownRaidTargetIds.length===0;
     const demonLordKnowledge=knowledgeRankIndex(p);
     if(demonLordKnowledge>=5){
       const targets=Array.isArray(s.world?.rivalDemonLordIntelTargets)&&s.world.rivalDemonLordIntelTargets.length
@@ -1698,7 +1700,9 @@
               actions.push({id:"intel_operation",type:"intel_operation",vassalId:vassal.id,targetType:target.targetType,
                 targetId:String(target.targetId),targetName:String(target.targetName||target.name||target.targetId),
                 targetSnapshot:clone(target),method:method.method,durationDays,apCost,zennyCost,rationsPurchaseCount,
-                disguiseAsHuman:false,combatReady:true,weight:method.weight*novelty*(1+Math.max(0,knowledgeRankIndex(vassal)-knowledgeRankIndex({stats:{Knowledge:target.knowledgeRank||"F"}}))*.04),
+                disguiseAsHuman:false,combatReady:true,
+                weight:method.weight*novelty*(1+Math.max(0,knowledgeRankIndex(vassal)-knowledgeRankIndex({stats:{Knowledge:target.knowledgeRank||"F"}}))*.04),
+                strategicObjective:needsRaidIntelligence?(target.targetType==="dungeon"?"discover_raid_targets":"gather_intelligence"):null,
                 preferredFor:method.preferredFor});
             }
           }
@@ -1711,6 +1715,7 @@
         if(!prisoner||prisoner.interrogatedByDemonLord||prisoner.interrogationReportId)continue;
         actions.push({id:"prisoner_interrogation",type:"interrogate_prisoner",prisonerId:prisoner.id,
           apCost:interrogationAPCost,weight:1.1+knowledgeRankIndex(prisoner.character||prisoner.snapshot||prisoner)*.05,
+          strategicObjective:needsRaidIntelligence?"gather_intelligence":null,
           preferredFor:["intel_broker","mastermind","general"]});
       }
     }
