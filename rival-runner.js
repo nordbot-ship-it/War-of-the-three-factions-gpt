@@ -70,8 +70,10 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  // Cooldowns and live expedition locks belong to the scheduler. Target knowledge
  // is report-derived and must be refreshed, including an explicitly empty result.
  actor.nextDecisionDay = existing.nextDecisionDay;
- actor.knownDungeonIds = Array.isArray(actor.knownDungeonIds)
-  ? [...new Set(actor.knownDungeonIds.map(String))] : (Array.isArray(existing.knownDungeonIds) ? [...existing.knownDungeonIds] : []);
+ if (Array.isArray(actor.knownDungeonIds))
+  actor.knownDungeonIds = [...new Set(actor.knownDungeonIds.map(String))];
+ else if (Array.isArray(existing.knownDungeonIds))
+  actor.knownDungeonIds = [...existing.knownDungeonIds];
  actor.currentExpeditionId = existing.currentExpeditionId || null;
  // Party-slot rosters are scheduler-owned deployment state. Cohort actor
  // refreshes must not reassign Vassals that are already deployed in another group.
@@ -336,18 +338,24 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const isEligible = !isDead && recordStatus === "active" && simulated && members.length > 0;
  const safeDay = Math.max(1, Math.floor(Number(day) || 1));
  const persistedSimulationState=rivalSimulationStateFromRecord(lord);
- const knownDungeonIds=persistedSimulationState
+ const hasReportHistory=!!(persistedSimulationState&&(
+  (persistedSimulationState.world?.intelligence?.demonLord?.reports||[]).length||
+  Object.keys(persistedSimulationState.world?.intelligence?.demonLord?.dossiers?.dungeons||{}).length
+ ));
+ const hasLegacyTargets=Array.isArray(lord.knownDungeonIds);
+ const knownDungeonIds=hasReportHistory
   ? deriveRivalKnownDungeonIds(lord,persistedSimulationState)
-  : (Array.isArray(lord.knownDungeonIds)?[...new Set(lord.knownDungeonIds.map(String))]:[]);
- return {
+  : (hasLegacyTargets?[...new Set(lord.knownDungeonIds.map(String))]:null);
+ const actor={
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
   tileId: territoryId, members,
-  knownDungeonIds,
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
    Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
   currentExpeditionId: lord.activeExpeditionId || null
  };
+ if(knownDungeonIds!==null)actor.knownDungeonIds=knownDungeonIds;
+ return actor;
 }
 
 function syncRivalDemonLordRecordFromState(lord,sim){
