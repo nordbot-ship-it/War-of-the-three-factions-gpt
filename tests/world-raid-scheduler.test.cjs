@@ -1643,3 +1643,36 @@ test("refusing a Vengeance War applies severe infamy and reputation losses exact
   Scheduler.processDay(game.world, game.engineState, game.tiles, 2, game.schedulerOptions(refusalSeed));
   assert.equal(game.party.infamy, Math.min(100, beforeInfamy + 20));
 });
+
+
+test("human-human war mobilizes a voluntary party, applies diplomatic penalties, and records population attrition", () => {
+  const WarManagement = require("../war-management.js");
+  const game = fixture({
+    partyNextDecisionDay: 999,
+    sourceNextRaidDay: 999,
+    sourceCountry: { currentPopulation: 10000, wealth: 75, intelligence: 70 },
+    targetCountry: { currentPopulation: 12000, wealth: 50, intelligence: 45 }
+  });
+  const war = WarManagement.declareHumanWar(game.world, {
+    turn: 1, kind: "human_human",
+    attackingCountry: { id: "c1" }, defendingTarget: { id: "c2" }
+  });
+  const seed = findSeed(war.id + "|human-war-participation|p1", value => value < 0.53, 1);
+  const attackerPopulation = game.source.currentPopulation;
+  const defenderPopulation = game.target.currentPopulation;
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const expedition = Object.values(game.world.expeditions.parties).find(item => item.warId === war.id);
+  assert.ok(expedition);
+  assert.equal(expedition.mission, "war_attack");
+  assert.equal(expedition.warSide, "attacker");
+  assert.equal(expedition.destinationTileId, "D");
+  assert.equal(game.party.warParticipation[war.id], "volunteer");
+  assert.equal(game.source.infamy, 20);
+  assert.equal(game.target.infamy, 20);
+  assert.equal(game.party.infamy, 15);
+  assert.equal(game.party.reputation, 40);
+  assert.ok(game.source.currentPopulation < attackerPopulation);
+  assert.ok(game.target.currentPopulation < defenderPopulation);
+  assert.equal(WarManagement.countDeployedWarParties(game.world, war.id, "attacker", 3), 1);
+  assert.ok(result.events.some(event => event.type === "party_dispatched" && event.partyId === "p1"));
+});
