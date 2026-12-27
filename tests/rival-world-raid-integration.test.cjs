@@ -8,6 +8,7 @@ const {
   buildRivalDemonLordRaidMembers,
   filterRivalDemonLordMarchPartyMembers,
   filterRivalDemonLordHomeDefenseMembers,
+  getActiveRivalDemonLordTravellingMemberIdsByLord,
   buildRivalDemonLordRaidProfileSchedulerAdapters,
   applyRivalDemonLordRaidRosterToSimulation,
   mergeRivalDemonLordWorldRaidActor,
@@ -557,6 +558,40 @@ test("home defense excludes only members physically listed on an active travelli
     "home-stack",
     "unattached-home-guard"
   ]);
+});
+
+test("returned rival expeditions do not remove the Lord or returned members from home defense", () => {
+  const lordId = "rival-demon-lord:T-17";
+  const travel = getActiveRivalDemonLordTravellingMemberIdsByLord({
+    returnedLord: {
+      kind: "rival_demon_lord", demonLordId: lordId, status: "arrived",
+      missionStatus: "returned", memberIds: [lordId, "returned-vassal"]
+    },
+    returnedParty: {
+      kind: "rival_demon_lord", demonLordId: lordId, status: "arrived",
+      missionStatus: "returned", membersSnapshot: [{ id: "returned-stack" }]
+    },
+    activeMarch: {
+      kind: "rival_demon_lord", demonLordId: lordId, status: "in_transit",
+      missionStatus: "marching", memberIds: ["marching-vassal", "marching-stack"]
+    },
+    activeEncounter: {
+      kind: "rival_demon_lord", demonLordId: lordId, status: "encounter",
+      missionStatus: "engaged", membersSnapshot: [{ id: "encounter-vassal" }]
+    }
+  });
+  assert.deepEqual([...travel.keys()], [lordId]);
+  assert.deepEqual([...travel.get(lordId)].sort(), [
+    "encounter-vassal", "marching-stack", "marching-vassal"
+  ]);
+  const lord = makeLord();
+  const fullHomeRoster = buildRivalDemonLordRaidMembers(lord, { marching: false });
+  const home = filterRivalDemonLordHomeDefenseMembers(fullHomeRoster, [...travel.get(lordId)]);
+  assert.ok(home.some(member => member.id === lordId),
+    "the Lord remains available to defend once the only expedition listing him has returned");
+  const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.ok(indexHtml.includes("getActiveRivalDemonLordTravellingMemberIdsByLord(expeditions)"),
+    "the live home-defense projection must use the returned-aware member extractor");
 });
 
 test("the live page wires separate marching/defender actors and forwards roster update roles", () => {
