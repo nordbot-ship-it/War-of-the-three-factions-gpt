@@ -199,6 +199,10 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
  }
  return members;
 }
+function filterRivalDemonLordHomeDefenseMembers(members,travellingMemberIds){
+ const travelling=new Set((travellingMemberIds||[]).map(value=>String(value)));
+ return (Array.isArray(members)?members:[]).filter(member=>member&& !travelling.has(String(member.id||"")));
+}
 // Keep a selected attached monster stack only when its owning Vassal is
 // selected in the same party. The Demon Lord is never a valid escort.
 function filterRivalDemonLordMarchPartyMembers(members, selectedMemberIds) {
@@ -467,4 +471,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline)};
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
