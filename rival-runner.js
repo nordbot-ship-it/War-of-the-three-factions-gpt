@@ -28,14 +28,50 @@ function worldRaidDecisionOffset(id) {
  }
  return (hash >>> 0) % 5;
 }
+function freshRivalReportedDungeonIds(simulationState,currentTurnOverride=null) {
+ const world=simulationState?.world||{},intel=world.intelligence?.demonLord||{};
+ const reports=Array.isArray(intel.reports)?intel.reports:[];
+ const dossiers=intel.dossiers?.dungeons||{};
+ const currentTurn=Math.max(1,Math.floor(Number(currentTurnOverride??simulationState?.meta?.turn)||1));
+ const byId=new Map();
+ for(const report of reports){
+  if(!report||String(report.targetType||"")!=="dungeon")continue;
+  const id=String(report.targetId||"");if(!id)continue;
+  const dossier=dossiers[id];
+  if(!dossier||!Array.isArray(dossier.facts)||!dossier.facts.length)continue;
+  const confidence=Math.max(0,Math.min(100,Number(report.confidence)||0));
+  const dossierConfidence=Math.max(0,Math.min(100,Number(dossier.confidence??confidence)||0));
+  if(confidence<=0||dossierConfidence<=0)continue;
+  const reportTurn=Math.max(1,Math.floor(Number(report.turn||report.day)||currentTurn));
+  const dossierTurn=Math.max(1,Math.floor(Number(dossier.lastUpdatedTurn)||reportTurn));
+  const effectiveTurn=Math.max(reportTurn,dossierTurn);
+  const ageTurns=Math.max(0,currentTurn-effectiveTurn);
+  const staleAfterTurns=Math.max(1,Math.floor(Number(report.staleAfterTurns)||24));
+  if(ageTurns>staleAfterTurns)continue;
+  const prior=byId.get(id);
+  const candidate={id,confidence:Math.min(confidence,dossierConfidence),ageTurns,reportTurn};
+  if(!prior||candidate.reportTurn>prior.reportTurn||
+    candidate.reportTurn===prior.reportTurn&&candidate.confidence>prior.confidence)byId.set(id,candidate);
+ }
+ return [...byId.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(item=>item.id);
+}
+function rivalSimulationStateFromRecord(lord) {
+ let saved=lord?.simulationState;
+ if(typeof saved==="string"){try{saved=JSON.parse(saved);}catch(_){return null;}}
+ return saved?.world?saved:(saved?.state?.world?saved.state:null);
+}
+function deriveRivalKnownDungeonIds(lord,sim=null,currentTurn=null) {
+ const state=sim||rivalSimulationStateFromRecord(lord);
+ return freshRivalReportedDungeonIds(state,currentTurn);
+}
 function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  const actor = { ...(incoming || {}) };
  if (!existing) return actor;
- // Cooldowns, discoveries, and live expedition locks belong to the scheduler,
- // not to the derived record projection. Never reset them during roster refresh.
+ // Cooldowns and live expedition locks belong to the scheduler. Target knowledge
+ // is report-derived and must be refreshed, including an explicitly empty result.
  actor.nextDecisionDay = existing.nextDecisionDay;
- actor.knownDungeonIds = Array.isArray(existing.knownDungeonIds)
-  ? [...existing.knownDungeonIds] : (Array.isArray(actor.knownDungeonIds) ? actor.knownDungeonIds : []);
+ actor.knownDungeonIds = Array.isArray(actor.knownDungeonIds)
+  ? [...new Set(actor.knownDungeonIds.map(String))] : (Array.isArray(existing.knownDungeonIds) ? [...existing.knownDungeonIds] : []);
  actor.currentExpeditionId = existing.currentExpeditionId || null;
  // Party-slot rosters are scheduler-owned deployment state. Cohort actor
  // refreshes must not reassign Vassals that are already deployed in another group.
@@ -302,7 +338,9 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  return {
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
   tileId: territoryId, members,
-  knownDungeonIds: Array.isArray(lord.knownDungeonIds) ? [...lord.knownDungeonIds].map(String) : [],
+  knownDungeonIds: deriveRivalKnownDungeonIds(lord).length
+   ? deriveRivalKnownDungeonIds(lord)
+   : (Array.isArray(lord.knownDungeonIds) ? [...lord.knownDungeonIds].map(String) : []),
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
    Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
@@ -615,6 +653,8 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     sim.meta.day=Math.max(1,Number(context.day)||Number(sim.meta.day)||1);
     sim.world=sim.world||{};
     if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
+    lord.knownDungeonIds=deriveRivalKnownDungeonIds(lord,sim,context.globalTurn);
+    sim.world.rivalDemonLordKnownDungeonIds=[...lord.knownDungeonIds];
     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
     const actions=engine.getRivalDemonLordAvailableActions(sim,{
@@ -659,10 +699,13 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     for(let day=firstDiplomacyDay;day<=finalDay;day++){sim.meta.day=day;engine.processDiplomacyTurn(sim);}
     sim.meta.day=finalDay;
     const intelResults=engine.tickIntelOperations(sim);
+    lord.knownDungeonIds=deriveRivalKnownDungeonIds(lord,sim,sim.meta.turn);
+    sim.world.rivalDemonLordKnownDungeonIds=[...lord.knownDungeonIds];
     mergeRivalDemonLordSimulationWorldIntoContext(diplomacyContext,sim.world,lord.id);
     const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
     syncRivalDemonLordRecordFromState(lord,sim);
     delete sim.world.rivalDemonLordIntelTargets;
+    delete sim.world.rivalDemonLordKnownDungeonIds;
     lord.simulationState=saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim);
     return {refreshed,intelResults};
    }
@@ -671,4 +714,4 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline,String(index.databaseId||"rivals")+"|"+String(targetGlobalTurn))};
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta,freshRivalReportedDungeonIds,deriveRivalKnownDungeonIds};
