@@ -475,6 +475,8 @@
     const previousAlignment = String(world?.owners?.[territoryId] || 'neutral');
     const demonLordId = id(options.claimingDemonLordId);
     if (demonLordId) {
+      // Country sovereignty remains distinct from Demon Lord alignment/occupation.
+      // A captured purple tile can still remain inside its former country's economic atlas.
       world.owners = world.owners || {};
       world.owners[territoryId] = 'chaos';
       world.territoryDemonLordOwners = object(world.territoryDemonLordOwners);
