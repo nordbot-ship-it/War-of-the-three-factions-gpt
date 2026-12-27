@@ -1964,7 +1964,7 @@
     const request=operation.requestId?state.requests.find(item=>item.id===operation.requestId):null;
     if(request){request.status=success?"completed":"failed";request.resolvedDay=day;}
     const expedition=world?.expeditions?.parties?.[operation.expeditionId];
-    if(expedition){expedition.status="arrived";expedition.missionStatus=success?"succeeded":"failed";expedition.resolvedDay=day;}
+    if(expedition){expedition.status="arrived";expedition.missionStatus=operation.warId?"returned":(success?"succeeded":"failed");expedition.resolvedDay=day;}
     if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
     operation.status="resolved";operation.success=success;operation.resolvedDay=day;operation.outcome=String(outcome.outcome|| (success?"success":"failure"));
     logEvent(state,engineState,day,"operation_resolved",(party?.name||"An expedition")+" "+(success?"completed":"failed")+" its "+String(operation.mission||"world")+" operation.",{partyId:party?.id||null,operationId:operation.id,mission:operation.mission,success,battleReport:outcome.battleReport||null});
