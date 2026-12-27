@@ -328,3 +328,94 @@ test("active roster adventurers retain SP, stat investment, and partial rank pro
   assert.equal(restoredMember.statProgress.Power, 23);
   assert.equal(restoredMember.resourcePersonality, "explosive");
 });
+
+
+test("betrayal and abandonment records identify the exact Adventurer offender on each victim", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "test-country", name: "Test Country", origin: "Old English", startingAdventurerPopulation: 20000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const party = registry.parties[country.partyIds[0]];
+  const [offenderId, victimId] = party.memberIds;
+  assert.ok(offenderId && victimId);
+
+  E.recordBetrayal(state, offenderId, victimId);
+  E.recordAbandonment(state, offenderId, [victimId]);
+
+  const victim = registry.adventurers[victimId];
+  assert.deepEqual(victim.conduct.betrayedByIds, [offenderId]);
+  assert.deepEqual(victim.conduct.abandonedByIds, [offenderId]);
+  assert.equal(registry.adventurers[offenderId].conduct.betrayals, 1);
+  assert.equal(registry.adventurers[offenderId].conduct.abandonments, 1);
+});
+
+test("singleton party replacement converts one country reserve resident into an active Adventurer", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "test-country", name: "Test Country", origin: "Old English", startingAdventurerPopulation: 20000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const party = registry.parties[country.partyIds[0]];
+  const survivorId = party.memberIds[0];
+  party.memberIds = [survivorId];
+  registry.adventurers[survivorId].partyId = party.id;
+
+  const reserveBefore = country.reservePopulation;
+  const activeBefore = country.activePopulation;
+  const adventurersBefore = country.activeAdventurerCount;
+  const totalReservesBefore = registry.totalReserves;
+  const totalActiveBefore = registry.totalActive;
+  const populationBefore = country.currentPopulation;
+  const totalPopulationBefore = registry.totalPopulation;
+
+  const replacement = E.replenishSingletonAdventurerParty(state, party.id);
+
+  assert.ok(replacement);
+  assert.ok(replacement.id);
+  assert.equal(replacement.isNamedAdventurer, true);
+  assert.equal(replacement.status, "active");
+  assert.equal(replacement.countryId, country.id);
+  assert.equal(replacement.partyId, party.id);
+  assert.equal(registry.adventurers[replacement.id].id, replacement.id);
+  assert.ok(country.adventurerIds.includes(replacement.id));
+  assert.equal(party.memberIds.length, 2);
+  assert.ok(party.memberIds.includes(replacement.id));
+  assert.equal(country.reservePopulation, reserveBefore - 1);
+  assert.equal(registry.totalReserves, totalReservesBefore - 1);
+  assert.equal(country.activePopulation, activeBefore + 1);
+  assert.equal(country.activeAdventurerCount, adventurersBefore + 1);
+  assert.equal(registry.totalActive, totalActiveBefore + 1);
+  assert.equal(country.currentPopulation, populationBefore);
+  assert.equal(registry.totalPopulation, totalPopulationBefore);
+});
+
+test("singleton replacement does not invent a resident when the country has no reserve population", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "test-country", name: "Test Country", origin: "Old English", startingAdventurerPopulation: 20000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const party = registry.parties[country.partyIds[0]];
+  const survivorId = party.memberIds[0];
+  party.memberIds = [survivorId];
+  registry.adventurers[survivorId].partyId = party.id;
+  country.reservePopulation = 0;
+
+  const reserveBefore = country.reservePopulation;
+  const activeBefore = country.activePopulation;
+  const activeAdventurersBefore = country.activeAdventurerCount;
+  const totalActiveBefore = registry.totalActive;
+  const totalPopulationBefore = registry.totalPopulation;
+
+  assert.equal(E.replenishSingletonAdventurerParty(state, party.id), null);
+  assert.deepEqual(party.memberIds, [survivorId]);
+  assert.equal(country.reservePopulation, reserveBefore);
+  assert.equal(country.activePopulation, activeBefore);
+  assert.equal(country.activeAdventurerCount, activeAdventurersBefore);
+  assert.equal(registry.totalActive, totalActiveBefore);
+  assert.equal(registry.totalPopulation, totalPopulationBefore);
+});
