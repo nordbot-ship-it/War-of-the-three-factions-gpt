@@ -96,14 +96,17 @@ test("rival divine-war campaign deploys up to ten separate parties and never exc
   const first = Scheduler.processRivalDivineWarCampaigns(world, tiles, engineState, scheduler, 1, {
     globalTurn: 3, dispatchNPC
   });
-  assert.equal(first.length, War.WAR_PARTY_LIMIT);
+  assert.equal(first.filter(item => item.side === "attacker").length, War.WAR_PARTY_LIMIT);
+  assert.equal(first.filter(item => item.side === "defender").length, 1);
   assert.equal(War.countDeployedWarParties(world, war.id, "attacker", 3), War.WAR_PARTY_LIMIT);
+  assert.equal(War.countDeployedWarParties(world, war.id, "defender", 3), 1);
   assert.equal(scheduler.pendingOperations && Object.values(scheduler.pendingOperations)
-    .filter(operation => operation.warId === war.id).length, War.WAR_PARTY_LIMIT);
+    .filter(operation => operation.warId === war.id).length, War.WAR_PARTY_LIMIT + 1);
 
   const expeditions = Object.values(world.expeditions.parties).filter(expedition => expedition.warId === war.id);
-  assert.equal(expeditions.length, War.WAR_PARTY_LIMIT);
-  assert.ok(expeditions.every(expedition => expedition.warSide === "attacker"));
+  assert.equal(expeditions.length, War.WAR_PARTY_LIMIT + 1);
+  assert.equal(expeditions.filter(expedition => expedition.warSide === "attacker").length, War.WAR_PARTY_LIMIT);
+  assert.equal(expeditions.filter(expedition => expedition.warSide === "defender").length, 1);
   const memberIds = expeditions.flatMap(expedition => expedition.memberIds);
   assert.equal(new Set(memberIds).size, memberIds.length, "no Lord, Vassal, or troop stack may be assigned to two deployed parties");
 
