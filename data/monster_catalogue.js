@@ -1162,12 +1162,12 @@
     baseCharacterTemplates[id]={
       id,name:profile.name,rank:"E",role:"melee",race:profile.race,species:profile.species,
       raceFamily:"demon_lord",demonLordRace:profile.race,demonLordRaceOrder:index,
-      demonLordStatBonuses:{...profile.bonuses},baseXP:3000,hp:100,damage:8,
-      speed:profile.speed,range:1,size:profile.size,maxStack:1,
+      demonLordStatBonuses:{...profile.bonuses},baseXP:3000,hp:100,damage:5,
+      speed:profile.speed,range:1,size:profile.size,maxStack:1,isHumanoid:true,canUseWeapons:true,
       elementalAffinity:profile.affinity,attackElement:profile.affinity,
       baseResources:{hp:100,stamina:100,mana:100},
       baseStatRanks:{...demonLordBaseStatRanks},humanStatEquivalencies:demonLordHumanStatEquivalencies,
-      baseStats:{hp:100,damage:8,speed:profile.speed,range:1,stamina:100,mana:100,size:profile.size},
+      baseStats:{hp:100,damage:5,speed:profile.speed,range:1,stamina:100,mana:100,size:profile.size},
       isBaseCharacterTemplate:true,isDemonLord:true,isDemonLordRaceTemplate:true,
       summonable:false,
       description:"Canonical Demon Lord base profile for the "+profile.race.replace(/_/g," ")+" race."
