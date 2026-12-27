@@ -173,3 +173,21 @@ test("foreign Demon Lord Veterancy refresh runs after each due cohort cycle and 
   assert.equal(result.cycles[0].activeProcessed,1);
   assert.equal(lord.scheduler.lastSimulatedGlobalTurn,2);
 });
+
+
+test("strategic action callbacks receive the cohort's global-turn window", async () => {
+  const lord = {
+    id: "intel-cycle-context", level: 1, territoryIds: ["T-1"], territoryCount: 1,
+    playstyle: { id: "intel_broker" },
+    nationalLeadership: { traits: { ambition: 50, pragmatism: 50 } },
+    scheduler: {}
+  };
+  let seen = null;
+  await Simulation.runLordStrategicCycle(lord, {
+    globalTurn: 10,
+    day: 4,
+    getAvailableActions: (_record, context) => { seen = context; return []; }
+  });
+  assert.equal(seen.globalTurn, 10);
+  assert.equal(seen.cycleEndTurn, 18);
+});

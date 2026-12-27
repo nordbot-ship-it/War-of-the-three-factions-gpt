@@ -72,6 +72,21 @@
   function hashSeed(text) { let h=2166136261; for(const ch of String(text)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);} return h>>>0; }
   function rng(seed) { let x=seed>>>0; return () => {x+=0x6D2B79F5;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}; }
   function elementFor(index,offset=0){return (index+offset)%7===6?null:ELEMENTS[(index+offset)%6];}
+  function preferredWeaponTypesForClass(c) {
+    const name=className(c).toLowerCase(),category=categoryOf(c);
+    if(/martial artist|martial arts|monk|pugilist|brawler|拳|fist fighter/.test(name))return ["Martial Gauntlet"];
+    if(/gunner|gunslinger|rifleman|pistolier|artillerist/.test(name))return ["Pistol","Rifle"];
+    if(/crossbow/.test(name))return ["Rifle","Short Bow","Recurve Bow"];
+    if(/archer|bowman|bow master|ranger|sniper|marksman/.test(name))return ["Great Bow","Recurve Bow","Short Bow","Javelin"];
+    if(/swordsman|swordmaster|blade dancer|duelist|samurai|knight/.test(name))return ["Long Sword","Sword and Shield","Katana","Great Sword"];
+    if(category==="Tank")return ["Sword and Shield","Long Sword","Spear","Mace"];
+    if(category==="Mage")return ["Staff","Wand"];
+    if(category==="Healer"||category==="Support")return ["Staff","Wand","Sword and Shield"];
+    if(category==="Ranged Fighter")return ["Recurve Bow","Short Bow","Great Bow","Pistol","Rifle","Javelin"];
+    if(category==="Melee Fighter")return ["Long Sword","Sword and Shield","Katana","Great Sword","Spear","Martial Gauntlet"];
+    if(category==="Physical Fighter")return ["Long Sword","Sword and Shield","Great Sword","Spear","Axe","Martial Gauntlet"];
+    return ["Long Sword","Sword and Shield","Spear","Dagger"];
+  }
   function makeClassRoster(c) {
     const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
     const active=ACTIVE_FORMS.map((form,i)=>{
@@ -96,7 +111,7 @@
       {damageMultiplier:1.04},{healingMultiplier:1.05}
     ];
     const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
-    return {classId:id,className:name,category,rank,active,passive,skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
+    return {classId:id,className:name,category,rank,active,passive,preferredWeaponTypes:preferredWeaponTypesForClass(c),skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
   }
   function build(catalogue) {
     const classes=Array.isArray(catalogue)?catalogue:Array.isArray(catalogue?.classes)?catalogue.classes:[];
@@ -160,7 +175,7 @@
       if(cleanse)utility+=situation.allyHasDangerousNegativeStatus?38:20;
     }else{
       if(!situation.targetPresent)return -Infinity;
-      const power=action==="spell"?Number(skill.baseDamage||0)*Math.max(0,Number(situation.staffRating??100))/100:action==="control"?0:(Number(situation.weaponDamage)||Number(situation.baseDamage)||1)*(Number(skill.damageMultiplier)||1);
+      const power=action==="spell"?Number(skill.baseDamage||0)*Math.max(0,Number(situation.magicMultiplier)||1)*staffEffectMultiplier(situation.staffRating??0):action==="control"?0:(Number(situation.weaponDamage)||Number(situation.baseDamage)||1)*(Number(skill.damageMultiplier)||1);
       utility+=Math.min(55,power/Math.max(1,Number(situation.targetMaxHp)||100)*100);
       if(skill.tags?.includes("control")&&situation.targetDangerous&&!situation.targetControlled)utility+=22;
       if((action==="control"||skill.tags?.includes("control"))&&situation.targetControlled)utility-=30;
@@ -292,7 +307,21 @@
   }
   function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
-  function scaledValue(base,staffRating=100){return Math.max(0,Number(base)||0)*Math.max(0,Number(staffRating)||0)/100;}
-  function resolveValues(skill,weaponRating=100){const staff=skill.actionType==="spell"||skill.actionType==="support";return {damage:skill.damageMultiplier?null:scaledValue(skill.baseDamage,staff?weaponRating:100),weaponDamageMultiplier:skill.damageMultiplier||null,healing:scaledValue(skill.baseHealing,staff?weaponRating:100),shield:scaledValue(skill.baseShield,staff?weaponRating:100),staffMultiplier:staff?Math.max(0,Number(weaponRating)||0)/100:1};}
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,resolveValues,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
+  function staffEffectMultiplier(staffRating=0){return 1+Math.max(0,Number(staffRating)||0)/1000;}
+  function scaledValue(base,multiplier=1){return Math.max(0,Number(base)||0)*Math.max(0,Number(multiplier)||0);}
+  function resolveValues(skill,staffRating=0,scaling={}) {
+    const action=String(skill?.actionType||"").toLowerCase();
+    const magical=action==="spell"||action==="control"||action==="debuff"||
+      (action==="support"&&(Number(skill.baseHealing)>0||Number(skill.baseShield)>0))||skill?.isMagical===true;
+    const staffMultiplier=magical?staffEffectMultiplier(staffRating):1;
+    const magicMultiplier=Math.max(0,Number(scaling?.magicMultiplier)||1);
+    return {
+      damage:skill.damageMultiplier?null:Math.round(scaledValue(skill.baseDamage,magicMultiplier*staffMultiplier)),
+      weaponDamageMultiplier:skill.damageMultiplier||null,
+      healing:Math.round(scaledValue(skill.baseHealing,magicMultiplier*staffMultiplier)),
+      shield:Math.round(scaledValue(skill.baseShield,magicMultiplier*staffMultiplier)),
+      staffMultiplier,magicMultiplier
+    };
+  }
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,preferredWeaponTypesForClass,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,resolveValues,staffEffectMultiplier,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
 })();

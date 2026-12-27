@@ -224,6 +224,238 @@ test("player dispatch persists only the selected member identities", () => {
   assert.deepEqual(expedition.memberSnapshot.map(member => member.id), ["player", "unit-2"]);
 });
 
+test("legacy player expedition already stationed at home is treated as returned", () => {
+  const world = {};
+  const expedition = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, originTileId: "A", destinationTileId: "C",
+    homeTileId: "A", members: [{ id: "legacy-returned-vassal", speed: 10 }]
+  });
+  const record = world.expeditions.parties[expedition.id];
+  record.status = "arrived";
+  record.currentTileId = "A";
+  record.missionStatus = "arrived";
+  record.arrivedDay = 1;
+  record.arrivalDay = 1;
+  delete record.returnedDay;
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", 1), 0);
+  assert.equal(record.missionStatus, "returned");
+  assert.equal(record.returnedDay, 1);
+});
+
+test("one Demon Lord may deploy three independent player parties but not a fourth", () => {
+  const world = {};
+  const parties = ["raid-a", "raid-b", "raid-c"].map((raidPartyId, index) =>
+    WorldExpeditions.dispatchPlayer(world, territories, {
+      day: 1,
+      raidPartyId,
+      originTileId: "A",
+      destinationTileId: index === 0 ? "D" : index === 1 ? "E" : "F",
+      homeTileId: "A",
+      members: [{ id: raidPartyId + "-vassal", speed: 10 }]
+    })
+  );
+  assert.equal(WorldExpeditions.MAX_DEMON_LORD_PARTIES, 3);
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", 1), 3);
+  assert.deepEqual(
+    WorldExpeditions.getPlayerExpeditions(world, 1).map(expedition => expedition.raidPartyId).sort(),
+    ["raid-a", "raid-b", "raid-c"]
+  );
+  assert.equal(WorldExpeditions.getPlayerExpedition(world, 1, "raid-b").id, parties[1].id);
+  assert.throws(() => WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "raid-d", originTileId: "A", destinationTileId: "F",
+    homeTileId: "A", members: [{ id: "raid-d-vassal", speed: 10 }]
+  }), /three parties deployed/i);
+});
+
+test("the same player character or Vassal cannot be deployed in two parties", () => {
+  const world = {};
+  WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "overlap-a", originTileId: "A", destinationTileId: "D",
+    homeTileId: "A", members: [{ id: "shared-vassal", speed: 10 }]
+  });
+  assert.throws(() => WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "overlap-b", originTileId: "A", destinationTileId: "F",
+    homeTileId: "A", members: [{ id: "shared-vassal", speed: 10 }]
+  }), /same member in more than one party/i);
+});
+
+test("NPC Demon Lord parties have the same three-slot cap and cannot share members", () => {
+  const world = {};
+  for (let slot = 1; slot <= 3; slot++) {
+    WorldExpeditions.dispatchNPC(world, territories, {
+      day: 1, kind: "rival_demon_lord", demonLordId: "rival-cap",
+      partyId: "rival-cap::raid-party-" + slot, raidPartySlot: slot,
+      originTileId: "A", destinationTileId: ["B", "C", "D"][slot - 1],
+      members: [{ id: "rival-vassal-" + slot, speed: 10 }]
+    });
+  }
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "rival-cap", 1), 3);
+  assert.throws(() => WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-cap",
+    partyId: "rival-cap::raid-party-4", raidPartySlot: 4,
+    originTileId: "A", destinationTileId: "F",
+    members: [{ id: "rival-vassal-4", speed: 10 }]
+  }), /three parties deployed/i);
+  assert.throws(() => WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-cap",
+    partyId: "rival-cap::raid-party-5", raidPartySlot: 5,
+    originTileId: "A", destinationTileId: "F",
+    members: [{ id: "rival-vassal-1", speed: 10 }]
+  }), /three parties deployed/i);
+});
+
+test("NPC Demon Lord parties reject the same Vassal in more than one deployed group", () => {
+  const world = {};
+  WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-overlap",
+    partyId: "rival-overlap::raid-party-1", raidPartySlot: 1,
+    originTileId: "A", destinationTileId: "B",
+    members: [{ id: "shared-rival-vassal", speed: 10 }]
+  });
+  assert.throws(() => WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-overlap",
+    partyId: "rival-overlap::raid-party-2", raidPartySlot: 2,
+    originTileId: "A", destinationTileId: "C",
+    members: [{ id: "shared-rival-vassal", speed: 10 }]
+  }), /same member in more than one party/i);
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "rival-overlap", 1), 1);
+});
+
+test("a rival reuses an arrived slot after cooldown without increasing its deployment count", () => {
+  const world = {};
+  const first = WorldExpeditions.dispatchNPC(world, territories, {
+    day: 1, kind: "rival_demon_lord", demonLordId: "rival-reuse",
+    partyId: "rival-reuse::raid-party-1", raidPartySlot: 1,
+    originTileId: "A", destinationTileId: "C",
+    members: [{ id: "first-vassal", speed: 10 }]
+  });
+  WorldExpeditions.processDay(world, territories, first.arrivalDay, {});
+  const arrived = world.expeditions.parties[first.id];
+  const nextDay = arrived.orderLockUntilDay + 1;
+  const second = WorldExpeditions.dispatchNPC(world, territories, {
+    day: nextDay, kind: "rival_demon_lord", demonLordId: "rival-reuse",
+    partyId: "rival-reuse::raid-party-1", raidPartySlot: 1,
+    originTileId: "C", destinationTileId: "D",
+    members: [{ id: "replacement-vassal", speed: 10 }]
+  });
+  assert.equal(world.expeditions.parties[first.id].status, "archived");
+  assert.deepEqual(second.memberIds, ["replacement-vassal"]);
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "rival-reuse", nextDay), 1);
+});
+
+test("a legacy player expedition is reused as the selected party instead of duplicated", () => {
+  const world = {};
+  const legacy = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, originTileId: "A", destinationTileId: "D",
+    homeTileId: "A", members: [{ id: "legacy-vassal", speed: 10 }]
+  });
+  delete world.expeditions.parties[legacy.id].raidPartyId;
+  world.raidPartyId = "custom-selected-party";
+  const selected = WorldExpeditions.getPlayerExpedition(world, 1, "custom-selected-party");
+  assert.equal(selected.id, legacy.id);
+  assert.throws(() => WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "custom-selected-party", originTileId: "A", destinationTileId: "F",
+    homeTileId: "A", members: [{ id: "new-vassal", speed: 10 }]
+  }), /already travelling or engaged/i);
+  assert.equal(WorldExpeditions.getPlayerExpeditions(world, 1).length, 1);
+});
+
+test("each player party moves using its own expedition member roster", () => {
+  const world = {};
+  const expeditions = ["march-a", "march-b", "march-c"].map(raidPartyId =>
+    WorldExpeditions.dispatchPlayer(world, territories, {
+      day: 1, raidPartyId, originTileId: "A", destinationTileId: "F",
+      homeTileId: "A", members: [{ id: raidPartyId + "-member", speed: 10 }]
+    })
+  );
+  const seen = [];
+  const result = WorldExpeditions.processDay(world, territories, 2, {
+    getPlayerMembers: (day, expedition) => {
+      seen.push(expedition.raidPartyId);
+      return [{ id: expedition.memberIds[0], speed: expedition.raidPartyId === "march-a" ? 10 : 5 }];
+    }
+  });
+  assert.equal(result.playerMovement.length, 3);
+  assert.deepEqual(seen.sort(), ["march-a", "march-b", "march-c"]);
+  for (const expedition of expeditions) {
+    assert.equal(world.expeditions.parties[expedition.id].status, "in_transit");
+  }
+});
+
+test("recalling a player party home frees exactly one deployment slot", () => {
+  const world = {};
+  const first = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "returning-party", originTileId: "A",
+    destinationTileId: "C", homeTileId: "A", members: [{ id: "returning-vassal", speed: 10 }]
+  });
+  for (const id of ["other-a", "other-b"]) {
+    WorldExpeditions.dispatchPlayer(world, territories, {
+      day: 1, raidPartyId: id, originTileId: "A", destinationTileId: "F",
+      homeTileId: "A", members: [{ id: id + "-vassal", speed: 10 }]
+    });
+  }
+  WorldExpeditions.processDay(world, territories, first.arrivalDay, {
+    getPlayerMembers: (day, expedition) => [{ id: expedition.memberIds[0], speed: 10 }]
+  });
+  const arrived = WorldExpeditions.getPlayerExpedition(world, first.arrivalDay, "returning-party");
+  assert.equal(arrived.status, "arrived");
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", first.arrivalDay), 3);
+
+  const returning = WorldExpeditions.recallPlayer(
+    world, territories, first.arrivalDay, [{ id: "returning-vassal", speed: 10 }], "returning-party"
+  );
+  assert.equal(returning.missionStatus, "returning");
+  const returnedDay = first.arrivalDay + 1;
+  WorldExpeditions.processDay(world, territories, returnedDay, {
+    getPlayerMembers: (day, expedition) => [{ id: expedition.memberIds[0], speed: 10 }]
+  });
+  const returned = WorldExpeditions.getPlayerExpedition(world, returnedDay, "returning-party");
+  assert.equal(returned.missionStatus, "returned");
+  assert.equal(returned.currentTileId, "A");
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", returnedDay), 2);
+
+  const fourth = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: returnedDay, raidPartyId: "fourth-party", originTileId: "A",
+    destinationTileId: "D", homeTileId: "A", members: [{ id: "fourth-vassal", speed: 10 }]
+  });
+  assert.ok(fourth.id);
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", returnedDay), 3);
+});
+
+test("redirecting a stationed player party home also releases its deployment slot", () => {
+  const world = {};
+  const expedition = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "direct-return", originTileId: "A", destinationTileId: "C",
+    homeTileId: "A", members: [{ id: "direct-return-vassal", speed: 10 }]
+  });
+  WorldExpeditions.processDay(world, territories, expedition.arrivalDay, {
+    getPlayerMembers: (day, record) => [{ id: record.memberIds[0], speed: 10 }]
+  });
+  const arrivalDay = expedition.arrivalDay;
+  const redirected = WorldExpeditions.redirectPlayer(
+    world, territories, "A", arrivalDay, [{ id: "direct-return-vassal", speed: 10 }], "direct-return"
+  );
+  assert.equal(redirected.missionStatus, "returning");
+  const returnedDay = arrivalDay + 1;
+  WorldExpeditions.processDay(world, territories, returnedDay, {
+    getPlayerMembers: (day, record) => [{ id: record.memberIds[0], speed: 10 }]
+  });
+  const returned = WorldExpeditions.getPlayerExpedition(world, returnedDay, "direct-return");
+  assert.equal(returned.missionStatus, "returned");
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", returnedDay), 0);
+});
+
+test("a legacy player expedition without a raid-party key remains the default active expedition", () => {
+  const world = {};
+  const legacy = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, originTileId: "A", destinationTileId: "D",
+    homeTileId: "A", members: [{ id: "legacy-player", speed: 10 }]
+  });
+  delete world.expeditions.parties[legacy.id].raidPartyId;
+  assert.equal(WorldExpeditions.getPlayerExpedition(world, 1).id, legacy.id);
+  assert.equal(WorldExpeditions.countDeployedExpeditions(world, "player", 1), 1);
+});
+
 test("player dispatch rejects an empty selection instead of sending automatically", () => {
   const world = {};
   assert.throws(() => WorldExpeditions.dispatchPlayer(world, territories, {

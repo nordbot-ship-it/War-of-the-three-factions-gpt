@@ -36,22 +36,23 @@ function databaseAdapter(db,databaseId){
 
 let db=null;
 self.onmessage=async({data})=>{
- const {index,targetGlobalTurn,databaseId,seed,runtimeItems}=data;
+ const {index,targetGlobalTurn,databaseId,seed,runtimeItems,intelligenceTargets}=data;
  try{
   // Items registered during play must exist before items.js reads them.
   if(runtimeItems)storedItems.set('wotf.runtimeItems.v1',runtimeItems);
   importScripts('items.js?v=prisoner-management-20261225-1');
   importScripts('skill-system.js?v=creature-veterancy-upgrade-pools-20261226-1','character-names.js?v=named-adventurers-1',
    'class-catalogue.js?v=raid-leadership-2','data/monster_catalogue.js?v=veterancy-skill-upgrades-20261226-1',
-   'data/race_monster_catalogue.js?v=adventurer-only-resource-temperament-20261225-1','engine.js?v=perf-20261227-1',
-   'demon-lord-simulation.js?v=perf-20261226-1','rival-runner.js?v=1');
+   'data/race_monster_catalogue.js?v=adventurer-only-resource-temperament-20261225-1','engine.js?v=vassal-intelligence-20261226-1',
+   'demon-lord-simulation.js?v=vassal-intelligence-20261226-1','rival-runner.js?v=rival-world-raid-registration-20261226-10');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   db=await openDatabase();
  }catch(error){self.postMessage({type:'load-failed',message:String(error?.message||error)});return;}
  try{
   const result=await runRivalTurns({
-   engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,
+   engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,
    io:databaseAdapter(db,databaseId),
+   onRecordsSaved:actors=>self.postMessage({type:'actors-saved',actors,day:Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)}),
    onProgress:progress=>self.postMessage({type:'progress',progress,completed:{
     lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
     lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort}})

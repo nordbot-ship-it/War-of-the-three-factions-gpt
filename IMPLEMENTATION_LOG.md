@@ -1,6 +1,380 @@
+## 2026-12-26 — Reorganize Demon Lord Stats page
+
+**Status:** Implemented. Stats-specific UI regressions and both page-script syntax checks passed. The latest full suite has two known intelligence-market failures and one additional creature-evolution AI failure outside this change.  
+**Verified final combined source/test head:** 100b6e8aa94e4d26b039dc765e077b007e61c415.  
+**Implementation spec update:** 59b4bf7cabccd1fb0e291fc3661f1a225647165d.
+
+### Behavior implemented
+
+- Replaced the top Stats metrics with a compact five-column row: Demon Lord Level, Territories Owned, XP, Stamina, and Mana.
+- Added a second compact row for Player Kills, Monster Kills, and Total Vassals.
+- Placed Level Up Requirements immediately beneath those two rows without changing the existing kill/XP checks or Level Up action.
+- Moved the available Stat Points balance to the top of the Stats Allocation card. Existing attribute rank thresholds, investment values, and Invest +1 SP buttons remain.
+- Removed the Mana Transfer and Stamina, Mana and Rest sections from the Stats page. Engine functions and gameplay mechanics remain unchanged.
+- Kept the character name/gender/starting skill card, race section, Wounds card, and other unrelated Stats content.
+- Reduced padding and label/value sizing only for the summary metric boxes; kept the five-metric first row and three-metric second row responsive.
+- Updated the current dungeon iframe cache token and documented the visual organization in SYSTEMS.md.
+
+### Files changed
+
+- dev.html — Stats renderer and scoped compact-summary styles.
+- index.html — cache-busting version for the refreshed dungeon iframe (the combined branch uses the later tileset token).
+- tests/player-character-creation.test.cjs — focused row-order, card-placement, removed-section, vassal-count and cache-token assertions.
+- tests/demon-lord-races.test.cjs and tests/intelligence-system.test.cjs — updated existing Stats UI assertions for the new headings/placement.
+- SYSTEMS.md and IMPLEMENTATION_SPEC.md — durable layout documentation and implementation record.
+
+### Validation
+
+- GitHub Actions Tactical skill AI checks run #1181 on 100b6e8aa94e4d26b039dc765e077b007e61c415: both JavaScript syntax checks passed; 372 passed, 3 failed (375 total). The new Stats-page layout test and updated investment/level-up UI tests passed.
+- Two failures are the existing unrelated intelligence-market currency-transfer and expired-quote validation assertions; they are not in the Stats page and continue to match pre-existing baseline failures. One additional creature-evolution AI regression failed in this later combined run, although that test passed in preceding run #1179; it is outside the Stats page changes.
+- GitHub Pages deployment run #2250 succeeded for the same combined main head.
+- No save schema/version or gameplay mechanic changed.
+
+---
+
+## 2026-12-26 — Restore dungeon atlas display and add manual tileset selection
+
+**Status:** Implemented. All new dungeon-atlas tests and the cache-token integration check pass. Latest CI run [#1175](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52005297550) reported **375 tests, 372 passed, 3 failed**: one unrelated tactical Slime preference assertion plus the two previously known intelligence-market failures.  
+**Requirements-first commit:** `5e4ff8b4d9d4746f2d6bb6303fb6ffa474b8f590`.  
+**Implementation commits:** `1fed76f4f2b83db45276e38641586d17bb3cf66d`, `c0564593dd60c8587aa2b6ce939eee884377c2ac`, `d1f8d7565a58e24a965e309b19c223eaf49c968a`, `9c592c71d18cff65f16a6ef798a855983ded067d`, `3f58c573d2f63dc69ca5a93719898db6141aacfb`, `b82baa067f50e41abd672657b33935f4ed00f098`.
+
+### Behavior implemented
+
+- Centralized the fifteen atlas IDs and names, matching all fifteen `assets/dungeon/*_all_tiles.webp` files.
+- Added a persistent Dungeon Floor selector for Automatic (terrain) or any existing atlas. Manual choice overrides terrain without changing terrain data and applies to all dungeon floors.
+- `getDungeonTileset` honors a valid `state.dungeon.tilesetId` override, retains seeded terrain-based automatic pools, and returns Forest as the safe atlas fallback when terrain metadata is absent/unrecognized. Explicit Ocean remains invalid.
+- Dungeon atlas image URLs now resolve against the embedded `dev.html` document base URL and include a cache-busting token. Atlas images are preloaded; a failed selected atlas switches to Forest and displays a status notice.
+- Refreshed parent iframe and engine script cache tokens.
+- Added regression coverage for asset presence, manual overrides, save/load persistence, Automatic restoration, fallback behavior, Ocean exclusion, and UI/source integration.
+
+### Files changed
+
+- `engine.js` — atlas catalogue, manual override precedence and safe fallback.
+- `dev.html` — theme selector, asset URL resolution/preload/error handling, and engine cache token.
+- `index.html` — dungeon iframe cache token.
+- `tests/dungeon-tiles.test.cjs` — four additional atlas-selection/display regression tests and updated fallback assertions.
+- `tests/player-character-creation.test.cjs` — updated iframe cache-token expectation.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md` — documented selection and fallback behavior.
+
+### Remaining work
+
+- No implementation work remains for the requested atlas display/manual selection scope. A dedicated Hills atlas remains unavailable; it is not offered as a selectable theme.
+
+---
+
+## 2026-12-26 — Add Chaos player character creation
+
+**Status:** Implemented. All six new character-creation regressions pass; the configured suite retains two unrelated pre-existing intelligence-market failures.  
+**Requirements-first commit:** `9e91f1aa1c9801055af87d95cb6b92736eb21f15`.  
+**Validation:** GitHub Actions [Tactical skill AI checks run #1157](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52004405358): syntax checks passed; **370 tests, 368 passed, 2 failed**. The six new tests all passed.  
+**Implementation commits:** `22232b907d379385a3d357a623d73c08e2f5278f`, `2c6db5b7dba0ca2bcc1e804cb857aea9e69912dc`, `94992de40f814151193b4487a27e3eced833c124`, `f30bcc0b2726ac2b0e7fa7047dedc1bb5f90b3d4`, `64f283ec57b7f4d5cb0b7fc2d83275f1447eb90c`, `b5ce856bca2509d1093517d32aed94b2519ec3af`, `458449d90563794bc7de8a35bcbd3e65993c13ae`, `e8b6b461369faa0fe6c1e5963872051faeaa8cdf`.
+
+### Behavior implemented
+
+- Added the Chaos-only player identity screen before the current starting-territory map. Male/Female are explicit unselected radio options, the name is trimmed/required, and Continue is disabled until a valid skill is selected.
+- Dynamically loads exactly ten active skills from the S-rank Aura Knight class in the dungeon iframe's real class/skill catalogue. Each option displays its catalogue name and description; the UI fails visibly if the expected source pool is absent.
+- Carries the profile through territory selection into the new-game state and `dungeon-init` payload.
+- The engine verifies the identity and selected skill against that same S-rank Aura Knight active pool, then stores the trimmed name, gender/sex, skill ID, full skill definition and exactly one active skill on the player/Demon Lord record.
+- Displays those persisted fields on the dungeon Stats page. The existing save/load serializer preserves them without a schema/version bump; legacy states receive safe defaults.
+- Added six tests for actual pool sourcing, valid/invalid creation, save/load persistence, legacy initialization and UI/stat binding. Included the new test file in the existing GitHub Actions suite.
+
+### Files changed
+
+- `index.html` — new character form, catalogue-driven skill cards, validation, navigation and profile handoff.
+- `engine.js` — validates and initializes player identity and starting active skill.
+- `dev.html` — Stats page identity card and updated engine cache key.
+- `tests/player-character-creation.test.cjs` — six regression tests.
+- `.github/workflows/tactical-skill-ai.yml` — runs the new regression file.
+- `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md` — documented the behavior and acceptance result.
+
+### Remaining work
+
+- Replace the temporary Aura Knight skill source with the actual Demon Lord starting-skill catalogue when those skills are ready.
+
+---
+
+## 2026-12-26 — Allow three concurrent Demon Lord world parties
+
+**Status:** Implemented. All new three-party / multi-expedition regressions passed; the configured suite retains two known unrelated baseline failures.  
+**Requirements-first commit:** `d5922849e6b54d4ad05c8886be3e51235db07da1`.  
+**Final source/test verification:** GitHub Actions run [#1146](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003396540): **362 passed, 2 failed** on final implementation/doc head `47cd9e4ba1dc85d3d99d473053593aff2a5c2345`.  
+**Final cache/UI follow-ups:** `df354a3319046321c5427a28666fcfd476e0bc8d` and `6388a6ff7ae585ccda9d15c682eefbc22a528efa`.
+
+### Behavior implemented
+
+- Enforced a hard maximum of three deployed parties per Demon Lord in the central player and NPC expedition dispatch APIs. The count includes travel, encounter/tactical resolution, and parties stationed at a destination. Returned, archived, or superseded expeditions do not occupy a slot.
+- Player parties are separately identified by their raid-party IDs. Up to three can travel and remain stationed concurrently; each advances using its own saved member IDs and current member state. The player can select/create another party while one is deployed, redirect an existing party without consuming another slot, and free a slot by returning home.
+- Added centralized non-overlap checks so a character, Vassal, or attached stack cannot be sent in two of the same Demon Lord's deployed parties.
+- The player UI displays deployed count out of three, individual party deployment status, and routes for all travelling parties. Party membership is locked for a deployed party until it returns; the selector remains usable to switch/create other parties.
+- Rival scheduler records persist three non-overlapping party assignments. It distributes available Vassals and each one attached living stack across at most three groups, places the level-10+ Demon Lord in only the first group, and dispatches groups to distinct known territories. Fewer than three valid groups/targets result in fewer dispatches.
+- Rival party slots are reused only after that party's operation and cooldown finish. The previous expedition is archived before the slot is re-tasked. Legacy rivals with one old expedition keep its full roster in one slot while active; after its operation/cooldown completes, the legacy record is retired and the current roster is split across three slots.
+- Tactical hydration passes only each expedition's assigned member IDs. Battle results from multiple groups merge into the complete persistent simulation; Vassal-only groups do not move the at-home Demon Lord. Cohort actor refreshes preserve scheduler-owned assignments.
+- Existing saves remain readable. Legacy player expeditions already stationed at home are treated as returned; legacy rival expeditions are upgraded after their current deployment finishes. No save schema/version migration.
+
+### Files changed
+
+- `world-expeditions.js` — central cap, overlap guard, player party indexing, per-party movement/redirect/recall, return-state handling, and legacy slot recovery.
+- `world-raid-scheduler.js` — three rival party slots, group allocation, target reservation, legacy-slot upgrade, filtered tactical rosters, and Lord position handling.
+- `rival-runner.js` — preserve party-slot assignments during scheduler actor refresh.
+- `index.html` — multi-party player UI, separate route overlays and movement rosters, battle profile merge, and script cache refresh.
+- `rival-worker.js` — shared runner cache refresh.
+- `tests/world-expeditions.test.cjs` — three-slot player/NPC cap, parallel movement, overlap rejection, return/reuse, and legacy compatibility.
+- `tests/world-raid-scheduler.test.cjs` — three unique rival destinations, eight Vassals split across three parties, one-time Demon Lord placement, legacy upgrade, and party-specific battle hydration.
+- `tests/rival-world-raid-integration.test.cjs` — scheduler-owned party assignments survive actor refresh.
+- `SYSTEMS.md` — durable party deployment rules.
+
+### Key implementation commits
+
+- Requirements-first: `d5922849e6b54d4ad05c8886be3e51235db07da1`.
+- Expedition cap and multi-player expedition model: `8a6a4b6e4d12ef4fb00192969fd9c6d4de1b77fb`, `9842568177c46655f1b247cfbee6fbc72a9eff7c`, `bf6b67dc8692499a3f595949370c8f0c40ae0d48`, `c261cc91b711d639531c22892beb0635bb48e8ba`.
+- Rival party allocation/dispatch and slot reuse: `839125f08f05ac573a4f96dd7c31250e7a99eec0`, `de82d820a0f328f36f513910ccb7090c8b163826`, `64d8de2da9e3e5f123d848dc48211ddebf76b216`, `b72f1368ba584a23254e0e006b5c58c16b06c1ac`, `42044ef413b194981bd6bfd646b0b2a46b4e9f79`, `a92d747242a5e917420725d0f91e3cd68a9c9e1a`.
+- Runner assignment persistence: `515c7ae822c62f528fe420f58b2e80d0662ff4c3`.
+- Player UI and tactical battle-profile integration: `76bd221ccb5605fffe4dd9bfcccaa4ffc4f1e7ce`, `f7be196a5a5a34483f78fb09b7f4e8add97bf4a4`, `394ecd49740ad159a543cd89367c75086c557a62`, `df354a3319046321c5427a28666fcfd476e0bc8d`, `6388a6ff7ae585ccda9d15c682eefbc22a528efa`.
+- Player and NPC lifecycle tests: `ba9e8757bfd51015ae3e0d69454c2951e71d5c46`, `7ebcd2037be5294a760103ca41b08c9e80600bef`, `83278eeb79adc8151d92f94f31a3da5a6b45fe85`, `4bfeb0477a69d102b7ede4db84cc407e062f44e8`.
+- Rival three-party, non-overlap, legacy upgrade, and tactical tests: `e92a6ee3c3bd17af8cb7d7049162c8b62f54a0dd`, `2c7e83711055ca246615c7924d3d4e0ae1adbcaa`, `f5471ec55145225df77b0ad4899d16c499d2d748`, `24533438423eb94db7fcbf49e811682e1ea1e09c`, `98cf61cae4652b88aff278229b483b517ce41b93`.
+- System documentation: `8cbbd093f7f18ebb9aa7ef10e0509ed4c7198c3f`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #1146** on final `main` head `47cd9e4ba1dc85d3d99d473053593aff2a5c2345`: syntax checks passed; **362 passed, 2 failed** (364 total).
+- Every new multi-party test passed, including parallel movement for three player parties, the central player/NPC cap, duplicate-member prevention, slot reuse after cooldown, three unique rival targets with eight Vassals, Demon Lord appearing in exactly one group at level 10+, party-specific tactical hydration, no unintended Demon Lord movement on Vassal-only raids, and legacy rival upgrade after cooldown.
+- The two failures are the pre-existing intelligence-trading currency-balance and stale-quote-validation assertions. Both also fail on the pre-change baseline run [#1099](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52000156840); they are outside the files and behavior changed by this task.
+- GitHub Pages deployment [run #2215](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52003395602) succeeded for the same final `main` head.
+
+---
+
+## 2026-12-26 — Remove Vassal cap assumptions and require same-party escorts
+
+**Status:** Implemented; new march regressions passed. Full configured suite retains two unrelated baseline failures.  
+**Requirements-first commit:** `b2c9ffd0a8661c6886fe74c7819707a475402b59`.  
+**Verified source/test head:** `039555825e92166b5d182690e5d835e9a94d93c2`.
+
+### Behavior implemented
+
+- Confirmed there is no fixed Vassal limit in the shared outgoing roster builder; all living/available Vassals are considered.
+- Added a shared party filter: every regular unit must be attached to an included Vassal in the same party. The Demon Lord cannot serve as an escort, and a party cannot have more regular attached stacks than Vassals.
+- The player party selector requires the corresponding Vassal before enabling an attached stack. Removing the Vassal removes its stack, saved invalid selections are sanitized, and the dispatch roster applies the same rule.
+- Added eight-Vassal coverage (16 members below level 10; 17 with the Demon Lord at level 10+) and changed the autonomous scheduler dispatch regression to verify all eight Vassal/stack pairs are actually dispatched.
+- Preserved existing home defense and in-transit/encounter rosters. No save-format/schema changes.
+
+### Files changed
+
+- `rival-runner.js` — exported same-party Vassal escort filter.
+- `index.html` — party-selection gate, saved-selection sanitation, authoritative new-dispatch filter, page cache bump.
+- `rival-worker.js` — shared runner cache bump.
+- `tests/rival-world-raid-integration.test.cjs` — no-cap and same-party escort tests.
+- `tests/world-raid-scheduler.test.cjs` — autonomous dispatch with eight Vassals.
+- `SYSTEMS.md` — clarified no fixed cap and same-party escort requirement.
+
+### Key commits
+
+- Requirements-first: `b2c9ffd0a8661c6886fe74c7819707a475402b59`.
+- Shared filter: `a293fd8d4cd2fc9f1bdf2d55c04ff17bac70ffe6`.
+- Player selector/dispatch and page cache: `3fdc1c26c23238a02bad3b026ad643a5e7c51395`.
+- Worker cache: `4b1ae0b6692945334d9418e6a6160e5d9ef2a06c`.
+- March tests: `5a6a35d9e1f54f74d950b9bd8541cdc1bc47bf67`, `039555825e92166b5d182690e5d835e9a94d93c2`.
+- Eight-Vassal scheduler dispatch test: `86bfcee360b97e0e78e4085d247ad936826ffaca`.
+- System rule: `0762d84d402365878b302576833ec9e5a037df26`.
+
+### Validation
+
+- GitHub Actions [Tactical skill AI checks run #1107](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52001114664): syntax checks passed; all new march regressions passed.
+- Suite result: **348 passed, 2 failed**. The two failures are unrelated intelligence-market assertions and reproduce on pre-change baseline `2f31d22c160a924852858c7f974a9838ca80bd32` in [run #1099](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52000156840).
+
+---
+
+## 2026-12-26 — Apply Demon Lord march limits to player-controlled world dispatch
+
+**Status:** Implemented and CI-verified.  
+**Scope extension baseline:** `98881a8b1139a854ed3c58ed22e89d3370559fcf`.  
+**Scope extension requirements commit:** `452e0d034e962832a3cda9f761c39e00c590decf`.  
+**Verified source/test head:** `faa89a062c2fbb193ef82812fce1f77548a513a8`.
+
+### Behavior implemented
+
+- The player-controlled Demon Lord's new world-map dispatch uses the same shared outgoing-march roster builder as autonomous rivals.
+- Below Demon Lord level 10, the player Lord cannot be selected for a new march; at level 10+, the Lord is eligible as one additional member.
+- The player raid-party selector disables the Demon Lord below level 10 and disables ordinary unattached summoned stacks and Vassal proxy units as separate march members. Eligible Vassals and their exact attached stacks remain selectable.
+- A new player dispatch is filtered against the eligible roster even if an older saved raid-party selection contains ineligible IDs.
+- Once a player expedition has left home and is in transit/encounter, its saved member IDs are preserved; members are not retroactively removed because the Lord's level or roster changes during the journey.
+- The shared Vassal eligibility rule allows living/injured Vassals who are not dead, captured, imprisoned, released, retired, or away on an intelligence mission.
+- Home defense remains unchanged. The player's local Demon Lord and garrison are not filtered by the outgoing-march rule.
+
+### Files changed
+
+- `index.html` — player outgoing roster projection, dispatch filtering, selector eligibility, and in-progress roster preservation.
+- `rival-runner.js` — shared Vassal eligibility predicate adjustment used by both player and rival projections.
+- `rival-worker.js` — updated runner cache key.
+- `tests/rival-world-raid-integration.test.cjs` — player pseudo-record 5+5 and level-10 1+5+5 regression.
+- `SYSTEMS.md` — clarified that the departure rules apply to player and rival world marches.
+
+### Key commits
+
+- Scope extension requirements-first: `452e0d034e962832a3cda9f761c39e00c590decf`.
+- Player march filtering and roster UI: `3c0adbd1eeaa9129e89aa4d96c13147b1098561f`.
+- Shared living-Vassal eligibility: `29c03c2680d8b31f4591e9199710e3e4f6d91e6a`.
+- Player composition regression: `e0ad8e2f03a8d63b7b76254d3f9c05fe1918965a`.
+- Page and Worker cache refreshes: `42cf7f0e02a023ac1d88f21383a3432ae49e4f20`, `faa89a062c2fbb193ef82812fce1f77548a513a8`.
+- SYSTEMS documentation: `420f2223ac014268244be3198efc8fcf3ca0bdba`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run [#51997706281](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51997706281) on final source/test head `faa89a062c2fbb193ef82812fce1f77548a513a8`: **success**.
+- Configured Node regression suite: **340 passed, 0 failed**.
+- Syntax checks passed for the page, shared runner, Worker, and embedded scripts.
+- No save-format change, new save migration, or change to the in-progress player expedition roster.
+
+---
+
+## 2026-12-26 — Enforce Demon Lord personal-march and Vassal escort limits
+
+**Status:** Implemented and CI-verified.  
+**Pre-code baseline:** `7c36f77b6a54c4befc7f157399191bc74905433d`.  
+**Requirements-first commit:** `e7013c6445b575855b95c006f3ce1dbeee83382e`.  
+**Verified source/test head:** `f2241de939f25dc4c2ffa00292f1446c99e670f5`.
+
+### Behavior implemented
+
+- Rival Demon Lords personally join an outgoing world-map march only at level 10 or higher. Below level 10, the Demon Lord remains at home.
+- Outgoing rosters include eligible living Vassals and at most one exact attached living monster stack per Vassal. A Vassal without a stack may still march. Unattached ordinary summoned units and Vassal proxy units are excluded.
+- Five Vassals with five distinct attached stacks produce exactly **10 march members** below Demon Lord level 10. At level 10+, the same roster contains exactly **11 members**: one Demon Lord, five Vassals, and five attached stacks.
+- Exact `stackUnitId` is used when available. Legacy Vassal ownership metadata is accepted only if it unambiguously identifies one attached stack. Duplicate stack IDs are not added twice.
+- The tactical battle bridge now uses the restricted roster for an outgoing rival attacker, but retains the full local Demon Lord and home garrison when that rival is defending its own territory/dungeon.
+- Battle results write back separately to the Demon Lord, Vassal record, Vassal proxy, and attached monster stack. The Demon Lord's captured status is preserved; excluded garrison members remain in the unified record.
+- Existing raid target selection, cooldowns, dispatch limits, travel, player march behavior, and save format are unchanged.
+
+### Files changed
+
+- `rival-runner.js` — shared outgoing-march roster projection and battle-result synchronization.
+- `index.html` — attacker-vs-defender roster selection and persistent result write-back.
+- `rival-worker.js` — refreshed runner cache version.
+- `tests/rival-world-raid-integration.test.cjs` — level thresholds, 5+5 and 1+5+5 compositions, proxy/unassigned-stack exclusions, Vassal-alone/dead/away cases, deduplication, defender composition, and battle-result persistence.
+- `tests/world-raid-scheduler.test.cjs` — verifies the real autonomous scheduler dispatches the restricted Vassal march roster.
+- `SYSTEMS.md` — documented the confirmed territory-exit and Vassal escort limits.
+
+### Key commits
+
+- Requirements-first: `e7013c6445b575855b95c006f3ce1dbeee83382e`.
+- Shared outgoing roster and march limits: `910cb33ac4e6e390fe875a5addf11e0854dc6214`, `9dfb29839110f5e25c78d0c16c7def6dd6f88950`, `7f3555f987499d0ad53c85038ccb81e852310ffa`.
+- Attacker/defender roster bridge: `948c8e4314758e4abdee459547a86f5fa84c0ae4`.
+- Vassal/proxy/stack result synchronization: `260b08a5208c02bf7f35d8e6a64a23ef09f009b4`, `a316e1d537d97ca71e93bbd34d3fe41fdd40b8e7`, `68cd38c2ae4f99f71a88af925cad6e119b88b855`.
+- Composition and real dispatch tests: `ee1682f93732010c4273e5081f1668c492e44793`, `035070693b5eba9c0a0e622b535c1d098021eb82`, `ca57cd4169b976d499dab5c10c20f40732c9ba46`.
+- Final tested cache version: `f2241de939f25dc4c2ffa00292f1446c99e670f5`; SYSTEMS documentation: `5673a3b4c1e24d2be4352b46fa5bffb73908be20`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run [#51997314405](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51997314405) on final tested source/test head `f2241de939f25dc4c2ffa00292f1446c99e670f5`: **success**.
+- Configured Node regression suite: **339 passed, 0 failed**.
+- JavaScript syntax checks passed for `rival-runner.js`, `rival-worker.js`, embedded `index.html`, and `dev.html`.
+- No save-format version change, destructive migration, or new authoritative roster store.
+
+### Remaining work
+
+- None for the confirmed rival world-march composition limits.
+
+---
+
 # Implementation Log
 
+## 2026-12-26 — Connect unified rival Demon Lords to autonomous world raiding
+
+**Status:** Implemented and CI-verified.  
+**Pre-code baseline:** `7216b67da5d7acf51721962f80bf569ab6acf654`.  
+**Requirements-first commit:** `ff9a01052922500cf14527362d5c5ec229d6db4a`.  
+**Verified code/test head:** `598ec388251696dd79a3951e97ae6119e782803f`.
+
+### Behavior implemented
+
+- Generated rival Demon Lords are automatically registered in `state.world.expeditions.scheduler.rivalDemonLords` after their unified database records and cohort index are saved.
+- Added one shared record-to-actor projection. It includes the persistent Lord leader and living unit/Vassal stack roster, and keeps unprocessed records inactive until their first cohort cycle has been saved. A living initialized Lord can raid even before it has recruited a separate unit stack.
+- Every saved cohort batch refreshes actor snapshots. The same callback works on the main thread and in the Web Worker; the Worker sends only compact scheduler actor projections, not complete simulation saves.
+- Existing saves are repaired before the daily scheduler runs. The backfill reads only IDs missing from the scheduler actor list and processes them in batches of 50. Missing-ID discovery is deduplicated across cohort, sub-cohort, and territory indexes and has a direct regression test.
+- Actor refreshes preserve scheduler-owned `nextDecisionDay`, `knownDungeonIds`, and `currentExpeditionId`; registration is idempotent by persistent Lord ID.
+- Raid results refresh the scheduler actor immediately after the authoritative unified record is updated, including its current roster and dead/captured eligibility.
+- Existing raid targeting, dispatch, expedition travel, battle hydration, and save pipeline remain in use. No save schema/version change or second authoritative roster was introduced.
+
+### Files changed
+
+- `index.html` — initial registration, existing-save backfill, page/Worker actor updates, post-battle snapshot refresh, and cache keys.
+- `rival-runner.js` — compact actor projection, scheduler-field merge, and post-save callback shared by page and Worker execution.
+- `rival-worker.js` — posts compact saved-actor updates to the main page.
+- `tests/rival-world-raid-integration.test.cjs` — projection, first-turn activation, leader-only eligibility, dead/captured exclusions, scheduler-field preservation, saved-batch callback, and legacy missing-ID selection tests.
+- `tests/world-raid-scheduler.test.cjs` — autonomous rival dispatch through the existing scheduler.
+- `.github/workflows/tactical-skill-ai.yml` — checks runner/Worker syntax and runs the new regression file.
+
+### Key commits
+
+- Requirements-first: `ff9a01052922500cf14527362d5c5ec229d6db4a`.
+- Actor projection: `9a315db77a41d73b55f741a69ff62c64d63a70ce`; worker update forwarding: `ed0981b2280bcdb8c221a9ae76dd724844eadfac`.
+- Fresh registration and legacy backfill: `731f4b39873141781b57d0568b04a104e1c8e7ab`.
+- Saved-actor callback wiring: `616d7432c2b00f407be7200816cf17cf27bc585a`.
+- Immediate post-battle actor refresh: `c5b336d0621e307a3740b99b1aa49dd57afc00a8`.
+- Leader-only eligibility and earlier tested cache version: `a2aadeffcbbd85406df5dd6b057794d2e1574a62`, `0cb587c14015d24c1724f72d0b086f27badeb3e5`.
+- Legacy missing-ID selection/backfill coverage and final tested cache head: `2eeea1c803f9211d8e26413f5586181e9f9bfe90`, `974b71e0c4762c994d1b61e9454e599f4336a185`, `2b3040112e28e91dfb2c08530504b14dd60b6ec5`, `598ec388251696dd79a3951e97ae6119e782803f`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run [#51995619858](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/51995619858) on final tested code head `598ec388251696dd79a3951e97ae6119e782803f`: **success**.
+- Configured Node regression suite: **332 passed, 0 failed**.
+- JavaScript syntax checks passed for `rival-runner.js`, `rival-worker.js`, and embedded `index.html` and `dev.html` scripts.
+- No save-format version change or destructive migration.
+
+### Remaining work
+
+- None for this integration. The Pages build is tracked separately from the passing code/test workflow.
+
+---
+
 Chronological record of work actually performed. Add an entry when work is completed; do not backfill unverified work from memory.
+
+## 2026-12-26 — Connect Vassal intelligence AI, prisoner interrogation, and Knowledge-based report depth
+
+**Status:** Implemented and CI-verified.  
+**Pre-code baseline:** `87e34b9abb98191d5f4b1015050f8e5967bb1875`.  
+**Pre-code requirements commit:** `918d9ccb2c6262cf3bb02d8af3e0924693bca1ee`.
+
+### Behavior implemented
+
+- Preserved Scouting, Infiltration, and Informant. Spy/Investigation/Investigate normalize to Scouting; no duplicate mission types were added.
+- Rival Demon Lord strategic AI now generates and executes Vassal field-intelligence actions. It chooses a legal Vassal, existing method, real target snapshot, duration, AP/Zenny costs, and purchases missing rations through the existing supply system when affordable.
+- The same existing operation/report pipeline runs for player and rival Demon Lords. Rival cohort turns advance the simulation clock, process due operations, return Vassals, and persist report/dossier, prisoner, and ration state in the unified record.
+- Added target-specific compact knowledge/fact snapshots for countries, parties, guilds, dungeons, and the wider world. The full global registry is not copied into every Demon Lord save.
+- Field report Knowledge contest: observer rank is the rounded average of Vassal and Demon Lord Knowledge; subtract target Knowledge. Report depth is `clamp(1 + advantage + floor(durationDays / 5), 1, 5)`. Confidence is `clamp(50 + advantage * 7 + floor(durationDays / 2), 20, 95)`.
+- Added one-time prisoner interrogation at 20% of maximum per-turn AP (minimum 1). It compares Demon Lord Knowledge directly against captive Knowledge, creates a persistent report/dossier, and does not reduce Will or change prisoner status.
+- The Intel Broker playstyle now prefers prisoner interrogation as well as field operations.
+- Intelligence-market buying/selling and diplomatic intelligence deals remain deferred; Informant remains a Vassal field-operation method, not an intel trade treaty.
+
+### Files changed
+
+- `engine.js` — method aliases, Knowledge-vs-Knowledge calculations, target-rank resolution, fact-depth gating, Vassal AI operation candidates/execution, prisoner interrogation, and rival simulation state hydration.
+- `demon-lord-simulation.js` — cohort turn-window context, persistent prisoner defaults, Intel Broker interrogation preference.
+- `rival-runner.js` — transient target-snapshot integration, cohort-time advancement, timed operation completion, Vassal return, and persistence of reports, prisoners, and rations.
+- `index.html` — compact shared-world target snapshot construction.
+- `rival-worker.js` — passes target snapshots to the background worker runner.
+- `tests/intelligence-system.test.cjs` — rank contests, target knowledge suppression, interrogation, AI dispatch choices/costs, and save/load persistence.
+- `tests/demon-lord-simulation.test.cjs` — cohort global-turn context regression.
+- `dev.html` and worker/index script references — cache-busting version updates.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_SPEC.md` — documented confirmed behavior and implementation results.
+
+### Key commits
+
+- Requirements-first: `918d9ccb2c6262cf3bb02d8af3e0924693bca1ee`.
+- Engine integration: `4695fbb2475c32c25b536e128e1293126d5761b4`.
+- Timed cohort processing and persistence: `0491cedc70a04db1b1b4910ae5d59cc81dbd5189`, `689daaa8376bef08879e16bb0af450ff03ba89b7`, `aa3fd9f10ea2c39c662e58d0859d7f11d80a943f`, `9556e2a4a5f58cf808fc2c113ad075fd36585790`.
+- Shared target snapshots: `1e5ccae70c3b4a22051a5d3fdfe95f2779831f55`, `4adecf79f0d03ad98e9a8674ca899d3100a01888`.
+- Regression tests and report-lookup correction: `8d724e36c11ca0078ab0420f2cc3cfae2d76402a`, `cae323a49828fdf03ba0d4d1e60bf12394ebecb7`, `7216b67da5d7acf51721962f80bf569ab6acf654`, `fe325527d9df94d2827850f5350d45ddec8b9ae6`.
+- Final integration documentation: `f42e83fc9a69a72d0253c200f724a73458ad8439`, `07c41b2452f5da18f47c44375b5fac72280d62fb`, `c15ada22877deff57e80d64ff01203739cf903df`.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks** run `51994772057`: **success**, **325 passed, 0 failed**.
+- JavaScript and embedded HTML script syntax checks passed.
+- GitHub Pages build/deployment run `51994771514`: **success**.
+- No save-format version change or destructive migration.
+
+### Remaining work
+
+- None for the confirmed Vassal field-intelligence AI, prisoner interrogation, and Knowledge-based report-depth scope. Intelligence trading and diplomatic intel deals remain future work.
 
 ## 2026-12-26 — Move first character active skill to level 1 and first passive to level 10
 

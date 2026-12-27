@@ -91,7 +91,7 @@
     player.raceFamily=definition.raceFamily||"demon_lord";
     player.baseSpeed=Number(definition.speed)||10;
     player.speed=player.baseSpeed;
-    player.damage=Number(definition.damage)||8;player.baseDamage=player.damage;
+    player.damage=Number(definition.damage??5);player.baseDamage=player.damage;player.isHumanoid=definition.isHumanoid===true;player.canUseWeapons=definition.canUseWeapons===true;
     player.range=Math.max(1,Number(definition.range)||1);
     player.role=definition.role||"melee";
     player.elementalAffinity=definition.elementalAffinity||"dark";
@@ -120,18 +120,22 @@
     safe_room:{name:"Player Safe Room",dp:-50,ap:25,kind:"safe",hostile:false},
     chest:{name:"Treasure Chest",dp:-1,ap:8,kind:"loot",hostile:false}
   };
+  const DUNGEON_TILESET_CATALOG = Object.freeze({
+    arcane_rift:"Arcane Rift",castle:"Abandoned Castle",cave:"Mines",coastline:"Coastline",
+    desert:"Desert",estate:"Vampiric Estate",factory:"Factory",forest:"Forest",
+    lakeland:"Lakeland",mesa:"Mesa",mountain:"Mountain",riverland:"Riverland",
+    snow:"Snowfield",town:"Destroyed Village",volcano:"Volcano / Magma Lair"
+  });
+  const DUNGEON_TILESET_IDS = Object.freeze(Object.keys(DUNGEON_TILESET_CATALOG));
   const DUNGEON_TILESET_OPTIONS = Object.freeze({
-    // Plains receives the additional Riverland atlas; Forest intentionally does not.
+    // Automatic mode retains the terrain-specific default pools. Manual choices
+    // may use any ID in DUNGEON_TILESET_CATALOG, independent of terrain.
     plains:["forest","castle","town","factory","riverland"],
     forest:["forest","castle","town","factory"],
-    // Desert replaces Mines with the Desert atlas.
     desert:["castle","factory","town","desert"],
     mountains:["cave","estate","castle","mountain"],
-    // A dedicated Hills atlas is not present in assets/dungeon yet. Keep the
-    // existing valid shared themes until hills_all_tiles.webp is supplied.
     hills:["cave","estate","castle"],
     volcano:["volcano","estate"],
-    // Arcane Rift replaces Village and Mines with Arcane Rift and Castle.
     arcane_rift:["snow","arcane_rift","castle"],
     tundra:["snow"],
     mesa:["mesa","castle"],
@@ -140,9 +144,12 @@
     coastland:["coastline","town"]
   });
   function getDungeonTileset(state) {
+    const manual=String(state?.dungeon?.tilesetId||"").trim().toLowerCase();
+    if(DUNGEON_TILESET_IDS.includes(manual))return manual;
     const terrain=String(state?.player?.territory?.terrain||"").trim().toLowerCase();
+    if(terrain==="ocean")return null;
     const choices=DUNGEON_TILESET_OPTIONS[terrain];
-    if(!choices?.length)return null;
+    if(!choices?.length)return "forest";
     const seed=Math.abs(Math.floor(Number(state?.meta?.seed)||0));
     return choices[seed%choices.length];
   }
@@ -220,7 +227,23 @@
   function statusAmount(unit,key){return clamp(Number(statusEffect(unit,key)?.amount)||0,0,100);}
   function hasStatus(unit,key){return !!statusEffect(unit,key);}
   function statusScale(unit,key,maxPenalty){return maxPenalty*(statusAmount(unit,key)/100);}
-  function statusIncomingDamageMultiplier(unit,element=null){if(hasStatus(unit,"invincible"))return 0;let mult=1;if(hasStatus(unit,"cursed"))mult*=1+statusScale(unit,"cursed",.3);if(element==="fire"&&hasStatus(unit,"drenched"))mult*=.5;const resistant=statusEffect(unit,"resistant");if(resistant&&(!resistant.element||resistant.element===element))mult*=1-statusScale(unit,"resistant",.5);const adapted=statusEffect(unit,"adapted");if(adapted&&(!adapted.element||adapted.element===element))mult*=1-statusScale(unit,"adapted",.35);const passive=creaturePassiveModifiers(unit);mult*=1-passive.damageReduction;return Math.max(.1,mult);}
+  function statusIncomingDamageMultiplier(unit,element=null,category="melee") {
+    if(hasStatus(unit,"invincible"))return 0;
+    let mult=1;
+    if(hasStatus(unit,"cursed"))mult*=1+statusScale(unit,"cursed",.3);
+    if(element==="fire"&&hasStatus(unit,"drenched"))mult*=.5;
+    const resistant=statusEffect(unit,"resistant");
+    if(resistant&&(!resistant.element||resistant.element===element))mult*=1-statusScale(unit,"resistant",.5);
+    const adapted=statusEffect(unit,"adapted");
+    if(adapted&&(!adapted.element||adapted.element===element))mult*=1-statusScale(unit,"adapted",.35);
+    const magical=category==="magic"||category==="debuff"||category==="control";
+    const resistance=magical
+      ?Number(unit?.magicalResistance??unit?.baseStats?.magicalResistance??unit?.stats?.magicalResistance??0)
+      :Number(unit?.physicalResistance??unit?.baseStats?.physicalResistance??unit?.stats?.physicalResistance??0);
+    mult*=1-clamp(Number.isFinite(resistance)?resistance:0,0,.85);
+    const passive=creaturePassiveModifiers(unit);mult*=1-passive.damageReduction;
+    return Math.max(0,mult);
+  }
   function processStatusTurn(unit){if(!unit||typeof unit!=="object")return [];unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const log=[],maxHp=Math.max(1,Number(unit.maxHp)||100),maxStamina=effectiveMaxStamina(unit),maxMana=effectiveMaxMana(unit);const damage=(key,pct)=>{const amount=statusAmount(unit,key);if(amount<=0)return;const tier=amount<=15?0:amount<=30?1:amount<=65?2:3;const rates={bleeding:[.01,.025,.05,.1],poisoned:[.005,.01,.025,.05],burning:[.01,.02,.04,.08],hexed:[.01,.02,.04,.08]};const rate=rates[key]?.[tier]||0;if(!rate)return;const loss=Math.max(1,Math.round((key==="hexed"?maxMana:maxHp)*rate));if(key==="hexed"){unit.mana=Math.max(0,(Number(unit.mana)||0)-loss);unit.manaCapReduced=true;}else{unit.hp=Math.max(0,(Number(unit.hp)||0)-loss);if(key==="poisoned"){unit.stamina=Math.max(0,(Number(unit.stamina)||0)-Math.max(1,Math.round(maxStamina*rate)));unit.mana=Math.max(0,(Number(unit.mana)||0)-Math.max(1,Math.round(maxMana*rate)));}}log.push(key+" dealt "+loss+" "+(key==="hexed"?"mana":"HP")+" damage.");};if(!hasStatus(unit,"stabilized"))damage("bleeding");damage("poisoned");damage("burning");damage("hexed");if(hasStatus(unit,"frozen")){applyWound(unit,1,"frostbite");log.push("Frozen: Frostbite injury worsened.");}const wither=statusEffect(unit,"wither");if(wither){wither.turns=(Number(wither.turns)||0)+1;wither.stage=Math.min(4,Math.floor(wither.turns/3));if(wither.stage>=4){unit.hp=0;unit.status="dead";log.push("Wither reached Death.");}else log.push("Wither advanced to "+["Tired","Drained","Frail","Husk"][wither.stage]+".");if(wither.stage===2&&!wither.frailApplied){unit.maxHp=Math.max(1,Math.round(maxHp*.5));unit.hp=Math.min(unit.hp,unit.maxHp);unit.maxMana=Math.max(1,Math.round(maxMana*.5));wither.frailApplied=true;}}const regen=statusEffect(unit,"regenerating");if(regen){const tier=regen.amount<=15?0:regen.amount<=35?1:regen.amount<=80?2:3,pct=[.05,.15,.25,.55][tier],gain=Math.min(maxHp-(Number(unit.hp)||0),Math.max(1,Math.round(maxHp*pct)));unit.hp=Math.min(maxHp,(Number(unit.hp)||0)+gain);log.push("Regenerating restored "+gain+" HP.");}const expired=unit.statusEffects.filter(effect=>Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0&&effect.remainingTurns<=1).map(effect=>effect.key);for(const effect of unit.statusEffects){if(Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0)effect.remainingTurns--;effect.turns=(Number(effect.turns)||0)+1;}unit.statusEffects=unit.statusEffects.filter(effect=>!Number.isFinite(effect.remainingTurns)||effect.remainingTurns>0);if(expired.includes("last_stand")&&unit.lastStandPendingDeath){unit.hp=0;unit.lastStandPendingDeath=false;log.push("Last Stand expired; the character could no longer resist death.");}if(unit.hp<=0){unit.hp=0;unit.status="dead";unit.deathCause=hasStatus(unit,"bleeding")?"bleeding":hasStatus(unit,"poisoned")?"poison":"status effect";}return log;}
   function consumeAttackPreparation(unit,category){let bonus=1;for(const [key,kind] of [["channeling","magic"],["charging","physical"]]){const effect=statusEffect(unit,key);if(effect&&((category==="magic")=== (kind==="magic"))){bonus*=1+.25*Math.max(1,Number(effect.stacks)||1);removeStatusEffect(unit,key);}}return bonus;}
   function applySpecialSurvival(unit,damage,source="physical"){let dealt=Math.max(0,Math.round(damage));const light=/light|holy|radiant|smite/i.test(String(source));if(dealt>=Number(unit.hp||0)&&hasStatus(unit,"undead")&&!light){dealt=Math.max(0,Number(unit.hp||1)-1);unit.hp=1;return {damage:dealt,saved:"undead"};}if(dealt>=Number(unit.hp||0)&&hasStatus(unit,"last_stand")){dealt=Math.max(0,Number(unit.hp||1)-1);unit.hp=1;unit.lastStandPendingDeath=true;return {damage:dealt,saved:"last_stand"};}return {damage:dealt,saved:null};}
@@ -230,6 +253,26 @@
     if (!start || !Number.isFinite(start.lat) || !Number.isFinite(start.lng))
       throw new Error("A valid starting territory is required.");
     const demonLordBase=DEMON_LORD_BASE_DEFINITION;
+    const suppliedProfile=start.playerProfile&&typeof start.playerProfile==="object"?start.playerProfile:null;
+    let playerName=demonLordBase.name||"Demon Lord",playerGender="",startingSkill=null;
+    if(suppliedProfile){
+      playerName=String(suppliedProfile.name||"").trim();
+      playerGender=String(suppliedProfile.gender||suppliedProfile.sex||"");
+      if(!playerName)throw new Error("Player character creation requires a non-empty character name.");
+      if(!["Male","Female"].includes(playerGender))throw new Error("Player character creation requires Male or Female.");
+      const classMatches=Object.values(window.GameSkillCatalogue?.classes||{}).filter(entry=>{
+        const className=String(entry?.className||"").trim().toLowerCase();
+        return className==="aura knight"&&String(entry?.rank||"").toUpperCase()==="S";
+      });
+      if(classMatches.length!==1)throw new Error("The S-rank Aura Knight active-skill catalogue is unavailable or ambiguous.");
+      const auraKnightActive=classMatches[0].active;
+      if(!Array.isArray(auraKnightActive)||auraKnightActive.length!==10||auraKnightActive.some(skill=>skill?.kind!=="active"))
+        throw new Error("The S-rank Aura Knight must provide exactly ten active skills.");
+      const requestedSkillId=String(suppliedProfile.startingSkillId||"");
+      startingSkill=auraKnightActive.find(skill=>String(skill?.id||"")===requestedSkillId)||null;
+      if(!startingSkill)throw new Error("The selected starting skill is not in the S-rank Aura Knight active-skill pool.");
+      startingSkill=clone(startingSkill);
+    }
     const initialPlayer={id:"player",creatureDefinitionId:demonLordBase.id,isDemonLord:true,
       race:"Demon Lord",raceChosen:false,species:demonLordBase.species,baseSpeed:demonLordBase.speed,
       rank:demonLordBase.rank||"E",size:Number(demonLordBase.size)||1,stats:initialDemonLordStatRanks(demonLordBase)};
@@ -241,7 +284,7 @@
     }
     const state={
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
-      player:{id:"player",name:demonLordBase.name||"Demon Lord",creatureDefinitionId:demonLordBase.id,isDemonLord:true,
+      player:{id:"player",name:playerName,gender:playerGender,sex:playerGender,startingSkillId:startingSkill?.id||null,startingSkill,creatureDefinitionId:demonLordBase.id,isDemonLord:true,
         baseXP:Number(demonLordBase.baseXP),faction:"Chaos",race:"Demon Lord",raceChosen:false,rank:demonLordBase.rank||"E",
         species:demonLordBase.species,baseSpeed:demonLordBase.speed,size:Number(demonLordBase.size)||1,totalSize:Number(demonLordBase.size)||1,
         maxStack:5,poise:(Number(demonLordBase.size)||1)*10,battlePoints:battlePointsForSize(demonLordBase.size),
@@ -251,7 +294,7 @@
         elementalAffinity:demonLordBase.elementalAffinity||"dark",attackElement:demonLordBase.attackElement||null,elementalAttacks:[],
         stats:initialPlayer.stats,
         ap:100,apMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,countryId:start.countryId||null,lat:start.lat,lng:start.lng,terrain:start.terrain||null},
-        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1},
+        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:startingSkill?[clone(startingSkill)]:[],equipment:{},vassalIds:[],territoryCount:1},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false}],rooms:[{id:"throne-room-default",floorId:"floor-1",template:"throne_room",name:"Throne Room",x:8,y:9,dp:0,apCost:0,blocking:false,hostile:false,artVariant:randomDungeonArtVariant()}],lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
       units:[],vassals:[],inventory:{items:[],offerPool:[],materials:{herb:5,iron:5,hide:5,wood:5},gold:0,silver:0,copper:0},
       prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},dmRequests:[],events:[{id:uid("event"),turn:1,type:"system",text:"Your first day as a Demon Lord begins."}],
@@ -993,7 +1036,7 @@
       const id=uid("unit");
       stack={id,stackRootId:id,stackGroupId:id,stackTrust:50,stackOrders:"guard",stackGoal:null,
         unitKey:key,name:def.name,race:def.race||def.raceFamily||null,species:def.species||key,
-        raceFamily:def.raceFamily||def.race||null,rank:def.rank,baseXP:def.baseXP,role:def.role,
+        raceFamily:def.raceFamily||def.race||null,isHumanoid:def.isHumanoid===true,canUseWeapons:def.canUseWeapons===true,rank:def.rank,baseXP:def.baseXP,role:def.role,
         elementalAffinity:def.elementalAffinity,attackElement:def.attackElement||def.elementalAffinity||null,
         elementalAttacks:[],size,totalSize:size*count,maxStack:stackLimit,poise:size*10,count,
         hp:def.hp*count,maxHp:def.hp*count,unitMaxHp:def.hp,icon:def.icon||"◆",damage:def.damage,
@@ -1017,11 +1060,14 @@
     stack.baseXP=Number(def.baseXP)||stack.baseXP||10;
     stack.attackElement=def.attackElement||def.elementalAffinity||stack.attackElement||null;
     stack.baseStats=clone(def.baseStats||stack.baseStats||{});
+    if(def.isHumanoid!==undefined)stack.isHumanoid=def.isHumanoid===true;
+    if(def.canUseWeapons!==undefined)stack.canUseWeapons=def.canUseWeapons===true;
     for(const field of ["physicalResistance","magicalResistance","magicAttackMultiplier","lifestealPercent"])if(def[field]!==undefined)stack[field]=def[field];
     if(Array.isArray(def.attackEffects))stack.attackEffects=clone(def.attackEffects);
     if(Array.isArray(def.racialCombatTraits))stack.racialCombatTraits=[...def.racialCombatTraits];
     if(!deferRaidProfile)ensureCreatureSkillState(stack,def);
     if(!deferRaidProfile){stack.classPersonality=normalizePlaystyle(def.playstyle||{});applyVeterancyState(stack);}
+    if(unitCanUseWeapons(stack))assignPreferredWeaponLoadout(stack);
     ensureRelationships(s);s.player.unitsSpawned+=count;
     const summonedRace=String(def.raceFamily??def.raceSummonRequirement??def.race??"always").toLowerCase().replace(/[ -]/g,"_");
     if(["slime","beast","fairy"].includes(summonedRace)){ensureDemonLordRaceProgress(s.player);s.player.raceSummonCounts[summonedRace]+=count;}
@@ -1349,6 +1395,11 @@
     s.units=Array.isArray(record.armies?.stacks)?clone(record.armies.stacks):[];
     for(const unit of s.units)if(!unit.vassal)deferRivalUnitRaidProfile(unit);
     s.vassals=Array.isArray(record.vassals)?clone(record.vassals):[];
+    s.prisoners=Array.isArray(record.prisoners)?clone(record.prisoners):[];
+    s.prisonerHistory=Array.isArray(record.prisonerHistory)?clone(record.prisonerHistory):[];
+    s.prisonerSystem=record.prisonerSystem&&typeof record.prisonerSystem==="object"?clone(record.prisonerSystem):{};
+    s.inventory.rations=Math.max(0,Math.floor(Number(record.resources?.food??record.resources?.rations)||0));
+    ensurePrisonerSystems(s);
     player.vassalIds=s.vassals.map(vassal=>String(vassal.id));
     ensureRelationships(s);
     ensureDemonLordRaceProgress(player);
@@ -1475,6 +1526,49 @@
       actions.push({id:"stealth_deployment",type:"configure_lighting",floorId,level:targetLightLevel,
         apCost:100,weight:race==="vampiric"?1.5:1,preferredFor:["ambusher","mastermind","trickster"]});
     }
+    const demonLordKnowledge=knowledgeRankIndex(p);
+    if(demonLordKnowledge>=5){
+      const targets=Array.isArray(s.world?.rivalDemonLordIntelTargets)&&s.world.rivalDemonLordIntelTargets.length
+        ?s.world.rivalDemonLordIntelTargets:[{targetType:"world",targetId:"world",targetName:"The wider world",knowledgeRank:"F",facts:[]}];
+      const methods=[
+        {method:"scouting",preferredFor:["general","intel_broker","mastermind"],weight:1},
+        {method:"infiltration",preferredFor:["ambusher","trickster","mastermind","intel_broker"],weight:1.05},
+        {method:"informant",preferredFor:["intel_broker","general"],weight:1.15}
+      ];
+      for(const vassal of s.vassals||[]){
+        if(vassal?.status!=="loyal"||vassal.intelMissionId||Math.floor(Number(vassal.level)||1)<10)continue;
+        if(!activeEquipment(vassal.equipment?.weapon||vassal.equipment?.Weapon)&&!activeEquipment(vassal.equipment?.staff||vassal.equipment?.Staff))continue;
+        for(const target of targets.slice(0,24)){
+          if(!target?.targetType||!["country","dungeon","guild","party","world"].includes(target.targetType)||!target.targetId)continue;
+          const dossierType=target.targetType==="country"?"countries":target.targetType==="dungeon"?"dungeons":target.targetType==="party"?"parties":target.targetType==="guild"?"guilds":"countries";
+          const prior=s.world?.intelligence?.demonLord?.dossiers?.[dossierType]?.[String(target.targetId)];
+          const daysSince=Number(s.meta?.turn||1)-Number(prior?.lastUpdatedTurn||0);
+          const novelty=!prior?.facts?.length?1.35:(daysSince>60?1.15:.8);
+          for(const durationDays of [2,3,5]){
+            const apCost=8+Math.floor(durationDays/2),zennyCost=25+durationDays*15,rationsRequired=durationDays*2;
+            const rationsPurchaseCount=Math.max(0,rationsRequired-(Number(s.inventory.rations)||0));
+            const totalGoldCost=zennyCost+rationsPurchaseCount*5;
+            if(apCost>remaining||totalGoldCost>(Number(s.inventory.gold)||0)||rationsPurchaseCount>100)continue;
+            for(const method of methods){
+              actions.push({id:"intel_operation",type:"intel_operation",vassalId:vassal.id,targetType:target.targetType,
+                targetId:String(target.targetId),targetName:String(target.targetName||target.name||target.targetId),
+                targetSnapshot:clone(target),method:method.method,durationDays,apCost,zennyCost,rationsPurchaseCount,
+                disguiseAsHuman:false,combatReady:true,weight:method.weight*novelty*(1+Math.max(0,knowledgeRankIndex(vassal)-knowledgeRankIndex({stats:{Knowledge:target.knowledgeRank||"F"}}))*.04),
+                preferredFor:method.preferredFor});
+            }
+          }
+        }
+      }
+    }
+    const interrogationAPCost=Math.max(1,Math.ceil(Math.max(1,Number(p.apMax)||100)*.2));
+    if(interrogationAPCost<=remaining){
+      for(const prisoner of s.prisoners||[]){
+        if(!prisoner||prisoner.interrogatedByDemonLord||prisoner.interrogationReportId)continue;
+        actions.push({id:"prisoner_interrogation",type:"interrogate_prisoner",prisonerId:prisoner.id,
+          apCost:interrogationAPCost,weight:1.1+knowledgeRankIndex(prisoner.character||prisoner.snapshot||prisoner)*.05,
+          preferredFor:["intel_broker","mastermind","general"]});
+      }
+    }
     return actions;
   }
   function executeRivalDemonLordAction(s,action){
@@ -1496,6 +1590,13 @@
     else if(action.type==="add_floor")result=addFloor(s);
     else if(action.type==="add_condition")result=addCondition(s,action.conditionKey);
     else if(action.type==="configure_lighting")result=configureFloorLighting(s,action.floorId,action.level);
+    else if(action.type==="intel_operation"){
+      if(Number(action.rationsPurchaseCount)>0)buyTravelRations(s,Math.floor(Number(action.rationsPurchaseCount)));
+      result=startDemonLordIntelOperation(s,{vassalId:action.vassalId,targetType:action.targetType,targetId:action.targetId,
+        targetName:action.targetName,targetSnapshot:action.targetSnapshot,method:action.method,durationDays:action.durationDays,
+        apCost:action.apCost,zennyCost:action.zennyCost,disguiseAsHuman:!!action.disguiseAsHuman,combatReady:action.combatReady!==false});
+    }
+    else if(action.type==="interrogate_prisoner")result=interrogatePrisoner(s,action.prisonerId,{apCost:action.apCost});
     else throw new Error("Unknown rival Demon Lord action type: "+action.type+".");
     const spent=before-(Number(s.player.ap)||0);
     if(spent<=0)throw new Error("A rival Demon Lord action did not consume AP.");
@@ -2561,7 +2662,30 @@
   const PAIN_MULTIPLIER=Object.freeze({burn:1.2,frostbite:1.2,corroded:1.2,smited:1.2,enshrouded:1.2,bruise:.7,torn:1.1});
   function woundSizeFor(damage,maxHp){const pct=Math.max(0,Number(damage)||0)/Math.max(1,Number(maxHp)||1)*100;return pct>=61?"massive":pct>=31?"large":pct>=16?"minor":pct>=1?"small":null;}
   function initializeBodyParts(u={}){const base=Math.max(1,Math.round(Number(u.baseMaxHp)||Number(u.maxHp)||100));u.bodyParts=u.bodyParts&&typeof u.bodyParts==="object"?u.bodyParts:{};for(const [part,mult] of Object.entries(BODY_PARTS)){const max=Math.max(1,Math.round(base*mult)),old=u.bodyParts[part];u.bodyParts[part]={maxHp:max,hp:old&&Number.isFinite(old.hp)?clamp(Math.round(old.hp),0,max):max,obliterated:!!old?.obliterated};if(u.bodyParts[part].obliterated)u.bodyParts[part].hp=0;}return u.bodyParts;} 
-  function localizedInjuryEffects(u={}){const parts=initializeBodyParts(u),loss=k=>parts[k]?.obliterated?1:clamp(1-(Number(parts[k]?.hp)||0)/Math.max(1,Number(parts[k]?.maxHp)||1),0,1),arm=Math.max(loss("leftArm"),loss("rightArm")),hand=Math.max(loss("leftHand"),loss("rightHand")),leg=Math.max(loss("leftLeg"),loss("rightLeg")),foot=Math.max(loss("leftFoot"),loss("rightFoot")),head=loss("head"),neck=loss("neck"),torso=loss("torso");return {head,neck,torso,arm,hand,leg,foot,accuracyPenalty:head*20+arm*10+hand*15,perceptionPenalty:head*35,meleeDamageMultiplier:Math.max(.25,1-arm*.3-hand*.2),staminaCapacityMultiplier:Math.max(.4,1-neck*.25-torso*.25),staminaRegenMultiplier:Math.max(.25,1-neck*.5-torso*.25),healthCapacityMultiplier:Math.max(.5,1-neck*.15-torso*.2),speedMultiplier:Math.max(.35,1-leg*.35-foot*.2),dodgePenalty:leg*20+foot*10,fleePenalty:leg*15+foot*10,sprintStaminaMultiplier:1+foot*.5,weaponHandlingPenalty:arm*20+hand*25};}
+  function localizedInjuryEffects(u={}) {
+    const parts=initializeBodyParts(u);
+    const loss=k=>parts[k]?.obliterated?1:clamp(1-(Number(parts[k]?.hp)||0)/Math.max(1,Number(parts[k]?.maxHp)||1),0,1);
+    const leftArmHand=Math.min(.5,loss("leftArm")*.3+loss("leftHand")*.2);
+    const rightArmHand=Math.min(.5,loss("rightArm")*.3+loss("rightHand")*.2);
+    const leftLegFoot=Math.min(.5,loss("leftLeg")*.3+loss("leftFoot")*.2);
+    const rightLegFoot=Math.min(.5,loss("rightLeg")*.3+loss("rightFoot")*.2);
+    const arm=loss("leftArm")+loss("rightArm"),hand=loss("leftHand")+loss("rightHand");
+    const leg=loss("leftLeg")+loss("rightLeg"),foot=loss("leftFoot")+loss("rightFoot");
+    const head=loss("head"),neck=loss("neck"),torso=loss("torso");
+    const weaponPenalty=clamp(leftArmHand+rightArmHand,0,1);
+    const movementPenalty=clamp(leftLegFoot+rightLegFoot,0,1);
+    return {
+      head,neck,torso,arm,hand,leg,foot,leftArmHand,rightArmHand,leftLegFoot,rightLegFoot,
+      accuracyPenalty:head*20+arm*10+hand*15,perceptionPenalty:head*35,
+      meleeDamageMultiplier:1-weaponPenalty,
+      staminaCapacityMultiplier:Math.max(.4,1-neck*.25-torso*.25),
+      staminaRegenMultiplier:Math.max(.25,1-neck*.5-torso*.25),
+      healthCapacityMultiplier:Math.max(.5,1-neck*.15-torso*.2),
+      speedMultiplier:1-movementPenalty,dodgePenalty:movementPenalty*100,
+      fleePenalty:movementPenalty*100,sprintStaminaMultiplier:1+foot*.25,
+      weaponHandlingPenalty:weaponPenalty*100
+    };
+  }
 
   function painForWound(w){return (PAIN_BY_SIZE[w.size]||0)*(PAIN_MULTIPLIER[w.type]||1)*(1-clamp(Number(w.healedPct)||0,0,1));}
   function updatePainState(u){u.wounds=Array.isArray(u.wounds)?u.wounds:[];const obliterated=Object.values(initializeBodyParts(u)).some(p=>p.obliterated);u.pain=Math.min(100,Math.round(u.wounds.reduce((n,w)=>n+painForWound(w),0)+(obliterated?60:0)));if(u.pain>=100){u.status=u.id==="player"?"dead":"defeated";u.deathCause="pain shock";u.hp=0;u.downedShock=false;u.icon="💀";}else if(u.pain>=80){if(!u.downedShock){u.downedShock=true;u.downedShockTurns=0;u.downedShockAtTurn=Number(u.currentTurn)||0;}if(u.status!=="dead")u.status="downed";}else if(u.downedShock){u.downedShock=false;u.downedShockTurns=0;if(u.status==="downed"&&u.hp>0)u.status="active";}return u.pain;}
@@ -2797,13 +2921,106 @@
   function createWeapon(name,rank="F",rating=100,options={}){const r=String(rank||"F").toUpperCase(),value=Number(rating);if(!name||!GEAR_RANKS.includes(r)||!Number.isFinite(value)||value<=0)throw new Error("A weapon needs a name, valid F–S rank, and positive rating.");return {id:uid("weapon"),kind:"weapon",name:String(name),rank:r,rating:Math.round(value),enchantments:[],...clone(options)};}
   function createStaff(name,rank="F",rating=100,options={}){const r=String(rank||"F").toUpperCase(),value=Number(rating);if(!name||!GEAR_RANKS.includes(r)||!Number.isFinite(value)||value<=0)throw new Error("A staff needs a name, valid F–S rank, and positive rating.");return {id:uid("staff"),kind:"staff",name:String(name),rank:r,rating:Math.round(value),enchantments:[],...clone(options)};}
   function createArmor(name,rank="F",physicalRating=100,magicRating=50,options={}){const r=String(rank||"F").toUpperCase(),physical=Number(physicalRating),magic=Number(magicRating);if(!name||!GEAR_RANKS.includes(r)||!Number.isFinite(physical)||physical<=0||!Number.isFinite(magic)||magic<=0)throw new Error("Armor needs a name, valid F–S rank, and positive physical and magic ratings.");const durabilityMax=Math.max(1,Math.round((physical+magic*.5)*gearRankMultiplier(r)*2));return {id:uid("armor"),kind:"armor",name:String(name),rank:r,physicalRating:Math.round(physical),magicRating:Math.round(magic),durability:durabilityMax,maxDurability:durabilityMax,enchantments:[],...clone(options)};}
-  function equipGear(unit,slot,item){if(!unit||typeof unit!=="object")throw new Error("Choose a character to equip.");if(typeof item==="string")item=window.GameItemCatalog.createInstance(item);unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};if(slot==="weapon"||slot==="staff"){if(item&&item.kind!==slot)throw new Error(slot==="staff"?"Staff slot requires a staff.":"Weapon slot requires a weapon.");unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);}if(!Object.prototype.hasOwnProperty.call(ARMOR_SLOTS,slot))throw new Error("Armor slot must be helmet, cuirass, or greaves.");if(item&&item.kind!=="armor")throw new Error("Armor slots require armor.");unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);}
+  function unitCanUseWeapons(unit) {
+    if(unit?.canUseWeapons!==undefined)return unit.canUseWeapons===true;
+    if(unit?.isHumanoid===true||unit?.isAdventurer===true||unit?.isDemonLord===true||unit?.id==="player")return true;
+    const definition=creatureDefinitionById(unit?.unitKey||unit?.creatureDefinitionId);
+    if(definition?.canUseWeapons!==undefined)return definition.canUseWeapons===true;
+    if(definition?.isHumanoid!==undefined)return definition.isHumanoid===true;
+    return !(unit?.unitKey||unit?.creatureSkillPools);
+  }
+  function preferredWeaponTypesForUnit(unit) {
+    const roster=window.GameSkillCatalogue?.classes?.[unit?.classProgression?.currentClassId||unit?.classId]||null;
+    if(Array.isArray(unit?.preferredWeaponTypes)&&unit.preferredWeaponTypes.length)return unit.preferredWeaponTypes;
+    if(Array.isArray(roster?.preferredWeaponTypes)&&roster.preferredWeaponTypes.length)return roster.preferredWeaponTypes;
+    const name=String(unit?.className||unit?.class_name||unit?.role||"").toLowerCase();
+    if(/martial|monk|pugilist|brawler/.test(name))return ["Martial Gauntlet"];
+    if(/gunner|gunslinger|artiller/.test(name))return ["Pistol","Rifle"];
+    if(/archer|bowman|ranger|marksman|sniper/.test(name))return ["Great Bow","Recurve Bow","Short Bow"];
+    if(/mage|wizard|sorcer|warlock/.test(name))return ["Staff","Wand"];
+    if(/healer|support|priest|cleric/.test(name))return ["Staff","Wand","Sword and Shield"];
+    if(/tank|guardian|knight|paladin|warden|defender/.test(name))return ["Sword and Shield","Long Sword","Spear"];
+    if(/rogue|assassin|duelist|ninja/.test(name))return ["Dagger","Katana","Martial Gauntlet"];
+    if(["ranged","archer","gunner"].includes(String(unit?.role||"").toLowerCase()))return ["Recurve Bow","Short Bow","Great Bow","Pistol","Rifle"];
+    if(String(unit?.role||"").toLowerCase()==="mage")return ["Staff","Wand"];
+    if(["healer","support"].includes(String(unit?.role||"").toLowerCase()))return ["Staff","Wand","Sword and Shield"];
+    if(String(unit?.role||"").toLowerCase()==="tank")return ["Sword and Shield","Long Sword"];
+    return ["Long Sword","Sword and Shield","Spear","Martial Gauntlet"];
+  }
+  function assignPreferredWeaponLoadout(unit) {
+    if(!unit||unit.id==="player"||!unitCanUseWeapons(unit)||!window.GameItemCatalog?.list)return null;
+    unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
+    if(unit.equipment.weapon||unit.equipment.staff)return unit.equipment.weapon||unit.equipment.staff;
+    const preferences=preferredWeaponTypesForUnit(unit),items=[
+      ...window.GameItemCatalog.list({kind:"weapon"}),
+      ...window.GameItemCatalog.list({kind:"staff"})
+    ];
+    const rankOrder=["F","E","D","C","B","A","S"],desired=String(unit.classRank||unit.rank||"F").toUpperCase();
+    const desiredIndex=Math.max(0,rankOrder.indexOf(desired));
+    const available=items.filter(item=>rankOrder.indexOf(String(item.rank||"F").toUpperCase())<=desiredIndex);
+    for(const type of preferences){
+      const matches=available.filter(item=>String(item.weaponType||"")===type);
+      if(!matches.length)continue;
+      matches.sort((a,b)=>rankOrder.indexOf(String(b.rank||"F").toUpperCase())-rankOrder.indexOf(String(a.rank||"F").toUpperCase())||(Number(b.rating)||0)-(Number(a.rating)||0));
+      const definition=matches[0],instance=window.GameItemCatalog.createInstance(definition.id);
+      const slot=definition.kind==="staff"?"staff":"weapon";
+      unit.equipment[slot]=instance;
+      return instance;
+    }
+    return null;
+  }
+  function equipGear(unit,slot,item) {
+    if(!unit||typeof unit!=="object")throw new Error("Choose a character to equip.");
+    if(typeof item==="string")item=window.GameItemCatalog.createInstance(item);
+    unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
+    if(slot==="weapon"||slot==="staff"){
+      if(item&&item.kind!==slot)throw new Error(slot==="staff"?"Staff slot requires a staff.":"Weapon slot requires a weapon.");
+      if(item&&!unitCanUseWeapons(unit))throw new Error((unit.name||"This creature")+" cannot use humanoid weapons or staffs.");
+      unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);
+    }
+    if(!Object.prototype.hasOwnProperty.call(ARMOR_SLOTS,slot))throw new Error("Armor slot must be helmet, cuirass, or greaves.");
+    if(item&&item.kind!=="armor")throw new Error("Armor slots require armor.");
+    unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);
+  }
   function weaponEffectiveRating(weapon){return weapon&&["weapon","staff"].includes(weapon.kind)?Math.round(Math.max(0,Number(weapon.rating)||0)*gearRankMultiplier(weapon.rank)):0;}
-  function weaponDamageMultiplier(unit,category="melee"){if(category==="magic"||category==="debuff"||category==="control"){const staff=unit?.equipment?.staff;return staff?weaponEffectiveRating(staff)/100:1;}const weapon=unit?.equipment?.weapon;return weapon?weaponEffectiveRating(weapon)/100:1;}
+  function weaponFlatDamage(unit) {
+    const weapon=unit?.equipment?.weapon;
+    if(!weapon||weapon.kind!=="weapon"||String(weapon.weaponType||"").toLowerCase()==="wand")return 0;
+    return weaponEffectiveRating(weapon)/100;
+  }
+  function staffRatingFor(unit) {
+    const staff=unit?.equipment?.staff||(String(unit?.equipment?.weapon?.weaponType||"").toLowerCase()==="wand"?unit.equipment.weapon:null);
+    return staff?weaponEffectiveRating(staff):0;
+  }
+  function staffEffectMultiplierFor(unit) {return 1+staffRatingFor(unit)/1000;}
+  function weaponDamageMultiplier(unit,category="melee") {
+    if(category==="magic"||category==="debuff"||category==="control")return staffEffectMultiplierFor(unit);
+    return 1;
+  }
+  function physicalAttackPower(unit,skillCoefficient=1,count=1) {
+    const base=Number(unit?.baseDamage??unit?.damage??1),weapon=weaponFlatDamage(unit);
+    const power=combatStatValue(unit,"power",10).multiplier;
+    return Math.max(0,Math.round((Math.max(0,base)+weapon)*power*Math.max(0,Number(skillCoefficient)||0)*Math.max(1,Number(count)||1)));
+  }
+  function spellAttackPower(unit,baseSpellDamage,count=1) {
+    const magic=combatStatValue(unit,"magic",10).multiplier;
+    return Math.max(0,Math.round(Math.max(0,Number(baseSpellDamage)||0)*magic*staffEffectMultiplierFor(unit)*Math.max(1,Number(count)||1)));
+  }
+  function skillEffectDuration(skill,actor,baseDuration) {
+    const base=Math.max(0,Number(baseDuration)||0);if(!base)return 0;
+    const action=String(skill?.actionType||"").toLowerCase();
+    const utility=action==="support"&&!(Number(skill.baseHealing)>0||Number(skill.baseShield)>0)&&skill?.isMagical!==true;
+    const stat=String(skill?.durationScalingStat||skill?.utilityScalingStat||(utility?"knowledge":"mana")).toLowerCase();
+    const statValue=combatStatValue(actor,stat,10).value;
+    const statScale=Math.max(.1,1+(statValue-10)*.01);
+    const magical=!utility&&(action==="spell"||action==="control"||action==="debuff"||action==="support"||skill?.isMagical===true);
+    const staffScale=magical?staffEffectMultiplierFor(actor):1;
+    return Math.max(1,Math.round(base*statScale*staffScale));
+  }
   function armorSlotForPart(part){for(const [slot,parts] of Object.entries(ARMOR_SLOTS))if(parts.includes(part))return slot;return null;}
   function armorRatingForPart(unit,part,category){const slot=armorSlotForPart(part),armor=slot?unit?.equipment?.[slot]:null;if(!armor||armor.kind!=="armor"||Number(armor.durability)<=0)return {armor:null,slot,rating:0};const raw=(category==="magic"||category==="debuff"||category==="control")?armor.magicRating:armor.physicalRating;return {armor,slot,rating:Math.round(Math.max(0,Number(raw)||0)*gearRankMultiplier(armor.rank))};}
   function resolveArmorDamage(unit,damage,weaponRating,category="melee",part=null,forcedRoll=null,durabilityDamageBase=null){const parts=Object.keys(BODY_PARTS),hitPart=part&&BODY_PARTS[part]?part:parts[Math.floor(Math.random()*parts.length)]||"torso",found=armorRatingForPart(unit,hitPart,category),armor=found.armor;if(!armor)return {damage:Math.max(0,Math.round(damage)),part:hitPart,armor:null,slot:found.slot,multiplier:1,roll:null,pierced:false,durabilityDamage:0};const attack=Math.max(0,Number(weaponRating)||0),defense=found.rating,ratio=defense>0?attack/defense:Infinity;let multiplier=0,roll=null,pierced=false;if(ratio>1.1){multiplier=1;pierced=true;}else if(ratio>=.9){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=2?.4:roll<=4?.7:.9;}else if(ratio>.8){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=3?.2:.4;}const durabilityScale=ratio>1.1?2.5:ratio>=.9?1.5:ratio>.8?1:.7,durabilityDamage=Math.max(1,Math.round(durabilityDamageBase!==null&&durabilityDamageBase!==undefined?Math.max(0,Number(durabilityDamageBase)||0):Math.max(0,Number(damage)||0)*durabilityScale));armor.durability=Math.max(0,Math.round((Number(armor.durability)||0)-durabilityDamage));return {damage:Math.max(0,Math.round((Number(damage)||0)*multiplier)),part:hitPart,armor:armor.name,slot:found.slot,armorRating:defense,weaponRating:attack,multiplier,roll,pierced,durabilityDamage,durability:armor.durability,maxDurability:armor.maxDurability};}
-  function attackRatingFor(attacker,category,base=1){if(category==="magic"||category==="debuff"||category==="control"){const rating=Number(attacker?.spellWeaponRating??attacker?.attackRating);return Number.isFinite(rating)&&rating>0?Math.round(rating):Math.max(1,Math.round(Number(base)||1)*100);}const weapon=attacker?.equipment?.weapon;if(weapon)return weaponEffectiveRating(weapon);return attacker?.id==="player"?1:Math.max(1,Math.round(Number(base)||1)*100);}
+  function attackRatingFor(attacker,category,base=1){return Math.max(1,Math.round(Math.max(0,Number(base)||0)*100));}
   function defensiveWeaponProfile(unit){
     const weapon=unit?.equipment?.weapon||{},type=String(weapon.weaponType||weapon.type||weapon.name||"").toLowerCase();
     const block=Number(weapon.blockValue);
@@ -2815,7 +3032,25 @@
     const agility=Number.isFinite(Number(weapon.parryAgility))?Number(weapon.parryAgility):/dagger/.test(type)?24:/katana/.test(type)?20:/sword and shield|short sword/.test(type)?14:/long sword/.test(type)?8:/great sword|great axe|war hammer|halberd/.test(type)?-12:0;
     return {weapon,blockValue,agility};
   }
-  function defensiveReactionPreferences(unit){
+function blockRatingFor(unit,category="melee") {
+    const magical=category==="magic"||category==="debuff"||category==="control";
+    const key=magical?"magicalBlockRating":"physicalBlockRating",shortKey=magical?"magic":"physical";
+    const raw=unit?.[key]??unit?.blockRatings?.[shortKey]??unit?.stats?.[key]??unit?.baseStats?.[key]??0;
+    return clamp(Number(raw)||0,0,100);
+  }
+  function defensiveShieldBonus(unit) {
+    const weapon=unit?.equipment?.weapon||{},shield=unit?.equipment?.shield||unit?.equipment?.offhand||unit?.shield;
+    let bonus=Math.max(0,Number(weapon.shieldBlockBonus)||0)+Math.max(0,Number(shield?.blockBonus??unit?.shieldBlockBonus)||0);
+    if(shield||weapon.hasShield===true)bonus+=12;
+    if(hasStatus(unit,"fortified"))bonus+=22;
+    if(Number(unit?.skillShield)>0)bonus+=8;
+    return bonus;
+  }
+  function blockScoreBase(unit,category="melee") {
+    const weapon=defensiveWeaponProfile(unit);
+    return 18+weapon.blockValue*.52+blockRatingFor(unit,category)+defensiveShieldBonus(unit);
+  }
+    function defensiveReactionPreferences(unit){
     const p=unit?.playstyle||{},a=p.action_preferences||{},skills=p.skill_preferences||{};
     const name=String(unit?.className||unit?.class_name||unit?.role||"").toLowerCase();
     const tank=/tank|guardian|knight|paladin|warden|defender/.test(name);
@@ -3059,9 +3294,8 @@
     unit.defensiveRole=!!enabled;
     return clone(unit);
   }
-  function expectedBlockDamageMultiplier(defender){
-    const stats=combatAttributes(defender),weapon=defensiveWeaponProfile(defender);
-    const base=18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08;
+  function expectedBlockDamageMultiplier(defender,category="melee"){
+    const base=blockScoreBase(defender,category);
     let total=0;
     for(let roll=0;roll<=34;roll++)total+=blockResolutionForScore(clamp(base+roll,0,100)).damageMultiplier;
     return total/35;
@@ -3088,7 +3322,7 @@
       const dodgeChance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05),0,85);
       if(canDodge)addCandidate("dodge",target,prefs.dodge,dodgeChance/100,costs.dodge,maxStamina,stamina);
       if(canBlock){
-        const blockBase=18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08+(shielded?22:0);
+        const blockBase=blockScoreBase(target,category);
         let expected=0;for(let roll=0;roll<=34;roll++)expected+=blockResolutionForScore(clamp(blockBase+roll,0,100)).damageMultiplier;
         addCandidate("block",target,prefs.block,1-expected/35,costs.block,maxStamina,stamina);
       }
@@ -3103,7 +3337,7 @@
         if(guardianStamina<guardianCost)continue;
         const guardianStats=combatAttributes(guardian),guardianPrefs=defensiveReactionPreferences(guardian),guardianWeapon=defensiveWeaponProfile(guardian);
         const guardianShielded=Number(guardian.skillShield)>0||hasStatus(guardian,"fortified");
-        const blockBase=18+guardianWeapon.blockValue*.52+guardianStats.speed*.12+guardianStats.evasion*.08+(guardianShielded?22:0);
+        const blockBase=blockScoreBase(guardian,category);
         let expected=0;for(let roll=0;roll<=34;roll++)expected+=blockResolutionForScore(clamp(blockBase+roll,0,100)).damageMultiplier;
         addCandidate("guardian_block",guardian,guardianPrefs.block,1-expected/35,guardianCost,guardianMax,guardianStamina);
       }
@@ -3114,7 +3348,7 @@
         const guardian=selected.defender,guardianMax=Number(guardian.maxStamina)||effectiveMaxStamina(guardian)||100;
         const guardianStats=combatAttributes(guardian),guardianWeapon=defensiveWeaponProfile(guardian);
         guardian.stamina=Math.max(0,Number(guardian.stamina)-selected.cost);
-        const score=clamp(18+guardianWeapon.blockValue*.52+guardianStats.speed*.12+guardianStats.evasion*.08+(Number(guardian.skillShield)>0||hasStatus(guardian,"fortified")?22:0)+Math.random()*34,0,100);
+        const score=clamp(blockScoreBase(guardian,category)+Math.random()*34,0,100);
         return {reaction:"guardian_block",guardianBlock:true,guardianId:guardian.id,guardianName:guardian.name||guardian.className||"Guardian",staminaSpent:selected.cost,...blockResolutionForScore(score,options.incomingDamage),blockScore:score,guardianStamina:guardian.stamina,guardianMaxStamina:guardianMax};
       }
       if(selected.type==="dodge"){
@@ -3802,7 +4036,7 @@
     if(absorbed>0){target.skillShield=shield-absorbed;damage=incoming-absorbed;b.log.unshift(target.name+"'s skill shield absorbed "+absorbed+" damage.");}
     if(damage<=0){if(durabilityDamageBase>0){const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso";resolveArmorDamage(target,0,weaponRating??100,attackCategory,part,null,durabilityDamageBase);}return target.status;}
     const hpBeforeDamage=Math.max(0,Number(target.hp)||0);
-    const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part,null,durabilityDamageBase),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
+    const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part,null,durabilityDamageBase),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null,attackCategory)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
     if(target.hp===0){
       if(target.deathCause==="pain shock"){
         target.status="defeated";target.icon="💀";b.log.unshift(target.name+" died from pain shock.");
@@ -3921,8 +4155,8 @@
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
     const character={
-      id,creatureDefinitionId:HUMAN_BASE_DEFINITION.id,baseXP:Number(HUMAN_BASE_DEFINITION.baseXP),
-      race:"Human",species:HUMAN_BASE_DEFINITION.species,size:Number(HUMAN_BASE_DEFINITION.size)||1,
+      id,creatureDefinitionId:HUMAN_BASE_DEFINITION.id,baseXP:Number(HUMAN_BASE_DEFINITION.baseXP),baseDamage:Number(HUMAN_BASE_DEFINITION.damage)||1,damage:Number(HUMAN_BASE_DEFINITION.damage)||1,
+      race:"Human",species:HUMAN_BASE_DEFINITION.species,isHumanoid:true,canUseWeapons:true,size:Number(HUMAN_BASE_DEFINITION.size)||1,
       baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,
       name:name.name,firstName:name.firstName,lastName:name.lastName,sex:Math.random()<.5?"Female":"Male",age:18+Math.floor(Math.random()*35),
       country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
@@ -3935,7 +4169,9 @@
     };
     if(options.governmentHead){character.rank="S";character.overallRank="S";}
     else {character.rank=adventurerRankFromStats(character);character.overallRank=character.rank;}
+    if(cls){character.preferredWeaponTypes=Array.isArray(cls.preferredWeaponTypes)?cls.preferredWeaponTypes.slice():[];}
     if(cls&&window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
+    assignPreferredWeaponLoadout(character);
     applyVeterancyState(character);
     registry.adventurers[id]=character;
     if(options.governmentHead)registry.governmentHeads[id]=character;
@@ -3977,6 +4213,8 @@
     cultural_exchange:{name:"Cultural Exchange",description:"Builds familiarity and personal bonds between the two leaderships.",dailyTrust:.12,dailyBond:.22},
     mutual_assistance:{name:"Mutual Assistance",description:"Records a non-war aid commitment. It does not dispatch troops or resolve battles.",dailyTrust:.18,dailyBond:.08},
     protection_pact:{name:"Protection Pact",description:"Records a political protection promise without changing faction allegiance or implementing warfare.",dailyTrust:.22,dailyBond:.06},
+    intelligence_sharing:{name:"Intelligence Sharing Agreement",description:"Both rulers share newly acquired intelligence for a three-month term.",dailyTrust:0,dailyBond:0},
+    intelligence_supplier:{name:"Intelligence Supplier Agreement",description:"One ruler supplies newly acquired intelligence to the other for weekly payment over three months.",dailyTrust:0,dailyBond:0},
     vassalage:{name:"Political Vassalage",description:"Places the country under Chaos sovereignty and changes its political faction alignment to Chaos.",dailyTrust:.08,dailyBond:.03}
   });
   function normalizeDiplomacyFaction(value){
@@ -4207,6 +4445,7 @@
     if(!leader||leader.status==="dead"||leader.status==="retired")return 0;
     const traits=leader.nationalLeadership?.traits||{},relation=getRelationship(s,leader.id,"player"),fear=getDiplomacyRelation(s,leader.id,"player").fear;
     const alignment=normalizeDiplomacyFaction(country.factionAlignment),goals=[leader.nationalLeadership?.primaryGoal,...(leader.nationalLeadership?.secondaryGoals||[])];
+    if(type==="intelligence_sharing")return intelSharingRelationshipEligible(s,countryId)?100:0;
     let chance=0;
     if(type==="vassalage"){
       chance=-2+relation.trust*.25+relation.bond*.10+fear*.25+(Number(traits.diplomacy)||50)*.15+(Number(traits.pragmatism)||50)*.15+(Number(traits.fearfulness)||50)*.15-(Number(traits.independence)||50)*.10;
@@ -4242,7 +4481,7 @@
     }
     if(type==="protection_pact")dc.protectionPact=true;
     const leaderId=country.leaderId;
-    if(leaderId){
+    if(leaderId&&!["intelligence_sharing","intelligence_supplier"].includes(type)){
       const relation=type==="cultural_exchange"?{trust:3,bond:4}:type==="vassalage"?{trust:2,bond:1}:{trust:3,bond:1};
       adjustRelationship(s,leaderId,"player",relation);adjustRelationship(s,"player",leaderId,{trust:2,bond:1});
       adjustDiplomacyFear(s,leaderId,"player",type==="vassalage"?0:-2);
@@ -4329,6 +4568,7 @@
       const proposal=diplomacyCreateProposal(s,{fromCountryId:country.id,toCountryId:"player",countryId:country.id,type:proposalType,title,description,secret,durationDays:30});
       recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal",proposalId:proposal.id,text:country.name+" sent a diplomatic proposal to the Demon Lord."});
     }
+    processIntelSupplierPayments(s,d,day);
     for(const proposal of d.proposals)if(proposal.status==="pending"&&Number(proposal.expiresDay)<=day){proposal.status="expired";proposal.responseDay=day;}
     return {processed:true,day};
   }
@@ -4385,18 +4625,25 @@
       recordDiplomacyHistory(s,{countryId,action:"embassy_established",text:"A Chaos diplomatic embassy was established in "+country.name+"."});
       return {message:"Embassy established in "+country.name+". It will improve relations gradually each in-game day."};
     }
+    if(type==="quote_intel_trade")return quoteIntelTrade(s,{...action,countryId});
+    if(type==="complete_intel_trade")return completeIntelTrade(s,action);
     if(type==="propose_treaty"){
       const treatyType=String(action.treatyType||"");
-      if(!["trade_agreement","open_borders","cultural_exchange","mutual_assistance","protection_pact"].includes(treatyType))throw new Error("That agreement is not available in this release.");
+      if(!["trade_agreement","open_borders","cultural_exchange","mutual_assistance","protection_pact","intelligence_sharing","intelligence_supplier"].includes(treatyType))throw new Error("That agreement is not available in this release.");
       if(d.treaties.some(t=>t.countryId===countryId&&t.type===treatyType&&t.status==="active"))throw new Error("This agreement is already active.");
+      const intelTerms=treatyType==="intelligence_supplier"?intelSupplierTerms(s,countryId,action):null;
       spendAP(s,8);
       const chance=diplomacyOfferChance(s,countryId,treatyType),roll=diplomacyResolutionRoll(s,countryId,treatyType),accepted=roll<chance;
       const proposal=diplomacyCreateProposal(s,{fromCountryId:"player",toCountryId:countryId,countryId,type:treatyType,title:DIPLOMACY_TREATIES[treatyType].name,description:"The Demon Lord proposed a "+DIPLOMACY_TREATIES[treatyType].name+" to "+country.name+"."});
       proposal.status=accepted?"accepted":"rejected";proposal.responseDay=Number(s.meta?.day)||1;proposal.chance=chance;proposal.roll=roll;
       if(accepted){
-        diplomacyCreateTreaty(s,countryId,treatyType);
+        let terms={};
+        if(treatyType==="intelligence_sharing")terms={participants:[intelOwnerRef("player","player"),intelOwnerRef("country",countryId)],startDay:Number(s.meta?.day)||1,expiresDay:(Number(s.meta?.day)||1)+90};
+        else if(treatyType==="intelligence_supplier")terms=intelTerms;
+        const treaty=diplomacyCreateTreaty(s,countryId,treatyType,{durationDays:90,terms});
+        if(treatyType==="intelligence_supplier"&&!intelSupplierTakePayment(s,treaty,Number(s.meta?.day)||1,true))throw new Error("The first supplier payment could not be collected.");
         recordDiplomacyHistory(s,{countryId,action:"treaty_accepted",treatyType,text:country.name+" accepted the "+DIPLOMACY_TREATIES[treatyType].name+"."});
-        return {accepted:true,chance,roll,proposalId:proposal.id,message:country.name+" accepted the "+DIPLOMACY_TREATIES[treatyType].name+"."};
+        return {accepted:true,chance,roll,proposalId:proposal.id,treaty:clone(treaty),message:country.name+" accepted the "+DIPLOMACY_TREATIES[treatyType].name+"."};
       }
       adjustRelationship(s,leader.id,"player",{trust:-1});
       recordDiplomacyHistory(s,{countryId,action:"treaty_rejected",treatyType,text:country.name+" rejected the "+DIPLOMACY_TREATIES[treatyType].name+"."});
@@ -4805,6 +5052,11 @@
   }
 
   const INTEL_RANKS=["F","E","D","C","B","A","S"];
+  const INTELLIGENCE_MARKET_PRICING=Object.freeze({
+    oneOffBase:20,knowledgeRankStep:.25,dossierLevelStep:.20,confidenceBase:.50,factStep:.025,
+    partyRenownPerThousand:.25,partyInfamyPerThousand:.35,partyNotorietyCap:4,countryMoralityPerTwentyFive:1,
+    supplierWeeklyBase:10,supplierWeeklyKnowledgeStep:10,quoteLifetimeDays:1
+  });
   function ensureIntelligenceSystems(s){
     if(!s||typeof s!=="object")throw new Error("A game state is required for intelligence.");
     s.world=s.world||{};
@@ -4843,11 +5095,275 @@
   }
   function addDemonLordIntelReport(s,report){
     const root=ensureIntelligenceSystems(s),entry={id:uid("intel-report"),turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:50,verified:false,...clone(report)};
-    addBoundedIntelReport(root.demonLord.reports,entry);return entry;
+    addBoundedIntelReport(root.demonLord.reports,entry);
+    distributeAcquiredIntelReport(s,{type:"player",id:"player"},entry);
+    return entry;
   }
   function addOrderIntelReport(s,countryId,report){
     const owner=ensureOrderIntelCountry(s,countryId),entry={id:uid("order-intel-report"),turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:50,verified:false,...clone(report)};
-    addBoundedIntelReport(owner.reports,entry);owner.lastReportTurn=entry.turn;return entry;
+    addBoundedIntelReport(owner.reports,entry);owner.lastReportTurn=entry.turn;
+    distributeAcquiredIntelReport(s,{type:"country",id:String(countryId)},entry);
+    return entry;
+  }
+  function ensureIntelMarket(s){
+    const root=ensureIntelligenceSystems(s);
+    root.market=root.market&&typeof root.market==="object"?root.market:{};
+    root.market.quotes=root.market.quotes&&typeof root.market.quotes==="object"?root.market.quotes:{};
+    root.market.transactions=Array.isArray(root.market.transactions)?root.market.transactions:[];
+    root.market.deliveryLedger=root.market.deliveryLedger&&typeof root.market.deliveryLedger==="object"?root.market.deliveryLedger:{};
+    root.market.nextTransaction=Math.max(1,Math.floor(Number(root.market.nextTransaction)||1));
+    return root.market;
+  }
+  function intelOwnerRef(type,id){return type==="country"?{type:"country",id:String(id||"")}:{type:"player",id:"player"};}
+  function intelOwnerKey(owner){return owner?.type==="country"?"country:"+String(owner.id):"player";}
+  function sameIntelOwner(a,b){return !!a&&!!b&&a.type===b.type&&String(a.id)===String(b.id);}
+  function intelOwnerReports(s,owner){const root=ensureIntelligenceSystems(s);return owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).reports:root.demonLord.reports;}
+  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
+  function intelOwnerDossier(s,owner,type,id){
+    const bucket=intelDossierBucket(type);if(!bucket)return null;
+    const root=ensureIntelligenceSystems(s),dossiers=owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).dossiers:root.demonLord.dossiers;
+    dossiers[bucket]=dossiers[bucket]||{};return dossiers[bucket][String(id)]||null;
+  }
+  function intelOwnerDossierBucket(s,owner,type){
+    const bucket=intelDossierBucket(type);if(!bucket)return null;
+    const root=ensureIntelligenceSystems(s),dossiers=owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).dossiers:root.demonLord.dossiers;
+    dossiers[bucket]=dossiers[bucket]||{};return dossiers[bucket];
+  }
+  function intelCurrencyBalance(s,owner,currency){
+    if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper.");
+    if(owner?.type==="country"){
+      const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
+      if(!country)throw new Error("The country currency account no longer exists.");
+      initializeCountryIntelTreasury(country);
+      return Math.max(0,Math.floor(Number(currency==="gold"?country.intelTreasury:country[currency==="silver"?"intelSilver":"intelCopper"])||0));
+    }
+    ensureIntelligenceSystems(s);return Math.max(0,Math.floor(Number(s.inventory[currency])||0));
+  }
+  function changeIntelCurrency(s,owner,currency,delta){
+    const amount=Math.floor(Number(delta)||0),balance=intelCurrencyBalance(s,owner,currency);
+    if(amount<0&&balance<Math.abs(amount))throw new Error("Insufficient "+currency+" to complete the intelligence transaction.");
+    if(owner?.type==="country"){
+      const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
+      if(currency==="gold")country.intelTreasury=balance+amount;
+      else country[currency==="silver"?"intelSilver":"intelCopper"]=balance+amount;
+    }else s.inventory[currency]=balance+amount;
+    return balance+amount;
+  }
+  function intelOwnerKnowledgeIndex(s,owner){
+    if(owner?.type!=="country")return knowledgeRankIndex(s.player);
+    const registry=ensureOrderSystems(s).namedAdventurers,country=registry.countries[String(owner.id)];
+    const leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
+    return knowledgeRankIndex(leader);
+  }
+  function intelTargetProfile(s,type,id){
+    const registry=ensureOrderSystems(s).namedAdventurers,key=String(id||"");
+    if(type==="country"){
+      const country=registry.countries[key];if(!country)throw new Error("The selected intelligence target country does not exist.");
+      const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
+      if(!leader)throw new Error("The selected country has no identifiable ruler.");
+      return {name:country.name||key,morality:clamp(Number(leader.morality??50),0,100),leaderId:leader.id};
+    }
+    if(type==="party"){
+      const party=registry.parties[key];if(!party)throw new Error("The selected adventurer party does not exist.");
+      return {name:party.name||key,renown:Math.max(0,Number(party.renown)||0),infamy:Math.abs(Number(party.infamy)||0),partyId:key};
+    }
+    throw new Error("Intelligence can only be traded about a country/ruler or an adventurer party.");
+  }
+  function intelDossierQuality(dossier,reports){
+    const facts=Array.isArray(dossier?.facts)?dossier.facts:[];
+    const values=[...facts.map(f=>Number(f?.confidence)),...(reports||[]).map(r=>Number(r?.confidence))].filter(Number.isFinite);
+    return {level:clamp(Math.floor(Number(dossier?.level)||0),0,5),
+      confidence:clamp(Math.round(values.length?values.reduce((a,b)=>a+b,0)/values.length:Number(dossier?.confidence)||50),0,100),factCount:facts.length};
+  }
+  function calculateIntelTradePrice(s,owner,type,id,dossier,reports,currency){
+    const rank=intelOwnerKnowledgeIndex(s,owner),quality=intelDossierQuality(dossier,reports),target=intelTargetProfile(s,type,id);
+    const knowledgeMultiplier=1+rank*INTELLIGENCE_MARKET_PRICING.knowledgeRankStep;
+    const levelMultiplier=1+quality.level*INTELLIGENCE_MARKET_PRICING.dossierLevelStep;
+    const confidenceMultiplier=INTELLIGENCE_MARKET_PRICING.confidenceBase+quality.confidence/100;
+    const factMultiplier=1+quality.factCount*INTELLIGENCE_MARKET_PRICING.factStep;
+    let targetMultiplier=1,targetAdjustment={};
+    if(type==="party"){
+      const renownPremium=Math.min(2,target.renown/1000*INTELLIGENCE_MARKET_PRICING.partyRenownPerThousand);
+      const infamyPremium=Math.min(2,target.infamy/1000*INTELLIGENCE_MARKET_PRICING.partyInfamyPerThousand);
+      targetMultiplier=1+Math.min(INTELLIGENCE_MARKET_PRICING.partyNotorietyCap,renownPremium+infamyPremium);
+      targetAdjustment={renown:target.renown,infamy:target.infamy,renownPremium,infamyPremium};
+    }else{
+      const moralityDistance=Math.abs(target.morality-50),moralityPremium=moralityDistance/25*INTELLIGENCE_MARKET_PRICING.countryMoralityPerTwentyFive;
+      targetMultiplier=1+moralityPremium;targetAdjustment={morality:target.morality,moralityDistance,moralityPremium};
+    }
+    const raw=INTELLIGENCE_MARKET_PRICING.oneOffBase*knowledgeMultiplier*levelMultiplier*confidenceMultiplier*factMultiplier*targetMultiplier;
+    return {amount:Math.max(1,Math.ceil(raw)),currency,base:INTELLIGENCE_MARKET_PRICING.oneOffBase,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",
+      dossierLevel:quality.level,averageConfidence:quality.confidence,factCount:quality.factCount,knowledgeMultiplier,levelMultiplier,
+      confidenceMultiplier,factMultiplier,targetMultiplier,targetAdjustment};
+  }
+  function intelBundleForOwner(s,owner,type,id){
+    const dossier=intelOwnerDossier(s,owner,type,id),reports=intelOwnerReports(s,owner).filter(r=>String(r.targetType||"")===String(type)&&String(r.targetId||"")===String(id));
+    if(!dossier&&!reports.length)throw new Error("The selected counterparty has not acquired intelligence about that target.");
+    if(!reports.length&&!(dossier?.facts||[]).length)throw new Error("There is no acquired intelligence to trade about that target.");
+    return {dossier:dossier?clone(dossier):{id:String(id),name:intelTargetProfile(s,type,id).name,level:0,confidence:0,facts:[]},reports:clone(reports)};
+  }
+  function intelOwnerAlreadyHasBundle(s,owner,type,id,sourceBundle){
+    const recipientDossier=intelOwnerDossier(s,owner,type,id),recipientReports=intelOwnerReports(s,owner)
+      .filter(report=>String(report.targetType||"")===String(type)&&String(report.targetId||"")===String(id));
+    const reportIds=new Set(recipientReports.map(report=>String(report.originalReportId||report.id)));
+    const allReports=(sourceBundle.reports||[]).every(report=>reportIds.has(String(report.originalReportId||report.id)));
+    const factIds=new Set((recipientDossier?.facts||[]).map(fact=>[fact.key,fact.value,fact.source,fact.turn].join("|")));
+    const allFacts=(sourceBundle.dossier?.facts||[]).every(fact=>factIds.has([fact.key,fact.value,fact.source,fact.turn].join("|")));
+    const dossierCovered=Number(recipientDossier?.level||0)>=Number(sourceBundle.dossier?.level||0)&&
+      Number(recipientDossier?.confidence||0)>=Number(sourceBundle.dossier?.confidence||0)&&
+      Number(recipientDossier?.lastUpdatedTurn||0)>=Number(sourceBundle.dossier?.lastUpdatedTurn||0);
+    return allReports&&allFacts&&dossierCovered;
+  }
+  function mergeIntelDossierCopy(s,recipient,type,id,sourceDossier,meta){
+    const bucket=intelOwnerDossierBucket(s,recipient,type);if(!bucket)return null;
+    const key=String(id),existing=bucket[key]||{id:key,name:sourceDossier.name||key,level:0,confidence:0,facts:[]};
+    const seen=new Set((existing.facts||[]).map(f=>[f.key,f.value,f.source,f.turn].join("|")));
+    for(const original of sourceDossier.facts||[]){
+      const fact={...clone(original),originalSourceOwner:original.originalSourceOwner||meta.sourceOwner};
+      const sig=[fact.key,fact.value,fact.source,fact.turn].join("|");
+      if(!seen.has(sig)){existing.facts.push(fact);seen.add(sig);}
+    }
+    existing.name=existing.name||sourceDossier.name||key;
+    existing.level=Math.max(Number(existing.level)||0,Number(sourceDossier.level)||0);
+    existing.confidence=Math.max(Number(existing.confidence)||0,Number(sourceDossier.confidence)||0);
+    existing.lastUpdatedTurn=Math.max(Number(existing.lastUpdatedTurn)||0,Number(sourceDossier.lastUpdatedTurn)||0);
+    existing.marketProvenance=Array.isArray(existing.marketProvenance)?existing.marketProvenance:[];
+    const provenanceId=meta.transactionId||meta.agreementId||null;
+    if(provenanceId&&!existing.marketProvenance.some(x=>x.id===provenanceId))existing.marketProvenance.push({id:provenanceId,type:meta.transactionId?"purchase":"agreement",sourceOwner:meta.sourceOwner,acquiredDay:meta.day});
+    bucket[key]=existing;return existing;
+  }
+  function copyIntelReportToOwner(s,recipient,report,deliveryKey,meta){
+    const market=ensureIntelMarket(s),originalReportId=String(report.originalReportId||report.id),recipientKey=intelOwnerKey(recipient);
+    if(report.originalSourceOwner===recipientKey)return null;
+    const ledgerKey=recipientKey+"|"+originalReportId;
+    if(market.deliveryLedger[ledgerKey])return null;
+    const copy={...clone(report),id:uid("intel-copy"),originalReportId,immediateSourceReportId:report.id,
+      acquiredAsCopy:true,marketDeliveryId:deliveryKey,
+      originalSourceOwner:report.originalSourceOwner||meta.sourceOwner,acquiredFromOwner:meta.sourceOwner,acquiredDay:meta.day,
+      marketTransactionId:meta.transactionId||null,agreementId:meta.agreementId||null};
+    addBoundedIntelReport(intelOwnerReports(s,recipient),copy);market.deliveryLedger[ledgerKey]=copy.id;return copy;
+  }
+  function deliverIntelReport(s,source,recipient,report,agreementId){
+    if(sameIntelOwner(source,recipient))return false;
+    const day=Number(s.meta?.day)||1,deliveryKey=String(agreementId)+":"+String(report.id);
+    const copy=copyIntelReportToOwner(s,recipient,report,deliveryKey,{sourceOwner:intelOwnerKey(source),day,agreementId});
+    if(report.targetType&&report.targetId&&Array.isArray(report.facts)){
+      mergeIntelDossierCopy(s,recipient,report.targetType,report.targetId,{
+        id:String(report.targetId),name:report.targetName||report.title||String(report.targetId),
+        level:Number(report.intelligenceLevel)||1,confidence:Number(report.confidence)||50,
+        lastUpdatedTurn:Number(report.turn)||Number(s.meta?.turn)||1,facts:report.facts
+      },{sourceOwner:intelOwnerKey(source),day,agreementId});
+    }
+    return !!copy;
+  }
+  function distributeAcquiredIntelReport(s,source,report){
+    const day=Number(s.meta?.day)||1,diplomacy=diplomacyState(s);
+    processIntelSupplierPayments(s,diplomacy,day);
+    const treaties=diplomacy.treaties||[];
+    for(const treaty of treaties){
+      if(treaty.status!=="active"||day<Number(treaty.createdDay||1)||day>=Number(treaty.expiresDay||Infinity))continue;
+      const terms=treaty.terms||{};
+      if(treaty.type==="intelligence_sharing"){
+        const participants=Array.isArray(terms.participants)?terms.participants:[];
+        if(!participants.some(x=>sameIntelOwner(x,source)))continue;
+        const recipient=participants.find(x=>!sameIntelOwner(x,source));
+        if(recipient)deliverIntelReport(s,source,recipient,report,treaty.id);
+      }else if(treaty.type==="intelligence_supplier"&&sameIntelOwner(terms.supplier,source)&&day<Number(terms.paidThroughDay||0)){
+        if(terms.buyer)deliverIntelReport(s,source,terms.buyer,report,treaty.id);
+      }
+    }
+  }
+  function intelSharingRelationshipEligible(s,countryId){
+    const registry=ensureOrderSystems(s).namedAdventurers,country=registry.countries[String(countryId)];
+    const leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
+    if(!leader)return false;
+    return Number(getRelationship(s,leader.id,"player").bond)>=60&&Number(getRelationship(s,"player",leader.id).bond)>=60;
+  }
+  function intelSupplierWeeklyRate(s,supplier){
+    return INTELLIGENCE_MARKET_PRICING.supplierWeeklyBase+intelOwnerKnowledgeIndex(s,supplier)*INTELLIGENCE_MARKET_PRICING.supplierWeeklyKnowledgeStep;
+  }
+  function intelSupplierCharge(rate,days){return Math.max(1,Math.ceil(Math.max(0,Number(rate)||0)*Math.max(0,Number(days)||0)/7));}
+  function intelSupplierTerms(s,countryId,action){
+    const currency=String(action.currency||"gold");if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper for the supplier agreement.");
+    const supplier=action.supplierOwnerType==="country"?intelOwnerRef("country",countryId):intelOwnerRef("player","player");
+    const buyer=supplier.type==="country"?intelOwnerRef("player","player"):intelOwnerRef("country",countryId);
+    const rank=intelOwnerKnowledgeIndex(s,supplier),rate=intelSupplierWeeklyRate(s,supplier),startDay=Number(s.meta?.day)||1,expiresDay=startDay+90;
+    const firstCharge=intelSupplierCharge(rate,Math.min(7,expiresDay-startDay));
+    if(intelCurrencyBalance(s,buyer,currency)<firstCharge)throw new Error("The buyer cannot afford the first supplier payment of "+firstCharge+" "+currency+".");
+    return {supplier,buyer,currency,weeklyRate:rate,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",startDay,expiresDay,
+      nextPaymentDay:startDay+7,paidThroughDay:Math.min(expiresDay,startDay+7),lastPaymentDay:startDay,totalPaid:0,paymentHistory:[]};
+  }
+  function intelSupplierTakePayment(s,treaty,day,initial=false){
+    const terms=treaty.terms||{},days=Math.min(7,Math.max(0,Number(terms.expiresDay)-day));if(days<=0)return true;
+    const amount=intelSupplierCharge(terms.weeklyRate,days);
+    try{changeIntelCurrency(s,terms.buyer,terms.currency,-amount);}
+    catch(error){
+      treaty.status="payment_defaulted";treaty.endedDay=day;treaty.paymentFailureDay=day;
+      recordDiplomacyHistory(s,{countryId:treaty.countryId,action:"intel_supplier_payment_defaulted",text:"The Intelligence Supplier Agreement with "+(treaty.countryName||"the counterparty")+" ended because the buyer could not make its scheduled "+terms.currency+" payment."});
+      return false;
+    }
+    changeIntelCurrency(s,terms.supplier,terms.currency,amount);
+    terms.paidThroughDay=Math.min(Number(terms.expiresDay),day+days);terms.lastPaymentDay=day;terms.nextPaymentDay=day+7;
+    terms.totalPaid=(Number(terms.totalPaid)||0)+amount;terms.paymentHistory=Array.isArray(terms.paymentHistory)?terms.paymentHistory:[];
+    terms.paymentHistory.push({day,amount,currency:terms.currency,periodDays:days,initial:!!initial});return true;
+  }
+  function processIntelSupplierPayments(s,d,day){
+    for(const treaty of d.treaties||[]){
+      if(treaty.type!=="intelligence_supplier"||treaty.status!=="active")continue;
+      const terms=treaty.terms||{};
+      if(day>=Number(terms.expiresDay||treaty.expiresDay||0))continue;
+      if(day>=Number(terms.nextPaymentDay||Infinity))intelSupplierTakePayment(s,treaty,day,false);
+    }
+  }
+  function quoteIntelTrade(s,action){
+    const countryId=String(action.countryId||""),direction=action.direction==="sell"?"sell":"buy";
+    if(!ensureOrderSystems(s).namedAdventurers.countries[countryId])throw new Error("Select a valid country counterparty.");
+    const type=String(action.targetType||""),id=String(action.targetId||"");if(!id)throw new Error("Choose the country/ruler or adventurer party whose information you want to trade.");
+    const currency=String(action.currency||"gold");if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper.");
+    const seller=direction==="buy"?intelOwnerRef("country",countryId):intelOwnerRef("player","player");
+    const buyer=direction==="buy"?intelOwnerRef("player","player"):intelOwnerRef("country",countryId);
+    const bundle=intelBundleForOwner(s,seller,type,id);
+    if(intelOwnerAlreadyHasBundle(s,buyer,type,id,bundle))throw new Error("The selected buyer already has this intelligence at the same or better quality.");
+    const price=calculateIntelTradePrice(s,seller,type,id,bundle.dossier,bundle.reports,currency);
+    const market=ensureIntelMarket(s),day=Number(s.meta?.day)||1,quoteId=uid("intel-quote");
+    const quote={id:quoteId,countryId,direction,targetType:type,targetId:id,targetName:bundle.dossier.name||intelTargetProfile(s,type,id).name,
+      seller,buyer,currency,amount:price.amount,priceBreakdown:price,sourceReportIds:bundle.reports.map(r=>r.id),
+      sourceDossierLastUpdatedTurn:Number(bundle.dossier.lastUpdatedTurn)||0,sourceDossierSignature:JSON.stringify(bundle.dossier),
+      createdDay:day,expiresDay:day+INTELLIGENCE_MARKET_PRICING.quoteLifetimeDays};
+    market.quotes[quoteId]=quote;
+    return {quote:clone(quote),buyerBalance:intelCurrencyBalance(s,buyer,currency),message:"The quoted price is "+quote.amount+" "+currency+" for "+quote.targetName+" intelligence."};
+  }
+  function completeIntelTrade(s,action){
+    const market=ensureIntelMarket(s),quote=market.quotes[String(action.quoteId||"")];
+    if(!quote)throw new Error("That intelligence quote is unavailable or has already been used.");
+    if(String(action.countryId||"")!==String(quote.countryId))throw new Error("That quote belongs to a different diplomatic counterparty.");
+    if(Number(s.meta?.day||1)>=Number(quote.expiresDay))throw new Error("That intelligence quote has expired. Request a new quote.");
+    const current=intelBundleForOwner(s,quote.seller,quote.targetType,quote.targetId);
+    if(intelOwnerAlreadyHasBundle(s,quote.buyer,quote.targetType,quote.targetId,current))
+      throw new Error("The buyer already has this intelligence at the same or better quality.");
+    const price=calculateIntelTradePrice(s,quote.seller,quote.targetType,quote.targetId,current.dossier,current.reports,quote.currency);
+    const currentReportIds=current.reports.map(report=>report.id);
+    if(price.amount!==quote.amount||JSON.stringify(price)!==JSON.stringify(quote.priceBreakdown)||
+      Number(current.dossier.lastUpdatedTurn||0)!==Number(quote.sourceDossierLastUpdatedTurn||0)||
+      JSON.stringify(currentReportIds)!==JSON.stringify(quote.sourceReportIds||[])||
+      JSON.stringify(current.dossier)!==String(quote.sourceDossierSignature||""))
+      throw new Error("The seller's dossier, Knowledge rank, or report list changed after the quote. Request a fresh price.");
+    if(intelCurrencyBalance(s,quote.buyer,quote.currency)<quote.amount)throw new Error("The buyer does not have enough "+quote.currency+".");
+    const transactionId="intel-transaction-"+market.nextTransaction++,day=Number(s.meta?.day)||1;
+    changeIntelCurrency(s,quote.buyer,quote.currency,-quote.amount);changeIntelCurrency(s,quote.seller,quote.currency,quote.amount);
+    const transaction={id:transactionId,quoteId:quote.id,day,direction:quote.direction,targetType:quote.targetType,targetId:quote.targetId,targetName:quote.targetName,
+      buyer:clone(quote.buyer),seller:clone(quote.seller),currency:quote.currency,amount:quote.amount,transferredReportIds:[],
+      sourceReportIds:current.reports.map(report=>report.id),sourceDossierLastUpdatedTurn:quote.sourceDossierLastUpdatedTurn};
+    for(const report of current.reports){
+      const copy=copyIntelReportToOwner(s,quote.buyer,report,transactionId+":"+report.id,{sourceOwner:intelOwnerKey(quote.seller),day,transactionId});
+      if(copy)transaction.transferredReportIds.push(copy.id);
+    }
+    mergeIntelDossierCopy(s,quote.buyer,quote.targetType,quote.targetId,current.dossier,{sourceOwner:intelOwnerKey(quote.seller),day,transactionId});
+    market.transactions.unshift(transaction);if(market.transactions.length>250)market.transactions.length=250;
+    delete market.quotes[quote.id];
+    recordDiplomacyHistory(s,{countryId:quote.countryId,action:"intel_trade_completed",transactionId,currency:quote.currency,amount:quote.amount,
+      text:(quote.direction==="buy"?"Purchased":"Sold")+" intelligence about "+quote.targetName+" for "+quote.amount+" "+quote.currency+"."});
+    return {transaction:clone(transaction),message:(quote.direction==="buy"?"Purchased":"Sold")+" intelligence about "+quote.targetName+" for "+quote.amount+" "+quote.currency+"."};
   }
   function demonLordKnowledgeCodex(s){
     const player=s.player||{},rank=knowledgeRankIndex(player),knownLore=[],mechanics=[];
@@ -4910,13 +5426,16 @@
     if(disguiseAsHuman&&nonHuman&&!activeEquipment(v.equipment?.helmet||v.equipment?.Helmet||v.equipment?.headCovering||v.equipment?.HeadCovering))throw new Error("A non-human vassal needs an intact helmet or head covering to pass as human.");
     if(combatReady&&!activeEquipment(v.equipment?.weapon||v.equipment?.Weapon)&&!activeEquipment(v.equipment?.staff||v.equipment?.Staff))throw new Error("A field expedition that may encounter combat requires an equipped weapon or staff.");
     const targetType=["country","dungeon","guild","party","world"].includes(String(options.targetType||"world"))?String(options.targetType||"world"):"world";
-    const targetId=String(options.targetId||"world").trim()||"world",targetName=String(options.targetName||targetId).trim()||targetId,method=["scouting","infiltration","informant"].includes(options.method)?options.method:"scouting";
+    const targetId=String(options.targetId||"world").trim()||"world",targetName=String(options.targetName||targetId).trim()||targetId;
+    const requestedMethod=String(options.method||"scouting").toLowerCase();
+    const method=["spy","investigation","investigate"].includes(requestedMethod)?"scouting":(["scouting","infiltration","informant"].includes(requestedMethod)?requestedMethod:"scouting");
     const apCost=Math.max(1,Math.floor(Number(options.apCost)||8+Math.floor(durationDays/2))),zennyCost=Math.max(0,Math.floor(Number(options.zennyCost)||25+durationDays*15)),rationsRequired=durationDays*2;
     if((Number(s.player.ap)||0)<apCost)throw new Error("Not enough AP. Dispatching this vassal costs "+apCost+" AP.");
     if((Number(s.inventory.gold)||0)<zennyCost)throw new Error("Not enough Zenny. This expedition requires "+zennyCost+" Zenny for travel and expenses.");
     if((Number(s.inventory.rations)||0)<rationsRequired)throw new Error("Not enough food. This expedition needs "+rationsRequired+" travel rations for "+durationDays+" days.");
     spendAP(s,apCost);s.inventory.gold-=zennyCost;s.inventory.rations-=rationsRequired;
-    const id=uid("demon-intel-operation"),operation={id,owner:"demonLord",actorId:v.id,actorName:v.name,ownerFaction:"Chaos",targetType,targetId,targetName,method,objective:"field_intelligence",disguiseAsHuman,combatReady,durationDays,rationsSpent:rationsRequired,apPaid:apCost,zennyPaid:zennyCost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",confidenceBase:clamp(50+knowledgeRankIndex(v)*4+(disguiseAsHuman?5:0),35,90)};
+    const targetSnapshot=options.targetSnapshot&&typeof options.targetSnapshot==="object"?clone(options.targetSnapshot):null;
+    const id=uid("demon-intel-operation"),operation={id,owner:"demonLord",actorId:v.id,actorName:v.name,ownerFaction:"Chaos",targetType,targetId,targetName,method,objective:"field_intelligence",disguiseAsHuman,combatReady,durationDays,rationsSpent:rationsRequired,apPaid:apCost,zennyPaid:zennyCost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",confidenceBase:clamp(50+knowledgeRankIndex(v)*4+(disguiseAsHuman?5:0),35,90),targetSnapshot};
     root.operations[id]=operation;v.intelMissionId=id;v.fieldLocation={type:"outside_territory",targetType,targetId,targetName,disguised:disguiseAsHuman};
     addEvent(s,"intelligence",v.name+" departed on a "+durationDays+"-day "+method.replaceAll("_"," ")+" expedition. "+apCost+" AP, "+zennyCost+" Zenny, and "+rationsRequired+" rations were committed.",{knowledgeOwner:"demonLord"});
     return clone(operation);
@@ -4936,7 +5455,7 @@
       const revealDay=Number(signal.startsOnDay)||Number(signal.signalDay)||0,daysUntil=revealDay-(Number(s.meta?.day)||1);
       if(revealDay&&daysUntil>Math.max(7,operation.durationDays+2))continue;
       const report={type:"world_event_warning",title:signal.publicTitle||"Unusual world conditions reported",summary:signal.clue||"A field source reported an impending change in the world's conditions.",source:operation.actorName||"Field intelligence",sourceType:ownerType,confidence:clamp(Number(operation.confidenceBase)||50,20,90),verified:false,eventWindow:{startsInDays:Math.max(0,daysUntil),durationDays:Math.max(1,Math.floor(Number(signal.durationDays)||1))},targetId:signal.targetId||signal.regionId||"world",staleAfterTurns:Math.max(3,Math.ceil((Math.max(1,daysUntil)+Math.max(1,Number(signal.durationDays)||1))*3))};
-      if(ownerType==="demonLord")addBoundedIntelReport(root.demonLord.reports,{id:uid("intel-report"),turn:s.meta.turn,day:s.meta.day,...report});
+      if(ownerType==="demonLord")addDemonLordIntelReport(s,report);
       else addOrderIntelReport(s,ownerId,{...report,sourceType:"adventurer report"});
       signal.discoveredByOwners[ownerKey]={turn:s.meta.turn,operationId:operation.id};signal.lastDiscoveredTurn=s.meta.turn;found.push(report);
     }
@@ -4945,6 +5464,13 @@
   function collectDemonLordTargetFacts(s,operation,level,confidence){
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,facts=[],target=String(operation.targetId||"").toLowerCase(),targetName=String(operation.targetName||"").toLowerCase();
     const add=(key,value)=>facts.push({key,value:String(value),source:operation.actorName,turn:s.meta?.turn||1,confidence,verified:false});
+    if(Array.isArray(operation.targetSnapshot?.facts)){
+      for(const fact of operation.targetSnapshot.facts){
+        const minimumLevel=Math.max(1,Math.floor(Number(fact?.level)||1));
+        if(level>=minimumLevel&&fact?.key&&fact.value!==undefined&&fact.value!==null)add(String(fact.key),fact.value);
+      }
+      return facts;
+    }
     if(operation.targetType==="prisoner"||operation.targetType==="missing_adventurer"){
       const prisoner=(s.prisoners||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId)||(s.prisonerHistory||[]).find(p=>p.id===operation.targetId||p.capturedFromId===operation.targetId);
       if(prisoner){const discovery=recordPrisonerIntelDiscovery(s,prisoner,operation.countryId);const fate=discovery?.status||prisoner.actualStatus||prisoner.status||"unknown";add("missing_adventurer_identity",prisoner.name||operation.targetName);add("prisoner_current_status",["held","prisoner"].includes(fate)?"Alive · held in the dungeon":fate.replace(/_/g," "));if(level>=3&&prisoner.cellId){const cell=prisonCellRooms(s).find(room=>room.id===prisoner.cellId);if(cell)add("prisoner_location",cell.name+" · "+cell.x+","+cell.y);}}
@@ -4988,22 +5514,22 @@
     return facts;
   }
   function finishDemonLordIntelOperation(s,operation){
-    const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),rank=Math.round((vassalKnowledge+demonLordKnowledge)/2),confidence=clamp(Number(operation.confidenceBase||50)+Math.round((vassalKnowledge+demonLordKnowledge)*1.5),35,95);
-    const level=Math.min(5,1+Math.floor(rank/2)+Math.floor(operation.durationDays/5)),facts=collectDemonLordTargetFacts(s,operation,level,confidence);
+    const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),observerKnowledge=Math.round((vassalKnowledge+demonLordKnowledge)/2),targetKnowledge=demonLordIntelTargetKnowledgeIndex(s,operation),knowledge=intelligenceKnowledgeOutcome(observerKnowledge,targetKnowledge,operation.durationDays),level=knowledge.intelligenceLevel,confidence=knowledge.confidence,facts=collectDemonLordTargetFacts(s,operation,level,confidence);
     const summary=operation.actorName+" returned from a "+operation.durationDays+"-day "+operation.method+" expedition to "+operation.targetName+". The report contains "+facts.length+" observed fact(s); unvisited or unidentified details remain unknown.";
-    const report=addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,intelligenceLevel:level,targetType:operation.targetType,targetId:operation.targetId,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)});
+    const report=addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,intelligenceLevel:level,observerKnowledgeRank:knowledge.observerKnowledgeRank,targetKnowledgeRank:knowledge.targetKnowledgeRank,knowledgeAdvantage:knowledge.knowledgeAdvantage,targetType:operation.targetType,targetId:operation.targetId,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)});
     const dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":"countries",dossier=root.demonLord.dossiers[dossierType],key=operation.targetId;
     if(!dossier[key])dossier[key]={id:key,name:operation.targetName,level:0,facts:[],lastUpdatedTurn:s.meta.turn};
     const entry=dossier[key];entry.level=Math.max(Number(entry.level)||0,level);entry.confidence=confidence;entry.lastUpdatedTurn=s.meta.turn;entry.facts.push(...facts);
     if(!facts.length)entry.facts.push({key:"survey",value:summary,source:operation.actorName,turn:s.meta.turn,confidence,verified:false});
     if(entry.facts.length>30)entry.facts.splice(0,entry.facts.length-30);
     const discoveries=reportHiddenSignalsForOperation(s,operation,"demonLord",null);
-    operation.discoveredSignals=discoveries.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
+    operation.discoveredSignals=discoveries.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.observerKnowledgeRank=knowledge.observerKnowledgeRank;operation.targetKnowledgeRank=knowledge.targetKnowledgeRank;operation.knowledgeAdvantage=knowledge.knowledgeAdvantage;operation.reportId=report.id;operation.targetSnapshot=null;
     addEvent(s,"intelligence",operation.actorName+" returned with "+facts.length+" observed fact(s), "+discoveries.length+" world-event warning(s), and a "+confidence+"% confidence field report.",{knowledgeOwner:"demonLord",reportId:report.id});
     return v;
   }
   function initializeCountryIntelTreasury(country){
     if(country&&country.intelTreasury===undefined){const population=Math.max(0,Number(country.currentPopulation)||0);country.intelTreasury=clamp(Math.round(Math.sqrt(population)*10),500,30000);}
+    if(country){country.intelSilver=Math.max(0,Math.floor(Number(country.intelSilver)||0));country.intelCopper=Math.max(0,Math.floor(Number(country.intelCopper)||0));}
     return country?Math.max(0,Number(country.intelTreasury)||0):0;
   }
   function registerIntelligenceGuild(s,options={}){
@@ -5017,6 +5543,53 @@
     const registry=ensureOrderSystems(s).namedAdventurers,ids=party?.memberIds||[];
     if(!ids.length)return 0;
     return Math.round(ids.reduce((sum,id)=>sum+knowledgeRankIndex(registry.adventurers[id]||registry.governmentHeads[id]),0)/ids.length);
+  }
+  function intelligenceKnowledgeOutcome(observerRank,targetRank,durationDays=0){
+    const observer=clamp(Math.floor(Number(observerRank)||0),0,6),target=clamp(Math.floor(Number(targetRank)||0),0,6);
+    const duration=Math.max(0,Math.floor(Number(durationDays)||0)),advantage=observer-target;
+    return {observerKnowledgeRank:INTEL_RANKS[observer]||"F",targetKnowledgeRank:INTEL_RANKS[target]||"F",
+      knowledgeAdvantage:advantage,intelligenceLevel:clamp(1+advantage+Math.floor(duration/5),1,5),
+      confidence:clamp(50+advantage*7+Math.floor(duration/2),20,95)};
+  }
+  function demonLordIntelTargetKnowledgeIndex(s,operation){
+    const snapshot=operation?.targetSnapshot;
+    if(snapshot?.knowledgeRank!==undefined&&snapshot?.knowledgeRank!==null){
+      if(Number.isFinite(Number(snapshot.knowledgeRank)))return clamp(Math.floor(Number(snapshot.knowledgeRank)),0,6);
+      return knowledgeRankIndex({stats:{Knowledge:snapshot.knowledgeRank},statRanks:{Knowledge:snapshot.knowledgeRank}});
+    }
+    const id=String(operation?.targetId||""),registry=ensureOrderSystems(s).namedAdventurers;
+    if(operation?.targetType==="country"){
+      const country=registry.countries[id]||Object.values(registry.countries||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      const leaderId=country?.governmentHeadId||country?.leaderId,leader=registry.governmentHeads?.[leaderId]||registry.adventurers?.[leaderId];
+      return knowledgeRankIndex(leader);
+    }
+    if(operation?.targetType==="party"){
+      const party=registry.parties[id]||Object.values(registry.parties||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      return partyKnowledgeIndex(s,party);
+    }
+    if(operation?.targetType==="guild"){
+      const guild=ensureIntelligenceSystems(s).order.guilds[id]||Object.values(ensureIntelligenceSystems(s).order.guilds||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      const parties=Object.values(registry.parties||{}).filter(p=>p.guildId===id||guild&&p.guildId===guild.id);
+      const members=[...new Set(parties.flatMap(p=>p.memberIds||[]))].map(memberId=>registry.adventurers[memberId]||registry.governmentHeads[memberId]).filter(Boolean);
+      return members.length?Math.round(members.reduce((sum,member)=>sum+knowledgeRankIndex(member),0)/members.length):0;
+    }
+    if(operation?.targetType==="dungeon"){
+      const dungeon=ensureOrderSystems(s).dungeons[id]||Object.values(ensureOrderSystems(s).dungeons||{}).find(item=>String(item.name||"").toLowerCase()===String(operation.targetName||"").toLowerCase());
+      const raw=dungeon?.knowledgeRank??dungeon?.ownerKnowledgeRank??dungeon?.targetKnowledgeRank;
+      if(raw!==undefined)return Number.isFinite(Number(raw))?clamp(Math.floor(Number(raw)),0,6):knowledgeRankIndex({stats:{Knowledge:raw}});
+      const ownerId=dungeon?.ownerDemonLordId||dungeon?.ownerId;
+      if(ownerId){const owner=findCharacter(s,String(ownerId));if(owner)return knowledgeRankIndex(owner);}
+      return 0;
+    }
+    if(operation?.targetType==="prisoner"||operation?.targetType==="missing_adventurer"){
+      const prisoner=(s.prisoners||[]).find(p=>p.id===id||p.capturedFromId===id)||(s.prisonerHistory||[]).find(p=>p.id===id||p.capturedFromId===id);
+      return knowledgeRankIndex(prisoner?.character||prisoner?.snapshot||findCharacter(s,prisoner?.capturedFromId));
+    }
+    if(operation?.targetType==="world"){
+      const heads=Object.values(registry.governmentHeads||{});
+      return heads.length?Math.round(heads.reduce((sum,head)=>sum+knowledgeRankIndex(head),0)/heads.length):0;
+    }
+    return 0;
   }
   function startAdventurerIntelOperation(s,options={}){
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,countryId=String(options.countryId||s.player?.territory?.countryId||"").trim(),party=registry.parties[String(options.partyId||"")],country=registry.countries[countryId];
@@ -6271,7 +6844,7 @@
     const colors=["red","blue","green","yellow","white","black","purple","pink"];
     // Generic fallback invaders use neutral role-based behavior; persistent named adventurers
     // use their class personality averaged with their veterancy personality.
-    const hpByRole={tank:24,melee:18,rogue:15,ranged:16,mage:13,healer:15,support:17},damageByRole={tank:3,melee:5,rogue:6,ranged:4,mage:5,healer:2,support:3};
+    const hpByRole={tank:24,melee:18,rogue:15,ranged:16,mage:13,healer:15,support:17};
     const behaviorSets={
       tank:["frontline","defensive"],melee:["head_on","balanced"],rogue:["backstab","offensive"],ranged:["backline","offensive"],
       mage:["midline","magic"],healer:["backline","healer"],support:["midline","buffer"]
@@ -6280,12 +6853,13 @@
     for(let rosterIndex=0;rosterIndex<partyLimit;rosterIndex++){
       const role=roles[rosterIndex%roles.length],hp=hpByRole[role],index=Math.floor(rosterIndex/4);
       enemies.push({id:uid("human"),creatureDefinitionId:HUMAN_BASE_DEFINITION.id,baseXP:Number(HUMAN_BASE_DEFINITION.baseXP),
-        name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",species:HUMAN_BASE_DEFINITION.species,isAdventurer:true,sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(HUMAN_BASE_DEFINITION.size)||1,maxStack:5,poise:10,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:objective==="dungeon_snipe"?Math.ceil(damageByRole[role]*1.75):damageByRole[role],range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
+        name:names[role],role,className:role,formation:role==="rogue"?"backstab":undefined,behaviors:[...behaviorSets[role]],orders:role==="rogue"?"ambush":"guard",stealthTier:0,stealthActive:role==="rogue",stealthSource:role==="rogue"?"ambush":null,stealthEffectiveTier:role==="rogue"?1:0,stealthWasActive:role==="rogue",facing:"S",race:"Human",species:HUMAN_BASE_DEFINITION.species,isAdventurer:true,sex:rosterIndex%2===0?"Male":"Female",age:18+((rosterIndex*7+index*3)%43),size:Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(HUMAN_BASE_DEFINITION.size)||1,maxStack:5,poise:10,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,elementalAffinity:ELEMENTS[rosterIndex%ELEMENTS.length],attackElement:null,elementalAttacks:[],hp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,maxHp:objective==="dungeon_snipe"?Math.ceil(hp*1.5):hp,stamina:objective==="dungeon_snipe"?75:50,maxStamina:objective==="dungeon_snipe"?75:50,baseMaxStamina:objective==="dungeon_snipe"?75:50,staminaPotionsUsed:0,staminaPotions:1,mana:objective==="dungeon_snipe"?150:100,maxMana:objective==="dungeon_snipe"?150:100,manaPotions:1,damage:Number(HUMAN_BASE_DEFINITION.damage)||1,baseDamage:Number(HUMAN_BASE_DEFINITION.damage)||1,isHumanoid:true,canUseWeapons:true,range:role==="mage"||role==="ranged"?2:1,reviveRange:role==="healer"?3:0,color:colors[rosterIndex%colors.length],rank:"E",status:"active",position:{x:entrance.x,y:entrance.y}});
+      assignPreferredWeaponLoadout(enemies[enemies.length-1]);
     }
     if(options?.orderRaid||objective==="dungeon_snipe"||(Array.isArray(options?.adventurers)&&options.adventurers.length)){
       const roster=objective==="dungeon_snipe"?orderSnipeRoster(options?.adventurers||[],partyLimit):(options?.adventurers||[]).slice(0,partyLimit);
       if(!roster.length)throw new Error("ORDER could not assemble an eligible adventurer party from the available local roster.");
-      enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("order-adventurer"),creatureDefinitionId:u.creatureDefinitionId||HUMAN_BASE_DEFINITION.id,baseXP:Number.isFinite(Number(u.baseXP))?Number(u.baseXP):Number(HUMAN_BASE_DEFINITION.baseXP),rank:String(u.rank||"F").toUpperCase(),isAdventurer:true,race:u.race||"Human",species:u.species||HUMAN_BASE_DEFINITION.species,baseSpeed:Number(u.baseSpeed)||Number(HUMAN_BASE_DEFINITION.speed)||25,attackElement:null,role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||hpByRole[u.role||u.className]||18,maxHp:Number(u.maxHp)||Number(u.hp)||hpByRole[u.role||u.className]||18,damage:Number(u.damage)||damageByRole[u.role||u.className]||5,elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(u.size)||Number(HUMAN_BASE_DEFINITION.size)||1,maxStack:5,poise:10,behaviors:Array.isArray(u.behaviors)?u.behaviors:(behaviorSets[u.role||u.className]||[])})));
+      enemies.splice(0,enemies.length,...roster.map((u,i)=>({...clone(u),id:u.id||uid("order-adventurer"),creatureDefinitionId:u.creatureDefinitionId||HUMAN_BASE_DEFINITION.id,baseXP:Number.isFinite(Number(u.baseXP))?Number(u.baseXP):Number(HUMAN_BASE_DEFINITION.baseXP),rank:String(u.rank||"F").toUpperCase(),isAdventurer:true,race:u.race||"Human",species:u.species||HUMAN_BASE_DEFINITION.species,baseSpeed:Number(u.baseSpeed)||Number(HUMAN_BASE_DEFINITION.speed)||25,attackElement:null,role:u.role||u.className||"melee",className:u.className||u.role||"melee",status:"active",position:{x:entrance.x,y:entrance.y},hp:Number(u.hp)||Number(u.maxHp)||hpByRole[u.role||u.className]||18,maxHp:Number(u.maxHp)||Number(u.hp)||hpByRole[u.role||u.className]||18,damage:Number(u.damage??HUMAN_BASE_DEFINITION.damage??1),baseDamage:Number(u.baseDamage??u.damage??HUMAN_BASE_DEFINITION.damage??1),elementalAffinity:u.elementalAffinity||"dark",size:Number(u.size)||Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(u.size)||Number(HUMAN_BASE_DEFINITION.size)||1,maxStack:5,poise:10,behaviors:Array.isArray(u.behaviors)?u.behaviors:(behaviorSets[u.role||u.className]||[])})));
     }
     // Mandatory pre-combat check-and-pass. Reorganize all members before the
     // combat state is exposed; each party receives its own stacks of up to four members.
@@ -6581,6 +7155,41 @@
     const difference=knowledgeRankIndex(s.player)-knowledgeRankIndex(p.character||p),standard=10*Math.max(.1,1+difference*.1),loss=Math.max(1,Math.round(standard*(.8+Math.random()*.4))),before=Number(p.will??100);p.will=clamp(before-loss,0,100);p.lastWillActionDay=day;system.lastWillActionDay=day;
     const entry=s.prisonerHistory.find(item=>item.id===p.id);if(entry){entry.will=p.will;entry.lastWillActionDay=day;}addEvent(s,"prisoner","The Demon Lord spent "+cost+" AP to break "+p.name+"'s Will by "+Math.min(before,loss)+" points ("+p.will+" remaining).",{prisonerId:p.id,knowledgeRankDifference:difference});return {prisonerId:p.id,apCost:cost,knowledgeRankDifference:difference,willLoss:Math.min(before,loss),will:p.will,day};
   }
+  function interrogatePrisoner(s,id,options={}){
+    const prisoner=prisonerForAction(s,id),root=ensureIntelligenceSystems(s),system=ensurePrisonerSystems(s);
+    if(prisoner.interrogationReportId||prisoner.interrogatedByDemonLord)throw new Error("This prisoner has already been interrogated for intelligence.");
+    const apMax=Math.max(1,Number(s.player.apMax)||100),apCost=Math.max(1,Math.floor(Number(options.apCost)||Math.ceil(apMax*.2)));
+    if(Number(s.player.ap)<apCost)throw new Error("Not enough AP. Interrogation costs "+apCost+" AP.");
+    const character=prisoner.character||prisoner.snapshot||findCharacter(s,prisoner.capturedFromId)||{},targetKnowledge=knowledgeRankIndex(character);
+    const knowledge=intelligenceKnowledgeOutcome(knowledgeRankIndex(s.player),targetKnowledge,0),level=knowledge.intelligenceLevel,confidence=knowledge.confidence;
+    spendAP(s,apCost);
+    const facts=[],add=(key,value,minLevel=1)=>{if(level>=minLevel&&value!==undefined&&value!==null&&String(value)!=="")facts.push({key,value:String(value),source:"Prisoner interrogation",turn:s.meta?.turn||1,confidence,verified:false});};
+    const party=prisoner.partyId?ensureOrderSystems(s).namedAdventurers.parties[prisoner.partyId]:null;
+    const country=prisoner.countryId?ensureOrderSystems(s).namedAdventurers.countries[prisoner.countryId]:null;
+    add("prisoner_identity",prisoner.name||character.name||"Unknown captive");
+    add("prisoner_role",prisoner.role||character.role||"Adventurer",2);
+    add("prisoner_origin",prisoner.countryName||country?.name||prisoner.countryId,2);
+    add("prisoner_class",(character.className||character.class||character.classId||"Unknown class")+
+      " · "+String(character.overallRank||character.rank||prisoner.overallRank||prisoner.rank||"F")+" rank · level "+Math.max(1,Number(character.level||character.characterLevel||prisoner.level)||1),2);
+    if(party)add("prisoner_party",party.name||party.id,3);
+    if(character.guildName||party?.guildName)add("prisoner_guild",character.guildName||party.guildName,3);
+    add("prisoner_knowledge_rank",knowledge.targetKnowledgeRank,4);
+    const knownTargets=Array.isArray(character.knownTargets)?character.knownTargets:[];
+    if(knownTargets.length)add("prisoner_known_targets",knownTargets.slice(0,10).map(item=>typeof item==="string"?item:(item.name||item.id||item.targetName||"Known target")).join("; "),4);
+    const knownReports=Array.isArray(character.intelligence?.reports)?character.intelligence.reports:[];
+    if(knownReports.length)add("prisoner_disclosed_reports",knownReports.slice(0,8).map(item=>item.title||item.summary||item.targetName||"Known report").join("; "),5);
+    const report=addDemonLordIntelReport(s,{type:"prisoner_interrogation",title:(prisoner.name||"Prisoner")+" interrogation",summary:"Interrogation of "+(prisoner.name||"the captive")+" produced "+facts.length+" fact(s) at intelligence depth "+level+".",source:"Demon Lord interrogation",sourceType:"prisoner interrogation",confidence,verified:false,intelligenceLevel:level,observerKnowledgeRank:knowledge.observerKnowledgeRank,targetKnowledgeRank:knowledge.targetKnowledgeRank,knowledgeAdvantage:knowledge.knowledgeAdvantage,targetType:"prisoner",targetId:prisoner.id,facts,staleAfterTurns:90});
+    const dossier=root.demonLord.dossiers.prisoners||(root.demonLord.dossiers.prisoners={});
+    const entry=dossier[prisoner.id]||(dossier[prisoner.id]={id:prisoner.id,name:prisoner.name||"Prisoner",level:0,facts:[],lastUpdatedTurn:s.meta?.turn||1});
+    entry.name=prisoner.name||entry.name;entry.level=Math.max(Number(entry.level)||0,level);entry.confidence=confidence;entry.lastUpdatedTurn=s.meta?.turn||1;entry.facts.push(...facts);
+    if(entry.facts.length>30)entry.facts.splice(0,entry.facts.length-30);
+    prisoner.interrogatedByDemonLord=true;prisoner.interrogatedTurn=s.meta?.turn||1;prisoner.interrogatedDay=s.meta?.day||1;prisoner.interrogationReportId=report.id;
+    const history=(s.prisonerHistory||[]).find(item=>item.id===prisoner.id);
+    if(history){history.interrogatedByDemonLord=true;history.interrogatedTurn=prisoner.interrogatedTurn;history.interrogatedDay=prisoner.interrogatedDay;history.interrogationReportId=report.id;}
+    addEvent(s,"intelligence","The Demon Lord interrogated "+(prisoner.name||"a prisoner")+" for "+apCost+" AP and obtained "+facts.length+" intelligence fact(s) at "+confidence+"% confidence.",{prisonerId:prisoner.id,reportId:report.id,knowledgeAdvantage:knowledge.knowledgeAdvantage});
+    system.lastInterrogationTurn=s.meta?.turn||1;
+    return {prisonerId:prisoner.id,apCost,report:clone(report),intelligenceLevel:level,confidence,knowledgeAdvantage:knowledge.knowledgeAdvantage};
+  }
   function releasePrisonerInternal(s,p,reason="released",scale=1){
     const character=p.character||p.snapshot||findCharacter(s,p.capturedFromId),targetId=p.capturedFromId||character?.id;setPrisonerFate(s,p,reason,{releasedDay:s.meta.day||1});
     if(character){character.status="active";character.availableForAdventure=true;character.hp=Math.max(1,Math.ceil((Number(character.maxHp)||Number(character.hp)||1)*.1));}
@@ -6799,7 +7408,7 @@
     s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
     if(s.player.cannotAttackUntilStanceEnds)throw new Error("You cannot attack while in Recon stance. Leave the stance first.");
-    const attacks={slash:{range:1,damage:12,element:null},cleave:{range:1,damage:17,element:null},dark_blast:{range:2,damage:18,element:"dark"},immolate:{range:2,damage:20,element:"fire"}};
+    const attacks={slash:{range:1,physicalMultiplier:1,damage:1,element:null},cleave:{range:1,physicalMultiplier:1.2,damage:1,element:null},dark_blast:{range:2,damage:18,element:"dark"},immolate:{range:2,damage:20,element:"fire"}};
     const attack=attacks[style];if(!attack)throw new Error("Choose a valid attack.");
     if(attack.element&&(hasStatus(s.player,"silenced")||hasStatus(s.player,"disrupted")||(hasStatus(s.player,"wither")&&Number(statusEffect(s.player,"wither")?.stage)>=3)))throw new Error("Your current status prevents magical attacks.");
     if(hasStatus(s.player,"stunned"))throw new Error("You are stunned and cannot act.");
@@ -6814,6 +7423,7 @@
     s.player.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
     s.player.lastVeterancyWeaponType=String(s.player.equipment?.weapon?.type||style||"").toLowerCase();
     const physical=category==="melee"||category==="ranged";
+    const preDefenseBase=physical?physicalAttackPower(s.player,attack.physicalMultiplier||1):spellAttackPower(s.player,attack.damage);
     if(physical){initializeStamina(s.player);if(s.player.stamina<2)throw new Error("Not enough stamina. Physical attacks require 2 stamina.");}
     const manaCost=physical?0:manaCostForSpell(s.player,{strength:attack.damage,duration:0});if(!physical){initializeMana(s.player);if(s.player.mana<=effectiveMaxMana(s.player)*.05)throw new Error("Mana is too low to cast spells or use mana skills.");if(s.player.mana<manaCost)throw new Error("Not enough mana. This spell requires "+manaCost+" mana.");}
     const bpCost=physical?b.bp:Math.max(1,Math.min(4,Math.ceil(Math.random()*attack.damage/5)));
@@ -6822,13 +7432,13 @@
     b.playerContributedToCombat=true;
     if(!physical){drainMana(s.player,manaCost);const manaRatio=s.player.mana/Math.max(1,s.player.baseMaxMana||maxManaFor(s.player));if(manaRatio<.25){const strain=Math.ceil(attack.damage*(.25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}}
     const formation=formationDamage({role:"melee",behaviors:["frontline"],rank:s.player.rank||"E",stats:s.player.stats,bodyStatRank:combatStatRank(s.player,"body")},target,b.playerPosition,{ranged:attack.range>1,protectors:b.enemies});
-    const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition),incomingDamage:attack.damage*weaponDamageMultiplier(s.player,category),turn:b.turn,guardians:b.enemies.filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
+    const check=resolveCombatAttackCheck(s.player,target,{category,distance,range:attack.range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),light:ambientLightAt(s,b.playerPosition),incomingDamage:preDefenseBase,turn:b.turn,guardians:b.enemies.filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
     if(physical){s.player.stamina-=2;if(!b.infiniteBP)b.bp=0;}
     const stealthStrike=stealthEffectiveTier(s.player)>0&&!stealthAware(target,s.player);
     if(stealthEffectiveTier(s.player)>0){revealStealthAttack(s,b,s.player,target);s.player.stealthActive=false;s.player.stealthSource=null;s.player.stealthExitPenalty=true;if(!b.infiniteBP)b.bp=Math.floor((b.bp||0)/2);}
-    const raw=physical&&!s.player.equipment?.weapon?1:rollDamage(attack.damage*weaponDamageMultiplier(s.player,category))*(hasStatus(s.player,"taunted")?1:1)*(stealthStrike?1.25:1);
-    const localized=localizedInjuryEffects(s.player),damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localized.meleeDamageMultiplier:1)*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(category==="magic"?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*consumeAttackPreparation(s.player,category)));
-    const priorStatus=target.status;if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,style,category,attackRatingFor(s.player,category,attack.damage),check.durabilityDamageBase,s.player,s);if(damage>0){target.lastDamagedTurn=b.turn;triggerDefensiveEffects(target,s.player,damage,b,true);}}
+    const raw=rollDamage(preDefenseBase)*(stealthStrike?1.25:1);
+    const localized=localizedInjuryEffects(s.player),damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*(physical?localized.meleeDamageMultiplier:1)*(hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*(1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*(category==="magic"?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*consumeAttackPreparation(s.player,category)));
+    const priorStatus=target.status;if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,style,category,attackRatingFor(s.player,category,preDefenseBase),check.durabilityDamageBase,s.player,s);if(damage>0){target.lastDamagedTurn=b.turn;triggerDefensiveEffects(target,s.player,damage,b,true);}}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+(s.player.name||'The Demon Lord')+"'s attack.":check.outcome==="perfect_block"?(target.name+" perfectly blocked the attack; armor lost 5% durability."):check.outcome==="blocked"?(target.name+" partially blocked the attack ("+Math.round(check.damageMultiplier*100)+"% damage passed through)."):check.outcome==="block_failed"?(target.name+" failed to block; armor took 150% durability damage."):check.outcome==="parried"?(target.name+" parried the attack and countered for "+(check.counterDamage||0)+" damage."):check.outcome==="parry_failed"?(target.name+" failed to parry and took increased damage."):check.outcome==="dodge_failed"?(target.name+" attempted to dodge but failed."):check.outcome==="critical_miss"?(s.player.name||'The Demon Lord')+" critically missed "+target.name+".":formation.face==="backstab"?(s.player.name||'The Demon Lord')+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":(s.player.name||'The Demon Lord')+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
     if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
     if(target.status==="defeated"&&priorStatus!=="defeated"){s.player.kills.players++;awardCombatKillXP(s,b,target,s.player);}
@@ -7211,19 +7821,19 @@
       return null;
     };
     const hitEnemy=(ally,target)=>{
-      const base=Math.max(0,Number(ally.damage??1)*Math.max(1,ally.count));
       const reach=ownReach(ally),ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
+      const physical=category==="melee"||category==="ranged";
+      const base=physical?physicalAttackPower(ally,1,ally.count):spellAttackPower(ally,Number(ally.baseSpellDamage??ally.damage??1),ally.count);
       ally.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
       ally.lastVeterancyWeaponType=String(ally.equipment?.weapon?.type||ally.weaponType||category).toLowerCase();
-      const physical=category==="melee"||category==="ranged";
       const passive=creaturePassiveModifiers(ally);
       if(physical){initializeStamina(ally);const cost=Math.max(1,Math.ceil(2*passive.staminaCostMultiplier));if(ally.stamina<cost){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=cost;}
       else{initializeMana(ally);const cost=Math.max(1,Math.ceil(manaCostForSpell(ally,{strength:Math.max(1,base),duration:0})*passive.manaCostMultiplier));if(ally.mana<cost){b.log.unshift(ally.name+" did not have enough mana to cast.");return;}drainMana(ally,cost);}
-      const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position),incomingDamage:base*weaponDamageMultiplier(ally,category),turn:b.turn,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
+      const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position),incomingDamage:base,turn:b.turn,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
       const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
       if(stealthEffectiveTier(ally)>0){revealStealthAttack(s,b,ally,target);ally.stealthActive=false;ally.stealthSource=null;ally.stealthEffectiveTier=0;ally.orders="wait";}
-      const damage=base===0||formation.damage===0?0:rollDamage(base*weaponDamageMultiplier(ally,category)*creaturePassiveDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(ally,"inspired")?1.15:1)*consumeAttackPreparation(ally,category));
+      const damage=base===0||formation.damage===0?0:rollDamage(base*creaturePassiveDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(ally,"inspired")?1.15:1)*consumeAttackPreparation(ally,category));
       const priorStatus=target.status;if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category,category,attackRatingFor(ally,category,base),check.durabilityDamageBase,ally,s);if(damage>0){ally.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,ally,damage,b,false);}}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="perfect_block"?target.name+" perfectly blocked "+ally.name+"'s attack.":check.outcome==="blocked"?target.name+" partially blocked "+ally.name+"'s attack.":check.outcome==="block_failed"?target.name+" failed to block "+ally.name+"'s attack.":check.outcome==="parried"?target.name+" parried "+ally.name+"'s attack and countered.":check.outcome==="parry_failed"?target.name+" failed to parry "+ally.name+"'s attack.":check.outcome==="dodge_failed"?target.name+" attempted to dodge "+ally.name+"'s attack but failed.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":formation.face==="backstab"?ally.name+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
       if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
@@ -7287,9 +7897,9 @@
               targetHealthRatio:clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1),targetMaxHp:Number(target.maxHp)||100,
               targetDangerous:rolePriority>=14,targetControlled:targetStatuses.some(key=>["stunned","rooted","frozen","slowed"].includes(key)),
               targetPriority:rolePriority+Math.max(-5,Math.min(12,combatThreatScore(actor,target.id,b.turn)/10)),targetRankScore:targetRank*1.5,
-              weaponDamage:Math.max(1,Number(actor.damage)||1)*Math.max(1,Number(actor.count)||1)*weaponDamageMultiplier(actor,actionType==="spell"?"magic":actionType==="control"?"control":actionType==="ranged"?"ranged":"melee"),
-              baseDamage:Math.max(1,Number(actor.damage)||1)*Math.max(1,Number(actor.count)||1),
-              staffRating:100*weaponDamageMultiplier(actor,"magic")
+              weaponDamage:["physical","ranged"].includes(actionType)?physicalAttackPower(actor,Number(skill.damageMultiplier)||1,actor.count):spellAttackPower(actor,Number(skill.baseDamage)||Number(actor.baseSpellDamage??actor.damage)||1,actor.count),
+              baseDamage:Math.max(0,Number(actor.baseDamage??actor.damage??1))*Math.max(1,Number(actor.count)||1),
+              staffRating:staffRatingFor(actor),magicMultiplier:combatStatValue(actor,"magic",10).multiplier
             }});
           }
         }
@@ -7306,12 +7916,12 @@
       const resourceCost=Math.max(0,Math.ceil((resourceKey==="stamina"?Number(skill.staminaCost)||0:Number(skill.manaCost)||0)*costMultiplier));
       if(Number(actor.turnBP||0)<bpCost||Number(actor[resourceKey]||0)<resourceCost)return 0;
       if(resourceKey==="stamina")actor.stamina=Math.max(0,Number(actor.stamina||0)-resourceCost);else drainMana(actor,resourceCost);
-      const resolved=system.resolveValues(skill,100*weaponDamageMultiplier(actor,"magic"));
+      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
       const applyEffects=recipient=>{
         for(const effect of skill.statusEffects||[]){
           if(Math.random()>(Number(effect.chance??1)))continue;
           if(Math.random()<creaturePassiveModifiers(recipient).statusResistance)continue;
-          try{applyStatusEffect(recipient,effect.key,{amount:effect.amount,duration:effect.duration,source:skill.id,turn:b.turn,element:skill.affinity||actor.attackElement||null});}catch(error){}
+          try{applyStatusEffect(recipient,effect.key,{amount:effect.amount,duration:skillEffectDuration(skill,actor,effect.duration),source:skill.id,turn:b.turn,element:skill.affinity||actor.attackElement||null});}catch(error){}
         }
       };
       if(actionType==="support"){
@@ -7332,8 +7942,8 @@
       const formation=formationDamage(actor,target,actor.position||b.playerPosition,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(actor)>0&&!stealthAware(target,actor);
       if(stealthEffectiveTier(actor)>0){revealStealthAttack(s,b,actor,target);actor.stealthActive=false;actor.stealthSource=null;actor.stealthEffectiveTier=0;actor.orders="wait";}
-      const base=physical?Math.max(0,Number(actor.damage)||0)*Math.max(1,Number(actor.count)||1)*Math.max(1,Number(resolved.weaponDamageMultiplier)||1)*weaponDamageMultiplier(actor,category):Math.max(0,Number(resolved.damage)||0)*Math.max(1,Number(actor.count)||1);
-      const damage=base===0||formation.damage===0?0:rollDamage(base*creaturePassiveDamageMultiplier(actor,category)*formation.damage*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(actor).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(actor,"inspired")?1.15:1)*consumeAttackPreparation(actor,category));
+      const base=physical?physicalAttackPower(actor,Number(resolved.weaponDamageMultiplier)||1,actor.count):Math.max(0,Number(resolved.damage)||0)*Math.max(1,Number(actor.count)||1);
+      const damage=base===0||formation.damage===0?0:rollDamage(base*creaturePassiveDamageMultiplier(actor,category)*formation.damage*check.damageMultiplier*(physical?localizedInjuryEffects(actor).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(actor,"inspired")?1.15:1)*consumeAttackPreparation(actor,category));
       const priorStatus=target.status;
       if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,actor,damage,b,false);}}
       const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
@@ -8768,7 +9378,7 @@
           const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position),incomingDamage:base*weaponDamageMultiplier(enemy,category),turn:b.turn,guardians:livingAllies().filter(g=>g.position?.x===b.playerPosition.x&&g.position?.y===b.playerPosition.y)});
           const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(player,enemy);
           if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,player);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
-          const rawDamage=rollDamage(base*weaponDamageMultiplier(enemy,category)*check.damageMultiplier*(physical?.75:1)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1)*(stealthStrike?1.25:1));
+          const rawDamage=rollDamage(base*weaponDamageMultiplier(enemy,category)*check.damageMultiplier*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1)*(stealthStrike?1.25:1));
           const bodyParts=initializeBodyParts(player),bodyPartKeys=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),hitPart=bodyPartKeys[Math.floor(Math.random()*bodyPartKeys.length)]||"torso",armorHit=resolveArmorDamage(player,rawDamage,attackRatingFor(enemy,category,base),category,hitPart,null,check.durabilityDamageBase);
           let damage=Math.max(0,Math.round(armorHit.damage*statusIncomingDamageMultiplier(player,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?"physical":"physical")));
           const survival=applySpecialSurvival(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0){b.playerLastDamagedTurn=b.turn;enemy.lastDamageDealtTurn=b.turn;recordCombatThreat(player,enemy,damage,"damage",b.turn);recordCombatActionWitnessThreat(s,b,enemy,player,"damage",damage*.55,0,{excludeAffected:true});}staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift("Your "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");
@@ -8886,7 +9496,7 @@
             const formationResult=formationDamage(enemy,targetAlly,enemy.position,{protectors:livingAllies()});
             const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(targetAlly,enemy);
             if(stealthEffectiveTier(enemy)>0){revealStealthAttack(s,b,enemy,targetAlly);enemy.stealthActive=false;enemy.stealthSource=null;enemy.orders="wait";}
-            const rawDamage=formationResult.damage===0?0:rollDamage(base*weaponDamageMultiplier(enemy,category)*formationResult.damage*check.damageMultiplier*(physical?.75:1)*(stealthStrike?1.25:1));
+            const rawDamage=formationResult.damage===0?0:rollDamage(base*weaponDamageMultiplier(enemy,category)*formationResult.damage*check.damageMultiplier*(stealthStrike?1.25:1));
             const bodyParts=initializeBodyParts(targetAlly),bodyPartKeys=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),hitPart=bodyPartKeys[Math.floor(Math.random()*bodyPartKeys.length)]||"torso",armorHit=resolveArmorDamage(targetAlly,rawDamage,attackRatingFor(enemy,category,base),category,hitPart,null,check.durabilityDamageBase),damage=armorHit.damage;
             targetAlly.hp=Math.max(0,(targetAlly.hp||0)-damage);if(damage>0){enemy.lastDamageDealtTurn=b.turn;targetAlly.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;recordCombatThreat(targetAlly,enemy,damage,"damage",b.turn);recordCombatActionWitnessThreat(s,b,enemy,targetAlly,"damage",damage*.55,0,{excludeAffected:true});}staminaDamage(targetAlly,damage);applyWound(targetAlly,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift(targetAlly.name+"'s "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");normalizeUnitStack(targetAlly);
             if(objective==="questing"&&party.quest?.targetType==="mob"&&!party.questCompleted&&targetAlly.status==="defeated"&&(!party.quest.targetId||party.quest.targetId===targetAlly.id||party.quest.targetId===targetAlly.unitKey)){party.questCompleted=true;b.log.unshift("Quest objective completed: target monster defeated.");}
@@ -9726,9 +10336,9 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
 
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
-    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
-    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
+    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();

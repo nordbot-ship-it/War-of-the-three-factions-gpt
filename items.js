@@ -9,8 +9,17 @@
   const WEAPON_TYPES = Object.freeze([
     "Dagger","Sword and Shield","Long Sword","Great Sword","Spear","Javelin",
     "Short Bow","Recurve Bow","Great Bow","Halberd","Katana","Axe",
-    "Great Axe","Mace","War Hammer","Wand","Staff","Pistol","Rifle"
+    "Great Axe","Mace","War Hammer","Martial Gauntlet","Wand","Staff","Pistol","Rifle"
   ]);
+  const RANK_MATERIALS = Object.freeze({
+    F:["Bronze","Obsidian","Monster Bone","Chitin","Petrified Wood"],
+    E:["Carmot","Prometheum","Aredrite","Rubracium"],
+    D:["Iron","Cold Iron","Blood Iron","Meteoric Iron"],
+    C:["Blacksteel","Voidsteel","Haderoth","Celenegil","Sanguinite"],
+    B:["Enchanted Silver","Astral Silver","Electrum","Quicksilver","Moon Silver"],
+    A:["Orichalcum","Adamantine","Star Metal","Scarletite","Soulstone"],
+    S:["Mithril","Arcanum","Tartarite","Abyssal Mithril","Einherjarium","Dragon Scales"]
+  });
   const ARMOR_SLOTS = Object.freeze(["Helmet","Cuirass","Greaves"]);
   const ITEM_CATEGORIES = Object.freeze(["Potion","Resource","Building","Food"]);
 
@@ -883,6 +892,34 @@
     "material-einherjarium":{"id":"material-einherjarium","name":"Einherjarium","kind":"material","rank":"S","material":"Einherjarium","craftingMaterial":true},
     "material-dragon-scales":{"id":"material-dragon-scales","name":"Dragon Scales","kind":"material","rank":"S","material":"Dragon Scales","craftingMaterial":true},
   };
+  // Martial Gauntlets are available for every existing material/rank pair.
+  // Their flat-damage rating follows that material's Dagger entry, keeping the
+  // complete gauntlet progression aligned with the established weapon curve.
+  const slugMaterial = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  for (const [rank, materials] of Object.entries(RANK_MATERIALS)) {
+    for (const material of materials) {
+      const dagger = Object.values(items).find(item =>
+        item.kind === "weapon" && item.rank === rank && item.material === material && item.weaponType === "Dagger"
+      );
+      const fallback = dagger || Object.values(items).find(item =>
+        item.kind === "weapon" && item.rank === rank && item.material === material
+      );
+      if (!fallback) continue;
+      const id = rank.toLowerCase() + "-" + slugMaterial(material) + "-martial-gauntlet";
+      items[id] = {
+        id,
+        name: material + " Martial Gauntlet",
+        kind: "weapon",
+        rank,
+        material,
+        weaponType: "Martial Gauntlet",
+        rating: Math.round(Number(fallback.rating) || 1000),
+        apCost: Math.max(0, Number(fallback.apCost) || 10),
+        description: rank + "-rank " + material + " Martial Gauntlet; a dedicated striking weapon."
+      };
+    }
+  }
+
   const runtimeItems = Object.create(null);
   try {
     const saved = JSON.parse(localStorage.getItem("wotf.runtimeItems.v1") || "{}");
@@ -957,15 +994,7 @@
   window.GameItemCatalog = Object.freeze({
     schemaVersion:1,
     catalogueVersion:"2026-12-22",
-    rankMaterials:Object.freeze({
-      F:["Bronze","Obsidian","Monster Bone","Chitin","Petrified Wood"],
-      E:["Carmot","Prometheum","Aredrite","Rubracium"],
-      D:["Iron","Cold Iron","Blood Iron","Meteoric Iron"],
-      C:["Blacksteel","Voidsteel","Haderoth","Celenegil","Sanguinite"],
-      B:["Enchanted Silver","Astral Silver","Electrum","Quicksilver","Moon Silver"],
-      A:["Orichalcum","Adamantine","Star Metal","Scarletite","Soulstone"],
-      S:["Mithril","Arcanum","Tartarite","Abyssal Mithril","Einherjarium","Dragon Scales"]
-    }),
+    rankMaterials:RANK_MATERIALS,
     ranks:RANKS,
     rankMultipliers:RANK_MULTIPLIERS,
     weaponTypes:WEAPON_TYPES,

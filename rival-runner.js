@@ -1,4 +1,294 @@
 // Rival Demon Lord turn logic, shared by the game page and rival-worker.js.
+// Compact projection from the authoritative unified Demon Lord record to the
+// world scheduler's operational actor snapshot. Tactical battles still hydrate
+// the full simulation from the unified database when a raid is ready to resolve.
+const WORLD_RAID_MEMBER_FIELDS = Object.freeze([
+ "id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise",
+ "rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily",
+ "elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isVassal",
+ "isDemonLord","isLeader","kills","veterancy","veterancyRecord","veterancyBaseName",
+ "veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId",
+ "stats","statRanks","statInvestment","statProgress","sp","skills","activeSkills","stackUnitId",
+ "stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","attachedVassalId",
+ "injuries","wounds","statusEffects","availableForAdventure"
+]);
+function snapshotWorldRaidMember(member, raidType) {
+ const snapshot = {};
+ for (const key of WORLD_RAID_MEMBER_FIELDS) {
+  if (member?.[key] !== undefined) snapshot[key] = JSON.parse(JSON.stringify(member[key]));
+ }
+ if (raidType) snapshot._raidMemberType = raidType;
+ return snapshot;
+}
+function worldRaidDecisionOffset(id) {
+ let hash = 2166136261;
+ for (const character of String(id)) {
+  hash ^= character.charCodeAt(0);
+  hash = Math.imul(hash, 16777619);
+ }
+ return (hash >>> 0) % 5;
+}
+function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
+ const actor = { ...(incoming || {}) };
+ if (!existing) return actor;
+ // Cooldowns, discoveries, and live expedition locks belong to the scheduler,
+ // not to the derived record projection. Never reset them during roster refresh.
+ actor.nextDecisionDay = existing.nextDecisionDay;
+ actor.knownDungeonIds = Array.isArray(existing.knownDungeonIds)
+  ? [...existing.knownDungeonIds] : (Array.isArray(actor.knownDungeonIds) ? actor.knownDungeonIds : []);
+ actor.currentExpeditionId = existing.currentExpeditionId || null;
+ // Party-slot rosters are scheduler-owned deployment state. Cohort actor
+ // refreshes must not reassign Vassals that are already deployed in another group.
+ actor.raidPartyMemberIds = existing.raidPartyMemberIds
+  ? JSON.parse(JSON.stringify(existing.raidPartyMemberIds))
+  : (actor.raidPartyMemberIds ? JSON.parse(JSON.stringify(actor.raidPartyMemberIds)) : {});
+ return actor;
+}
+function getMissingRivalDemonLordIds(index, registeredActors = []) {
+ const indexedIds = [
+  ...Object.values(index?.cohortIds || {}).flat(),
+  ...Object.values(index?.subCohortIds || {}).flat(),
+  ...Object.values(index?.territoryToDemonLordId || {})
+ ].map(value => String(value || "")).filter(Boolean);
+ const registeredIds = new Set((registeredActors || []).map(actor => String(actor?.id || "")).filter(Boolean));
+ return [...new Set(indexedIds)].filter(id => !registeredIds.has(id));
+}
+function isLivingWorldRaidMember(member) {
+ return !!member &&
+  !["dead","defeated","captured","absorbed","retired","released","inactive"].includes(String(member.status || "active").toLowerCase()) &&
+  Number(member.hp ?? member.maxHp ?? 1) > 0 &&
+  Number(member.count ?? 1) > 0;
+}
+function isAvailableRivalVassal(vassal) {
+ const status = String(vassal?.status || "loyal").toLowerCase();
+ return !!vassal &&
+  !["dead","defeated","captured","retired","released","absorbed","imprisoned","inactive"].includes(status) &&
+  !vassal.intelMissionId && Number(vassal.hp ?? vassal.maxHp ?? 1) > 0;
+}
+function rivalVassalWorldRaidMember(vassal) {
+ const id = String(vassal.id);
+ const maxHp = Math.max(1, Number(vassal.maxHp) || Number(vassal.hp) || 1);
+ return snapshotWorldRaidMember({
+  ...vassal,
+  id,
+  name: String(vassal.name || "Vassal"),
+  status: "active",
+  hp: Math.max(0, Number(vassal.hp ?? maxHp) || 0),
+  maxHp,
+  count: 1,
+  size: Math.max(0.1, Number(vassal.size ?? vassal.baseCombatProfile?.size) || 1),
+  totalSize: Math.max(0.1, Number(vassal.size ?? vassal.baseCombatProfile?.size) || 1),
+  unitMaxHp: maxHp,
+  rank: String(vassal.rank || "F"),
+  overallRank: String(vassal.overallRank || vassal.rank || "F"),
+  level: Math.max(1, Math.floor(Number(vassal.level) || 1)),
+  unitKey: String(vassal.unitKey || ("vassal:" + id)),
+  role: String(vassal.role || vassal.className || vassal.baseCombatProfile?.role || "vassal"),
+  damage: Number(vassal.damage ?? vassal.baseCombatProfile?.damage) || 1,
+  speed: Number(vassal.speed ?? vassal.baseCombatProfile?.speed) || 1,
+  range: Number(vassal.range ?? vassal.baseCombatProfile?.range) || 1,
+  vassalId: id,
+  vassal: true,
+  isVassal: true,
+  stackUnitId: vassal.stackUnitId || null,
+  stackGroupId: vassal.stackGroupId || null
+ }, "vassal");
+}
+function attachedStackForRivalVassal(vassal, units, claimedStackIds) {
+ const vassalId = String(vassal?.id || "");
+ if (!vassalId) return null;
+ const available = (units || []).filter(unit =>
+  unit && !unit.vassal && !unit.vassalId && isLivingWorldRaidMember(unit)
+ );
+ const explicitId = String(vassal.stackUnitId || "");
+ let stack = explicitId ? available.find(unit => String(unit.id) === explicitId) : null;
+ // If the Vassal explicitly names a stack, a dead/missing stack does not grant
+ // permission to substitute another stack from its group.
+ if (explicitId && !stack) return null;
+ if (!stack) {
+  const owned = available.filter(unit => {
+   const ids = Array.isArray(unit.vassalIds) ? unit.vassalIds.map(String) : [];
+   const directOwner = String(unit.vassalLeaderId || "") === vassalId || ids.includes(vassalId);
+   const sameGroup = vassal.stackGroupId &&
+    String(unit.stackGroupId || unit.stackRootId || unit.id) === String(vassal.stackGroupId);
+   return directOwner && (!vassal.stackGroupId || sameGroup);
+  });
+  if (owned.length === 1) stack = owned[0];
+ }
+ if (!stack || claimedStackIds.has(String(stack.id))) return null;
+ claimedStackIds.add(String(stack.id));
+ return snapshotWorldRaidMember({...stack, attachedVassalId: vassalId}, "unit");
+}
+// The same roster builder serves the world scheduler and the tactical raid bridge.
+// Marching rosters are restricted; home defenders retain their full local garrison.
+function buildRivalDemonLordRaidMembers(lord, options = {}) {
+ if (!lord?.id) throw new Error("A persistent rival Demon Lord record is required to build a raid roster.");
+ const units = Array.isArray(options.units) ? options.units :
+  (Array.isArray(lord.armies?.stacks) ? lord.armies.stacks : (Array.isArray(lord.army) ? lord.army : []));
+ const vassals = Array.isArray(options.vassals) ? options.vassals : (Array.isArray(lord.vassals) ? lord.vassals : []);
+ const marching = options.marching === true;
+ const includeDemonLord = options.includeDemonLord === undefined
+  ? (!marching || Math.max(1, Math.floor(Number(lord.level) || 1)) >= 10)
+  : options.includeDemonLord === true;
+ const includeUnattachedUnits = options.includeUnattachedUnits === undefined ? !marching : options.includeUnattachedUnits === true;
+ const leaderSource = options.leaderSource || lord;
+ const definition = lord.creatureBaseData || {};
+ const members = [];
+ const lordStatus = String(lord.status || leaderSource.status || "active").toLowerCase();
+ const leaderHp = Math.max(0, Number(leaderSource.hp ?? lord.hp ?? leaderSource.maxHp ?? lord.maxHp ?? definition.hp) || 0);
+ if (includeDemonLord && !["dead","defeated","captured","absorbed","retired"].includes(lordStatus) && leaderHp > 0) {
+  const leaderMaxHp = Math.max(1, Number(leaderSource.maxHp ?? lord.maxHp ?? definition.baseResources?.hp ?? definition.hp) || 1);
+  members.push(snapshotWorldRaidMember({
+   ...leaderSource,
+   id: String(lord.id),
+   name: String(lord.name || leaderSource.name || "Rival Demon Lord"),
+   status: "active",
+   hp: leaderHp,
+   maxHp: leaderMaxHp,
+   count: 1,
+   size: Number(definition.size) || Number(leaderSource.size) || 1,
+   totalSize: Number(definition.size) || Number(leaderSource.size) || 1,
+   maxStack: 1,
+   rank: String(leaderSource.rank || lord.rank || "E"),
+   overallRank: String(leaderSource.overallRank || leaderSource.rank || lord.rank || "E"),
+   level: Math.max(1, Math.floor(Number(lord.level ?? leaderSource.level) || 1)),
+   xp: Math.max(0, Number(lord.xp ?? leaderSource.xp) || 0),
+   totalXP: Math.max(0, Number(lord.totalXP ?? leaderSource.totalXP) || 0),
+   baseXP: Math.max(0, Number(definition.baseXP) || Number(leaderSource.baseXP) || 0),
+   unitKey: "demon_lord",
+   species: String(lord.species || "demon_lord"),
+   race: String(lord.activeRace || lord.race || leaderSource.race || "Demon Lord"),
+   raceFamily: String(lord.assignedRace || lord.race || "demon_lord"),
+   elementalAffinity: String(lord.activeElementalAffinity || lord.elementalAffinity || leaderSource.elementalAffinity || "dark"),
+   attackElement: String(lord.activeElementalAffinity || lord.elementalAffinity || leaderSource.attackElement || "dark"),
+   damage: Number(leaderSource.damage ?? definition.damage) || 8,
+   speed: Number(leaderSource.speed ?? definition.speed) || 10,
+   range: Number(leaderSource.range ?? definition.range) || 1,
+   role: "demon_lord",
+   isDemonLord: true,
+   isLeader: true,
+   equipment: leaderSource.equipment || lord.equipment || {},
+   skills: leaderSource.skills || lord.skills || [],
+   stats: leaderSource.stats || lord.stats || {},
+   statRanks: leaderSource.statRanks || leaderSource.stats || lord.stats || {},
+   statInvestment: leaderSource.statInvestment || lord.statInvestments || {},
+   veterancyRecord: leaderSource.veterancyRecord || lord.veterancyRecord,
+   veterancyRank: leaderSource.veterancyRank || lord.veterancyRank,
+   veterancyLevel: leaderSource.veterancyLevel || lord.veterancyLevel,
+   veterancyTitle: leaderSource.veterancyTitle || lord.veterancyTitle,
+   veterancyBadge: leaderSource.veterancyBadge || lord.veterancyBadge
+  }, "demon_lord"));
+ }
+ const claimedStackIds = new Set();
+ const attachedStackIds = new Set();
+ for (const vassal of vassals) {
+  if (!isAvailableRivalVassal(vassal)) continue;
+  members.push(rivalVassalWorldRaidMember(vassal));
+  const stack = attachedStackForRivalVassal(vassal, units, claimedStackIds);
+  if (stack) {
+   attachedStackIds.add(String(stack.id));
+   members.push(stack);
+  }
+ }
+ if (includeUnattachedUnits) {
+  for (const unit of units) {
+   if (!unit || unit.vassal || unit.vassalId || attachedStackIds.has(String(unit.id)) ||
+    !isLivingWorldRaidMember(unit)) continue;
+   members.push(snapshotWorldRaidMember(unit, "unit"));
+  }
+ }
+ return members;
+}
+// Keep a selected attached monster stack only when its owning Vassal is
+// selected in the same party. The Demon Lord is never a valid escort.
+function filterRivalDemonLordMarchPartyMembers(members, selectedMemberIds) {
+ const roster = Array.isArray(members) ? members : [];
+ const selectedIds = new Set((Array.isArray(selectedMemberIds) ? selectedMemberIds : [])
+  .map(id => String(id)));
+ const selectedVassalIds = new Set(roster
+  .filter(member => selectedIds.has(String(member?.id || "")) && member?._raidMemberType === "vassal")
+  .map(member => String(member.vassalId || member.id || ""))
+  .filter(Boolean));
+ return roster.filter(member => {
+  if (!selectedIds.has(String(member?.id || ""))) return false;
+  if (member?._raidMemberType !== "unit") return !member?.attachedVassalId ||
+   selectedVassalIds.has(String(member.attachedVassalId));
+  const escortId = String(member.attachedVassalId || "");
+  return !!escortId && selectedVassalIds.has(escortId);
+ });
+}
+function applyRivalDemonLordRaidRosterToSimulation(sim, members) {
+ const byId = new Map((members || []).map(member => [String(member.id), member]));
+ const byVassalId = new Map((members || []).filter(member => member?.vassalId)
+  .map(member => [String(member.vassalId), member]));
+ const fields = [
+  "hp","maxHp","count","unitMaxHp","level","xp","totalXP","rank","overallRank","kills",
+  "veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel",
+  "veterancyTitle","veterancyBadge","injuries","wounds","equipment","statRanks",
+  "statInvestment","statProgress","sp","records","availableForAdventure","skills","activeSkills",
+  "unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds"
+ ];
+ const applyFields = (target, source) => {
+  if (!target || !source) return;
+  for (const key of fields) if (source[key] !== undefined) target[key] = JSON.parse(JSON.stringify(source[key]));
+ };
+ const defeated = source => !source ||
+  ["dead","defeated","captured"].includes(String(source.status || "").toLowerCase()) ||
+  Number(source.hp) <= 0;
+ const playerSource = byId.get(String(sim?.player?.id));
+ applyFields(sim?.player, playerSource);
+ if (playerSource?.status !== undefined) sim.player.status = String(playerSource.status);
+ if (Number(sim?.player?.hp) <= 0 && ["active","alive"].includes(String(sim?.player?.status || "active").toLowerCase()))
+  sim.player.status = "dead";
+ for (const unit of sim?.units || []) {
+  if (unit.vassal || unit.vassalId) {
+   const source = byVassalId.get(String(unit.vassalId || ""));
+   if (!source) continue;
+   applyFields(unit, source);
+   unit.status = defeated(source) ? "defeated" : "active";
+  } else {
+   const source = byId.get(String(unit.id));
+   if (!source) continue;
+   applyFields(unit, source);
+   unit.status = defeated(source) ? "defeated" : "active";
+  }
+  if (Number(unit.hp) <= 0 && unit.status === "active") unit.status = "defeated";
+ }
+ for (const vassal of sim?.vassals || []) {
+  const source = byVassalId.get(String(vassal.id)) || byId.get(String(vassal.id));
+  if (!source) continue;
+  applyFields(vassal, source);
+  vassal.status = defeated(source)
+   ? (String(source.status || "").toLowerCase() === "captured" ? "captured" : "dead")
+   : "loyal";
+ }
+ return {updatedVassals: (sim?.vassals || []).filter(v => byVassalId.has(String(v.id))).length};
+}
+function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
+ if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
+ const id = String(lord.id);
+ const territoryId = String(lord.homeTerritoryId || lord.territoryIds?.[0] || "");
+ if (!territoryId) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
+ const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? lord.creatureBaseData?.hp) || 0);
+ const members = buildRivalDemonLordRaidMembers(lord, { marching: true });
+ const recordStatus = String(lord.status || "active").toLowerCase();
+ const simulated = Math.max(0, Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn) || 0)) > 0;
+ const isDead = recordStatus === "dead" || leaderHp <= 0;
+ // New records wait for a strategic turn; after that only eligible march members
+ // are projected. Ordinary home-garrison stacks remain in the unified database.
+ const isEligible = !isDead && recordStatus === "active" && simulated && members.length > 0;
+ const safeDay = Math.max(1, Math.floor(Number(day) || 1));
+ return {
+  id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
+  tileId: territoryId, members,
+  knownDungeonIds: Array.isArray(lord.knownDungeonIds) ? [...lord.knownDungeonIds].map(String) : [],
+  status: isDead ? "dead" : isEligible ? "active" : "inactive",
+  nextDecisionDay: Math.max(safeDay + 1,
+   Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
+  currentExpeditionId: lord.activeExpeditionId || null
+ };
+}
+
 function syncRivalDemonLordRecordFromState(lord,sim){
  const p=sim.player;
  lord.assignedRace=String(p.assignedRace||lord.assignedRace||lord.race||"");
@@ -24,11 +314,15 @@ function syncRivalDemonLordRecordFromState(lord,sim){
   gold:Math.max(0,Number(sim.inventory?.gold)||0),
   silver:Math.max(0,Number(sim.inventory?.silver)||0),
   copper:Math.max(0,Number(sim.inventory?.copper)||0),
+  food:Math.max(0,Math.floor(Number(sim.inventory?.rations)||0)),
   materials:JSON.parse(JSON.stringify(sim.inventory?.materials||{})),
   inventoryItems:JSON.parse(JSON.stringify(sim.inventory?.items||[]))
  };
  lord.armies={stacks:JSON.parse(JSON.stringify(sim.units||[]))};
  lord.vassals=JSON.parse(JSON.stringify(sim.vassals||[]));
+ lord.prisoners=JSON.parse(JSON.stringify(sim.prisoners||[]));
+ lord.prisonerHistory=JSON.parse(JSON.stringify(sim.prisonerHistory||[]));
+ lord.prisonerSystem=JSON.parse(JSON.stringify(sim.prisonerSystem||{}));
  lord.territoryCount=Math.max(1,Math.floor(Number(p.territoryCount)||lord.territoryIds?.length||1));
  lord.dungeon={...(lord.dungeon||{}),generated:true,revision:Math.max(1,Number(lord.dungeon?.revision)||0)+1,
   floorCount:sim.dungeon?.floors?.length||1,roomCount:sim.dungeon?.rooms?.length||0,
@@ -36,12 +330,18 @@ function syncRivalDemonLordRecordFromState(lord,sim){
  lord.simulationState=sim.contentSavedByEngine||null;
 }
 
-async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress}){
+async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,onRecordsSaved}){
  const runtimeStates=new Map();
   const strategy={
    seed,batchSize:50,maxActions:1000,
    onBatchProgress:onProgress,
-   onBatchSaved:records=>{for(const lord of records||[])runtimeStates.delete(lord?.id);},
+   onBatchSaved:records=>{
+    for(const lord of records||[])runtimeStates.delete(lord?.id);
+    if(typeof onRecordsSaved==="function"){
+     const savedActors=(records||[]).filter(Boolean).map(lord=>buildRivalDemonLordWorldRaidActor(lord,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)));
+     if(savedActors.length)onRecordsSaved(savedActors);
+    }
+   },
    getAvailableActions:(lord,context)=>{
     let sim=runtimeStates.get(lord.id);
     if(!sim){
@@ -51,6 +351,11 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
      runtimeStates.set(lord.id,sim);
     }
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(1,Number(context.globalTurn)||Number(sim.meta.turn)||1);
+    sim.meta.day=Math.max(1,Number(context.day)||Number(sim.meta.day)||1);
+    sim.world=sim.world||{};
+    if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
     const actions=engine.getRivalDemonLordAvailableActions(sim,{
@@ -61,6 +366,11 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
    executeAction:(lord,action,context)=>{
     const sim=runtimeStates.get(lord.id);
     if(!sim)throw new Error("Rival Demon Lord simulation state was not initialized for "+lord.id+".");
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(1,Number(context.globalTurn)||Number(sim.meta.turn)||1);
+    sim.meta.day=Math.max(1,Number(context.day)||Number(sim.meta.day)||1);
+    sim.world=sim.world||{};
+    if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
     const result=engine.executeRivalDemonLordAction(sim,action);
@@ -76,11 +386,21 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
      runtimeStates.set(lord.id,sim);
     }
+    const cycleEndTurn=Math.max(1,Math.floor(Number(turn.globalTurn)||1)+8);
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(Number(sim.meta.turn)||1,cycleEndTurn);
+    sim.meta.day=Math.max(Number(sim.meta.day)||1,Math.ceil(sim.meta.turn/3));
+    sim.world=sim.world||{};
+    if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
+    const intelResults=engine.tickIntelOperations(sim);
     const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
     syncRivalDemonLordRecordFromState(lord,sim);
+    delete sim.world.rivalDemonLordIntelTargets;
     lord.simulationState=engine.save(sim);
-    return refreshed;
+    return {refreshed,intelResults};
    }
   };
  return simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
 }
+
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};

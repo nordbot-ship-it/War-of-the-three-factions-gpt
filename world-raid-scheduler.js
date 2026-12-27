@@ -899,8 +899,15 @@
     if(!expedition)return {kind:"unknown",members:[]};
     if(expedition.kind==="player")return {kind:"player_party",members:[],partyId:"player"};
     if(expedition.kind==="rival_demon_lord"){
-      const rival=state.rivalDemonLords.find(item=>String(item.id)===String(expedition.partyId));
-      return {kind:"party",members:list(rival?.members).filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0),partyId:rival?.id||expedition.partyId||null,rival};
+      const demonLordId=String(expedition.demonLordId||operation?.rivalId||expedition.partyId||"");
+      const rival=state.rivalDemonLords.find(item=>String(item.id)===demonLordId);
+      const assignedIds=Array.isArray(expedition.memberIds)?new Set(expedition.memberIds.map(String)):
+        (Array.isArray(expedition.membersSnapshot)?new Set(expedition.membersSnapshot.map(member=>String(member?.id||"")).filter(Boolean)):null);
+      const members=list(rival?.members).filter(member=>
+        member&&(!assignedIds||assignedIds.has(String(member.id)))&&
+        member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0
+      );
+      return {kind:"party",members,partyId:expedition.partyId||demonLordId,rival,demonLordId};
     }
     const party=registry?.parties?.[String(expedition.partyId||operation?.partyId||"")];
     return {kind:"party",members:partyMembers(registry,party).filter(member=>member&&member.status==="active"&&number(member.hp,1)>0),partyId:party?.id||expedition.partyId||null,party};
@@ -1111,32 +1118,212 @@
     }
     return completed;
   }
+  const RIVAL_DEMON_LORD_PARTY_LIMIT=3;
+  function rivalPartySlotId(rivalId,slot){
+    return String(rivalId)+"::raid-party-"+String(slot);
+  }
+  function isDeployedRivalExpedition(expedition,rivalId){
+    return !!expedition&&String(expedition.kind||"")==="rival_demon_lord"&&
+      String(expedition.demonLordId||expedition.partyId||"")===String(rivalId)&&
+      ["in_transit","encounter","arrived"].includes(String(expedition.status||""))&&
+      String(expedition.missionStatus||"")!=="returned";
+  }
+  function rivalExpeditions(world,rivalId){
+    return Object.values(world?.expeditions?.parties||{}).filter(expedition=>isDeployedRivalExpedition(expedition,rivalId));
+  }
+  function latestRivalSlotExpedition(world,rivalId,slot){
+    const slotId=rivalPartySlotId(rivalId,slot);
+    return rivalExpeditions(world,rivalId).filter(expedition=>
+      String(expedition.partyId||"")===slotId||
+      (slot===1&&String(expedition.partyId||"")===String(rivalId))
+    ).sort((a,b)=>number(b.createdDay)-number(a.createdDay)||String(b.id).localeCompare(String(a.id)))[0]||null;
+  }
+  function assignRivalDemonLordPartyMembers(world,rival){
+    const all=list(rival.members||rival.army),byId=new Map(all.map(member=>[String(member?.id||""),member]));
+    const prior=rival.raidPartyMemberIds&&typeof rival.raidPartyMemberIds==="object"
+      ?rival.raidPartyMemberIds:{};
+    const rawGroups={"1":list(prior["1"]).map(String),"2":list(prior["2"]).map(String),"3":list(prior["3"]).map(String)};
+    const anyAssigned=Object.values(rawGroups).some(ids=>ids.length);
+    if(!anyAssigned){
+      const legacy=world?.expeditions?.parties?.[String(rival.currentExpeditionId||"")]||
+        (world?.expeditions?.parties?Object.values(world.expeditions.parties).find(expedition=>
+          isDeployedRivalExpedition(expedition,rival.id)&&String(expedition.partyId||"")===String(rival.id)
+        ):null);
+      if(legacy){
+        const legacyIds=Array.isArray(legacy.memberIds)?legacy.memberIds:
+          (Array.isArray(legacy.membersSnapshot)?legacy.membersSnapshot.map(member=>member.id).filter(Boolean):[]);
+        rawGroups["1"]=[...new Set(legacyIds.map(String))];
+      }
+    }
+    const groups={"1":[],"2":[],"3":[]},assignedVassals=new Set();
+    let assignedLord=false;
+    const availableVassal=member=>member&&member._raidMemberType==="vassal"&&
+      !["dead","defeated","captured","inactive","released","absorbed","imprisoned"].includes(String(member.status||"active"))&&
+      number(member.hp,1)>0;
+    const availableLord=member=>member&&
+      (member.isDemonLord||member._raidMemberType==="demon_lord")&&
+      !["dead","defeated","captured","inactive","absorbed"].includes(String(member.status||"active"))&&
+      number(member.hp,1)>0;
+    // Preserve persisted Vassal-to-slot assignments, but strip duplicate Vassals,
+    // proxy units, unattached units, and any invalid old assignment entries.
+    for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
+      const key=String(slot);
+      for(const id of rawGroups[key]){
+        const member=byId.get(id);
+        if(availableVassal(member)){
+          if(assignedVassals.has(id))continue;
+          assignedVassals.add(id);groups[key].push(id);
+        }else if(slot===1&&!assignedLord&&availableLord(member)){
+          assignedLord=true;groups[key].push(id);
+        }
+      }
+    }
+    const eligibleVassals=all.filter(availableVassal).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    for(const vassal of eligibleVassals){
+      const id=String(vassal.id);
+      if(assignedVassals.has(id))continue;
+      const counts=[1,2,3].map(slot=>({
+        slot,count:groups[String(slot)].filter(memberId=>
+          byId.get(memberId)?._raidMemberType==="vassal"
+        ).length
+      })).sort((a,b)=>a.count-b.count||a.slot-b.slot);
+      const slot=String(counts[0].slot);
+      groups[slot].push(id);assignedVassals.add(id);
+    }
+    // Attached stacks are projected from their Vassal association only. A stack
+    // is never carried over from a stale party assignment or sent without its owner.
+    const assignedStacks=new Set();
+    for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
+      const key=String(slot);
+      for(const vassalId of groups[key].slice()){
+        const stack=all.find(member=>member&&member._raidMemberType==="unit"&&
+          String(member.attachedVassalId||"")===vassalId&&
+          !["dead","defeated","captured","inactive","released","absorbed"].includes(String(member.status||"active"))&&
+          number(member.hp,1)>0&&number(member.count,1)>0
+        );
+        if(stack&&!assignedStacks.has(String(stack.id))){
+          groups[key].push(String(stack.id));assignedStacks.add(String(stack.id));
+        }
+      }
+    }
+    const lord=all.find(availableLord);
+    if(lord&&!assignedLord)groups["1"].unshift(String(lord.id));
+    rival.raidPartyMemberIds=groups;
+    return groups;
+  }
+  function rivalPartyMembers(rival,slot,assignments){
+    const ids=new Set(list(assignments[String(slot)]).map(String));
+    const available=list(rival.members||rival.army).filter(member=>
+      ids.has(String(member?.id||""))&&member&&
+      !["dead","defeated","captured","inactive","released","absorbed","imprisoned"].includes(String(member.status||"active"))&&
+      number(member.hp,1)>0&&number(member.count,1)>0
+    );
+    const includedVassals=new Set(available
+      .filter(member=>member._raidMemberType==="vassal")
+      .map(member=>String(member.id)));
+    return available.filter(member=>{
+      if(member._raidMemberType==="unit"){
+        const owner=String(member.attachedVassalId||"");
+        return !!owner&&includedVassals.has(owner);
+      }
+      return member._raidMemberType==="vassal"||
+        member._raidMemberType==="demon_lord"||member.isDemonLord===true;
+    });
+  }
   function processRivalDemonLords(world,tiles,engineState,state,day,options){
     const registry=registryOf(engineState);
     for(const rival of state.rivalDemonLords){
-      if(!rival||rival.status==="dead"||rival.status==="inactive"||rival.currentExpeditionId)continue;
+      if(!rival||rival.status==="dead"||rival.status==="inactive")continue;
       rival.nextDecisionDay=Math.max(0,Math.floor(number(rival.nextDecisionDay,day+1+(hash(rival.id)%5))));
       if(day<rival.nextDecisionDay||!rival.tileId||!list(rival.members||rival.army).length)continue;
-      const targets=state.dungeonSites.filter(site=>String(site.ownerDemonLordId||"")!==String(rival.id)&&site.tileId&&(!list(rival.knownDungeonIds).length||list(rival.knownDungeonIds).includes(site.id)));
-      if(!targets.length){rival.nextDecisionDay=day+5;continue;}
-      const target=targets.sort((a,b)=>number(b.lootPotential)-number(a.lootPotential))[0];
+      // A legacy single-party expedition is kept intact while it is travelling,
+      // engaged, awaiting a battle, or cooling down. Once its slot is reusable,
+      // archive that legacy record and partition the full roster into three groups.
+      const legacyExpedition=Object.values(world?.expeditions?.parties||{}).find(expedition=>
+        String(expedition.kind||"")==="rival_demon_lord"&&
+        String(expedition.demonLordId||expedition.partyId||"")===String(rival.id)&&
+        String(expedition.partyId||"")===String(rival.id)&&
+        (expedition.raidPartySlot===undefined||expedition.raidPartySlot===null)&&
+        String(expedition.status||"")==="arrived"
+      );
+      const legacyOperation=legacyExpedition&&Object.values(state.pendingOperations||{}).find(operation=>
+        operation&&String(operation.expeditionId)===String(legacyExpedition.id)&&
+        !["resolved","completed","cancelled"].includes(String(operation.status||""))
+      );
+      if(legacyExpedition&&!legacyOperation&&day>number(legacyExpedition.orderLockUntilDay,0)){
+        legacyExpedition.status="archived";
+        legacyExpedition.missionStatus="superseded";
+        legacyExpedition.archivedDay=day;
+        if(String(rival.currentExpeditionId||"")===String(legacyExpedition.id))rival.currentExpeditionId=null;
+        rival.raidPartyMemberIds={};
+      }
+      const assignments=assignRivalDemonLordPartyMembers(world,rival);
+      const active=rivalExpeditions(world,rival.id);
+      const reservedTargets=new Set(active.filter(expedition=>
+        expedition.targetSiteId||expedition.destinationTileId
+      ).map(expedition=>String(expedition.targetSiteId||expedition.destinationTileId)));
       const dispatch=options.dispatchNPC||(root.FantasyWorldExpeditions?.dispatchNpcExpedition);
       if(typeof dispatch!=="function")continue;
-      let expedition;
-      try{
-        expedition=dispatch({
-          kind:"rival_demon_lord",partyId:rival.id,countryId:rival.countryId||null,
-          faction:rival.faction||"chaos",name:rival.name||"Rival Demon Lord",
-          originTileId:String(rival.tileId),destinationTileId:String(target.tileId),members:list(rival.members||rival.army),
-          mission:"rival_attack",hostileToCountryIds:target.ownerCountryId?[String(target.ownerCountryId)]:[]
-        });
-      }catch(error){appendHistory(state,{day,type:"rival_dispatch_failed",rivalId:rival.id,error:String(error?.message||error)});rival.nextDecisionDay=day+4;continue;}
-      if(expedition?.id){
-        const opId=nextId(state,"world-operation");
-        state.pendingOperations[opId]={id:opId,operationType:"rival_raid",rivalId:rival.id,expeditionId:expedition.id,mission:"rival_attack",targetSiteId:target.id,dispatchDay:day,status:"in_transit"};
-        state.dailyDispatchCount++;
-        rival.currentExpeditionId=expedition.id;rival.nextDecisionDay=day+8;
+      let dispatched=0,earliestRetry=day+8;
+      for(let slot=1;slot<=RIVAL_DEMON_LORD_PARTY_LIMIT;slot++){
+        const partyId=rivalPartySlotId(rival.id,slot);
+        let previous=latestRivalSlotExpedition(world,rival.id,slot);
+        if(previous&&["in_transit","encounter"].includes(String(previous.status||""))){
+          earliestRetry=Math.min(earliestRetry,day+1);continue;
+        }
+        const pending=previous&&Object.values(state.pendingOperations||{}).find(operation=>
+          operation&&String(operation.expeditionId)===String(previous.id)&&
+          !["resolved","completed","cancelled"].includes(String(operation.status||""))
+        );
+        if(pending){earliestRetry=Math.min(earliestRetry,day+1);continue;}
+        if(previous&&day<=number(previous.orderLockUntilDay,0)){
+          earliestRetry=Math.min(earliestRetry,number(previous.orderLockUntilDay,day)+1);continue;
+        }
+        const members=rivalPartyMembers(rival,slot,assignments);
+        if(!members.length)continue;
+        const excludedTargets=new Set([...reservedTargets]);
+        if(previous){
+          const ownTarget=String(previous.targetSiteId||previous.destinationTileId||"");
+          excludedTargets.delete(ownTarget);
+        }
+        const targets=state.dungeonSites.filter(site=>
+          String(site.ownerDemonLordId||"")!==String(rival.id)&&site.tileId&&
+          (!list(rival.knownDungeonIds).length||list(rival.knownDungeonIds).includes(site.id))&&
+          !excludedTargets.has(String(site.id))&&!excludedTargets.has(String(site.tileId))
+        ).sort((a,b)=>number(b.lootPotential)-number(a.lootPotential));
+        const target=targets[0];
+        if(!target)continue;
+        let expedition;
+        const dispatchPartyId=previous&&String(previous.partyId||"")===String(rival.id)?String(rival.id):partyId;
+        const origin=String(previous?.currentTileId||rival.tileId);
+        try{
+          expedition=dispatch({
+            kind:"rival_demon_lord",partyId:dispatchPartyId,demonLordId:String(rival.id),raidPartySlot:slot,
+            countryId:rival.countryId||null,faction:rival.faction||"chaos",
+            name:(rival.name||"Rival Demon Lord")+" — Party "+slot,
+            originTileId:origin,destinationTileId:String(target.tileId),members,
+            day,mission:"rival_attack",
+            hostileToCountryIds:target.ownerCountryId?[String(target.ownerCountryId)]:[]
+          });
+        }catch(error){
+          appendHistory(state,{day,type:"rival_dispatch_failed",rivalId:rival.id,partyId,raidPartySlot:slot,error:String(error?.message||error)});
+          earliestRetry=Math.min(earliestRetry,day+1);continue;
+        }
+        if(expedition?.id){
+          const opId=nextId(state,"world-operation");
+          state.pendingOperations[opId]={
+            id:opId,operationType:"rival_raid",rivalId:rival.id,partyId:dispatchPartyId,
+            raidPartySlot:slot,expeditionId:expedition.id,mission:"rival_attack",
+            targetSiteId:target.id,dispatchDay:day,status:"in_transit"
+          };
+          state.dailyDispatchCount++;
+          rival.currentExpeditionId=expedition.id;
+          rival.nextDecisionDay=day+8;
+          reservedTargets.add(String(target.id));reservedTargets.add(String(target.tileId));
+          dispatched++;
+        }
       }
+      if(!dispatched)rival.nextDecisionDay=Math.max(day+1,earliestRetry);
     }
   }
   function processPartyDecisions(world,tiles,engineState,state,day,options){
@@ -1197,7 +1384,8 @@
       members:list(actor.members||actor.army).map(member=>clone(member)),
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
-      currentExpeditionId:actor.currentExpeditionId||null
+      currentExpeditionId:actor.currentExpeditionId||existing?.currentExpeditionId||null,
+      raidPartyMemberIds:clone(actor.raidPartyMemberIds||existing?.raidPartyMemberIds||{})
     };
     if(existing)Object.assign(existing,record);else state.rivalDemonLords.push(record);
     return clone(existing||record);
@@ -1254,7 +1442,18 @@
     const success=!!outcome.success,party=operation.partyId?registry?.parties?.[operation.partyId]:null,country=operation.countryId?registry?.countries?.[operation.countryId]:null;
     if(operation.operationType==="rival_raid"){
       const rival=state.rivalDemonLords.find(item=>item.id===operation.rivalId);
-      if(rival){rival.currentExpeditionId=null;rival.tileId=String(outcome.positionTileId||world?.expeditions?.parties?.[operation.expeditionId]?.destinationTileId||rival.tileId);rival.nextDecisionDay=day+8;}
+      const completedExpedition=world?.expeditions?.parties?.[operation.expeditionId];
+      if(rival){
+        const leaderTravelled=Array.isArray(completedExpedition?.memberIds)
+          ?completedExpedition.memberIds.map(String).includes(String(rival.id))
+          :Array.isArray(completedExpedition?.membersSnapshot)
+            ?completedExpedition.membersSnapshot.some(member=>String(member?.id||"")===String(rival.id))
+            :String(completedExpedition?.partyId||"")===String(rival.id);
+        if(leaderTravelled)rival.tileId=String(outcome.positionTileId||completedExpedition?.destinationTileId||rival.tileId);
+        const remaining=rivalExpeditions(world,rival.id).filter(expedition=>String(expedition.id)!==String(operation.expeditionId));
+        rival.currentExpeditionId=remaining.find(expedition=>["in_transit","encounter"].includes(String(expedition.status||"")))?.id||null;
+        rival.nextDecisionDay=Math.max(number(rival.nextDecisionDay,0),day+8);
+      }
     }
     const site=operation.targetSiteId?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null):null;
     if(party){
