@@ -1462,6 +1462,9 @@
     refreshDemonLordCurrentLight(s);
     refreshDemonLordDerivedResources(player,{previous:resourceBefore});
     player.level=Math.max(1,Math.floor(Number(record.level)||1));
+    player.divineWarCooldownUntilTurn=Math.max(0,Number(record.divineWarCooldownUntilTurn)||0);
+    player.divineWarAPLockStartTurn=Math.max(0,Number(record.divineWarAPLockStartTurn)||0);
+    player.divineWarAPLockUntilTurn=Math.max(0,Number(record.divineWarAPLockUntilTurn)||0);
     player.xp=Math.max(0,Number(record.xp)||0);
     player.totalXP=Math.max(player.xp,Number(record.totalXP)||0);
     player.stats={...player.stats,...(record.stats||{})};
