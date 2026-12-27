@@ -428,12 +428,15 @@
     }
     const expedition=createPlayerRecord(world,tiles,{...options,raidPartyId,warId,warSide,warParty:!!warId});
     if(warId){
-      expedition.warId=warId;expedition.warSide=warSide;expedition.warParty=true;
+      const persisted=e.parties[String(expedition.id)];
+      if(persisted){
+        persisted.warId=warId;persisted.warSide=warSide;persisted.warParty=true;
+      }
       const war=warManagement.getWar(world,warId,Math.max(1,Math.floor(Number(options.day)||1))*3);
       war.partyIdsBySide[warSide]=list(war.partyIdsBySide?.[warSide]);
       if(!war.partyIdsBySide[warSide].includes(String(expedition.id)))war.partyIdsBySide[warSide].push(String(expedition.id));
     }
-    return expedition;
+    return cloneRecord(e.parties[String(expedition.id)]||expedition);
   }
   function redirectPlayer(world,tiles,destinationTileId,day,members,raidPartyId,warAssignment=null){
     const e=ensure(world,day),expedition=getPlayerExpedition(world,day,raidPartyId);
@@ -442,6 +445,7 @@
     const origin=String(expedition.currentTileId||expedition.originTileId),destination=String(destinationTileId||"");
     const roster=Array.isArray(members)?members:[];
     const marchPoints=calculateMarchPoints(roster);
+    const persistedExpedition=e.parties[String(expedition.id)]||expedition;
     const requestedWarId=warAssignment?.warId?String(warAssignment.warId):null;
     const requestedWarSide=warAssignment?.warSide?String(warAssignment.warSide):null;
     const currentTurn=Math.max(1,Math.floor(Number(day)||1))*3;
@@ -458,7 +462,7 @@
     // Route validation precedes the slot mutation, so an impassable destination
     // cannot strand the party in a war assignment it never reached.
     const prepared=origin===destination?null:prepareRoute(world,tiles,origin,destination,day,marchPoints);
-    const previousWarId=String(expedition.warId||""),previousWarSide=String(expedition.warSide||"");
+    const previousWarId=String(persistedExpedition.warId||""),previousWarSide=String(persistedExpedition.warSide||"");
     if(previousWarId&&previousWarSide&&warManagement){
       const previousWar=warManagement.getWar(world,previousWarId,currentTurn);
       if(previousWar?.partyIdsBySide?.[previousWarSide]){
@@ -466,9 +470,9 @@
           .filter(id=>String(id)!==String(expedition.id));
       }
     }
-    expedition.warId=requestedWarId;
-    expedition.warSide=requestedWarId?requestedWarSide:null;
-    expedition.warParty=!!requestedWarId;
+    persistedExpedition.warId=requestedWarId;
+    persistedExpedition.warSide=requestedWarId?requestedWarSide:null;
+    persistedExpedition.warParty=!!requestedWarId;
     if(requestedWar){
       requestedWar.partyIdsBySide=requestedWar.partyIdsBySide||{attacker:[],defender:[]};
       requestedWar.partyIdsBySide[requestedWarSide]=list(requestedWar.partyIdsBySide[requestedWarSide]);
