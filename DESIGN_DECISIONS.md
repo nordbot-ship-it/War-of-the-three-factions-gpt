@@ -1,6 +1,6 @@
 ## Prisoner capture and permanent custody
 
-- Prison Cell capacity is not a prerequisite for attempting or succeeding at a battlefield capture. A successful capture remains a temporary captive and does not reserve or occupy a cell while the current invading engagement is unresolved.
+- Prison Cell capacity is not a prerequisite for attempting or succeeding at an ordinary battlefield capture or accepting a group surrender. Successful captures and surrendered invaders remain temporary captives and do not reserve or occupy cells while the current invading engagement is unresolved.
 - Preserve the current-engagement rescue opportunity while surviving invaders remain. Only when all invaders are captured, escaped, defeated, or dead does the engine attempt permanent custody.
 - At permanent transfer, allocate available cells against the live permanent-prisoner occupancy, one captive at a time. Existing prisoners and earlier transfers in the same batch count toward each subsequent allocation.
 - Automatic execution is the overflow outcome only when no installed Prison Cell has free capacity at the moment of transfer. A cell becoming available before that point must allow transfer; no early rejection or execution is permitted.
