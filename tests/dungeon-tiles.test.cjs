@@ -250,5 +250,5 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev, /dungeon-atlas-20261226-1/);
   assert.match(dev, /ensureDungeonAtlasLoaded/);
   assert.match(dev, /atlas could not be loaded/);
-  assert.match(parent, /dev\.html\?v=raid-intel-gate-20261226-1/);
+  assert.match(parent, /dev\.html\?v=party-betrayal-departure-20261226-1/);
 });
