@@ -1711,3 +1711,20 @@ test("aggressive rival Demon Lords can autonomously invoke divine war at level t
   assert.equal(war.graceUntilTurn,3,"day-one scheduler declarations use the current third world turn");
   assert.equal(game.world.expeditions.scheduler.rivalDemonLords.find(item=>item.id==="dl-aggressor").divineWarAPLockStartTurn,4);
 });
+
+
+test("mutually hostile neighboring human countries can autonomously declare war",()=>{
+  const game=fixture({partyNextDecisionDay:999,sourceNextRaidDay:999});
+  game.source.neighborIds=["c2"];
+  game.target.neighborIds=["c1"];
+  game.engineState.world.order=game.engineState.world.order||{};
+  game.engineState.world.order.countries=game.engineState.world.order.countries||{};
+  game.engineState.world.order.countries.Source={name:"Source",relationship:"neutral",relationships:{Target:"hostile"}};
+  game.engineState.world.order.countries.Target={name:"Target",relationship:"neutral",relationships:{Source:"unfriendly"}};
+  const seed=findSeed("c1|human-war-decision|c2",value=>value<0.0115,1);
+  Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(seed));
+  const wars=Object.values(game.world.wars?.records||{}).filter(war=>war.kind==="human_human");
+  assert.equal(wars.length,1);
+  assert.equal(wars[0].attacker.countryId,"c1");
+  assert.equal(wars[0].defender.countryId,"c2");
+});
