@@ -5,11 +5,17 @@
 const WORLD_RAID_MEMBER_FIELDS = Object.freeze([
  "id","name","status","hp","maxHp","count","unitMaxHp","size","totalSize","maxStack","poise",
  "rank","overallRank","level","xp","totalXP","baseXP","unitKey","species","race","raceFamily",
- "elementalAffinity","attackElement","damage","speed","range","role","vassalId","vassal","isVassal",
- "isDemonLord","isLeader","kills","veterancy","veterancyRecord","veterancyBaseName",
- "veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","equipment","position","floorId",
- "stats","statRanks","statInvestment","statProgress","sp","skills","activeSkills","stackUnitId",
- "stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","attachedVassalId",
+ "elementalAffinity","attackElement","damage","baseDamage","baseSpellDamage","defense","defence","armor",
+ "physicalResistance","magicalResistance","magicAttackMultiplier","lifestealPercent","baseStats","speed","range","role",
+ "vassalId","vassal","isVassal","isDemonLord","isLeader","isAdventurer","isNamedAdventurer","adventurer",
+ "kills","veterancy","veterancyRecord","veterancyXP","veterancySP","veterancyStars","veterancyBaseName",
+ "veterancyRank","veterancyLevel","veterancyTitle","veterancyBadge","veterancyPersonality","veterancySkillState",
+ "veterancyPerks","veterancyModifiers","equipment","position","floorId","canUseWeapons","isHumanoid",
+ "stats","statRanks","statInvestment","statProgress","statPoints","allocatedStats","attributes","sp",
+ "skills","activeSkills","passiveSkills","startingSkill","unlockedSkills","unlockedSkillIds",
+ "unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds","classProgression","classPersonality",
+ "creatureSkillPools","skillPools","evolution","evolutionMilestones","evolutionHistory","evolutionRootId",
+ "stackUnitId","stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","attachedVassalId",
  "injuries","wounds","statusEffects","availableForAdventure"
 ]);
 function snapshotWorldRaidMember(member, raidType) {
@@ -242,6 +248,10 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
    members.push(snapshotWorldRaidMember(unit, "unit"));
   }
  }
+ for(const member of members){
+  member.ownerDemonLordId=String(lord.id);
+  if(member._raidMemberType==="unit")member.deferCreatureEvolution=true;
+ }
  return members;
 }
 function filterRivalDemonLordHomeDefenseMembers(members,travellingMemberIds){
@@ -298,20 +308,22 @@ function filterRivalDemonLordMarchPartyMembers(members, selectedMemberIds) {
   return !!escortId && selectedVassalIds.has(escortId);
  });
 }
-function applyRivalDemonLordRaidRosterToSimulation(sim, members) {
+function applyRivalDemonLordRaidRosterToSimulation(sim, members, engine) {
+ const copyProgression=engine?.copyWorldBattleProgression;
+ if(typeof copyProgression!=="function")
+  throw new Error("The canonical world-battle progression copier is required for rival roster write-back.");
  const byId = new Map((members || []).map(member => [String(member.id), member]));
  const byVassalId = new Map((members || []).filter(member => member?.vassalId)
   .map(member => [String(member.vassalId), member]));
- const fields = [
-  "hp","maxHp","count","unitMaxHp","level","xp","totalXP","rank","overallRank","kills",
-  "veterancy","veterancyRecord","veterancyBaseName","veterancyRank","veterancyLevel",
-  "veterancyTitle","veterancyBadge","injuries","wounds","equipment","statRanks",
-  "statInvestment","statProgress","sp","records","availableForAdventure","skills","activeSkills",
-  "unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds"
+ const combatConditionFields = [
+  "hp","maxHp","count","unitMaxHp","kills","injuries","wounds","injuryCount","statusEffects",
+  "equipment","records","availableForAdventure"
  ];
  const applyFields = (target, source) => {
   if (!target || !source) return;
-  for (const key of fields) if (source[key] !== undefined) target[key] = JSON.parse(JSON.stringify(source[key]));
+  copyProgression(target,source);
+  for (const key of combatConditionFields)
+   if (source[key] !== undefined) target[key] = JSON.parse(JSON.stringify(source[key]));
  };
  const defeated = source => !source ||
   ["dead","defeated","captured"].includes(String(source.status || "").toLowerCase()) ||
@@ -735,12 +747,22 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     lord.knownDungeonIds=deriveRivalKnownDungeonIds(lord,sim,sim.meta.turn);
     sim.world.rivalDemonLordKnownDungeonIds=[...lord.knownDungeonIds];
     mergeRivalDemonLordSimulationWorldIntoContext(diplomacyContext,sim.world,lord.id);
+    let demonLordLevelsGained=0;
+    if(typeof engine.checkLevelRequirements==="function"&&typeof engine.levelUp==="function"){
+     if(!sim.player.kills||typeof sim.player.kills!=="object")sim.player.kills={players:0,monsters:0};
+     while(demonLordLevelsGained<99&&engine.checkLevelRequirements(sim)?.canLevel===true){
+      engine.levelUp(sim);
+      demonLordLevelsGained++;
+     }
+    }
+    const evolutions=typeof engine.advanceRivalDemonLordUnitEvolutions==="function"
+     ?engine.advanceRivalDemonLordUnitEvolutions(sim):{unitsEvolved:0,groupsEvolved:0,evolved:[]};
     const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
     syncRivalDemonLordRecordFromState(lord,sim);
     delete sim.world.rivalDemonLordIntelTargets;
     delete sim.world.rivalDemonLordKnownDungeonIds;
     lord.simulationState=saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim);
-    return {refreshed,intelResults};
+    return {refreshed,intelResults,demonLordLevelsGained,evolutions};
    }
   };
  const result=await simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
