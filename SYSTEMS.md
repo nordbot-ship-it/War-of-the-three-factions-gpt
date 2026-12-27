@@ -658,3 +658,13 @@ All tactical combatants use shared hit, formation, defensive reaction, armor, re
 - Demon Lord Power investment is the canonical Body investment; Magic investment is the canonical Magic investment. Tactical and strategic calculations read those canonical investment pools for both paired attributes.
 
 No save format or save-version change is part of these rules.
+
+
+## Intelligence-gated autonomous raid targeting
+
+- Rival Demon Lords raid only dungeon IDs in their current known-target list. An empty or missing list means no raid targets; it is never an omniscience fallback.
+- If a rival has no known raid targets, legal Vassal dungeon-intelligence missions are the highest-priority strategic objective for every playstyle. Other intelligence gathering is preferred if no dungeon candidate is presently available. Field missions retain the existing Knowledge, Vassal level/loyalty/equipment, AP, Zenny, food, and completion requirements.
+- The rival intel candidate pool includes actual dungeon records from the engine's world.order.dungeons registry and registered world raid sites. These are scouting candidates, not automatically known raid targets.
+- After a Vassal report is processed, its matching Demon Lord dungeon dossier/report is used to derive scheduler-visible known dungeon IDs. A report and matching dossier must each have at least 35% confidence. Both report and dossier age are checked; dossier age may shorten, never extend, the report's own staleAfterTurns window (24-turn fallback). An explicit empty refresh clears expired discoveries. Legacy scheduler knowledge is preserved only when no report/dossier update is supplied.
+- ORDER dungeon targeting consults the dossier/report for the acting country. A report and matching dossier each need at least 35% confidence and must remain current within the report's staleAfterTurns window (24-turn fallback). The report quality/age also contributes to target preference. Intelligence held by one country does not reveal the dungeon to another. Public visibility, ownership and explicit country visibility remain independent valid knowledge sources.
+- No save schema/version migration or destructive rewrite is used; current reports/dossiers and the existing scheduler fields are the inputs.
