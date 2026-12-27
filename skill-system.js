@@ -52,7 +52,7 @@
   };
   const norm = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
   const className = c => String(c?.class_name||c?.className||c?.name||c?.id||"Unknown Class");
-  const classId = c => String(c?.id||c?.key||norm(className(c)));
+  const classId = c => String(c?.id||c?.key||c?.classId||norm(className(c)));
   function categoryOf(c) {
     const raw=String(c?.category||c?.broadCategory||c?.broad_category||c?.class_category||c?.type||c?.role||"").toLowerCase();
     if(raw.includes("tank")||raw.includes("defend"))return "Tank";
