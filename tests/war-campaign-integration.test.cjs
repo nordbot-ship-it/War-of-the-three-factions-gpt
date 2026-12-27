@@ -84,8 +84,10 @@ function makeWorld() {
 
 test("rival divine-war campaign deploys up to ten separate parties and never exceeds the cap", () => {
   const { world, scheduler, engineState } = makeWorld();
-  const attacker = Scheduler.registerRivalDemonLord(world, actor("dl-a", "A", "country-a", 12));
-  const defender = Scheduler.registerRivalDemonLord(world, actor("dl-b", "E", "country-b", 1));
+  Scheduler.registerRivalDemonLord(world, actor("dl-a", "A", "country-a", 12));
+  Scheduler.registerRivalDemonLord(world, actor("dl-b", "E", "country-b", 1));
+  const attacker = scheduler.rivalDemonLords.find(item => item.id === "dl-a");
+  const defender = scheduler.rivalDemonLords.find(item => item.id === "dl-b");
   const war = War.declareDemonLordWar(world, {
     turn: 3, declaringLord: attacker,
     targetType: "demon_lord", target: { id: defender.id }
@@ -114,8 +116,10 @@ test("rival divine-war campaign deploys up to ten separate parties and never exc
 
 test("a rival Lord killed in a divine war is eliminated through the canonical defeat helper", () => {
   const { world, scheduler, engineState } = makeWorld();
-  const attacker = Scheduler.registerRivalDemonLord(world, actor("dl-winner", "A", "country-a", 1));
-  const defender = Scheduler.registerRivalDemonLord(world, actor("dl-loser", "E", "country-b", 0, ["E", "D"]));
+  Scheduler.registerRivalDemonLord(world, actor("dl-winner", "A", "country-a", 1));
+  Scheduler.registerRivalDemonLord(world, actor("dl-loser", "E", "country-b", 0, ["E", "D"]));
+  const attacker = scheduler.rivalDemonLords.find(item => item.id === "dl-winner");
+  const defender = scheduler.rivalDemonLords.find(item => item.id === "dl-loser");
   const war = War.declareDemonLordWar(world, {
     turn: 3, declaringLord: attacker,
     targetType: "demon_lord", target: { id: defender.id }
@@ -154,11 +158,13 @@ test("a rival Lord killed in a divine war is eliminated through the canonical de
 
 test("a human Vengeance campaign destroys only the captured non-final core and liberates that tile", () => {
   const { world, scheduler, engineState, countries } = makeWorld();
-  const defender = Scheduler.registerRivalDemonLord(world, actor("dl-vengeance-target", "E", "country-b", 0, ["D", "E"]));
-  const war = War.declareHumanWar(world, {
+  Scheduler.registerRivalDemonLord(world, actor("dl-vengeance-target", "E", "country-b", 0, ["D", "E"]));
+  const defender = scheduler.rivalDemonLords.find(item => item.id === "dl-vengeance-target");
+  const warSnapshot = War.declareHumanWar(world, {
     turn: 3, kind: "human_vengeance", attackingCountry: countries["country-a"],
     defendingTarget: { id: defender.id }
   });
+  const war = War.getWar(world, warSnapshot.id, 3);
   scheduler.dungeonSites.push({
     id: "non-final-core", tileId: "E", ownerDemonLordId: defender.id,
     ownerCountryId: "country-b", ownerFaction: "chaos", rank: "B", name: "Outpost Core"
@@ -192,10 +198,11 @@ test("mutual AI white-peace negotiation is connected after ninety days", () => {
   const { world, scheduler, engineState, registry, countries } = makeWorld();
   countries["country-a"].currentPopulation = 1000;
   countries["country-b"].currentPopulation = 100000;
-  const war = War.declareHumanWar(world, {
+  const warSnapshot = War.declareHumanWar(world, {
     turn: 3, kind: "human_human", attackingCountry: countries["country-a"],
     defendingTarget: countries["country-b"]
   });
+  const war = War.getWar(world, warSnapshot.id, 3);
   war.declaredDay = 1;
   war.lastTerritorialBattleDay = 91;
   const result = Scheduler.processHumanHumanWars(world, tiles, engineState, scheduler, 91, {});
