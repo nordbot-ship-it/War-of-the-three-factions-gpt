@@ -606,6 +606,14 @@ The reusable cohort processor is wired to real rival engine states. Its concrete
 
 
 ### Rival intelligence market and diplomatic AI
+### Canonical contract ownership and per-Lord diplomacy processing
+
+- The Diplomacy UI's authoritative state is `state.dungeonState.world.diplomacy`. Rival-created Intelligence Sharing/Supplier treaties, proposals, accepted/rejected outcomes, country treaty IDs, and history are merged into this store by stable record ID; this is not a parallel per-Lord copy.
+- Each rival treaty/proposal/history record includes its acting Demon Lord ID. Existing player records without an owner marker continue to be treated as player-owned.
+- Rival simulations hydrate shared contracts from the canonical world for decision-making, but preserve only that Lord's own directed Trust/Bond values, fear relations, diplomacy day cursor and resolution sequence in the Lord's existing save. Shared contract arrays and the global country/leader/intelligence/market registry are stripped before per-Lord serialization.
+- Daily supplier billing, treaty expiry, daily relationship effects and proposal expiry are actor-scoped. A cohort cannot process another Lord's or the player's contracts. Country AI proposal cooldowns are tracked by actor ID.
+- Worker and page-thread results reconcile country balances, purchased/sold dossiers and reports, transactions, changed delivery-ledger entries, country treaty references, treaty/proposal/history upserts into the shared world exactly once. Existing records are upserted rather than replacing arrays from stale cohort snapshots.
+
 
 - Rival Demon Lords can consider buying or selling dossiers about countries/rulers or adventurer parties from/to their actual neighboring country contacts. Candidates require an existing seller-owned dossier/report bundle, buyer information improvement, supported denomination, and sufficient funds. The AI uses the existing one-off quote and completion functions, so price calculation, stale quote validation, expiry, funds, duplicate-bundle rejection, and report/fact provenance are the same as the player market.
 - Rival Demon Lords can propose the existing Intelligence Sharing and Intelligence Supplier Agreements. Sharing requires both directed Bond scores to be at least 60 and follows the existing diplomacy acceptance path. Supplier agreements use the existing one-way supplier direction, Knowledge-based weekly rate, selected coin denomination, first-period prepayment, weekly billing, final partial period, 90-day expiry, and payment-default termination.
