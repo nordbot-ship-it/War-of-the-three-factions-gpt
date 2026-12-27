@@ -367,7 +367,7 @@ function captureRivalDiplomacyBaseline(context){
  const market=context.market||{};
  return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),deliveryLedgerKeys:new Set(Object.keys(market.deliveryLedger||{})),nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
 }
-function buildRivalDiplomacyDelta(context,baseline){
+function buildRivalDiplomacyDelta(context,baseline,deltaId){
  if(!context||!baseline)return null;
  const balances=[],countryIntel=[];
  for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{})){
@@ -386,7 +386,7 @@ function buildRivalDiplomacyDelta(context,baseline){
  }
  const market=context.market||{},transactions=(market.transactions||[]).filter(item=>!baseline.transactionIds.has(String(item.id))),deliveryLedger={};
  for(const [key,value] of Object.entries(market.deliveryLedger||{}))if(!baseline.deliveryLedgerKeys.has(key))deliveryLedger[key]=value;
- return {countryBalances:balances,countryIntel,transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
+ return {id:String(deltaId||""),countryBalances:balances,countryIntel,transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
 }
 async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,diplomacyContext,onRecordsSaved}){
  const runtimeStates=new Map();
@@ -468,7 +468,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
    }
   };
  const result=await simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
- return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline)};
+ return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline,String(index.databaseId||"rivals")+"|"+String(targetGlobalTurn))};
 }
 
 if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds};
