@@ -1593,3 +1593,63 @@ test("a cooperative exchange can rarely relocate a party even when its source co
   assert.equal(game.party.countryId, "c1", "country ownership changes only after the party arrives");
   assert.equal(game.party.worldRaidStatus, "migrating");
 });
+
+
+test("a human Vengeance War immediately mobilizes a willing party against a Demon Lord territory", () => {
+  const WarManagement = require("../war-management.js");
+  const game = fixture({ partyNextDecisionDay: 999, partyOrigin: "A" });
+  const site = {
+    id: "dl-target-dungeon", tileId: "D", name: "Target Lord Dungeon",
+    ownerDemonLordId: "dl-target", ownerCountryId: "c2", ownerFaction: "chaos",
+    rank: "E", resourceImpact: 100, xpZone: true, lootPotential: 10,
+    publicKnowledge: false, knownToCountryIds: []
+  };
+  Scheduler.registerDungeon(game.world, site);
+  const war = WarManagement.declareHumanWar(game.world, {
+    turn: 1, kind: "human_vengeance",
+    attackingCountry: { id: "c1" }, defendingTarget: { id: "dl-target" }
+  });
+  game.party.warParticipation = { [war.id]: "volunteer" };
+  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(51));
+  const expedition = Object.values(game.world.expeditions.parties).find(item => item.warId === war.id);
+  assert.ok(expedition, "the campaign should create a war-tagged expedition");
+  assert.equal(expedition.warSide, "attacker");
+  assert.equal(expedition.destinationTileId, "D");
+  assert.equal(expedition.mission, "vengeance");
+  assert.equal(game.party.worldRaidStatus, "in_transit");
+  assert.ok(result.events.some(event => event.type === "party_dispatched" && event.partyId === "p1"));
+  assert.equal(WarManagement.countDeployedWarParties(game.world, war.id, "attacker", 3), 1);
+});
+
+test("refusing a Vengeance War applies severe infamy and reputation losses exactly once", () => {
+  const WarManagement = require("../war-management.js");
+  const game = fixture({ partyNextDecisionDay: 999, partyOrigin: "A" });
+  Scheduler.registerDungeon(game.world, {
+    id: "dl-target-dungeon", tileId: "D", ownerDemonLordId: "dl-target",
+    ownerCountryId: "c2", ownerFaction: "chaos", rank: "E", resourceImpact: 100, xpZone: true
+  });
+  const war = WarManagement.declareHumanWar(game.world, {
+    turn: 1, kind: "human_vengeance",
+    attackingCountry: { id: "c1" }, defendingTarget: { id: "dl-target" }
+  });
+  const refusalSeed = Array.from({ length: 5000 }, (_, index) => index + 1).find(seed => {
+    const chance = 0.72;
+    return require("../world-raid-scheduler.js").objectiveWeights(1, 75) && seed > 0 &&
+      (() => {
+        let hash = 2166136261;
+        const key = String(war.id + "|participate|p1");
+        for (let i = 0; i < key.length; i++) { hash ^= key.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+        const value = ((hash >>> 0) / 4294967296);
+        return value >= chance;
+      })();
+  });
+  assert.ok(refusalSeed);
+  const beforeReputation = game.party.reputation;
+  const beforeInfamy = game.party.infamy;
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(refusalSeed));
+  assert.equal(game.party.warParticipation[war.id], "refused");
+  assert.equal(game.party.infamy, Math.min(100, beforeInfamy + 20));
+  assert.equal(game.party.reputation, Math.max(0, beforeReputation - 20));
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 2, game.schedulerOptions(refusalSeed));
+  assert.equal(game.party.infamy, Math.min(100, beforeInfamy + 20));
+});
