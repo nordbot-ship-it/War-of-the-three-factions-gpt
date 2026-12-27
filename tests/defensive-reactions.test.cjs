@@ -191,3 +191,106 @@ test("weapon catalogue renames short swords to sword and shield and exposes bloc
   assert.ok(swordItem.blockValue > daggerItem.blockValue);
   assert.ok(daggerItem.parryAgility > swordItem.parryAgility);
 });
+
+
+test("bilateral arm and hand injuries accumulate to a 50 percent penalty per side", () => {
+  const unit = { id: "injured", baseMaxHp: 100, maxHp: 100 };
+  E.initializeBodyParts(unit);
+  for (const part of ["leftArm", "leftHand"]) {
+    unit.bodyParts[part].hp = 0;
+    unit.bodyParts[part].obliterated = true;
+  }
+  let effects = E.localizedInjuryEffects(unit);
+  assert.equal(effects.leftArmHand, .5);
+  assert.equal(effects.meleeDamageMultiplier, .5,
+    "losing one full arm-and-hand pair reduces physical output by only that side's 50 percent");
+
+  for (const part of ["rightArm", "rightHand"]) {
+    unit.bodyParts[part].hp = 0;
+    unit.bodyParts[part].obliterated = true;
+  }
+  effects = E.localizedInjuryEffects(unit);
+  assert.equal(effects.rightArmHand, .5);
+  assert.equal(effects.meleeDamageMultiplier, 0,
+    "losing both pairs cumulatively removes all weapon damage output");
+  assert.equal(effects.weaponHandlingPenalty, 100);
+});
+
+test("bilateral leg and foot injuries accumulate to a 50 percent movement penalty per side", () => {
+  const unit = { id: "leg-injured", baseMaxHp: 100, maxHp: 100 };
+  E.initializeBodyParts(unit);
+  for (const part of ["leftLeg", "leftFoot"]) {
+    unit.bodyParts[part].hp = 0;
+    unit.bodyParts[part].obliterated = true;
+  }
+  let effects = E.localizedInjuryEffects(unit);
+  assert.equal(effects.leftLegFoot, .5);
+  assert.equal(effects.speedMultiplier, .5);
+  assert.equal(effects.dodgePenalty, 50);
+
+  for (const part of ["rightLeg", "rightFoot"]) {
+    unit.bodyParts[part].hp = 0;
+    unit.bodyParts[part].obliterated = true;
+  }
+  effects = E.localizedInjuryEffects(unit);
+  assert.equal(effects.rightLegFoot, .5);
+  assert.equal(effects.speedMultiplier, 0);
+  assert.equal(effects.dodgePenalty, 100);
+});
+
+test("physical block score uses weapon and physical block rating, never speed or evasion", () => {
+  const slow = {
+    equipment: { weapon: { weaponType: "Sword and Shield", blockValue: 40 } },
+    physicalBlockRating: 25, magicalBlockRating: 10,
+    stats: { speed: 1, evasion: 2 }
+  };
+  const fast = {
+    equipment: { weapon: { weaponType: "Sword and Shield", blockValue: 40 } },
+    physicalBlockRating: 25, magicalBlockRating: 10,
+    stats: { speed: 100, evasion: 100 }
+  };
+  assert.equal(E.blockScoreBase(slow, "melee"), E.blockScoreBase(fast, "melee"));
+  assert.equal(E.blockScoreBase(slow, "melee") - E.blockScoreBase(slow, "magic"), 15,
+    "physical attacks use physical block rating, magical attacks use magical block rating");
+});
+
+test("flat weapons and staff bonuses use separate damage conversions", () => {
+  const unit = { id: "damage-test", rank: "E", statRanks: { Power: "E", Magic: "E" }, equipment: {} };
+  const dagger = E.createWeapon("Bronze Dagger", "F", 1000, { weaponType: "Dagger" });
+  E.equipGear(unit, "weapon", dagger);
+  assert.equal(E.weaponEffectiveRating(dagger), 1000);
+  assert.equal(E.weaponFlatDamage(unit), 10);
+  assert.equal(E.physicalAttackPower(unit, 1), 11,
+    "Human base damage one plus a 1000-rated weapon gives eleven");
+  assert.equal(E.physicalAttackPower(unit, 1.2), 13,
+    "A 120 percent skill rounds 13.2 to thirteen");
+  assert.equal(E.weaponDamageMultiplier(unit, "melee"), 1,
+    "physical weapons add flat damage and never multiply it");
+
+  const staff = E.createStaff("Test Staff", "F", 1000);
+  E.equipGear(unit, "staff", staff);
+  assert.equal(E.staffEffectMultiplierFor(unit), 1.1);
+  assert.equal(E.spellAttackPower(unit, 40), 44,
+    "a 1000-rated staff raises a 40 point spell by ten percent");
+  assert.equal(E.weaponDamageMultiplier(unit, "magic"), 1.1);
+});
+
+test("creatures without humanoid weapon anatomy cannot equip weapons or staffs", () => {
+  const slime = { id: "slime-test", unitKey: "slime", isHumanoid: false, canUseWeapons: false, equipment: {} };
+  const dagger = E.createWeapon("Bronze Dagger", "F", 1000, { weaponType: "Dagger" });
+  const staff = E.createStaff("Test Staff", "F", 1000);
+  assert.equal(E.unitCanUseWeapons(slime), false);
+  assert.throws(() => E.equipGear(slime, "weapon", dagger), /cannot use humanoid weapons/i);
+  assert.throws(() => E.equipGear(slime, "staff", staff), /cannot use humanoid weapons/i);
+});
+
+test("martial artists receive a Martial Gauntlet preferred loadout", () => {
+  const martialArtist = {
+    id: "martial-artist", className: "Martial Artist", classRank: "F",
+    isHumanoid: true, canUseWeapons: true, equipment: {}
+  };
+  const weapon = E.assignPreferredWeaponLoadout(martialArtist);
+  assert.ok(weapon);
+  assert.equal(weapon.weaponType, "Martial Gauntlet");
+  assert.equal(martialArtist.equipment.weapon.weaponType, "Martial Gauntlet");
+});
