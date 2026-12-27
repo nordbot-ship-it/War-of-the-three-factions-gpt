@@ -1191,3 +1191,45 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - All six new party-reorganization regression cases **passed** in `tests/world-raid-scheduler.test.cjs`.
 - Full configured suite: **419 tests, 418 passed, 1 failed**. The lone failure is outside this task: `tests/creature-base-data.test.cjs:240`, assertion “Dragon Vassals retain a larger health pool than the Human anchor” in the Vassal race-HP baseline test. The test and related Vassal HP calibration were being modified separately on the same branch; no party-reorganization file is involved in that failure.
 - Party-reorganization functionality is therefore validated by its focused regressions and syntax checks; the overall repository suite is not recorded as fully green.
+
+
+## Creature health-pool rebalance, authored natural damage, Vassal baselines, and returned-expedition defense
+
+**Date:** 2026-12-26 (America/Los_Angeles)  
+**Specification-first record:** `IMPLEMENTATION_SPEC.md` updated before gameplay/source edits (initial requirement commit `6bdf641d3549f01cebea161d8762dde804d5c00b`; Vassal-health extension `adb28f650c49df774d8fc64b627ee2db1a3c7483`; Vassal size/damage clarification `1d4c446c1b3e9ae508db78f5d4b5214d8603223`).  
+**Final implementation/test head:** `e87824330e692b142485301586644c4b4eae3765`.  
+**No save schema/version migration.**
+
+### Implemented
+
+- Canonical Human base-character HP is now **45** (including `baseStats.hp`). Canonical Demon Lord and all 11 Demon Lord race profiles remain at **100** HP. Adventurer creation continues to use the canonical Human body.
+- Restored Universal Wolf natural damage to **7** (including `baseStats.damage`). Universal Slime remains at **1** natural damage.
+- Removed the fixed 68-point aggregate stack-output cap from non-humanoid base creatures and all generated evolution forms. Authored species damage and the existing evolution damage multipliers are preserved; humanoid roots/evolutions remain at 1 and Demon Lords at 5.
+- Recalibrated per-individual HP for every universal creature and all **140 race-summon roots**, before evolution generation. The calibration uses median rank-matched weapon/staff ratings; shared flat weapon rating / 100 and staff percentage / 10000; 1.5 physical skill coefficient; 40-base spell reference; actual Power/Magic rank multipliers; physical/magical resistance; bounded size and defense factors; and a 1.35 S-rank Dragon/Golem elite factor. S-rank roots use the actual creature stat assignment: Magic/Mana S, Power/Body/Knowledge A.
+- Stack total HP is the new per-individual HP multiplied by actual member count. Existing evolution HP multipliers remain 1.35 / 1.8 / 2.4.
+- Normal save hydration rebases saved creature HP to current catalogue values while preserving living members' current HP percentages and per-member HP allocation. Injury state, Veterancy, evolution, and equipment remain intact.
+- Replaced the separate Vassal race HP values with rank-normalized creature-family baselines anchored to Human 45 HP. Added bounded body-size, authored-natural-damage, and Tank-role durability factors. Existing Vassal rank/level scaling is unchanged. Removed the 1,000,000-HP Slime Vassal override. Normal save hydration refreshes Vassal max HP while preserving the existing HP percentage.
+- Centralized rival travelling-member extraction in `rival-runner.js`. Expeditions marked `missionStatus: "returned"` are excluded even if the expedition's top-level status remains `arrived`; genuinely deployed `in_transit`, `encounter`, and `arrived` expeditions still exclude only their actual member IDs from home defense.
+- Refreshed the page/Worker cache references so both load the same returned-expedition-aware runner.
+
+### Files changed
+
+- `data/monster_catalogue.js`, `data/race_monster_catalogue.js`
+- `engine.js`
+- `rival-runner.js`, `index.html`, `dev.html`, `rival-worker.js`
+- `tests/creature-base-data.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/rival-world-raid-integration.test.cjs`
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #1394** on test commit `e87824330e692b142485301586644c4b4eae3765`: **success — 420 passed, 0 failed**.
+- JavaScript syntax check and embedded `index.html` / `dev.html` script syntax check: **passed** in the same workflow.
+- Regression coverage verifies all 140 root/evolution HP profiles, the 45/100 HP anchors, Wolf 7 / Slime 1 natural damage, uncapped authored non-humanoid damage, stack-count HP, S-rank Dragon/Golem largest-health ordering, Vassal race/rank/level HP, saved creature/Vassal HP-ratio preservation, and returned-expedition home-defense filtering.
+- No save migration, save version bump, or destructive save rewrite.
+
+### Implementation commits
+
+- Catalogue and HP pipeline: `e17523c139b449b32d5766681e4b169170232911`, `32004e56994d1297de5260c2eda853ae0584c03e`, `e51a9fd5035e59ed1137bbe5eb477a2e1e927cc4`, `632c862fa4e71b8f4dca7a790055f96df82f44b0`.
+- Vassal baseline and final size/damage factors: `90359cb502b3668ca8372d65ea98b18f102653d8`, `4ed3c6fba3054f04a27797fcb6e08426483c0cfe`.
+- Returned expedition helper/page/Worker: `c333ba3324d1433001a86260e2af1bebe3e8c19f`, `5549cca9b589e5af9eb11b0a28fc4a33795de421`, `c6fc057997d97439fa5be3b858908c47a2c242c2`, `6b820f7b39942202e08368b585dba517d2b2c4ae`.
+- Final Vassal save-health regression: `e87824330e692b142485301586644c4b4eae3765`.
