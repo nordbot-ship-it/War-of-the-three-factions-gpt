@@ -395,6 +395,8 @@
     const e=ensure(world,options.day),raidPartyId=String(options.raidPartyId||"legacy");
     const existing=getPlayerExpedition(world,options.day,raidPartyId);
     if(!Array.isArray(options.members)||!options.members.length)throw new Error("Select at least one member for your raiding party before dispatching.");
+    if(!options.warId&&warManagement?.isTerritoryProtected(world,options.destinationTileId,options.day))
+      throw new Error("That recently absorbed territory is protected from raids for one game day.");
     if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("This raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
     const warId=options.warId?String(options.warId):null,warSide=options.warSide?String(options.warSide):null;
     if(warId){
