@@ -477,8 +477,11 @@ function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId){
   const target=shared.countries[countryId]||(shared.countries[countryId]=cloneRivalData(source));
   if(target!==source){
    target.treatyIds=[...new Set([...(target.treatyIds||[]),...(source.treatyIds||[])].map(String))];
-   target.lastAiProposalDay=Math.max(Number(target.lastAiProposalDay)||0,Number(source.lastAiProposalDay)||0);
-   for(const [key,value] of Object.entries(source))if(target[key]===undefined)target[key]=cloneRivalData(value);
+   target.lastAiProposalDayByActor=target.lastAiProposalDayByActor&&typeof target.lastAiProposalDayByActor==="object"?target.lastAiProposalDayByActor:{};
+   for(const [actorId,day] of Object.entries(source.lastAiProposalDayByActor||{}))
+    target.lastAiProposalDayByActor[actorId]=Math.max(Number(target.lastAiProposalDayByActor[actorId])||0,Number(day)||0);
+   if(Number(target.lastAiProposalDay)===0&&Number(source.lastAiProposalDay)>0)target.lastAiProposalDay=Number(source.lastAiProposalDay);
+   for(const [key,value] of Object.entries(source))if(target[key]===undefined&&key!=="lastAiProposalDayByActor")target[key]=cloneRivalData(value);
   }
  }
  shared.initialized=shared.initialized||!!simDiplomacy.initialized;
