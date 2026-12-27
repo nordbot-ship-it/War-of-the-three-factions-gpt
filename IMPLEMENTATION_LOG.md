@@ -1436,3 +1436,40 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Engine and combat-copy persistence tests: `8114d3b0819a7673f79227a18aa71e1dbb1e1923`, `467181f2486f90dbf718bca815239ce26e02e00e`.
 - Cache assertion test: `9ec5d8267d5e062092bf3cbba40fd2785d4febf4`.
 - System/design docs: `9237f10960d0c3e2a6f47a1a37677e9c45d24e56` (`SYSTEMS.md`), `2b76806926a3b877527717cf0539ff508e812870` (`DESIGN_DECISIONS.md`).
+
+
+## 2026-12-27 — Complete War Update integration and playable conquest settlement
+
+### Scope completed
+
+- Implemented persistent ten-slot rival Demon Lord divine-war deployments as a separate assignment map from the ordinary three-party raid roster, including party rotation, no-overlap protection, grace/protection checks, and per-side party accounting.
+- Added autonomous human-country defender mobilization in Demon Lord divine wars. Defender parties use the existing participation, refusal, and forced-conscription rules and target the opposing Lord's holdings.
+- Connected war battle outcomes to canonical core-destruction and Demon Lord defeat helpers for both war sides and applicable Demon Lord/human participants. Added early divine-war termination, correct eliminated-side flags, country sovereignty/alignment ownership separation, non-final core retreat, and final/all-core wipe behavior.
+- Made direct-kill divided inheritance explicit and atomic. The defeated Lord is never inherited as a garrison member; only eligible surviving Vassals and troops transfer.
+- Added a saved player conquest-decision flow. When the player wins a direct Lord kill during a war battle, the operation pauses until Absorb or an eligible Keep Divided option is selected in War Management. Invalid Vassal selections leave the decision pending. The choice can be completed after save reload.
+- Connected mutual human-human white-peace proposals/responses to AI strategic scoring; acceptance is required and concessions are prevalidated/applied exactly once. Fixed the opportunistic weakened-neighbor targeting gate.
+- Connected urban battle garrison losses to destroy/occupy/leave settlement accounting, applied destruction percentage only to remaining settlement population, and removed the duplicate flat urban-claim AP award.
+- Refreshed script/iframe cache tokens and made the cache assertion version-agnostic.
+
+### Files changed
+
+- Gameplay/runtime: `war-management.js`, `world-raid-scheduler.js`, `world-expeditions.js`, `engine.js`, `index.html`, `dev.html`.
+- Tests/CI: `tests/war-management.test.cjs`, `tests/world-expeditions.test.cjs`, `tests/war-campaign-integration.test.cjs`, `tests/dungeon-tiles.test.cjs`, `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log entry.
+
+### Verification
+
+- GitHub Actions run #1640 (run ID `52183587054`) on code head `f33616e1abcd1502832a8b7f31466acbfef548cb`: **495 tests passed, 0 failed**; JavaScript syntax and embedded dungeon-page syntax both passed.
+- The final head also includes the panel eligibility-refresh change (`1130daf460913f850a26caba06988622e80b4716`), defeated-leader inheritance filter (`6c65e5320a43bdee1fd4e1208ea30785b504556d`), and pending-conquest save/reload coverage. These commits are under the latest CI verification run.
+- No save-schema/database/IndexedDB version bump, destructive migration, or breaking save-format change was made.
+- The repository root has no README file; `SYSTEMS.md` and the implementation/design records were updated instead.
+
+### Key commits
+
+- War lifecycle, settlement, peace, and inheritance: `3f20ca7bf486461deaa950e8cc35bb0c62e9e0bb`, `acb2fb66979ba3694356ca83b8aceaaf64ce3d99`, `6c65e5320a43bdee1fd4e1208ea30785b504556d`.
+- War campaign scheduling and conquest bridge: `ae3a6c60c987f2beb1bbb0d5855706ba6ee72f04`, `d8e5982489c8e2beaf8a566d01a442fa04077520`, `0cb513ec7b5c8fef156f93aa4966fcd1f37d97d9`.
+- Player expedition war-slot persistence: `175bd93f267ddf7eefb4dbe388112c1141c2debf`, `6b81147f5b744bfa10982f15cea0f53db23e562a`, `04d41d86c2928c9aa51e684833c80396a5c60b3f`.
+- Engine urban casualties: `9559400b6944d80f5886f2a16af54e517183734b`.
+- Player conquest UI, persistence, and integration tests: `91c3873d558464f24cff341999461ac906d77a83`, `9b5e645df7c7b127c0f6c46a3c6d8b72ee402b71`, `1130daf460913f850a26caba06988622e80b4716`, `37eb2312095b64790a02d964df2e53579f4becbe`.
+- Cache refresh: `9e7896399fdafd738da6659341c0bff08b34f666`.
+
