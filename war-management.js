@@ -132,6 +132,8 @@
       apDisabledLordId: lordId
     }, turn);
     lord.activeDivineWarId = record.id;
+    lord.divineWarAPLockStartTurn = record.graceUntilTurn + 1;
+    lord.divineWarAPLockUntilTurn = record.endsTurn;
     return clone(record);
   }
 
