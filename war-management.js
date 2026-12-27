@@ -501,6 +501,13 @@
         victor.armies = victor.armies || { stacks: [] };
         victor.armies.stacks = [...list(victor.armies.stacks), ...inheritedUnits];
       }
+      if (options.territoryChoice === 'absorb') {
+        absorbTerritories(victor, allTerritories, options);
+      } else if (options.territoryChoice === 'divided' && integer(victor.level, 1) >= TERRITORY_GROUP_LEVEL && options.vassalId) {
+        retainDividedTerritories(victor, allTerritories, { ...options, inheritedUnits });
+      } else if (options.territoryChoice === 'divided') {
+        absorbTerritories(victor, allTerritories, options);
+      }
     } else if (humanVictory) {
       for (const territoryId of allTerritories) deletedUnits.push(...clone(list(options.unitsByTerritory?.[territoryId])));
       const ownership = world?.countries?.territoryCountry;
@@ -676,6 +683,9 @@
       throw new Error('Demon Lord territory division unlocks at level 5.');
     }
     if (!options.vassalId) throw new Error('A Vassal must be assigned to oversee the new territory group.');
+    const main = groups.find(group => group.id === 'main');
+    main.territoryIds = main.territoryIds.filter(territoryId => !selected.includes(territoryId));
+    if (!main.territoryIds.length) throw new Error('The main territory group must retain at least one territory.');
     const group = { id: groupId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
     groups.push(group);
     stationVassal(victor, options.vassalId, selected[0]);
@@ -685,6 +695,79 @@
       for (const unit of options.inheritedUnits) unit.territoryGroupId = groupId;
     }
     return clone(group);
+  }
+
+  function resolveTerritoryCoreDestruction(world, options = {}) {
+    const lord = options.defendingLord;
+    const territoryId = id(options.territoryId);
+    if (!lord?.id || !territoryId) throw new Error('A defending Demon Lord and territory ID are required.');
+    const holdings = [...new Set(list(lord.territoryIds).map(id).filter(Boolean))];
+    if (!holdings.includes(territoryId)) throw new Error('The Demon Lord does not own the selected territory.');
+    const killerType = id(options.killerType);
+    const unitsAtTerritory = list(options.unitsAtTerritory);
+    const isHuman = killerType === 'human_party';
+    const isDemon = killerType === 'demon_lord_or_vassal';
+    if (!isHuman && !isDemon) throw new Error('Core destruction must be attributed to a human party or a Demon Lord/Vassal.');
+    const finalCore = options.allCoresDestroyed === true || holdings.length === 1;
+    if (isHuman && finalCore) {
+      const defeated = resolveDemonLordDefeat(world, {
+        defeatedLord: lord, reason: 'human_last_core', killerType: 'human_party',
+        liberatingCountryId: options.liberatingCountryId,
+        unitsByTerritory: options.unitsByTerritory || { [territoryId]: unitsAtTerritory }
+      });
+      return { ...defeated, territoryId, coreDestroyed: true, finalCore: true };
+    }
+    if (isDemon && (options.allCoresDestroyed === true || finalCore)) {
+      const allTerritories = holdings.slice();
+      const unitsByTerritory = options.unitsByTerritory || { [territoryId]: unitsAtTerritory };
+      const defeated = resolveDemonLordDefeat(world, {
+        defeatedLord: lord, victoriousDemonLord: options.victoriousDemonLord,
+        victorCountryId: options.victorCountryId, reason: options.allCoresDestroyed ? 'all_cores_destroyed' : 'all_territories_lost',
+        killerType: 'demon_lord_or_vassal', remainingTerritories: allTerritories,
+        unitsByTerritory, territoryChoice: options.territoryChoice, vassalId: options.vassalId,
+        world, day: options.day, turn: options.turn, resetDungeon: options.resetDungeon
+      });
+      return { ...defeated, territoryId, coreDestroyed: true, finalCore: true };
+    }
+    lord.territoryIds = holdings.filter(item => item !== territoryId);
+    lord.territoryCount = lord.territoryIds.length;
+    if (lord.territoryGroups) {
+      lord.territoryGroups = lord.territoryGroups.map(group => ({
+        ...group, territoryIds: list(group.territoryIds).filter(item => item !== territoryId)
+      })).filter(group => group.territoryIds.length);
+    }
+    if (options.world?.countries?.territoryCountry) {
+      options.world.countries.territoryCountry[territoryId] = id(options.liberatingCountryId || options.victorCountryId || '');
+      options.world.owners = options.world.owners || {};
+      options.world.owners[territoryId] = isHuman ? 'neutral' : 'chaos';
+    }
+    if (isHuman) {
+      const safeTile = id(options.nearestSafeTerritoryId || lord.territoryIds[0] || '');
+      if (safeTile) {
+        lord.currentTerritoryId = safeTile;
+        for (const vassal of list(lord.vassals)) {
+          if (id(vassal.stationTerritoryId) === territoryId || id(vassal.territoryId) === territoryId) {
+            vassal.stationTerritoryId = safeTile;
+            vassal.territoryId = safeTile;
+          }
+        }
+      }
+    } else if (options.victoriousDemonLord?.id) {
+      const victor = options.victoriousDemonLord;
+      victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), territoryId])];
+      victor.territoryCount = victor.territoryIds.length;
+      // Any surviving units on a territory whose original Lord remains alive are destroyed.
+      if (options.territoryChoice === 'divided' && integer(victor.level, 1) >= TERRITORY_GROUP_LEVEL && options.vassalId) {
+        retainDividedTerritories(victor, [territoryId], { ...options, inheritedUnits: [] });
+      } else {
+        absorbTerritories(victor, [territoryId], options);
+      }
+    }
+    const deletedUnits = unitsAtTerritory;
+    const removed = list(options.unitsByTerritory?.[territoryId]).concat(unitsAtTerritory);
+    return { territoryId, coreDestroyed: true, finalCore: false, deletedUnits: clone(removed),
+      returnedDemonLordTo: isHuman ? (options.nearestSafeTerritoryId || lord.territoryIds[0] || null) : null,
+      remainingTerritories: [...lord.territoryIds] };
   }
 
   function canTargetParticipant(world, target, turn) {
@@ -703,6 +786,6 @@
     recordPopulationCasualties, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
-    retainDividedTerritories, canTargetParticipant
+    retainDividedTerritories, resolveTerritoryCoreDestruction, canTargetParticipant
   });
 });
