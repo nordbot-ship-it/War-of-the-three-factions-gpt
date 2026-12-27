@@ -495,6 +495,7 @@ test("redirecting a deployed player party joins and leaves a divine-war deployme
   assert.equal(joined.id, initial.id);
   assert.equal(joined.warId, war.id);
   assert.equal(joined.warSide, "attacker");
+  assert.deepEqual(WarManagement.getWar(world, war.id, 3).partyIdsBySide.attacker, [initial.id]);
   assert.equal(WarManagement.countDeployedWarParties(world, war.id, "attacker", 3), 1);
 
   const left = WorldExpeditions.redirectPlayer(world, territories, "D", 1,
@@ -502,6 +503,7 @@ test("redirecting a deployed player party joins and leaves a divine-war deployme
     "player-party", null);
   assert.equal(left.warId, null);
   assert.equal(left.warSide, null);
+  assert.deepEqual(WarManagement.getWar(world, war.id, 3).partyIdsBySide.attacker, []);
   assert.equal(WarManagement.countDeployedWarParties(world, war.id, "attacker", 3), 0);
 });
 
