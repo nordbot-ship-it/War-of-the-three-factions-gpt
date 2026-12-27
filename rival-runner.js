@@ -341,8 +341,7 @@ function attachRivalDemonLordDiplomacyContext(sim,lord,context){
  world.order=world.order&&typeof world.order==="object"?world.order:{};
  world.order.namedAdventurers=named;
  world.intelligence=world.intelligence&&typeof world.intelligence==="object"?world.intelligence:{};
- world.intelligence.order=world.intelligence.order&&typeof world.intelligence.order==="object"?world.intelligence.order:{};
- world.intelligence.order.countries=world.intelligence.order.countries||{};
+ world.intelligence.order={countries:{},guilds:{}};
  for(const countryId of contacts){const entry=context.orderIntelCountries?.[countryId];if(entry)world.intelligence.order.countries[countryId]=entry;}
  world.intelligence.market=context.market||world.intelligence.market||{quotes:{},transactions:[],deliveryLedger:{},nextTransaction:1};
  world.rivalDemonLordHomeCountry=home?{id:"rival-home:"+String(lord.homeTerritoryId||lord.id),name:home.name||"Chaos",factionAlignment:"chaos",neighborIds:contacts,territoryCount:Math.max(1,Number(home.territoryCount)||1)}:{id:"rival-home:"+String(lord.homeTerritoryId||lord.id),name:"Chaos",factionAlignment:"chaos",neighborIds:[]};
