@@ -207,7 +207,7 @@ test("player direct Lord kill persists an absorb/divide choice and accepts only 
   }];
   engineState.vassals = [
     { id: "player-v-main", name: "Main Overseer", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A", territoryId: "A" },
-    { id: "player-v-split", name: "Conquest Overseer", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A", territoryId: "A" }
+    { id: "player-v-split", name: "Conquest Overseer", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "B", territoryId: "B" }
   ];
   Scheduler.registerRivalDemonLord(world, actor("dl-killed-by-player", "C", "country-b", 1, ["C", "D"]));
   const invader = scheduler.rivalDemonLords.find(item => item.id === "dl-killed-by-player");
