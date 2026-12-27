@@ -478,6 +478,33 @@ test("player redirects retain the selected party roster", () => {
 });
 
 
+test("redirecting a deployed player party joins and leaves a divine-war deployment slot", () => {
+  const WarManagement = require("../war-management.js");
+  const world = {};
+  const war = WarManagement.declareDemonLordWar(world, {
+    turn: 1, declaringLord: { id: "dl-a", level: 10 },
+    targetType: "demon_lord", target: { id: "dl-b" }
+  });
+  const initial = WorldExpeditions.dispatchPlayer(world, territories, {
+    day: 1, raidPartyId: "player-party", originTileId: "A", destinationTileId: "D",
+    homeTileId: "A", members: [{ id: "player", speed: 10 }, { id: "vassal-1", speed: 5 }]
+  });
+  const joined = WorldExpeditions.redirectPlayer(world, territories, "C", 1,
+    [{ id: "player", speed: 10 }, { id: "vassal-1", speed: 5 }],
+    "player-party", { warId: war.id, warSide: "attacker" });
+  assert.equal(joined.id, initial.id);
+  assert.equal(joined.warId, war.id);
+  assert.equal(joined.warSide, "attacker");
+  assert.equal(WarManagement.countDeployedWarParties(world, war.id, "attacker", 3), 1);
+
+  const left = WorldExpeditions.redirectPlayer(world, territories, "D", 1,
+    [{ id: "player", speed: 10 }, { id: "vassal-1", speed: 5 }],
+    "player-party", null);
+  assert.equal(left.warId, null);
+  assert.equal(left.warSide, null);
+  assert.equal(WarManagement.countDeployedWarParties(world, war.id, "attacker", 3), 0);
+});
+
 test("war sides deploy ten outgoing parties with uncapped party rosters without changing ordinary limits", () => {
   const WarManagement = require("../war-management.js");
   const world = {};
