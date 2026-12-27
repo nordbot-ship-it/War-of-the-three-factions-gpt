@@ -3471,16 +3471,17 @@ function blockRatingFor(unit,category="melee") {
     addEvent(s,"crafting",`Crafted ${count} × ${r.name}.`);return clone(s.inventory);
   }
   const VASSAL_RACE_BASELINES=Object.freeze({
-    human:{hp:Number(HUMAN_BASE_DEFINITION.hp),damage:Number(HUMAN_BASE_DEFINITION.damage),speed:Number(HUMAN_BASE_DEFINITION.speed),range:Number(HUMAN_BASE_DEFINITION.range),size:Number(HUMAN_BASE_DEFINITION.size),role:HUMAN_BASE_DEFINITION.role},slime:{hp:1000000,damage:0,speed:10,range:1,size:1,role:"tank"},
-    elf:{hp:88,damage:8,speed:42,range:2,size:1,role:"ranged"},
-    dark_elf:{hp:92,damage:10,speed:38,range:2,size:1,role:"ranged"},
-    dwarf:{hp:135,damage:10,speed:18,range:1,size:1.1,role:"tank"},
-    orc:{hp:145,damage:12,speed:22,range:1,size:1.2,role:"tank"},
-    goblin:{hp:76,damage:7,speed:38,range:1,size:.8,role:"rogue"},
-    dragon:{hp:190,damage:15,speed:35,range:2,size:2,role:"mage"},
-    vampire:{hp:105,damage:12,speed:36,range:1,size:1,role:"rogue"},
-    fairy:{hp:72,damage:7,speed:52,range:2,size:.6,role:"mage"},
-    fallen_angel:{hp:125,damage:12,speed:32,range:2,size:1,role:"mage"}
+    human:{hp:Number(HUMAN_BASE_DEFINITION.hp),damage:1,baseDamage:1,speed:Number(HUMAN_BASE_DEFINITION.speed),range:Number(HUMAN_BASE_DEFINITION.range),size:Number(HUMAN_BASE_DEFINITION.size),role:HUMAN_BASE_DEFINITION.role,isHumanoid:true,canUseWeapons:true},
+    slime:{hp:1000000,damage:1,baseDamage:1,speed:10,range:1,size:1,role:"tank",isHumanoid:false,canUseWeapons:false},
+    elf:{hp:88,damage:1,baseDamage:1,speed:42,range:2,size:1,role:"ranged",isHumanoid:true,canUseWeapons:true},
+    dark_elf:{hp:92,damage:1,baseDamage:1,speed:38,range:2,size:1,role:"ranged",isHumanoid:true,canUseWeapons:true},
+    dwarf:{hp:135,damage:1,baseDamage:1,speed:18,range:1,size:1.1,role:"tank",isHumanoid:true,canUseWeapons:true},
+    orc:{hp:145,damage:1,baseDamage:1,speed:22,range:1,size:1.2,role:"tank",isHumanoid:true,canUseWeapons:true},
+    goblin:{hp:76,damage:1,baseDamage:1,speed:38,range:1,size:.8,role:"rogue",isHumanoid:true,canUseWeapons:true},
+    dragon:{hp:190,damage:15,baseDamage:15,speed:35,range:2,size:2,role:"mage",isHumanoid:false,canUseWeapons:false},
+    vampire:{hp:105,damage:1,baseDamage:1,speed:36,range:1,size:1,role:"rogue",isHumanoid:true,canUseWeapons:true},
+    fairy:{hp:72,damage:1,baseDamage:1,speed:52,range:2,size:.6,role:"mage",isHumanoid:true,canUseWeapons:true},
+    fallen_angel:{hp:125,damage:1,baseDamage:1,speed:32,range:2,size:1,role:"mage",isHumanoid:true,canUseWeapons:true}
   });
   const VASSAL_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
   const VASSAL_ELF_AP_RATE=.02;
