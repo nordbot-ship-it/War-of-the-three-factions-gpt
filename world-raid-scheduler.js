@@ -2089,11 +2089,14 @@
           defeatedLord.vassals=list(engineState?.vassals);
           defeatedLord.units=list(engineState?.units);
         }
-        if(victoriousDemonLord&&!Array.isArray(victoriousDemonLord.vassals)){
-          victoriousDemonLord.vassals=victoriousDemonLord===engineState?.player
-            ?list(engineState?.vassals)
-            :list(victoriousDemonLord.members).filter(member=>
-              member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true);
+        if(victoriousDemonLord===engineState?.player){
+          // Player Vassals live in the engine's canonical top-level array. Refresh
+          // the convenience reference on every settlement so availability and
+          // overseer checks never read an old saved copy.
+          victoriousDemonLord.vassals=list(engineState?.vassals);
+        }else if(victoriousDemonLord&&!Array.isArray(victoriousDemonLord.vassals)){
+          victoriousDemonLord.vassals=list(victoriousDemonLord.members).filter(member=>
+            member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true);
         }
         const explicitCoreDestroyed=outcome.coreDestroyed===true||report.coreDestroyed===true||
           outcome.lastCoreDestroyed===true||report.lastCoreDestroyed===true;
