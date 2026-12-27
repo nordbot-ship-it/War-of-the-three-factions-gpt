@@ -491,10 +491,10 @@ The later world-event simulator can register a secret signal with addHiddenWorld
 
 Demon Lord Knowledge determines which parts of the world and game rules can be understood:
 - E and below: innate awareness that an evil god manufactured the three-faction war; the god's larger purpose and the other factions' history remain hidden.
-- D: the prior, ordinary state of the world, the first evidence that attributes can grow, and the detailed requirements for Human, Oni, Demonic, Elf, Dwarf, Slime, Beast, and Fairy race selection.
+- D: the prior, ordinary state of the world, the first evidence that attributes can grow, the detailed requirements for Human, Oni, Demonic, Elf, Dwarf, Slime, Beast, and Fairy race selection, and permission to learn about Vassal field-intelligence expeditions.
 - C: the divine test, the distinction between attribute investment and class rank, the exact XP threshold for the next Demon Lord level, and the detailed requirements for Vampiric, Dragon, and Fallen Angel race selection.
 - B: the god's intended culling of roughly half the world's population and the distinction between class rank and overall combat rank.
-- A: the three factions' different responses to the test and the level-10 vassal expedition procedure.
+- A: the three factions' different responses to the test.
 - S: the erased memories of ORDER/Neutral and the human origin of Demon Lords.
 
 The level-3 race-selection screen is visible at every Knowledge rank. All eleven race choices are listed and may be previewed, but the engine checks their true eligibility regardless of Knowledge. Before the relevant disclosure rank, an ineligible selection shows only the generic message that the Demon Lord does not meet the requirements; the player cannot accept it. D Knowledge reveals requirements for the eight standard races, while C Knowledge reveals the three advanced-race requirements. The level-up screen always shows kill requirements and progress; the exact next-level XP threshold is shown at C Knowledge or higher. Dungeon optimization doctrine is not unlocked by Knowledge; strategy such as trap density, minion count, loot bait, or killing/allowing intruders must be learned through observation and experimentation.
@@ -546,7 +546,7 @@ Adventurer Knowledge is a separate, non-lore track. It reveals personal growth/a
 
 ### Demon Lord Vassal intelligence and prisoner interrogation
 
-Demon Lord Vassal field missions use three methods: **Scouting**, **Infiltration**, and **Informant**. "Spy" and "Investigation" are names for the existing Scouting method, not separate operations. Valid target types are countries, dungeons, guilds, parties, and the wider world. A dispatched Vassal must be loyal, level 10+, properly equipped, supplied with two rations per mission day, and satisfy the existing Demon Lord Knowledge gate. Mission duration and AP/Zenny costs use the existing operation rules.
+Demon Lord Vassal field missions use three methods: **Scouting**, **Infiltration**, and **Informant**. "Spy" and "Investigation" are names for the existing Scouting method, not separate operations. Valid target types are countries, dungeons, guilds, parties, and the wider world. Vassal field-intelligence awareness is unlocked by either D-rank Demon Lord Knowledge or Demon Lord level 3, whichever comes first. A dispatched Vassal must still be loyal, level 10+, properly equipped, and supplied with two rations per mission day; these operational-readiness conditions are separate from feature discovery. Mission duration and AP/Zenny costs use the existing operation rules.
 
 Rival Demon Lords use the same operation pipeline as the player. Their strategic AI selects an eligible Vassal, method, target, duration, AP budget, and logistics. It prefers targets with no dossier or stale information and uses the assigned Playstyle/personality action weighting. If rations are short and Zenny is available, the AI buys the missing rations using the existing five-Zenny-per-ration route. Cohort processing advances the rival's global turn, completes due operations, returns the Vassal, and saves the report before the unified record is written. Shared-world targets are passed as compact snapshots; the entire world registry is not copied into each Demon Lord save.
 
