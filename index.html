@@ -2605,6 +2605,28 @@ function renderExpeditionPanel(){
  dispatch.disabled=!getPlayerMarchRoster().length||!selected||!summary||!!summary.error||selected.id===origin||active?.status==="encounter"||!canUseAnotherSlot;
  recall.disabled=!activeIsDeployed||active.status==="encounter"||active.currentTileId===active.homeTileId;
 }
+function playerWarAssignmentForTile(territoryId){
+ const playerId=String(state?.dungeonState?.player?.id||"player");
+ const tile=String(territoryId||"");
+ const site=(state?.world?.expeditions?.scheduler?.dungeonSites||[]).find(item=>String(item.tileId)===tile);
+ const targetLordId=String(site?.ownerDemonLordId||state?.world?.territoryDemonLordOwners?.[tile]||"");
+ const targetCountryId=String(state?.world?.countries?.territoryCountry?.[tile]||site?.ownerCountryId||"");
+ const wars=Object.values(state?.world?.wars?.records||{}).filter(war=>war&&war.status==="active");
+ for(const war of wars){
+  const side=war.attacker?.type==="demon_lord"&&String(war.attacker.demonLordId)===playerId?"attacker":
+   war.defender?.type==="demon_lord"&&String(war.defender.demonLordId)===playerId?"defender":null;
+  if(!side)continue;
+  if(war.kind==="divine_demon_lord"){
+   const opponent=side==="attacker"?war.defender:war.attacker;
+   if(opponent?.type==="demon_lord"&&targetLordId===String(opponent.demonLordId)&&
+      Number(state.globalTurn||1)>Number(war.graceUntilTurn||0))return {warId:war.id,warSide:side};
+  }else if(war.kind==="divine_human_country"&&side==="attacker"&&
+      String(war.defender?.countryId||"")===targetCountryId&&Number(state.globalTurn||1)>Number(war.graceUntilTurn||0)){
+   return {warId:war.id,warSide:side};
+  }
+ }
+ return null;
+}
 function dispatchSelectedExpedition(){
  if(!state?.started||!selectedTileId||!window.WorldExpeditions)return;
  const active=playerExpedition(),members=getPlayerMarchRoster(),day=Number(state.day)||1,raidPartyId=String(state.world.raidPartyId||"legacy");
@@ -2615,10 +2637,11 @@ function dispatchSelectedExpedition(){
   }else{
    const origin=active?.currentTileId||state.startTerritoryId;
    const party=state.world.raidParties?.find(item=>String(item.id)===raidPartyId);
+   const warAssignment=playerWarAssignmentForTile(selectedTileId);
    window.WorldExpeditions.dispatchPlayer(state.world,tiles,{
     day,raidPartyId,originTileId:origin,destinationTileId:selectedTileId,homeTileId:state.startTerritoryId,
     countryId:state.world.countries?.territoryCountry?.[state.startTerritoryId]||null,faction:"chaos",members,
-    name:party?.name||"Demon Lord's Raiding Party"
+    ...(warAssignment||{}),name:party?.name||"Demon Lord's Raiding Party"
    });
   }
   expeditionEstimateCacheKey="";renderGame();drawMap("game");
