@@ -4189,9 +4189,14 @@ function blockRatingFor(unit,category="melee") {
   }
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
     const id=uid("adventurer"),cls=adventurerClassRoster(classRank),name=adventurerName(country,registry.nextNameIndex++);
+    const category=String(cls?.category||"").toLowerCase();
+    const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
+    const classRankProfile=String(classRank).toUpperCase()==="S"
+      ?Object.fromEntries(["Magic","Mana","Body","Power","Knowledge"].map(stat=>[stat,sStats.includes(stat)?"S":"A"]))
+      :{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"};
     const statRanks=options.governmentHead
       ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
-      :{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"};
+      :classRankProfile;
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
     const character={
