@@ -1,11 +1,92 @@
 ## Current task — War Update: divine wars, human wars, territory groups, conquest, and population losses
 
-**Status:** Requirements recorded on main. Gameplay implementation is pending explicit approval of the proposed change set below.  
+**Status:** Core war systems and gameplay vertical slices are implemented on `main`. Completion audit on 2026-12-27 found remaining live-integration gaps; this specification addendum defines the completion pass. Gameplay-code changes remain gated on approval of the exact change set below.  
 **Date:** 2026-12-27  
 **Verified pre-code main commit:** `a31c536bcfbdbad8a1157782578d033b8948ae05`.  
 **Pre-code source baselines:** `engine.js` `e8e830f823b60c7e8d5840f46d46ee71ff55d878`; `world-expeditions.js` `7c97b0ad3936e5eac5f6e775ce5142f6b60e242d`; `world-raid-scheduler.js` `d0cecf44614071f8a1601f8cdd5ac048a39064fe`; `demon-lord-simulation.js` `4fe142ba3915488e21f49d7d615109e5f2284100`; `rival-runner.js` `d65f8412f752e6e054087cf648c78f30ad2d2543`; `rival-worker.js` `139842e0a425faa16c34d4f8e8e11df4cd1956c5`; `index.html` `209c9a002374ce4dbe2994e3060e1cb66253c973`; `SYSTEMS.md` `e9678414ad9595c2a295c3ce1b0a9278dd97590d`.  
 **Existing behavior verified:** ordinary Demon Lord world deployment is capped at three deployed expeditions; rival Demon Lord nominal AP is calculated from level and owned territory count; country sovereignty (`world.countries.territoryCountry`) and territory alignment (`world.owners`) are separate records; the world clock advances three turns per day; Vengeance eligibility and target-focused objectives exist, but a persistent national war campaign does not.  
 **Save compatibility constraint:** Do not introduce a database-version bump, destructive migration, or break existing saves. The proposed implementation needs additive optional war/territory-group fields in the existing world and Demon Lord records; older saves must hydrate with empty/default state. This additive persistence extension is part of the change set and requires approval before gameplay-code edits.
+
+
+## War Update completion pass — current chat (2026-12-27)
+
+**Repository baseline reviewed:** latest `main` commit `0f23ec06573428eb9ce21080b25d3405e6df9636`. The root `README.md` is not present on `main`; no alternate README was substituted.  \
+**Baseline CI:** GitHub Actions run #1563, run ID `52088422471`, succeeded with **476 tests passed, 0 failed**, plus JavaScript and embedded dungeon-page syntax checks.  \
+**Save constraint remains:** no save-format/schema-version change, IndexedDB version bump, destructive migration, or breaking change to existing saves. Existing saves hydrate with default/empty optional war state.
+
+### Confirmed implementation already present — retain and extend
+
+- `war-management.js` provides persisted war records, declaration/turn clocks, grace windows, protections, AP suppression, bilateral truces, war-party counting, peace-offer primitives, population casualty accounting, Order homeland defense, Demon Lord defeat/core/group helpers.
+- `world-expeditions.js` tags war expeditions, enforces up to ten concurrent outgoing parties per side, and keeps the ordinary Demon Lord three-party limit for non-war expeditions.
+- Player-selected expeditions can be associated with active player divine wars through `playerWarAssignmentForTile`.
+- `world-raid-scheduler.js` has persistent Vengeance campaigns and human-human mobilization, while the ordinary rival raid scheduler remains separate.
+- `engine.js` world-battle resolution already writes battle condition and progression back for both attacker and defender rosters and records persistent Adventurer deaths through the canonical death path. Preserve this behavior; do not add a competing copy/death implementation or double-count character casualties.
+- The War Management panel, player urban-assault modal, territory-group controls, conquest/helper unit tests, and the 476-test CI baseline are already present. Do not rebuild these systems from scratch.
+
+### Completion audit findings — gaps to close
+
+1. **Divine-war deployment is incomplete for simulated Demon Lords.** Rival Demon Lords can autonomously declare divine wars, but their normal raid scheduler still dispatches ordinary known-target raids and does not run a dedicated war campaign that fills/rotates up to ten war-party slots against the declared opponent. The player can tag selected expeditions for a divine war, but the interface does not provide a complete war-party management/dispatch view or clear slot/return status for all player war parties.
+2. **Early divine-war termination is missing.** `WarManagement.processTurn` settles divine wars at the scheduled end, but does not settle immediately when a participant is killed/eliminated earlier. This can leave protection, AP locks, or the war record active after a Lord has died.
+3. **Live conquest resolution is not connected to the canonical conquest helpers.** The scheduler's war-operation outcome path mutates some rival territory/member fields directly and does not consistently invoke `resolveTerritoryCoreDestruction` / `resolveDemonLordDefeat`. The world-battle result currently supplies roster/death/progression data but does not by itself identify a resolved core/territory settlement. Player-vs-rival, rival-vs-rival, Demon Lord-vs-human, and human Vengeance outcomes therefore need a single authoritative bridge from a completed battle to the correct territorial action.
+4. **The direct-kill inheritance helper has unsafe defaults.** `resolveDemonLordDefeat` can collect surviving units for inheritance when no explicit divided-territory choice is supplied. Inheritance must occur only on the approved direct Demon Lord/Vassal kill plus explicit valid divided-territory outcome. Core/all-territory elimination and absorption must destroy the defeated Lord's remaining units. Invalid divided choices must fail atomically or safely resolve as absorption without leaving orphaned units.
+5. **Urban settlement AP and population effects need correction.** `resolveUrbanAssault` currently adds 100 to `baseApMax` when a Demon Lord claims a settlement, which duplicates the existing territory AP formula and is not allowed. Settlement destruction applies the supplied casualty fraction, while occupy/leave currently apply no civilian population loss. Every successful attack on a settlement must have the correct battle-driven casualty and infrastructure consequences, with no duplicate accounting for Adventurer defenders killed in the tactical battle.
+6. **Human-human white peace is only partly connected.** Peace-offer/respond APIs exist, but the AI does not use the acceptance score to make/respond to offers. The 90-day balanced-loss fallback can settle white peace without an actual mutual proposal and acceptance. Negotiated white peace must go through the mutual-acceptance path and apply concessions exactly once.
+7. **Opportunistic war against a neighbor weakened by another war is unreachable.** The declaration pass excludes every country already participating in a human-human war before it evaluates the `targetAlreadyBusy` condition. This prevents the approved opportunistic target rule from ever firing for a busy neighbor.
+8. **Vengeance and human-war campaign outcomes need full-campaign verification.** Party roster persistence already exists in the engine; the completion pass must verify it end-to-end while integrating real battle deaths, aggregate civilian casualties, territory/core outcomes, reinforcement/coalition behavior, greater-threat withdrawal, and exactly-once campaign settlement.
+9. **Project documentation is stale.** The current task status still says gameplay implementation is pending, `IMPLEMENTATION_LOG.md` has no War Update implementation entry, and `SYSTEMS.md` still describes conquest/absorption as a future integration. Update all four project documents after the code and CI results are verified.
+
+### Proposed completion-pass change set — exact scope for approval
+
+1. **`war-management.js` — authoritative lifecycle, peace, casualty, and conquest rules**
+   - Settle a divine war immediately when a Demon Lord participant is dead/eliminated; release protection/AP suppression and apply the bilateral truce only when both Demon Lords survive.
+   - Make direct-kill inheritance conditional on an explicit, valid divided-territory choice. Validate level-five unlock and a stationed living Vassal before mutation; make absorb/divide operations atomic. Full core/territory elimination and absorption always wipe the defeated Lord's remaining units.
+   - Keep country sovereignty separate from tile alignment and Demon Lord territory ownership. Make territory settlement idempotent and ensure absorbed IDs alone receive one-day protection.
+   - Remove the extra +100 territory-claim AP award from the urban settlement helper; use the existing territory-based AP formula once.
+   - Route human-human white peace through a proposal, recipient acceptance, and exactly-once concessions. Keep the minimum 90-day rule, border restoration/retention, and gold/intelligence/party-transfer offers.
+   - Add/adjust helpers only where needed to make the authoritative casualty and settlement APIs safe for existing saves and legacy records.
+
+2. **`world-raid-scheduler.js` — live war campaigns and battle-result orchestration**
+   - Add a persistent war-deployment loop for rival Demon Lord divine wars. It must select legal targets within that Lord's active war, use the correct attacker/defender seat, deploy up to ten concurrent parties per side, rotate a returned party into an open slot, and stop/release deployments when the war settles. Preserve ordinary raid target knowledge and the ordinary three-party non-war limit.
+   - Fix opportunistic human-war target eligibility so an uncommitted aggressor may attack a weakened neighbor already engaged elsewhere, while preventing duplicate wars with the same pair and preventing one country from attacking many neighbors simultaneously beyond the existing one-active-war rule.
+   - Add AI white-peace proposal/response processing after the minimum duration, using current strategic strength, territory/capital control, casualties, personality, and urgent competing threats. Recipient acceptance must be evaluated; proposals may be rejected. Apply agreed concessions and territory settlement exactly once.
+   - Connect completed war battles to the canonical core/territory settlement helpers for all actor combinations: player Demon Lord, rival Demon Lord, human Vengeance parties, and human-human parties. Resolve direct Lord kills separately from non-final core destruction and last-core/all-territory elimination. Never inherit units on a core/all-territory wipe.
+   - Ensure player/rival divine-war target filtering and campaign dispatch obey grace periods, outside protection, bilateral truces, declaration cooldowns, coalition side slots, and the ten-party limit.
+   - Make Vengeance termination conditions respond to actual persistent character deaths and aggregate population losses without counting the same casualty twice; preserve exactly-once refusal penalties, alliance benefits, and war settlement.
+
+3. **`engine.js`, `world-expeditions.js`, and `index.html` — battle bridge and playable controls**
+   - Preserve canonical two-sided roster persistence and use its actual attacker/defender death/progression results when updating war records.
+   - Supply explicit, battle-grounded result metadata to the scheduler for territory/core settlement; do not infer direct Lord death from an unrelated defender casualty.
+   - Expose clear player war-party controls/status for each active divine war, including side assignment, current slot use, party return/redeployment, and grace/protection/cooldown feedback. Reuse the existing map expedition flow where possible rather than creating a second movement engine.
+   - Complete player-facing conquest settlement for direct Demon Lord kills and applicable territory choices. Show Divide only when the victor is level 5+ and a valid Vassal can supervise; otherwise offer/resolve Absorb. Persist pending choice safely across save/reload.
+   - Update the War Management panel to show relevant active wars, party slots, pending human-human peace offers, negotiated outcomes, and completed settlement status. Keep diplomacy/war actions distinct from the unrelated personal relationship UI.
+   - Apply battle-driven civilian casualties for settlement attacks consistently across destroy/occupy/leave outcomes. A destruction percentage may add to the casualties from the battle, but total loss must be capped by the settlement and country populations. Existing tactical Adventurer deaths remain the canonical character-death path.
+
+4. **Regression coverage**
+   - Add a multi-day rival divine-war campaign test from declaration through ten-party dispatch/slot reuse, grace/protection, battle, core/Lord outcome, early termination, cooldown/truce, persistence, and next scheduler day.
+   - Add player divine-war dispatch/slot/return coverage and confirm ordinary non-war three-party deployment remains unchanged.
+   - Add end-to-end conquest coverage for direct Demon Lord/Vassal kill with valid divided inheritance; invalid/missing overseer fallback; absorption; non-final core destruction; final-core/all-territory wipe; human liberation; Demon Lord-vs-human acquisition; and player/rival save hydration.
+   - Add full Vengeance and human-human campaign tests covering real Adventurer roster/death persistence, population/reserve/global accounting invariants, parties refusing/volunteering/being conscripted, allied deployment, weakened-neighbor declarations, outside elimination, reprioritization, and campaign settlement.
+   - Add human-human 90-day peace tests for offers, rejection, acceptance, both border outcomes, gold/intelligence/party concessions, no concession double-application, and AI greater-threat peace decisions.
+   - Add urban assault tests for destroy/occupy/leave casualty accounting, Order's temporary 2× defender modifier, claimed-territory AP calculation exactly once, dungeon reset/retention, and save/reload of a pending conquest decision.
+   - Run the full configured CI test command and JavaScript/embedded-page syntax checks. The existing 476 tests must remain green; report the final total and any remaining failures truthfully.
+
+5. **Compatibility and documentation**
+   - Preserve the current save format and IndexedDB version. Add only optional, default-hydrated fields where absolutely required; verify old-save load and save/reload for pending/active/settled wars.
+   - Update `IMPLEMENTATION_SPEC.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, and `IMPLEMENTATION_LOG.md` to reflect verified behavior, changed files, tests, CI run, and remaining caveats. Do not claim completion of any untested path.
+   - Do not broaden this pass into unrelated combat tuning, party betrayal, intelligence, prisoner, or creature-balance work.
+
+### Acceptance criteria
+
+- Player and rival Demon Lord divine wars both deploy actual war-tagged parties against the correct opponent, respect one grace turn, block outsiders, suppress only the declaring Lord's AP regeneration on the specified turns, enforce ten parties per side, and settle/clear protections immediately on early elimination or at turn 90.
+- Ordinary raids remain limited to three Demon Lord parties. War troop capacity is per-party roster capacity as already specified and is not reinterpreted as a troop-count cap.
+- Every completed conquest follows one authoritative result: a direct Lord/Vassal kill, an individual non-final core destruction, final-core/all-territory elimination, human liberation, or Demon Lord acquisition of human territory. Ownership/alignment, site registry, territory groups, units, and AP all reconcile exactly once.
+- Surviving defeated-Lord units are inherited only for the approved direct-kill + explicit divided-territory choice. All other defeated-Lord units are deleted. A valid stationed Vassal oversees each resulting divided group; no orphan units/duplicate territory IDs remain.
+- Successful urban attacks apply appropriate settlement/civilian casualties; saved Adventurer deaths are recorded once. Country current population, reserve population, active Adventurer records, registry-wide totals, and settlement population remain consistent and nonnegative.
+- Human-human wars can be declared against hostile/unfriendly neighbors and genuinely weakened neighbors; campaigns mobilize parties/abstract manpower, resolve casualties and strategic territories, and settle only through applicable elimination, victory/defeat, or mutually accepted white peace after 90 days.
+- AI white-peace offers use strategic conditions and acceptance scoring; accepting party-transfer/gold/intelligence concessions applies them once and updates country/member ownership and population accounting.
+- Vengeance campaigns continue to use human military rules, not divine protections or AP locks, and end under the agreed target-elimination, loss, casualty-tolerance, reinforcement, or greater-threat conditions.
+- Pending player conquest/peace decisions survive save/reload. Old saves load without migration/version changes.
+- Full CI passes with zero failures and all project documents reflect the verified result.
 
 ### Confirmed requirements — USER-SPECIFIED
 
@@ -110,7 +191,7 @@ This is a **war-only** cap. Preserve the ordinary three-party Demon Lord deploym
 - Each separated group outside the main group halves the Demon Lord’s nominal AP pool. Effective AP = nominal AP × 0.5 to the power of the number of non-main groups. Thus 10 territories with 1,000 nominal AP and 3 total groups (main plus two separated groups) yield 250 effective AP. Regrouping restores the corresponding AP efficiency. Reuse the existing nominal AP formula; do not add a second territory AP award.
 - The level-5 grouping right remains unlocked once reached. The main group and each separated group must stay valid after conquest, Lord death, Vassal movement, reload, and old-save hydration.
 
-### Proposed implementation change set — awaiting explicit approval before gameplay edits
+### Original initial implementation plan — historical record; completion work is specified in the addendum above
 
 1. Add a dedicated `war-management.js` module as the authoritative manager for war declarations, participants/coalitions, turn timers, party slots, protection/target filters, settlement, diplomatic offers, termination conditions, territory claims and persistent war events.
 2. Update `world-expeditions.js` to carry optional war ID/side metadata and enforce a 10-deployed-party limit for war participants while preserving the existing three-party cap for ordinary Demon Lord expeditions. Preserve no-overlap/member ownership checks. Add divine-war-only overrides for troop-count/Vassal caps and dungeon invasion restrictions through explicit battle context.
