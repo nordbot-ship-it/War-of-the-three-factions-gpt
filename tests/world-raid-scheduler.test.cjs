@@ -196,6 +196,53 @@ function fixture(options = {}) {
   };
 }
 
+function partyReorganizationFixture(options = {}) {
+  const game = fixture({ partyNextDecisionDay: 999 });
+  const source = game.party;
+  const third = makeMember("m3", "c1", "p1", options.departingMember || {});
+  game.registry.adventurers.m3 = third;
+  source.memberIds.push("m3");
+  game.source.adventurerIds.push("m3");
+
+  const newMembers = [
+    makeMember("m4", "c1", "p2", options.destinationMemberOverrides || {}),
+    makeMember("m5", "c1", "p2", options.destinationMemberOverrides || {})
+  ];
+  for (const member of newMembers) {
+    game.registry.adventurers[member.id] = member;
+    game.source.adventurerIds.push(member.id);
+  }
+  const destination = makeParty("p2", options.destinationCountryId || "c1", ["m4", "m5"], {
+    nextWorldDecisionDay: 999,
+    ...options.destinationParty
+  });
+  game.registry.parties.p2 = destination;
+  game.registry.countries[destination.countryId].partyIds.push("p2");
+  if (destination.countryId === "c1") {
+    game.source.adventurerIds.push();
+    game.source.activePopulation += 3;
+    game.source.activeAdventurerCount += 3;
+  } else {
+    const country = game.registry.countries[destination.countryId];
+    country.adventurerIds = [...(country.adventurerIds || []), "m4", "m5"];
+    country.activePopulation += 2;
+    country.activeAdventurerCount += 2;
+  }
+  game.registry.totalActive += 3;
+  game.registry.totalPopulation += 3;
+  game.engineState.relationships = { ...(options.relationships || {}) };
+  return { ...game, third, destination };
+}
+
+function processReorganizationThroughDay(game, day, seed = 1) {
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  if (day > 1) {
+    game.setDay(day);
+    return Scheduler.processDay(game.world, game.engineState, game.tiles, day, game.schedulerOptions(seed));
+  }
+  return null;
+}
+
 test("the scheduler does not invent wild monsters or dispatch toward arbitrary wilderness", () => {
   const game = fixture({ partyNextDecisionDay: 1 });
   const result = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(17));
@@ -1163,4 +1210,108 @@ test("rival Demon Lords can raid only the exact dungeon IDs in their known-targe
   for (const operation of operations) {
     assert.equal(game.world.expeditions.parties[operation.expeditionId].destinationTileId, "D");
   }
+});
+
+test("party reorganization runs every ten in-game days and then schedules the next pass", () => {
+  const game = partyReorganizationFixture({
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  const moverId = ["m1", "m2", "m3"].sort((a, b) =>
+    (hash("c1|p1|" + b) % 1000) - (hash("c1|p1|" + a) % 1000)
+  )[0];
+  const key = "party-reorganization|c1|" + moverId + "|p2";
+  const seed = findSeed(key, value => value < 0.55, 11);
+
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  assert.equal(game.world.expeditions.scheduler.nextPartyReorganizationDay, 11);
+  game.setDay(10);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 10, game.schedulerOptions(seed));
+  assert.equal(game.registry.adventurers[moverId].partyId, "p1");
+  assert.equal(game.world.expeditions.scheduler.lastPartyReorganizationDay, 0);
+
+  game.setDay(11);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 11, game.schedulerOptions(seed));
+  assert.equal(game.registry.adventurers[moverId].partyId, "p2");
+  assert.equal(game.world.expeditions.scheduler.lastPartyReorganizationDay, 11);
+  assert.equal(game.world.expeditions.scheduler.nextPartyReorganizationDay, 21);
+  assert.equal(game.party.memberIds.length, 2);
+  assert.equal(game.destination.memberIds.length, 3);
+  assert.equal(game.party.leaderId, moverId === "m1" ? game.party.memberIds[0] : "m1");
+  assert.equal(game.source.adventurerIds.length, 5, "an internal party transfer must not change the country's adventurer population");
+});
+
+test("a betrayed member is strongly motivated to leave even for a similarly ranked party", () => {
+  const game = partyReorganizationFixture();
+  game.members.m1.conduct = { betrayals: 1 };
+  game.engineState.relationships["m3::m1"] = { trust: 10, bond: 2 };
+  const seed = findSeed("party-reorganization|c1|m3|p2", value => value < 0.96, 11);
+
+  processReorganizationThroughDay(game, 11, seed);
+  assert.equal(game.third.partyId, "p2");
+  assert.ok(!game.party.memberIds.includes("m3"));
+  assert.ok(game.destination.memberIds.includes("m3"));
+  assert.equal(game.party.leaderId, "m1", "the source leader remains unchanged when a different member leaves");
+  assert.ok(game.third.lastPartyChangeDay === 11);
+});
+
+test("healthy members do not churn toward parties with only a small standing advantage", () => {
+  const game = partyReorganizationFixture({
+    destinationParty: { fame: 20, renown: 20, reputation: 55, organizationScore: 55 }
+  });
+  processReorganizationThroughDay(game, 11, 4);
+  assert.equal(game.party.memberIds.length, 3);
+  assert.equal(game.destination.memberIds.length, 2);
+  assert.ok(game.party.memberIds.every(id => game.registry.adventurers[id].partyId === "p1"));
+});
+
+test("party reorganization skips travelling or unavailable parties and respects membership limits", () => {
+  const travelling = partyReorganizationFixture({
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  travelling.party.worldRaidExpeditionId = "expedition-in-flight";
+  processReorganizationThroughDay(travelling, 11, 5);
+  assert.equal(travelling.party.memberIds.length, 3);
+  assert.equal(travelling.destination.memberIds.length, 2);
+
+  const unavailable = partyReorganizationFixture({
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  unavailable.third.availableForAdventure = false;
+  processReorganizationThroughDay(unavailable, 11, 5);
+  assert.equal(unavailable.third.partyId, "p1");
+
+  const full = partyReorganizationFixture({
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  for (let index = 6; index <= 23; index++) {
+    const id = "m" + index;
+    full.registry.adventurers[id] = makeMember(id, "c1", "p2");
+    full.destination.memberIds.push(id);
+    full.source.adventurerIds.push(id);
+  }
+  full.source.activePopulation += 18;
+  full.source.activeAdventurerCount += 18;
+  full.registry.totalActive += 18;
+  full.registry.totalPopulation += 18;
+  processReorganizationThroughDay(full, 11, 5);
+  assert.equal(full.destination.memberIds.length, 20);
+  assert.equal(full.party.memberIds.length, 3);
+});
+
+test("party reorganization stays within the country and never splits a two-member source party", () => {
+  const crossCountry = partyReorganizationFixture({
+    destinationCountryId: "c2",
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  processReorganizationThroughDay(crossCountry, 11, 6);
+  assert.equal(crossCountry.third.partyId, "p1");
+
+  const twoMember = partyReorganizationFixture({
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  twoMember.party.memberIds = ["m1", "m2"];
+  twoMember.third.partyId = null;
+  twoMember.source.adventurerIds = twoMember.source.adventurerIds.filter(id => id !== "m3");
+  processReorganizationThroughDay(twoMember, 11, 6);
+  assert.deepEqual(twoMember.party.memberIds, ["m1", "m2"]);
 });
