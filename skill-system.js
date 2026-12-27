@@ -305,8 +305,10 @@
     unit.preferredWeaponTypes=Array.isArray(next.preferredWeaponTypes)?next.preferredWeaponTypes.slice():[];
     const rankOrder=["F","E","D","C","B","A","S"],targetIndex=Math.max(0,rankOrder.indexOf(String(next.rank||"F").toUpperCase()));
     unit.statRanks=unit.statRanks&&typeof unit.statRanks==="object"?unit.statRanks:{};
-    for(const [index,stat] of ["Magic","Mana","Body","Power","Knowledge"].entries()){
-      const targetStatRank=String(next.rank).toUpperCase()==="S"?(index<2?"S":"A"):String(next.rank).toUpperCase();
+    const category=String(next.category||"").toLowerCase();
+    const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
+    for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
+      const targetStatRank=String(next.rank).toUpperCase()==="S"?(sStats.includes(stat)?"S":"A"):String(next.rank).toUpperCase();
       const current=String(unit.statRanks[stat]||"F").toUpperCase(),currentIndex=rankOrder.indexOf(current),targetStatIndex=rankOrder.indexOf(targetStatRank);
       if(currentIndex<targetStatIndex)unit.statRanks[stat]=targetStatRank;
     }
