@@ -1958,7 +1958,7 @@
               territoryId:tileId,fromOwnerId:previousOwner,toOwnerId:country.id,
               fromAlignment:world?.owners?.[tileId]||"chaos",toAlignment:"neutral"
             },day*3);
-            warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral");
+            warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral",registry);
           }
           if(defeatedLord){
             defeatedLord.territoryIds=list(defeatedLord.territoryIds).filter(id=>String(id)!==tileId);
@@ -1979,7 +1979,7 @@
                   fromAlignment:world?.owners?.[tileId]||"chaos",toAlignment:"neutral"
                 },day*3);
               }
-              if(country)warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral");
+              if(country)warManagement.setTerritoryCountryOwner(world,tileId,country.id,"neutral",registry);
               for(const remainingSite of state.dungeonSites.filter(item=>String(item.ownerDemonLordId||"")===defeatedLordId&&String(item.tileId)===tileId)){
                 remainingSite.ownerDemonLordId=null;remainingSite.ownerCountryId=country?.id||null;remainingSite.ownerFaction="neutral";
               }
@@ -2339,7 +2339,7 @@
           const result=warManagement.resolveHumanHumanWar(world,war.id,{
             attackerStrength:scores.attacker,defenderStrength:scores.defender,
             attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses,
-            eliminatedSide
+            eliminatedSide,registry
           },day*3);
           processed.push({warId:war.id,result:result?.result||null});
           continue;
@@ -2347,7 +2347,7 @@
         if(day-war.declaredDay+1>=90){
           const result=warManagement.resolveHumanHumanWar(world,war.id,{
             attackerStrength:scores.attacker,defenderStrength:scores.defender,
-            attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses
+            attackerLosses:war.metrics.attackerLosses,defenderLosses:war.metrics.defenderLosses,registry
           },day*3);
           if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
         }
