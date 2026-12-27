@@ -7773,6 +7773,10 @@ function blockRatingFor(unit,category="melee") {
       }
       initializeInvaderTestProgression(defenders);
     }
+    const homelandAlignment=String(s.world?.owners?.[tileId]||"neutral").toLowerCase();
+    if(homelandAlignment==="order"&&window.WarManagement?.applyOrderHomelandDefense){
+      defenders=defenders.map(defender=>window.WarManagement.applyOrderHomelandDefense(defender,"order"));
+    }
     const assault={
       warId,countryId,territoryId:tileId,site,originalDungeon,originalPlayerTerritory,
       originalPlayerPosition,originalCurrentFloorId,unitPositions,startedDay:Number(s.meta?.day)||1,
