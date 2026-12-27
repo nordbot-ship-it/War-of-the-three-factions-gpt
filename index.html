@@ -2367,11 +2367,26 @@ function renderWarManagementPanel(){
  const splitOptions=ungrouped.length>1?ungrouped.map(id=>'<option value="'+escapeCharacterOptionText(id)+'">'+escapeCharacterOptionText(id)+'</option>').join(""):'<option value="">No main-group territory available to split</option>';
  const vassalOptions=vassals.map(v=>'<option value="'+escapeCharacterOptionText(v.id)+'">'+escapeCharacterOptionText(v.name||v.id)+'</option>').join("");
  const multiplier=window.WarManagement.territoryGroupAPMultiplier({territoryIds:owned,territoryGroups:groups});
+ const playerId=String(player.id||"player");
+ const urbanTargets=active.filter(war=>war.kind==="divine_human_country"&&
+   String(war.attacker?.demonLordId||"")===playerId&&turn>Number(war.graceUntilTurn||0))
+  .flatMap(war=>{
+   const country=registry.countries?.[String(war.defender?.countryId||"")];
+   return (country?.territoryIds||[]).map(territoryId=>({
+    warId:war.id,territoryId:String(territoryId),countryId:String(country.id),
+    feature:String(world.tileSets?.[String(territoryId)]||"").toLowerCase(),
+    name:(String(world.tileSets?.[String(territoryId)]||"settlement").replaceAll("_"," ")+" · "+String(territoryId))
+   }));
+  }).filter(item=>["city","town","port","castle"].includes(item.feature));
+ const uniqueUrbanTargets=[...new Map(urbanTargets.map(item=>[item.territoryId,item])).values()];
+ const urbanHtml=uniqueUrbanTargets.map(item=>'<option value="'+escapeCharacterOptionText(item.territoryId)+'">'+escapeCharacterOptionText(item.name)+'</option>').join("");
  panel.innerHTML=
  '<style>#warManagementPanel{margin:14px 0 28px;padding:16px;border:1px solid #334650;border-radius:12px;background:#111b21;color:#e6edf0}#warManagementPanel h2{margin:0 0 10px}#warManagementPanel h3{margin:14px 0 7px}#warManagementPanel p,#warManagementPanel small{color:#aebdc4}#warManagementPanel .wm-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#warManagementPanel select,#warManagementPanel input{min-width:150px;padding:8px;background:#1c2a31;color:#fff;border:1px solid #465c67;border-radius:6px}#warManagementPanel button{padding:8px 12px}#warManagementPanel .wm-war,#warManagementPanel .wm-group{display:grid;gap:4px;padding:10px 0;border-top:1px solid #334650}#warManagementPanel .wm-muted{font-size:.88rem;color:#aebdc4}</style>'+
  '<h2>War Management</h2>'+
  '<p>Divine wars use the Evil God rules. Each side may deploy up to 10 parties simultaneously; troops within those parties are uncapped. Ordinary raids keep their existing limits.</p>'+
  '<div class="wm-row"><select id="wmTarget">'+targetHtml+'</select><button id="wmDeclare" '+(player.level<10||!targetOptions.length?"disabled":"")+' type="button">Declare Divine War</button></div><div class="wm-muted">'+escapeCharacterOptionText(status)+'</div>'+
+ '<h3>Urban assaults</h3><p>During your divine war against a human country, choose a city, town, port or castle to attack on a 10×10 tactical map.</p>'+
+ (uniqueUrbanTargets.length?'<div class="wm-row"><select id="wmUrbanTarget">'+urbanHtml+'</select><button id="wmUrbanStart" type="button">Assault settlement</button></div>':'<p class="wm-muted">No eligible settlements are currently available under an active divine war.</p>')+
  '<h3>Active wars</h3>'+(warRows||'<p class="wm-muted">There are no active wars recorded in this world.</p>')+
  '<h3>Territory groups</h3><p>Level 5 unlocks grouping. Every group, including the main group, needs a living stationed Vassal. An unsupervised group merges after seven days and loses its troops.</p>'+
  '<p><b>Effective AP multiplier:</b> '+Math.round(multiplier*100)+'%</p>'+
@@ -2387,6 +2402,15 @@ function renderWarManagementPanel(){
    const war=window.FantasyWars.declareDivineWar(type,targetId);
    feedback("Divine war declared: "+war.id+". Turn 1 is the grace period.");
    renderWarManagementPanel();
+  }catch(error){feedback(error.message);}
+ });
+ panel.querySelector("#wmUrbanStart")?.addEventListener("click",()=>{
+  try{
+   const territoryId=String(panel.querySelector("#wmUrbanTarget")?.value||"");
+   if(!territoryId)throw new Error("Select a settlement to assault.");
+   const result=window.FantasyWars.startUrbanAssault(territoryId);
+   feedback("Urban assault started at "+territoryId+". The tactical battle is opening.");
+   if(result?.status!=="starting")feedback("Urban assault could not be started.");
   }catch(error){feedback(error.message);}
  });
  panel.querySelector("#wmStation")?.addEventListener("click",()=>{
