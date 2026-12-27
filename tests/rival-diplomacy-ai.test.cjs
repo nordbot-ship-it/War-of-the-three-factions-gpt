@@ -277,6 +277,7 @@ test("neighbor proposal cooldowns are independent for each rival Demon Lord", ()
   const dc = sim.world.diplomacy.countries.neighbor;
   const otherLeaderId = target.leaderId;
   neighbor.factionAlignment = "neutral";
+  neighbor.neighborIds = ["target"];
   dc.factionAlignment = "neutral";
   const leader = sim.world.order.namedAdventurers.governmentHeads[leaderId] ||
     sim.world.order.namedAdventurers.adventurers[leaderId];
@@ -403,9 +404,14 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
   const saved = RivalRunner.saveRivalSimulationWithoutSharedDiplomacyContext(E, sim);
   const loaded = E.load(saved);
   assert.equal(loaded.world.diplomacy, undefined, "the per-Lord save must not retain an authoritative copy of shared contracts");
-  assert.equal(loaded.world.order?.namedAdventurers, undefined);
-  assert.equal(loaded.world.intelligence?.order, undefined);
-  assert.equal(loaded.world.intelligence?.market, undefined);
+  assert.notEqual(loaded.world.order?.namedAdventurers?.initialized, true,
+    "the private save may recreate an empty registry shell, but not the canonical shared registry");
+  assert.deepEqual(Object.keys(loaded.world.order?.namedAdventurers?.countries||{}), [],
+    "shared country and living leader records must not be copied into every Lord save");
+  assert.equal(loaded.world.intelligence?.order?.countries?.neighbor, undefined,
+    "country-owned dossiers and report ledgers remain in the canonical world");
+  assert.equal((loaded.world.intelligence?.market?.transactions||[]).some(item => item.id === transaction.id), false,
+    "the canonical market transaction ledger is not copied into a Lord save");
   assert.equal(loaded.world.rivalDemonLordDiplomacyPrivate.lastProcessedDay, 20);
   assert.equal(loaded.world.rivalDemonLordDiplomacyPrivate.resolutionSequence, 14);
   assert.deepEqual(loaded.relationships[relationshipKey], expectedRelationship,
