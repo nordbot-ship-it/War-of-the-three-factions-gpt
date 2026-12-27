@@ -4726,7 +4726,7 @@ function blockRatingFor(unit,category="melee") {
   function processDiplomacyTurn(s){
     const initialized=ensureDiplomacy(s);if(!initialized.initialized)return {processed:false};
     const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));if(d.lastProcessedDay===day)return {processed:false,day};
-    d.lastProcessedDay=day;const registry=adventurerWorld(s);
+    d.lastProcessedDay=day;const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
     processDiplomaticDeceptions(s,registry,d,day);
     for(const treaty of d.treaties){
       if(treaty.status!=="active")continue;
@@ -4737,14 +4737,14 @@ function blockRatingFor(unit,category="melee") {
       }
       const country=registry.countries[treaty.countryId],dc=d.countries[treaty.countryId];if(!country||!dc||!country.leaderId)continue;
       const effect=DIPLOMACY_TREATIES[treaty.type]||{};
-      if(effect.dailyTrust||effect.dailyBond)adjustRelationship(s,country.leaderId,"player",{trust:Number(effect.dailyTrust)||0,bond:Number(effect.dailyBond)||0});
+      if(effect.dailyTrust||effect.dailyBond)adjustRelationship(s,country.leaderId,actorId,{trust:Number(effect.dailyTrust)||0,bond:Number(effect.dailyBond)||0});
     }
     for(const country of Object.values(registry.countries||{})){
       const dc=d.countries[country.id],leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
       if(!dc||!leader||leader.status==="dead"||leader.status==="retired")continue;
-      if(dc.embassy)adjustRelationship(s,leader.id,"player",{trust:.18,bond:.04});
+      if(dc.embassy)adjustRelationship(s,leader.id,actorId,{trust:.18,bond:.04});
       if(dc.subjectStatus==="vassal"){
-        const relation=getRelationship(s,leader.id,"player");
+        const relation=getRelationship(s,leader.id,actorId);
         dc.loyalty=clamp(Math.round((Number(dc.loyalty)||0)+(relation.trust-45)*.012+(relation.bond-20)*.006),0,100);
       }
       if(day-(Number(dc.lastAiProposalDay)||0)<12)continue;
@@ -4756,7 +4756,7 @@ function blockRatingFor(unit,category="melee") {
         if(fear>rivalFear){rivalFear=fear;rival=neighbor;}
       }
       if(!rival||rivalFear<35)continue;
-      const playerRelation=getDiplomacyRelation(s,leader.id,"player"),leadership=leader.nationalLeadership||{},traits=leadership.traits||{};
+      const playerRelation=getDiplomacyRelation(s,leader.id,actorId),leadership=leader.nationalLeadership||{},traits=leadership.traits||{};
       const faction=normalizeDiplomacyFaction(country.factionAlignment),goalList=[leadership.primaryGoal,...(leadership.secondaryGoals||[])];
       let proposalType=null,proposalChance=0;
       if(faction==="neutral"&&rivalFear>playerRelation.fear+8&&playerRelation.trust>=25&&(goalList.includes("seek_chaos_protection")||(Number(traits.fearfulness)||0)>=65)){
@@ -4770,7 +4770,7 @@ function blockRatingFor(unit,category="melee") {
       const description=proposalType==="request_protection"
         ?country.name+" privately requests aid and a protection relationship with Chaos because it fears a neighboring power."
         :country.name+" privately seeks cooperation with Chaos because its ruler fears a stronger neighboring kingdom more than the Demon Lords.";
-      const proposal=diplomacyCreateProposal(s,{fromCountryId:country.id,toCountryId:"player",countryId:country.id,type:proposalType,title,description,secret,durationDays:30});
+      const proposal=diplomacyCreateProposal(s,{fromCountryId:country.id,toCountryId:actorId,countryId:country.id,type:proposalType,title,description,secret,durationDays:30});
       recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal",proposalId:proposal.id,text:country.name+" sent a diplomatic proposal to the Demon Lord."});
     }
     processIntelSupplierPayments(s,d,day);
@@ -4782,7 +4782,7 @@ function blockRatingFor(unit,category="melee") {
     if(!ensureDiplomacy(s).initialized)throw new Error("The country leadership registry has not initialized.");
     const d=diplomacyState(s),registry=adventurerWorld(s),type=String(action.type||"");
     if(type==="respond_proposal"){
-      const proposal=d.proposals.find(item=>item.id===String(action.proposalId)&&item.status==="pending"&&item.toCountryId==="player");
+      const actorId=diplomacyActorId(s),proposal=d.proposals.find(item=>item.id===String(action.proposalId)&&item.status==="pending"&&item.toCountryId===actorId);
       if(!proposal)throw new Error("That diplomatic proposal is no longer available.");
       const country=registry.countries[proposal.countryId],dc=d.countries[proposal.countryId],leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
       if(!country||!dc||!leader)throw new Error("The proposing country's leader is no longer available.");
@@ -4792,11 +4792,11 @@ function blockRatingFor(unit,category="melee") {
         else if(proposal.type==="covert_trade")diplomacyCreateTreaty(s,country.id,"trade_agreement",{secret:true,terms:{covert:true}});
         else throw new Error("This proposal type is not supported by the current diplomacy release.");
         proposal.status="accepted";proposal.responseDay=Number(s.meta?.day)||1;
-        adjustRelationship(s,leader.id,"player",{trust:6,bond:2});adjustDiplomacyFear(s,leader.id,"player",-2);
+        adjustRelationship(s,leader.id,actorId,{trust:6,bond:2});adjustDiplomacyFear(s,leader.id,actorId,-2);
         recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal_accepted",text:"The Demon Lord accepted "+country.name+"'s diplomatic proposal."});
         return {accepted:true,message:country.name+"'s proposal was accepted. The agreement is now active."};
       }
-      proposal.status="rejected";proposal.responseDay=Number(s.meta?.day)||1;adjustRelationship(s,leader.id,"player",{trust:-2});
+      proposal.status="rejected";proposal.responseDay=Number(s.meta?.day)||1;adjustRelationship(s,leader.id,actorId,{trust:-2});
       recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal_rejected",text:"The Demon Lord rejected "+country.name+"'s diplomatic proposal."});
       return {accepted:false,message:country.name+"'s proposal was rejected."};
     }
