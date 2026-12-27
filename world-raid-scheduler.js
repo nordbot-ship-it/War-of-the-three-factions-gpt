@@ -2071,9 +2071,8 @@
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
       processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
-      const globalTurn=Math.max(1,Math.floor(number(options.globalTurn,current*3-(target-current)*3)));
-      const vengeanceDispatches=processVengeanceCampaigns(world,tiles,engineState,state,current,{...runtimeOptions,globalTurn});
-      if(vengeanceDispatches.length)dispatches.push(...vengeanceDispatches.map(item=>({type:"party_dispatched",mission:"vengeance",...item})));
+      const globalTurn=Math.max(1,Math.floor(number(options.globalTurn,current*3)));
+      processVengeanceCampaigns(world,tiles,engineState,state,current,{...runtimeOptions,globalTurn});
       processCountryDecisions(world,tiles,engineState,state,current,runtimeOptions);
       processPartyDecisions(world,tiles,engineState,state,current,runtimeOptions);
       processMigrations(world,tiles,engineState,state,current,runtimeOptions);
