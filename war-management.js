@@ -736,6 +736,7 @@
         ...group, territoryIds: list(group.territoryIds).filter(item => item !== territoryId)
       })).filter(group => group.territoryIds.length);
     }
+    if (isHuman && !options.liberatingCountryId) throw new Error('The liberating human party country is required.');
     if (options.world?.countries?.territoryCountry) {
       options.world.countries.territoryCountry[territoryId] = id(options.liberatingCountryId || options.victorCountryId || '');
       options.world.owners = options.world.owners || {};
@@ -758,13 +759,22 @@
       victor.territoryCount = victor.territoryIds.length;
       // Any surviving units on a territory whose original Lord remains alive are destroyed.
       if (options.territoryChoice === 'divided' && integer(victor.level, 1) >= TERRITORY_GROUP_LEVEL && options.vassalId) {
-        retainDividedTerritories(victor, [territoryId], { ...options, inheritedUnits: [] });
+        retainDividedTerritories(victor, [territoryId], { ...options, world, day: options.day, inheritedUnits: [] });
       } else {
-        absorbTerritories(victor, [territoryId], options);
+        absorbTerritories(victor, [territoryId], { ...options, world, day: options.day });
       }
     }
-    const deletedUnits = unitsAtTerritory;
-    const removed = list(options.unitsByTerritory?.[territoryId]).concat(unitsAtTerritory);
+    const removed = [...new Map([...list(options.unitsByTerritory?.[territoryId]), ...unitsAtTerritory]
+      .map(unit => [id(unit?.id || unit), unit])).values()];
+    const removedIds = new Set(removed.map(unit => id(unit?.id || unit)));
+    lord.armies = lord.armies || { stacks: [] };
+    lord.armies.stacks = list(lord.armies.stacks).filter(unit =>
+      !removedIds.has(id(unit?.id || unit)) && id(unit?.territoryId || unit?.stationTerritoryId || unit?.homeTerritoryId) !== territoryId);
+    for (const unit of list(lord.units)) {
+      if (removedIds.has(id(unit?.id || unit)) || id(unit?.territoryId || unit?.homeTerritoryId) === territoryId) {
+        unit.status = 'dead'; unit.hp = 0;
+      }
+    }
     return { territoryId, coreDestroyed: true, finalCore: false, deletedUnits: clone(removed),
       returnedDemonLordTo: isHuman ? (options.nearestSafeTerritoryId || lord.territoryIds[0] || null) : null,
       remainingTerritories: [...lord.territoryIds] };
