@@ -10019,6 +10019,11 @@ function blockRatingFor(unit,category="melee") {
     for(const style of styles){try{combatAttack(s,target.id,style);b.log.unshift("The Demon Lord automatically attacked from the Throne Room approach.");return true;}catch(error){}}
     return false;
   }
+  function isDemonLordWarAPRegenerationDisabled(world,lordId,turn){
+    const current=Math.max(1,Math.floor(Number(turn)||1)),owner=String(lordId||"player");
+    return Object.values(world?.wars?.records||{}).some(war=>war&&war.status==="active"&&war.divine===true&&
+      String(war.apDisabledLordId||"")===owner&&current>Number(war.graceUntilTurn||0)&&current<=Number(war.endsTurn||0));
+  }
   function endTurn(s) {
     const b=s.combat?.active?s.combat:null;let simulated=0;
     if(b){
@@ -10044,7 +10049,7 @@ function blockRatingFor(unit,category="melee") {
       if(s.player.hp<=0){s.player.status="dead";s.gameOver={reason:"The Demon Lord was killed during the invasion.",turn:s.meta.turn,day:s.meta.day};addEvent(s,"gameover","The Demon Lord was killed while the world turn was passing. The dungeon has fallen.");}
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
     }else advanceGlobalTurn(s);
-    s.player.ap=s.player.apMax;
+    if(!isDemonLordWarAPRegenerationDisabled(s.world,s.player.id,s.meta.turn))s.player.ap=s.player.apMax;
     for(const u of s.units||[])if(u.status==="active")u.worldBP=movementProfile(u).bp;
     if(!b?.active){
       const floorGroups=new Map();
