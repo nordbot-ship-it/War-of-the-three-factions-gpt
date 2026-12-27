@@ -14,6 +14,7 @@
     human:10,slime:5,rat:30,bat:45,wolf:25,goblin:12,kobold:18,orc:8,
     dark_elf:14,dragon:6,fairy:28,vampire:12,fallen_angel:16
   });
+  const list=value=>Array.isArray(value)?value:[];
   const tileMapCache=new WeakMap();
   let heapSequence=0;
 
