@@ -62,7 +62,14 @@ function rivalSimulationStateFromRecord(lord) {
 }
 function deriveRivalKnownDungeonIds(lord,sim=null,currentTurn=null) {
  const state=sim||rivalSimulationStateFromRecord(lord);
- return freshRivalReportedDungeonIds(state,currentTurn);
+ const intel=state?.world?.intelligence?.demonLord||{};
+ const reports=Array.isArray(intel.reports)?intel.reports:[];
+ const dossierCount=Object.keys(intel.dossiers?.dungeons||{}).length;
+ // Once any dungeon report/dossier exists, fresh report-backed discoveries are
+ // authoritative, including an empty result after reports become stale.
+ if(reports.length||dossierCount)return freshRivalReportedDungeonIds(state,currentTurn);
+ return Array.isArray(lord?.knownDungeonIds)
+  ?[...new Set(lord.knownDungeonIds.map(String))]:[];
 }
 function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  const actor = { ...(incoming || {}) };
