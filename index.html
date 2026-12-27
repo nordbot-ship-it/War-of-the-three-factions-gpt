@@ -2111,6 +2111,15 @@ window.FantasyWars=Object.freeze({
   }},"*");
   return {status:"starting",warId:war.id,territoryId:tileId,defenderCount:defenders.length||12};
  },
+ resolvePlayerConquestChoice:(choiceId,territoryChoice,vassalId=null)=>{
+  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+  const result=window.WorldRaidScheduler.resolvePendingConquestChoice(
+   state.world,state.dungeonState,String(choiceId),String(territoryChoice||"absorb"),vassalId,state.day||1
+  );
+  syncWorldRaidStateToDungeon();renderWarManagementPanel();renderGame();
+  if($("game").classList.contains("active"))drawMap("game");
+  return result;
+ },
  resolveUrbanAssault:(options={})=>{
   const pending=state?.pendingUrbanAssault||null;
   const assault=options.assault||pending;
@@ -2405,13 +2414,38 @@ function renderWarManagementPanel(){
   }).filter(item=>["city","town","port","castle","capital"].includes(item.feature));
  const uniqueUrbanTargets=[...new Map(urbanTargets.map(item=>[item.territoryId,item])).values()];
  const urbanHtml=uniqueUrbanTargets.map(item=>'<option value="'+escapeCharacterOptionText(item.territoryId)+'">'+escapeCharacterOptionText(item.name)+'</option>').join("");
+ const pendingConquestChoices=Object.values(world.expeditions?.scheduler?.pendingConquestChoices||{})
+  .filter(choice=>choice&&String(choice.victoriousDemonLordId)===playerId);
+ const conquestDecisionRows=pendingConquestChoices.map(choice=>{
+  const choiceId=String(choice.id);
+  const validOverseers=vassals.filter(vassal=>
+   window.WarManagement.canRetainDividedTerritories(player,choice.territoryIds,{
+    vassalId:String(vassal.id),day:Math.max(1,Number(state.day)||1)
+   })
+  );
+  const divideOption=validOverseers.length
+   ?'<option value="divided">Keep territories divided</option>':'';
+  const overseerSelect=validOverseers.length
+   ?'<select id="wmConquestVassal-'+escapeCharacterOptionText(choiceId)+'">'+validOverseers.map(vassal=>
+     '<option value="'+escapeCharacterOptionText(vassal.id)+'">'+escapeCharacterOptionText(vassal.name||vassal.id)+'</option>'
+    ).join("")+'</select>'
+   :'';
+  return '<div class="wm-conquest"><b>'+escapeCharacterOptionText(choice.defeatedLordName||choice.defeatedLordId)+'</b>'+
+   '<span>Defeated Demon Lord · '+escapeCharacterOptionText((choice.territoryIds||[]).length)+' territory/territories transferred</span>'+
+   '<div class="wm-row"><select id="wmConquestMode-'+escapeCharacterOptionText(choiceId)+'">'+
+    '<option value="absorb">Absorb into my domain</option>'+divideOption+
+   '</select>'+overseerSelect+
+   '<button type="button" data-wm-conquest="'+escapeCharacterOptionText(choiceId)+'">Finalize conquest</button></div>'+
+   '</div>';
+ }).join("");
  panel.innerHTML=
- '<style>#warManagementPanel{margin:14px 0 28px;padding:16px;border:1px solid #334650;border-radius:12px;background:#111b21;color:#e6edf0}#warManagementPanel h2{margin:0 0 10px}#warManagementPanel h3{margin:14px 0 7px}#warManagementPanel p,#warManagementPanel small{color:#aebdc4}#warManagementPanel .wm-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#warManagementPanel select,#warManagementPanel input{min-width:150px;padding:8px;background:#1c2a31;color:#fff;border:1px solid #465c67;border-radius:6px}#warManagementPanel button{padding:8px 12px}#warManagementPanel .wm-war,#warManagementPanel .wm-group{display:grid;gap:4px;padding:10px 0;border-top:1px solid #334650}#warManagementPanel .wm-muted{font-size:.88rem;color:#aebdc4}</style>'+
+ '<style>#warManagementPanel{margin:14px 0 28px;padding:16px;border:1px solid #334650;border-radius:12px;background:#111b21;color:#e6edf0}#warManagementPanel h2{margin:0 0 10px}#warManagementPanel h3{margin:14px 0 7px}#warManagementPanel p,#warManagementPanel small{color:#aebdc4}#warManagementPanel .wm-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#warManagementPanel select,#warManagementPanel input{min-width:150px;padding:8px;background:#1c2a31;color:#fff;border:1px solid #465c67;border-radius:6px}#warManagementPanel button{padding:8px 12px}#warManagementPanel .wm-war,#warManagementPanel .wm-group,#warManagementPanel .wm-conquest{display:grid;gap:4px;padding:10px 0;border-top:1px solid #334650}#warManagementPanel .wm-muted{font-size:.88rem;color:#aebdc4}</style>'+
  '<h2>War Management</h2>'+
  '<p>Divine wars use the Evil God rules. Each side may deploy up to 10 parties simultaneously; troops within those parties are uncapped. Ordinary raids keep their existing limits.</p>'+
  '<div class="wm-row"><select id="wmTarget">'+targetHtml+'</select><button id="wmDeclare" '+(player.level<10||!targetOptions.length?"disabled":"")+' type="button">Declare Divine War</button></div><div class="wm-muted">'+escapeCharacterOptionText(status)+'</div>'+
  '<h3>Urban assaults</h3><p>During your divine war against a human country, choose a city, town, port or castle to attack on a 10×10 tactical map.</p>'+
  (uniqueUrbanTargets.length?'<div class="wm-row"><select id="wmUrbanTarget">'+urbanHtml+'</select><button id="wmUrbanStart" type="button">Assault settlement</button></div>':'<p class="wm-muted">No eligible settlements are currently available under an active divine war.</p>')+
+ (conquestDecisionRows?'<h3>Pending conquest decisions</h3><p class="wm-muted">Choose how to settle the defeated Lord’s territories. Divide is shown only when level 5 and a separate living Vassal overseer are available.</p>'+conquestDecisionRows:'')+
  '<h3>Active wars</h3>'+(warRows||'<p class="wm-muted">There are no active wars recorded in this world.</p>')+
  '<h3>Territory groups</h3><p>Level 5 unlocks grouping. Every group, including the main group, needs a living stationed Vassal. An unsupervised group merges after seven days and loses its troops.</p>'+
  '<p><b>Effective AP multiplier:</b> '+Math.round(multiplier*100)+'%</p>'+
@@ -2421,6 +2455,19 @@ function renderWarManagementPanel(){
  '<div class="wm-row"><select id="wmSplitTerritory">'+splitOptions+'</select><select id="wmSplitVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmSplit" type="button" '+(player.level<5||ungrouped.length<=1||!vassalOptions?"disabled":"")+'>Create separate group</button></div>')+
  '<p id="wmFeedback" class="wm-muted" aria-live="polite"></p>';
  const feedback=message=>{const el=panel.querySelector("#wmFeedback");if(el)el.textContent=String(message||"");};
+ panel.querySelectorAll("[data-wm-conquest]").forEach(button=>{
+  button.addEventListener("click",()=>{
+   const choiceId=String(button.getAttribute("data-wm-conquest")||"");
+   const mode=$("wmConquestMode-"+choiceId)?.value||"absorb";
+   const overseer=$("wmConquestVassal-"+choiceId)?.value||null;
+   try{
+    const result=window.FantasyWars.resolvePlayerConquestChoice(choiceId,mode,overseer);
+    feedback("Conquest finalized: "+(mode==="divided"?"territories kept divided":"territories absorbed")+
+     (result?.status==="resolved"?".":"; settlement pending."));
+    renderWarManagementPanel();
+   }catch(error){feedback(error.message);}
+  });
+ });
  panel.querySelector("#wmDeclare")?.addEventListener("click",()=>{
   try{const [type,targetId]=String(panel.querySelector("#wmTarget")?.value||"").split("|");
    if(!type||!targetId)throw new Error("Select a valid target.");
