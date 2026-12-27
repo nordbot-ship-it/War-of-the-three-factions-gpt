@@ -313,3 +313,20 @@ test("Demon Lord Body and Magic investment increase physical and spell damage", 
   assert.ok(physicalAfter > physicalBefore, "Body investment must increase Power damage");
   assert.ok(spellAfter > spellBefore, "Magic investment must increase spell damage");
 });
+
+
+test("magical control durations use Mana and staff; non-magical utility durations do not use staff", () => {
+  const unit = {
+    id: "duration-test", rank: "E", overallRank: "E",
+    statRanks: { Magic: "E", Mana: "E", Knowledge: "E", Body: "E", Power: "E" },
+    equipment: { staff: { kind: "staff", weaponType: "Staff", rank: "F", rating: 1000 } }
+  };
+  const magicControl = { actionType: "control", durationScalingStat: "mana" };
+  const utilityShout = { actionType: "support" };
+  assert.equal(E.skillEffectDuration(magicControl, unit, 10), 11,
+    "a 1000-rated staff adds ten percent to magical Mana-scaled duration");
+  assert.equal(E.skillEffectDuration(utilityShout, unit, 10), 10,
+    "non-magical utility uses Knowledge by default and receives no staff multiplier");
+  const declaredUtility = { actionType: "support", utilityScalingStat: "knowledge" };
+  assert.equal(E.skillEffectDuration(declaredUtility, unit, 10), 10);
+});
