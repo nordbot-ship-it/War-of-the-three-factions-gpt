@@ -79,9 +79,9 @@
       status: 'active',
       kind: data.kind,
       declaredTurn: turn,
-      graceUntilTurn: data.divine ? turn + DIVINE_GRACE_TURNS : turn,
-      startsAttackTurn: data.divine ? turn + DIVINE_GRACE_TURNS + 1 : turn,
-      endsTurn: data.divine ? turn + DIVINE_WAR_TURNS : null,
+      graceUntilTurn: turn,
+      startsAttackTurn: data.divine ? turn + 1 : turn,
+      endsTurn: data.divine ? turn + DIVINE_WAR_TURNS - 1 : null,
       declaredDay: Math.ceil(turn / 3),
       settledTurn: null,
       attacker: clone(data.attacker),
@@ -202,7 +202,7 @@
     const pair = wars.bilateralTruces || [];
     const a = id(attacker?.id || attacker?.demonLordId);
     const b = id(target?.id || target?.demonLordId);
-    return pair.some(truce => current <= integer(truce.untilTurn) &&
+    return pair.some(truce => current >= integer(truce.startsTurn, 1) && current <= integer(truce.untilTurn) &&
       ((id(truce.attackerLordId) === a && id(truce.defenderLordId) === b) ||
        (id(truce.attackerLordId) === b && id(truce.defenderLordId) === a)));
   }
@@ -419,7 +419,7 @@
       if (attackerAlive && defenderAlive) {
         war.truceUntilTurn = current + DIVINE_TRUCE_TURNS;
         world.wars.bilateralTruces = list(world.wars.bilateralTruces);
-        world.wars.bilateralTruces.push({ attackerLordId: war.attacker.demonLordId, defenderLordId: war.defender.demonLordId, untilTurn: war.truceUntilTurn, warId: war.id });
+        world.wars.bilateralTruces.push({ attackerLordId: war.attacker.demonLordId, defenderLordId: war.defender.demonLordId, startsTurn: current + 1, untilTurn: war.truceUntilTurn, warId: war.id });
       }
     }
     if (war.divine && war.apDisabledLordId) {
