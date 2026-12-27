@@ -2013,10 +2013,12 @@
           ?(attackerSeat?.countryId||operation.countryId||"")
           :(defenderSeat?.countryId||""));
         const attackerDeathIds=[...list(outcome.attackerDeathIds),...list(report.attackerDeathIds),
+          ...list(outcome.attackerDeaths),...list(report.attackerDeaths),
           ...list(outcome.attackerRoster).filter(member=>
             ["dead","defeated"].includes(String(member?.status||"").toLowerCase())).map(member=>String(member?.id||""))]
           .map(String);
         const defenderDeathIds=[...list(outcome.defenderDeathIds),...list(report.defenderDeathIds),
+          ...list(outcome.defenderDeaths),...list(report.defenderDeaths),
           ...list(outcome.defenderRoster).filter(member=>
             ["dead","defeated"].includes(String(member?.status||"").toLowerCase())).map(member=>String(member?.id||""))]
           .map(String);
@@ -2103,6 +2105,18 @@
             defeatedLord.status="dead";defeatedLord.territoryIds=[];defeatedLord.territoryCount=0;
             defeatedLord.tileId="";defeatedLord.currentExpeditionId=null;
             defeatedLord.members=[];defeatedLord.vassals=[];defeatedLord.units=[];
+            defeatedLord.armies=object(defeatedLord.armies);defeatedLord.armies.stacks=[];
+            if(defeatedLord===engineState?.player){
+              // The player Lord's live rosters sit beside the player record rather
+              // than inside it. Clear those authoritative arrays after defeat too.
+              engineState.vassals=[];
+              engineState.units=[];
+            }
+            for(const unit of list(settlement.deletedUnits)){
+              if(unit&&typeof unit==="object"){
+                unit.status="dead";unit.hp=0;unit.count=0;
+              }
+            }
             war.defenderEliminated=true;war.defenderEliminatedTurn=day*3;
             if(victoriousDemonLord&&settlement.inheritedUnits?.length){
               if(victoriousDemonLord===engineState?.player){
