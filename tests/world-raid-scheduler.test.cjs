@@ -1708,6 +1708,6 @@ test("aggressive rival Demon Lords can autonomously invoke divine war at level t
     item.attacker?.demonLordId==="dl-aggressor");
   assert.ok(war,"an eligible aggressive level-10 rival should declare a divine war");
   assert.equal(war.divine,true);
-  assert.equal(war.graceUntilTurn,1);
-  assert.equal(game.world.expeditions.scheduler.rivalDemonLords.find(item=>item.id==="dl-aggressor").divineWarAPLockStartTurn,2);
+  assert.equal(war.graceUntilTurn,3,"day-one scheduler declarations use the current third world turn");
+  assert.equal(game.world.expeditions.scheduler.rivalDemonLords.find(item=>item.id==="dl-aggressor").divineWarAPLockStartTurn,4);
 });
