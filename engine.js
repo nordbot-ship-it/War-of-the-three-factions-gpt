@@ -7211,7 +7211,12 @@ function blockRatingFor(unit,category="melee") {
     const blockedStart=p=>s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y&&(r.blocking||r.template==="wall"));
     // Spawn four compact stacks instead of putting four backliners together
     // in the third tile (which exceeds the two-backliner stack limit).
-    const preferredStarts=[
+    const preferredStarts=options?.urbanAssault?[
+      {x:core.x-1,y:core.y},{x:core.x-2,y:core.y},
+      {x:core.x-1,y:core.y-1},{x:core.x-2,y:core.y+1},
+      {x:core.x-3,y:core.y},{x:core.x-3,y:core.y+1},
+      {x:core.x-3,y:core.y-1}
+    ]:[
       {x:entrance.x+1,y:entrance.y},{x:entrance.x+2,y:entrance.y},
       {x:entrance.x+1,y:entrance.y+1},{x:entrance.x+2,y:entrance.y+1},
       {x:entrance.x,y:entrance.y+1},{x:entrance.x+1,y:entrance.y+2},
@@ -7745,11 +7750,11 @@ function blockRatingFor(unit,category="melee") {
     }
     s.dungeon={...(originalDungeon||{}),floors:[baseFloor],rooms:cityWalls,lights:[],conditions:[],
       entrance:{x:0,y:4},core:{x:9,y:4}};
-    s.player.position={x:1,y:4};s.player.currentFloorId="floor-1";
+    s.player.position={x:4,y:4};s.player.currentFloorId="floor-1";
     for(const [index,unit] of (s.units||[]).filter(unit=>unit.status==="active"&&Number(unit.hp)>0).entries()){
-      unit.floorId="floor-1";unit.position={x:1+(index%2),y:3+Math.floor(index/2)%3};
+      unit.floorId="floor-1";unit.position={x:5,y:3+(index%3)};
     }
-    let defenders=list(options.defenders).map(clone);
+    let defenders=Array.isArray(options.defenders)?options.defenders.map(clone):[];
     if(!defenders.length){
       const count=clamp(Math.floor(Number(options.defenderCount)||12),2,100);
       const roles=["tank","melee","rogue","ranged","mage","healer","support"];
@@ -7772,7 +7777,7 @@ function blockRatingFor(unit,category="melee") {
     };
     try{
       startCombat(s,"Urban Assault · "+String(site.name||site.feature||"Settlement"),{
-        objective:"dungeon_clear",adventurers:defenders,partySize:defenders.length,
+        objective:"dungeon_clear",adventurers:defenders,partySize:defenders.length,urbanAssault:true,
         divineWar:true,ignoreDungeonInvaderRestrictions:true,
         dungeonOwnerDemonLordId:String(s.player.id||"player"),territoryId:tileId,
         battleTileId:tileId,targetSite:site,warId,warSide:"attacker"
@@ -11035,7 +11040,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
   }
   function save(s) {
     assertState(s);
-    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","combat","gameOver","vassalChallenge"];
+    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","combat","gameOver","vassalChallenge","pendingUrbanAssaultSettlement"];
     const out={format:"three-factions-dungeon-state",formatVersion:2,state:{}};
     for(const key of allowed)if(s[key]!==undefined)out.state[key]=clone(s[key]);
     // Unit identity and progression persist; their balance and presentation values
