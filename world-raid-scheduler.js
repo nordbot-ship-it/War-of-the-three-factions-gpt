@@ -482,7 +482,7 @@
             countryId:outcome.member.countryId||country.id,memberId:outcome.member.id,fromPartyId:source.id,
             toPartyId:outcome.destinationId||createdParty?.id||null,newPartyId:createdParty?.id||null,
             companionId:companion?.id||null,sourcePartyDissolved:!!resolution?.sourcePartyDeleted,
-            reason:outcome.reasonText,directOffenderIds:primary?moverProfile.directOffenderIds:[],
+            reason:outcome.reasonText,directOffenderIds:outcome.isSingletonSurvivor?[]:moverProfile.directOffenderIds,
             singletonSurvivor:outcome.isSingletonSurvivor===true,deterministic:true
           });
         }
