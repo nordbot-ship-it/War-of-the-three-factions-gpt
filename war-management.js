@@ -1142,7 +1142,7 @@
     }
     // The surviving Lord and all surviving Vassals stationed with the destroyed
     // core must retreat to territory that remains under the Lord's control.
-    if (isHuman || id(lord.tileId) === territoryId || id(lord.currentTerritoryId) === territoryId) {
+    {
       for (const vassal of list(lord.vassals)) {
         if (['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(vassal?.status || 'loyal').toLowerCase()) ||
             Number(vassal?.hp ?? vassal?.maxHp ?? 1) <= 0) continue;
