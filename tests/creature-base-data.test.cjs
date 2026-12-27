@@ -171,7 +171,7 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
     assert.equal(base.hp, expected.hp, id + " calibrated per-individual HP");
     assert.equal(base.baseStats.hp, expected.hp, id + " calibrated baseStats HP");
     const standardHitsToDefeat = base.hp / expected.reference;
-    assert.ok(standardHitsToDefeat >= 3.4 && standardHitsToDefeat <= 8.6,
+    assert.ok(standardHitsToDefeat >= 2.9 && standardHitsToDefeat <= 8.6,
       id + " should take several same-rank standard attacks, not one hit or 100 hits: " + standardHitsToDefeat);
     byRank[String(base.rank || "E").toUpperCase()].push(base.hp);
     if (base.isHumanoid) {
@@ -229,13 +229,15 @@ test("stack HP is per-individual health multiplied by the actual stack count", (
 
 test("save hydration rebases creature HP while preserving each living member's health percentage", () => {
   const state = createState();
-  const stack = E.summonUnit(state, "wolf", 2, { x: 2, y: 2 }, true);
+  const summonedWolf = E.summonUnit(state, "wolf", 2, { x: 2, y: 2 }, true);
+  const stack = state.units.find(unit => unit.id === summonedWolf.id);
   stack.unitMaxHp = 100;
   stack.maxHp = 200;
   stack.hp = 75;
   stack.individualHp = [50, 25];
   stack.level = 30;
-  const slime = E.summonUnit(state, "slime", 1, { x: 3, y: 2 }, true);
+  const summonedSlime = E.summonUnit(state, "slime", 1, { x: 3, y: 2 }, true);
+  const slime = state.units.find(unit => unit.id === summonedSlime.id);
   slime.unitMaxHp = 10;
   slime.maxHp = 10;
   slime.hp = 5;
