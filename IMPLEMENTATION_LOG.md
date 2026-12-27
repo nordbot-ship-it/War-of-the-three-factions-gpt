@@ -1,3 +1,49 @@
+## 2026-12-26 — Unify combat damage, anatomy, equipment and class progression
+
+**Status:** Core implementation and regression coverage committed; final CI and balance simulations pending.
+**Requirements-first commit:** 04e2c5a4beabeb30613e747288523dc3578d6c06.
+**Spec correction:** 188a24d0e4e9a1a0f34ab1fad37cb7fc45342e60 (staff rating conversion: 1,000 → +10%).
+**Current main head before this documentation entry:** 11a5cbe83ca8d65b76257516e54abfd1e7cde817 (the documentation commits below advance main).
+
+### Implemented behavior
+
+- Canonical Human base damage is 1; Demon Lord and each Demon Lord race template base damage is 5. Universal Slime and Wolf base damage are 1. Human and humanoid summon roots have explicit weapon/anatomy metadata.
+- Added explicit humanoid/weapon capability to 140 race-summon roots. All humanoid roots and their generated evolution forms remain at damage 1. Non-humanoid natural damage is stack-calibrated against the single-member Primordial Dragon reference (68); species values remain distinct.
+- Added Martial Gauntlets for all 34 existing material/rank pairs. Added per-class preferred weapon types. Dungeon and world Adventurer creation/hydration assigns preferred gear; class specialization refreshes it. Non-humanoid units cannot equip humanoid weapons/staffs, and invalid legacy gear is stripped during hydration.
+- Reworked tactical physical attack power to round((baseDamage + weaponRating/100) × Power × skillCoefficient). Weapon ratings are flat damage and are no longer multiplied or multiplied by a second gear-rank factor.
+- Reworked spell/healing scaling to base effect × Magic × staff multiplier, with staff multiplier 1 + rating/10000 (1,000 rating = +10%). Magical duration uses the skill's declared scaling stat (Mana by default); non-magical utility duration uses Knowledge by default and receives no weapon/staff damage multipliers.
+- Replaced the Demon Lord's free basic attack actions with unlocked active skills/spells and routed these through the same attack checks. Updated allied, creature and enemy tactical attack handlers and world/autoresolve attack inputs.
+- Changed bilateral injuries to cumulative per-side penalties (arms/hands max50% per side; legs/feet max50% per side). Removed the unexplained 0.75 physical/ranged multiplier.
+- Updated block scoring to weapon block + explicit physical/magical block rating + shield/fortified/status + random. Speed/evasion are excluded. Physical/magical resistance is applied to the appropriate incoming attack category.
+- Ambush stance stealth ends on attack; magical and racial stealth persist until detected.
+- Updated Demon Lord paired stat investment aliases (Body for Power, Magic for Mana) in tactical and world combat. Non-S class specialization raises stat profiles at level50, preserves points and refreshes preferred loadout. S-class specializations start with two S attributes selected by class focus and the remaining attributes at A.
+
+### Files changed
+
+- engine.js, data/monster_catalogue.js, data/race_monster_catalogue.js, items.js, skill-system.js.
+- dev.html, index.html.
+- tests/creature-base-data.test.cjs, tests/defensive-reactions.test.cjs, tests/dungeon-tiles.test.cjs, tests/world-autoresolve.test.cjs.
+- SYSTEMS.md, DESIGN_DECISIONS.md, IMPLEMENTATION_SPEC.md, IMPLEMENTATION_LOG.md.
+
+### Key implementation commits
+
+- 06990a07563a15c54765063f788eb404c5cd3663 — Demon Lord skill-only tactical actions.
+- dc8324cc88ee6078643f5698440945b24016a125 — enemy/allied shared attack inputs.
+- 7d56e094cc84ca15fc2e6602a2cb181e8c888eb8 — world/autoresolve stat/weapon model.
+- ca33fea7d8d712354228abffa04b4832720eea96 — class ID resolution for specialization.
+- 9669fe59e6648278f3513ecb3c71bda3005eecb5 — class-focused S-rank specialization stats.
+- a5dcbcf543b80760425c4a704c435efd06ca8b38 — Human-template Adventurer hydration and preferred loadout refresh.
+- Later source/test follow-ups are included in the current main head referenced above.
+
+### Validation and remaining work
+
+- Inline JavaScript in dev.html passed syntax validation after fixing the combat skill tile renderer.
+- An earlier full CI run reported 12 failures. Follow-up work corrected the 140-vs-132 summon-root fixture count, specialization roster classId lookup, the block fallback, stale dungeon iframe cache expectation, ordinary Adventurer starting-rank profile, and world combat fixtures that still used legacy direct-damage fields. The newest main head has not yet produced a verifiable CI result.
+- The two known intelligence-market failures (currency transfer and stale quote error ordering) are unrelated to this combat scope and had appeared in earlier project runs.
+- Tactical and strategic balance targets (12 E adventurers vs 20 E creatures; Demon Lord level3 vs human levels15–20/25/+5–10; natural stack comparisons) remain to be simulated and tuned. No balance pass is claimed.
+- No save schema/version migration.
+
+---
 ## 2026-12-26 — Reorganize Demon Lord Stats page
 
 **Status:** Implemented. Stats-specific UI regressions and both page-script syntax checks passed. The latest full suite has two known intelligence-market failures and one additional creature-evolution AI failure outside this change.  

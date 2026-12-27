@@ -1,6 +1,19 @@
+### Implementation progress — 2026-12-26
+
+- Canonical Human/Demon Lord profiles, all Demon Lord race profiles, universal base creatures, 140 race summon roots, and generated evolutions have been updated with damage/anatomy data. Humanoid roots/evolutions are fixed to 1 damage; Demon Lord profiles are 5. Universal Wolf and Slime are 1.
+- Martial Gauntlets were generated for all 34 existing material/rank combinations. Class skill profiles now expose preferred weapon types. Adventurer creation/hydration and creature stack creation wire compatible loadouts; non-humanoid gear is stripped/rejected.
+- Tactical physical, spell, healing, support, control, and duration paths use shared stat-based helpers. Demon Lord basic attacks were replaced by unlocked skills. World battle attack power uses flat weapons and stat-scaled spell/physical inputs.
+- Bilateral injury penalties, explicit physical/magical block inputs, resistance application, armor comparison and stealth source handling were unified/updated. No save-version bump or migration.
+- Regression coverage was added for formulas, injuries, block, race/evolution flags, natural stack caps, weapon restrictions, class loadouts and specialization stat profiles. An earlier CI run had 12 failures; several were incorrect fixtures or stale cache expectations and have since been corrected. Final CI validation is not yet available for the newest head.
+
+### Remaining validation / unresolved tuning
+
+- Run the full suite on the current main head and resolve all new failures. The two established intelligence-market failures may remain baseline issues, but must be reported separately from this task.
+- Run tactical and strategic matchup simulations for 12 E-rank Adventurers vs 20 E-rank creatures, Demon Lord level 3 vs human levels 15–20 / 25 / +5–10, and stackable creatures vs a single large Dragon. These balance goals are not claimed as passed yet.
+- The exact numeric per-class S-rank stat-focus profile and any additional S-class level thresholds beyond the existing stat-count-based S+/SS/SSR progression remain tuning points; no unsupported thresholds have been invented.
 ## Current task: Unify combat damage, anatomy, creature equipment, and class loadouts
 
-**Status:** Requirements recorded; implementation in progress.  
+**Status:** Core code and regression tests committed; final CI and balance validation pending.  
 **Date:** 2026-12-26  
 **Task type:** Replace divergent damage calculations with one shared stat-driven pipeline; correct body-part penalties; normalize humanoid, monster, adventurer, and Demon Lord attack data; assign anatomy/equipment capability and class weapon preferences.  
 **Requirements source:** Current user requirements and clarifications in this conversation, including the prior combat audit discussion.  
@@ -84,7 +97,7 @@
 - First inspect the existing catalogue structure and base summonable creatures for every race. Set humanoid/weapon-use metadata on those base definitions, then ensure all attached evolution, veterancy, generated forms, spawned copies and save/load representations inherit or preserve the metadata.
 - Check whether a canonical Human creature already exists in `data/monster_catalogue.js`. If it does, make Adventurers use it as their base race/template; if not, add a canonical Human entry and connect Adventurer creation to it.
 - Inspect class definitions in the full class catalogue and all adventurer spawn/loadout/autoresolve creation paths before choosing a preferred weapon schema.
-- Audit weapon rating semantics and staff rating semantics separately. Weapon rating is flat weapon damage divided by 100; staff rating produces a percentage increase of 1 + effective rating/1000. Ensure rank adjustments are applied exactly once.
+- Audit weapon rating semantics and staff rating semantics separately. Weapon rating is flat weapon damage divided by 100; staff rating produces a percentage increase of 1 + effective rating/10000. Ensure rank adjustments are applied exactly once.
 - No schema migration or save-version change. Existing saved creatures/adventurers must receive safe catalogue defaults at hydration where fields are absent, without overwriting explicit valid species values.
 
 ### Expected implementation areas (verify actual current paths before changing)

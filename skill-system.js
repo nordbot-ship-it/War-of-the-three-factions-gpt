@@ -52,7 +52,7 @@
   };
   const norm = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
   const className = c => String(c?.class_name||c?.className||c?.name||c?.id||"Unknown Class");
-  const classId = c => String(c?.id||c?.key||norm(className(c)));
+  const classId = c => String(c?.id||c?.key||c?.classId||norm(className(c)));
   function categoryOf(c) {
     const raw=String(c?.category||c?.broadCategory||c?.broad_category||c?.class_category||c?.type||c?.role||"").toLowerCase();
     if(raw.includes("tank")||raw.includes("defend"))return "Tank";
@@ -301,13 +301,26 @@
     p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50});
     p.classUnlocks.push({classId:next.classId,level:1,specializedAt:50});
     p.currentClassId=next.classId;p.currentClassLevel=1;p.characterLevel=Math.max(50,Number(totalLevel)||50);
+    unit.classId=next.classId;unit.className=next.className;unit.classCategory=next.category;unit.classRank=next.rank;
+    unit.preferredWeaponTypes=Array.isArray(next.preferredWeaponTypes)?next.preferredWeaponTypes.slice():[];
+    const rankOrder=["F","E","D","C","B","A","S"],targetIndex=Math.max(0,rankOrder.indexOf(String(next.rank||"F").toUpperCase()));
+    unit.statRanks=unit.statRanks&&typeof unit.statRanks==="object"?unit.statRanks:{};
+    const category=String(next.category||"").toLowerCase();
+    const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
+    for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
+      const targetStatRank=String(next.rank).toUpperCase()==="S"?(sStats.includes(stat)?"S":"A"):String(next.rank).toUpperCase();
+      const current=String(unit.statRanks[stat]||"F").toUpperCase(),currentIndex=rankOrder.indexOf(current),targetStatIndex=rankOrder.indexOf(targetStatRank);
+      if(currentIndex<targetStatIndex)unit.statRanks[stat]=targetStatRank;
+    }
+    unit.rank=rankOrder[Math.max(targetIndex,...Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0))];
+    unit.overallRank=unit.rank;
     const skill=grant(unit,"active",next,50,hashSeed(unit.id+":specialize:"+next.classId));
     if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":1:active";
-    return {progression:JSON.parse(JSON.stringify(p)),active:skill};
+    return {progression:JSON.parse(JSON.stringify(p)),active:skill,rank:unit.rank,statRanks:{...unit.statRanks}};
   }
   function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
-  function staffEffectMultiplier(staffRating=0){return 1+Math.max(0,Number(staffRating)||0)/1000;}
+  function staffEffectMultiplier(staffRating=0){return 1+Math.max(0,Number(staffRating)||0)/10000;}
   function scaledValue(base,multiplier=1){return Math.max(0,Number(base)||0)*Math.max(0,Number(multiplier)||0);}
   function resolveValues(skill,staffRating=0,scaling={}) {
     const action=String(skill?.actionType||"").toLowerCase();

@@ -21351,6 +21351,7 @@
     "human_paladin","human_battlemage","human_saint","human_warcaptain","human_hero","human_archon",
     "oni_imp","oni_brute","oni_shaman","oni_ogrekin","oni_dancer","oni_hornguard","oni_champion",
     "oni_magi","oni_tyrant","oni_warlord","oni_calamity","oni_demonking",
+    "demonic_fiendling",
     "demonic_fiendling","demonic_succubus","demonic_hellknight","demonic_doomcaster",
     "demonic_overlord","demonic_soulreaper","demonic_archfiend","demonic_pitlord",
     "elf_glimmer","elf_woodguard","elf_moonbow","elf_dryad","elf_spellweaver","elf_grovewarden",
@@ -21368,7 +21369,7 @@
     "fallen_angel_inquisitor","fallen_angel_harbinger","fallen_angel_archseraph","fallen_angel_abyssal"
   ]);
   const maximumNaturalStackDamage = 68;
-  const maxStackForNaturalDamage = size => size >= 8 ? 1 : size >= 5 ? 2 : size >= 3 ? 3 : size >= .8 ? 4 : 10;
+  const maxStackForNaturalDamage = size => { const value=Math.min(10,Math.max(.1,Number(size)||1)); if(value>=8)return 1; if(value>=5)return 2; if(value>=3)return 3; if(value>=.8)return 4; return Math.min(10,Math.ceil(4+Math.round((.8-value)*10))); };
   for (const entry of entries) {
     entry.isHumanoid = humanoidBaseSummons.has(entry.id);
     entry.canUseWeapons = entry.isHumanoid;
@@ -21787,7 +21788,8 @@
         evolved.damage = 1;
         if (evolved.baseStats && typeof evolved.baseStats === "object") evolved.baseStats.damage = 1;
       } else {
-        const stackLimit = evolved.size >= 8 ? 1 : evolved.size >= 5 ? 2 : evolved.size >= 3 ? 3 : evolved.size >= .8 ? 4 : 10;
+        const evolvedSize=Math.min(10,Math.max(.1,Number(evolved.size)||1));
+        const stackLimit=evolvedSize>=8?1:evolvedSize>=5?2:evolvedSize>=3?3:evolvedSize>=.8?4:Math.min(10,Math.ceil(4+Math.round((.8-evolvedSize)*10)));
         evolved.damage = Math.min(Math.max(0, Number(evolved.damage) || 0), Math.floor(68 / stackLimit));
         if (evolved.baseStats && typeof evolved.baseStats === "object") evolved.baseStats.damage = evolved.damage;
       }

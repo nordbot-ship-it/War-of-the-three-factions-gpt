@@ -602,3 +602,38 @@ The three main cohorts are each split into three sub-cohorts. The global player-
 Rival Lords' summoned creature stacks retain XP, level progression, evolution stage, and compact selected skill IDs in the unified record. They automatically evolve at the existing creature milestones (levels 30, 60, and 100) while running in the world simulation. Full skill definitions, passive effects, playstyle, and personalities are deferred. When a world-raid operation is ready to resolve, the parent loads only the involved Lord records from the unified database, hydrates the actual evolved-form unit profiles, and supplies the real roster to the autoresolver. Combat results are copied back into the Lord's engine state, which is then returned to deferred form before persistence; the world scheduler keeps only a lightweight roster. Rival-owned dungeon sites also use their owner's hydrated defending roster instead of a generic rank-based garrison. The current code preserves chosen skill IDs between raids so hydration does not reroll skills each time. The separate Veterancy system supplies career records and eligible Veteran active-skill upgrades when unit profiles hydrate.
 
 The reusable cohort processor is wired to real rival engine states. Its concrete actions include legal dungeon room and wall construction, traps, creature summoning, approved special conditions, dungeon floors, floor lighting, weapon/armor crafting and equipment, Zenny production, Vassal intelligence dispatch, and prisoner interrogation; every charged action uses the same engine methods and AP costs as the player. The ten Playstyles weight these legal actions toward their preferred strategies without excluding alternatives. Rival intelligence missions select from compact shared-world target snapshots, persist the target dossier needed for the report, advance to due time within the nine-turn cohort window, and return Vassals before the record is saved. Future integrations include Vassal acquisition/challenges, intelligence buying/selling and diplomatic deals, broader diplomacy, territorial expansion, expedition movement, cross-cohort battle resolution, and conquest/absorption.
+
+## Shared tactical damage, defense, and creature anatomy
+
+### Attack power and effect scaling
+
+All tactical combatants use shared hit, formation, defensive reaction, armor, resistance, status, injury, durability, and HP resolution. The Demon Lord has no free basic attack: the player chooses from unlocked active skills and spells. Enemy adventurers, allied units, Vassals, and creatures use the same physical/magical calculation helpers for their applicable attacks.
+
+- Humanoid natural/base damage is 1. The canonical Human template is the source of Adventurer body data. The Demon Lord template and each Demon Lord race template use base damage 5.
+- A physical action calculates round((baseDamage + flatWeaponDamage) × PowerScaling × skillCoefficient). An ordinary physical action has coefficient 1; a 120% skill has coefficient 1.2. Round once at the pre-defense attack-power boundary, then apply the remaining combat checks and modifiers.
+- Weapon rating is flat damage: effective rating / 100. A weapon rated 1,000 contributes 10 damage. It is not a damage multiplier. Catalogue ratings already encode their weapon progression; do not apply an additional weapon rank multiplier.
+- A spell calculates round(baseSpellDamage × MagicScaling × StaffMultiplier). StaffMultiplier is 1 + effectiveStaffRating / 10000; a 1,000-rated staff therefore adds 10%. Healing uses the same base-healing × Magic × staff calculation.
+- Magical buffs, debuffs, and control effects scale their base duration using the skill's duration stat (Mana by default for magical effects), then the applicable staff bonus. Non-magical utility effects can choose Knowledge or another declared utility stat for duration scaling and do not receive weapon/staff or damage multipliers.
+- Class/role does not add a separate base-damage number. A Healer's weapon damage comes from the shared physical formula and the item equipped.
+- Physical attacks are reduced by physical resistance; spells/control/debuff attacks are reduced by magical resistance. These resistances are read by the shared incoming-damage calculation.
+- World/autoresolve is an aggregate single-roll model rather than a tactical turn simulation, but its attack-power inputs now use the same flat-weapon and Magic/Power/staff semantics. Tactical and world outcomes must still be validated separately.
+
+### Injury, block, armor, and stealth
+
+- Arm and hand damage accumulates by side. Each left/right arm-plus-hand pair contributes up to a 50% physical weapon-output penalty. The two sides combine to a maximum 100% penalty.
+- Leg and foot damage accumulates by side. Each left/right leg-plus-foot pair contributes up to a 50% movement/evasion penalty. Both sides combine to a maximum 100% penalty.
+- The block score includes the defender's weapon block value, physical block rating for physical attacks or magical block rating for magical attacks, shield bonuses, fortified/status bonuses, and the random roll. Speed and evasion are only dodge/evasion inputs and never contribute to the block score. If no explicit block rating exists, it defaults to zero.
+- The final attack-power-versus-armor comparison remains after the earlier defensive reactions. Armor takes durability damage and the surviving hit is applied through the shared incoming-damage path.
+- Ambush stance is consumed when attacking. Magical skill stealth and racial invisibility are not automatically revealed by attacking; they persist until detected through normal detection rules.
+
+### Creature anatomy and natural attack balance
+
+- Every root race summon has explicit isHumanoid and canUseWeapons fields. Generated evolution forms inherit these fields; humanoid evolved forms stay at base damage 1.
+- Canonical Human and humanoid race summon base damage is 1. The universal Slime is 1; the universal Wolf is 1. The Demon Lord is 5.
+- Non-humanoid species retain individual natural attacks. Their base damage is calibrated against the maximum legal stack size so aggregate natural stack damage does not automatically exceed the single-member Primordial Dragon reference (68). This 68-point cap is an initial balance guard, not a final species-by-species balance verdict; encounter simulations may tune it.
+- Non-humanoid creatures cannot equip ordinary humanoid weapons or staffs. Existing saved equipment that violates this anatomy rule is removed during profile hydration; saves are not migrated or version-bumped.
+- Martial Gauntlet is a supported weapon type with entries for every existing material/rank pair. Class skill profiles provide preferred weapon types; generated and hydrated Adventurers equip a suitable item in their preferred order. Specialization refreshes the weapon preference and loadout.
+- Adventurers use the canonical Human template for base HP, size, speed, range, and damage. Ordinary field Adventurers remain F-stat-profiled until their level-50 specialization. Specialization applies the new class-rank stat profile while preserving allocated stat points. S-rank profiles begin with two class-focus S attributes and the remaining attributes at A; the focus is Body/Power for physical classes, Magic/Mana for Mage, Magic/Knowledge for Healer, and Knowledge/Mana for Support.
+- Demon Lord Power investment is the canonical Body investment; Magic investment is the canonical Magic investment. Tactical and strategic calculations read those canonical investment pools for both paired attributes.
+
+No save format or save-version change is part of these rules.
