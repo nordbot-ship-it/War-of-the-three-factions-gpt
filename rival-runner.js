@@ -692,9 +692,24 @@ function buildRivalDiplomacyDelta(context,baseline,deltaId){
  return {id:String(deltaId||""),countryBalances:balances,countryIntel,diplomacy:diplomacyDelta,
   transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
 }
-async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,diplomacyContext,onRecordsSaved}){
+async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,diplomacyContext,onRecordsSaved,warContext={}}){
  const runtimeStates=new Map();
  const diplomacyBaseline=captureRivalDiplomacyBaseline(diplomacyContext);
+ const warAwareIO={
+  loadRecords:async ids=>{
+   const records=await io.loadRecords(ids);
+   return records.map(lord=>{
+    const lock=warContext?.[String(lord.id)];
+    if(lock){
+     lord.divineWarCooldownUntilTurn=Math.max(Number(lord.divineWarCooldownUntilTurn)||0,Number(lock.divineWarCooldownUntilTurn)||0);
+     lord.divineWarAPLockStartTurn=Math.max(Number(lord.divineWarAPLockStartTurn)||0,Number(lock.divineWarAPLockStartTurn)||0);
+     lord.divineWarAPLockUntilTurn=Math.max(Number(lord.divineWarAPLockUntilTurn)||0,Number(lock.divineWarAPLockUntilTurn)||0);
+    }
+    return lord;
+   });
+  },
+  saveRecords:records=>io.saveRecords(records)
+ };
   const strategy={
    seed,batchSize:50,maxActions:1000,
    onBatchProgress:onProgress,
@@ -788,7 +803,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     return {refreshed,intelResults,demonLordLevelsGained,evolutions};
    }
   };
- const result=await simulation.processDueCohorts(index,targetGlobalTurn,io,strategy);
+ const result=await simulation.processDueCohorts(index,targetGlobalTurn,warAwareIO,strategy);
  return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline,String(index.databaseId||"rivals")+"|"+String(targetGlobalTurn))};
 }
 
