@@ -95,7 +95,10 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.equal(base.mechanics.length, 0);
 
   setKnowledge(state.player, "D");
-  assert.ok(!E.demonLordKnowledgeCodex(state).mechanics.some(item => item.id === "progression_requirements"));
+  const dRankKnowledge = E.demonLordKnowledgeCodex(state);
+  assert.ok(!dRankKnowledge.mechanics.some(item => item.id === "progression_requirements"));
+  assert.ok(dRankKnowledge.mechanics.some(item => item.id === "vassal_expeditions"),
+    "D-rank Knowledge should reveal Vassal field-intelligence expeditions");
   setKnowledge(state.player, "C");
   const cRankKnowledge = E.demonLordKnowledgeCodex(state);
   const progressionInsight = cRankKnowledge.mechanics.find(item => item.id === "progression_requirements");
@@ -109,6 +112,12 @@ test("Demon Lord Knowledge reveals lore and mechanics by rank, while adventurers
   assert.ok(deep.mechanics.some(item => item.id === "vassal_expeditions"));
   assert.ok(deep.mechanics.some(item => item.id === "progression_requirements"));
   assert.match(deep.mechanics.find(item => item.id === "progression_requirements").text, /C-rank Knowledge reveals the exact experience threshold/i);
+
+  const earlyUnlock = createState();
+  earlyUnlock.player.level = 3;
+  setKnowledge(earlyUnlock.player, "E");
+  assert.ok(E.demonLordKnowledgeCodex(earlyUnlock).mechanics.some(item => item.id === "vassal_expeditions"),
+    "Demon Lord level 3 independently reveals Vassal field-intelligence expeditions");
 
   const country = initializeCountry(state, 30000);
   const party = E.getAdventurerParties(state, country.id)[0];
@@ -131,7 +140,14 @@ test("vassal field missions require Knowledge, a valid disguise, weapon, food, Z
     disguiseAsHuman: true, combatReady: true
   }), /Knowledge has not yet revealed/i);
 
-  setKnowledge(state.player, "A");
+  setKnowledge(state.player, "D");
+  vassal.level = 9;
+  assert.throws(() => E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id, targetType: "world", durationDays: 2,
+    disguiseAsHuman: false, combatReady: false
+  }), /level 10 or higher/i,
+  "D-rank Knowledge reveals the feature, but the Vassal still must meet the level-10 field-readiness requirement");
+  vassal.level = 10;
   assert.throws(() => E.startDemonLordIntelOperation(state, {
     vassalId: vassal.id, targetType: "world", durationDays: 2,
     disguiseAsHuman: true, combatReady: true
@@ -184,6 +200,32 @@ test("vassal field missions require Knowledge, a valid disguise, weapon, food, Z
   assert.equal(vassal.intelMissionId, undefined);
   assert.equal(vassal.fieldLocation.type, "home");
   assert.ok(E.getIntelligenceDashboard(state).reports.some(report => report.type === "field_survey"));
+});
+
+test("Demon Lord level 3 unlocks Vassal field intelligence without D-rank Knowledge", () => {
+  const state = createState();
+  state.player.level = 3;
+  setKnowledge(state.player, "E");
+  state.player.ap = 100;
+  state.inventory.gold = 1000;
+  state.inventory.rations = 4;
+  const vassal = addFieldVassal(state, {
+    id: "level-three-intel-vassal",
+    equipment: { weapon: { kind: "weapon", name: "Bronze Sword", durability: 100 } }
+  });
+
+  const mission = E.startDemonLordIntelOperation(state, {
+    vassalId: vassal.id,
+    targetType: "world",
+    targetId: "world",
+    targetName: "The wider world",
+    durationDays: 2,
+    method: "scouting",
+    disguiseAsHuman: false,
+    combatReady: true
+  });
+  assert.equal(mission.status, "active");
+  assert.equal(vassal.intelMissionId, mission.id);
 });
 
 test("hidden future world events remain hidden until an intelligence operation discovers a warning", () => {
@@ -576,7 +618,7 @@ test("the Demon Lord can interrogate a prisoner once, with Knowledge determining
 
 test("rival AI selects a Vassal, operation, target and AP cost, buying only the missing travel rations", () => {
   const state = createState();
-  setKnowledge(state.player, "A");
+  setKnowledge(state.player, "D");
   state.player.ap = 100;
   state.player.apMax = 100;
   state.inventory.gold = 1000;
