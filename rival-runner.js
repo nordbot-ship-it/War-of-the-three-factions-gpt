@@ -658,8 +658,8 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     const firstDiplomacyDay=Math.max(1,Math.floor(Number(diplomacy.lastProcessedDay)||0)+1);
     for(let day=firstDiplomacyDay;day<=finalDay;day++){sim.meta.day=day;engine.processDiplomacyTurn(sim);}
     sim.meta.day=finalDay;
-    mergeRivalDemonLordSimulationWorldIntoContext(diplomacyContext,sim.world,lord.id);
     const intelResults=engine.tickIntelOperations(sim);
+    mergeRivalDemonLordSimulationWorldIntoContext(diplomacyContext,sim.world,lord.id);
     const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
     syncRivalDemonLordRecordFromState(lord,sim);
     delete sim.world.rivalDemonLordIntelTargets;
