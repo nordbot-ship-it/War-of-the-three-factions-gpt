@@ -900,6 +900,7 @@
     }
     let best=null,bestScore=-Infinity;
     for(const site of candidates){
+      if(warManagement?.isTerritoryProtected(world,site.tileId,day))continue;
       if(site.ownerDemonLordId&&warManagement?.isProtectedFromOutside(world,{type:"demon_lord",id:String(site.ownerDemonLordId)},day*3))continue;
       if(HOSTILE_OBJECTIVES.has(mission)&&String(site.ownerCountryId||"")===String(country.id)&&!partyHasVendetta(party,site,registry))continue;
       const distance=estimateDistance(world,tiles,origin,site.tileId,options);
