@@ -35,7 +35,8 @@ test("Human and Demon Lord canonical base profiles live in the creature catalogu
   assert.equal(templates.human.isBaseCharacterTemplate, true);
   assert.equal(templates.human.summonable, false);
   assert.equal(templates.human.baseXP, 50);
-  assert.equal(templates.human.hp, 65);
+  assert.equal(templates.human.hp, 45);
+  assert.equal(templates.human.baseStats.hp, 45);
   assert.equal(templates.human.damage, 1);
   assert.equal(templates.human.isHumanoid, true);
   assert.equal(templates.human.canUseWeapons, true);
@@ -70,6 +71,7 @@ test("Human and Demon Lord canonical base profiles live in the creature catalogu
     assert.equal(definition.isHumanoid, true);
     assert.equal(definition.canUseWeapons, true);
     assert.equal(definition.baseResources.hp, 100);
+    assert.equal(definition.baseStats.hp, 100);
   }
 });
 
@@ -133,16 +135,45 @@ test("Human and Demon Lord base-character templates cannot be summoned as dungeo
 });
 
 
-test("race summon base forms explicitly carry anatomy and compatible evolutions", () => {
+test("creature health pools follow the shared rank-specific weapon, staff, skill, size, and resistance model", () => {
   const baseIds = window.GameRaceMonsterCatalog.creatureIds.filter(id => !/_evo[123]$/.test(id));
   assert.equal(baseIds.length, window.GameRaceMonsterCatalog.baseCreatureCount);
   assert.equal(baseIds.length, 140);
+  const calibration = window.GameRaceMonsterCatalog.healthCalibration;
+  const statRankMultiplier = { F:.75, E:1, D:1.25, C:1.6, B:2.1, A:2.8, S:3.8 };
+  const rankIndex = { F:0, E:1, D:2, C:3, B:4, A:5, S:6 };
+  const expectedHealth = definition => {
+    const rank = String(definition.rank || "E").toUpperCase();
+    const rating = calibration.rankEquipmentRatings[rank];
+    const powerScale = statRankMultiplier[rank] * (1 + ((rankIndex[rank] ?? 1) - 1) * .12);
+    const physical = Math.round((1 + rating.weapon / 100) * powerScale * calibration.standardPhysicalSkillCoefficient);
+    const magical = Math.round(calibration.standardSpellBaseDamage * powerScale * (1 + rating.staff / 10000));
+    const physicalResistance = Math.max(0, Math.min(.85, Number(definition.physicalResistance ?? definition.baseStats?.physicalResistance) || 0));
+    const magicalResistance = Math.max(0, Math.min(.85, Number(definition.magicalResistance ?? definition.baseStats?.magicalResistance) || 0));
+    const reference = Math.max(1, physical * (1 - physicalResistance), magical * (1 - magicalResistance));
+    const size = Math.max(.1, Math.min(10, Number(definition.size) || 1));
+    const sizeFactor = calibration.sizeFactorBase + Math.min(calibration.sizeFactorMaxBonus, size * calibration.sizeFactorPerSize);
+    const defense = Math.max(0, Number(definition.baseStats?.defense ?? definition.defense) || 0);
+    const defenseFactor = 1 + Math.min(calibration.defenseFactorMaxBonus, defense * calibration.defenseFactorPerPoint);
+    const raceFamily = String(definition.raceFamily || definition.raceSummonRequirement || definition.race || "").toLowerCase();
+    const elite = rank === "S" && (raceFamily === "dragon" || /golem/i.test(definition.name)) ? calibration.sRankDragonGolemMultiplier : 1;
+    return { hp: Math.max(1, Math.round(reference * calibration.standardHitBudget * sizeFactor * defenseFactor * elite)), reference };
+  };
+  const ranks = ["F", "E", "D", "C", "B", "A", "S"];
+  const byRank = Object.fromEntries(ranks.map(rank => [rank, []]));
   for (const id of baseIds) {
     const base = units[id];
     assert.ok(base, "missing base summon " + id);
     assert.equal(typeof base.isHumanoid, "boolean", id + " needs explicit humanoid anatomy");
     assert.equal(typeof base.canUseWeapons, "boolean", id + " needs explicit weapon capability");
     assert.equal(base.canUseWeapons, base.isHumanoid, id + " weapon capability must match its anatomy");
+    const expected = expectedHealth(base);
+    assert.equal(base.hp, expected.hp, id + " calibrated per-individual HP");
+    assert.equal(base.baseStats.hp, expected.hp, id + " calibrated baseStats HP");
+    const standardHitsToDefeat = base.hp / expected.reference;
+    assert.ok(standardHitsToDefeat >= 3.4 && standardHitsToDefeat <= 8.6,
+      id + " should take several same-rank standard attacks, not one hit or 100 hits: " + standardHitsToDefeat);
+    byRank[String(base.rank || "E").toUpperCase()].push(base.hp);
     if (base.isHumanoid) {
       assert.equal(base.damage, 1, id + " humanoid base damage");
       assert.equal(base.baseStats.damage, 1, id + " humanoid baseStats damage");
@@ -152,19 +183,79 @@ test("race summon base forms explicitly carry anatomy and compatible evolutions"
       assert.ok(evolved, "missing evolution " + id + "_evo" + stage);
       assert.equal(evolved.isHumanoid, base.isHumanoid, id + " evolution anatomy");
       assert.equal(evolved.canUseWeapons, base.canUseWeapons, id + " evolution weapon capability");
-      if (base.isHumanoid) {
-        assert.equal(evolved.damage, 1, id + " evolved humanoid damage");
-        assert.equal(evolved.baseStats.damage, 1, id + " evolved humanoid baseStats damage");
-      }
-      assert.ok(evolved.damage * E.maxStackForSize(evolved.size) <= 68,
-        id + " evolved natural stack output must not exceed the single Primordial Dragon reference");
+      const hpMultiplier = [1, 1.35, 1.8, 2.4][stage];
+      assert.equal(evolved.hp, Math.round(base.hp * hpMultiplier), id + " evolution HP multiplier");
+      assert.equal(evolved.baseStats.hp, Math.round(base.hp * hpMultiplier), id + " evolution baseStats HP");
+      const expectedDamage = base.isHumanoid ? 1 : Math.max(1, Math.round(base.damage * hpMultiplier));
+      assert.equal(evolved.damage, expectedDamage, id + " natural damage only follows its existing evolution multiplier");
+      assert.equal(evolved.baseStats.damage, expectedDamage, id + " evolved natural damage remains in baseStats");
     }
-    assert.ok(base.damage * E.maxStackForSize(base.size) <= 68,
-      id + " base natural stack output must not exceed the single Primordial Dragon reference");
   }
-  assert.equal(units.slime.damage, 1, "ordinary Slime natural damage must be one");
-  assert.equal(units.dragon_primordial.damage, 68, "single-stack Primordial Dragon keeps its high natural damage");
+  const median = values => {
+    const sorted = values.slice().sort((a,b) => a-b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  };
+  const medians = ranks.map(rank => median(byRank[rank])).filter(Number.isFinite);
+  for (let i = 1; i < medians.length; i++) {
+    assert.ok(medians[i] > medians[i - 1], ranks[i] + " median creature health should exceed the previous rank");
+  }
+  const sRank = baseIds.map(id => units[id]).filter(unit => unit.rank === "S");
+  const dragonGolem = sRank.filter(unit => String(unit.raceFamily || "").toLowerCase() === "dragon" || /golem/i.test(unit.name));
+  const otherS = sRank.filter(unit => !dragonGolem.includes(unit));
+  assert.equal(dragonGolem.length, 3, "the S-rank Dragon and Golem health group includes both Dragons and the Earth Golem");
+  assert.ok(Math.min(...dragonGolem.map(unit => unit.hp)) > Math.max(...otherS.map(unit => unit.hp)),
+    "S-rank Dragons and Golems should have the largest individual base HP pools");
+  assert.equal(units.beast_thunderbird.damage, 37, "non-humanoid authored damage must not be capped by stack size");
+  assert.equal(units.beast_chimera.damage, 45);
+  assert.equal(units.beast_phoenix.damage, 35);
+  assert.equal(units.dragon_primordial.damage, 68);
+  assert.ok(units.beast_thunderbird.damage * E.maxStackForSize(units.beast_thunderbird.size) > 68,
+    "legal stack output may exceed the old single-Dragon reference cap");
+  assert.equal(units.beast_thunderbird_evo1.damage, 50, "evolved natural damage is not recapped");
+  assert.equal(units.slime.damage, 1, "ordinary Slime retains its authored 1 base damage");
+  assert.equal(units.wolf.damage, 7, "ordinary Wolf retains its authored 7 base damage");
   assert.equal(units.vampiric_ancient.damage, 1, "humanoid Vampire base damage remains one");
+});
+
+test("stack HP is per-individual health multiplied by the actual stack count", () => {
+  const state = createState();
+  const stack = E.summonUnit(state, "wolf", 4, { x: 2, y: 2 }, true);
+  assert.equal(stack.unitMaxHp, units.wolf.hp);
+  assert.equal(stack.maxHp, units.wolf.hp * 4);
+  assert.equal(stack.hp, units.wolf.hp * 4);
+  assert.equal(stack.count, 4);
+});
+
+test("save hydration rebases creature HP while preserving each living member's health percentage", () => {
+  const state = createState();
+  const stack = E.summonUnit(state, "wolf", 2, { x: 2, y: 2 }, true);
+  stack.unitMaxHp = 100;
+  stack.maxHp = 200;
+  stack.hp = 75;
+  stack.individualHp = [50, 25];
+  stack.level = 30;
+  const slime = E.summonUnit(state, "slime", 1, { x: 3, y: 2 }, true);
+  slime.unitMaxHp = 10;
+  slime.maxHp = 10;
+  slime.hp = 5;
+  slime.damage = 0;
+
+  const loaded = E.load(state);
+  const evolvedWolf = loaded.units.find(unit => unit.id === stack.id);
+  const loadedSlime = loaded.units.find(unit => unit.id === slime.id);
+  const evolvedDefinition = units.wolf_evo1;
+  assert.equal(evolvedWolf.unitKey, "wolf_evo1", "the saved Wolf still follows its normal level-30 evolution");
+  assert.equal(evolvedWolf.unitMaxHp, evolvedDefinition.hp);
+  assert.equal(evolvedWolf.maxHp, evolvedDefinition.hp * 2);
+  assert.equal(evolvedWolf.count, 2);
+  assert.ok(Math.abs(evolvedWolf.individualHp[0] / evolvedDefinition.hp - .5) < .001);
+  assert.ok(Math.abs(evolvedWolf.individualHp[1] / evolvedDefinition.hp - .25) < .001);
+  assert.ok(Math.abs(evolvedWolf.hp / evolvedWolf.maxHp - .375) < .001);
+  assert.equal(loadedSlime.unitMaxHp, units.slime.hp, "Slime uses the real catalogue health pool");
+  assert.equal(loadedSlime.maxHp, units.slime.hp);
+  assert.ok(Math.abs(loadedSlime.hp / loadedSlime.maxHp - .5) < .001);
+  assert.equal(loadedSlime.damage, 1, "Slime load hydration must not force zero natural damage");
 });
 
 test("Martial Gauntlets exist across every catalogue material and rank", () => {
@@ -224,12 +315,12 @@ test("class specialization raises the stat profile and changes preferred equipme
 });
 
 
-test("universal starter creatures carry explicit anatomy and humanoid base damage", () => {
+test("universal starter creatures carry explicit anatomy and authored natural damage", () => {
   const expected = {
     slime: [false, 1],
     rat: [false, 4],
     bat: [false, 5],
-    wolf: [false, 1],
+    wolf: [false, 7],
     goblin: [true, 1],
     kobold: [true, 1],
     orc: [true, 1],
@@ -242,8 +333,6 @@ test("universal starter creatures carry explicit anatomy and humanoid base damag
     assert.equal(unit.canUseWeapons, humanoid, id + " weapon capability");
     assert.equal(unit.damage, damage, id + " base damage");
     assert.equal(unit.baseStats.damage, damage, id + " baseStats damage");
-    assert.ok(unit.damage * E.maxStackForSize(unit.size) <= 68,
-      id + " natural stack output must remain within the large-single-creature reference");
   }
 });
 
