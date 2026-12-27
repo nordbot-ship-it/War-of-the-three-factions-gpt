@@ -2142,7 +2142,13 @@
                 unit.status="dead";unit.hp=0;unit.count=0;
               }
             }
-            war.defenderEliminated=true;war.defenderEliminatedTurn=day*3;
+            const defeatedLordSide=directLordKill
+              ?(success?defendingSide:attackingSide)
+              :warManagement.sideForParticipant(world,war.id,{type:"demon_lord",id:String(defeatedLord.id)},day*3);
+            if(defeatedLordSide){
+              war[defeatedLordSide+"Eliminated"]=true;
+              war[defeatedLordSide+"EliminatedTurn"]=day*3;
+            }
             if(victoriousDemonLord&&settlement.inheritedUnits?.length){
               if(victoriousDemonLord===engineState?.player){
                 const playerVassals=list(engineState?.vassals),playerUnits=list(engineState?.units);
