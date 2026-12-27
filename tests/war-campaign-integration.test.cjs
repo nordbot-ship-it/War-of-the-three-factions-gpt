@@ -117,6 +117,50 @@ test("rival divine-war campaign deploys up to ten separate parties and never exc
   assert.equal(War.countDeployedWarParties(world, war.id, "attacker", 3), 10);
 });
 
+test("human-country defenders deploy war-tagged parties against a Demon Lord divine-war attacker", () => {
+  const { world, scheduler, engineState, registry, countries } = makeWorld();
+  Scheduler.registerRivalDemonLord(world, actor("dl-attacker-country-war", "A", "country-a", 0, ["A", "B"]));
+  const attacker = scheduler.rivalDemonLords.find(item => item.id === "dl-attacker-country-war");
+  const warSnapshot = War.declareDemonLordWar(world, {
+    turn: 3, declaringLord: attacker,
+    targetType: "human_country", target: { id: "country-b" }
+  });
+  const war = War.getWar(world, warSnapshot.id, 3);
+
+  for (let index = 1; index <= 2; index++) {
+    const memberIds = ["defender-" + index + "-a", "defender-" + index + "-b"];
+    for (const memberId of memberIds) {
+      registry.adventurers[memberId] = {
+        id: memberId, name: memberId, status: "active", hp: 100, maxHp: 100,
+        availableForAdventure: true, countryId: "country-b", rank: "C",
+        overallRank: "C", level: 5, speed: 8, morality: 60
+      };
+    }
+    const partyId = "defender-party-" + index;
+    registry.parties[partyId] = {
+      id: partyId, name: partyId, countryId: "country-b", status: "active",
+      memberIds, worldTileId: "E", lastWorldTileId: "E", worldRaidStatus: "idle"
+    };
+    countries["country-b"].partyIds.push(partyId);
+  }
+
+  const dispatchNPC = options => Expeditions.dispatchNPC(world, tiles, options);
+  const deployed = Scheduler.processRivalDivineWarCampaigns(world, tiles, engineState, scheduler, 1, {
+    globalTurn: 3, dispatchNPC
+  });
+  const defending = deployed.filter(item => item.side === "defender");
+  assert.equal(defending.length, 2);
+  assert.equal(War.countDeployedWarParties(world, war.id, "defender", 3), 2);
+  assert.equal(scheduler.pendingOperations &&
+    Object.values(scheduler.pendingOperations).filter(operation =>
+      operation.warId === war.id && operation.warSide === "defender"
+    ).length, 2);
+  assert.ok(defending.every(item => item.targetTileId === "A" || item.targetTileId === "B"));
+  assert.ok(Object.values(world.expeditions.parties).filter(expedition =>
+    expedition.warId === war.id && expedition.warSide === "defender"
+  ).every(expedition => expedition.kind === "adventurer"));
+});
+
 test("a rival Lord killed in a divine war is eliminated through the canonical defeat helper", () => {
   const { world, scheduler, engineState } = makeWorld();
   Scheduler.registerRivalDemonLord(world, actor("dl-winner", "A", "country-a", 1));
