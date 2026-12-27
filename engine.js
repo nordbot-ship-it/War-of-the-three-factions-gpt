@@ -5300,7 +5300,7 @@ function blockRatingFor(unit,category="melee") {
   function addDemonLordIntelReport(s,report){
     const root=ensureIntelligenceSystems(s),entry={id:uid("intel-report"),turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:50,verified:false,...clone(report)};
     addBoundedIntelReport(root.demonLord.reports,entry);
-    distributeAcquiredIntelReport(s,{type:"player",id:"player"},entry);
+    distributeAcquiredIntelReport(s,actingIntelOwnerRef(s),entry);
     return entry;
   }
   function addOrderIntelReport(s,countryId,report){
