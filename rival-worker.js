@@ -61,3 +61,4 @@ self.onmessage=async({data})=>{
  }catch(error){self.postMessage({type:'error',message:String(error?.message||error),index});}
 };
 self.postMessage({type:'ready'});
+if(typeof module!=="undefined"&&module.exports)module.exports={openDatabase,databaseAdapter};
