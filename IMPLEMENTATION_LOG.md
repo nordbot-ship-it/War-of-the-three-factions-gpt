@@ -1067,3 +1067,46 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - New formation, role-slot, specialized-deployment, reinforcement, or reserve-planning system.
 - Recruitment of evolved creature forms.
 - Demon Lord XP/level requirement, SP amount, or stat-investment balance changes.
+
+
+## 2026-12-26 — Complete canonical shared diplomacy persistence for rival intelligence agreements
+
+**Status:** Implemented and CI-verified.  
+**Specification addendum:** committed before this follow-up's source edits; see `IMPLEMENTATION_SPEC.md` section “Final integration addendum: Canonical shared diplomacy contracts and proposals.”  
+**Final gameplay/test commit:** `3d93a130a662710e0b6d010f9e350b25598d658f`.
+
+### Behavior completed
+
+- Routed all rival diplomacy context hydration and write-back through the actual canonical UI store, `state.dungeonState.world.diplomacy`. The outer `state.world` remains the source for map country adjacency and the cohort index.
+- Added explicit owner identity to rival-created treaties, proposals and diplomacy history. The owner is the persistent Demon Lord ID; player-created legacy records without an owner marker remain player-owned.
+- Rival simulation loads receive canonical shared treaty/proposal/history records and the current country diplomacy records. Their own directed relationships, fear relations, diplomacy day cursor and resolution sequence are reattached from that Lord's private save.
+- Rival simulation saves strip the shared treaty/proposal/history, country registry, country intelligence and shared market objects. They retain only the Lord's own relationships/private diplomacy cursor and their own intelligence/progression state.
+- Made active treaty billing, treaty expiry, daily relationship effects and pending proposal expiry actor-scoped. A rival's cohort cannot bill, expire, or advance another rival's or the player's contract.
+- Made country AI proposal cooldowns actor-specific. One rival's last proposal day does not suppress the player's diplomacy or another rival's opportunity. Rival cohorts also skip the world-wide country-to-country deception sweep, which belongs to the normal world/player diplomacy tick.
+- Reconciled country balances, dossiers, report copies, market transactions, delivery-ledger changes, country treaty IDs, per-actor cooldowns, treaties, proposals, and diplomacy history back into the shared context after daily treaty processing and after Vassal intelligence operations have returned. This ensures newly completed reports are not delayed until the next cohort.
+- Built deterministic, exactly-once cohort deltas that merge by treaty/proposal/history IDs and preserve existing canonical data. Existing delivery-ledger keys can now be updated as well as newly created.
+- A second Lord loading the same context sees an already active/pending intelligence agreement and avoids proposing a duplicate. A Lord's private save does not contain authoritative copies of other Lords' contracts.
+
+### Files changed in this follow-up
+
+- `engine.js` — treaty/proposal/history actor ownership; actor-specific billing, expiry, daily relationship effects and proposal cooldowns; rival-only skips for global deception processing; no duplicate pending intelligence agreement with the same country.
+- `index.html` — load canonical context from `state.dungeonState.world`; merge canonical treaty/proposal/history/country upserts and delivery-ledger updates exactly once.
+- `rival-runner.js` — canonical contract hydration, actor-private relationship/fear/cursor persistence, shared country wallet/intelligence/market/treaty reconciliation, and result delta generation; expose context helpers for focused regression tests.
+- `rival-worker.js` — retained identical context handoff; Worker and page-thread paths use the same runner.
+- `tests/rival-diplomacy-ai.test.cjs` — foreign-contract billing/expiry isolation, per-rival country proposal cooldowns, canonical shared write-back, private save isolation, owner identity, and cross-Lord duplicate prevention.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #1318** on gameplay/test commit `3d93a130a662710e0b6d010f9e350b25598d658f`: **success**, **402 passed, 0 failed**.
+- GitHub Pages build **#2387** on the same commit: **success**.
+- Earlier complete intelligence/home-defense integration run #1315 passed before the final delivery-ledger mutation regression; final run #1318 includes that additional regression.
+- No save schema/version change, migration, or destructive save rewrite.
+
+### Explicit boundaries retained
+
+- No personal-training action or separate XP/training action.
+- No Demon Lord XP/level/SP/stat-investment balance changes in this task.
+- No conquest/annexation or war opportunity analysis (War Update).
+- No independent strategic personal-combat action; physical roster participation is the rule.
+- No new formation/deployment system.
+- No evolved-form recruitment.
