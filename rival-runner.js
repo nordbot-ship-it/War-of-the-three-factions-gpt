@@ -553,7 +553,7 @@ function captureRivalDiplomacyBaseline(context){
  return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),
   diplomacy:cloneRivalData(context.diplomacy||{}),
   transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),
-  deliveryLedgerKeys:new Set(Object.keys(market.deliveryLedger||{})),nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
+  deliveryLedger:cloneRivalData(market.deliveryLedger||{}),nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
 }
 function buildRivalDiplomacyDelta(context,baseline,deltaId){
  if(!context||!baseline)return null;
@@ -573,7 +573,7 @@ function buildRivalDiplomacyDelta(context,baseline,deltaId){
   if(reports.length||Object.keys(dossiers).length)countryIntel.push({countryId:id,reports:cloneRivalData(reports),dossiers});
  }
  const market=context.market||{},transactions=(market.transactions||[]).filter(item=>!baseline.transactionIds.has(String(item.id))),deliveryLedger={};
- for(const [key,value] of Object.entries(market.deliveryLedger||{}))if(!baseline.deliveryLedgerKeys.has(key))deliveryLedger[key]=value;
+ for(const [key,value] of Object.entries(market.deliveryLedger||{}))if(JSON.stringify(value)!==JSON.stringify(baseline.deliveryLedger?.[key]))deliveryLedger[key]=cloneRivalData(value);
  const currentDiplomacy=context.diplomacy||{},beforeDiplomacy=baseline.diplomacy||{};
  const upserts=(key)=>{const prior=new Map((beforeDiplomacy[key]||[]).map(item=>[String(item.id),JSON.stringify(item)]));
   return (currentDiplomacy[key]||[]).filter(item=>!prior.has(String(item.id))||prior.get(String(item.id))!==JSON.stringify(item)).map(cloneRivalData);};
