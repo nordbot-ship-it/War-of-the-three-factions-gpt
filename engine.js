@@ -3699,18 +3699,50 @@ function blockRatingFor(unit,category="melee") {
     else {const existing=s.inventory.items.find(i=>i.key===key);if(existing)existing.count+=count;else s.inventory.items.push({id:uid("item"),key,name:r.name,kind:r.kind,rank:r.rank||null,count});}
     addEvent(s,"crafting",`Crafted ${count} × ${r.name}.`);return clone(s.inventory);
   }
+  const VASSAL_BASELINE_RACE_FAMILIES=Object.freeze({
+    human:"human",slime:"slime",elf:"elf",dark_elf:"elf",dwarf:"dwarf",
+    orc:"oni",goblin:"fairy",dragon:"dragon",vampire:"vampiric",
+    fairy:"fairy",fallen_angel:"fallen_angel"
+  });
+  function medianPositive(values){
+    const sorted=(values||[]).map(Number).filter(value=>Number.isFinite(value)&&value>0).sort((a,b)=>a-b);
+    if(!sorted.length)return 0;
+    const middle=Math.floor(sorted.length/2);
+    return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2;
+  }
+  function normalizedCreatureFamilyHealth(family){
+    const rankStat=CHARACTER_STAT_RANK_MULTIPLIER;
+    const roots=Object.values(UNIT_CATALOG).filter(definition=>
+      Number(definition?.evolution)===0&&
+      String(definition?.raceFamily||definition?.raceSummonRequirement||definition?.race||"").toLowerCase()===family
+    );
+    return medianPositive(roots.map(definition=>{
+      const rank=String(definition.rank||"E").toUpperCase();
+      const overall=1+((RANK_INDEX[rank]??1)-1)*.12;
+      const statMultiplier=rankStat[rank]??1;
+      return Number(definition.hp)/(statMultiplier*overall);
+    }));
+  }
+  const VASSAL_HUMAN_FAMILY_NORMALIZED_HP=normalizedCreatureFamilyHealth("human")||Number(HUMAN_BASE_DEFINITION.hp)||45;
+  function vassalRaceBaseHp(race,fallback=45){
+    const family=VASSAL_BASELINE_RACE_FAMILIES[String(race||"human").toLowerCase()]||String(race||"human").toLowerCase();
+    if(family==="human")return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
+    const normalized=normalizedCreatureFamilyHealth(family);
+    if(!(normalized>0&&VASSAL_HUMAN_FAMILY_NORMALIZED_HP>0))return Math.max(1,Math.round(Number(fallback)||45));
+    return Math.max(1,Math.round(Number(HUMAN_BASE_DEFINITION.hp)*normalized/VASSAL_HUMAN_FAMILY_NORMALIZED_HP));
+  }
   const VASSAL_RACE_BASELINES=Object.freeze({
-    human:{hp:Number(HUMAN_BASE_DEFINITION.hp),damage:1,baseDamage:1,speed:Number(HUMAN_BASE_DEFINITION.speed),range:Number(HUMAN_BASE_DEFINITION.range),size:Number(HUMAN_BASE_DEFINITION.size),role:HUMAN_BASE_DEFINITION.role,isHumanoid:true,canUseWeapons:true},
-    slime:{hp:1000000,damage:1,baseDamage:1,speed:10,range:1,size:1,role:"tank",isHumanoid:false,canUseWeapons:false},
-    elf:{hp:88,damage:1,baseDamage:1,speed:42,range:2,size:1,role:"ranged",isHumanoid:true,canUseWeapons:true},
-    dark_elf:{hp:92,damage:1,baseDamage:1,speed:38,range:2,size:1,role:"ranged",isHumanoid:true,canUseWeapons:true},
-    dwarf:{hp:135,damage:1,baseDamage:1,speed:18,range:1,size:1.1,role:"tank",isHumanoid:true,canUseWeapons:true},
-    orc:{hp:145,damage:1,baseDamage:1,speed:22,range:1,size:1.2,role:"tank",isHumanoid:true,canUseWeapons:true},
-    goblin:{hp:76,damage:1,baseDamage:1,speed:38,range:1,size:.8,role:"rogue",isHumanoid:true,canUseWeapons:true},
-    dragon:{hp:190,damage:15,baseDamage:15,speed:35,range:2,size:2,role:"mage",isHumanoid:false,canUseWeapons:false},
-    vampire:{hp:105,damage:1,baseDamage:1,speed:36,range:1,size:1,role:"rogue",isHumanoid:true,canUseWeapons:true},
-    fairy:{hp:72,damage:1,baseDamage:1,speed:52,range:2,size:.6,role:"mage",isHumanoid:true,canUseWeapons:true},
-    fallen_angel:{hp:125,damage:1,baseDamage:1,speed:32,range:2,size:1,role:"mage",isHumanoid:true,canUseWeapons:true}
+    human:{hp:vassalRaceBaseHp("human"),damage:1,baseDamage:1,speed:Number(HUMAN_BASE_DEFINITION.speed),range:Number(HUMAN_BASE_DEFINITION.range),size:Number(HUMAN_BASE_DEFINITION.size),role:HUMAN_BASE_DEFINITION.role,isHumanoid:true,canUseWeapons:true},
+    slime:{hp:vassalRaceBaseHp("slime"),damage:1,baseDamage:1,speed:10,range:1,size:1,role:"tank",isHumanoid:false,canUseWeapons:false},
+    elf:{hp:vassalRaceBaseHp("elf"),damage:1,baseDamage:1,speed:42,range:2,size:1,role:"ranged",isHumanoid:true,canUseWeapons:true},
+    dark_elf:{hp:vassalRaceBaseHp("dark_elf"),damage:1,baseDamage:1,speed:38,range:2,size:1,role:"ranged",isHumanoid:true,canUseWeapons:true},
+    dwarf:{hp:vassalRaceBaseHp("dwarf"),damage:1,baseDamage:1,speed:18,range:1,size:1.1,role:"tank",isHumanoid:true,canUseWeapons:true},
+    orc:{hp:vassalRaceBaseHp("orc"),damage:1,baseDamage:1,speed:22,range:1,size:1.2,role:"tank",isHumanoid:true,canUseWeapons:true},
+    goblin:{hp:vassalRaceBaseHp("goblin"),damage:1,baseDamage:1,speed:38,range:1,size:.8,role:"rogue",isHumanoid:true,canUseWeapons:true},
+    dragon:{hp:vassalRaceBaseHp("dragon"),damage:15,baseDamage:15,speed:35,range:2,size:2,role:"mage",isHumanoid:false,canUseWeapons:false},
+    vampire:{hp:vassalRaceBaseHp("vampire"),damage:1,baseDamage:1,speed:36,range:1,size:1,role:"rogue",isHumanoid:true,canUseWeapons:true},
+    fairy:{hp:vassalRaceBaseHp("fairy"),damage:1,baseDamage:1,speed:52,range:2,size:.6,role:"mage",isHumanoid:true,canUseWeapons:true},
+    fallen_angel:{hp:vassalRaceBaseHp("fallen_angel"),damage:1,baseDamage:1,speed:32,range:2,size:1,role:"mage",isHumanoid:true,canUseWeapons:true}
   });
   const VASSAL_RANK_MULTIPLIER=Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
   const VASSAL_ELF_AP_RATE=.02;
