@@ -47,6 +47,7 @@
     state.lastProcessedDay=Number.isFinite(Number(state.lastProcessedDay))?Math.max(0,Math.floor(Number(state.lastProcessedDay))):Math.max(0,Math.floor(number(day,1))-1);
     state.requests=list(state.requests);
     state.pendingOperations=object(state.pendingOperations);
+    state.pendingConquestChoices=object(state.pendingConquestChoices);
     state.history=list(state.history);
     state.events=list(state.events);
     state.dungeonSites=list(state.dungeonSites);
@@ -1973,6 +1974,39 @@
     if(engineState)logEvent(state,engineState,day,"threat_event","The world registered "+kind.replace(/_/g," ")+".",{countryId:countryId||null,tileId:record.tileId,delta});
     return clone(record);
   }
+  function resolvePendingConquestChoice(world,engineState,choiceId,territoryChoice="absorb",vassalId=null,day){
+    const currentDay=Math.max(1,Math.floor(number(day,engineState?.meta?.day||1)));
+    const state=ensure(world,currentDay),choice=state.pendingConquestChoices[String(choiceId)];
+    if(!choice)throw new Error("This conquest decision is no longer pending.");
+    if(!["absorb","divided"].includes(String(territoryChoice)))throw new Error("Choose whether to absorb the defeated Lord's territories or keep them divided.");
+    const operation=state.pendingOperations[String(choice.operationId)];
+    if(!operation||operation.status!=="awaiting_player_conquest_choice")throw new Error("The battle operation is no longer awaiting a conquest decision.");
+    const victor=String(choice.victoriousDemonLordId)==="player"?(engineState?.player||null):
+      state.rivalDemonLords.find(item=>String(item.id)===String(choice.victoriousDemonLordId));
+    if(!victor||victor.status==="dead")throw new Error("The victorious Demon Lord is no longer available.");
+    if(territoryChoice==="divided"){
+      if(!warManagement?.canRetainDividedTerritories||
+        !warManagement.canRetainDividedTerritories(victor,choice.territoryIds,{vassalId:String(vassalId||""),day:currentDay})){
+        throw new Error("Divided retention requires level 5, a staffed main group, and a separate living available Vassal to oversee the conquered group.");
+      }
+    }
+    operation.territoryChoice=String(territoryChoice);
+    operation.territoryOverseerVassalId=territoryChoice==="divided"?String(vassalId):null;
+    const battleOutcome={
+      ...clone(choice.battleOutcome||{}),
+      day:currentDay,warMetricsApplied:true,resolveConquestChoice:true,
+      territoryChoice:String(territoryChoice),
+      territoryOverseerVassalId:territoryChoice==="divided"?String(vassalId):null
+    };
+    const result=resolveOperation(world,engineState,operation.id,battleOutcome);
+    if(result?.status==="resolved"){
+      delete state.pendingConquestChoices[String(choiceId)];
+      delete operation.pendingConquestChoiceId;
+      delete operation.pendingConquestChoice;
+    }
+    return result;
+  }
+
   function resolveOperation(world,engineState,operationIdOrExpeditionId,outcome={}){
     const day=Math.max(1,Math.floor(number(outcome.day,engineState?.meta?.day||1))),state=ensure(world,day),registry=registryOf(engineState);
     const operation=Object.values(state.pendingOperations).find(item=>item.id===String(operationIdOrExpeditionId)||item.expeditionId===String(operationIdOrExpeditionId));
@@ -2091,7 +2125,50 @@
             if(targetTile&&unitsByTerritory[targetTile])unitsByTerritory[targetTile].push(member);
           }
           const defeatedUnitsAtSite=unitsByTerritory[String(site?.tileId||"")]||[];
-          let territoryChoice=operation.territoryChoice||"absorb",vassalId=operation.territoryOverseerVassalId||null;
+          if(directLordKill&&victoriousDemonLord===engineState?.player&&
+            !operation.territoryChoice&&outcome.resolveConquestChoice!==true){
+            const choiceId=nextId(state,"conquest-choice");
+            const pending={
+              id:choiceId,operationId:String(operation.id),warId:String(war.id),
+              victoriousDemonLordId:String(victoriousDemonLord.id||"player"),
+              defeatedLordId:String(defeatedLord.id),defeatedLordName:String(defeatedLord.name||defeatedLord.id),
+              territoryIds:holdings.map(String),battleTileId:String(site?.tileId||operation.destinationTileId||""),
+              createdDay:day,
+              battleOutcome:{
+                success, outcome:String(outcome.outcome||""),
+                battleReport:clone(report),
+                attackerDeaths:clone(outcome.attackerDeaths||[]),
+                defenderDeaths:clone(outcome.defenderDeaths||[]),
+                attackerDeathIds:clone(outcome.attackerDeathIds||[]),
+                defenderDeathIds:clone(outcome.defenderDeathIds||[]),
+                attackerLordKilled:outcome.attackerLordKilled===true,
+                defenderLordKilled:outcome.defenderLordKilled===true,
+                positionTileId:String(outcome.positionTileId||operation.destinationTileId||""),
+                combatRecordsApplied:outcome.combatRecordsApplied===true,
+                warMetricsApplied:true
+              }
+            };
+            state.pendingConquestChoices[choiceId]=pending;
+            operation.status="awaiting_player_conquest_choice";
+            operation.pendingConquestChoiceId=choiceId;
+            operation.success=success;
+            operation.battleReport=clone(report);
+            const completedExpedition=world?.expeditions?.parties?.[String(operation.expeditionId)];
+            if(completedExpedition){
+              completedExpedition.status="arrived";
+              completedExpedition.missionStatus="awaiting_conquest_choice";
+              completedExpedition.resolvedDay=day;
+            }
+            appendHistory(state,{day,type:"player_conquest_choice_pending",warId:war.id,
+              operationId:operation.id,choiceId,defeatedLordId:pending.defeatedLordId,
+              territoryIds:pending.territoryIds});
+            logEvent(state,engineState,day,"player_conquest_choice_pending",
+              "Your Demon Lord defeated "+pending.defeatedLordName+". Choose whether to absorb the territories or keep them divided.",
+              {warId:war.id,operationId:operation.id,choiceId,defeatedLordId:pending.defeatedLordId,territoryIds:pending.territoryIds});
+            return clone(operation);
+          }
+          let territoryChoice=outcome.territoryChoice||operation.territoryChoice||"absorb",
+            vassalId=outcome.territoryOverseerVassalId||operation.territoryOverseerVassalId||null;
           if(directLordKill&&victoriousDemonLord&&victoriousDemonLord!==engineState?.player&&!operation.territoryChoice){
             const candidates=list(victoriousDemonLord.vassals).filter(vassal=>{
               const status=String(vassal.status||"loyal").toLowerCase();
@@ -3033,7 +3110,7 @@
     return {processed:true,day:target,dispatches,events:state.history.slice(0,Math.max(0,state.history.length-startIndex)).map(clone)};
   }
   return Object.freeze({
-    VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,processAutoBattles,
+    VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,resolvePendingConquestChoice,processAutoBattles,
     processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processRivalDivineWarCampaigns,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
