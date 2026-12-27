@@ -515,6 +515,8 @@ function buildRivalDemonLordDiplomacyContext(){
    factionAlignment:country.factionAlignment||country.relationship||"neutral",neighborIds:(country.neighborIds||[]).map(String),
    territoryCount:Math.max(1,Number(country.territoryCount)||country.territoryIds?.length||1),
    currentPopulation:Number(country.currentPopulation)||0,startingPopulation:Number(country.startingPopulation)||0,
+   intelTreasury:Math.max(0,Number(country.intelTreasury)||0),intelSilver:Math.max(0,Number(country.intelSilver)||0),
+   intelCopper:Math.max(0,Number(country.intelCopper)||0),
    partyIds:(country.partyIds||[]).map(String),polityTitle:country.polityTitle||"Realm"};
   const head=heads[leaderId]||adventurers[leaderId];
   if(head){
