@@ -264,5 +264,5 @@ test("S-rank class specialization begins with two S attributes and other A attri
   };
   system.specialize(unit, catalogue.classes["test-s-class"], catalogue, 50);
   assert.equal(unit.rank, "S");
-  assert.deepEqual(unit.statRanks, { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "A" });
+  assert.deepEqual(unit.statRanks, { Magic: "A", Mana: "A", Body: "S", Power: "S", Knowledge: "A" });
 });
