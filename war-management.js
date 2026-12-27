@@ -465,7 +465,7 @@
     const current = Math.max(0, Number(country.currentPopulation ?? country.startingPopulation) || 0);
     const applied = Math.min(current, amount);
     country.currentPopulation = current - applied;
-    if (Number.isFinite(Number(country.startingPopulation))) country.populationLost = Math.max(0, Number(country.populationLost) || 0) + applied;
+    country.populationLost = Math.max(0, Number(country.populationLost) || 0) + applied;
     return { requested: amount, applied, remainingPopulation: country.currentPopulation };
   }
 
