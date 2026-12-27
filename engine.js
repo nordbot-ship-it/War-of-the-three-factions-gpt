@@ -2090,12 +2090,14 @@
   }
   function combatStatPoints(unit,stat) {
     const key=statKey(stat),cap=key[0].toUpperCase()+key.slice(1);
+    const canonical=unit?.id==="player"?canonicalDemonLordStat(key):null;
+    const requested=canonical||cap,requestedKey=requested.toLowerCase();
     const pools=[unit?.statPoints,unit?.statInvestment,unit?.allocatedStats,unit?.attributes,unit?.stats];
     for(const pool of pools){
-      const value=pool?.[cap]??pool?.[key];
-      if(Number.isFinite(Number(value))&&value!=="" )return Math.max(0,Number(value));
+      const value=pool?.[requested]??pool?.[requestedKey]??pool?.[cap]??pool?.[key];
+      if(Number.isFinite(Number(value))&&value!=="")return Math.max(0,Number(value));
     }
-    const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["powerSPLevel","powerSP","powerLevel"],magic:["magicSPLevel","magicSP","magicLevel"]};
+    const aliases={body:["bodySPLevel","bodySP","bodyLevel"],power:["bodySPLevel","bodySP","bodyLevel"],magic:["magicSPLevel","magicSP","magicLevel"],mana:["magicSPLevel","magicSP","magicLevel"]};
     for(const field of aliases[key]||[])if(Number.isFinite(Number(unit?.[field])))return Math.max(0,Number(unit[field]));
     return 0;
   }
