@@ -1893,6 +1893,9 @@
       territoryIds:[...new Set((list(actor.territoryIds).length?actor.territoryIds:[actor.tileId]).map(String))],
       territoryCount:Math.max(1,number(actor.territoryCount,list(actor.territoryIds).length||1)),
       level:Math.max(1,Math.floor(number(actor.level,1))),rank:String(actor.rank||"E"),
+      divineWarCooldownUntilTurn:Math.max(Number(existing?.divineWarCooldownUntilTurn)||0,Number(actor.divineWarCooldownUntilTurn)||0),
+      divineWarAPLockStartTurn:Math.max(Number(existing?.divineWarAPLockStartTurn)||0,Number(actor.divineWarAPLockStartTurn)||0),
+      divineWarAPLockUntilTurn:Math.max(Number(existing?.divineWarAPLockUntilTurn)||0,Number(actor.divineWarAPLockUntilTurn)||0),
       members:list(actor.members||actor.army).map(member=>clone(member)),
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
@@ -2096,7 +2099,7 @@
     const rivals=list(state.rivalDemonLords),countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
     const eligibleRivals=rivals.filter(lord=>lord&&lord.status!=="dead"&&Number(lord.level)>=10&&
       !warManagement.activeWarsForLord(world,lord.id,currentTurn).length&&
-      currentTurn>Number(lord.divineWarCooldownUntilTurn||world?.wars?.declarationCooldowns?.[String(lord.id)]||0));
+      currentTurn>Math.max(Number(lord.divineWarCooldownUntilTurn)||0,Number(world?.wars?.declarationCooldowns?.[String(lord.id)])||0));
     for(const lord of eligibleRivals){
       const aggression=clamp(number(lord.nationalLeadership?.traits?.aggression,50),0,100);
       const ambition=clamp(number(lord.nationalLeadership?.traits?.ambition,50),0,100);
