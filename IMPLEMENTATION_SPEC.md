@@ -2358,3 +2358,41 @@ Also ensure the creature HP reference applies the actual rank-specific Power and
 - Regression tests prove named Adventurer battle XP continues to trigger normal level/class-skill progression once.
 - Existing battle XP allocation, kill-credit weighting, Veterancy award formulas, player behavior, strategic outcome model, and save compatibility remain unchanged.
 - Run focused world-autoresolve, rival-world-raid integration, and Demon Lord simulation tests plus JavaScript syntax checks. Record actual results and all commit SHAs in `IMPLEMENTATION_LOG.md`; update `SYSTEMS.md` and `DESIGN_DECISIONS.md` only for confirmed implemented behavior.
+
+
+## Current task — Diplomatic cross-border adventurer party and member movement
+
+**Status:** Requirements recorded before gameplay/source-code edits; implementation and regression validation pending.  \
+**Date:** 2026-12-26 (America/Los_Angeles).  \
+**Verified pre-code main commit:** `d576e002070e03e4edcc540c117d8ec1fccc3077`.  \
+**Pre-code specification blob:** `f6b8a389bc57f9850de8841944e0934eaeaf362c`.  \
+**Save rule:** Preserve the existing save format. No save-version bump, destructive rewrite, or duplicate party/country/diplomacy registry.
+
+### Confirmed user requirements and implementation scope
+
+1. Extend the existing ten-day named-adventurer party reorganization review. Do not add another daily or per-turn optimizer. Cross-country whole-party and individual-member moves occur only during this bounded review/cadence.
+2. Allow two distinct move types:
+   - **Whole-party migration:** Move an entire existing party to a different country through the existing world-expedition travel/migration path. Keep its party identity and roster; update ownership/population only after arrival/completion, not at dispatch.
+   - **Individual transfer:** Move one active named adventurer from their source party into an existing foreign party in a different country. Update the member's country and party IDs, both party rosters, and both countries' active/adventurer/population counts.
+3. Cross-border movement is permitted only when the destination explicitly permits foreign adventurers and the source/destination countries have a reciprocal friendly, cooperative, or allied stance. Reuse the current Order foreign-adventurer permission and bilateral country-relationship data; do not invent diplomacy treaties or treat one-sided friendliness as mutual cooperation. Hostile, at-war, unfriendly, neutral, missing, or one-sided relationships block foreign movement.
+4. Favor countries with better standing/opportunity. Include source and destination country reputation/attractiveness as well as party fame, renown, reputation, organization/cohesion, and the member's directional Trust/Bond fit. Country-level bilateral cooperation is an eligibility gate, not an invitation to move into a hostile/closed destination.
+5. Poorly governed/low-reputation countries should be more likely to lose whole parties or individual members to a more favorable, mutually friendly/cooperative destination. Friendly countries may also occasionally exchange members/parties to reinforce or help each other even when the source is not at the absolute reputation floor, as long as the destination is demonstrably more attractive and accepts foreign adventurers.
+6. Keep the chance genuinely small for ordinary voluntary cross-border movement. Severe member-level betrayal or very low Trust/Bond may increase an individual's willingness to leave, but must never override country-level diplomatic permission. Whole-party exodus is more likely from very low source-country reputation and requires a meaningful improvement in destination standing/attractiveness.
+7. Preserve the existing same-country reorganization behavior, ten-day cadence, transfer cooldowns, deterministic seeded decisions, bounded candidate scans, and move caps. Cross-border activity must share/enforce those per-pass budgets rather than multiply work with a new full-world scan.
+8. Only active, living, available party members and active parties may move. Exclude parties/members on a raid, intelligence mission, migration, travel, encounter, tactical resolution, or any other unavailable status. Prevent whole-party and individual movement from selecting the same party/member in one review.
+9. Preserve valid rosters: whole-party migration maintains its ID and all members; individual transfers require the source party to retain at least two members, destination capacity at or below 20, unique member IDs, and correct leader succession. Do not change vassal/government-head records through this field-party path.
+10. Country accounting must remain consistent. A cross-border individual transfer removes exactly one adventurer from source `adventurerIds` and source current/active/adventurer counts, adds exactly one to the destination, updates the member's `countryId`/`country`/`partyId`, and leaves global population/active totals unchanged. Whole-party migration keeps using the existing arrival-time accounting path exactly once. Rebuild country rank pools after a completed move.
+11. Emit bounded scheduler/event history for party migration dispatch/completion and individual foreign transfers, including source/destination country and party IDs and the reason.
+12. Do not change existing player manual diplomacy controls, diplomatic relationship progression, party mission behavior, save compatibility, or the already-implemented same-country party movement.
+
+### Acceptance criteria
+
+1. No cross-border move occurs without reciprocal friendly/cooperative/allied country stances and explicit destination foreign-adventurer permission. Tests cover every eligible stance, one-sided stance, missing stance, hostile/at-war, and denied entry.
+2. A low-reputation country can occasionally send a whole party to a more attractive friendly destination through the existing expedition/migration path; the party remains in its source country while in transit, then all party/member country references and population counts change once on arrival.
+3. An individual can occasionally move into a stronger existing party in a more attractive foreign country; both rosters, member country/party IDs, leader succession where applicable, country active/population/adventurer counts, and rank pools are consistent.
+4. Better country standing/party appeal increases destination preference. Ordinary moves remain uncommon and deterministic. Severely unhappy or betrayed members are more willing to move, subject to diplomatic permission and capacity.
+5. Friendly/corporative exchange may happen without an extremely low source reputation when the destination is clearly more favorable; bad-standing countries have a stronger exodus tendency. No movement occurs when destination is not meaningfully better.
+6. Party/member availability, capacity, roster uniqueness, source minimum size, per-pass caps, member cooldown, and same-day duplicate-transfer protections are tested.
+7. The review remains on the ten-day cadence and bounded candidate budget; no new per-day full-registry scan is introduced beyond the existing migration processing.
+8. Run focused world-raid scheduler and world-expedition tests plus JavaScript syntax checks. Record exact results, files, and commit SHAs in `IMPLEMENTATION_LOG.md`; document confirmed durable rules in `SYSTEMS.md` and `DESIGN_DECISIONS.md`.
+9. No save schema/version migration and no unrelated diplomacy/game-balance changes.
