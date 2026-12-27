@@ -2,6 +2,22 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+global.window = {};
+require("../items.js");
+window.GameSkillCatalogue = {
+  classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
+    classId: "rival-world-test-" + rank,
+    className: "Rival World Test " + rank,
+    rank,
+    category: "Physical Fighter"
+  }]))
+};
+require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
+require("../skill-system.js");
+require("../engine.js");
+const E = window.GameEngine;
+
 const {
   runRivalTurns,
   buildRivalDemonLordWorldRaidActor,
@@ -15,6 +31,8 @@ const {
   freshRivalReportedDungeonIds,
   deriveRivalKnownDungeonIds
 } = require("../rival-runner.js");
+
+const applyRivalRoster = (sim, members) => applyRivalDemonLordRaidRosterToSimulation(sim, members, E);
 
 function makeLord(overrides = {}) {
   return {
@@ -639,7 +657,7 @@ test("battle results update the Vassal record, its proxy unit, and its attached 
       { id: "attached-stack-1", status: "active", hp: 300, maxHp: 300, count: 3 }
     ]
   };
-  applyRivalDemonLordRaidRosterToSimulation(sim, [
+  applyRivalRoster(sim, [
     { id: "rival-demon-lord:T-17", _raidMemberType: "demon_lord", hp: 450, maxHp: 500, status: "active" },
     { id: "vassal-1", vassalId: "vassal-1", _raidMemberType: "vassal", hp: 60, maxHp: 100, status: "loyal" },
     { id: "attached-stack-1", _raidMemberType: "unit", attachedVassalId: "vassal-1", hp: 210, maxHp: 300, count: 3, status: "active" }
@@ -651,12 +669,12 @@ test("battle results update the Vassal record, its proxy unit, and its attached 
   assert.equal(sim.units.find(unit => unit.vassalId === "vassal-1").status, "active");
   assert.equal(sim.units.find(unit => unit.id === "attached-stack-1").hp, 210);
 
-  applyRivalDemonLordRaidRosterToSimulation(sim, [
+  applyRivalRoster(sim, [
     { id: "rival-demon-lord:T-17", _raidMemberType: "demon_lord", hp: 450, maxHp: 500, status: "captured" }
   ]);
   assert.equal(sim.player.status, "captured", "a captured Demon Lord must not be restored as active on save");
 
-  applyRivalDemonLordRaidRosterToSimulation(sim, [
+  applyRivalRoster(sim, [
     { id: "vassal-1", vassalId: "vassal-1", _raidMemberType: "vassal", hp: 0, maxHp: 100, status: "defeated" },
     { id: "attached-stack-1", _raidMemberType: "unit", hp: 0, maxHp: 300, count: 0, status: "defeated" }
   ]);
@@ -699,4 +717,140 @@ test("cohort batch saves publish only compact scheduler actor projections", asyn
   assert.equal(publishedActors[0].status, "active");
   assert.deepEqual(publishedActors[0].members.map(member => member.id), [lord.id]);
   assert.equal(Object.hasOwn(publishedActors[0], "simulationState"), false);
+});
+
+test("rival roster snapshots preserve each actual combatant's stats and mark transient ownership", () => {
+  const lord = makeLord({
+    vassals: [{
+      id: "vassal-stat-owner", vassalId: "vassal-stat-owner", status: "loyal",
+      hp: 100, maxHp: 100, level: 9, rank: "B", sp: 3,
+      stats: { Body: "B" }, statRanks: { Body: "B" },
+      statInvestment: { Body: 12 }, veterancyRecord: { stars: 2, xp: 50 }
+    }],
+    armies: { stacks: [{
+      id: "stat-rich-stack", status: "active", unitKey: "slime", count: 2,
+      hp: 180, maxHp: 200, unitMaxHp: 100, level: 21, rank: "C", overallRank: "C",
+      xp: 110, totalXP: 310, sp: 4,
+      stats: { Power: "A", Magic: "C" },
+      statRanks: { Power: "A", Magic: "C" },
+      statInvestment: { Power: 35, Magic: 8 },
+      statProgress: { Power: 4 }, statPoints: { Power: 35 },
+      allocatedStats: { Power: 35 }, attributes: { Magic: 8 },
+      baseStats: { Power: 24, Magic: 15 },
+      baseDamage: 31, baseSpellDamage: 17, defense: 22,
+      physicalResistance: 0.2, magicalResistance: 0.35,
+      equipment: { weapon: { kind: "weapon", weaponType: "Sword", rating: 360 } },
+      skills: ["catalogued-skill"], activeSkills: [{ actionType: "physical", damageMultiplier: 1.5 }],
+      veterancyRecord: { stars: 4, xp: 240, career: { kills: 8 } }
+    }] }
+  });
+  const roster = buildRivalDemonLordRaidMembers(lord, { marching: false });
+  const stack = roster.find(member => member.id === "stat-rich-stack");
+  const vassal = roster.find(member => member.id === "vassal-stat-owner");
+
+  assert.equal(stack.ownerDemonLordId, lord.id);
+  assert.equal(vassal.ownerDemonLordId, lord.id);
+  assert.equal(stack.deferCreatureEvolution, true);
+  assert.equal(vassal.deferCreatureEvolution, undefined,
+    "Vassal character progression remains in its normal progression path");
+  assert.equal(lord.armies.stacks[0].deferCreatureEvolution, undefined,
+    "the evolution deferral flag is transient battle context, not saved unit state");
+  assert.deepEqual(stack.statRanks, { Power: "A", Magic: "C" });
+  assert.deepEqual(stack.statInvestment, { Power: 35, Magic: 8 });
+  assert.deepEqual(stack.statProgress, { Power: 4 });
+  assert.deepEqual(stack.baseStats, { Power: 24, Magic: 15 });
+  assert.deepEqual(stack.equipment, { weapon: { kind: "weapon", weaponType: "Sword", rating: 360 } });
+  assert.deepEqual(stack.veterancyRecord, { stars: 4, xp: 240, career: { kills: 8 } });
+});
+
+test("rival battle write-back uses the canonical progression copier for units, Vassals and proxies", () => {
+  const lordId = "rival-demon-lord:T-17";
+  const originalUnit = {
+    id: "catalogue-stack", unitKey: "slime", status: "active", hp: 100, maxHp: 120,
+    count: 1, unitMaxHp: 120, level: 29, rank: "C", overallRank: "C",
+    xp: 80, totalXP: 280, xpNext: 500, sp: 2,
+    stats: { Power: "A" }, statRanks: { Power: "A" },
+    statInvestment: { Power: 25 }, statProgress: { Power: 5 },
+    statPoints: { Power: 25 }, allocatedStats: { Power: 25 },
+    attributes: { Power: 25 }, baseStats: { Power: 22 },
+    baseDamage: 27, baseSpellDamage: 11, defense: 19,
+    physicalResistance: 0.2, magicalResistance: 0.3,
+    equipment: { weapon: { kind: "weapon", rating: 420 } },
+    skills: ["old-skill"], activeSkills: [{ id: "old-active" }],
+    veterancyRecord: { stars: 3, xp: 150, career: { kills: 4 } }
+  };
+  const originalVassal = {
+    id: "vassal-persist", status: "loyal", hp: 100, maxHp: 100,
+    level: 8, xp: 25, totalXP: 125, sp: 1, rank: "C",
+    stats: { Body: "B" }, statRanks: { Body: "B" },
+    statInvestment: { Body: 15 }, statProgress: { Body: 3 },
+    veterancyRecord: { stars: 2, xp: 80, career: { kills: 3 } }
+  };
+  const sim = {
+    player: { id: lordId, status: "active", hp: 400, maxHp: 500 },
+    units: [
+      { ...originalUnit, statRanks: { ...originalUnit.statRanks } },
+      { id: "vassal-unit-vassal-persist", vassal: true, vassalId: "vassal-persist",
+        status: "active", hp: 100, maxHp: 100 },
+      { id: "vassal-stack-persist", status: "active", hp: 100, maxHp: 100, count: 1 }
+    ],
+    vassals: [{ ...originalVassal }]
+  };
+  const unitResult = {
+    ...originalUnit,
+    unitKey: "slime_evo1", status: "active", hp: 92, maxHp: 140,
+    level: 30, rank: "B", overallRank: "B",
+    xp: 12, totalXP: 312, xpNext: 900, sp: 5,
+    stats: { Power: "S" }, statRanks: { Power: "S" },
+    statInvestment: { Power: 31 }, statProgress: { Power: 6 },
+    statPoints: { Power: 31 }, allocatedStats: { Power: 31 },
+    attributes: { Power: 31 }, baseStats: { Power: 31 },
+    baseDamage: 44, baseSpellDamage: 16, defense: 28,
+    skills: ["evolved-skill"], activeSkills: [{ id: "evolved-active" }],
+    veterancyRecord: { stars: 4, xp: 260, career: { kills: 7 } },
+    evolution: 1, evolutionHistory: [{ from: "slime", to: "slime_evo1", stage: 1, level: 30 }]
+  };
+  const vassalResult = {
+    ...originalVassal, hp: 76, level: 9, xp: 55, totalXP: 155, sp: 3, rank: "B",
+    stats: { Body: "A" }, statRanks: { Body: "A" },
+    statInvestment: { Body: 25 }, statProgress: { Body: 4 },
+    veterancyRecord: { stars: 3, xp: 130, career: { kills: 6 } }
+  };
+  applyRivalRoster(sim, [
+    { id: lordId, _raidMemberType: "demon_lord", status: "active", hp: 380, maxHp: 500 },
+    unitResult,
+    { ...vassalResult, vassalId: "vassal-persist", _raidMemberType: "vassal" },
+    { id: "vassal-stack-persist", _raidMemberType: "unit", hp: 75, maxHp: 100, count: 1 }
+  ]);
+
+  const unit = sim.units.find(member => member.id === "catalogue-stack");
+  const vassal = sim.vassals[0];
+  const proxy = sim.units.find(member => member.vassalId === "vassal-persist");
+  assert.equal(unit.unitKey, "slime_evo1",
+    "unitKey retains the current evolved catalogue identity, not a duplicate stat set");
+  assert.equal(unit.level, 30);
+  assert.equal(unit.xp, 12);
+  assert.equal(unit.totalXP, 312);
+  assert.equal(unit.sp, 5);
+  assert.deepEqual(unit.statRanks, { Power: "S" });
+  assert.deepEqual(unit.statInvestment, { Power: 31 });
+  assert.deepEqual(unit.statProgress, { Power: 6 });
+  assert.deepEqual(unit.baseStats, { Power: 31 });
+  assert.equal(unit.baseDamage, 44);
+  assert.equal(unit.defense, 28);
+  assert.deepEqual(unit.equipment, { weapon: { kind: "weapon", rating: 420 } });
+  assert.deepEqual(unit.veterancyRecord, { stars: 4, xp: 260, career: { kills: 7 } });
+  assert.equal(unit.ownerDemonLordId, undefined);
+  assert.equal(unit.deferCreatureEvolution, undefined);
+
+  assert.equal(vassal.level, 9);
+  assert.equal(vassal.xp, 55);
+  assert.equal(vassal.sp, 3);
+  assert.deepEqual(vassal.statRanks, { Body: "A" });
+  assert.deepEqual(vassal.statInvestment, { Body: 25 });
+  assert.deepEqual(vassal.veterancyRecord, { stars: 3, xp: 130, career: { kills: 6 } });
+  assert.equal(proxy.level, vassal.level);
+  assert.deepEqual(proxy.statRanks, vassal.statRanks);
+  assert.deepEqual(proxy.veterancyRecord, vassal.veterancyRecord);
+  assert.equal(proxy.hp, vassal.hp);
 });
