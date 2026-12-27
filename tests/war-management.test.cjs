@@ -132,7 +132,10 @@ test("country casualties reduce authoritative population without going negative"
 test("territory grouping unlocks at level five, requires a stationed Vassal, and applies halved AP", () => {
   const lord = {
     id: "dl-a", level: 5, territoryIds: ["A", "B", "C"],
-    vassals: [{ id: "v1", status: "loyal", hp: 100, maxHp: 100 }],
+    vassals: [
+      { id: "v-main", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A" },
+      { id: "v1", status: "loyal", hp: 100, maxHp: 100 }
+    ],
     armies: { stacks: [] }
   };
   assert.throws(() => War.createTerritoryGroup({ ...lord, level: 4 }, ["B"], { vassalId: "v1" }), /level 5/);
@@ -147,11 +150,14 @@ test("territory grouping unlocks at level five, requires a stationed Vassal, and
 test("an unsupervised group collapses after seven days and destroys its stationed troops", () => {
   const lord = {
     id: "dl-a", level: 5, territoryIds: ["A", "B"],
-    vassals: [{ id: "v1", status: "loyal", hp: 100, maxHp: 100 }],
+    vassals: [
+      { id: "v-main", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A" },
+      { id: "v1", status: "loyal", hp: 100, maxHp: 100 }
+    ],
     armies: { stacks: [{ id: "troop-1", territoryGroupId: "east" }] }
   };
   War.createTerritoryGroup(lord, ["B"], { id: "east", vassalId: "v1", day: 1 });
-  lord.vassals[0].status = "dead";
+  lord.vassals.find(vassal => vassal.id === "v1").status = "dead";
   assert.deepEqual(War.processTerritoryGroups(lord, 2).collapsed, []);
   assert.deepEqual(War.processTerritoryGroups(lord, 8).collapsed, []);
   const result = War.processTerritoryGroups(lord, 9);
