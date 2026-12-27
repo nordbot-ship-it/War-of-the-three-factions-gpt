@@ -163,3 +163,12 @@ This gate applies to every implementation task, including follow-up work in a lo
 - A stack's aggregate HP is its per-individual HP times its current member count. Do not pre-multiply the individual's base HP by the maximum stack size.
 - Existing save compatibility is preserved. Hydration recalibrates saved creatures to catalogue HP while retaining per-member health percentages and injuries; no save-version migration is allowed for this change.
 - A world expedition with `missionStatus: "returned"` never counts as physical travel for home-defense exclusion, even if the expedition's status field remains `arrived`. Only genuinely deployed expedition member IDs keep the Lord/Vassals away from home defense.
+
+
+## Periodic named-adventurer party reorganization
+
+- Existing named adventurer parties may exchange an individual active member during a bounded scheduler review every 10 in-game days; this is not a per-turn or daily optimization loop.
+- Party appeal combines the member's directed Trust/Bond fit with party fame, renown, reputation, and organization/cohesion. Explicit organization/cohesion/morale values are used when present; otherwise cohesion is derived from the existing member-to-leader relationship records.
+- A recorded teammate betrayal accompanied by low Trust/Bond, or severely damaged Trust/Bond toward current teammates, creates a strong preference to leave. Healthy members require a substantial destination improvement to reduce roster churn.
+- Reorganization is intra-country only. Parties and members tied up in raids, intelligence missions, travel, or tactical encounters are ineligible. A source party retains at least two members, a destination remains at or below 20, and a member cannot be reassigned again within 20 in-game days.
+- Review work is capped at 48 parties and four successful transfers per country per pass, with a saved rotating cursor. The scheduler uses deterministic seeded decisions and the existing persistent party/member relationship records; country population and save schema/version are unchanged.
