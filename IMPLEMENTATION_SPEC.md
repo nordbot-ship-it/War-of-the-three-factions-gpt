@@ -2160,3 +2160,26 @@ Preserve existing save compatibility. Keep per-Lord relationships, agreements, m
 - The player diplomacy view and all other systems observe the same canonical treaty records.
 - Existing player treaties and all existing diplomacy regressions remain unchanged.
 - No save schema/version migration or destructive save rewrite.
+
+
+## Audit finding: Demon Lord autonomous XP and playstyle stat investment
+
+**Status:** Repository-verified gap identified; correction not implemented in this audit. No training action is required or proposed.
+
+### Current behavior
+
+- `addXP()` increments a Demon Lord's XP and total XP; it does not invoke `levelUp()`.
+- The canonical Demon Lord `levelUp()` path checks both the next XP threshold and the level-specific player/monster kill requirements. It grants 5 SP and increases AP/DP capacity.
+- Rival cohort turn-end processing advances diplomacy/intelligence and refreshes unit Veterancy, but does not invoke the Demon Lord's `checkLevelRequirements()` / `levelUp()` path after XP is awarded.
+- Calculated world battles route Demon Lord rewards through generic `grantCharacterXP()`, which calls `levelUpCharacter()` (generic 1-SP level-up) rather than the Demon Lord-specific `levelUp()` requirements and `investDemonLordStat()` model.
+- Generic `autoInvestCharacterSP()` prioritizes stats by class/role, not by `playstyle.id`. Its generic character stat set is also different from the Demon Lord's Body, Magic, Knowledge, Creation, and Alchemy stats.
+
+### Required direction
+
+- Do not add personal training or a separate XP/training action.
+- All XP sources must feed the existing Demon Lord progression rules consistently. Once XP and kill requirements are satisfied, the rival simulation should automatically process the canonical Demon Lord level-up, including the existing 5-SP award and AP/DP changes.
+- Stat-point investment must use the Demon Lord-specific stat set and a confirmed playstyle-to-stat priority map, rather than generic class/role priorities.
+- Preserve the existing Demon Lord XP formula, level-specific kill requirements, Veterancy separation, and SP amounts unless the user explicitly changes them.
+- Add tests for kill XP, passive unit/Vassal XP, XP threshold without sufficient kill requirements, successful autonomous level-up, SP awards, playstyle-specific allocation, and persistence across cohort reloads and world-battle roster synchronization.
+
+**Relevant implementation locations:** `engine.js` functions `addXP()`, `checkLevelRequirements()`, `levelUp()`, `grantCharacterXP()`, `levelUpCharacter()`, `autoInvestCharacterSP()`, and Demon Lord `investDemonLordStat()`; `rival-runner.js` `onLordTurnEnd`; `engine.js` calculated world-battle progression.
