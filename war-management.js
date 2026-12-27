@@ -1086,6 +1086,14 @@
     const lord = options.defendingLord;
     const territoryId = id(options.territoryId);
     if (!lord?.id || !territoryId) throw new Error('A defending Demon Lord and territory ID are required.');
+    const isVassal = unit => !!unit && (
+      unit._raidMemberType === 'vassal' || unit.isVassal === true || unit.vassal === true
+    );
+    const isDemonLord = unit => !!unit && (
+      unit.isDemonLord === true || unit._raidMemberType === 'demon_lord' || id(unit.id) === id(lord.id)
+    );
+    const locationOf = unit => id(unit?.territoryId || unit?.stationTerritoryId ||
+      unit?.assignedTerritoryId || unit?.homeTerritoryId);
     const holdings = [...new Set(list(lord.territoryIds).map(id).filter(Boolean))];
     if (!holdings.includes(territoryId)) throw new Error('The Demon Lord does not own the selected territory.');
     const killerType = id(options.killerType);
@@ -1185,14 +1193,6 @@
     // A non-final core destroys ordinary garrison troops at that location only.
     // Vassal characters survive and are returned to an owned territory; their
     // attached troop stacks remain ordinary troops and are destroyed with the core.
-    const isVassal = unit => !!unit && (
-      unit._raidMemberType === 'vassal' || unit.isVassal === true || unit.vassal === true
-    );
-    const isDemonLord = unit => !!unit && (
-      unit.isDemonLord === true || unit._raidMemberType === 'demon_lord' || id(unit.id) === id(lord.id)
-    );
-    const locationOf = unit => id(unit?.territoryId || unit?.stationTerritoryId ||
-      unit?.assignedTerritoryId || unit?.homeTerritoryId);
     const candidateUnits = [...new Map([
       ...list(options.unitsByTerritory?.[territoryId]), ...unitsAtTerritory
     ].filter(unit => unit && unit.id && !isVassal(unit) && !isDemonLord(unit))
