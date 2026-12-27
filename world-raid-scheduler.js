@@ -1612,7 +1612,20 @@
           success:battleWinner==="defender",day,
           outcome:battleWinner==="draw"?"draw":battleWinner==="defender"?"defender_victory":"defender_defeated",
           combatRecordsApplied:false,
-          battleReport:outcome.battleReport?{...clone(outcome.battleReport),side:"defender"}:null,
+          battleReport:outcome.battleReport?{
+            ...clone(outcome.battleReport),side:"defender",
+            winner:outcome.battleReport.winner==="attacker"?"defender":
+              outcome.battleReport.winner==="defender"?"attacker":outcome.battleReport.winner,
+            attackerDeaths:outcome.battleReport.defenderDeaths,
+            defenderDeaths:outcome.battleReport.attackerDeaths,
+            attackerDeathIds:clone(outcome.battleReport.defenderDeathIds||[]),
+            defenderDeathIds:clone(outcome.battleReport.attackerDeathIds||[]),
+            attackerLordKilled:outcome.battleReport.defenderLordKilled===true,
+            defenderLordKilled:outcome.battleReport.attackerLordKilled===true,
+            coreDestroyed:outcome.battleReport.coreDestroyed===true,
+            lastCoreDestroyed:outcome.battleReport.lastCoreDestroyed===true
+          }:null,
+          warMetricsApplied:true,
           positionTileId:targetExpedition?.currentTileId||targetExpedition?.destinationTileId
         };
         resolveOperation(world,engineState,targetOperation.id,defenderOutcome);
@@ -1985,18 +1998,21 @@
       const war=warManagement.getWar(world,operation.warId,day*3);
       if(war){
         const report=outcome.battleReport||{};
-        const battleAttackerDeaths=Math.max(0,number(outcome.attackerDeaths,number(report.attackerDeaths)));
-        const battleDefenderDeaths=Math.max(0,number(outcome.defenderDeaths,number(report.defenderDeaths)));
-        const attackingSide=operation.warSide==="defender"?"defender":"attacker";
-        const defendingSide=attackingSide==="attacker"?"defender":"attacker";
-        war.metrics[attackingSide+"Losses"]+=battleAttackerDeaths;
-        war.metrics[defendingSide+"Losses"]+=battleDefenderDeaths;
-        const popLoss=Math.max(0,number(outcome.populationCasualties,number(report.populationCasualties)));
-        const targetCountryId=String(operation.targetCountryId||site?.ownerCountryId||"");
-        const targetCountry=targetCountryId?registry?.countries?.[targetCountryId]:null;
-        if(popLoss&&targetCountry){
-          const applied=warManagement.recordPopulationCasualties(targetCountry,popLoss,registry).applied;
-          war.metrics[defendingSide+"PopulationLosses"]+=applied;
+        if(outcome.warMetricsApplied!==true){
+          const battleAttackerDeaths=Math.max(0,number(outcome.attackerDeaths,number(report.attackerDeaths)));
+          const battleDefenderDeaths=Math.max(0,number(outcome.defenderDeaths,number(report.defenderDeaths)));
+          const attackingSide=operation.warSide==="defender"?"defender":"attacker";
+          const defendingSide=attackingSide==="attacker"?"defender":"attacker";
+          war.metrics[attackingSide+"Losses"]+=battleAttackerDeaths;
+          war.metrics[defendingSide+"Losses"]+=battleDefenderDeaths;
+          const popLoss=Math.max(0,number(outcome.populationCasualties,number(report.populationCasualties)));
+          const targetCountryId=String(operation.targetCountryId||site?.ownerCountryId||"");
+          const targetCountry=targetCountryId?registry?.countries?.[targetCountryId]:null;
+          if(popLoss&&targetCountry){
+            const applied=warManagement.recordPopulationCasualties(targetCountry,popLoss,registry).applied;
+            war.metrics[defendingSide+"PopulationLosses"]+=applied;
+          }
+
         }
         const targetLordId=String(site?.ownerDemonLordId||operation.targetDemonLordId||"");
         const targetLord=state.rivalDemonLords.find(item=>String(item.id)===targetLordId)||
@@ -2057,7 +2073,7 @@
           coreDestroyed||
           (success&&war.kind==="divine_human_country"&&!!site?.ownerCountryId)||
           (success&&war.kind==="human_human"&&operation.mission==="war_attack"&&!!site?.ownerCountryId);
-        if(defeatedLord&&(directLordKill||coreDestroyed)){
+        if(defeatedLord&&defeatedLord.status!=="dead"&&(directLordKill||coreDestroyed)){
           const holdings=[...new Set(list(defeatedLord.territoryIds).map(String))];
           if(site?.tileId&&!directLordKill&&!holdings.includes(String(site.tileId)))holdings.push(String(site.tileId));
           const unitsByTerritory=Object.fromEntries(holdings.map(tileId=>[tileId,[]]));
