@@ -1510,7 +1510,10 @@
       const leader=country&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]);
       if(!country||!dc||!leader||["dead","retired","inactive"].includes(String(leader.status||"").toLowerCase()))continue;
       const relation=getDiplomacyRelation(s,diplomacyActorId(s),leader.id);
-      const lastTrade=Math.max(0,Number(dc.lastRivalIntelTradeDay)||0);
+      const cooldowns=s.player.rivalIntelCooldowns&&typeof s.player.rivalIntelCooldowns==="object"?s.player.rivalIntelCooldowns:{};
+      s.player.rivalIntelCooldowns=cooldowns;
+      const countryCooldown=cooldowns[countryId]&&typeof cooldowns[countryId]==="object"?cooldowns[countryId]:{};
+      const lastTrade=Math.max(0,Number(countryCooldown.tradeDay)||0);
       if(lastTrade===0||day-lastTrade>=RIVAL_INTEL_TRADE_COOLDOWN_DAYS){
         const countryOwner=intelOwnerRef("country",countryId);
         const directions=[
@@ -1540,7 +1543,7 @@
           if(added>=maxTradeActionsPerContact)break;
         }
       }
-      const lastDeal=Math.max(0,Number(dc.lastRivalIntelDealDay)||0);
+      const lastDeal=Math.max(0,Number(countryCooldown.dealDay)||0);
       if(lastDeal>0&&day-lastDeal<RIVAL_INTEL_DEAL_COOLDOWN_DAYS)continue;
       const activeTypes=new Set((d.treaties||[]).filter(t=>t.countryId===countryId&&t.status==="active").map(t=>t.type));
       const actorId=diplomacyActorId(s),pendingTypes=new Set((d.proposals||[]).filter(p=>p.countryId===countryId&&p.status==="pending"&&p.fromCountryId===actorId).map(p=>p.type));
@@ -1744,12 +1747,16 @@
         targetType:action.targetType,targetId:action.targetId,currency:action.currency});
       result=applyDiplomacyAction(s,{type:"complete_intel_trade",countryId:action.countryId,quoteId:quote.quote.id});
       spendAP(s,Math.max(1,Math.floor(Number(action.apCost)||RIVAL_INTEL_TRADE_AP_COST)));
-      const dc=diplomacyState(s).countries[String(action.countryId)];if(dc)dc.lastRivalIntelTradeDay=Number(s.meta?.day)||1;
+      s.player.rivalIntelCooldowns=s.player.rivalIntelCooldowns&&typeof s.player.rivalIntelCooldowns==="object"?s.player.rivalIntelCooldowns:{};
+      const cooldown=s.player.rivalIntelCooldowns[String(action.countryId)]||(s.player.rivalIntelCooldowns[String(action.countryId)]={});
+      cooldown.tradeDay=Number(s.meta?.day)||1;
     }
     else if(action.type==="rival_intel_treaty"){
       result=applyDiplomacyAction(s,{type:"propose_treaty",countryId:action.countryId,treatyType:action.treatyType,
         supplierOwnerType:action.supplierOwnerType,currency:action.currency});
-      const dc=diplomacyState(s).countries[String(action.countryId)];if(dc)dc.lastRivalIntelDealDay=Number(s.meta?.day)||1;
+      s.player.rivalIntelCooldowns=s.player.rivalIntelCooldowns&&typeof s.player.rivalIntelCooldowns==="object"?s.player.rivalIntelCooldowns:{};
+      const cooldown=s.player.rivalIntelCooldowns[String(action.countryId)]||(s.player.rivalIntelCooldowns[String(action.countryId)]={});
+      cooldown.dealDay=Number(s.meta?.day)||1;
     }
     else throw new Error("Unknown rival Demon Lord action type: "+action.type+".");
     const spent=before-(Number(s.player.ap)||0);
@@ -4639,7 +4646,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function recordDiplomacyHistory(s,entry){
     const d=diplomacyState(s),countryId=entry.countryId||null,dc=countryId?d.countries[countryId]:null;
-    const record={id:uid("diplomacy"),day:Number(s.meta?.day)||1,turn:Number(s.meta?.turn)||1,...clone(entry)};
+    const record={id:uid("diplomacy"),day:Number(s.meta?.day)||1,turn:Number(s.meta?.turn)||1,actorId:diplomacyActorId(s),...clone(entry)};
     d.history.unshift(record);if(d.history.length>100)d.history.length=100;
     if(entry.text)addEvent(s,"diplomacy",entry.text,{countryId,countryName:dc?.name||null,action:entry.action||null});
     return record;
@@ -4674,7 +4681,8 @@ function blockRatingFor(unit,category="melee") {
     if(!country||!dc)throw new Error("The diplomatic country no longer exists.");
     if(!DIPLOMACY_TREATIES[type])throw new Error("Unknown diplomatic agreement.");
     if(d.treaties.some(treaty=>treaty.countryId===String(countryId)&&treaty.type===type&&treaty.status==="active"))throw new Error("This agreement is already active.");
-    const treaty={id:uid("treaty"),type,countryId:String(countryId),countryName:country.name,status:"active",secret:!!options.secret,createdDay:Number(s.meta?.day)||1,
+    const actorId=diplomacyActorId(s);
+    const treaty={id:uid("treaty"),type,countryId:String(countryId),countryName:country.name,status:"active",actorId,fromCountryId:actorId,secret:!!options.secret,createdDay:Number(s.meta?.day)||1,
       expiresDay:options.expiresDay===null?null:(Number(options.durationDays)>0?(Number(s.meta?.day)||1)+Math.floor(Number(options.durationDays)):null),terms:clone(options.terms||{})};
     d.treaties.unshift(treaty);if(d.treaties.length>200)d.treaties.length=200;dc.treatyIds.push(treaty.id);
     if(type==="open_borders"){
@@ -4689,14 +4697,16 @@ function blockRatingFor(unit,category="melee") {
     const leaderId=country.leaderId;
     if(leaderId&&!["intelligence_sharing","intelligence_supplier"].includes(type)){
       const relation=type==="cultural_exchange"?{trust:3,bond:4}:type==="vassalage"?{trust:2,bond:1}:{trust:3,bond:1};
-      adjustRelationship(s,leaderId,"player",relation);adjustRelationship(s,"player",leaderId,{trust:2,bond:1});
-      adjustDiplomacyFear(s,leaderId,"player",type==="vassalage"?0:-2);
+      adjustRelationship(s,leaderId,actorId,relation);adjustRelationship(s,actorId,leaderId,{trust:2,bond:1});
+      adjustDiplomacyFear(s,leaderId,actorId,type==="vassalage"?0:-2);
     }
     return treaty;
   }
   function diplomacyCreateProposal(s,values){
-    const d=diplomacyState(s),proposal={id:uid("proposal"),status:"pending",createdDay:Number(s.meta?.day)||1,createdTurn:Number(s.meta?.turn)||1,
-      fromCountryId:values.fromCountryId||"player",toCountryId:values.toCountryId||"player",countryId:values.countryId||values.fromCountryId||null,
+    const d=diplomacyState(s),actorId=diplomacyActorId(s),fromCountryId=String(values.fromCountryId||actorId),toCountryId=String(values.toCountryId||actorId);
+    const proposal={id:uid("proposal"),status:"pending",createdDay:Number(s.meta?.day)||1,createdTurn:Number(s.meta?.turn)||1,
+      actorId:fromCountryId===actorId||toCountryId===actorId?actorId:String(values.actorId||"player"),
+      fromCountryId,toCountryId,countryId:values.countryId||values.fromCountryId||null,
       type:values.type||"proposal",secret:!!values.secret,title:values.title||"Diplomatic Proposal",description:values.description||"",
       expiresDay:(Number(s.meta?.day)||1)+Math.max(3,Math.floor(Number(values.durationDays)||30))};
     d.proposals.unshift(proposal);if(d.proposals.length>100)d.proposals.length=100;return proposal;
@@ -4730,7 +4740,8 @@ function blockRatingFor(unit,category="melee") {
     d.lastProcessedDay=day;const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
     processDiplomaticDeceptions(s,registry,d,day);
     for(const treaty of d.treaties){
-      if(treaty.status!=="active")continue;
+      const treatyActorId=String(treaty.actorId||treaty.fromCountryId||"player");
+      if(treatyActorId!==actorId||treaty.status!=="active")continue;
       if(Number.isFinite(treaty.expiresDay)&&treaty.expiresDay!==null&&day>=treaty.expiresDay){
         treaty.status="expired";treaty.expiredDay=day;
         recordDiplomacyHistory(s,{countryId:treaty.countryId,action:"treaty_expired",text:(treaty.countryName||"A country")+" allowed its "+(DIPLOMACY_TREATIES[treaty.type]?.name||treaty.type)+" to expire."});
@@ -4774,8 +4785,15 @@ function blockRatingFor(unit,category="melee") {
       const proposal=diplomacyCreateProposal(s,{fromCountryId:country.id,toCountryId:actorId,countryId:country.id,type:proposalType,title,description,secret,durationDays:30});
       recordDiplomacyHistory(s,{countryId:country.id,action:"ai_proposal",proposalId:proposal.id,text:country.name+" sent a diplomatic proposal to the Demon Lord."});
     }
-    processIntelSupplierPayments(s,d,day);
-    for(const proposal of d.proposals)if(proposal.status==="pending"&&Number(proposal.expiresDay)<=day){proposal.status="expired";proposal.responseDay=day;}
+    processIntelSupplierPayments(s,d,day,actorId);
+    for(const proposal of d.proposals){
+      const proposalActorId=String(proposal.actorId||
+        (proposal.fromCountryId===actorId||proposal.toCountryId===actorId?actorId:
+         proposal.fromCountryId==="player"||proposal.toCountryId==="player"?"player":proposal.fromCountryId||"player"));
+      if(proposalActorId===actorId&&proposal.status==="pending"&&Number(proposal.expiresDay)<=day){
+        proposal.status="expired";proposal.responseDay=day;
+      }
+    }
     return {processed:true,day};
   }
   function applyDiplomacyAction(s,action={}){
@@ -5514,9 +5532,10 @@ function blockRatingFor(unit,category="melee") {
     terms.totalPaid=(Number(terms.totalPaid)||0)+amount;terms.paymentHistory=Array.isArray(terms.paymentHistory)?terms.paymentHistory:[];
     terms.paymentHistory.push({day,amount,currency:terms.currency,periodDays:days,initial:!!initial});return true;
   }
-  function processIntelSupplierPayments(s,d,day){
+  function processIntelSupplierPayments(s,d,day,actorId=diplomacyActorId(s)){
     for(const treaty of d.treaties||[]){
-      if(treaty.type!=="intelligence_supplier"||treaty.status!=="active")continue;
+      if(String(treaty.actorId||treaty.fromCountryId||"player")!==String(actorId)||
+        treaty.type!=="intelligence_supplier"||treaty.status!=="active")continue;
       const terms=treaty.terms||{};
       if(day>=Number(terms.expiresDay||treaty.expiresDay||0))continue;
       if(day>=Number(terms.nextPaymentDay||Infinity))intelSupplierTakePayment(s,treaty,day,false);
