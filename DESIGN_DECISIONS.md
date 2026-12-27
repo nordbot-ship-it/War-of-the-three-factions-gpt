@@ -143,3 +143,13 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Supplier billing, treaty expiry, daily treaty relationship effects and proposal expiry run only for the acting owner. A rival cohort must never advance another rival's or the player's contract. Country-to-country deception processing stays on the normal world/player diplomacy tick instead of being repeated for every rival cohort.
 - Country-generated AI proposal cooldowns are keyed by actor ID. One Lord's diplomatic proposal cadence does not suppress another Lord or the player.
 - Worker/page deltas are deterministic, applied once, and upsert canonical records by ID. Country wallet, dossier/report, market transaction, delivery-ledger, treaty reference and contract changes merge into shared state; per-Lord relationship/cursor state does not.
+
+
+## Intelligence-gated autonomous targeting
+
+- A rival Demon Lord may raid only a dungeon whose ID is present in that Lord's current, report-backed `knownDungeonIds`. An empty list is zero target knowledge and must never act as an unrestricted/omniscient fallback.
+- When a rival has no known raid targets, its strategic objective is to gather dungeon intelligence. Legal Vassal intelligence operations that can discover raid targets take priority over ordinary strategic actions for every playstyle. If no legal mission exists, the rival does not raid until a target is actually discovered.
+- Successful, sufficiently confident and fresh rival dungeon intelligence reports supply the persistent known-target list used by the world raid scheduler. Candidate targets for scouting are real registered sites, not pre-authorized raid targets.
+- ORDER target selection may use a dungeon only when it is public/owned/explicitly known or when that specific country has a positive-confidence, non-stale intelligence report for that dungeon. Country dossiers are isolated; report confidence and age inform eligibility and preference.
+- Expired report knowledge does not remain in the scheduler's cached known-target list after refresh. These rules are runtime derivations over existing reports/dossiers and do not require a save-version migration.
+
