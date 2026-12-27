@@ -2085,7 +2085,7 @@
     }
     const morality=partyMorality(registryOf(engineState),party),traits=leaderTraits(registryOf(engineState),country);
     const chance=clamp(0.48+(number(country.reputation,50)-50)*0.002+
-      (morality-50)*0.002+(traits.loyalty-50)*0.001+(traits.patriotism-50)*0.001,0.1,0.9);
+      (morality-50)*0.002+(number(traits.loyalty,50)-50)*0.001,0.1,0.9);
     if(roll(world,war.id+"|human-war-participation|"+party.id,day)>=chance){
       party.warParticipation[war.id]="refused";
       return "refused";
@@ -2201,7 +2201,7 @@
               warManagement.recordTerritoryChange(world,war.id,{territoryId:tileId,fromOwnerId:loser.id,
                 toOwnerId:winner.id,fromAlignment,toAlignment:fromAlignment},day*3);
               war.lastTerritorialBattleDay=day;
-              war.metrics["territories"+(stronger==="attacker"?"Captured":"Lost")]+=1;
+              if(stronger==="defender")war.metrics.territoriesLost+=1;
             }
           }
         }
