@@ -2090,10 +2090,77 @@
       goals.some(goal=>["contain_chaos","preserve_order","secure_borders"].includes(goal))||
       number(candidate.reputation,50)>=75;
   }
+  function processRivalDivineWarDeclarations(world,engineState,state,day){
+    if(!warManagement)return [];
+    const currentTurn=Math.max(1,Math.floor(number(day,1)*3));
+    const rivals=list(state.rivalDemonLords),countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
+    const eligibleRivals=rivals.filter(lord=>lord&&lord.status!=="dead"&&Number(lord.level)>=10&&
+      !warManagement.activeWarsForLord(world,lord.id,currentTurn).length&&
+      currentTurn>Number(lord.divineWarCooldownUntilTurn||world?.wars?.declarationCooldowns?.[String(lord.id)]||0));
+    for(const lord of eligibleRivals){
+      const aggression=clamp(number(lord.nationalLeadership?.traits?.aggression,50),0,100);
+      const ambition=clamp(number(lord.nationalLeadership?.traits?.ambition,50),0,100);
+      const chance=0.002+aggression*0.00016+ambition*0.00008;
+      if(roll(world,String(lord.id)+"|divine-war-decision",day)>=chance)continue;
+      const humanTargets=countries.filter(country=>country&&String(country.factionAlignment||"").toLowerCase()!=="chaos"&&
+        list(country.territoryIds).length>0);
+      const rivalTargets=eligibleRivals.filter(other=>String(other.id)!==String(lord.id)&&
+        !warManagement.isProtectedFromOutside(world,{type:"demon_lord",id:String(other.id)},currentTurn));
+      const preferDemonLord=aggression>=82&&rivalTargets.length>0&&roll(world,String(lord.id)+"|war-target-kind",day)<0.35;
+      const selected=preferDemonLord
+        ?rivalTargets[Math.floor(roll(world,String(lord.id)+"|war-target",day)*rivalTargets.length)]
+        :humanTargets[Math.floor(roll(world,String(lord.id)+"|war-target",day)*Math.max(1,humanTargets.length))];
+      if(!selected)continue;
+      try{
+        const targetType=preferDemonLord?"demon_lord":"human_country";
+        const record=warManagement.declareDemonLordWar(world,{
+          turn:currentTurn,declaringLord:lord,targetType,target:{id:selected.id}
+        });
+        lord.lastDivineWarDeclarationTurn=currentTurn;
+        declared.push({warId:record.id,lordId:String(lord.id),targetType,targetId:String(selected.id)});
+        logEvent(world.expeditions?.scheduler,engineState,day,"divine_war_declared",
+          lord.name+" invoked the Evil God's divine war against "+(selected.name||selected.id)+".",
+          {warId:record.id,demonLordId:lord.id,targetId:selected.id,targetType});
+      }catch(error){
+        appendHistory(ensure(world,currentTurn),{day,type:"divine_war_declaration_failed",lordId:lord.id,error:String(error?.message||error)});
+      }
+    }
+    return declared;
+  }
+
+  function declareEligibleVengeanceWars(world,engineState,state,day){
+    if(!warManagement||!registryOf(engineState)?.initialized)return [];
+    const registry=registryOf(engineState),turn=Math.max(1,Math.floor(Number(day)*3)),declared=[];
+    for(const country of Object.values(registry.countries||{})){
+      const threat=countryThreatState(ensure(world,turn),country.id);
+      const targetId=String(threat.targetDemonLordId||"");
+      if(!threat.vengeanceEligible||number(threat.value)<75||!targetId||targetId==="any")continue;
+      const target=state.rivalDemonLords.find(lord=>String(lord.id)===targetId&&lord.status!=="dead");
+      if(!target)continue;
+      const active=Object.values(warManagement.ensure(world,turn).records).some(war=>
+        war&&war.status==="active"&&war.kind==="human_vengeance"&&
+        String(war.attacker?.countryId)===String(country.id)&&String(war.defender?.demonLordId)===targetId);
+      if(active)continue;
+      try{
+        const record=warManagement.declareHumanWar(world,{
+          turn,kind:"human_vengeance",attackingCountry:country,defendingTarget:{id:targetId}
+        });
+        declared.push({warId:record.id,countryId:String(country.id),targetDemonLordId:targetId});
+        logEvent(ensure(world,turn),engineState,day,"vengeance_war_declared",
+          country.name+" declared a national Vengeance War against "+target.name+".",
+          {warId:record.id,countryId:country.id,targetDemonLordId:targetId});
+      }catch(error){
+        appendHistory(ensure(world,turn),{day,type:"vengeance_war_declaration_failed",countryId:country.id,targetDemonLordId:targetId,error:String(error?.message||error)});
+      }
+    }
+    return declared;
+  }
+
   function processVengeanceCampaigns(world,tiles,engineState,state,day,options={}){
     if(!warManagement||!registryOf(engineState)?.initialized)return [];
     const registry=registryOf(engineState),dispatched=[];
     const currentTurn=Math.max(1,Math.floor(number(options.globalTurn,day*3)));
+    declareEligibleVengeanceWars(world,engineState,state,day);
     const wars=Object.values(warManagement.ensure(world,currentTurn).records).filter(war=>
       war&&war.status==="active"&&war.kind==="human_vengeance");
     for(const war of wars){
@@ -2443,6 +2510,7 @@
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
+      processRivalDivineWarDeclarations(world,engineState,state,current);
       processHumanHumanWars(world,tiles,engineState,state,current,runtimeOptions);
       processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
       const globalTurn=Math.max(1,Math.floor(number(options.globalTurn,current*3)));
@@ -2466,7 +2534,7 @@
   }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,processAutoBattles,
-    processVengeanceCampaigns,processHumanHumanWars,
+    processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel
