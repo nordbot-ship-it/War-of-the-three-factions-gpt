@@ -564,7 +564,7 @@ function applyRivalDemonLordDiplomacyDelta(delta){
   country.intelSilver=Math.max(0,(Number(country.intelSilver)||0)+(Number(change.silver)||0));
   country.intelCopper=Math.max(0,(Number(country.intelCopper)||0)+(Number(change.copper)||0));
  }
- const intelligence=world.intelligence||(world.intelligence={}),order=intelligence.order||(intelligence.order={countries:{},guilds:{}});
+ const orderIntelRoot=world.intelligence||(world.intelligence={}),order=orderIntelRoot.order||(orderIntelRoot.order={countries:{},guilds:{}});
  order.countries=order.countries||{};
  for(const update of delta.countryIntel||[]){
   const id=String(update.countryId),target=order.countries[id]||(order.countries[id]={countryId:id,reports:[],dossiers:{countries:{},parties:{},dungeons:{},prisoners:{},guilds:{}}});
