@@ -1,3 +1,29 @@
+## 2026-12-26 — Defer Prison Cell capacity checks until permanent custody
+
+**Status:** Implemented; full CI verification pending.  
+**Requirements recorded before gameplay edits:** `IMPLEMENTATION_SPEC.md` commits `88605ad5acdd89ba4b3e300c3512bdd436f69288` and `363cb0b18d8ad122337bc1394ec00c5d4f804931`.  
+**Pre-code baseline:** Main commit `42672527d8f7cc73ddd686ab59c74aae3ce889a4`; engine blob `31a3dd6b2bed1a3743cc02728dc5eb755a3b9df4`; prisoner regression-test blob `1c87ca8b176e4ddb8699c82685506acf3dc04ff9`.
+
+### Implemented behavior
+
+- `combatCapture` no longer checks Prison Cell capacity before the normal 8 BP spend and capture roll. A successful capture remains a temporary battlefield captive.
+- Temporary captive records no longer receive a reserved cell. Cell occupancy counts permanent prisoner records only.
+- `finalizeTemporaryCaptives` still waits until all invaders are captured, escaped, defeated, or dead. It then finds the next currently available cell separately for each captive; each transfer occupies that space for subsequent captives in the batch.
+- When no installed Prison Cell has free capacity at permanent transfer, the captive follows the existing automatic-execution, death-record, political-consequence, prisoner-history, and event paths.
+- Accepted `enemy_surrender` groups are staged atomically as temporary captives without an early capacity check or cell reservation.
+- Stale `reservedCellId` values from older in-progress saves are ignored at transfer and removed from the resulting permanent prisoner record. No save schema/version migration.
+
+### Files changed and commits
+
+- `engine.js` — `4aca3acaf3f8ec0d5d6a01aec2df8ab14a65d4c3`
+- `tests/prisoner-rescue.test.cjs` — `58a381d509546925ac307f7e2cad3ea62019a3a8`
+- `SYSTEMS.md` — `a11c2477a92365f90f7d82509ec59b9ed6c49033`
+- `DESIGN_DECISIONS.md` — `ce6a1eb9f80ac8a23e272321fa2691119c92ba0d`
+
+### Tests and validation
+
+- New regressions cover capture without a cell, a full cell that becomes available before transfer, automatic execution when full at transfer, sequential allocation across two cells, and group surrender without cell capacity. Existing same-engagement rescue tests remain.
+- GitHub Actions runs `52074721679` (1461), `52074757911` (1462), and `52074780158` (1463) were triggered for the code, test, and documentation pushes. Syntax checks passed in the first two runs; the integration-test outcomes are pending at this log entry.
 
 ## 2026-12-26 — Close remaining shared-combat integration test failures
 
