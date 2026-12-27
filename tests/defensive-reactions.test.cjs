@@ -294,3 +294,22 @@ test("martial artists receive a Martial Gauntlet preferred loadout", () => {
   assert.equal(weapon.weaponType, "Martial Gauntlet");
   assert.equal(martialArtist.equipment.weapon.weaponType, "Martial Gauntlet");
 });
+
+
+test("Demon Lord Body and Magic investment increase physical and spell damage", () => {
+  const lord = {
+    id: "player", isDemonLord: true, raceChosen: true, rank: "E", overallRank: "E",
+    baseDamage: 5, damage: 5,
+    stats: { Body: "E", Magic: "E", Knowledge: "E", Creation: "E", Alchemy: "E" },
+    statInvestment: { Body: 0, Magic: 0 },
+    equipment: {}
+  };
+  const physicalBefore = E.physicalAttackPower(lord, 1);
+  const spellBefore = E.spellAttackPower(lord, 40);
+  lord.statInvestment.Body = 100;
+  lord.statInvestment.Magic = 100;
+  const physicalAfter = E.physicalAttackPower(lord, 1);
+  const spellAfter = E.spellAttackPower(lord, 40);
+  assert.ok(physicalAfter > physicalBefore, "Body investment must increase Power damage");
+  assert.ok(spellAfter > spellBefore, "Magic investment must increase spell damage");
+});
