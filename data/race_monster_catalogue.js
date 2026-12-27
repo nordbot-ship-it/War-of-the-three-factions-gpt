@@ -21368,22 +21368,13 @@
     "fallen_angel_oracle","fallen_angel_serapharcher","fallen_angel_vengeance","fallen_angel_reaper",
     "fallen_angel_inquisitor","fallen_angel_harbinger","fallen_angel_archseraph","fallen_angel_abyssal"
   ]);
-  const maximumNaturalStackDamage = 68;
-  const maxStackForNaturalDamage = size => { const value=Math.min(10,Math.max(.1,Number(size)||1)); if(value>=8)return 1; if(value>=5)return 2; if(value>=3)return 3; if(value>=.8)return 4; return Math.min(10,Math.ceil(4+Math.round((.8-value)*10))); };
+  // Humanoid anatomy permits weapons; non-humanoid natural damage remains authored per species.
   for (const entry of entries) {
     entry.isHumanoid = humanoidBaseSummons.has(entry.id);
     entry.canUseWeapons = entry.isHumanoid;
     if (entry.isHumanoid) {
       entry.damage = 1;
       if (entry.baseStats && typeof entry.baseStats === "object") entry.baseStats.damage = 1;
-    } else {
-      // Balance each non-humanoid's per-individual natural attack against its
-      // largest legal stack, using the Primordial Dragon's single-unit damage
-      // as the upper comparison point. Large one-member creatures retain their
-      // full natural damage.
-      const stackLimit = maxStackForNaturalDamage(Math.max(0, Number(entry.size) || .1));
-      entry.damage = Math.min(Math.max(0, Number(entry.damage) || 0), Math.floor(maximumNaturalStackDamage / stackLimit));
-      if (entry.baseStats && typeof entry.baseStats === "object") entry.baseStats.damage = entry.damage;
     }
   }
 
@@ -21723,6 +21714,76 @@
       ". Unknown: " + unknownEvolutionNames.join(", "));
   }
 
+  // Creature HP is calibrated against the shared combat engine's real same-rank
+  // physical and magical attack formulas. Damage is deliberately not altered here.
+  const HEALTH_RANKS = ["F", "E", "D", "C", "B", "A", "S"];
+  const HEALTH_RANK_INDEX = Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6});
+  const HEALTH_STAT_RANK_MULTIPLIERS = Object.freeze({F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8});
+  const HEALTH_FALLBACK_EQUIPMENT_RATINGS = Object.freeze({F:1000,E:2000,D:3500,C:6000,B:10000,A:16000,S:24000});
+  const HEALTH_STANDARD_PHYSICAL_SKILL_COEFFICIENT = 1.5;
+  const HEALTH_STANDARD_SPELL_BASE_DAMAGE = 40;
+  const HEALTH_STANDARD_HIT_BUDGET = 3.5;
+  const HEALTH_SIZE_FACTOR_BASE = .85;
+  const HEALTH_SIZE_FACTOR_PER_SIZE = .065;
+  const HEALTH_SIZE_FACTOR_MAX_BONUS = .65;
+  const HEALTH_DEFENSE_FACTOR_PER_POINT = 1/600;
+  const HEALTH_DEFENSE_FACTOR_MAX_BONUS = .20;
+  const HEALTH_S_RANK_DRAGON_GOLEM_MULTIPLIER = 1.35;
+  const median = values => {
+    const sorted=values.filter(value=>Number.isFinite(value)&&value>0).sort((a,b)=>a-b);
+    if(!sorted.length)return null;
+    const middle=Math.floor(sorted.length/2);
+    return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2;
+  };
+  const rankEquipmentRatings = Object.freeze(Object.fromEntries(HEALTH_RANKS.map(rank=>{
+    const weaponRatings=(window.GameItemCatalog?.list?.({kind:"weapon",rank})||[]).map(item=>Number(item.rating));
+    const staffRatings=(window.GameItemCatalog?.list?.({kind:"staff",rank})||[]).map(item=>Number(item.rating));
+    return [rank,{
+      weapon:median(weaponRatings)??HEALTH_FALLBACK_EQUIPMENT_RATINGS[rank],
+      staff:median(staffRatings)??HEALTH_FALLBACK_EQUIPMENT_RATINGS[rank]
+    }];
+  })));
+  const boundedResistance = value => Math.max(0,Math.min(.85,Number.isFinite(Number(value))?Number(value):0));
+  const healthReferenceFor = unit => {
+    const rank=String(unit?.rank||"E").toUpperCase();
+    const rankIndex=HEALTH_RANK_INDEX[rank]??1;
+    const statMultiplier=(HEALTH_STAT_RANK_MULTIPLIERS[rank]??1)*(1+(rankIndex-1)*.12);
+    const ratings=rankEquipmentRatings[rank]||rankEquipmentRatings.E;
+    // Human base damage is 1. Weapon rating is flat damage (rating / 100),
+    // while spell damage uses the staff's existing percentage multiplier.
+    const physical=Math.round((1+ratings.weapon/100)*statMultiplier*HEALTH_STANDARD_PHYSICAL_SKILL_COEFFICIENT);
+    const magical=Math.round(HEALTH_STANDARD_SPELL_BASE_DAMAGE*statMultiplier*(1+ratings.staff/10000));
+    const physicalResistance=boundedResistance(unit?.physicalResistance??unit?.baseStats?.physicalResistance);
+    const magicalResistance=boundedResistance(unit?.magicalResistance??unit?.baseStats?.magicalResistance);
+    return Math.max(1,physical*(1-physicalResistance),magical*(1-magicalResistance));
+  };
+  for(const unit of Object.values(catalog.units)){
+    const size=Math.max(.1,Math.min(10,Number(unit.size)||1));
+    const defense=Math.max(0,Number(unit.baseStats?.defense??unit.defense)||0);
+    const sizeFactor=HEALTH_SIZE_FACTOR_BASE+Math.min(HEALTH_SIZE_FACTOR_MAX_BONUS,size*HEALTH_SIZE_FACTOR_PER_SIZE);
+    const defenseFactor=1+Math.min(HEALTH_DEFENSE_FACTOR_MAX_BONUS,defense*HEALTH_DEFENSE_FACTOR_PER_POINT);
+    const raceFamily=String(unit.raceFamily||unit.raceSummonRequirement||unit.race||"").toLowerCase();
+    const eliteSDragonOrGolem=String(unit.rank||"").toUpperCase()==="S"&&
+      (raceFamily==="dragon"||/golem/i.test(String(unit.name||"")));
+    const eliteFactor=eliteSDragonOrGolem?HEALTH_S_RANK_DRAGON_GOLEM_MULTIPLIER:1;
+    const hp=Math.max(1,Math.round(healthReferenceFor(unit)*HEALTH_STANDARD_HIT_BUDGET*sizeFactor*defenseFactor*eliteFactor));
+    unit.hp=hp;
+    unit.baseStats=unit.baseStats&&typeof unit.baseStats==="object"?unit.baseStats:{};
+    unit.baseStats.hp=hp;
+  }
+  const CREATURE_HEALTH_CALIBRATION = Object.freeze({
+    standardPhysicalSkillCoefficient:HEALTH_STANDARD_PHYSICAL_SKILL_COEFFICIENT,
+    standardSpellBaseDamage:HEALTH_STANDARD_SPELL_BASE_DAMAGE,
+    standardHitBudget:HEALTH_STANDARD_HIT_BUDGET,
+    sizeFactorBase:HEALTH_SIZE_FACTOR_BASE,
+    sizeFactorPerSize:HEALTH_SIZE_FACTOR_PER_SIZE,
+    sizeFactorMaxBonus:HEALTH_SIZE_FACTOR_MAX_BONUS,
+    defenseFactorPerPoint:HEALTH_DEFENSE_FACTOR_PER_POINT,
+    defenseFactorMaxBonus:HEALTH_DEFENSE_FACTOR_MAX_BONUS,
+    sRankDragonGolemMultiplier:HEALTH_S_RANK_DRAGON_GOLEM_MULTIPLIER,
+    rankEquipmentRatings
+  });
+
   const rankProgression = ["F", "E", "D", "C", "B", "A", "S"];
   const stageMultipliers = [1, 1.35, 1.8, 2.4];
   const generatedEvolutionIds = [];
@@ -21787,11 +21848,6 @@
       if (evolved.isHumanoid === true) {
         evolved.damage = 1;
         if (evolved.baseStats && typeof evolved.baseStats === "object") evolved.baseStats.damage = 1;
-      } else {
-        const evolvedSize=Math.min(10,Math.max(.1,Number(evolved.size)||1));
-        const stackLimit=evolvedSize>=8?1:evolvedSize>=5?2:evolvedSize>=3?3:evolvedSize>=.8?4:Math.min(10,Math.ceil(4+Math.round((.8-evolvedSize)*10)));
-        evolved.damage = Math.min(Math.max(0, Number(evolved.damage) || 0), Math.floor(68 / stackLimit));
-        if (evolved.baseStats && typeof evolved.baseStats === "object") evolved.baseStats.damage = evolved.damage;
       }
       evolved.description = `Evolution ${stage} of ${base.name}. ${base.description || "A stronger form of the original creature."}`;
       const basePassivePool = base.skillPools.passive;
@@ -22117,6 +22173,7 @@
     count:raceBaseIds.length + raceEvolutionIds.length,
     baseCreatureCount:raceBaseIds.length,
     evolutionCount:raceEvolutionIds.length,
-    characterTemplateCount:characterTemplateIds.length
+    characterTemplateCount:characterTemplateIds.length,
+    healthCalibration:CREATURE_HEALTH_CALIBRATION
   });
 })();
