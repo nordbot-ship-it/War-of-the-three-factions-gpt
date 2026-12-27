@@ -84,7 +84,7 @@
 - First inspect the existing catalogue structure and base summonable creatures for every race. Set humanoid/weapon-use metadata on those base definitions, then ensure all attached evolution, veterancy, generated forms, spawned copies and save/load representations inherit or preserve the metadata.
 - Check whether a canonical Human creature already exists in `data/monster_catalogue.js`. If it does, make Adventurers use it as their base race/template; if not, add a canonical Human entry and connect Adventurer creation to it.
 - Inspect class definitions in the full class catalogue and all adventurer spawn/loadout/autoresolve creation paths before choosing a preferred weapon schema.
-- Audit weapon rating semantics and staff rating semantics separately. Weapon rating is flat weapon damage divided by 100; staff rating produces a percentage increase of 1 + effective rating/1000. Ensure rank adjustments are applied exactly once.
+- Audit weapon rating semantics and staff rating semantics separately. Weapon rating is flat weapon damage divided by 100; staff rating produces a percentage increase of 1 + effective rating/10000. Ensure rank adjustments are applied exactly once.
 - No schema migration or save-version change. Existing saved creatures/adventurers must receive safe catalogue defaults at hydration where fields are absent, without overwriting explicit valid species values.
 
 ### Expected implementation areas (verify actual current paths before changing)
