@@ -448,24 +448,37 @@
     if (options.attackerWon !== true) return { status: 'defended', populationCasualties: 0, territoryChanged: false };
     const choice = id(options.choice);
     if (!['destroy', 'occupy', 'leave'].includes(choice)) throw new Error('Choose whether to destroy, occupy, or leave the settlement.');
-    if (choice === 'leave') return { status: 'won_left', populationCasualties: 0, territoryChanged: false };
-    let populationCasualties = 0, remainingPopulation = Number(site.population ?? site.settlementPopulation ?? 0);
+    const settlementPopulation = Math.max(0, Number(site.population ?? site.settlementPopulation) || 0);
+    const battleCasualties = Math.min(settlementPopulation, Math.max(0, integer(
+      options.battlePopulationCasualties ?? options.battleReport?.populationCasualties, 0)));
+    let additionalDestructionCasualties = 0;
     if (choice === 'destroy') {
-      let casualties;
-      if (options.populationCasualties != null) casualties = Math.max(0, integer(options.populationCasualties));
-      else if (options.casualtyFraction != null) {
-        const settlementPopulation = Math.max(0, Number(site.population ?? site.settlementPopulation) || 0);
-        casualties = Math.ceil(settlementPopulation * clamp(options.casualtyFraction, 0, 1));
-      } else throw new Error('A casualty count or explicit settlement casualty fraction is required to destroy a settlement.');
-      const accounting = recordPopulationCasualties(country, casualties, options.registry);
-      populationCasualties = accounting.applied;
-      site.population = Math.max(0, Number(site.population ?? site.settlementPopulation ?? 0) - accounting.applied);
-      site.settlementPopulation = site.population;
-      remainingPopulation = site.population;
+      if (options.populationCasualties != null) {
+        additionalDestructionCasualties = Math.max(0, integer(options.populationCasualties));
+      } else if (options.casualtyFraction != null) {
+        additionalDestructionCasualties = Math.ceil(
+          Math.max(0, settlementPopulation - battleCasualties) * clamp(options.casualtyFraction, 0, 1));
+      } else {
+        throw new Error('A casualty count or explicit settlement casualty fraction is required to destroy a settlement.');
+      }
+    }
+    const totalRequestedCasualties = Math.min(settlementPopulation, battleCasualties + additionalDestructionCasualties);
+    const accounting = totalRequestedCasualties
+      ? recordPopulationCasualties(country, totalRequestedCasualties, options.registry)
+      : { applied: 0 };
+    const populationCasualties = accounting.applied;
+    const siteCasualties = Math.min(settlementPopulation, populationCasualties);
+    site.population = Math.max(0, settlementPopulation - siteCasualties);
+    site.settlementPopulation = site.population;
+    const remainingPopulation = site.population;
+    if (choice === 'destroy') {
       site.destroyed = true;
       site.infrastructureDestroyed = true;
       site.resourceImpact = 0;
       site.xpZone = false;
+    }
+    if (choice === 'leave') {
+      return { status: 'won_left', populationCasualties, remainingPopulation, territoryChanged: false };
     }
     const shouldClaim = options.claimTerritory === true || choice === 'occupy';
     if (!shouldClaim) return { status: 'destroyed_left', populationCasualties, remainingPopulation, territoryChanged: false };
@@ -487,7 +500,6 @@
         lord.territoryCount = lord.territoryIds.length;
         lord.territoryGroups = ensureTerritoryGroups(lord);
         lord.territoryGroups[0].territoryIds = [...new Set([...lord.territoryGroups[0].territoryIds, territoryId])];
-        if (Number.isFinite(Number(lord.baseApMax))) lord.baseApMax += 100;
       }
       site.ownerDemonLordId = demonLordId;
       site.ownerFaction = 'chaos';
@@ -636,14 +648,32 @@
     const settled = [];
     for (const war of Object.values(wars.records)) {
       if (!war || war.status !== 'active') continue;
-      if (war.divine && current >= war.endsTurn) {
-        const outcome = typeof callbacks.evaluateDivineWar === 'function' ? callbacks.evaluateDivineWar(clone(war)) : null;
-        settled.push(settleWar(world, war, current, {
-          result: outcome?.result || 'time_expired',
-          attackerAlive: outcome?.attackerAlive,
-          defenderAlive: outcome?.defenderAlive,
-          declaringLord: callbacks.getLord?.(war.apDisabledLordId)
-        }));
+      if (war.divine) {
+        const attackerLord = war.attacker?.type === 'demon_lord'
+          ? callbacks.getLord?.(war.attacker.demonLordId) : null;
+        const defenderLord = war.defender?.type === 'demon_lord'
+          ? callbacks.getLord?.(war.defender.demonLordId) : null;
+        const isEliminated = lord => !!lord && (
+          ['dead', 'defeated', 'eliminated', 'destroyed'].includes(id(lord.status).toLowerCase()) ||
+          Number(lord.territoryCount) === 0 && Array.isArray(lord.territoryIds) && lord.territoryIds.length === 0
+        );
+        const attackerAlive = !isEliminated(attackerLord);
+        const defenderAlive = !isEliminated(defenderLord) && war.defenderEliminated !== true;
+        const eliminatedEarly = !attackerAlive || !defenderAlive;
+        const expired = current >= war.endsTurn;
+        if (eliminatedEarly || expired) {
+          const evaluated = typeof callbacks.evaluateDivineWar === 'function'
+            ? callbacks.evaluateDivineWar(clone(war)) : null;
+          const outcome = evaluated || {};
+          const result = outcome.result || (!attackerAlive ? 'attacker_eliminated' :
+            !defenderAlive ? 'defender_eliminated' : 'time_expired');
+          settled.push(settleWar(world, war, current, {
+            result,
+            attackerAlive: outcome.attackerAlive ?? attackerAlive,
+            defenderAlive: outcome.defenderAlive ?? defenderAlive,
+            declaringLord: callbacks.getLord?.(war.apDisabledLordId)
+          }));
+        }
       }
       if (war.kind === 'human_vengeance') {
         const outcome = typeof callbacks.evaluateVengeanceWar === 'function' ? callbacks.evaluateVengeanceWar(clone(war)) : null;
@@ -718,13 +748,20 @@
       options.killerType === 'demon_lord_or_vassal' && !!victor?.id;
     const humanVictory = options.killerType === 'human_party' || options.reason === 'human_last_core';
     const transferToVictor = !!victor?.id && !humanVictory && (directlyKilledByDemonLord || allCoresDestroyed);
+    // Defeated forces survive only when the user/AI explicitly selects a valid
+    // divided holding after a direct Demon Lord/Vassal kill. Every other route
+    // (including omitted/invalid choices and any core/territory elimination)
+    // absorbs the land and destroys its remaining garrison.
+    const requestedDivision = directlyKilledByDemonLord && options.absorb !== true &&
+      options.territoryChoice === 'divided';
+    const canDivide = requestedDivision && canRetainDividedTerritories(victor, allTerritories, options);
     const deletedUnits = [];
     let inheritedUnits = [];
     if (transferToVictor) {
       const conquered = list(options.remainingTerritories || allTerritories);
       for (const territoryId of conquered) {
         const currentUnits = list(options.unitsByTerritory?.[id(territoryId)]);
-        if (directlyKilledByDemonLord && options.absorb !== true && options.territoryChoice !== 'absorb') inheritedUnits.push(...clone(currentUnits));
+        if (canDivide) inheritedUnits.push(...clone(currentUnits));
         else deletedUnits.push(...clone(currentUnits));
       }
       victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), ...allTerritories])];
@@ -733,18 +770,18 @@
         const ownerId = id(options.victorCountryId || victor.countryId || victor.id);
         for (const territoryId of allTerritories) setTerritoryCountryOwner(world, territoryId, ownerId, 'chaos', options.registry);
       }
-      if (inheritedUnits.length && options.territoryChoice !== 'divided') {
-        victor.armies = victor.armies || { stacks: [] };
-        victor.armies.stacks = [...list(victor.armies.stacks), ...inheritedUnits];
+      world.owners = object(world.owners);
+      world.territoryDemonLordOwners = object(world.territoryDemonLordOwners);
+      for (const territoryId of allTerritories) {
+        world.owners[territoryId] = 'chaos';
+        world.territoryDemonLordOwners[territoryId] = id(victor.id);
       }
-      if (options.territoryChoice === 'absorb') {
-        // Absorption always destroys territory defenders; never retain a copied survivor list.
-        for (const unit of inheritedUnits) if (!deletedUnits.some(existing => id(existing?.id || existing) === id(unit?.id || unit))) deletedUnits.push(clone(unit));
-        inheritedUnits = [];
-        absorbTerritories(victor, allTerritories, options);
-      } else if (options.territoryChoice === 'divided' && integer(victor.level, 1) >= TERRITORY_GROUP_LEVEL && options.vassalId) {
-        retainDividedTerritories(victor, allTerritories, { ...options, inheritedUnits });
-      } else if (options.territoryChoice === 'divided') {
+      if (canDivide) {
+        const group = retainDividedTerritories(victor, allTerritories, { ...options, inheritedUnits });
+        for (const unit of inheritedUnits) unit.territoryGroupId = group.id;
+      } else {
+        // Missing or invalid divided instructions safely resolve as absorption.
+        // Core/territory elimination is never a divided-inheritance event.
         absorbTerritories(victor, allTerritories, options);
       }
     } else if (humanVictory) {
@@ -940,24 +977,38 @@
     return { absorbedTerritories: selected, deletedUnits: absorbedUnits.length, protectedUntilDay: integer(options.day, 1) + 1 };
   }
 
+  function canRetainDividedTerritories(victor, territoryIds, options = {}) {
+    if (!victor || integer(victor.level, 1) < TERRITORY_GROUP_LEVEL || !options.vassalId) return false;
+    const selected = [...new Set(list(territoryIds).map(id).filter(Boolean))];
+    if (!selected.length) return false;
+    const groups = ensureTerritoryGroups(victor);
+    const main = groups.find(group => group.id === 'main');
+    if (!main || !main.territoryIds.length || groups.some(group =>
+      id(group.id) === id(options.groupId || 'conquered-' + (groups.length + 1)))) return false;
+    if (!validateVassalInGroup(victor, main, options.day)) return false;
+    const overseer = list(victor.vassals).find(vassal => id(vassal?.id) === id(options.vassalId));
+    return !!overseer &&
+      !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(overseer.status || 'loyal').toLowerCase()) &&
+      Number(overseer.hp ?? overseer.maxHp ?? 1) > 0 && !overseer.expeditionId && !overseer.intelMissionId;
+  }
+
   function retainDividedTerritories(victor, territoryIds, options = {}) {
     const selected = [...new Set(list(territoryIds).map(id).filter(Boolean))];
     if (!selected.length) throw new Error('Select at least one territory to retain.');
+    if (!canRetainDividedTerritories(victor, selected, options)) {
+      throw new Error('Divided territory retention requires level 5, a staffed main group, a free group ID, and a living available Vassal.');
+    }
+    const groups = ensureTerritoryGroups(victor);
+    const main = groups.find(group => group.id === 'main');
+    const groupId = id(options.groupId || 'conquered-' + (groups.length + 1));
+    // All checks have completed before the first mutation.
     victor.territoryIds = [...new Set([...list(victor.territoryIds), ...selected])];
     victor.territoryCount = victor.territoryIds.length;
-    const groupId = id(options.groupId || 'conquered-' + (ensureTerritoryGroups(victor).length + 1));
-    const groups = ensureTerritoryGroups(victor);
-    if (groups.some(group => group.id === groupId)) throw new Error('Territory group already exists.');
-    if (integer(victor.level, 1) < TERRITORY_GROUP_LEVEL) {
-      throw new Error('Demon Lord territory division unlocks at level 5.');
-    }
-    if (!options.vassalId) throw new Error('A Vassal must be assigned to oversee the new territory group.');
-    const main = groups.find(group => group.id === 'main');
-    if (!validateVassalInGroup(victor, main, options.day)) throw new Error('A living Vassal must remain stationed in the main territory group before keeping conquered land divided.');
-    main.territoryIds = main.territoryIds.filter(territoryId => !selected.includes(territoryId));
-    if (!main.territoryIds.length) throw new Error('The main territory group must retain at least one territory.');
+    const expandedGroups = ensureTerritoryGroups(victor);
+    const expandedMain = expandedGroups.find(group => group.id === 'main');
+    expandedMain.territoryIds = expandedMain.territoryIds.filter(territoryId => !selected.includes(territoryId));
     const group = { id: groupId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
-    groups.push(group);
+    expandedGroups.push(group);
     stationVassal(victor, options.vassalId, selected[0]);
     if (options.inheritedUnits?.length) {
       victor.armies = victor.armies || { stacks: [] };
@@ -1066,6 +1117,6 @@
     recordPopulationCasualties, applyOrderHomelandDefense, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
-    retainDividedTerritories, resolveTerritoryCoreDestruction, canTargetParticipant
+    retainDividedTerritories, canRetainDividedTerritories, resolveTerritoryCoreDestruction, canTargetParticipant
   });
 });
