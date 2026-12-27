@@ -321,6 +321,12 @@
     }
     if(demonLordId)assertNoDeployedMemberOverlap(world,demonLordId,Array.isArray(options.members)?options.members:[],previousExpedition?.id,day);
     const origin=String(options.originTileId||""),destination=String(options.destinationTileId||"");
+    if(!warId&&warManagement){
+      const protectedSite=world?.expeditions?.scheduler?.dungeonSites?.find(site=>String(site.tileId)===destination);
+      if(protectedSite?.ownerDemonLordId&&warManagement.isProtectedFromOutside(world,
+        {type:"demon_lord",id:String(protectedSite.ownerDemonLordId)},day*3))
+        throw new Error("That Demon Lord is protected by an active divine war.");
+    }
     const members=Array.isArray(options.members)?options.members:[];
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
@@ -395,6 +401,10 @@
     const e=ensure(world,options.day),raidPartyId=String(options.raidPartyId||"legacy");
     const existing=getPlayerExpedition(world,options.day,raidPartyId);
     if(!Array.isArray(options.members)||!options.members.length)throw new Error("Select at least one member for your raiding party before dispatching.");
+    const protectedSite=world?.expeditions?.scheduler?.dungeonSites?.find(site=>String(site.tileId)===String(options.destinationTileId));
+    if(!options.warId&&protectedSite?.ownerDemonLordId&&warManagement?.isProtectedFromOutside(world,
+      {type:"demon_lord",id:String(protectedSite.ownerDemonLordId)},Math.max(1,Math.floor(Number(options.day)||1))*3))
+      throw new Error("That Demon Lord is protected by an active divine war.");
     if(!options.warId&&warManagement?.isTerritoryProtected(world,options.destinationTileId,options.day))
       throw new Error("That recently absorbed territory is protected from raids for one game day.");
     if(existing&&["in_transit","encounter"].includes(existing.status))throw new Error("This raiding party is already travelling or engaged. Redirect it or resolve the encounter first.");
