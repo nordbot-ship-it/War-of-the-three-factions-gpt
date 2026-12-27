@@ -1,0 +1,687 @@
+'use strict';
+
+// Persistent world-war lifecycle and Demon Lord territory-group rules.
+// This module deliberately does not resolve tactical combat; it supplies the
+// authoritative permissions, clocks, settlement records, and conquest effects.
+(function(root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.WarManagement = api;
+})(typeof window !== 'undefined' ? window : globalThis, function() {
+  const VERSION = 1;
+  const WAR_PARTY_LIMIT = 10;
+  const DIVINE_WAR_TURNS = 90;
+  const DIVINE_GRACE_TURNS = 1;
+  const DIVINE_TRUCE_TURNS = 90;
+  const HUMAN_PEACE_MIN_DAYS = 90;
+  const TERRITORY_GROUP_LEVEL = 5;
+  const GROUP_VASSAL_GRACE_DAYS = 7;
+  const ACTIVE_EXPEDITION_STATUSES = new Set(['in_transit', 'encounter', 'arrived']);
+
+  const list = value => Array.isArray(value) ? value : [];
+  const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const id = value => String(value == null ? '' : value);
+  const integer = (value, fallback = 0) => Number.isFinite(Number(value)) ? Math.floor(Number(value)) : fallback;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
+  const clone = value => JSON.parse(JSON.stringify(value));
+
+  function ensure(world, currentTurn = 1) {
+    if (!world || typeof world !== 'object') throw new Error('A world state is required for war management.');
+    const wars = world.wars || (world.wars = {});
+    wars.version = VERSION;
+    wars.nextId = Math.max(1, integer(wars.nextId, 1));
+    wars.records = object(wars.records);
+    wars.history = list(wars.history);
+    wars.declarationCooldowns = object(wars.declarationCooldowns);
+    wars.lastProcessedTurn = Math.max(0, integer(wars.lastProcessedTurn, Math.max(0, integer(currentTurn, 1) - 1)));
+    wars.territoryProtection = object(wars.territoryProtection);
+    return wars;
+  }
+
+  function nextId(wars, prefix = 'war') {
+    const result = prefix + '-' + wars.nextId;
+    wars.nextId += 1;
+    return result;
+  }
+
+  function currentTurnOf(world, explicit) {
+    return Math.max(1, integer(explicit, integer(world?.meta?.turn, integer(world?.turn, 1))));
+  }
+
+  function findActiveWar(wars, predicate) {
+    return Object.values(wars.records).find(war => war && war.status === 'active' && predicate(war)) || null;
+  }
+
+  function activeWarsForLord(world, lordId, turn) {
+    const wars = ensure(world, turn);
+    const key = id(lordId);
+    return Object.values(wars.records).filter(war => war?.status === 'active' &&
+      (war.attacker?.demonLordId === key || war.defender?.demonLordId === key) &&
+      currentTurnOf(world, turn) <= war.endsTurn);
+  }
+
+  function assertNoConflictingWar(world, kind, attackerId, defenderId, turn) {
+    const wars = ensure(world, turn);
+    const a = id(attackerId), d = id(defenderId);
+    const duplicate = findActiveWar(wars, war =>
+      war.kind === kind &&
+      ((war.attacker?.demonLordId === a && war.defender?.demonLordId === d) ||
+       (war.attacker?.countryId === a && war.defender?.demonLordId === d) ||
+       (war.attacker?.demonLordId === a && war.defender?.countryId === d)));
+    if (duplicate) throw new Error('This war is already active.');
+  }
+
+  function createWar(world, data, turn) {
+    const wars = ensure(world, turn);
+    const record = {
+      id: nextId(wars, 'war'),
+      version: 1,
+      status: 'active',
+      kind: data.kind,
+      declaredTurn: turn,
+      graceUntilTurn: data.divine ? turn + DIVINE_GRACE_TURNS : turn,
+      startsAttackTurn: data.divine ? turn + DIVINE_GRACE_TURNS + 1 : turn,
+      endsTurn: data.divine ? turn + DIVINE_WAR_TURNS : null,
+      declaredDay: Math.ceil(turn / 3),
+      settledTurn: null,
+      attacker: clone(data.attacker),
+      defender: clone(data.defender),
+      divine: !!data.divine,
+      protection: clone(data.protection || { attacker: false, defender: false }),
+      apDisabledLordId: data.apDisabledLordId || null,
+      outgoingPartyLimit: WAR_PARTY_LIMIT,
+      coalition: { attackerCountryIds: list(data.attackerCountryIds).map(id), defenderCountryIds: list(data.defenderCountryIds).map(id) },
+      territoryChanges: [],
+      partyIdsBySide: { attacker: [], defender: [] },
+      metrics: { attackerLosses: 0, defenderLosses: 0, attackerPopulationLosses: 0, defenderPopulationLosses: 0,
+        territoriesCaptured: 0, territoriesLost: 0, strategicScoreAttacker: 0, strategicScoreDefender: 0 },
+      offers: [],
+      events: [{ turn, type: 'declared' }]
+    };
+    wars.records[record.id] = record;
+    wars.history.unshift({ turn, type: 'war_declared', warId: record.id, kind: record.kind });
+    if (wars.history.length > 250) wars.history.length = 250;
+    return record;
+  }
+
+  function declareDemonLordWar(world, declaration = {}) {
+    const turn = currentTurnOf(world, declaration.turn);
+    const lord = declaration.declaringLord;
+    const target = declaration.target;
+    if (!lord || !lord.id) throw new Error('A declaring Demon Lord is required.');
+    if (integer(lord.level, 1) < 10) throw new Error('A Demon Lord must be level 10 to declare divine war.');
+    const lordId = id(lord.id), targetType = id(declaration.targetType || target?.type);
+    if (!target || !target.id) throw new Error('A valid war target is required.');
+    if (targetType !== 'demon_lord' && targetType !== 'human_country') throw new Error('Divine war can target a Demon Lord or human country.');
+    if (targetType === 'demon_lord' && id(target.id) === lordId) throw new Error('A Demon Lord cannot declare war on itself.');
+    const wars = ensure(world, turn);
+    const until = integer(wars.declarationCooldowns[lordId] ?? lord.divineWarCooldownUntilTurn, 0);
+    if (turn <= until) throw new Error('This Demon Lord is still under the divine-war declaration cooldown.');
+    if (integer(lord.divineWarCooldownUntilTurn, 0) >= turn) throw new Error('This Demon Lord is still under the divine-war declaration cooldown.');
+    assertNoConflictingWar(world, targetType === 'demon_lord' ? 'divine_demon_lord' : 'divine_human_country',
+      lordId, id(target.id), turn);
+    const kind = targetType === 'demon_lord' ? 'divine_demon_lord' : 'divine_human_country';
+    const defender = targetType === 'demon_lord'
+      ? { type: 'demon_lord', demonLordId: id(target.id), id: id(target.id) }
+      : { type: 'human_country', countryId: id(target.id), id: id(target.id) };
+    const record = createWar(world, {
+      kind, divine: true,
+      attacker: { type: 'demon_lord', demonLordId: lordId, id: lordId },
+      defender,
+      protection: targetType === 'demon_lord' ? { attacker: true, defender: true } : { attacker: true, defender: false },
+      apDisabledLordId: lordId
+    }, turn);
+    lord.activeDivineWarId = record.id;
+    return clone(record);
+  }
+
+  function declareHumanWar(world, declaration = {}) {
+    const turn = currentTurnOf(world, declaration.turn);
+    const attacker = declaration.attackingCountry;
+    const defender = declaration.defendingTarget;
+    const kind = id(declaration.kind);
+    if (!attacker?.id || !defender?.id) throw new Error('Attacking and defending participants are required.');
+    if (!['human_vengeance', 'human_human'].includes(kind)) throw new Error('Invalid human war type.');
+    if (id(attacker.id) === id(defender.id)) throw new Error('A country cannot declare war on itself.');
+    assertNoConflictingWar(world, kind, id(attacker.id), id(defender.id), turn);
+    const record = createWar(world, {
+      kind, divine: false,
+      attacker: { type: 'human_country', countryId: id(attacker.id), id: id(attacker.id) },
+      defender: kind === 'human_vengeance'
+        ? { type: 'demon_lord', demonLordId: id(defender.id), id: id(defender.id) }
+        : { type: 'human_country', countryId: id(defender.id), id: id(defender.id) },
+      attackerCountryIds: [attacker.id],
+      defenderCountryIds: kind === 'human_human' ? [defender.id] : []
+    }, turn);
+    return clone(record);
+  }
+
+  function getWar(world, warId, turn) {
+    return ensure(world, turn).records[id(warId)] || null;
+  }
+
+  function isWarActive(war, turn) {
+    return !!war && war.status === 'active' && (war.endsTurn == null || integer(turn, 1) <= war.endsTurn);
+  }
+
+  function sideForParticipant(war, participant = {}) {
+    const type = id(participant.type), participantId = id(participant.id || participant.demonLordId || participant.countryId);
+    for (const side of ['attacker', 'defender']) {
+      const seat = war?.[side];
+      if (!seat) continue;
+      if (type === 'demon_lord' && seat.type === 'demon_lord' && id(seat.demonLordId) === participantId) return side;
+      if (type === 'human_country' && (seat.type === 'human_country' || war.coalition?.[side + 'CountryIds']?.length) &&
+        (id(seat.countryId) === participantId || list(war.coalition?.[side + 'CountryIds']).map(id).includes(participantId))) return side;
+    }
+    return null;
+  }
+
+  function isWarOpponent(world, warId, attacker, target, turn) {
+    const war = getWar(world, warId, turn);
+    if (!isWarActive(war, turn) || integer(turn, 1) <= war.graceUntilTurn) return false;
+    const attackerSide = sideForParticipant(war, attacker);
+    const targetSide = sideForParticipant(war, target);
+    return !!attackerSide && !!targetSide && attackerSide !== targetSide;
+  }
+
+  function isProtectedFromOutside(world, participant, turn) {
+    const current = currentTurnOf(world, turn);
+    const pId = id(participant.id || participant.demonLordId || participant.countryId);
+    const type = id(participant.type);
+    return Object.values(ensure(world, current).records).some(war => {
+      if (!isWarActive(war, current) || current > war.endsTurn) return false;
+      if (type === 'demon_lord' && war.protection.attacker && id(war.attacker?.demonLordId) === pId) return true;
+      if (type === 'demon_lord' && war.protection.defender && id(war.defender?.demonLordId) === pId) return true;
+      return false;
+    });
+  }
+
+  function canAttack(world, context = {}) {
+    const turn = currentTurnOf(world, context.turn);
+    const war = context.warId ? getWar(world, context.warId, turn) : null;
+    const attacker = context.attacker || {};
+    const target = context.target || {};
+    if (war) return isWarOpponent(world, war.id, attacker, target, turn);
+    if (isProtectedFromOutside(world, target, turn)) return false;
+    return true;
+  }
+
+  function canRegenerateAP(world, lordId, turn) {
+    const current = currentTurnOf(world, turn);
+    return !Object.values(ensure(world, current).records).some(war =>
+      isWarActive(war, current) && war.divine && war.apDisabledLordId === id(lordId) &&
+      current > war.graceUntilTurn && current <= war.endsTurn);
+  }
+
+  function countDeployedWarParties(world, warId, side, turn) {
+    const current = currentTurnOf(world, turn);
+    const parties = Object.values(world?.expeditions?.parties || {});
+    return parties.filter(expedition => expedition && id(expedition.warId) === id(warId) &&
+      id(expedition.warSide) === id(side) && ACTIVE_EXPEDITION_STATUSES.has(id(expedition.status)) &&
+      id(expedition.missionStatus) !== 'returned').length;
+  }
+
+  function canDeployWarParty(world, warId, side, turn) {
+    const war = getWar(world, warId, turn);
+    if (!isWarActive(war, currentTurnOf(world, turn))) return false;
+    return countDeployedWarParties(world, warId, side, turn) < Math.min(WAR_PARTY_LIMIT, integer(war.outgoingPartyLimit, WAR_PARTY_LIMIT));
+  }
+
+  function registerWarParty(world, warId, side, expeditionId, turn) {
+    const war = getWar(world, warId, turn);
+    if (!war || !canDeployWarParty(world, warId, side, turn)) throw new Error('This war side already has ten outgoing parties deployed.');
+    const expedition = world?.expeditions?.parties?.[id(expeditionId)];
+    if (!expedition) throw new Error('The deployed war expedition could not be found.');
+    expedition.warId = id(warId);
+    expedition.warSide = id(side);
+    expedition.warParty = true;
+    if (!list(war.partyIdsBySide?.[side]).includes(id(expeditionId))) war.partyIdsBySide[side].push(id(expeditionId));
+    return clone(expedition);
+  }
+
+  function addCoalitionCountry(world, warId, side, countryId, turn) {
+    const war = getWar(world, warId, turn);
+    const key = id(countryId);
+    if (!war || war.status !== 'active') throw new Error('The war is not active.');
+    if (!['attacker', 'defender'].includes(side)) throw new Error('Invalid war coalition side.');
+    const listKey = side + 'CountryIds';
+    const countries = list(war.coalition[listKey]);
+    if (!countries.includes(key)) countries.push(key);
+    war.coalition[listKey] = countries;
+    war.events.push({ turn: currentTurnOf(world, turn), type: 'coalition_joined', side, countryId: key });
+    return clone(war);
+  }
+
+  function addWarMetrics(world, warId, changes = {}, turn) {
+    const war = getWar(world, warId, turn);
+    if (!war || war.status !== 'active') return null;
+    for (const [key, value] of Object.entries(changes)) {
+      if (Object.prototype.hasOwnProperty.call(war.metrics, key)) war.metrics[key] = Math.max(0, Number(war.metrics[key]) + Number(value || 0));
+    }
+    return clone(war.metrics);
+  }
+
+  function sideStrength(metrics, side) {
+    return Math.max(0, Number(metrics?.['strategicScore' + side[0].toUpperCase() + side.slice(1)]) || 0);
+  }
+
+  function whitePeaceAcceptanceScore(war, side, offer) {
+    const ownLosses = Number(war.metrics?.[side + 'Losses']) || 0;
+    const other = side === 'attacker' ? 'defender' : 'attacker';
+    const enemyLosses = Number(war.metrics?.[other + 'Losses']) || 0;
+    const ownStrength = sideStrength(war.metrics, side);
+    const enemyStrength = sideStrength(war.metrics, other);
+    const leading = ownStrength > enemyStrength && ownLosses <= enemyLosses;
+    let score = 50;
+    if (offer?.borderSettlement === 'restore_original') score += side === 'defender' ? 8 : 0;
+    if (offer?.borderSettlement === 'retain_captured') score += leading ? 28 : (side === 'attacker' ? -18 : -12);
+    if (!leading && offer?.borderSettlement === 'restore_original') score += 34;
+    if (leading && offer?.borderSettlement === 'retain_captured') score += 34;
+    score += Math.min(25, Math.max(0, (ownLosses - enemyLosses) * 0.15));
+    score += Math.min(20, Number(offer?.gold) / 1000);
+    score += Math.min(15, Number(offer?.intelligence) * 0.15);
+    if (list(offer?.partyIds).length) score += 12;
+    return clamp(score, 0, 100);
+  }
+
+  function offerWhitePeace(world, warId, fromSide, offer = {}, turn) {
+    const war = getWar(world, warId, turn);
+    const current = currentTurnOf(world, turn);
+    if (!war || war.kind !== 'human_human' || war.status !== 'active') throw new Error('White peace offers are available only during human-human wars.');
+    if (current - war.declaredTurn < HUMAN_PEACE_MIN_DAYS * 3) throw new Error('White peace cannot be concluded before ninety days of war.');
+    if (!['attacker', 'defender'].includes(fromSide)) throw new Error('Invalid peace-offer side.');
+    if (!['restore_original', 'retain_captured'].includes(offer.borderSettlement)) throw new Error('Choose an explicit border settlement.');
+    if (Number(offer.gold) < 0 || Number(offer.intelligence) < 0) throw new Error('Peace concessions cannot be negative.');
+    const record = { id: nextId(ensure(world, current), 'peace'), fromSide, toSide: fromSide === 'attacker' ? 'defender' : 'attacker',
+      borderSettlement: offer.borderSettlement, gold: Math.max(0, Number(offer.gold) || 0),
+      intelligence: Math.max(0, Number(offer.intelligence) || 0), partyIds: list(offer.partyIds).map(id),
+      offeredTurn: current, status: 'pending' };
+    war.offers.push(record);
+    war.events.push({ turn: current, type: 'white_peace_offered', offerId: record.id, fromSide });
+    return clone(record);
+  }
+
+  function respondWhitePeace(world, warId, offerId, side, accept, turn) {
+    const war = getWar(world, warId, turn);
+    const current = currentTurnOf(world, turn);
+    if (!war || war.status !== 'active' || war.kind !== 'human_human') throw new Error('No active human-human war exists.');
+    if (current - war.declaredTurn < HUMAN_PEACE_MIN_DAYS * 3) throw new Error('White peace cannot be concluded before ninety days of war.');
+    const offer = war.offers.find(item => item.id === id(offerId) && item.status === 'pending');
+    if (!offer || offer.toSide !== side) throw new Error('This peace offer is not awaiting this side.');
+    offer.respondedTurn = current;
+    offer.accepted = !!accept;
+    offer.status = accept ? 'accepted' : 'rejected';
+    if (accept) {
+      war.peaceSettlement = clone(offer);
+      war.status = 'settled';
+      war.result = 'white_peace';
+      war.settledTurn = current;
+      war.events.push({ turn: current, type: 'white_peace_accepted', offerId: offer.id });
+    }
+    return clone(war);
+  }
+
+  function calculateWarSideStrength(country = {}, parties = [], context = {}) {
+    const population = Math.max(0, Number(country.currentPopulation ?? country.population?.total) || 0);
+    const wealth = clamp(country.wealth ?? country.economy?.wealth ?? country.resources?.wealth ?? 50, 0, 100);
+    const intelligence = clamp(country.intelligence ?? country.statistics?.intelligence ?? country.technology?.intelligence ?? 0, 0, 100);
+    const militaryExperience = clamp(country.militaryExperience ?? country.military?.experience ?? 0, 0, 100);
+    const infrastructure = clamp(country.militaryInfrastructure ?? country.infrastructure ?? 0, 0, 100);
+    const manpower = Math.sqrt(population) * (0.35 + wealth / 180) * (0.5 + intelligence / 200) *
+      (0.75 + militaryExperience / 400) * (0.8 + infrastructure / 500);
+    const adventurerPower = list(parties).reduce((sum, party) => sum + Math.max(0, Number(party.power ?? party.militaryPower ?? party.rankScore) || 0), 0);
+    const terrainBonus = Math.max(0, Number(context.terrainBonus) || 0);
+    return manpower + adventurerPower + terrainBonus;
+  }
+
+  function resolveHumanHumanWar(world, warId, result = {}, turn) {
+    const war = getWar(world, warId, turn);
+    if (!war || war.kind !== 'human_human' || war.status !== 'active') throw new Error('The requested human-human war is not active.');
+    const current = currentTurnOf(world, turn);
+    const attacker = Number(result.attackerStrength ?? war.metrics.strategicScoreAttacker) || 0;
+    const defender = Number(result.defenderStrength ?? war.metrics.strategicScoreDefender) || 0;
+    const lossesA = Number(result.attackerLosses ?? war.metrics.attackerLosses) || 0;
+    const lossesD = Number(result.defenderLosses ?? war.metrics.defenderLosses) || 0;
+    war.metrics.strategicScoreAttacker = attacker;
+    war.metrics.strategicScoreDefender = defender;
+    const eliminated = result.eliminatedSide || null;
+    if (eliminated) {
+      war.result = eliminated === 'attacker' ? 'defender_victory' : 'attacker_victory';
+    } else if (attacker > defender * 1.18 && lossesA <= lossesD * 1.2) {
+      war.result = 'attacker_victory';
+    } else if (defender > attacker * 1.18 && lossesD <= lossesA * 1.2) {
+      war.result = 'defender_victory';
+    } else if (current - war.declaredTurn >= HUMAN_PEACE_MIN_DAYS * 3 && Math.abs(lossesA - lossesD) <= Math.max(5, Math.max(lossesA, lossesD) * 0.1)) {
+      war.result = 'white_peace';
+    } else return { status: 'active', result: null };
+    war.status = 'settled';
+    war.settledTurn = current;
+    war.events.push({ turn: current, type: 'war_resolved', result: war.result });
+    return clone(war);
+  }
+
+  function recordTerritoryChange(world, warId, change = {}, turn) {
+    const war = getWar(world, warId, turn);
+    if (!war || war.status !== 'active') throw new Error('The war is not active.');
+    const entry = { territoryId: id(change.territoryId), fromOwnerId: change.fromOwnerId == null ? null : id(change.fromOwnerId),
+      toOwnerId: change.toOwnerId == null ? null : id(change.toOwnerId), fromAlignment: change.fromAlignment || null,
+      toAlignment: change.toAlignment || null, turn: currentTurnOf(world, turn), settled: false };
+    if (!entry.territoryId) throw new Error('A territory ID is required.');
+    war.territoryChanges.push(entry);
+    war.metrics.territoriesCaptured += 1;
+    war.events.push({ turn: entry.turn, type: 'territory_captured', territoryId: entry.territoryId });
+    return clone(entry);
+  }
+
+  function applyTerritorySettlement(world, war, options = {}) {
+    const atlas = world?.countries;
+    const ownership = atlas?.territoryCountry;
+    if (!ownership) return [];
+    const applied = [];
+    for (const change of war.territoryChanges) {
+      if (change.settled) continue;
+      if (war.kind === 'human_human' && war.result === 'white_peace' && war.peaceSettlement?.borderSettlement === 'restore_original') {
+        ownership[change.territoryId] = change.fromOwnerId;
+        if (world.owners) world.owners[change.territoryId] = change.fromAlignment || 'neutral';
+      } else if (change.toOwnerId) {
+        ownership[change.territoryId] = change.toOwnerId;
+        if (world.owners) world.owners[change.territoryId] = change.toAlignment || 'neutral';
+      }
+      change.settled = true;
+      applied.push(change.territoryId);
+    }
+    return applied;
+  }
+
+  function settleWar(world, war, turn, options = {}) {
+    if (!war || war.status !== 'active') return war;
+    const current = currentTurnOf(world, turn);
+    if (war.divine && current < war.endsTurn && !options.force) return war;
+    war.status = 'settled';
+    war.settledTurn = current;
+    war.result = options.result || war.result || 'expired';
+    if (war.kind === 'divine_demon_lord' && war.attacker?.demonLordId && war.defender?.demonLordId) {
+      const attackerAlive = options.attackerAlive !== false;
+      const defenderAlive = options.defenderAlive !== false;
+      if (attackerAlive && defenderAlive) {
+        war.truceUntilTurn = current + DIVINE_TRUCE_TURNS;
+        world.wars.bilateralTruces = list(world.wars.bilateralTruces);
+        world.wars.bilateralTruces.push({ attackerLordId: war.attacker.demonLordId, defenderLordId: war.defender.demonLordId, untilTurn: war.truceUntilTurn, warId: war.id });
+      }
+    }
+    if (war.divine && war.apDisabledLordId) {
+      world.wars.declarationCooldowns[war.apDisabledLordId] = current + DIVINE_TRUCE_TURNS;
+      if (options.declaringLord) {
+        options.declaringLord.divineWarCooldownUntilTurn = current + DIVINE_TRUCE_TURNS;
+        delete options.declaringLord.activeDivineWarId;
+      }
+    }
+    applyTerritorySettlement(world, war, options);
+    war.events.push({ turn: current, type: 'war_settled', result: war.result });
+    world.wars.history.unshift({ turn: current, type: 'war_settled', warId: war.id, result: war.result });
+    return clone(war);
+  }
+
+  function processTurn(world, turn, callbacks = {}) {
+    const current = currentTurnOf(world, turn);
+    const wars = ensure(world, current);
+    const settled = [];
+    for (const war of Object.values(wars.records)) {
+      if (!war || war.status !== 'active') continue;
+      if (war.divine && current >= war.endsTurn) {
+        const outcome = typeof callbacks.evaluateDivineWar === 'function' ? callbacks.evaluateDivineWar(clone(war)) : null;
+        settled.push(settleWar(world, war, current, {
+          result: outcome?.result || 'time_expired',
+          attackerAlive: outcome?.attackerAlive,
+          defenderAlive: outcome?.defenderAlive,
+          declaringLord: callbacks.getLord?.(war.apDisabledLordId)
+        }));
+      }
+      if (war.kind === 'human_vengeance') {
+        const outcome = typeof callbacks.evaluateVengeanceWar === 'function' ? callbacks.evaluateVengeanceWar(clone(war)) : null;
+        if (outcome?.end) settled.push(settleWar(world, war, current, { result: outcome.result || 'strategic_withdrawal', force: true }));
+      }
+    }
+    wars.lastProcessedTurn = Math.max(wars.lastProcessedTurn, current);
+    return { turn: current, settled };
+  }
+
+  function recordPopulationCasualties(country, casualties) {
+    if (!country || typeof country !== 'object') throw new Error('A country record is required.');
+    const amount = Math.max(0, integer(casualties, 0));
+    const current = Math.max(0, Number(country.currentPopulation ?? country.startingPopulation) || 0);
+    const applied = Math.min(current, amount);
+    country.currentPopulation = current - applied;
+    if (Number.isFinite(Number(country.startingPopulation))) country.populationLost = Math.max(0, Number(country.populationLost) || 0) + applied;
+    return { requested: amount, applied, remainingPopulation: country.currentPopulation };
+  }
+
+  function resolveDemonLordDefeat(world, options = {}) {
+    const lord = options.defeatedLord;
+    if (!lord?.id) throw new Error('The defeated Demon Lord record is required.');
+    const victor = options.victoriousDemonLord || null;
+    const humanCountryId = options.liberatingCountryId ? id(options.liberatingCountryId) : null;
+    const allTerritories = list(lord.territoryIds || [lord.homeTerritoryId]).map(id).filter(Boolean);
+    const allCoresDestroyed = options.reason === 'all_cores_destroyed' || options.reason === 'all_territories_lost';
+    const directlyKilledByDemonLord = options.reason === 'direct_kill' &&
+      options.killerType === 'demon_lord_or_vassal' && !!victor?.id;
+    const humanVictory = options.killerType === 'human_party' || options.reason === 'human_last_core';
+    const transferToVictor = !!victor?.id && (directlyKilledByDemonLord || allCoresDestroyed);
+    const deletedUnits = [];
+    let inheritedUnits = [];
+    if (transferToVictor) {
+      const conquered = list(options.remainingTerritories || allTerritories);
+      for (const territoryId of conquered) {
+        const currentUnits = list(options.unitsByTerritory?.[id(territoryId)]);
+        if (directlyKilledByDemonLord && options.absorb !== true) inheritedUnits.push(...clone(currentUnits));
+        else deletedUnits.push(...clone(currentUnits));
+      }
+      victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), ...allTerritories])];
+      victor.territoryCount = victor.territoryIds.length;
+      if (inheritedUnits.length) {
+        victor.armies = victor.armies || { stacks: [] };
+        victor.armies.stacks = [...list(victor.armies.stacks), ...inheritedUnits];
+      }
+    } else if (humanVictory) {
+      for (const territoryId of allTerritories) deletedUnits.push(...clone(list(options.unitsByTerritory?.[territoryId])));
+      const ownership = world?.countries?.territoryCountry;
+      if (ownership && humanCountryId) {
+        for (const territoryId of allTerritories) {
+          ownership[territoryId] = humanCountryId;
+          world.owners = world.owners || {};
+          world.owners[territoryId] = 'neutral';
+        }
+      }
+    } else {
+      for (const territoryId of allTerritories) deletedUnits.push(...clone(list(options.unitsByTerritory?.[territoryId])));
+    }
+    lord.status = 'dead';
+    lord.defeatReason = options.reason || 'eliminated';
+    lord.territoryIds = [];
+    lord.territoryCount = 0;
+    lord.armies = lord.armies || { stacks: [] };
+    lord.armies.stacks = [];
+    return { defeatedLordId: id(lord.id), victorId: victor?.id || null, transferredTerritories: transferToVictor ? allTerritories : [],
+      inheritedUnits, deletedUnits, humanCountryId, reason: lord.defeatReason };
+  }
+
+  function ensureTerritoryGroups(lord) {
+    if (!lord || typeof lord !== 'object') throw new Error('A Demon Lord record is required.');
+    const territories = [...new Set(list(lord.territoryIds || [lord.homeTerritoryId]).map(id).filter(Boolean))];
+    if (!Array.isArray(lord.territoryGroups) || !lord.territoryGroups.length) {
+      lord.territoryGroups = [{ id: 'main', territoryIds: territories, vassalIds: [], unsupervisedSinceDay: null }];
+    }
+    lord.territoryGroups = lord.territoryGroups.map((group, index) => ({
+      id: id(group.id || (index === 0 ? 'main' : 'group-' + (index + 1))),
+      territoryIds: [...new Set(list(group.territoryIds).map(id).filter(t => territories.includes(t)))],
+      vassalIds: list(group.vassalIds).map(id),
+      unsupervisedSinceDay: group.unsupervisedSinceDay == null ? null : integer(group.unsupervisedSinceDay, null)
+    })).filter(group => group.territoryIds.length > 0);
+    if (!lord.territoryGroups.some(group => group.id === 'main')) {
+      lord.territoryGroups.unshift({ id: 'main', territoryIds: [], vassalIds: [], unsupervisedSinceDay: null });
+    }
+    const assigned = new Set(lord.territoryGroups.flatMap(group => group.territoryIds));
+    for (const territoryId of territories) if (!assigned.has(territoryId)) lord.territoryGroups[0].territoryIds.push(territoryId);
+    lord.territoryGroups[0].territoryIds = [...new Set(lord.territoryGroups[0].territoryIds)];
+    return lord.territoryGroups;
+  }
+
+  function groupForTerritory(lord, territoryId) {
+    return ensureTerritoryGroups(lord).find(group => group.territoryIds.includes(id(territoryId))) || null;
+  }
+
+  function validateVassalInGroup(lord, group, currentDay) {
+    const vassals = list(lord.vassals);
+    return vassals.some(vassal => {
+      const station = id(vassal?.stationTerritoryId || vassal?.territoryId || vassal?.assignedTerritoryId);
+      const status = id(vassal?.status || 'loyal').toLowerCase();
+      return station && group.territoryIds.includes(station) &&
+        !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(status) &&
+        Number(vassal.hp ?? vassal.maxHp ?? 1) > 0 &&
+        !vassal.expeditionId && !vassal.intelMissionId;
+    });
+  }
+
+  function createTerritoryGroup(lord, territoryIds, options = {}) {
+    if (integer(lord?.level, 1) < TERRITORY_GROUP_LEVEL) throw new Error('Territory groups unlock at Demon Lord level 5.');
+    const groups = ensureTerritoryGroups(lord);
+    const selected = [...new Set(list(territoryIds).map(id).filter(Boolean))];
+    if (!selected.length) throw new Error('A territory group must contain at least one territory.');
+    if (selected.some(territoryId => !list(lord.territoryIds).map(id).includes(territoryId))) throw new Error('Every grouped territory must belong to this Demon Lord.');
+    const main = groups.find(group => group.id === 'main');
+    const newId = id(options.id || 'group-' + (groups.length + 1));
+    if (groups.some(group => group.id === newId)) throw new Error('Territory group IDs must be unique.');
+    for (const territoryId of selected) {
+      if (main.territoryIds.length <= 1) throw new Error('The main group must retain at least one territory.');
+      main.territoryIds = main.territoryIds.filter(item => item !== territoryId);
+    }
+    const created = { id: newId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
+    groups.push(created);
+    if (options.vassalId) stationVassal(lord, options.vassalId, selected[0]);
+    if (!validateVassalInGroup(lord, created, options.day)) throw new Error('A living Vassal must be stationed in every separated territory group.');
+    return clone(created);
+  }
+
+  function stationVassal(lord, vassalId, territoryId) {
+    const vassal = list(lord?.vassals).find(item => id(item.id) === id(vassalId));
+    if (!vassal) throw new Error('The Vassal could not be found.');
+    const group = groupForTerritory(lord, territoryId);
+    if (!group) throw new Error('The destination territory does not belong to a group.');
+    if (['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(vassal.status || 'loyal').toLowerCase()) ||
+        Number(vassal.hp ?? vassal.maxHp ?? 1) <= 0 || vassal.expeditionId || vassal.intelMissionId) {
+      throw new Error('Only a living, present Vassal can oversee a territory group.');
+    }
+    vassal.stationTerritoryId = id(territoryId);
+    vassal.assignedTerritoryId = id(territoryId);
+    vassal.isTerritoryOverseer = true;
+    group.unsupervisedSinceDay = null;
+    group.vassalIds = list(group.vassalIds).filter(value => value !== id(vassalId));
+    group.vassalIds.push(id(vassalId));
+    for (const other of lord.territoryGroups) if (other.id !== group.id) other.vassalIds = list(other.vassalIds).filter(value => value !== id(vassalId));
+    return clone(group);
+  }
+
+  function territoryGroupAPMultiplier(lord) {
+    const groups = ensureTerritoryGroups(lord);
+    const separated = Math.max(0, groups.length - 1);
+    return Math.pow(0.5, separated);
+  }
+
+  function effectiveMaximumAP(lord, nominalMaximumAP) {
+    return Math.floor(Math.max(0, Number(nominalMaximumAP) || 0) * territoryGroupAPMultiplier(lord));
+  }
+
+  function processTerritoryGroups(lord, day, options = {}) {
+    const currentDay = Math.max(1, integer(day, 1));
+    const groups = ensureTerritoryGroups(lord);
+    const collapsed = [];
+    for (const group of groups) {
+      if (group.id === 'main') continue;
+      if (validateVassalInGroup(lord, group, currentDay)) {
+        group.unsupervisedSinceDay = null;
+        continue;
+      }
+      if (group.unsupervisedSinceDay == null) group.unsupervisedSinceDay = currentDay;
+      if (currentDay - group.unsupervisedSinceDay < GROUP_VASSAL_GRACE_DAYS) continue;
+      const main = groups.find(item => item.id === 'main');
+      main.territoryIds.push(...group.territoryIds);
+      const groupTerritories = new Set(group.territoryIds);
+      const lostTroops = list(lord.armies?.stacks).filter(unit =>
+        groupTerritories.has(id(unit.territoryId || unit.stationTerritoryId || unit.homeTerritoryId)) ||
+        id(unit.territoryGroupId) === group.id);
+      lord.armies = lord.armies || { stacks: [] };
+      lord.armies.stacks = list(lord.armies.stacks).filter(unit => !lostTroops.includes(unit));
+      list(lord.units).filter(unit => groupTerritories.has(id(unit.territoryId || unit.homeTerritoryId)) || id(unit.territoryGroupId) === group.id)
+        .forEach(unit => { unit.status = 'dead'; unit.hp = 0; });
+      collapsed.push({ groupId: group.id, territoryIds: [...group.territoryIds], troopsLost: lostTroops.length });
+      lord.territoryGroups = lord.territoryGroups.filter(item => item.id !== group.id);
+    }
+    if (collapsed.length) {
+      lord.territoryGroups = ensureTerritoryGroups(lord);
+      lord.territoryCount = list(lord.territoryIds).length;
+    }
+    return { collapsed, apMultiplier: territoryGroupAPMultiplier(lord) };
+  }
+
+  function absorbTerritories(victor, territoryIds, options = {}) {
+    const selected = [...new Set(list(territoryIds).map(id).filter(Boolean))];
+    if (!selected.length) throw new Error('Select at least one territory to absorb.');
+    const groups = ensureTerritoryGroups(victor);
+    const main = groups.find(group => group.id === 'main');
+    const absorbedUnits = list(options.unitsByTerritory ? selected.flatMap(tile => list(options.unitsByTerritory[tile])) : []);
+    main.territoryIds = [...new Set([...main.territoryIds, ...selected])];
+    victor.territoryIds = [...new Set([...list(victor.territoryIds), ...selected])];
+    victor.territoryCount = victor.territoryIds.length;
+    if (absorbedUnits.length) {
+      const ids = new Set(absorbedUnits.map(unit => id(unit.id)));
+      victor.armies = victor.armies || { stacks: [] };
+      victor.armies.stacks = list(victor.armies.stacks).filter(unit => !ids.has(id(unit.id)));
+    }
+    const protection = options.world ? ensure(options.world, options.turn).territoryProtection : null;
+    if (protection) for (const territoryId of selected) protection[territoryId] = Math.max(integer(protection[territoryId]), integer(options.day, 1) + 1);
+    if (options.resetDungeon) options.resetDungeon(selected, victor);
+    return { absorbedTerritories: selected, deletedUnits: absorbedUnits.length, protectedUntilDay: integer(options.day, 1) + 1 };
+  }
+
+  function retainDividedTerritories(victor, territoryIds, options = {}) {
+    const selected = [...new Set(list(territoryIds).map(id).filter(Boolean))];
+    if (!selected.length) throw new Error('Select at least one territory to retain.');
+    victor.territoryIds = [...new Set([...list(victor.territoryIds), ...selected])];
+    victor.territoryCount = victor.territoryIds.length;
+    const groupId = id(options.groupId || 'conquered-' + (ensureTerritoryGroups(victor).length + 1));
+    const groups = ensureTerritoryGroups(victor);
+    if (groups.some(group => group.id === groupId)) throw new Error('Territory group already exists.');
+    if (integer(victor.level, 1) < TERRITORY_GROUP_LEVEL) {
+      throw new Error('Demon Lord territory division unlocks at level 5.');
+    }
+    if (!options.vassalId) throw new Error('A Vassal must be assigned to oversee the new territory group.');
+    const group = { id: groupId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
+    groups.push(group);
+    stationVassal(victor, options.vassalId, selected[0]);
+    if (options.inheritedUnits?.length) {
+      victor.armies = victor.armies || { stacks: [] };
+      victor.armies.stacks = [...list(victor.armies.stacks), ...clone(options.inheritedUnits)];
+      for (const unit of options.inheritedUnits) unit.territoryGroupId = groupId;
+    }
+    return clone(group);
+  }
+
+  function canTargetParticipant(world, target, turn) {
+    return !isProtectedFromOutside(world, target, turn);
+  }
+
+  return Object.freeze({
+    VERSION, WAR_PARTY_LIMIT, DIVINE_WAR_TURNS, DIVINE_GRACE_TURNS, DIVINE_TRUCE_TURNS,
+    HUMAN_PEACE_MIN_DAYS, TERRITORY_GROUP_LEVEL, GROUP_VASSAL_GRACE_DAYS,
+    ensure, declareDemonLordWar, declareHumanWar, getWar, activeWarsForLord,
+    isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, canAttack,
+    canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
+    addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
+    respondWhitePeace, calculateWarSideStrength, resolveHumanHumanWar,
+    recordTerritoryChange, applyTerritorySettlement, settleWar, processTurn,
+    recordPopulationCasualties, resolveDemonLordDefeat, ensureTerritoryGroups,
+    groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
+    effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
+    retainDividedTerritories, canTargetParticipant
+  });
+});
