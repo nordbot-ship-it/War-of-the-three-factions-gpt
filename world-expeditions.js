@@ -411,8 +411,10 @@
     const warId=options.warId?String(options.warId):null,warSide=options.warSide?String(options.warSide):null;
     if(warId){
       if(!warManagement)throw new Error("War management is not loaded.");
-      const war=warManagement.getWar(world,warId,options.day*3);
-      if(!war||war.status!=="active"||!warManagement.canDeployWarParty(world,warId,warSide,options.day*3))
+      const currentTurn=Math.max(1,Math.floor(Number(options.day)||1))*3;
+      const war=warManagement.getWar(world,warId,currentTurn);
+      if(!war||war.status!=="active"||!["attacker","defender"].includes(warSide)||
+        !warManagement.canDeployWarParty(world,warId,warSide,currentTurn))
         throw new Error("This war side cannot deploy another party.");
     }else{
       const deployed=countOrdinaryDeployedExpeditions(world,"player",options.day)-(isDeployedExpedition(existing)&&!existing?.warId?1:0);
@@ -424,7 +426,12 @@
       existing.status="archived";existing.missionStatus="superseded";existing.archivedDay=Number(options.day)||1;
     }
     const expedition=createPlayerRecord(world,tiles,{...options,raidPartyId,warId,warSide,warParty:!!warId});
-    if(warId){expedition.warId=warId;expedition.warSide=warSide;expedition.warParty=true;}
+    if(warId){
+      expedition.warId=warId;expedition.warSide=warSide;expedition.warParty=true;
+      const war=warManagement.getWar(world,warId,Math.max(1,Math.floor(Number(options.day)||1))*3);
+      war.partyIdsBySide[warSide]=list(war.partyIdsBySide?.[warSide]);
+      if(!war.partyIdsBySide[warSide].includes(String(expedition.id)))war.partyIdsBySide[warSide].push(String(expedition.id));
+    }
     return expedition;
   }
   function redirectPlayer(world,tiles,destinationTileId,day,members,raidPartyId,warAssignment=null){
