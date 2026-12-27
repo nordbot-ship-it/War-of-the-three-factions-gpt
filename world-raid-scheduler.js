@@ -2132,6 +2132,14 @@
           world.territoryDemonLordOwners=object(world.territoryDemonLordOwners);
           world.territoryDemonLordOwners[tileId]=String(attackerDemonLord.id);
           if(site){site.ownerDemonLordId=String(attackerDemonLord.id);site.ownerFaction="chaos";}
+          if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
+            // A Demon Lord's occupation changes alignment, not the country's
+            // underlying sovereignty/economic ownership.
+            warManagement.recordTerritoryChange(world,war.id,{
+              territoryId:tileId,fromOwnerId:targetCountry.id,toOwnerId:targetCountry.id,
+              fromAlignment:world?.owners?.[tileId]||"neutral",toAlignment:"chaos"
+            },day*3);
+          }
         }
       }
     }
