@@ -216,6 +216,20 @@ window.addEventListener('message',async event=>{
    if(data.relationships)state.relationships=data.relationships;
    if(Array.isArray(data.events))state.events=data.events;
    render();
+  }else if(data.type==='start-urban-assault'&&embeddedInitialized&&state){
+   try{
+    const result=E.startUrbanAssault(state,data.options||{});
+    tab='combat';message='Urban assault started. Defeat the city defenders to choose the settlement outcome.';
+    render();
+    window.parent.postMessage({type:'urban-assault-started',ok:true,result},'*');
+   }catch(error){
+    message=String(error?.message||error);render();
+    window.parent.postMessage({type:'urban-assault-error',message},'*');
+   }
+  }else if(data.type==='urban-assault-settled'&&embeddedInitialized&&state){
+   state.pendingUrbanAssaultSettlement=null;
+   message='Urban assault settlement completed.';
+   render();
   }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
   act(()=>E.endTurn(state));
  }
