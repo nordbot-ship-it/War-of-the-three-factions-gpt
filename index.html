@@ -138,6 +138,21 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
+<div id="urbanAssaultModal" role="dialog" aria-modal="true" aria-labelledby="urbanAssaultTitle" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:20px">
+ <div style="width:min(520px,96vw);padding:22px;border:1px solid #536773;border-radius:14px;background:#15232b;color:#edf3f6;box-shadow:0 18px 60px rgba(0,0,0,.55)">
+  <h2 id="urbanAssaultTitle">Settlement captured</h2>
+  <p id="urbanAssaultDetails">Choose the settlement's fate.</p>
+  <label for="urbanAssaultCasualtyRate">Population casualties when destroying (%)</label>
+  <input id="urbanAssaultCasualtyRate" type="number" min="0" max="100" step="1" value="25" style="display:block;width:100%;margin:8px 0 14px;padding:10px">
+  <div class="wm-row" style="display:flex;gap:8px;flex-wrap:wrap">
+   <button id="urbanAssaultDestroyClaim" type="button">Destroy &amp; claim</button>
+   <button id="urbanAssaultDestroyLeave" type="button">Destroy &amp; leave</button>
+   <button id="urbanAssaultOccupy" type="button">Occupy intact</button>
+   <button id="urbanAssaultLeave" type="button">Leave settlement</button>
+   <button id="urbanAssaultClose" type="button">Close</button>
+  </div>
+ </div>
+</div>
 <script src="territories.js"></script>
 <script src="terrain_data.js"></script>
 <script src="country-naming.js"></script>
@@ -2003,11 +2018,77 @@ window.FantasyWars=Object.freeze({
   const group=engine.stationPlayerTerritoryOverseer(state.dungeonState,vassalId,territoryId);
   syncWorldRaidStateToDungeon();renderGame();return group;
  },
+ startUrbanAssault:(territoryId)=>{
+  if(!state?.started||!window.WarManagement)throw new Error("War management is not initialized.");
+  const tileId=String(territoryId||"");
+  const countryId=String(state.world?.countries?.territoryCountry?.[tileId]||"");
+  const feature=String(state.world?.tileSets?.[tileId]||"").toLowerCase();
+  if(!["city","town","port","castle","capital"].includes(feature))throw new Error("Choose a city, town, port, castle, or capital.");
+  const playerId=String(state.dungeonState?.player?.id||"player");
+  const turn=Math.max(1,Number(state.globalTurn)||1);
+  const war=Object.values(window.WarManagement.ensure(state.world,turn).records).find(item=>
+   item.status==="active"&&item.kind==="divine_human_country"&&String(item.attacker?.demonLordId)===playerId&&
+   String(item.defender?.countryId)===countryId);
+  if(!war)throw new Error("Declare divine war against the settlement's country before beginning an urban assault.");
+  if(turn<=Number(war.graceUntilTurn||0))throw new Error("The war grace period must end before the assault begins.");
+  const country=state.dungeonState?.world?.order?.namedAdventurers?.countries?.[countryId];
+  if(!country)throw new Error("The settlement's owning country record is unavailable.");
+  const tile=tiles.find(item=>String(item.id)===tileId);
+  const site={id:"urban-settlement-"+tileId,tileId,name:feature.replaceAll("_"," ").replace(/\\b\\w/g,ch=>ch.toUpperCase()),
+   feature,population:Number(state.world?.population?.territoryPopulation?.[tileId]??state.world?.population?.byTerritory?.[tileId])||
+    Math.max(100,Math.floor((Number(country.currentPopulation)||10000)/Math.max(1,Number(country.territoryIds?.length)||20))),
+   ownerCountryId:countryId};
+  const members=[];
+  for(const partyId of country.partyIds||[]){
+   const party=state.dungeonState?.world?.order?.namedAdventurers?.parties?.[partyId];
+   if(!party||party.status!=="active")continue;
+   for(const memberId of party.memberIds||[]){
+    const member=state.dungeonState?.world?.order?.namedAdventurers?.adventurers?.[memberId];
+    if(member&&member.status==="active"&&Number(member.hp??1)>0)members.push({...member,partyId:party.id,countryId});
+   }
+  }
+  const defenders=members.slice(0,80);
+  syncWorldRaidStateToDungeon();
+  $('dungeonFrame')?.contentWindow?.postMessage({type:"start-urban-assault",options:{
+   site,countryId,warId:war.id,defenders,defenderCount:Math.max(12,defenders.length||12),
+   defenderLevel:Math.max(10,Math.floor(Number(country.militaryExperience)||10)),defenderRank:"E"
+  }},"*");
+  return {status:"starting",warId:war.id,territoryId:tileId,defenderCount:defenders.length||12};
+ },
  resolveUrbanAssault:(options={})=>{
+  const pending=state?.pendingUrbanAssault||null;
+  const assault=options.assault||pending;
+  if(!assault)throw new Error("There is no completed urban assault awaiting settlement.");
   const registry=state.dungeonState?.world?.order?.namedAdventurers;
-  const country=registry?.countries?.[String(options.countryId||"")];
-  const result=window.WarManagement.resolveUrbanAssault(state.world,{...options,ownerCountry:country});
-  syncWorldRaidStateToDungeon();renderGame();return result;
+  const country=registry?.countries?.[String(assault.countryId||options.countryId||"")];
+  if(!country)throw new Error("The settlement's owning country record is unavailable.");
+  const player=state.dungeonState?.player;
+  const claim=options.claimTerritory===true||options.choice==="occupy";
+  const result=window.WarManagement.resolveUrbanAssault(state.world,{
+   ...options,site:assault.site,territoryId:assault.territoryId,countryId:assault.countryId,
+   ownerCountry:country,attackerWon:assault.attackerWon===true,
+   claimingDemonLordId:claim?String(player?.id||"player"):null,
+   demonLordRecord:claim?player:null,registry
+  });
+  if(result.territoryChanged&&assault.warId){
+   window.WarManagement.recordTerritoryChange(state.world,assault.warId,{
+    territoryId:result.territoryId,fromOwnerId:assault.countryId,toOwnerId:assault.countryId,
+    fromAlignment:"neutral",toAlignment:result.toAlignment||"chaos"
+   },state.globalTurn||1);
+  }
+  if(result.territoryChanged&&result.claimingDemonLordId&&window.WorldRaidScheduler){
+   window.WorldRaidScheduler.registerDungeon(state.world,{
+    id:"dungeon-"+result.claimingDemonLordId+"-"+result.territoryId,tileId:result.territoryId,
+    name:assault.site.name+" Dungeon",ownerCountryId:assault.countryId,ownerFaction:"chaos",
+    ownerDemonLordId:result.claimingDemonLordId,rank:"E",resourceImpact:100,xpZone:false,
+    lootPotential:25,publicKnowledge:true
+   });
+  }
+  state.pendingUrbanAssault=null;
+  $('urbanAssaultModal').style.display="none";
+  $('dungeonFrame')?.contentWindow?.postMessage({type:"urban-assault-settled",result},"*");
+  syncWorldRaidStateToDungeon();renderGame();drawMap('game');
+  return result;
  },
  getWars:()=>Object.values(window.WarManagement.ensure(state.world,state.globalTurn||1).records).map(war=>JSON.parse(JSON.stringify(war)))
 });
