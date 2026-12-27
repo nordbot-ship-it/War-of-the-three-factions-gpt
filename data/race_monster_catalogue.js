@@ -21351,6 +21351,7 @@
     "human_paladin","human_battlemage","human_saint","human_warcaptain","human_hero","human_archon",
     "oni_imp","oni_brute","oni_shaman","oni_ogrekin","oni_dancer","oni_hornguard","oni_champion",
     "oni_magi","oni_tyrant","oni_warlord","oni_calamity","oni_demonking",
+    "demonic_fiendling",
     "demonic_fiendling","demonic_succubus","demonic_hellknight","demonic_doomcaster",
     "demonic_overlord","demonic_soulreaper","demonic_archfiend","demonic_pitlord",
     "elf_glimmer","elf_woodguard","elf_moonbow","elf_dryad","elf_spellweaver","elf_grovewarden",
