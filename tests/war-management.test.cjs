@@ -81,6 +81,19 @@ test("divine AP lock starts after grace, lasts through turn 90, and declaration 
   }));
 });
 
+test("divine wars settle immediately when either Demon Lord is eliminated", () => {
+  const world = {}, war = divineWar(world, 1, "demon_lord");
+  const result = War.processTurn(world, 3, {
+    getLord: id => id === "dl-a"
+      ? { id, status: "active", territoryCount: 1, territoryIds: ["A"] }
+      : { id, status: "dead", territoryCount: 0, territoryIds: [] }
+  });
+  assert.equal(result.settled.length, 1);
+  assert.equal(result.settled[0].status, "settled");
+  assert.equal(result.settled[0].result, "defender_eliminated");
+  assert.equal(War.isBilateralTruced(world, { id: "dl-a" }, { id: "dl-b" }, 4), false);
+});
+
 test("surviving Demon Lords receive a bilateral truce after their divine war", () => {
   const world = {}, war = divineWar(world);
   War.settleWar(world, War.getWar(world, war.id), 90, { attackerAlive: true, defenderAlive: true });
@@ -137,6 +150,46 @@ test("human-human wars require ninety days before mutually accepted white peace"
   assert.equal(registry.adventurers["member-1"].countryId, "country-b");
 });
 
+test("human-human wars become peace-eligible after ninety days but do not auto-settle", () => {
+  const world = {};
+  const war = War.declareHumanWar(world, {
+    turn: 1, kind: "human_human", attackingCountry: { id: "country-a" },
+    defendingTarget: { id: "country-b" }
+  });
+  const result = War.resolveHumanHumanWar(world, war.id, {
+    attackerStrength: 100, defenderStrength: 100,
+    attackerLosses: 10, defenderLosses: 10
+  }, 271);
+  assert.equal(result.status, "active");
+  assert.equal(result.result, null);
+  assert.equal(result.peaceEligible, true);
+  assert.equal(War.getWar(world, war.id, 271).status, "active");
+});
+
+test("failed peace concessions leave the offer pending and do not partially transfer resources", () => {
+  const world = {};
+  const war = War.declareHumanWar(world, {
+    turn: 1, kind: "human_human", attackingCountry: { id: "country-a" },
+    defendingTarget: { id: "country-b" }
+  });
+  const offer = War.offerWhitePeace(world, war.id, "attacker", {
+    borderSettlement: "restore_original", gold: 100, intelligence: 5, partyIds: ["party-1"]
+  }, 271);
+  const registry = {
+    countries: {
+      "country-a": { id: "country-a", gold: 250, intelligence: 20 },
+      "country-b": { id: "country-b", gold: 50, intelligence: 5 }
+    },
+    parties: { "party-1": { id: "party-1", countryId: "country-a", status: "active", worldRaidOperationId: "pending", memberIds: [] } },
+    adventurers: {}, governmentHeads: {}
+  };
+  assert.throws(() => War.respondWhitePeace(world, war.id, offer.id, "defender", true, 271, { registry }), /mission party cannot be transferred/);
+  assert.equal(registry.countries["country-a"].gold, 250);
+  assert.equal(registry.countries["country-a"].intelligence, 20);
+  assert.equal(War.getWar(world, war.id, 271).status, "active");
+  assert.equal(War.getWar(world, war.id, 271).offers[0].status, "pending");
+});
+
 test("country casualties reduce population, reserve and world totals without going negative", () => {
   const country = { currentPopulation: 100, reservePopulation: 60, populationLost: 0 };
   const registry = { totalPopulation: 100, totalReserves: 60 };
@@ -191,20 +244,41 @@ test("an unsupervised group collapses after seven days and destroys its statione
   assert.equal(War.territoryGroupAPMultiplier(lord), 1);
 });
 
-test("direct Demon Lord or Vassal kill transfers divided territory and surviving units", () => {
+test("direct Demon Lord kill defaults to absorption unless divided retention is explicitly valid", () => {
   const world = { countries: { territoryCountry: { B: "old-country" } }, owners: { B: "chaos" } };
   const defeated = { id: "dl-b", territoryIds: ["B"], territoryCount: 1, armies: { stacks: [{ id: "old" }] } };
-  const victor = { id: "dl-a", territoryIds: ["A"], territoryCount: 1, armies: { stacks: [] } };
+  const victor = { id: "dl-a", level: 4, territoryIds: ["A"], territoryCount: 1, armies: { stacks: [] } };
   const result = War.resolveDemonLordDefeat(world, {
     defeatedLord: defeated, victoriousDemonLord: victor, reason: "direct_kill",
     killerType: "demon_lord_or_vassal", unitsByTerritory: { B: [{ id: "survivor", territoryId: "B" }] }
   });
   assert.deepEqual(result.transferredTerritories, ["B"]);
-  assert.equal(result.inheritedUnits.length, 1);
+  assert.equal(result.inheritedUnits.length, 0);
+  assert.equal(result.deletedUnits.length, 1);
   assert.deepEqual(victor.territoryIds, ["A", "B"]);
   assert.equal(world.countries.territoryCountry.B, "dl-a");
   assert.equal(world.owners.B, "chaos");
   assert.equal(defeated.status, "dead");
+});
+
+test("divided direct-kill retention is atomic when the only Vassal would abandon the main group", () => {
+  const victor = {
+    id: "dl-a", level: 5, territoryIds: ["A"], territoryCount: 1,
+    territoryGroups: [{ id: "main", territoryIds: ["A"], vassalIds: ["v-main"] }],
+    vassals: [{ id: "v-main", status: "loyal", hp: 100, maxHp: 100, stationTerritoryId: "A" }],
+    armies: { stacks: [] }
+  };
+  const before = JSON.stringify(victor);
+  assert.equal(War.canRetainDividedTerritories(victor, ["B"], { vassalId: "v-main" }), false);
+  assert.equal(JSON.stringify(victor), before);
+  const defeated = { id: "dl-b", territoryIds: ["B"], territoryCount: 1, armies: { stacks: [] } };
+  const result = War.resolveDemonLordDefeat({}, {
+    defeatedLord: defeated, victoriousDemonLord: victor, reason: "direct_kill",
+    killerType: "demon_lord_or_vassal", territoryChoice: "divided", vassalId: "v-main",
+    unitsByTerritory: { B: [{ id: "survivor" }] }
+  });
+  assert.equal(result.inheritedUnits.length, 0);
+  assert.equal(result.deletedUnits.length, 1);
 });
 
 test("destroying every Demon Lord core transfers territory but wipes every remaining unit", () => {
@@ -314,6 +388,30 @@ test("urban assault destroys settlement population only after attacker victory a
   assert.equal(site.destroyed, true);
 });
 
+test("successful urban occupation and leaving apply battle casualties exactly once", () => {
+  const world = {};
+  const countryA = { id: "c1", currentPopulation: 1000, reservePopulation: 500 };
+  const occupySite = { id: "town-1", tileId: "T1", feature: "town", population: 100 };
+  const occupy = War.resolveUrbanAssault(world, {
+    site: occupySite, ownerCountry: countryA, attackerWon: true, choice: "occupy",
+    battlePopulationCasualties: 7
+  });
+  assert.equal(occupy.populationCasualties, 7);
+  assert.equal(occupySite.population, 93);
+  assert.equal(countryA.currentPopulation, 993);
+
+  const countryB = { id: "c2", currentPopulation: 1000 };
+  const leaveSite = { id: "town-2", tileId: "T2", feature: "town", population: 100 };
+  const leave = War.resolveUrbanAssault(world, {
+    site: leaveSite, ownerCountry: countryB, attackerWon: true, choice: "leave",
+    battlePopulationCasualties: 5
+  });
+  assert.equal(leave.status, "won_left");
+  assert.equal(leave.populationCasualties, 5);
+  assert.equal(leaveSite.population, 95);
+  assert.equal(countryB.currentPopulation, 995);
+});
+
 test("urban occupation changes country sovereignty but preserves the tile alignment", () => {
   const world = { countries: { territoryCountry: { T: "c1" }, countries: [
     { id: "c1", territoryIds: ["T"] }, { id: "c2", territoryIds: [] }
@@ -369,4 +467,5 @@ test("a Demon Lord claiming an urban settlement changes tile alignment while ret
   assert.deepEqual(world.countries.countries[0].territoryIds,["T"]);
   assert.deepEqual(lord.territoryIds,["A","T"]);
   assert.equal(lord.territoryCount,2);
+  assert.equal(lord.baseApMax,100,"urban conquest must not add a duplicate flat AP award");
 });
