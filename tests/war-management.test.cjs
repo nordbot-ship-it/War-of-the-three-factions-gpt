@@ -452,6 +452,21 @@ test("successful urban occupation and leaving apply battle casualties exactly on
   assert.equal(countryB.currentPopulation, 995);
 });
 
+test("urban destruction applies battle garrison losses before the additional destruction fraction", () => {
+  const world = {};
+  const country = { id: "urban-country", currentPopulation: 1000, reservePopulation: 100 };
+  const site = { id: "urban-city", tileId: "CITY-1", feature: "city", population: 100 };
+  const result = War.resolveUrbanAssault(world, {
+    site, ownerCountry: country, attackerWon: true, choice: "destroy", claimTerritory: false,
+    battlePopulationCasualties: 10, casualtyFraction: 0.25
+  });
+  assert.equal(result.populationCasualties, 33);
+  assert.equal(result.remainingPopulation, 67);
+  assert.equal(site.population, 67);
+  assert.equal(country.currentPopulation, 967);
+  assert.equal(country.reservePopulation, 67);
+});
+
 test("urban occupation changes country sovereignty but preserves the tile alignment", () => {
   const world = { countries: { territoryCountry: { T: "c1" }, countries: [
     { id: "c1", territoryIds: ["T"] }, { id: "c2", territoryIds: [] }
