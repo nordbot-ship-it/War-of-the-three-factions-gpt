@@ -161,8 +161,15 @@ function fixture(options = {}) {
         threat: { value: 0 },
         namedAdventurers: registry,
         countries: {
-          Source: { adventurers: { total: 10000, byRank: { F: 100, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 }, localTotal: 2, localByRank: { F: 0, E: 0, D: 0, C: 2, B: 0, A: 0, S: 0 } } },
-          Target: { adventurers: { total: 10000, byRank: { F: 100, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 }, localTotal: 0, localByRank: { F: 0, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 } } }
+          Source: {
+            relationships: { ...(options.sourceRelationships || {}) },
+            adventurers: { total: 10000, byRank: { F: 100, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 }, localTotal: 2, localByRank: { F: 0, E: 0, D: 0, C: 2, B: 0, A: 0, S: 0 } }
+          },
+          Target: {
+            relationships: { ...(options.targetRelationships || {}) },
+            permitsForeignAdventurers: options.allowForeignAdventurers === true,
+            adventurers: { total: 10000, byRank: { F: 100, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 }, localTotal: 0, localByRank: { F: 0, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 } }
+          }
         },
         dungeons: {}
       }
@@ -197,7 +204,14 @@ function fixture(options = {}) {
 }
 
 function partyReorganizationFixture(options = {}) {
-  const game = fixture({ partyNextDecisionDay: 999 });
+  const game = fixture({
+    partyNextDecisionDay: 999,
+    sourceReputation: options.sourceReputation ?? 30,
+    targetReputation: options.targetReputation ?? 90,
+    allowForeignAdventurers: options.allowForeignAdventurers === true,
+    sourceRelationships: options.sourceRelationships || {},
+    targetRelationships: options.targetRelationships || {}
+  });
   const source = game.party;
   const destinationCountryId = options.destinationCountryId || "c1";
   const third = makeMember("m3", "c1", "p1", options.departingMember || {});
@@ -547,6 +561,9 @@ test("a party leaves a disreputable country by traveling before its membership i
     sourceReputation: 5,
     targetReputation: 95,
     sourceMigrationDay: 1,
+    allowForeignAdventurers: true,
+    sourceRelationships: { Target: "friendly" },
+    targetRelationships: { Source: "friendly" },
     partyNextDecisionDay: 999,
     partyOverrides: { reputation: 80, fame: 55, worldTileId: "A" },
     dungeonSites: [{
@@ -555,7 +572,7 @@ test("a party leaves a disreputable country by traveling before its membership i
       xpZone: true, lootPotential: 80, publicKnowledge: true
     }]
   });
-  const seed = findSeed("p1|migration", value => value < 0.95);
+  const seed = findSeed("p1|migration", value => value < 0.12);
   const dispatched = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
   assert.equal(dispatched.dispatches.length, 1);
   const migration = Object.values(game.world.expeditions.scheduler.pendingOperations)[0];
@@ -1323,4 +1340,94 @@ test("party reorganization stays within the country and never splits a two-membe
   twoMember.source.adventurerIds = twoMember.source.adventurerIds.filter(id => id !== "m3");
   processReorganizationThroughDay(twoMember, 11, 6);
   assert.deepEqual(twoMember.party.memberIds, ["m1", "m2"]);
+});
+
+test("foreign individual transfers require reciprocal cooperation and an open destination", () => {
+  const missingPermission = partyReorganizationFixture({
+    destinationCountryId: "c2",
+    sourceReputation: 5,
+    targetReputation: 95,
+    sourceRelationships: { Target: "allied" },
+    targetRelationships: { Source: "allied" },
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  missingPermission.engineState.relationships["m3::m1"] = { trust: 20, bond: 8 };
+  processReorganizationThroughDay(missingPermission, 11, 7);
+  assert.equal(missingPermission.third.partyId, "p1", "an allied stance without foreign-entry permission must not admit the member");
+
+  const oneSided = partyReorganizationFixture({
+    destinationCountryId: "c2",
+    allowForeignAdventurers: true,
+    sourceReputation: 5,
+    targetReputation: 95,
+    sourceRelationships: { Target: "cooperative" },
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  oneSided.engineState.relationships["m3::m1"] = { trust: 20, bond: 8 };
+  processReorganizationThroughDay(oneSided, 11, 7);
+  assert.equal(oneSided.third.partyId, "p1", "a one-sided cooperative stance must not authorize cross-border movement");
+});
+
+test("a member can occasionally join a stronger party in a mutually friendly foreign country", () => {
+  const game = partyReorganizationFixture({
+    destinationCountryId: "c2",
+    allowForeignAdventurers: true,
+    sourceReputation: 5,
+    targetReputation: 95,
+    sourceRelationships: { Target: "cooperative" },
+    targetRelationships: { Source: "allied" },
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  game.engineState.relationships["m3::m1"] = { trust: 20, bond: 8 };
+  const seed = findSeed("foreign-party-transfer|c1|c2|m3|p2", value => value < 0.12, 11);
+  const sourcePopulation = game.source.currentPopulation;
+  const destinationPopulation = game.target.currentPopulation;
+  const sourceActive = game.source.activeAdventurerCount;
+  const destinationActive = game.target.activeAdventurerCount;
+  const globalPopulation = game.registry.totalPopulation;
+  const globalActive = game.registry.totalActive;
+
+  processReorganizationThroughDay(game, 11, seed);
+
+  assert.equal(game.third.partyId, "p2");
+  assert.equal(game.third.countryId, "c2");
+  assert.ok(!game.party.memberIds.includes("m3"));
+  assert.ok(game.destination.memberIds.includes("m3"));
+  assert.equal(game.source.currentPopulation, sourcePopulation - 1);
+  assert.equal(game.target.currentPopulation, destinationPopulation + 1);
+  assert.equal(game.source.activeAdventurerCount, sourceActive - 1);
+  assert.equal(game.target.activeAdventurerCount, destinationActive + 1);
+  assert.ok(!game.source.adventurerIds.includes("m3"));
+  assert.ok(game.target.adventurerIds.includes("m3"));
+  assert.equal(game.registry.totalPopulation, globalPopulation);
+  assert.equal(game.registry.totalActive, globalActive);
+  assert.equal(game.registry.parties.p1.memberIds.length, 2);
+  assert.equal(game.registry.parties.p2.memberIds.length, 3);
+});
+
+test("cross-border movement favors a better partner country but does not use unfriendly or closed borders", () => {
+  const unfriendly = partyReorganizationFixture({
+    destinationCountryId: "c2",
+    allowForeignAdventurers: true,
+    sourceReputation: 5,
+    targetReputation: 95,
+    sourceRelationships: { Target: "friendly" },
+    targetRelationships: { Source: "unfriendly" },
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  unfriendly.engineState.relationships["m3::m1"] = { trust: 20, bond: 8 };
+  processReorganizationThroughDay(unfriendly, 11, 7);
+  assert.equal(unfriendly.third.countryId, "c1");
+
+  const closed = partyReorganizationFixture({
+    destinationCountryId: "c2",
+    sourceReputation: 5,
+    targetReputation: 95,
+    sourceRelationships: { Target: "friendly" },
+    targetRelationships: { Source: "friendly" },
+    destinationParty: { fame: 100, renown: 100, reputation: 100, organizationScore: 100 }
+  });
+  closed.engineState.relationships["m3::m1"] = { trust: 20, bond: 8 };
+  processReorganizationThroughDay(closed, 11, 7);
+  assert.equal(closed.third.countryId, "c1");
 });
