@@ -1,3 +1,47 @@
+## Current task — Defer Prison Cell capacity checks until permanent custody
+
+**Status:** Requirements and repository diagnosis recorded; gameplay implementation is pending explicit approval of the change set below.  
+**Date:** 2026-12-26  
+**Verified pre-code main commit:** `42672527d8f7cc73ddd686ab59c74aae3ce889a4`.  
+**Verified baseline files:** `engine.js` blob `eccb252d44b9c8b6a24d695f6b4ad4fe0c5f1453`; `tests/prisoner-rescue.test.cjs` blob `1c87ca8b176e4ddb8699c82685506acf3dc04ff9`; `SYSTEMS.md` inspected on `main`.  
+**Save constraint:** Preserve existing saves. No save-format/schema version change or migration is needed or authorized.
+
+### Confirmed behavior — USER-SPECIFIED
+
+1. A valid capture attempt must not check Prison Cell capacity and must not reserve a cell. Lack of an available cell must never reject a capture attempt before its normal Battle Point cost and capture roll.
+2. A successful capture becomes a **temporary battlefield captive**. It remains tied to the current engagement and eligible for the existing same-engagement rescue behavior while surviving invaders remain in the dungeon.
+3. Capacity is checked only when the surviving invaders have fled and temporary captives are about to enter permanent custody. The finalization guard must continue to wait until every invader is captured, escaped, defeated, or dead.
+4. At that transfer point, allocate a currently available Prison Cell to each captive. Existing permanent prisoners occupy capacity. Newly transferred captives consume capacity sequentially during the same finalization, so one raid can fill a cell up to its eight-prisoner limit and use additional cells if present.
+5. Automatically execute a captive only when no installed Prison Cell has free capacity **at transfer time**. Do not execute merely because cells were full when the captive was first captured; capacity may become available before the invaders leave.
+6. Temporary captives do not reserve, count against, or carry a Prison Cell assignment before permanent transfer. Preserve their battlefield position and engagement identity for rescue and history behavior.
+
+### Repository-verified diagnosis
+
+- `engine.js` currently calls `findAvailablePrisonCell` from `combatCapture` and throws when no cell is available, before spending 8 BP or rolling capture success.
+- `createTemporaryCaptiveRecord` currently writes `reservedCellId`; `prisonCellOccupancy` counts these reservations as if they occupied cells.
+- `finalizeTemporaryCaptives` already waits until every invader is captured/escaped/defeated/dead, but it depends on the earlier reservation instead of finding capacity at the moment of transfer.
+- `tests/prisoner-rescue.test.cjs` currently asserts that capture fails without a cell and that a ninth simultaneous captive is rejected before BP is spent. Those assertions encode the behavior being corrected. The same file already covers rescue eligibility and rescue of a current-engagement captive.
+- `SYSTEMS.md` documents eight-prisoner cell capacity and current-engagement rescue behavior; it will be updated to state the deferred-allocation timing.
+
+### Expected implementation files
+
+- `engine.js` — remove capacity gating and reservation from `combatCapture` and temporary-captive creation; make occupancy reflect only permanent cell occupants; allocate a free cell inside `finalizeTemporaryCaptives` immediately before each transfer; execute only when no cell is free at that moment. Ignore stale `reservedCellId` values on temporary captive records from older in-progress saves when finalizing; re-evaluate current capacity.
+- `tests/prisoner-rescue.test.cjs` — replace early-rejection tests and add regressions for capture with no cell, a full cell at capture time that becomes available before transfer, full-at-transfer automatic execution, and multiple captives filling capacity sequentially. Keep and rerun the existing engagement-rescue tests.
+- `SYSTEMS.md` — document that temporary captives do not occupy cells and that the capacity check occurs at permanent transfer after invaders are gone.
+- `DESIGN_DECISIONS.md` — record this as the confirmed permanent custody/capacity rule.
+- `IMPLEMENTATION_LOG.md` — record actual changes, tests, CI result, and commit SHA after implementation; do not pre-record unverified completion.
+
+### Acceptance criteria
+
+1. A downed invader can be captured with no Prison Cell built; the capture attempt still uses the normal 8 BP cost and chance, and a successful captive remains temporary until finalization.
+2. Capturing is allowed while all existing cells are full; temporary captives have no reserved cell and do not consume capacity.
+3. If a cell becomes available before the invaders leave, the captive is transferred into that cell instead of executed.
+4. If no cell is available after all invaders are captured/escaped/defeated/dead, the captive is automatically executed and the existing death, prisoner-history, political-consequence, and event paths run.
+5. Multiple temporary captives are allocated one by one against the live permanent occupancy count; no cell exceeds eight prisoners, and overflow captives are executed only after all available cells are full at transfer.
+6. Existing same-engagement rescue behavior continues to work before permanent custody; prior-engagement captives remain ineligible.
+7. Existing saves and prisoner records remain compatible; no schema/version bump or migration.
+8. JavaScript syntax checks and the repository's configured integration-test workflow pass with zero failures.
+
 ### Implementation progress — 2026-12-26
 
 - Canonical Human/Demon Lord profiles, all Demon Lord race profiles, universal base creatures, 140 race summon roots, and generated evolutions have been updated with damage/anatomy data. Humanoid roots/evolutions are fixed to 1 damage; Demon Lord profiles are 5. Universal Wolf and Slime are 1.
