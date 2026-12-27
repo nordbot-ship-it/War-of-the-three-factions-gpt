@@ -108,3 +108,18 @@ The required order is:
 If the requirements are not sufficiently recoverable to write an accurate specification, record the task as **BLOCKED** with the missing details identified. Do not begin dependent code changes. A code change must never precede the committed task specification.
 
 This gate applies to every implementation task, including follow-up work in a long-running feature and work resumed in a new conversation.
+
+## Shared combat damage and anatomy rules
+
+- Humanoid base damage is 1; Demon Lord base damage is 5. The canonical Human profile is the Adventurer body template.
+- Weapons add flat damage using catalogue rating / 100. A 1,000-rated weapon contributes 10 damage. Weapons never multiply the damage already calculated.
+- Staffs add a percentage to spells/healing/effects: multiplier is 1 + staffRating / 10000, so 1,000 rating adds 10%. Spell and healing bases are authored on the skill; Magic supplies the stat scaling.
+- Physical output uses (base damage + flat weapon damage) × Power × skill coefficient; magical output uses base spell/healing × Magic × staff multiplier. Buff/control duration uses its declared scaling stat, with Knowledge for non-magical utility by default and Mana for magical effects by default.
+- Class/role does not define a separate base damage value. Classes express combat specialization through stats, skills, and preferred equipment.
+- The Demon Lord uses unlocked active skills/spells only, with no free basic attack. All actor types use shared defense, armor, resistance, injury, and damage resolution.
+- Humanoid arm/hand injuries accumulate per side to 50% each (100% both); leg/foot injuries accumulate per side to 50% each (100% both). Do not average bilateral injuries.
+- Block score uses weapon block, matching physical/magical block rating, shield/fortified bonuses, and random roll; speed/evasion do not contribute.
+- Racial/magical stealth persists after attacking; ambush stance stealth is consumed on attack.
+- Every summon root explicitly records humanoid anatomy and weapon capability. Non-humanoids cannot use ordinary humanoid weapons. Humanoid root/evolved damage stays 1. Non-humanoid natural damage is species-specific and stack-calibrated.
+- Every class has preferred weapon data. Martial Artists use the Martial Gauntlet line across all materials/ranks; class loadouts are refreshed when specializing.
+- Existing saves remain compatible; no schema/version migration is needed for these runtime/catalogue default changes.
