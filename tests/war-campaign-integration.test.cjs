@@ -243,7 +243,14 @@ test("a defending Demon Lord can kill the invading Lord and inherit every holdin
   assert.equal(world.territoryDemonLordOwners.B, defender.id);
   assert.ok(war.territoryChanges.some(change => change.territoryId === "A"));
   assert.ok(war.territoryChanges.some(change => change.territoryId === "B"));
-  assert.ok(war.defenderEliminated);
+  assert.equal(war.attackerEliminated, true);
+  assert.notEqual(war.defenderEliminated, true);
+  const processed = War.processTurn(world, 4, {
+    getLord: id => id === invader.id ? invader : defender
+  });
+  assert.equal(processed.settled.length, 1);
+  assert.equal(processed.settled[0].result, "attacker_eliminated");
+  assert.equal(War.isBilateralTruced(world, { id: invader.id }, { id: defender.id }, 5), false);
 });
 
 test("a non-final human core loss kills only its ordinary garrison and retreats the Lord and Vassals", () => {
