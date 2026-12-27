@@ -2598,3 +2598,9 @@ Corrected acceptance criteria:
 - A legal existing party still receives the victim without creating a new party or companion.
 - With no destination and no reserve resident, the victim is active/unassigned and no invalid singleton party or population counter is created.
 - Add regression coverage for same-country and foreign acceptances, new-party fallback/leadership, source party sizes of two and three, companion recruitment accounting, and empty-reserve fallback.
+
+
+### Acceptance-gate precision for the corrected victim-led fallback
+
+- An existing same-country or foreign destination party counts as accepting the forced mover only when it passes the existing active/available/capacity/unique-roster/diplomacy rules and the destination appeal is no more than 8 points below the mover's current-party appeal (the established strong-motivation floor). This threshold is used only to decide whether another party accepts them; failure to meet it never blocks the 100% departure and instead triggers the new victim-led party fallback.
+- If multiple parties pass, select the highest-scoring party, with deterministic party-ID tie-breaking. The same acceptance floor applies to foreign candidates after applying the existing country-attractiveness bonus. The new victim-led party fallback is used only after all eligible candidates fail this acceptance gate or no eligible destination exists.
