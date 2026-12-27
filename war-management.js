@@ -1088,6 +1088,10 @@
     const isHuman = killerType === 'human_party';
     const isDemon = killerType === 'demon_lord_or_vassal';
     if (!isHuman && !isDemon) throw new Error('Core destruction must be attributed to a human party or a Demon Lord/Vassal.');
+    const territoryWorld = options.world || world;
+    if (isHuman && !options.liberatingCountryId) {
+      throw new Error('The liberating human party country is required.');
+    }
     const finalCore = options.allCoresDestroyed === true || holdings.length === 1;
     if (isHuman && finalCore) {
       const defeated = resolveDemonLordDefeat(world, {
@@ -1097,7 +1101,7 @@
       });
       return { ...defeated, territoryId, coreDestroyed: true, finalCore: true };
     }
-    if (isDemon && (options.allCoresDestroyed === true || finalCore)) {
+    if (isDemon && finalCore) {
       const allTerritories = holdings.slice();
       const unitsByTerritory = options.unitsByTerritory || { [territoryId]: unitsAtTerritory };
       const defeated = resolveDemonLordDefeat(world, {
@@ -1105,10 +1109,19 @@
         victorCountryId: options.victorCountryId, reason: options.allCoresDestroyed ? 'all_cores_destroyed' : 'all_territories_lost',
         killerType: 'demon_lord_or_vassal', remainingTerritories: allTerritories, registry: options.registry,
         unitsByTerritory, territoryChoice: options.territoryChoice, vassalId: options.vassalId,
-        world, day: options.day, turn: options.turn, resetDungeon: options.resetDungeon
+        world: territoryWorld, day: options.day, turn: options.turn, resetDungeon: options.resetDungeon
       });
       return { ...defeated, territoryId, coreDestroyed: true, finalCore: true };
     }
+
+    // Validate every condition that can reject the settlement before mutating
+    // either Lord's holdings, group layout, or country sovereignty.
+    const safeTile = id(options.nearestSafeTerritoryId || holdings.find(tile => tile !== territoryId) || '');
+    if (!safeTile) throw new Error('A surviving Demon Lord needs an owned safe territory after a non-final core is destroyed.');
+    const victor = isDemon ? options.victoriousDemonLord : null;
+    const retainDivided = !!victor && options.territoryChoice === 'divided' &&
+      canRetainDividedTerritories(victor, [territoryId], options);
+
     lord.territoryIds = holdings.filter(item => item !== territoryId);
     lord.territoryCount = lord.territoryIds.length;
     if (lord.territoryGroups) {
@@ -1116,47 +1129,99 @@
         ...group, territoryIds: list(group.territoryIds).filter(item => item !== territoryId)
       })).filter(group => group.territoryIds.length);
     }
-    if (isHuman && !options.liberatingCountryId) throw new Error('The liberating human party country is required.');
-    if (options.world?.countries?.territoryCountry) {
-      setTerritoryCountryOwner(options.world, territoryId,
-        id(options.liberatingCountryId || options.victorCountryId || ''), isHuman ? 'neutral' : 'chaos', options.registry);
+    if (territoryWorld?.countries?.territoryCountry) {
+      setTerritoryCountryOwner(territoryWorld, territoryId,
+        id(options.liberatingCountryId || options.victorCountryId || victor?.countryId || victor?.id || ''),
+        isHuman ? 'neutral' : 'chaos', options.registry);
     }
     if (isHuman) {
-      const safeTile = id(options.nearestSafeTerritoryId || lord.territoryIds[0] || '');
-      if (safeTile) {
-        lord.currentTerritoryId = safeTile;
-        for (const vassal of list(lord.vassals)) {
-          if (id(vassal.stationTerritoryId) === territoryId || id(vassal.territoryId) === territoryId) {
-            vassal.stationTerritoryId = safeTile;
-            vassal.territoryId = safeTile;
-          }
-        }
+      if (territoryWorld) {
+        territoryWorld.owners = object(territoryWorld.owners);
+        territoryWorld.owners[territoryId] = 'neutral';
       }
-    } else if (options.victoriousDemonLord?.id) {
-      const victor = options.victoriousDemonLord;
+      for (const vassal of list(lord.vassals)) {
+        if (['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(vassal?.status || 'loyal').toLowerCase()) ||
+            Number(vassal?.hp ?? vassal?.maxHp ?? 1) <= 0) continue;
+        vassal.stationTerritoryId = safeTile;
+        vassal.territoryId = safeTile;
+        vassal.assignedTerritoryId = safeTile;
+      }
+    } else if (victor?.id) {
       victor.territoryIds = [...new Set([...list(victor.territoryIds).map(id), territoryId])];
       victor.territoryCount = victor.territoryIds.length;
-      // Any surviving units on a territory whose original Lord remains alive are destroyed.
-      if (options.territoryChoice === 'divided' && integer(victor.level, 1) >= TERRITORY_GROUP_LEVEL && options.vassalId) {
-        retainDividedTerritories(victor, [territoryId], { ...options, world, day: options.day, inheritedUnits: [] });
+      if (retainDivided) {
+        retainDividedTerritories(victor, [territoryId], { ...options, world: territoryWorld, day: options.day, inheritedUnits: [] });
       } else {
-        absorbTerritories(victor, [territoryId], { ...options, world, day: options.day });
+        absorbTerritories(victor, [territoryId], { ...options, world: territoryWorld, day: options.day });
+      }
+      if (territoryWorld) {
+        territoryWorld.owners = object(territoryWorld.owners);
+        territoryWorld.owners[territoryId] = 'chaos';
+        territoryWorld.territoryDemonLordOwners = object(territoryWorld.territoryDemonLordOwners);
+        territoryWorld.territoryDemonLordOwners[territoryId] = id(victor.id);
       }
     }
-    const removed = [...new Map([...list(options.unitsByTerritory?.[territoryId]), ...unitsAtTerritory]
-      .map(unit => [id(unit?.id || unit), unit])).values()];
-    const removedIds = new Set(removed.map(unit => id(unit?.id || unit)));
+
+    // A non-final core destroys ordinary garrison troops at that location only.
+    // Vassal characters survive and are returned to an owned territory; their
+    // attached troop stacks remain ordinary troops and are destroyed with the core.
+    const isVassal = unit => !!unit && (
+      unit._raidMemberType === 'vassal' || unit.isVassal === true || unit.vassal === true
+    );
+    const isDemonLord = unit => !!unit && (
+      unit.isDemonLord === true || unit._raidMemberType === 'demon_lord' || id(unit.id) === id(lord.id)
+    );
+    const locationOf = unit => id(unit?.territoryId || unit?.stationTerritoryId ||
+      unit?.assignedTerritoryId || unit?.homeTerritoryId);
+    const candidateUnits = [...new Map([
+      ...list(options.unitsByTerritory?.[territoryId]), ...unitsAtTerritory
+    ].filter(unit => unit && unit.id && !isVassal(unit) && !isDemonLord(unit))
+      .map(unit => [id(unit.id), unit])).values()];
+    const candidateIds = new Set(candidateUnits.map(unit => id(unit.id)));
+    const ordinaryAtTile = unit => !!unit && !isVassal(unit) && !isDemonLord(unit) &&
+      (candidateIds.has(id(unit.id)) || locationOf(unit) === territoryId);
+    const deletedUnits = new Map();
+    const markDeleted = unit => {
+      if (!ordinaryAtTile(unit)) return;
+      unit.status = 'dead';
+      unit.hp = 0;
+      if (unit.count != null) unit.count = 0;
+      deletedUnits.set(id(unit.id), unit);
+    };
+
+    for (const member of list(lord.members)) {
+      if (isVassal(member) && isHuman) {
+        member.stationTerritoryId = safeTile;
+        member.territoryId = safeTile;
+        member.assignedTerritoryId = safeTile;
+      } else {
+        markDeleted(member);
+      }
+    }
+    for (const member of list(lord.vassals)) {
+      if (isHuman && member) {
+        member.stationTerritoryId = safeTile;
+        member.territoryId = safeTile;
+        member.assignedTerritoryId = safeTile;
+      } else {
+        markDeleted(member);
+      }
+    }
+    for (const unit of list(lord.units)) markDeleted(unit);
     lord.armies = lord.armies || { stacks: [] };
-    lord.armies.stacks = list(lord.armies.stacks).filter(unit =>
-      !removedIds.has(id(unit?.id || unit)) && id(unit?.territoryId || unit?.stationTerritoryId || unit?.homeTerritoryId) !== territoryId);
-    for (const unit of list(lord.units)) {
-      if (removedIds.has(id(unit?.id || unit)) || id(unit?.territoryId || unit?.homeTerritoryId) === territoryId) {
-        unit.status = 'dead'; unit.hp = 0;
-      }
+    for (const unit of list(lord.armies.stacks)) markDeleted(unit);
+    for (const unit of deletedUnits.values()) unit.status = 'dead';
+
+    if (id(lord.tileId) === territoryId || id(lord.currentTerritoryId) === territoryId) {
+      lord.tileId = safeTile;
+      lord.currentTerritoryId = safeTile;
     }
-    return { territoryId, coreDestroyed: true, finalCore: false, deletedUnits: clone(removed),
-      returnedDemonLordTo: isHuman ? (options.nearestSafeTerritoryId || lord.territoryIds[0] || null) : null,
-      remainingTerritories: [...lord.territoryIds] };
+    return {
+      territoryId, coreDestroyed: true, finalCore: false,
+      deletedUnits: clone([...deletedUnits.values()]),
+      returnedDemonLordTo: safeTile,
+      remainingTerritories: [...lord.territoryIds]
+    };
   }
 
   function canTargetParticipant(world, target, turn) {
