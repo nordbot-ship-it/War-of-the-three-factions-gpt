@@ -34,14 +34,15 @@
 6. Automated tests cover the gender-specific data pools, country/territory-origin lookup, generated full names, deterministic output, and invalid/missing origin data.
 7. No save schema/version migration or broad rename of already-generated development records is introduced.
 
-### Proposed files and implementation boundary
+### Implemented files
 
 - `character-names.js`: expose male/female given-name pools while preserving the existing mixed pools.
 - `demon-lord-simulation.js`: generate deterministic gendered full names using each home territory's country origin and store the identity on the existing rival record.
 - `index.html`: pass the territory-to-country-origin map and the already-loaded character-name data into the existing rival cohort-generation call.
 - `engine.js`: copy the generated rival's persisted `gender`/`sex` onto the rival simulation's player state so the identity remains consistent after the record is hydrated.
 - `dev.html`, `index.html`, and `rival-worker.js`: bump the relevant character-name and Demon Lord simulation cache tokens/import URLs so updated loader/generation code is not hidden by cached scripts.
-- `tests/demon-lord-simulation.test.cjs` and the applicable rival integration test: add focused coverage for generated names, origin mapping, gender propagation, determinism, missing data, and existing identifiers/quotas. Reuse the existing CI test invocation rather than adding an unnecessary separate workflow.
+- `tests/country-naming.test.cjs`: verify loader gender pools across all eight origins, including unisex and untagged entries.
+- `tests/demon-lord-simulation.test.cjs` and `tests/strategic-lifecycle-integration.test.cjs`: verify generation, origin selection, deterministic identity, missing-origin failure, approximate 50/50 gender, stable IDs/quotas, and gender propagation into rival simulation state.
 
 Implementation is complete on `main`. The generated names/genders are stored on existing rival records and are carried into rival simulation player state. Existing development records are not bulk-renamed; newly generated records use the origin-specific identity. No save schema/version migration or other save-format change was introduced. The completed changes and verified CI result are recorded in `IMPLEMENTATION_LOG.md`.
 
