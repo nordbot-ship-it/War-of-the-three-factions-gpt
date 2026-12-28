@@ -227,17 +227,17 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   ];
   vlad.storyProgression.postManaCycle = { nextStat: "Body", investedInBlock: 4 };
 
-  const combat = E.startCombat(state, "Vlad story progression persistence test", {
+  E.startCombat(state, "Vlad story progression persistence test", {
     adventurers: members,
     partySize: members.length
   });
-  const copy = combat.enemies.find(enemy => enemy.id === vlad.id);
+  const copy = state.combat.enemies.find(enemy => enemy.id === vlad.id);
   assert.ok(copy);
   copy.className = "Aura Knight";
   copy.classId = catalogue.classes["aura-knight"].classId;
   copy.classRank = "S";
   copy.storyProgression.postManaCycle = { nextStat: "Power", investedInBlock: 7 };
-  for (const enemy of combat.enemies) enemy.status = "escaped";
+  for (const enemy of state.combat.enemies) enemy.status = "escaped";
 
   E.endBattle(state);
   const persisted = registry.adventurers[vlad.id];
