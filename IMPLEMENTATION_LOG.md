@@ -1,3 +1,44 @@
+## 2026-12-27 — Diagnose and expose Rival Demon Lord simulation startup and per-Lord activity
+
+**Status:** Complete. The Game Menu now distinguishes worker startup, dependency loading, database readiness, simulation start, batch loading, individual Lord processing, and sub-cohort completion. It reports the current Lord, elapsed processing time, time since the last activity event, and a non-blocking warning after 30 seconds without an activity update.
+
+**Requirements-first specification commit:** `222b7b482e80d2660f024f3386169af63219a0bf`.  
+**Verified code head:** `92d355aeec1bac38f0bf332fece56b4e96cf7da2`.  
+**Final verification:** GitHub Actions run #1746 (ID `52213771898`) passed **532/532 tests**, with **0 failures and 0 skipped**. Both JavaScript syntax checks passed, including the inline `index.html` code and embedded dungeon UI script.
+
+### Implemented behavior
+
+- The background Worker reports when it launches, receives its job, finishes loading the game engine/catalogues, opens the local rival database, and begins simulation.
+- The existing Game Menu displays the scheduled turn and sub-cohort at `0 / total` before the first batch is loaded.
+- Batch loading and persistence are reported separately. Each Lord generates a start and completion event, including records skipped because they are already dead, absorbed, or complete.
+- The running Lord is identified by position and ID. A one-second menu refresh updates elapsed time; a five-second simulation heartbeat keeps the last-activity value current while an awaited Lord cycle is still making progress. If no activity event arrives for 30 seconds, the menu warns that no recent update has been received. The warning is diagnostic only: it does not stop or restart the simulation and does not unlock save or turn advancement.
+- Worker and main-thread fallback execution share the same sub-cohort, batch, per-Lord, and heartbeat callbacks.
+- Worker and imported module cache labels were aligned so the browser does not mix the new Worker with stale simulation/runner scripts.
+
+### Files changed
+
+- `index.html` — lifecycle handling, menu display, current-Lord elapsed/idle timer, and Worker/main-thread fallback wiring.
+- `rival-worker.js` — startup, dependency, database, and simulation lifecycle messages; forwards simulation activity; updated imported-script cache labels.
+- `rival-runner.js` — bridges simulation lifecycle and heartbeat callbacks to the Worker or page caller.
+- `demon-lord-simulation.js` — emits initial sub-cohort progress, batch boundaries, per-Lord start/completion, and periodic activity heartbeats. Existing AI decisions, action selection, scheduling, record writes, and completion checks were not changed.
+- `tests/rival-simulation-menu-progress.test.cjs` — tests visible startup/fallback stages, progress fields, stale-warning behavior, cache wiring, and the existing save/turn gates.
+- `tests/demon-lord-simulation.test.cjs` — tests initial zero-count ordering, per-record processed/skipped results, action-count heartbeat, and timed heartbeat during an awaited Lord cycle.
+- `IMPLEMENTATION_SPEC.md` — final status, commit set, acceptance verification, and save-compatibility note.
+
+The existing `.github/workflows/tactical-skill-ai.yml` already ran both focused test files, so it did not need modification. `DESIGN_DECISIONS.md` was left unchanged because this is diagnostic instrumentation, not a new gameplay rule.
+
+### Commit and validation notes
+
+- Requirements-first spec commit: `222b7b482e80d2660f024f3386169af63219a0bf`.
+- Implementation commits: `7ac30e08b50f9b218568507008f9463a7509780b`, `e2af471319ea70c5b361a226eccac271e5bb6b90`, `46a09fcf71f6b548e62f3fdfa36d36639800fce2`, `50a315fe3cd7937908f6c1a55b3ea551b81153b4`, `d0dde8140de86b4873d710fd1900c8eb5a798594`, `c622da648ceac89f012ee30d25fc8764677d4322`, `963ef9b00e241cd971a44debe91c2cd94bc63349`, `673e550ed06ba62ebbf35f6698660e98006b3910`, `d7c7d9d150ab3bfef9546c6ad7a6001f862fdc14`, `37f5e3f38b6c9cbfe88c8f4cbf0092b677845698`, `2238e987a1d74e85ab1206027eb0cde7de85f3dc`, `f1ef332d6878c61d36aaaeb09a3d2db510bd9968`, `d9a50f593443276989f1362adff02ff95774d6a1`, and `92d355aeec1bac38f0bf332fece56b4e96cf7da2`.
+- An earlier CI attempt caught two test/integration mismatches (stage assertion shape and cache-version label). Both were fixed before run #1746. Final suite: **532 passed, 0 failed, 0 skipped**.
+
+### Save compatibility
+
+No save-format change, IndexedDB schema/version change, migration, persistent simulation progress field, or local/cloud save behavior change. The diagnostic callbacks and elapsed-time fields are transient. Existing save and turn gates remain unchanged.
+
+---
+
 ## 2026-12-27 — Show Rival Demon Lord simulation progress in the three-line Game Menu
 
 **Status:** Complete. The progress display is inside the existing Game Menu opened by the three-line button; no persistent progress UI was added to the World screen.  
