@@ -95,6 +95,32 @@ test("the selected skill and player identity survive the existing save/load roun
   assert.equal(restored.player.activeSkills[0].id, selected.id);
 });
 
+test("Aura Knight's Revenge World deterministically executes its selected active enemy character", () => {
+  const state = createState();
+  const aura = window.GameSkillCatalogue.classes.aura_knight;
+  const revenge = aura.ultimates.find(skill => skill.ultimateEffect?.kind === "revenge_execution");
+  assert.ok(revenge);
+  state.player.activeSkills = [revenge];
+
+  E.startCombat(state, "Aura Knight Revenge World Test", { partySize: 1 });
+  const battle = state.combat;
+  const target = battle.enemies.find(enemy => enemy.status === "active");
+  assert.ok(target, "the test battle must have a living hostile character");
+  for (const enemy of battle.enemies) if (enemy !== target) enemy.status = "defeated";
+  target.position = { x: battle.playerPosition.x + 1, y: battle.playerPosition.y };
+  battle.playerFacing = "E";
+  battle.bp = 100;
+  battle.bpMax = 100;
+
+  E.combatAttack(state, target.id, revenge.id);
+
+  assert.equal(target.hp, 0);
+  assert.equal(target.status, "defeated");
+  assert.equal(target.executed, true);
+  assert.equal(target.demonLordPersonalKill, true);
+  assert.ok(battle.log.some(line => line.includes("Revenge World")));
+});
+
 test("legacy full skill definitions refresh from the stable class catalogue ID without losing player data", () => {
   const selected = startingSkills[1];
   const state = createState({
