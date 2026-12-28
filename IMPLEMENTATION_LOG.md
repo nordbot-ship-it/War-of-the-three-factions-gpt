@@ -1,12 +1,14 @@
 ## 2026-12-28 — Cumulative stat investment and Vlad Soara story character
 
-**Status:** Implemented on a branch based on latest `main`; continuous progression verified; PR awaiting merge.  
+**Status:** Merged into `main`; continuous progression verified; post-merge CI green.  
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Cumulative stat investment and Vlad Soara story character”.  
 **Base `main` head:** `6a2e03b361acfb21023633050727458d4db1bd13`.  
 **Branch:** `feature/vlad-soara-main-latest`.  
-**PR:** [#43 — Implement cumulative stat investment and full Vlad Soara progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43).  
+**PR:** [#43 — Implement cumulative stat investment and full Vlad Soara progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43), merged.  
+**Merge commit:** `042847abc54a54f432321df2494d7659492fba20`.  
 **Verified source/test head:** `b48ee867a6a39d1bde0a6928bab01d70e2fade94`.  
-**Final CI:** [GitHub Actions run #52397358533](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397358533) — **589 tests passed, 0 failed, 0 skipped**. Main runtime syntax checks and both inline HTML script checks passed.
+**PR CI:** [GitHub Actions run #52397358533](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397358533) — 589/589 passed.  
+**Post-merge CI on `main`:** [GitHub Actions run #52397860475](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397860475) — **589 tests passed, 0 failed, 0 skipped**. Main runtime syntax checks and both inline HTML script checks passed.
 
 ### Implemented
 
