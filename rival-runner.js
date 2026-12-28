@@ -100,6 +100,33 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
   actor.territoryCount = actor.territoryIds.length;
   actor.tileId = actor.territoryIds[0] || "";
  }
+ const mergeById=(incoming,prior)=>{
+  const records=new Map((Array.isArray(prior)?prior:[]).map(item=>[String(item?.id||""),JSON.parse(JSON.stringify(item))]));
+  for(const item of Array.isArray(incoming)?incoming:[])if(item?.id)records.set(String(item.id),JSON.parse(JSON.stringify(item)));
+  return [...records.values()];
+ };
+ actor.vassals=mergeById(actor.vassals,existing.vassals);
+ actor.armies={...(existing.armies||{}),...(actor.armies||{}),
+  stacks:mergeById(actor.armies?.stacks,existing.armies?.stacks)};
+ // Merge persistent group layouts while keeping world-owned territory membership.
+ // A prior satellite disappears only when its territories are now explicitly
+ // included in an incoming group (the voluntary-consolidation signal).
+ const incomingGroups=Array.isArray(actor.territoryGroups)?actor.territoryGroups:[];
+ const priorGroups=Array.isArray(existing.territoryGroups)?existing.territoryGroups:[];
+ if(incomingGroups.length||priorGroups.length){
+  const incomingTerritories=new Set(incomingGroups.flatMap(group=>(group.territoryIds||[]).map(String)));
+  const priorOnly=priorGroups.filter(group=>group.id!=="main"&&!incomingGroups.some(item=>String(item.id)===String(group.id))&&
+    !(group.territoryIds||[]).every(tile=>incomingTerritories.has(String(tile))));
+  const merged=new Map(priorOnly.map(group=>[String(group.id),JSON.parse(JSON.stringify(group))]));
+  for(const group of incomingGroups){
+   const previous=priorGroups.find(item=>String(item.id)===String(group.id));
+   merged.set(String(group.id),previous?{
+    ...JSON.parse(JSON.stringify(previous)),...JSON.parse(JSON.stringify(group)),
+    dungeonLayouts:{...(previous.dungeonLayouts||{}),...(group.dungeonLayouts||{})}
+   }:JSON.parse(JSON.stringify(group)));
+  }
+  actor.territoryGroups=[...merged.values()];
+ }
  // Party-slot rosters are scheduler-owned deployment state. Cohort actor
  // refreshes must not reassign Vassals that are already deployed in another group.
  actor.raidPartyMemberIds = existing.raidPartyMemberIds
@@ -420,6 +447,11 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   nationalLeadership:JSON.parse(JSON.stringify(lord.nationalLeadership||lord.personality||{})),
   playstyle:JSON.parse(JSON.stringify(lord.playstyle||{})),
   members,
+  // Keep canonical troop/Vassal records on the world actor as well as the raid
+  // snapshot. Conquest and territory-group management operate on these records.
+  vassals:JSON.parse(JSON.stringify(lord.vassals||[])),
+  armies:{stacks:JSON.parse(JSON.stringify(lord.armies?.stacks||[]))},
+  hp:Math.max(0,Number(lord.hp)||0),maxHp:Math.max(1,Number(lord.maxHp)||Number(lord.hp)||1),
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
    Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
