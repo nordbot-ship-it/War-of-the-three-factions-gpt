@@ -762,7 +762,7 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
   engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
  return sim;
 }
-async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,diplomacyContext,onRecordsSaved,warContext={}}){
+async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,diplomacyContext,onRecordsSaved,warContext={},onLifecycle}){
  const runtimeStates=new Map();
  const diplomacyBaseline=captureRivalDiplomacyBaseline(diplomacyContext);
  const warAwareIO={
@@ -795,6 +795,14 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
   const strategy={
    seed,batchSize:50,maxActions:1000,
    onBatchProgress:onProgress,
+   onSubCohortStart:event=>onLifecycle?.({stage:"subcohort-start",...event}),
+   onBatchStart:event=>onLifecycle?.({stage:"batch-start",...event}),
+   onBatchLoaded:event=>onLifecycle?.({stage:"batch-loaded",...event}),
+   onLordStart:event=>onLifecycle?.({stage:"lord-start",...event}),
+   onLordActionProgress:event=>onLifecycle?.({stage:"lord-action-progress",...event}),
+   onLordComplete:event=>onLifecycle?.({stage:"lord-complete",...event}),
+   onBatchPersisted:event=>onLifecycle?.({stage:"batch-persisted",...event}),
+   onSubCohortComplete:event=>onLifecycle?.({stage:"subcohort-complete",...event}),
    onBatchSaved:records=>{
     for(const lord of records||[])runtimeStates.delete(lord?.id);
     if(typeof onRecordsSaved==="function"){
