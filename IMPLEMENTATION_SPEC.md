@@ -1,3 +1,48 @@
+## Current task — Country-origin names for rival Demon Lords (2026-12-28)
+
+**Status:** Requirements recorded; gameplay implementation awaits the user's approval of the proposed change set below.
+**Verified baseline:** `main` at `52a8d78310fc7064513d5cd0f88bcfa14afc6716`.
+**Requirements source:** The user's explicit request in the current chat.
+
+### Confirmed requirements
+
+- Rival Demon Lords must use personal names from the origin-specific name pool belonging to the country that contains the territory where each Lord is initially generated.
+- The selected given name must be appropriate for that Lord's Male or Female gender.
+- The current territory-derived placeholder name (for example, a `FR-xxxxx` territory label) must no longer be used as the Lord's display name.
+- The existing territory-based Demon Lord record ID and world/scheduler ownership mapping are internal identifiers and must remain unchanged.
+
+### Proposed implementation details — awaiting approval
+
+- Assign each generated rival Demon Lord a Male or Female gender, selected deterministically from the world seed and home territory so the same world seed produces the same identity.
+- Use a full personal name: a gender-appropriate given name plus a surname from the same country-origin pool. Treat dataset `b` entries as male, `g` entries as female, and `e` entries as usable for either gender. Exclude untagged entries from gender-specific pools when tagged options exist.
+- Persist `gender`, `sex`, and the name's source `nameOrigin` on the existing Demon Lord record. Keep the player-selected Demon Lord name untouched.
+- Assign a rival's name from its home territory's country at initial world generation; do not rename it when it later conquers territory in another country.
+- Apply the change to newly generated rival Demon Lords. Do not rename records in already-generated development saves as part of this task unless separately requested.
+- Keep the existing character-name loader's mixed `firstNames` and `lastNames` properties intact for all current consumers, adding gender-filtered given-name pools alongside them.
+- If an initial territory cannot be mapped to a valid country origin or its gendered name pool is missing, fail generation with a descriptive error rather than silently reverting to the territory ID.
+
+### Acceptance criteria
+
+1. Every newly generated rival Demon Lord receives a non-empty country-origin full name and a persisted Male/Female identity.
+2. The first name is drawn only from the selected gender's compatible pool for the origin of the country containing that Lord's home territory; unisex entries may appear for either gender. The surname comes from that same origin.
+3. A territory in a Roman / Latin country produces a Roman / Latin personal name; equivalent checks cover the other committed origins.
+4. Repeating generation with the same seed and territory produces the same name and gender; a different territory may produce a different identity.
+5. The existing territory-based Lord ID, cohort assignment, race quotas, scheduler registration, database keys, player-entered name, and current name-loader consumers remain unchanged.
+6. Automated tests cover the gender-specific data pools, country/territory-origin lookup, generated full names, deterministic output, and invalid/missing origin data.
+7. No save schema/version migration or broad rename of already-generated development records is introduced.
+
+### Proposed files and implementation boundary
+
+- `character-names.js`: expose male/female given-name pools while preserving the existing mixed pools.
+- `demon-lord-simulation.js`: generate deterministic gendered full names using each home territory's country origin and store the identity on the existing rival record.
+- `index.html`: pass the territory-to-country-origin map and the already-loaded character-name data into the existing rival cohort-generation call.
+- `dev.html` and `rival-worker.js`: bump the character-name script cache token/import URL so the updated loader is not hidden by an old cached script.
+- `tests/demon-lord-simulation.test.cjs` and, if needed, `tests/country-naming.test.cjs`: add focused generation, origin-mapping, loader, and regression coverage. Reuse the existing CI test invocation rather than adding an unnecessary separate workflow.
+
+No gameplay source has been changed for this task. Update `IMPLEMENTATION_LOG.md` after the approved implementation and its test results. Update `DESIGN_DECISIONS.md` only if the user confirms a lasting project-wide naming rule.
+
+---
+
 ## Current task — Repair Rival Demon Lord Worker job handoff and bounded context transfer (2026-12-27/28)
 
 **Status:** Complete.  
