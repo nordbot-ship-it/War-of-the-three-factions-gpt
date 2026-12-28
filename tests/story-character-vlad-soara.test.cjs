@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 
 global.window = {
   GameItemCatalog: {
@@ -14,14 +15,26 @@ global.window = {
 };
 
 require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
+require("../class-skill-profiles.js");
 require("../skill-system.js");
 const S = window.GameSkillSystem;
-const catalogue = S.build([
-  { id: "swordsman", name: "Swordsman", rank: "E", category: "Physical Fighter" },
-  { id: "d-class", name: "D Class", rank: "D", category: "Physical Fighter" },
-  { id: "aura-knight", name: "Aura Knight", rank: "S", category: "Physical Fighter" }
-]);
+const classDataPath = path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64");
+const encodedCatalogue = fs.readFileSync(classDataPath, "utf8").trim();
+const classDefinitions = JSON.parse(zlib.gunzipSync(Buffer.from(encodedCatalogue, "base64")).toString("utf8"));
+const catalogue = S.build(classDefinitions);
+window.GameClassCatalog = classDefinitions;
 window.GameSkillCatalogue = catalogue;
+const swordsmanClass = Object.values(catalogue.classes).find(entry =>
+  String(entry.className || "").trim().toLowerCase() === "swordsman" &&
+  String(entry.rank || "").toUpperCase() === "E"
+);
+const auraKnightClass = Object.values(catalogue.classes).find(entry =>
+  String(entry.className || "").trim().toLowerCase() === "aura knight" &&
+  String(entry.rank || "").toUpperCase() === "S"
+);
+assert.ok(swordsmanClass, "the shipped class catalogue must include E-rank Swordsman");
+assert.ok(auraKnightClass, "the shipped class catalogue must include S-rank Aura Knight");
 require("../engine.js");
 const E = window.GameEngine;
 
@@ -151,7 +164,7 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   const ordinary = {
     id: "ordinary-e-rank-swordsman",
     classProgression: {
-      currentClassId: catalogue.classes.swordsman.classId,
+      currentClassId: swordsmanClass.classId,
       previousClasses: [],
       classUnlocks: [],
       unlockedSkills: [],
@@ -160,7 +173,7 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
       unlockedMilestones: []
     }
   };
-  assert.throws(() => S.specialize(ordinary, catalogue.classes["aura-knight"], catalogue, 50),
+  assert.throws(() => S.specialize(ordinary, auraKnightClass, catalogue, 50),
     /one to three class ranks/,
     "the Swordsman-to-Aura Knight rank-gap exception must remain exclusive to Vlad");
 });
@@ -173,8 +186,8 @@ test("Vlad prioritizes Mana to S, then follows exact ten-point Power/Body blocks
 
   vlad.className = "Aura Knight";
   vlad.classRank = "S";
-  vlad.classProgression.currentClassId = catalogue.classes["aura-knight"].classId;
-  vlad.classProgression.previousClasses = [{ classId: catalogue.classes.swordsman.classId, className: "Swordsman", rank: "E", level: 50 }];
+  vlad.classProgression.currentClassId = auraKnightClass.classId;
+  vlad.classProgression.previousClasses = [{ classId: swordsmanClass.classId, className: "Swordsman", rank: "E", level: 50 }];
   vlad.statRanks.Mana = "A";
   vlad.statProgress.Mana = 97;
   vlad.statInvestment.Mana = 165;
@@ -222,7 +235,7 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   const members = memberIds.map(id => registry.adventurers[id]);
 
   vlad.className = "Aura Knight";
-  vlad.classId = catalogue.classes["aura-knight"].classId;
+  vlad.classId = auraKnightClass.classId;
   vlad.classRank = "S";
   vlad.classProgression.currentClassId = catalogue.classes["aura-knight"].classId;
   vlad.classProgression.previousClasses = [
@@ -253,4 +266,155 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   const restoredVlad = restored.world.order.namedAdventurers.adventurers[vlad.id];
   assert.equal(restoredVlad.className, "Aura Knight");
   assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 7 });
+});
+
+
+test("Vlad completes the full level 1 to 100 story progression with correct SP, stats, specialization, and all unlock milestones", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, countries);
+  const registry = state.world.order.namedAdventurers;
+  const vladId = registry.storyCharacters.vlad_soara;
+  const vlad = registry.adventurers[vladId];
+  assert.ok(vlad, "Vlad must spawn during world initialization");
+  assert.equal(vlad.classId, swordsmanClass.classId);
+  assert.equal(vlad.className, "Swordsman");
+  assert.equal(vlad.level, 1);
+  assert.equal(vlad.sp, 0);
+
+  const lifetimeTotal = () => Object.values(vlad.statInvestment).reduce((sum, points) => sum + Number(points || 0), 0);
+  const classKeys = () => vlad.classProgression.unlockedMilestones.map(milestone => milestone.key).filter(Boolean);
+  const assertPowerBodyGap = level => {
+    const power = ["F", "E", "D", "C", "B", "A", "S"].indexOf(vlad.statRanks.Power);
+    const body = ["F", "E", "D", "C", "B", "A", "S"].indexOf(vlad.statRanks.Body);
+    assert.ok(Math.abs(power - body) <= 1, "Power/Body rank gap must remain <=1 at character level " + level);
+  };
+  const levelTo = (target, expectedSpPerLevel) => {
+    const awards = [];
+    while (vlad.level < target) {
+      const nextLevel = vlad.level + 1;
+      const result = E.levelUpCharacter(vlad);
+      awards.push(result.spGained);
+      assert.equal(result.spGained, expectedSpPerLevel(nextLevel),
+        "expected story SP award at character level " + nextLevel);
+      assert.equal(vlad.sp, 0, "automatic SP should be fully invested at character level " + nextLevel);
+      if (nextLevel <= 50) assertPowerBodyGap(nextLevel);
+    }
+    return awards;
+  };
+
+  const initialSkills = S.getUnlockedSkills(vlad, catalogue);
+  assert.equal(initialSkills.filter(skill => skill.kind === "active" && skill.classId === swordsmanClass.classId).length, 1,
+    "Swordsman grants its first active skill at level 1");
+  assert.equal(vlad.classProgression.unlockedPassives.length, 0);
+
+  levelTo(10, () => 1);
+  assert.equal(vlad.level, 10);
+  assert.equal(lifetimeTotal(), 9);
+  assert.equal(vlad.statInvestment.Power + vlad.statInvestment.Body, 9);
+  assert.equal(vlad.classProgression.unlockedPassives.length, 1,
+    "Swordsman grants its first passive at level 10");
+  assertPowerBodyGap(10);
+
+  levelTo(50, () => 1);
+  assert.equal(vlad.level, 50);
+  assert.equal(vlad.className, "Aura Knight");
+  assert.equal(vlad.classId, auraKnightClass.classId);
+  assert.equal(vlad.classRank, "S");
+  assert.equal(vlad.classProgression.previousClasses.length, 1);
+  assert.equal(vlad.classProgression.previousClasses[0].classId, swordsmanClass.classId);
+  assert.equal(vlad.sp, 0);
+  assert.equal(lifetimeTotal(), 49, "the first 49 level-ups award and invest one SP each");
+  assert.equal(vlad.statInvestment.Mana, 0, "the class-granted Mana rank does not fabricate SP investment");
+  assert.equal(vlad.statRanks.Mana, "A");
+  assert.equal(vlad.statProgress.Mana, 0);
+  assert.ok(["B", "C"].includes(vlad.statRanks.Power));
+  assert.ok(["B", "C"].includes(vlad.statRanks.Body));
+  assertPowerBodyGap(50);
+  const earnedPowerAt50 = vlad.statInvestment.Power;
+  const earnedBodyAt50 = vlad.statInvestment.Body;
+  const earnedPowerProgressAt50 = vlad.statProgress.Power;
+  const earnedBodyProgressAt50 = vlad.statProgress.Body;
+  assert.equal(earnedPowerAt50 + earnedBodyAt50, 49,
+    "all pre-specialization SP remains recorded in Power/Body lifetime investments");
+
+  const oldMilestones = classKeys();
+  for (const [level, kind] of [[1, "active"], [10, "passive"], [20, "active"], [30, "active"], [40, "active"]]) {
+    assert.ok(oldMilestones.includes(swordsmanClass.classId + ":" + level + ":" + kind),
+      "Swordsman " + kind + " milestone at class level " + level + " must be retained");
+  }
+  assert.ok(S.getUnlockedSkills(vlad, catalogue).some(skill => skill.classId === auraKnightClass.classId),
+    "Aura Knight's first active skill is granted immediately on specialization");
+
+  let manaReachedSAt = null;
+  const postSpecializationAwards = levelTo(100, level => 3);
+  assert.equal(postSpecializationAwards.length, 50);
+  assert.equal(postSpecializationAwards.reduce((sum, award) => sum + award, 0), 150);
+  assert.equal(vlad.level, 100);
+  assert.equal(vlad.className, "Aura Knight");
+  assert.equal(vlad.classRank, "S");
+  assert.equal(vlad.sp, 0);
+  assert.equal(vlad.statRanks.Mana, "S");
+  assert.equal(vlad.statInvestment.Mana, 100);
+  assert.equal(vlad.statProgress.Mana, 0);
+  assert.equal(vlad.statInvestment.Power + vlad.statInvestment.Body, 99,
+    "49 pre-specialization points and 50 post-Mana points remain cumulatively invested in Power/Body");
+  assert.equal(lifetimeTotal(), 199, "49 ordinary SP plus 150 story SP are all recorded");
+  assert.ok(vlad.statInvestment.Power >= earnedPowerAt50);
+  assert.ok(vlad.statInvestment.Body >= earnedBodyAt50);
+  assert.equal(vlad.statProgress.Power, earnedPowerProgressAt50 + (vlad.statInvestment.Power - earnedPowerAt50) -
+    (vlad.statRanks.Power === "B" ? 0 : 0), "Power progress is retained while additional points are invested");
+  assert.ok(vlad.storyProgression.postManaCycle, "the post-Mana allocation cycle must be initialized");
+  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 },
+    "50 post-Mana points complete Power/Body blocks of 10/10/10/10/10");
+
+  const milestones = classKeys();
+  for (const [level, kind] of [[1, "active"], [10, "passive"], [20, "active"], [30, "active"], [40, "active"]]) {
+    assert.ok(milestones.includes(auraKnightClass.classId + ":" + level + ":" + kind),
+      "Aura Knight " + kind + " milestone at class level " + level + " must be unlocked");
+  }
+  assert.ok(vlad.classProgression.unlockedUltimates.length >= 1,
+    "character level 100 grants the Aura Knight ultimate skill");
+  assert.equal(new Set(vlad.classProgression.unlockedSkills).size, vlad.classProgression.unlockedSkills.length,
+    "no active skill can be duplicated");
+  assert.equal(new Set(vlad.classProgression.unlockedPassives).size, vlad.classProgression.unlockedPassives.length,
+    "no passive skill can be duplicated");
+  assert.equal(new Set(vlad.classProgression.unlockedUltimates).size, vlad.classProgression.unlockedUltimates.length,
+    "no ultimate skill can be duplicated");
+
+  const findSkill = id => {
+    for (const definition of Object.values(catalogue.classes)) {
+      const skill = [...(definition.active || []), ...(definition.passive || []), ...(definition.ultimates || [])].find(entry => entry.id === id);
+      if (skill) return skill;
+    }
+    for (const pool of Object.values(catalogue.ultimates || {})) {
+      const skill = pool.find(entry => entry.id === id);
+      if (skill) return skill;
+    }
+    return null;
+  };
+  const activeAndUltimate = S.getUnlockedSkills(vlad, catalogue);
+  assert.equal(activeAndUltimate.length, vlad.classProgression.unlockedSkills.length + vlad.classProgression.unlockedUltimates.length);
+  assert.ok(activeAndUltimate.every(skill => skill && ["active", "ultimate"].includes(skill.kind)),
+    "every unlocked active/ultimate ID resolves to a real skill in the shipped catalogue");
+  assert.ok(vlad.classProgression.unlockedPassives.every(id => {
+    const skill = findSkill(id);
+    return skill && skill.kind === "passive";
+  }), "every unlocked passive ID resolves to a real passive skill in the shipped catalogue");
+  assert.ok(activeAndUltimate.some(skill => skill.classId === swordsmanClass.classId),
+    "his Swordsman skills remain available after specialization");
+  assert.ok(activeAndUltimate.some(skill => skill.classId === auraKnightClass.classId),
+    "his Aura Knight skills are available by level 100");
+  assert.ok(activeAndUltimate.some(skill => skill.kind === "ultimate"),
+    "his Aura Knight ultimate resolves to the shipped catalogue");
+
+  const restored = E.load(E.save(state));
+  const restoredVlad = restored.world.order.namedAdventurers.adventurers[vladId];
+  assert.equal(restoredVlad.level, 100);
+  assert.equal(restoredVlad.className, "Aura Knight");
+  assert.equal(restoredVlad.statInvestment.Mana, 100);
+  assert.equal(restoredVlad.statInvestment.Power + restoredVlad.statInvestment.Body, 99);
+  assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 });
+  assert.deepEqual(restoredVlad.classProgression.unlockedSkills, vlad.classProgression.unlockedSkills);
+  assert.deepEqual(restoredVlad.classProgression.unlockedPassives, vlad.classProgression.unlockedPassives);
+  assert.deepEqual(restoredVlad.classProgression.unlockedUltimates, vlad.classProgression.unlockedUltimates);
 });
