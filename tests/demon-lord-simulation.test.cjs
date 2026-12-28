@@ -332,3 +332,60 @@ test("territory-group retention review waits thirty days, survives save reload, 
   assert.equal(reloaded.ap.maxPerTurn,600,"absorbing one division restores the group's AP efficiency");
   assert.equal(reloaded.scheduler.lastTerritoryGroupReviewDay,35);
 });
+
+
+test("sub-cohort lifecycle callbacks report zero progress and each Lord record", async () => {
+  const active = { id: "lifecycle-active", level: 1, territoryCount: 1, territoryIds: ["A"], scheduler: {} };
+  const dead = { id: "lifecycle-dead", status: "dead", level: 1, territoryCount: 1, territoryIds: ["B"], scheduler: {} };
+  const index = { ready: true, lastProcessedGlobalTurn: 0, subCohortIds: { A1: [active.id, dead.id] } };
+  const events = [];
+  await Simulation.processDueCohorts(index, 1, {
+    loadRecords: async ids => ids.map(id => id === active.id ? active : dead),
+    saveRecords: async () => { events.push({ type: "records-saved" }); }
+  }, {
+    batchSize: 2,
+    getAvailableActions: () => [],
+    onSubCohortStart: event => events.push({ type: "subcohort-start", ...event }),
+    onBatchStart: event => events.push({ type: "batch-start", ...event }),
+    onBatchLoaded: event => events.push({ type: "batch-loaded", ...event }),
+    onLordStart: event => events.push({ type: "lord-start", ...event }),
+    onLordComplete: event => events.push({ type: "lord-complete", ...event }),
+    onBatchPersisted: event => events.push({ type: "batch-persisted", ...event }),
+    onSubCohortComplete: event => events.push({ type: "subcohort-complete", ...event })
+  });
+  assert.equal(events[0].type, "subcohort-start");
+  assert.equal(events[0].processed, 0);
+  assert.equal(events[0].total, 2);
+  assert.equal(events[1].type, "batch-start");
+  assert.equal(events[1].batchStart, 1);
+  assert.equal(events[1].batchEnd, 2);
+  assert.equal(events[2].type, "batch-loaded");
+  const starts = events.filter(event => event.type === "lord-start");
+  const finishes = events.filter(event => event.type === "lord-complete");
+  assert.deepEqual(starts.map(event => [event.lordId, event.position]), [
+    ["lifecycle-active", 1], ["lifecycle-dead", 2]
+  ]);
+  assert.deepEqual(finishes.map(event => [event.lordId, event.processed, event.recordStatus]), [
+    ["lifecycle-active", 1, "processed"], ["lifecycle-dead", 2, "skipped"]
+  ]);
+  assert.ok(events.some(event => event.type === "batch-persisted" && event.processed === 2));
+  assert.ok(events.some(event => event.type === "subcohort-complete" && event.processed === 2));
+});
+
+test("long strategic cycles emit low-frequency activity heartbeats without changing action results", async () => {
+  const lord = { id: "lifecycle-heartbeat", level: 1, territoryCount: 1, territoryIds: ["A"], scheduler: {} };
+  const heartbeats = [];
+  const result = await Simulation.runLordStrategicCycle(lord, {
+    day: 1,
+    globalTurn: 1,
+    maxActions: 25,
+    getAvailableActions: () => [{ id: "heartbeat-action", apCost: 1 }],
+    executeAction: () => ({ success: true, apCost: 1 }),
+    onLordActionProgress: event => heartbeats.push(event)
+  });
+  assert.equal(result.actionsTaken, 25);
+  assert.equal(heartbeats.length, 1);
+  assert.equal(heartbeats[0].lordId, lord.id);
+  assert.equal(heartbeats[0].actionCount, 25);
+  assert.equal(heartbeats[0].parentActionsTaken, 25);
+});
