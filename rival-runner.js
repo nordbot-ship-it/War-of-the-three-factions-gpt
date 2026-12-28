@@ -83,7 +83,10 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  if (!existing) return actor;
  // Cooldowns and live expedition locks belong to the scheduler. Target knowledge
  // is report-derived and must be refreshed, including an explicitly empty result.
- actor.nextDecisionDay = existing.nextDecisionDay;
+ actor.nextDecisionDay = existing.nextDecisionDay??actor.nextDecisionDay;
+ actor.cohortId = actor.cohortId||existing.cohortId||null;
+ actor.subCohortId = actor.subCohortId||existing.subCohortId||null;
+ actor.lastDivineWarDeclarationTurn=Math.max(Number(actor.lastDivineWarDeclarationTurn)||0,Number(existing.lastDivineWarDeclarationTurn)||0);
  if (Array.isArray(actor.knownDungeonIds))
   actor.knownDungeonIds = [...new Set(actor.knownDungeonIds.map(String))];
  else if (Array.isArray(existing.knownDungeonIds))
@@ -132,6 +135,9 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  actor.raidPartyMemberIds = existing.raidPartyMemberIds
   ? JSON.parse(JSON.stringify(existing.raidPartyMemberIds))
   : (actor.raidPartyMemberIds ? JSON.parse(JSON.stringify(actor.raidPartyMemberIds)) : {});
+ actor.warPartyMemberIds = existing.warPartyMemberIds
+  ? JSON.parse(JSON.stringify(existing.warPartyMemberIds))
+  : (actor.warPartyMemberIds ? JSON.parse(JSON.stringify(actor.warPartyMemberIds)) : {});
  return actor;
 }
 function getMissingRivalDemonLordIds(index, registeredActors = []) {
@@ -416,7 +422,8 @@ function applyRivalDemonLordRaidRosterToSimulation(sim, members, engine) {
 function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
- const territoryId = String(lord.homeTerritoryId || lord.territoryIds?.[0] || "");
+ const worldRaidState=lord.worldRaidState&&typeof lord.worldRaidState==="object"?lord.worldRaidState:{};
+ const territoryId = String(worldRaidState.tileId || lord.homeTerritoryId || lord.territoryIds?.[0] || "");
  if (!territoryId) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
  const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? lord.creatureBaseData?.hp) || 0);
  const members = buildRivalDemonLordRaidMembers(lord, { marching: true });
@@ -440,6 +447,7 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const actor={
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
   tileId: territoryId, territoryIds, territoryCount:territoryIds.length,
+  cohortId:lord.cohortId||null,subCohortId:lord.subCohortId||null,
   level:Math.max(1,Math.floor(Number(lord.level)||1)),rank:String(lord.rank||"E"),
   divineWarCooldownUntilTurn:Math.max(0,Number(lord.divineWarCooldownUntilTurn)||0),
   divineWarAPLockStartTurn:Math.max(0,Number(lord.divineWarAPLockStartTurn)||0),
@@ -453,9 +461,12 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   armies:{stacks:JSON.parse(JSON.stringify(lord.armies?.stacks||[]))},
   hp:Math.max(0,Number(lord.hp)||0),maxHp:Math.max(1,Number(lord.maxHp)||Number(lord.hp)||1),
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
-  nextDecisionDay: Math.max(safeDay + 1,
-   Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
-  currentExpeditionId: lord.activeExpeditionId || null,
+  nextDecisionDay: Math.max(1,Math.floor(Number(worldRaidState.nextDecisionDay??lord.worldRaidNextDecisionDay)||
+   (safeDay + 1 + worldRaidDecisionOffset(id)))),
+  currentExpeditionId: worldRaidState.currentExpeditionId || lord.activeExpeditionId || null,
+  raidPartyMemberIds:JSON.parse(JSON.stringify(worldRaidState.raidPartyMemberIds||{})),
+  warPartyMemberIds:JSON.parse(JSON.stringify(worldRaidState.warPartyMemberIds||{})),
+  lastDivineWarDeclarationTurn:Math.max(0,Number(worldRaidState.lastDivineWarDeclarationTurn)||0),
   territoryGroups:JSON.parse(JSON.stringify(lord.territoryGroups||[{id:"main",territoryIds,vassalIds:[],unsupervisedSinceDay:null}]))
  };
  if(knownDungeonIds!==null)actor.knownDungeonIds=knownDungeonIds;
