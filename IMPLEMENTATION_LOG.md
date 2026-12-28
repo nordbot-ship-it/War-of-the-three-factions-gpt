@@ -1,3 +1,42 @@
+## 2026-12-27/28 — Rival Demon Lord territory-group AI and delegated overseer command
+
+**Status:** Complete. Final full CI run #1715 succeeded on code head `61bf091cac98110e3c832b428bc38e16c13dbf04`: **524 tests passed, 0 failed, 0 skipped**. JavaScript engine syntax and embedded dungeon UI script syntax checks passed. GitHub Pages deployment run #2784 succeeded.  
+**Requirements-first specification commit:** `aa000800f32046a6e6f265ed3d2827f627aacded`.  
+**Final code verification:** Actions run ID `52197610274`; final implementation/specification status and this log are committed separately as documentation-only commits.  
+**Save compatibility:** No IndexedDB version/schema migration, database version bump, destructive migration, or breaking save change.
+
+### Implemented behavior
+
+- Replaced the rival's automatic "first eligible Vassal means divide" rule with a deterministic territory-division evaluator. It weighs surviving inherited troop value, territory value, overseer suitability, existing leadership/personality traits, and marginal AP opportunity cost. A valid overseer is necessary but no longer sufficient.
+- Direct divided conquest selects and stations an eligible Vassal while leaving a separate Vassal stationed in the main group. One Vassal cannot oversee multiple satellite groups.
+- Surviving defeated-Lord Vassal characters remain Vassals in the new group; ordinary troop stacks transfer to the army roster. The defeated Demon Lord leader is excluded from the inheritable garrison. Each inherited unit/Vassal receives the correct group assignment.
+- Captured territory dungeon layouts are preserved as per-territory layouts inside the new satellite group and synced to the matching world dungeon site. Satellite defense uses the assigned group's roster and overseer; other groups' troops are not included. Legacy actors without group metadata retain their former whole-roster home-defense behavior.
+- Added delegated group organization. Each available overseer derives a bounded local command posture from its own leadership/personality profile and organizes only the troops assigned to its group. The group may separately manage its own per-territory dungeon layouts through the overseer's playstyle/personality; layout edits are isolated from the parent dungeon and other satellite groups.
+- Overseers receive **no separate AP** and no additional AP regeneration. AP-costing delegated dungeon actions debit the same group-adjusted AP budget used by the parent Demon Lord's existing action loop. The group AP multiplier remains unchanged at 0.5 for every additional separated group.
+- Added a 30-in-game-day review cadence. Rival AI periodically evaluates each staffed satellite division and may retain or voluntarily consolidate it based on troop/dungeon value, personality, overseer suitability, and the AP opportunity cost. Review metadata is optional and safe for older saves.
+- Added a distinct voluntary consolidation helper. It moves group territories into the main group and preserves/reassigns troop records, Vassals and dungeon layouts without deleting them. Existing seven-day forced collapse of an unstaffed group remains a separate rule with its established troop-loss consequence.
+- Connected world scheduler and unified cohort persistence: canonical rival Vassals, troop stacks, territories, groups, per-territory dungeon layouts, and Demon Lord health/status are synchronized into the next cohort simulation. Battle updates to a satellite group merge back into the full rival roster without replacing other groups or reviving stale leader state.
+- Kept the player-only saved Absorb/Keep Divided decision, ordinary three-party non-war expedition cap, ten-party-per-side war cap, white-peace behavior, and 25% urban-destruction default unchanged.
+
+### Files changed
+
+- Gameplay/runtime: `war-management.js`, `world-raid-scheduler.js`, `demon-lord-simulation.js`, `rival-runner.js`, `index.html`.
+- Regression tests: `tests/war-management.test.cjs`, `tests/demon-lord-simulation.test.cjs`, `tests/rival-world-raid-integration.test.cjs`, `tests/world-raid-scheduler.test.cjs`.
+- Documentation: `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`, and this log.
+
+### Regression coverage and verification
+
+- Evaluator coverage: inherited force value, overseer selection/eligibility, personality influence, and marginal AP cost from existing divisions.
+- Consolidation coverage: preserves troop IDs/counts/HP/XP/Veterancy/equipment/injuries/positions, Vassal records, group membership, and per-territory dungeon layouts.
+- Delegation coverage: only group-local units are assigned commands; no group may touch another group's troops; no AP is created or regenerated; group dungeon actions spend from the same reduced parent AP budget.
+- Strategic-cycle coverage: 30-day cadence, save/reload review timing, voluntary consolidation, and AP recalculation.
+- World integration coverage: canonical rival Vassal/army registration, correct group ownership in raid snapshots, preservation of defeated dungeon layouts on divided conquest, and synchronization of world-owned territories/groups/Vassals/armies/layouts/leader health into a previously stale saved simulation.
+- Final GitHub Actions run #1715 (`52197610274`): **524/524 passed**, **0 failed**, **0 skipped**. Both JavaScript syntax checks passed.
+- GitHub Pages build/deployment run #2784 (`52197608875`): succeeded.
+- No save schema, IndexedDB version, or data-store migration.
+
+---
+
 ## 2026-12-26 — Defer Prison Cell capacity checks until permanent custody
 
 **Status:** Complete. GitHub Actions run 1463 passed 447/447 tests.  
