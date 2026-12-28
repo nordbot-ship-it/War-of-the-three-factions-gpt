@@ -1,3 +1,38 @@
+## 2026-12-28 — Fix stalled Rival Demon Lord cohort initialization and scope scheduler residency
+
+**Status:** Complete. The new-world startup stall was caused by synchronously constructing and registering all 4,999 rival world actors after displaying “Starting strategic simulation” but before starting the Worker. Daily rehydration also attempted to restore every missing Lord from the full cohort index. The fix now loads and schedules only the current due sub-cohort, plus explicit active-world participants that must remain resident.
+
+**Requirements-first specification:** `85917bdb4386297b4c9e77e8367142cc77042a77`.  
+**Verified source/test head:** `73bd1412601cd43f2b59ab4e0a7796706c164caf`.  
+**Final specification status commit:** `f6d5b272ac41e16264604536835306849a8b3820`.  
+**Final CI for source/test head:** [GitHub Actions run #1771](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52218297731) — **542 passed, 0 failed, 0 skipped**. Both JavaScript syntax checks passed (main page inline JS and embedded dungeon UI).
+
+### Implemented behavior
+
+- **No up-front all-4,999 actor registration.** New-game initialization writes the unified rival records, creates the cohort index, and immediately starts the cohort pipeline. It no longer maps all generated records to large world-raid actors before starting the Worker.
+- **Cohort-scoped residency.** The current global turn selects exactly one of the nine scheduled sub-cohorts using the existing scheduler function. The resident actor cache is bounded to that due sub-cohort plus pinned participants in active rival expeditions, unresolved rival operations/battles, active divine wars, pending conquest decisions, and identified Vengeance targets.
+- **Fifty-record batches.** Due actor records are loaded from the existing unified IndexedDB store and registered in batches no larger than 50, with browser yields between batches. Strategic record processing continues using the existing 50-record batches.
+- **Efficient bulk upsert.** The world scheduler now builds one ID map per batch instead of repeatedly scanning its growing resident actor list. Registration remains idempotent and preserves scheduler-owned cooldowns, expedition references, and raid/war party-slot assignments.
+- **Correct world decision scope.** New ordinary rival raid decisions and new rival divine-war declarations are limited to the due cohort IDs. Existing wars, expeditions, battles, and operation settlement remain active for explicitly pinned off-cohort participants.
+- **Safe actor eviction/rehydration.** Before an off-cohort actor is removed, its world-owned tile, territories/groups, Vassals, armies, HP, known targets, cooldown, live expedition, party-slot assignments, war locks, and related metadata are merged into its existing canonical Demon Lord record. Records are persisted in batches of 50. Each corresponding actor batch is removed from the resident scheduler immediately after its database write completes. When its cohort becomes due, the record is rehydrated and the world-owned data is merged back.
+- **Bounded Worker startup.** A 30-second watchdog applies only before the first cohort/batch processing event. A non-starting Worker falls back to main-thread simulation; an already-running Lord cycle is never interrupted or duplicated.
+- **Better diagnostics.** The three-line Game Menu reports actor-cache preparation, off-cohort persistence, due-cohort hydration, context preparation, Worker startup, individual Lord progress, batch elapsed time, and stale/no-progress warnings. The progress refresh continues while startup and batch work are active, not only while an individual Lord is running.
+- **Save and turn locks remain authoritative.** The world cannot be saved or advanced until the due cohort work and off-cohort persistence complete. Errors leave the cohort marked failed/paused.
+
+### Files changed
+
+- `index.html` — remove all-record startup registration; select due and pinned actor IDs; load/register in 50-record batches; persist and progressively evict stale resident actors; rehydrate world-owned state; pass due IDs into the world scheduler; expose context/cache/batch timing; add the bounded Worker startup watchdog.
+- `world-raid-scheduler.js` — efficient bulk rival actor upsert; carry cohort metadata; filter fresh rival raid decisions and new divine-war declarations by due IDs.
+- `rival-runner.js` — persist/reconstruct world-raid runtime metadata and preserve world-owned current location, cooldown, expedition, and raid/war party assignments while merging refreshed cohort actors.
+- `tests/rival-simulation-menu-progress.test.cjs` — assert no all-4,999 startup registration, cohort/pin loading, 50-record batching, persist-before-evict ordering, due IDs on daily scheduling, Worker watchdog, and elapsed/stale batch reporting.
+- `tests/world-raid-scheduler.test.cjs` — bulk upsert idempotency/state preservation and due-cohort-only ordinary raid decision regression.
+- `tests/strategic-lifecycle-integration.test.cjs` — world-raid state projection and rehydration/merge regression.
+- `IMPLEMENTATION_SPEC.md` — final requirements and verification status.
+
+### Save compatibility and non-changes
+
+No save format or version changes, IndexedDB schema/version changes (version remains 1), data migration, cloud-save protocol change, or persistent store split was introduced. The unified Demon Lord records and the existing cohort index remain canonical. Existing cohort assignment, global-turn scheduling, strategic AI choices, AP budgets, war and party caps, combat, conquest, XP/veterancy, and outcomes are unchanged. The due-cohort restriction applies to *new* rival strategic/ordinary raid decisions on that turn; live off-cohort world engagements continue through the pinned participant path.
+
 ## 2026-12-27/28 — Fix missing Worker lifecycle callback argument
 
 **Status:** Complete. Investigation of the user's repeat report found that the Worker lifecycle event handler existed and the worker sent the events, but the live page did not pass the handler into the bridge.
