@@ -1816,3 +1816,31 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 - The Supabase project URL and browser-safe publishable key are configured in `cloud-save-config.js` (key configuration commit `32cbfb5a1fd79d85dbdc72e91b606ac4e6461493`).
 - GitHub Actions run #1721 / 52200033501 on the key-config commit passed. Follow-up docs commit `6822d7d955da1a87fc4a07aa0078210fce26110e` also passed CI run #1722 / 52200073457; GitHub Pages deployment run #2791 / 52200072063 succeeded.
 - Activation is now configured and the database migration is user-confirmed as executed. Still pending: browser runtime verification of cloud head read and a real save/load round-trip between devices. Do not call cross-device synchronization fully validated until this is tested in the running game.
+
+
+### Class-specific skill redesign and mixed HP cast costs — 2026-12-28
+
+**Verified gameplay source commit:** `4bb3edc9a4c8723acfc57d67c889cff05d5fde8b`.  
+**GitHub Actions:** [Run #1838](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52227304949) — **566 passed, 0 failed, 0 skipped**. JavaScript syntax checks and the combined tactical/gameplay regression suite passed.
+
+**Implementation**
+- Audited the live 185-class catalogue and added one class identity profile per actual class ID/name. The six catalogue categories are preserved (31 Tank, 32 Physical Fighter, 31 Ranged Fighter, 30 Mage, 31 Healer, 30 Support).
+- Replaced broad category skill templates with 58 more specific combat archetypes. Every class produces ten uniquely named/ID'd active skills, ten passive skills, and five class-owned ultimate skills. The level-100 roll selects from the current class's own five-skill pool.
+- Added class identity data in `class-skill-profiles.js` and a readable 185-class inventory in `CLASS_SKILL_DESIGN.md`.
+- Added per-skill HP, stamina, and mana costs, including mixed costs. A common evaluator checks HP/stamina/mana/BP together before payment; ordinary HP-priced casts leave at least 1 HP. Eight authored active skills have HP costs, including Blood Mage and Blood Healer skills.
+- Updated player combat UI to show HP, STA, MANA, BP, range and accuracy; unavailable casts are disabled using the same cost evaluator as combat execution.
+- Wired class skill selection/payment and unlocked class passives into player Demon Lords, allied Adventurers/Vassals, and invading human Adventurer AI. Previously unlocked passives from former classes remain active after specialization.
+- Added class-scoped ultimate effects and persistent battlefield domains, including all five Aura Knight Worlds. The Unanswered Vow executes its selected active enemy character deterministically, including boss-class characters; structures are not valid targets.
+- Saved full skill definitions refresh from the current catalogue by stable ID on load. Unmatched legacy skills and unrelated player data are retained.
+- Updated the dungeon page, parent page cache reference, and rival Worker imports so current profile/engine code is loaded rather than stale cached scripts.
+
+**Files changed**
+- Gameplay/data: `skill-system.js`, `class-skill-profiles.js`, `engine.js`, `CLASS_SKILL_DESIGN.md`.
+- Runtime loading/UI: `dev.html`, `index.html`, `rival-worker.js`.
+- Tests/CI: `tests/class-skill-design.test.cjs`, `tests/player-character-creation.test.cjs`, `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_SPEC.md`, this log.
+
+**Save and balance boundaries**
+- No save serialization version, IndexedDB schema/version, cloud-save protocol, or destructive migration was added.
+- Damage continues through the existing Power/weapon and Magic/staff attack pipelines, existing hit/defence/resistance handling, and shared damage resolution. No class/role base-damage override was introduced.
+- The automated suite verifies class catalogue completeness, off-theme restrictions, resource affordability, actual allied class-skill execution, the Aura Knight Revenge World, legacy skill refresh, and retention of former-class passives. It does **not** substitute for a complete manual play-balance pass across every class, weapon rating, creature rank/size, stack composition, and target defence. Those values still need playtesting/tuning in the running game.
