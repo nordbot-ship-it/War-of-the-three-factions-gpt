@@ -402,7 +402,7 @@
   }
   function canAffordSkillCosts(skill,situation={},costs=resolveSkillCosts(skill,situation)){
     const hp=Number(situation.hp??Infinity),stamina=Number(situation.stamina??Infinity),mana=Number(situation.mana??Infinity),bp=Number(situation.bp??Infinity);
-    const hpAffordable=skill?.canKillCaster===true?hp>=costs.hp:hp-costs.hp>=1;
+    const hpAffordable=costs.hp<=0||(skill?.canKillCaster===true?hp>=costs.hp:hp-costs.hp>=1);
     return hpAffordable&&stamina>=costs.stamina&&mana>=costs.mana&&bp>=costs.bp;
   }
   function tacticalSkillScore(skill,preferences={},situation={}){
