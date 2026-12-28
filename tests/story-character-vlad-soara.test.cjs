@@ -258,7 +258,7 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   E.endBattle(state);
   const persisted = registry.adventurers[vlad.id];
   assert.equal(persisted.className, "Aura Knight");
-  assert.equal(persisted.classId, catalogue.classes["aura-knight"].classId);
+  assert.equal(persisted.classId, auraKnightClass.classId);
   assert.equal(persisted.classRank, "S");
   assert.deepEqual(persisted.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 7 });
 
