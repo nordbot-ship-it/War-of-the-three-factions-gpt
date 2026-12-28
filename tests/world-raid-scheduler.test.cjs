@@ -1522,6 +1522,52 @@ test("a betrayed member leaves even when no eligible party can receive them", ()
   assert.equal(game.party.memberIds.length, 2);
 });
 
+test("a two-member forced departure is deferred rather than partially processed when only one move slot remains", () => {
+  const game = partyReorganizationFixture({
+    destinationParty: { fame: 0, renown: 0, reputation: 0, organizationScore: 0 }
+  });
+  game.party.memberIds = ["m1", "m3"];
+  game.members.m2.partyId = null;
+  game.third.conduct = { betrayedByIds: ["m1"] };
+  game.party.fame = 0;
+  game.party.renown = 0;
+  game.party.reputation = 0;
+  game.party.organizationScore = 0;
+  game.destination.status = "inactive";
+
+  const configs = [
+    { id: "p3", members: ["m6", "m7", "m8"], score: 100 },
+    { id: "p4", members: ["m9", "m10", "m11"], score: 70 },
+    { id: "p5", members: ["m12", "m13", "m14"], score: 40 }
+  ];
+  for (const config of configs) {
+    for (const id of config.members) {
+      const member = makeMember(id, "c1", config.id);
+      game.registry.adventurers[id] = member;
+      game.source.adventurerIds.push(id);
+    }
+    game.registry.adventurers[config.members[2]].conduct = { betrayedByIds: [config.members[0]] };
+    const party = makeParty(config.id, "c1", [...config.members], {
+      fame: config.score, renown: config.score, reputation: config.score, organizationScore: config.score
+    });
+    game.registry.parties[config.id] = party;
+    game.source.activePopulation += 3;
+    game.source.activeAdventurerCount += 3;
+    game.registry.totalActive += 3;
+    game.registry.totalPopulation += 3;
+  }
+  game.source.partyIds = ["p3", "p4", "p5", "p1", "p2"];
+
+  processReorganizationThroughDay(game, 11, 0xffffffff);
+  assert.equal(game.registry.parties.p3.memberIds.length, 2);
+  assert.equal(game.registry.parties.p4.memberIds.length, 2);
+  assert.equal(game.registry.parties.p5.memberIds.length, 2);
+  assert.ok(game.registry.parties.p1, "the two-member source remains intact for its next safe review");
+  assert.deepEqual(game.registry.parties.p1.memberIds, ["m1", "m3"]);
+  assert.equal(game.members.m1.partyId, "p1");
+  assert.equal(game.third.partyId, "p1");
+});
+
 test("forced foreign departure still requires reciprocal friendship and destination entry permission", () => {
   const denied = partyReorganizationFixture({
     destinationCountryId: "c2",
