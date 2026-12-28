@@ -2283,14 +2283,17 @@
       throw new Error("The surrender offer is no longer valid because one of the Demon Lords is no longer alive and independent.");
     }
     if (accept === true) {
+      // Player Vassals are canonical in the engine-level array; expose that same
+      // roster before eligibility is checked so the staffed-main-group rule is
+      // identical for player and rival recipients.
+      surrenderRoster(surrendering,engineState);
+      surrenderRoster(receiving,engineState);
       if (!warManagement?.resolveDemonLordSurrender ||
           !warManagement.canAcceptDemonLordSurrender(receiving,surrendering,{
             day:currentDay,groupId:"surrender-"+String(surrendering.id)
           })) {
         throw new Error("Accepting surrender requires level 5, an eligible new overseer, and a separate living Vassal remaining in the main group.");
       }
-      surrenderRoster(surrendering,engineState);
-      surrenderRoster(receiving,engineState);
       const wasPlayerVictor = String(receiving.id) === "player";
       const wasPlayerDefeated = String(surrendering.id) === "player";
       const territories = [...new Set(list(surrendering.territoryIds || [surrendering.homeTerritoryId]).map(String).filter(Boolean))];
