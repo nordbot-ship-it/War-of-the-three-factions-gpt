@@ -1972,3 +1972,78 @@ test("rival scheduler registration retains canonical Vassal and army records for
   assert.deepEqual(refreshed.vassals,[vassal],"an actor refresh without canonical fields must not erase Vassals");
   assert.deepEqual(refreshed.armies.stacks,[stack],"an actor refresh without canonical fields must not erase troops");
 });
+
+
+test("bulk rival registration is idempotent and retains each Lord's cohort identity", () => {
+  const game = fixture();
+  const actors = Array.from({ length: 50 }, (_, index) => ({
+    id: "bulk-rival-" + index,
+    name: "Bulk Rival " + index,
+    tileId: "A",
+    cohortId: ["A", "B", "C"][index % 3],
+    subCohortId: ["A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3"][index % 9],
+    status: "active",
+    members: []
+  }));
+  assert.equal(Scheduler.registerRivalDemonLords(game.world, actors), 50);
+  const first = Scheduler.ensure(game.world, 1).rivalDemonLords;
+  first[0].nextDecisionDay = 77;
+  first[0].raidPartyMemberIds = { "1": ["persistent-vassal"] };
+  assert.equal(Scheduler.registerRivalDemonLords(game.world, [...actors, actors[0]]), 51);
+  assert.equal(first.length, 50, "duplicate IDs must update rather than append duplicate actors");
+  assert.equal(first[0].cohortId, actors[0].cohortId);
+  assert.equal(first[0].subCohortId, actors[0].subCohortId);
+  assert.equal(first[0].nextDecisionDay, 77, "bulk refresh must preserve scheduler-owned cooldowns");
+  assert.deepEqual(first[0].raidPartyMemberIds, { "1": ["persistent-vassal"] });
+});
+
+test("new rival raid decisions run only for the scheduled cohort while off-cohort actors remain resident", () => {
+  const game = fixture();
+  Scheduler.registerDungeon(game.world, {
+    id: "player-owned-lair",
+    tileId: "D",
+    name: "Player Lair",
+    ownerCountryId: "c2",
+    ownerDemonLordId: "player",
+    rank: "B",
+    resourceImpact: 100,
+    xpZone: true,
+    lootPotential: 75,
+    publicKnowledge: true
+  });
+  const makeRival = (id, cohortId, subCohortId) => ({
+    id,
+    name: id,
+    countryId: "c1",
+    faction: "chaos",
+    tileId: "A",
+    territoryIds: ["A"],
+    cohortId,
+    subCohortId,
+    status: "active",
+    nextDecisionDay: 1,
+    knownDungeonIds: ["player-owned-lair"],
+    members: [
+      { id, name: id, status: "active", hp: 500, maxHp: 500, rank: "B", isDemonLord: true, isLeader: true, level: 1, speed: 10 },
+      { id: id + "-vassal", name: id + " Vassal", status: "active", hp: 150, maxHp: 150, rank: "C", level: 1, speed: 8,
+        vassal: true, isVassal: true, _raidMemberType: "vassal", vassalId: id + "-vassal" }
+    ]
+  });
+  const due = makeRival("rival-due-a1", "A", "A1");
+  const offCohort = makeRival("rival-off-b1", "B", "B1");
+  Scheduler.registerRivalDemonLords(game.world, [due, offCohort]);
+
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, {
+    ...game.schedulerOptions(812),
+    rivalDemonLordIds: [due.id]
+  });
+
+  const scheduler = Scheduler.ensure(game.world, 1);
+  const registeredDue = scheduler.rivalDemonLords.find(item => item.id === due.id);
+  const registeredOffCohort = scheduler.rivalDemonLords.find(item => item.id === offCohort.id);
+  assert.ok(registeredDue.currentExpeditionId, "the due A1 rival should make its ordinary raid decision");
+  assert.equal(registeredOffCohort.currentExpeditionId, null,
+    "the resident B1 rival must not make a new ordinary raid decision during A1");
+  assert.equal(scheduler.rivalDemonLords.length, 2,
+    "the cohort filter controls decisions without deleting pinned/resident state");
+});
