@@ -1,3 +1,60 @@
+## Current task — Intelligence-limited Diplomacy Known Parties roster (2026-12-28)
+
+**Status:** Approved for implementation; requirements-first update recorded before source changes.  
+**Baseline:** Latest `main` at `a7a5b2cd281e70817f4546a3824fe09bfbc57f71`.  
+**Implementation branch:** `feature/diplomacy-party-roster-vlad`.  
+**Requirements source:** The user's explicit approval in the current conversation (“yes proceed with the repair”) of the described Known Parties roster repair and Vlad regression test.
+
+### Confirmed problem
+
+- `diplomacy-ui.js` currently renders every party dossier fact as a generic row using `label(f.key)`; this exposes technical keys such as `member_story-vlad-soara_identity` and does not render a member roster.
+- `getContext()` already preserves the player's party dossiers and fact records in `knownParties`.
+- `engine.js`'s `debugRevealAllWorldIntel()` builds the complete party dossier from the actual persistent party membership. Member facts use ID-scoped keys formed as `member_<adventurer-id>_<field>`; each record can contain identity, race, level, overall rank, class, class rank, stats, equipment, status, and morality. The party dossier also includes identity, country ID, size, and leader name/leader facts.
+- Ordinary field reports can instead contain a `party_members` summary fact at the appropriate intelligence depth. The display must support that existing report shape as well as the ID-scoped full-intel shape.
+- The Adventurer Registry in `dev.html` uses a party heading, leader identification, member portrait placeholders/slots, member names, class rank, level, and class. It does not currently use generated portrait images.
+
+### Approved behavior
+
+1. Replace raw party-fact rows in Diplomacy → Known Parties with a registry-style party card.
+2. Show the party name as the heading; show party size and country only when those values are present in the player's dossier. Resolve a stored `party_country` ID to a country name only through a country identity dossier already held by the player. Never print an unresolved country ID.
+3. Render actual member names with a portrait placeholder/slot, class, class rank, and level when those values are present in the party dossier. Mark the party leader clearly when the leader can be identified from dossier facts.
+4. Parse the ID-scoped `member_<id>_<field>` fact keys by grouping fields under their member ID internally; never expose the member IDs, dossier keys, or technical field codes in visible text or markup.
+5. Also parse the existing `party_members` semicolon-delimited summary format so normal party intelligence reports can render the roster when that fact is available. Prefer richer ID-scoped entries when present and avoid duplicate members.
+6. Strictly respect intelligence: roster members, names, country, party size, class/rank/level, and leader designation must come only from facts in the player's dossier or a country identity dossier already held by the player. Do not look up the party's live registry record to fill missing intel.
+7. Preserve dossier confidence/intelligence-level metadata and existing empty-state messaging when no party identity dossier exists.
+
+### Vlad regression test
+
+Add a focused integration test covering the actual chain:
+- Initialize a new Adventurer world using the existing Russian-origin test countries.
+- Confirm Vlad Soara exists once in the real persistent Adventurer registry and is a member of his assigned persistent party.
+- Run `GameEngine.debugRevealAllWorldIntel()`, the same engine action used by the development “Reveal All World Intel” control.
+- Confirm the resulting party dossier contains Vlad's member-scoped identity/class/class-rank/level facts.
+- Render Diplomacy's real Known Parties tab from the resulting player state and verify Vlad appears with his expected class/rank/level and appropriate leader status.
+- Verify internal member IDs, raw dossier keys, and technical fact labels are not visible in the rendered output.
+- Diagnose spawn/party membership separately from dossier generation and display; do not change Vlad's spawning or country-generation rules in this task.
+
+### Scope and non-goals
+
+- Update `diplomacy-ui.js` to build roster entries from dossier facts.
+- Update `diplomacy.css` only for the member-grid / portrait-placeholder styling needed to match the Adventurer Registry presentation.
+- Add `tests/diplomacy-party-roster.test.cjs` and include it in `.github/workflows/tactical-skill-ai.yml`.
+- Update `IMPLEMENTATION_SPEC.md` before source changes and `IMPLEMENTATION_LOG.md` after implementation and verification.
+- No changes to Vlad spawning, party assignment, country-origin/reserve rules, save formats, cloud saves, IndexedDB, or intelligence-generation rules.
+- No new save fields or migration.
+
+### Acceptance criteria
+
+- Known Parties no longer displays raw dossier keys or generic technical fact rows.
+- Each party card shows its name, dossier-confirmed size/country metadata, and a member roster composed only of dossier-confirmed information.
+- A known leader is clearly identified, without inferring leader status from live registry data.
+- Both full-intel ID-scoped member facts and ordinary `party_members` summary facts are supported.
+- Vlad survives spawn → persistent party membership → Give All Intel → dossier → Diplomacy display, with his name, Swordsman class, class rank E, and level 1 shown.
+- The roster test proves whether Vlad's absence, if observed, is at spawn, party membership, intelligence generation, or rendering.
+- No save-format or cloud-save changes occur; the new test and configured suite pass.
+
+---
+
 ## Current task — Cumulative stat investment and Vlad Soara story character (2026-12-28)
 
 **Status:** Merged into `main`; post-merge GitHub Actions verified 589/589 tests passing (run #52397860475).  
