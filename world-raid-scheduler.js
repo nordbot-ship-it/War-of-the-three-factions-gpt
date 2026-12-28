@@ -2888,7 +2888,9 @@
     const dueRivalIds=Array.isArray(rivalDemonLordIds)?new Set(rivalDemonLordIds.map(String)):null;
     const rivals=list(state.rivalDemonLords).filter(lord=>!dueRivalIds||dueRivalIds.has(String(lord?.id||""))),
       countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
-    const eligibleRivals=rivals.filter(lord=>lord&&lord.status!=="dead"&&Number(lord.level)>=10&&
+    const eligibleRivals=rivals.filter(lord=>lord&&
+      !["dead","inactive","vassalized","surrendered"].includes(String(lord.status||"active").toLowerCase())&&
+      list(lord.territoryIds).length>0&&Number(lord.level)>=10&&
       !warManagement.activeWarsForLord(world,lord.id,currentTurn).length&&
       currentTurn>Math.max(Number(lord.divineWarCooldownUntilTurn)||0,Number(world?.wars?.declarationCooldowns?.[String(lord.id)])||0));
     for(const lord of eligibleRivals){
@@ -2939,7 +2941,8 @@
           const enemySeat=war[side==="attacker"?"defender":"attacker"];
           const targetLordId=String(enemySeat?.demonLordId||"");
           const targetLord=targetLordId==="player"?(engineState?.player||null):
-            state.rivalDemonLords.find(item=>String(item.id)===targetLordId&&item.status!=="dead");
+            state.rivalDemonLords.find(item=>String(item.id)===targetLordId&&
+              !["dead","vassalized","surrendered"].includes(String(item.status||"active").toLowerCase()));
           if(!country||!targetLord)continue;
           const territories=[...new Set(list(targetLord.territoryIds).map(String).concat(
             targetLord.tileId?[String(targetLord.tileId)]:[]))];
@@ -2995,7 +2998,8 @@
           continue;
         }
         if(seat?.type!=="demon_lord")continue;
-        const rival=state.rivalDemonLords.find(item=>String(item.id)===String(seat.demonLordId)&&item.status!=="dead");
+        const rival=state.rivalDemonLords.find(item=>String(item.id)===String(seat.demonLordId)&&
+          !["dead","vassalized","surrendered"].includes(String(item.status||"active").toLowerCase()));
         if(!rival||!list(rival.members||rival.army).length)continue;
         const opponentSide=side==="attacker"?"defender":"attacker";
         const opponent=war[opponentSide];
@@ -3107,7 +3111,8 @@
       const threat=countryThreatState(ensure(world,turn),country.id);
       const targetId=String(threat.targetDemonLordId||"");
       if(!threat.vengeanceEligible||number(threat.value)<75||!targetId||targetId==="any")continue;
-      const target=state.rivalDemonLords.find(lord=>String(lord.id)===targetId&&lord.status!=="dead");
+      const target=state.rivalDemonLords.find(lord=>String(lord.id)===targetId&&
+        !["dead","vassalized","surrendered"].includes(String(lord.status||"active").toLowerCase())&&list(lord.territoryIds).length>0);
       if(!target)continue;
       const active=Object.values(warManagement.ensure(world,turn).records).some(war=>
         war&&war.status==="active"&&war.kind==="human_vengeance"&&
@@ -3573,7 +3578,7 @@
   }
   function syncRivalTerritoryGroupDungeons(world,state,day){
     for(const rival of list(state.rivalDemonLords)){
-      if(!rival||rival.status==="dead")continue;
+      if(!rival||["dead","vassalized","surrendered","inactive"].includes(String(rival.status||"active").toLowerCase()))continue;
       const ownedTerritories=new Set(list(rival.territoryIds).map(String));
       for(const group of list(rival.territoryGroups)){
         for(const territoryId of list(group.territoryIds).map(String)){
