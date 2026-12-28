@@ -1107,6 +1107,8 @@
       const inheritedVassals = inherited.filter(unit => unit &&
         (unit._raidMemberType === 'vassal' || unit.isVassal === true || unit.vassal === true));
       const inheritedTroops = inherited.filter(unit => !inheritedVassals.includes(unit));
+      const liveGroup = ensureTerritoryGroups(victor).find(item => item.id === groupId);
+      if (!liveGroup) throw new Error('The retained territory group was lost during Vassal stationing.');
       victor.vassals = list(victor.vassals);
       const knownVassals = new Map(victor.vassals.map(vassal => [id(vassal.id), vassal]));
       for (const vassal of inheritedVassals) {
@@ -1121,7 +1123,7 @@
         };
         if (existing) Object.assign(existing, updated);
         else { victor.vassals.push(updated); knownVassals.set(id(updated.id), updated); }
-        if (!group.vassalIds.includes(id(vassal.id))) group.vassalIds.push(id(vassal.id));
+        if (!liveGroup.vassalIds.includes(id(vassal.id))) liveGroup.vassalIds.push(id(vassal.id));
       }
       if (inheritedTroops.length) {
         victor.armies = victor.armies || { stacks: [] };
@@ -1131,7 +1133,7 @@
       }
       for (const unit of options.inheritedUnits) unit.territoryGroupId = groupId;
     }
-    return clone(group);
+    return clone(ensureTerritoryGroups(victor).find(item => item.id === groupId) || group);
   }
 
   function territoryGroupOverseer(lord, group) {
