@@ -215,7 +215,7 @@
    ["Copper",inv.copper??0,"coin_copper"]
   ];
   const target=byId("diplomacyResourceSummary");
-  if(target)target.innerHTML=coins.map(([name,amount,icon])=>'<span class="dip-resource" aria-label="'+esc(name)+': '+esc(formatAmount(amount))+'"><img class="dip-resource-icon" src="assets/icons/'+icon+'.png?v=diplomacy-coins-1" alt=""><b>'+esc(formatAmount(amount))+'</b></span>').join("");
+  if(target)target.innerHTML=coins.map(([name,amount,icon])=>'<span class="dip-resource" aria-label="'+esc(name)+': '+esc(formatAmount(amount))+'"><img class="dip-resource-icon" src="https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@main/assets/icons/'+icon+'.png?v=diplomacy-coins-1" alt=""><b>'+esc(formatAmount(amount))+'</b></span>').join("");
  }
  function renderCountryList(ctx,selected){
   const list=byId("diplomacyCountryList"),visible=ctx.countries.filter(c=>c.name.toLowerCase().includes(searchText));
