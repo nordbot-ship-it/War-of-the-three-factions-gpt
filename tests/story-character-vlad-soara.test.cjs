@@ -139,7 +139,9 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   assert.equal(vlad.statRanks.Power, "C");
   assert.equal(vlad.statRanks.Body, "B");
   assert.equal(vlad.statRanks.Magic, "F");
-  assert.equal(vlad.statRanks.Mana, "F");
+  assert.equal(vlad.statRanks.Mana, "A", "Aura Knight grants Vlad an A-rank Mana starting point");
+  assert.equal(vlad.statInvestment.Mana, 0, "the class-granted Mana rank does not fabricate SP investment");
+  assert.equal(vlad.statProgress.Mana, 0);
   assert.equal(vlad.statRanks.Knowledge, "F");
   assert.equal(vlad.statInvestment.Power, 34, "the normal level-50 SP goes to Power first");
   assert.equal(vlad.statInvestment.Body, 19);
