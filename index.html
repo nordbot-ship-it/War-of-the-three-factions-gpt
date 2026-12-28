@@ -697,38 +697,66 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
   return runOnPage(onLifecycle).then(applyResult);
  }
  return new Promise((resolve,reject)=>{
-  let worker,started=false;
+  let worker,started=false,completed=false,fallbackStarted=false,firstCohortStarted=false,startupWatchdog=null;
+  const clearStartupWatchdog=()=>{if(startupWatchdog!==null){clearTimeout(startupWatchdog);startupWatchdog=null;}};
+  const armStartupWatchdog=stage=>{
+   if(firstCohortStarted||completed||fallbackStarted)return;
+   clearStartupWatchdog();
+   startupWatchdog=setTimeout(()=>{
+    fallBack("The background worker did not reach the first cohort-processing event within 30 seconds ("+String(stage||"startup")+").");
+   },30000);
+  };
   const fallBack=reason=>{
+   if(fallbackStarted||completed)return;
+   fallbackStarted=true;clearStartupWatchdog();
    worker?.terminate();
-   console.warn("Rival worker unavailable; simulating on the page.",reason);
-   onLifecycle?.({stage:"page-fallback",message:"The background worker could not continue ("+String(reason||"startup error")+"). The game page is running the simulation instead."});
-   runOnPage(onLifecycle).then(applyResult).then(resolve,reject);
+   console.warn("Rival worker startup stalled; simulating on the page.",reason);
+   onLifecycle?.({stage:"page-fallback",message:"The background worker could not reach cohort processing ("+String(reason||"startup timeout") + "). The game page is running the simulation instead."});
+   Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyResult).then(result=>{
+    completed=true;resolve(result);
+   },error=>{
+    completed=true;reject(error);
+   });
   };
   try{
    worker=new Worker("rival-worker.js?v=rival-lifecycle-progress-20261227-1");
    onLifecycle?.({stage:"worker-created"});
+   armStartupWatchdog("worker script readiness");
   }catch(error){fallBack(error?.message||error);return;}
   worker.onerror=event=>{
-   event.preventDefault();
+   event.preventDefault();clearStartupWatchdog();
    if(!started)return fallBack(event.message);
-   onLifecycle?.({stage:"worker-error",message:event.message||"The rival simulation worker stopped."});
+   if(completed||fallbackStarted)return;
+   completed=true;onLifecycle?.({stage:"worker-error",message:event.message||"The rival simulation worker stopped."});
    worker.terminate();reject(new Error(event.message||"The rival simulation worker stopped."));
   };
   worker.onmessage=({data})=>{
    if(data.type==="ready"){
     started=true;onLifecycle?.({stage:"worker-ready"});
+    armStartupWatchdog("worker job/dependency/database initialization");
     let runtimeItems=null;try{runtimeItems=localStorage.getItem("wotf.runtimeItems.v1")}catch(error){}
     worker.postMessage({...job,runtimeItems});return;
    }
-   if(data.type==="lifecycle"){onLifecycle?.(data.status);return;}
-   if(data.type==="progress"){Object.assign(job.index,data.completed);onProgress(data.progress);return;}
+   if(data.type==="lifecycle"){
+    const status=data.status||{};
+    if(["subcohort-start","batch-start","batch-loaded","lord-start","lord-action-progress","lord-heartbeat","lord-complete"].includes(status.stage)){
+     firstCohortStarted=true;clearStartupWatchdog();
+    }else if(!firstCohortStarted&&["job-received","dependencies-ready","database-ready","simulation-starting"].includes(status.stage)){
+     armStartupWatchdog(status.stage);
+    }
+    onLifecycle?.(status);return;
+   }
+   if(data.type==="progress"){
+    firstCohortStarted=true;clearStartupWatchdog();
+    Object.assign(job.index,data.completed);onProgress(data.progress);return;
+   }
    if(data.type==="actors-saved"){
     registerWorldRivalDemonLordActors(data.actors,data.day||state?.day||1);
     return;
    }
    if(data.type==="load-failed")return fallBack(data.message);
-   worker.terminate();
-   const {processing,processingFailed,lastProcessingError,...updated}=data.index;
+   clearStartupWatchdog();completed=true;worker.terminate();
+   const {processing,processingFailed,lastProcessingError,...updated}=data.index||{};
    Object.assign(job.index,updated);
    if(data.type==="done")resolve(applyResult(data.result));else reject(new Error(data.message));
   };
