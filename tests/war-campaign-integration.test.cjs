@@ -615,10 +615,10 @@ test("rival-vs-rival campaign dispatches both sides, directly kills the defendin
     E: { rooms: [{ id: "dungeon-E-core", template: "core" }, { id: "vault-E", template: "vault" }] }
   };
   const siteRecords = [
-    { id: "integrated-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
-      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: layouts.D },
     { id: "integrated-defender-core", tileId: "E", ownerDemonLordId: defeated.id,
-      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: layouts.E }
+      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: layouts.E },
+    { id: "integrated-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: layouts.D }
   ];
   const { war, operation, expedition, deployed } = declareAndDispatchRivalWar(
     world, scheduler, engineState, victor, defeated, siteRecords
@@ -686,9 +686,9 @@ test("rival direct-kill absorption deletes surviving conquered garrisons when no
   const victor = scheduler.rivalDemonLords.find(item => item.id === victorInput.id);
   const defeated = scheduler.rivalDemonLords.find(item => item.id === defeatedInput.id);
   const siteRecords = [
-    { id: "absorb-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
-      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: { rooms: [{ template: "core" }] } },
     { id: "absorb-defender-core", tileId: "E", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: { rooms: [{ template: "core" }] } },
+    { id: "absorb-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
       ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: { rooms: [{ template: "core" }] } }
   ];
   const { war, operation } = declareAndDispatchRivalWar(
@@ -717,16 +717,17 @@ test("rival direct-kill absorption deletes surviving conquered garrisons when no
 test("rival-vs-rival non-final core capture destroys only the captured tile garrison while the defending Lord survives", () => {
   const { world, scheduler, engineState } = makeWorld();
   const victorInput = actor("dl-core-capture-victor", "A", "country-a", 0, ["A"]);
-  const defeatedInput = actor("dl-core-capture-defender", "D", "country-b", 0, ["D", "E"]);
+  const defeatedInput = actor("dl-core-capture-defender", "E", "country-b", 0, ["D", "E"]);
+  defeatedInput.members[0].territoryId = "E";
   const { stackD, stackE } = configureDefeatedRoster(defeatedInput);
   Scheduler.registerRivalDemonLord(world, victorInput);
   Scheduler.registerRivalDemonLord(world, defeatedInput);
   const victor = scheduler.rivalDemonLords.find(item => item.id === victorInput.id);
   const defeated = scheduler.rivalDemonLords.find(item => item.id === defeatedInput.id);
   const siteRecords = [
-    { id: "partial-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
-      ownerCountryId: "country-b", ownerFaction: "chaos" },
     { id: "partial-defender-core", tileId: "E", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos" },
+    { id: "partial-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
       ownerCountryId: "country-b", ownerFaction: "chaos" }
   ];
   const { operation } = declareAndDispatchRivalWar(
@@ -738,12 +739,12 @@ test("rival-vs-rival non-final core capture destroys only the captured tile garr
   });
   assert.equal(resolved.status, "resolved");
   assert.equal(defeated.status, "active");
-  assert.deepEqual(defeated.territoryIds, ["D"]);
-  assert.equal(defeated.tileId, "D");
-  assert.equal(stackE.status, "dead");
-  assert.equal(stackE.hp, 0);
-  assert.equal(stackD.status, "active");
-  assert.ok(victor.territoryIds.includes("E"));
-  assert.equal(world.territoryDemonLordOwners.E, victor.id);
-  assert.equal(world.territoryDemonLordOwners.D, defeated.id);
+  assert.deepEqual(defeated.territoryIds, ["E"]);
+  assert.equal(defeated.tileId, "E");
+  assert.equal(stackD.status, "dead");
+  assert.equal(stackD.hp, 0);
+  assert.equal(stackE.status, "active");
+  assert.ok(victor.territoryIds.includes("D"));
+  assert.equal(world.territoryDemonLordOwners.D, victor.id);
+  assert.equal(world.territoryDemonLordOwners.E, defeated.id);
 });
