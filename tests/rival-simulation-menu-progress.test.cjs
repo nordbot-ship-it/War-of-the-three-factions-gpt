@@ -90,6 +90,10 @@ test("per-Lord activity, elapsed time, heartbeat, and stale warning are exposed 
   assert.ok(simulation.includes("actionCount-lastReportedActionCount<25"));
   assert.ok(html.includes("Saving is unavailable until rival Demon Lord simulation is complete."));
   assert.ok(html.includes("The world cannot advance until rival Demon Lord processing is complete."));
+  assert.match(html, /lifecycleActive=state\?\.world\?\.demonLordCohorts\?\.processing===true/);
+  assert.match(html, /batchStartedAt/);
+  assert.match(html, /this batch has not reported back for/);
+  assert.match(html, /no new simulation progress event for/);
 });
 
 test("new-world initialization does not construct and register all 4,999 world actors before simulation", () => {
