@@ -2601,15 +2601,24 @@
   }
   function creaturePassiveModifiers(unit){
     const out={damageMultiplier:1,physicalDamageMultiplier:1,magicDamageMultiplier:1,elementalDamageMultiplier:1,damageReduction:0,accuracy:0,evasion:0,healingMultiplier:1,healingReceivedMultiplier:1,staminaCostMultiplier:1,manaCostMultiplier:1,statusResistance:0};
+    const applied=new Set();
+    const apply=skill=>{
+      if(!skill?.id||applied.has(skill.id))return;applied.add(skill.id);
+      const m=skill.modifiers||{};
+      for(const key of ["damageMultiplier","physicalDamageMultiplier","magicDamageMultiplier","elementalDamageMultiplier","healingMultiplier","healingReceivedMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.1,1+bonus);}
+      for(const key of ["staminaCostMultiplier","manaCostMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.2,1+bonus);}
+      for(const key of ["damageReduction","accuracy","evasion","statusResistance"])out[key]+=Number(m[key])||0;
+    };
     if(unit?.creatureSkillPools){
       const ids=new Set(unit.unlockedPassiveSkillIds||[]);
-      for(const skill of unit.skillPools?.passive||[]){
-        if(!ids.has(skill.id))continue;
-        const m=skill.modifiers||{};
-        for(const key of ["damageMultiplier","physicalDamageMultiplier","magicDamageMultiplier","elementalDamageMultiplier","healingMultiplier","healingReceivedMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.1,1+bonus);}
-        for(const key of ["staminaCostMultiplier","manaCostMultiplier"]){const bonus=Number(m[key])||0;if(bonus)out[key]*=Math.max(0.2,1+bonus);}
-        for(const key of ["damageReduction","accuracy","evasion","statusResistance"])out[key]+=Number(m[key])||0;
-      }
+      for(const skill of unit.skillPools?.passive||[])if(ids.has(skill.id))apply(skill);
+    }
+    const progression=unit?.classProgression;
+    const classId=progression?.currentClassId||unit?.classId;
+    const roster=classId&&window.GameSkillCatalogue?.classes?.[classId];
+    if(roster&&Array.isArray(roster.passive)){
+      const ids=new Set(progression?.unlockedPassives||[]);
+      for(const skill of roster.passive)if(ids.has(skill.id))apply(skill);
     }
     out.damageReduction=clamp(out.damageReduction,0,0.7);out.accuracy=clamp(out.accuracy,-25,20);out.evasion=clamp(out.evasion,0,25);out.statusResistance=clamp(out.statusResistance,0,0.7);
     return out;
@@ -8086,7 +8095,9 @@ function blockRatingFor(unit,category="melee") {
     if(hasStatus(s.player,"stunned"))throw new Error("You are stunned and cannot act.");
     if(hasStatus(s.player,"resting"))throw new Error("You are resting and cannot act.");
     const skillPool=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...(s.player.startingSkill?[s.player.startingSkill]:[])];
-    const skill=skillPool.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
+    const savedSkill=skillPool.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
+    const catalogueSkill=window.GameSkillSystem?.findSkill?.(window.GameSkillCatalogue||{},String(skillId||""));
+    const skill=catalogueSkill&&(!savedSkill?.classId||catalogueSkill.classId===savedSkill.classId)?catalogueSkill:savedSkill;
     if(!skill)throw new Error("Demon Lords must use an unlocked active skill or spell; ordinary basic attacks are not available.");
     const actionType=String(skill.actionType||"physical").toLowerCase();
     const physical=actionType==="physical"||actionType==="ranged";
@@ -8104,6 +8115,7 @@ function blockRatingFor(unit,category="melee") {
     if(distance>range)throw new Error("Target is "+distance+" tiles away; "+skill.name+" reaches only "+range+".");
     if(targetEnemy&&stealthTargetHidden(s.player,targetEnemy))throw new Error("You have not detected that hidden target.");
     if(targetEnemy&&isBehindFacing(b.playerPosition,b.playerFacing||"N",targetPosition))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
+    if(skill.targetMode==="self"&&target!==s.player)throw new Error(skill.name+" can only target its user.");
     if(support&&!targetAlly)throw new Error("Support skills must target the Demon Lord or a living allied unit.");
     if(!support&&!targetEnemy)throw new Error("Offensive skills must target an active enemy.");
     if(magical&&(hasStatus(s.player,"silenced")||hasStatus(s.player,"disrupted")||(hasStatus(s.player,"wither")&&Number(statusEffect(s.player,"wither")?.stage)>=3)))
@@ -8118,27 +8130,37 @@ function blockRatingFor(unit,category="melee") {
       :{damage:spellAttackPower(s.player,baseSpellDamage),healing:spellAttackPower(s.player,Number(skill.baseHealing)||0),shield:spellAttackPower(s.player,Number(skill.baseShield)||0)};
     const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1):
       magical?spellAttackPower(s.player,baseSpellDamage,1):0;
-    const resourceKey=physical?"stamina":(skill.resource==="stamina"?"stamina":"mana");
-    const resourceCost=Math.max(0,Math.ceil(Number(physical?skill.staminaCost:skill.manaCost)|| (physical?2:0)));
-    if(resourceKey==="stamina"){
-      initializeStamina(s.player);
-      if(s.player.stamina<resourceCost)throw new Error("Not enough stamina. "+skill.name+" requires "+resourceCost+" stamina.");
-    }else{
-      initializeMana(s.player);
-      const manaCost=Math.max(resourceCost,Math.ceil(manaCostForSpell(s.player,{strength:preDefenseBase||baseSpellDamage,duration:Math.max(0,...(skill.statusEffects||[]).map(effect=>Number(effect.duration)||0))})));
-      if(s.player.mana<=effectiveMaxMana(s.player)*.05||s.player.mana<manaCost)
-        throw new Error("Not enough mana to use "+skill.name+". Required: "+manaCost+"; available: "+s.player.mana+".");
+    initializeStamina(s.player);initializeMana(s.player);
+    const passiveCosts=creaturePassiveModifiers(s.player);
+    const legacyManaCost=(!skill.costs&&!skill.resourceCosts&&!skill.hpCost&&!skill.hpCostPercent&&!physical)
+      ?manaCostForSpell(s.player,{strength:preDefenseBase||baseSpellDamage,duration:Math.max(0,...(skill.statusEffects||[]).map(effect=>Number(effect.duration)||0))}):0;
+    const costSituation={hp:Number(s.player.hp)||0,maxHp:Number(s.player.maxHp)||Number(s.player.baseMaxHp)||100,
+      stamina:Number(s.player.stamina)||0,mana:Number(s.player.mana)||0,bp:Number(b.bp)||0,
+      staminaCostMultiplier:passiveCosts.staminaCostMultiplier,manaCostMultiplier:passiveCosts.manaCostMultiplier,
+      dynamicManaCost:legacyManaCost};
+    const skillCosts=window.GameSkillSystem?.resolveSkillCosts
+      ?window.GameSkillSystem.resolveSkillCosts(skill,costSituation)
+      :{hp:Math.max(0,Number(skill.hpCost)||0),stamina:Math.max(0,Number(skill.staminaCost)||0),
+        mana:Math.max(0,Number(skill.manaCost)||legacyManaCost),bp:Math.max(1,Math.ceil(Number(skill.bpCost)||1))};
+    const affordable=window.GameSkillSystem?.canAffordSkillCosts
+      ?window.GameSkillSystem.canAffordSkillCosts(skill,costSituation,skillCosts)
+      :costSituation.hp-skillCosts.hp>=1&&costSituation.stamina>=skillCosts.stamina&&costSituation.mana>=skillCosts.mana&&costSituation.bp>=skillCosts.bp;
+    if(!affordable){
+      if(costSituation.hp-skillCosts.hp<(skill.canKillCaster===true?0:1))throw new Error("Not enough HP to pay "+skill.name+"'s cast cost.");
+      if(costSituation.stamina<skillCosts.stamina)throw new Error("Not enough stamina. "+skill.name+" requires "+skillCosts.stamina+" stamina.");
+      if(costSituation.mana<skillCosts.mana)throw new Error("Not enough mana to use "+skill.name+". Required: "+skillCosts.mana+"; available: "+costSituation.mana+".");
+      throw new Error("Not enough BP. "+skill.name+" requires "+skillCosts.bp+" BP; have "+costSituation.bp+".");
     }
-    const bpCost=Math.max(1,Math.ceil(Number(skill.bpCost)||1));
-    if(!b.infiniteBP&&b.bp<bpCost)throw new Error("Not enough BP. "+skill.name+" requires "+bpCost+" BP; have "+b.bp+".");
+    const bpCost=Math.max(1,Math.ceil(skillCosts.bp||1));
     if(!b.infiniteBP)b.bp-=bpCost;
-    if(resourceKey==="stamina")s.player.stamina=Math.max(0,s.player.stamina-resourceCost);
-    else{
-      const manaCost=Math.max(resourceCost,Math.ceil(manaCostForSpell(s.player,{strength:preDefenseBase||baseSpellDamage,duration:Math.max(0,...(skill.statusEffects||[]).map(effect=>Number(effect.duration)||0))})));
-      drainMana(s.player,manaCost);
+    if(skillCosts.hp>0){s.player.hp=Math.max(0,s.player.hp-skillCosts.hp);if(s.player.hp<=0)s.player.status="dead";}
+    if(skillCosts.stamina>0)s.player.stamina=Math.max(0,s.player.stamina-skillCosts.stamina);
+    if(skillCosts.mana>0){
+      drainMana(s.player,skillCosts.mana);
       const manaRatio=s.player.mana/Math.max(1,s.player.baseMaxMana||maxManaFor(s.player));
-      if(manaRatio<.25){const strain=Math.ceil((preDefenseBase||baseSpellDamage)*( .25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}
+      if(magical&&manaRatio<.25){const strain=Math.ceil((preDefenseBase||baseSpellDamage)*( .25-manaRatio)/.2);s.player.hp=Math.max(1,s.player.hp-strain);b.log.unshift("Low mana strain dealt "+strain+" HP damage to the caster.");}
     }
+    if(s.player.hp<=0)throw new Error("The cast cost killed the Demon Lord before the skill could resolve.");
     b.playerContributedToCombat=true;
     s.player.lastVeterancyActionType=physical?(actionType==="ranged"?"ranged":"physical"):magical?"spell":"support";
     s.player.lastVeterancyWeaponType=String(s.player.equipment?.weapon?.weaponType||s.player.equipment?.staff?.weaponType||"skill").toLowerCase();
