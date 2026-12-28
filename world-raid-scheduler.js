@@ -1622,6 +1622,22 @@
          const rosterOwner=defenderActor.rival._parentRival||defenderActor.rival;
          rosterOwner.members=list(rosterOwner.members).map(member=>updated.get(String(member.id))||member);
          defenderActor.rival.members=rosterOwner.members;
+         rosterOwner.vassals=list(rosterOwner.vassals);
+         rosterOwner.armies=rosterOwner.armies&&typeof rosterOwner.armies==="object"?rosterOwner.armies:{stacks:[]};
+         rosterOwner.armies.stacks=list(rosterOwner.armies.stacks);
+         for(const member of list(outcome.defenderRoster)){
+           const isVassal=member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true;
+           const memberId=String(member?.vassalId||member?.id||"");
+           if(!memberId)continue;
+           const target=isVassal
+             ?rosterOwner.vassals.find(item=>String(item.id)===memberId)
+             :rosterOwner.armies.stacks.find(item=>String(item.id)===memberId);
+           if(!target)continue;
+           for(const [key,value] of Object.entries(member)){
+             if(key==="_raidMemberType"||key==="ownerDemonLordId")continue;
+             target[key]=clone(value);
+           }
+         }
          if(rosterOwner.members.length&&rosterOwner.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))rosterOwner.status="inactive";
          if(typeof options.onRivalRaidRosterUpdated==="function")options.onRivalRaidRosterUpdated(String(rosterOwner.id),outcome.defenderRoster,"defender");
        }
