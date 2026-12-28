@@ -197,6 +197,17 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
  const leaderSource = options.leaderSource || lord;
  const definition = lord.creatureBaseData || {};
  const members = [];
+ const territoryGroups=Array.isArray(lord.territoryGroups)&&lord.territoryGroups.length
+  ?lord.territoryGroups:[{id:"main",territoryIds:lord.territoryIds||[lord.homeTerritoryId].filter(Boolean),vassalIds:[]}];
+ const groupForTerritory=territoryId=>territoryGroups.find(group=>
+  (group.territoryIds||[]).map(String).includes(String(territoryId||"")))?.id||"main";
+ const groupForVassal=vassal=>{
+  if(vassal?.territoryGroupId)return String(vassal.territoryGroupId);
+  const assigned=territoryGroups.find(group=>String(group.overseerVassalId||"")===String(vassal?.id||"")||
+   (group.vassalIds||[]).map(String).includes(String(vassal?.id||"")));
+  return assigned?.id||groupForTerritory(vassal?.stationTerritoryId||vassal?.territoryId||vassal?.assignedTerritoryId);
+ };
+ const lordTerritoryGroupId=groupForTerritory(lord.homeTerritoryId||lord.territoryIds?.[0]);
  const lordStatus = String(lord.status || leaderSource.status || "active").toLowerCase();
  const leaderHp = Math.max(0, Number(leaderSource.hp ?? lord.hp ?? leaderSource.maxHp ?? lord.maxHp ?? definition.hp) || 0);
  if (includeDemonLord && !["dead","defeated","captured","absorbed","retired"].includes(lordStatus) && leaderHp > 0) {
@@ -230,6 +241,7 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
    role: "demon_lord",
    isDemonLord: true,
    isLeader: true,
+   territoryGroupId: lordTerritoryGroupId,
    equipment: leaderSource.equipment || lord.equipment || {},
    skills: leaderSource.skills || lord.skills || [],
    stats: leaderSource.stats || lord.stats || {},
@@ -246,10 +258,14 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
  const attachedStackIds = new Set();
  for (const vassal of vassals) {
   if (!isAvailableRivalVassal(vassal)) continue;
-  members.push(rivalVassalWorldRaidMember(vassal));
+  const groupId=groupForVassal(vassal);
+  members.push(rivalVassalWorldRaidMember({...vassal,territoryGroupId:groupId,
+   isTerritoryOverseer:vassal.isTerritoryOverseer===true||
+    territoryGroups.some(group=>String(group.overseerVassalId||"")===String(vassal.id))}));
   const stack = attachedStackForRivalVassal(vassal, units, claimedStackIds);
   if (stack) {
    attachedStackIds.add(String(stack.id));
+   stack.territoryGroupId=stack.territoryGroupId||groupId;
    members.push(stack);
   }
  }
@@ -257,7 +273,8 @@ function buildRivalDemonLordRaidMembers(lord, options = {}) {
   for (const unit of units) {
    if (!unit || unit.vassal || unit.vassalId || attachedStackIds.has(String(unit.id)) ||
     !isLivingWorldRaidMember(unit)) continue;
-   members.push(snapshotWorldRaidMember(unit, "unit"));
+   members.push(snapshotWorldRaidMember({...unit,territoryGroupId:unit.territoryGroupId||
+    groupForTerritory(unit.territoryId||unit.stationTerritoryId||unit.homeTerritoryId)}, "unit"));
   }
  }
  for(const member of members){
