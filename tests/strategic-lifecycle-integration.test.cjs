@@ -251,10 +251,22 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     day: 1,
     globalTurn: 1,
     creatureDefinitions: E.catalogs.characterTemplates,
+    originByTerritory: { A: "Roman / Latin" },
+    characterNameData: {
+      "Roman / Latin": {
+        maleFirstNames: ["Marcus"],
+        femaleFirstNames: ["Julia"],
+        lastNames: ["Aurelius"]
+      }
+    },
     createLeadershipProfile: id => E.createDemonLordLeadershipProfile(seed, id, 1)
   });
   assert.equal(generated.records.length, 1);
   const lord = generated.records[0];
+  assert.equal(lord.nameOrigin, "Roman / Latin");
+  assert.ok(["Male", "Female"].includes(lord.gender));
+  assert.equal(lord.sex, lord.gender);
+  assert.equal(lord.name, (lord.gender === "Male" ? "Marcus" : "Julia") + " Aurelius");
   assert.equal(lord.level, 1, "cohort generation should create a genuinely fresh level-1 rival");
   assert.deepEqual(lord.stats, { Body: "E", Magic: "E", Knowledge: "E", Creation: "E", Alchemy: "E" });
   assert.deepEqual(lord.knownDungeonIds || [], []);
@@ -281,6 +293,11 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   const freshSim = E.createRivalDemonLordState(freshGeneratedRecord, {
     country: "Chaos", countryId: "chaos-country", lat: 0, lng: 0
   });
+  assert.equal(freshSim.player.name, freshGeneratedRecord.name);
+  assert.equal(freshSim.player.gender, freshGeneratedRecord.gender);
+  assert.equal(freshSim.player.sex, freshGeneratedRecord.gender);
+  assert.equal(freshSim.player.nameOrigin, "Roman / Latin",
+    "the rival simulation must retain the generated country-origin identity");
   const freshScout = { ...vassal, equipment: { weapon: { kind: "weapon", name: "Bronze Sword", durability: 100 } } };
   freshSim.vassals = [freshScout];
   freshSim.inventory.gold = 1000;
