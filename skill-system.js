@@ -327,11 +327,11 @@
     "Step Between Blades","Resolute Image","Aura Efficiency","Unbroken Focus","World's Core"
   ]);
   const AURA_KNIGHT_ULTIMATES = Object.freeze([
-    {name:"World of the Last Flame",actionType:"support",targetMode:"self",ultimateEffect:{kind:"flame_world",duration:3,scale:1.0},costs:{hp:0,stamina:45,mana:70},baseDamage:0,range:1,isMagical:true},
-    {name:"World of the Unanswered Vow",actionType:"physical",ultimateEffect:{kind:"revenge_execution",guaranteedKill:true,scope:"one_target"},costs:{hp:0,stamina:65,mana:80},damageMultiplier:2.5,range:1,isMagical:true},
-    {name:"World of the Absolute Edge",actionType:"physical",ultimateEffect:{kind:"absolute_edge_world",ignoreArmor:true,scope:"one_target",duration:2},costs:{hp:0,stamina:55,mana:90},damageMultiplier:3.2,range:1,isMagical:true},
-    {name:"World of a Thousand Steps",actionType:"support",targetMode:"self",ultimateEffect:{kind:"thousand_steps_world",duration:2,bonusBP:4},costs:{hp:0,stamina:55,mana:65},range:1,isMagical:true},
-    {name:"World of the Distant Horizon",actionType:"ranged",ultimateEffect:{kind:"horizon_blade_world",scope:"all_hostiles"},costs:{hp:0,stamina:50,mana:85},damageMultiplier:2.15,range:8,isMagical:true}
+    {name:"World of the Last Flame",actionType:"support",targetMode:"self",ultimateEffect:{kind:"flame_world",scope:"all_hostiles",statusKeys:["burning"],duration:3,persistent:true,tickDamageScale:.55},costs:{hp:0,stamina:45,mana:70},baseDamage:0,range:8,isMagical:true},
+    {name:"World of the Unanswered Vow",actionType:"physical",ultimateEffect:{kind:"revenge_execution",guaranteedKill:true,scope:"one_target",validTarget:"any_active_enemy_character",bossPolicy:"included"},costs:{hp:0,stamina:65,mana:80},damageMultiplier:2.5,range:9,isMagical:true},
+    {name:"World of the Absolute Edge",actionType:"physical",ultimateEffect:{kind:"absolute_edge_world",ignoreArmor:true,scope:"one_target",duration:2,persistent:true,domainScope:"all_hostiles",statusKeys:["rended"],tickDamageScale:.45},costs:{hp:0,stamina:55,mana:90},damageMultiplier:3.2,range:9,isMagical:true},
+    {name:"World of a Thousand Steps",actionType:"support",targetMode:"self",ultimateEffect:{kind:"thousand_steps_world",scope:"self",statusKeys:["hastened","inspired","powered_up"],duration:2,persistent:true,bonusBP:4},costs:{hp:0,stamina:55,mana:65},range:1,isMagical:true},
+    {name:"World of the Distant Horizon",actionType:"ranged",ultimateEffect:{kind:"horizon_blade_world",scope:"all_hostiles",statusKeys:["rended","marked"],duration:2,persistent:true,tickDamageScale:.25},costs:{hp:0,stamina:50,mana:85},damageMultiplier:2.15,range:9,isMagical:true}
   ]);
   function titleWords(value){return String(value||"").replace(/[-_/]+/g," ").split(/\s+/).filter(Boolean).map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(" ");}
   function themeLabel(profile){
