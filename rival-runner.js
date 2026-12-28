@@ -883,6 +883,16 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      ?String(group.dungeonCommandTerritoryId):territoryIds[0];
     group.dungeonLayouts=group.dungeonLayouts&&typeof group.dungeonLayouts==="object"?group.dungeonLayouts:{};
     if(!group.dungeonLayouts[tileId])group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
+    else{
+     const stored=group.dungeonLayouts[tileId],base=JSON.parse(JSON.stringify(sim.dungeon));
+     group.dungeonLayouts[tileId]={
+      ...base,...stored,
+      floors:Array.isArray(stored.floors)?stored.floors:base.floors,
+      rooms:Array.isArray(stored.rooms)?stored.rooms:base.rooms,
+      conditions:Array.isArray(stored.conditions)?stored.conditions:base.conditions,
+      lights:Array.isArray(stored.lights)?stored.lights:base.lights
+     };
+    }
     sim.player.territoryGroups=JSON.parse(JSON.stringify(lord.territoryGroups||[]));
     const savedDungeon=sim.dungeon,savedDpUsed=sim.player.dpUsed;
     try{
