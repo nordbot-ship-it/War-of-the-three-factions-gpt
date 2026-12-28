@@ -1,3 +1,72 @@
+## Current task — Complete autonomous rival diplomacy and rival-vs-rival warfare (2026-12-28)
+
+**Status:** Approved for implementation in the current conversation; implementation in progress.
+**Baseline:** `main` commit `aa1aad84759a27e70169e3e55498162d891414e5`.
+**Branch:** `feature/autonomous-rival-diplomacy-warfare-20261228`.
+**Requirements source:** The user's explicit approval: “Approved. Implement the complete proposed diplomacy and autonomous warfare/conquest change set.”
+**Implementation order:** This specification update is the first change on the task branch and precedes gameplay source edits.
+
+### Scope A — Complete autonomous rival diplomacy
+
+Extend the existing rival Demon Lord diplomacy action builder and executor so rivals can autonomously use the already-supported player diplomacy actions, in addition to the existing intelligence market and intelligence agreements:
+
+- Send resource aid (`send_resource`) when the rival can afford it and the country/leader relationship, need and playstyle justify it.
+- Establish an embassy (`establish_embassy`) where the current embassy rules permit it and the rival can afford the gold and AP cost.
+- Propose the existing political-only `trade_agreement`, `open_borders`, `cultural_exchange`, `mutual_assistance`, and `protection_pact` treaties.
+- Offer political vassalage (`offer_vassalage`) only where the current eligibility, faction, subject and acceptance rules make it meaningful.
+- Respond to incoming supported proposals (`respond_proposal`) and terminate an actor-owned active treaty (`revoke_treaty`) when a deterministic strategic rule supports doing so.
+- Keep the existing intelligence buy/sell, Intelligence Sharing and Intelligence Supplier behavior intact.
+
+The diplomacy action builder must use actual local neighbor contacts, the rival's own actor identity, its own Trust/Bond/Fear relationship to each leader, its own traits/playstyle/goals, current proposal/treaty state, and resource/AP affordability. Add actor-aware duplicate/pending checks and per-country cooldowns so a rival does not repeatedly spend AP on rejected or unchanged offers. The rival action executor must call the existing canonical diplomacy pipeline rather than directly mutating parallel or private treaty copies.
+
+### Scope B — Complete autonomous rival-vs-rival warfare and conquest lifecycle
+
+- Keep decision-makers limited to the rival IDs whose cohort is due for simulation, but construct eligible Demon Lord war targets from the full world rival registry, not only that due cohort. A living off-cohort rival can therefore be selected and targeted.
+- Exclude self, eliminated/dead, surrendered/vassalized/inactive, landless, already-at-war, and otherwise protected targets. Keep the existing level-10 declaration requirement, seeded chance/rolls, divine-war cooldown, turn grace, 90-turn campaign duration, 10-party deployment cap, AP rules, and no-outside-attack protection.
+- Connect the already-declared `opportunistic_expansion` and `war_opportunity_analysis` Intel Broker preferences to actual seeded deterministic war-opportunity selection. Weight candidates by existing leadership/playstyle traits and strategic factors available in world state (relative military strength, holdings/target value, proximity, and actor-specific relationship/fear where available). Do not invent a new action in the AP action loop or consume AP for a no-op; expansion/opportunity evaluation belongs in the world war scheduler.
+- Ensure an actual rival-vs-rival campaign can progress through declaration, dispatch on both sides, operation/battle resolution, core capture or direct Lord kill, the existing rival absorb/divide settlement, troop and territory-group updates, and canonical persistence/reload. Reuse the existing settlement and territory-group implementation; do not replace its inheritance or wipe rules.
+- Preserve the distinct existing outcomes: capturing one core while the opposing Lord remains alive deletes the units on that captured tile; losing all cores eliminates the Lord and wipes remaining forces; direct Lord kill before all cores are lost is the only route that may allow eligible surviving units to be inherited. Keep the current absorb/divide choice logic and AP recomputation behavior.
+
+### Actor ownership and side-effect safety
+
+- All rival-created proposals, treaties, history, relationship changes, fear changes, cooldowns and revocations must be scoped to the acting rival ID.
+- Rival diplomacy must not change the player's relationships, fear, aid inventory, embassy state or treaty ownership by accident.
+- Treaty duplicate checks and revocation candidates must respect `actorId` / legacy `fromCountryId` ownership. Another rival or the player must never be blocked from making its own bilateral agreement solely because a different actor has one.
+- Where the existing world model represents a country-level property globally (for example, foreign-adventurer permission, embassy presence or political vassal status), preserve the existing player-facing semantics and use the current canonical world context; do not create a conflicting private per-Lord copy.
+- Open Borders must use the acting Demon Lord's actual home country, not the player's home country, when establishing reciprocal country relations.
+- Mutual Assistance and Protection Pact remain political records only. Do not implement military dispatch, auto-war entry, or battle obligations as treaty side effects.
+- Keep canonical shared diplomacy storage and actor-scoped treaty/proposal processing. Do not duplicate shared contracts into rival save records.
+
+### Tests and acceptance criteria
+
+Add focused regressions for:
+1. Autonomous resource aid and embassy actions use the rival's wallet/AP and affect the rival's relationship/fear records, never the player's.
+2. Autonomous offers cover each supported non-intelligence political treaty and apply the existing proposal acceptance/duplicate rules.
+3. Rival proposal acceptance/rejection and actor-owned treaty revocation work; another actor's pending/active contract is not responded to, blocked, or terminated.
+4. Open Borders relationships are created between the acting rival's home country and the destination country.
+5. Cross-cohort rival targeting: a due actor can declare on a living eligible off-cohort rival; an off-cohort rival does not declare merely because it was selected as a target.
+6. Ineligible, protected, landless, surrendered, vassalized or already-at-war targets are excluded; seeded opportunity scoring is stable.
+7. Rival-vs-rival integration exercises the campaign/battle/settlement pipeline and verifies territory ownership, captured-tile troop wipe versus direct-kill inheritance, absorb/divide and territory groups, plus persistence/reload and next-cycle behavior.
+8. Existing player diplomacy, intelligence trade/agreements, human-country Divine War, surrender behavior, AP/cooldown rules, and save hydration remain regression-safe.
+
+### Files expected
+
+- `engine.js` — actor-safe existing diplomacy helpers; non-intelligence rival diplomacy candidate construction and execution.
+- `world-raid-scheduler.js` — cross-cohort target eligibility and deterministic strategic war-opportunity selection.
+- `tests/rival-diplomacy-ai.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/war-campaign-integration.test.cjs`, and/or `tests/strategic-lifecycle-integration.test.cjs` — focused and end-to-end regressions.
+- `SYSTEMS.md` — describe completed autonomous political diplomacy and rival-vs-rival war lifecycle.
+- `IMPLEMENTATION_LOG.md` — record actual changed files, test/CI results and commit identifiers after validation.
+- `DESIGN_DECISIONS.md` only if implementation confirms a new lasting design rule.
+
+### Explicit boundaries
+
+- No UI redesign or additional Diplomacy screen tabs; this is autonomous simulation behavior.
+- No treaty-based troop deployment or combat obligation.
+- No personal-training, skill/passive, or unrelated strategic-action work.
+- The separate three-day occupation of an undefended empty human tile remains out of scope in this task because the existing specification does not define the qualifying-army threshold. Do not invent that eligibility rule here.
+- No database/schema version bump, migration, save-format rewrite, cloud-save protocol change, or destructive save mutation. Use additive optional fields only where unavoidable and retain old-save defaults.
+- Preserve the current world conquest, territory-group, surrender and unit-inheritance settlement rules unless a newly added regression proves a specific integration defect.
+
 ## Current task — Intelligence-limited Diplomacy Known Parties roster (2026-12-28)
 
 **Status:** Merged into `main` through PR #44 as commit `52a6720aaa9b213e82c3c7d80b9c18398c654a59`. Feature-branch CI run #52404391539 and post-merge `main` CI run #52404525408 each passed all 591 tests (0 failures). GitHub Pages build and deployment run #52404523769 succeeded.  
