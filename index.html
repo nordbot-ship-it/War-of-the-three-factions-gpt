@@ -312,7 +312,11 @@ async function persistCloudSavePending(saveKey,reason){
 async function syncLocalSaveToCloud(saveKey,options={}){
  if(!cloudSaveClient)return {status:"disabled"};
  if(saveStorageMode!=="IndexedDB")return {status:"unavailable"};
- if(cloudSaveConflict&&!options.force)return {status:"conflict"};
+ if(cloudSaveConflict&&!options.force){
+  // A manual save made during a conflict becomes the one that "overwrite" uploads.
+  if(!saveKey.includes("autosave")){cloudSaveConflict.saveKey=saveKey;await persistCloudSavePending(saveKey,cloudSaveConflict.reason);setCloudSaveStatus("Cloud save conflict · overwrite will now upload Save Slot "+saveKey.slice(-1)+".");}
+  return {status:"conflict"};
+ }
  const db=await openSaveDatabase(),save=await saveDbGet(db,saveKey);
  if(!save)return {status:"missing"};
  const localState=cloudSaveLocalState||await saveDbGet(db,"cloud_save_state")||{revision:0};
