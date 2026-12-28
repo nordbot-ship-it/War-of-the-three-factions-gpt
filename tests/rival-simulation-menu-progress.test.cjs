@@ -71,8 +71,10 @@ test("the live page passes the lifecycle handler as the worker bridge fourth arg
   assert.ok(call.includes("onLifecycle=>runRivalTurns("), "the page fallback must forward lifecycle callbacks into the shared runner");
   assert.ok(call.includes("}),showLifecycle);"),
     "the Worker bridge must receive showLifecycle as its fourth argument");
-  assert.ok(html.includes('if(data.type==="lifecycle"){onLifecycle?.(data.status);return;}'),
-    "the Worker message handler must forward worker lifecycle events");
+  assert.ok(html.includes('if(data.type==="lifecycle"){'),
+    "the Worker message handler must receive lifecycle events");
+  assert.ok(html.includes("onLifecycle?.(status);return;"),
+    "the Worker message handler must forward the normalized lifecycle status");
 });
 
 test("per-Lord activity, elapsed time, heartbeat, and stale warning are exposed in the menu", () => {
@@ -137,7 +139,7 @@ test("active world pins are prepared before strategic context and actor state is
   assert.ok(prune > worker && unlock > prune,
     "off-cohort records must be flushed and evicted before processing unlocks");
   assert.match(html, /mergeWorldRaidActorIntoDemonLordRecord/);
-  assert.match(html, /worldRaidState:/);
+  assert.match(html, /record\.worldRaidState=\{/);
   assert.match(runner, /worldRaidState\.nextDecisionDay/);
   assert.match(runner, /worldRaidState\.currentExpeditionId/);
 });
