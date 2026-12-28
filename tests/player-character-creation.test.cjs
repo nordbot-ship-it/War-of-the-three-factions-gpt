@@ -122,6 +122,23 @@ test("legacy full skill definitions refresh from the stable class catalogue ID w
   assert.equal(restored.player.name, "Legacy Skill Holder");
 });
 
+test("passive cost modifiers from a specialized former class remain active", () => {
+  const state = createState();
+  const previousClass = window.GameSkillCatalogue.classes.assassin;
+  const retainedPassive = previousClass.passive[2];
+  assert.equal(retainedPassive.modifiers.staminaCostMultiplier, -0.04);
+  const currentSkill = auraKnight.active[2];
+  assert.equal(currentSkill.staminaCost, 26);
+  state.player.classProgression = {
+    currentClassId: auraKnight.classId,
+    unlockedPassives: [retainedPassive.id]
+  };
+
+  const resolved = E.combatSkillCostsFor(state.player, currentSkill, 10);
+  assert.equal(resolved.costs.stamina, 25,
+    "the former class's unlocked stamina-efficiency passive still applies after specialization");
+});
+
 test("combat UI shows every declared skill resource and disables skills the caster cannot afford", () => {
   const dungeon = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   assert.match(dungeon, /E\.combatSkillCostsFor\?\.\(state\.player,skill/);
