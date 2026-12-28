@@ -705,7 +705,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
    runOnPage(onLifecycle).then(applyResult).then(resolve,reject);
   };
   try{
-   worker=new Worker("rival-worker.js?v=rival-simulation-lifecycle-progress-20261227-1");
+   worker=new Worker("rival-worker.js?v=rival-lifecycle-progress-20261227-1");
    onLifecycle?.({stage:"worker-created"});
   }catch(error){fallBack(error?.message||error);return;}
   worker.onerror=event=>{
