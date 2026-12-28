@@ -1048,3 +1048,60 @@ test("rival world roster assigns each troop and Vassal to its territory group an
   assert.deepEqual(actor.territoryGroups.find(group=>group.id==="east").dungeonLayouts.B,layoutB);
   assert.equal(actor.territoryGroups.find(group=>group.id==="east").overseerVassalId,"v-east");
 });
+
+
+test("rival cohort loading hydrates world-owned territory groups, Vassals and troops over a stale simulation save",async()=>{
+  const lord=makeLord({
+    id:"rival-world-state-sync",homeTerritoryId:"A",territoryIds:["A"],territoryCount:1,
+    territoryGroups:[{id:"main",territoryIds:["A"],vassalIds:["v-main"]}],
+    vassals:[{id:"v-main",status:"loyal",hp:100,maxHp:100,stationTerritoryId:"A"}],
+    armies:{stacks:[]}
+  });
+  const stale=E.createRivalDemonLordState(lord,{country:"Chaos",countryId:"chaos",lat:0,lng:0});
+  stale.player.territoryGroups=[{id:"main",territoryIds:["A"],vassalIds:[]}];
+  stale.units=[];
+  stale.vassals=[];
+  lord.simulationState=E.save(stale);
+  const worldOwnedState={
+    territoryIds:["A","B"],territoryCount:2,
+    territoryGroups:[
+      {id:"main",territoryIds:["A"],vassalIds:["v-main"],dungeonLayouts:{}},
+      {id:"east",territoryIds:["B"],vassalIds:["v-east"],overseerVassalId:"v-east",
+        dungeonLayouts:{B:{floors:[{id:"floor-1"}],rooms:[{id:"satellite-room",template:"barracks"}],conditions:[]}}}
+    ],
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,maxHp:100,stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-east",status:"loyal",hp:80,maxHp:100,stationTerritoryId:"B",territoryGroupId:"east",isTerritoryOverseer:true}
+    ],
+    armies:{stacks:[{id:"inherited-east-troop",status:"active",hp:40,maxHp:50,count:3,territoryId:"B",territoryGroupId:"east"}]}
+  };
+  let observed=null;
+  const engineProxy={...E,getRivalDemonLordAvailableActions:(sim)=>{
+    observed={
+      territoryIds:[...sim.player.territoryIds],
+      groups:sim.player.territoryGroups.map(group=>group.id),
+      vassals:sim.vassals.map(vassal=>vassal.id),
+      units:sim.units.map(unit=>unit.id),
+      overseer:sim.player.territoryGroups.find(group=>group.id==="east")?.overseerVassalId,
+      layout:sim.player.territoryGroups.find(group=>group.id==="east")?.dungeonLayouts?.B?.rooms?.[0]?.id
+    };
+    return [];
+  }};
+  await runRivalTurns({
+    engine:engineProxy,
+    simulation:{async processDueCohorts(_index,_target,io,strategy){
+      const [loaded]=await io.loadRecords([lord.id]);
+      await strategy.getAvailableActions(loaded,{day:1,globalTurn:1,remainingAP:10,maximumAP:100});
+      return {processed:true};
+    }},
+    index:{databaseId:"rival-group-state-sync"},targetGlobalTurn:1,seed:1,
+    io:{loadRecords:async()=>[lord],saveRecords:async()=>{}},
+    warContext:{[lord.id]:{worldOwnedState}}
+  });
+  assert.deepEqual(observed.territoryIds,["A","B"]);
+  assert.deepEqual(observed.groups,["main","east"]);
+  assert.deepEqual(observed.vassals,["v-main","v-east"]);
+  assert.deepEqual(observed.units,["inherited-east-troop"]);
+  assert.equal(observed.overseer,"v-east");
+  assert.equal(observed.layout,"satellite-room");
+});
