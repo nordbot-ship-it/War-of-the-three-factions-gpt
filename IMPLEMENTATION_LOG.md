@@ -1,59 +1,57 @@
 ## 2026-12-28 — Cumulative stat investment and Vlad Soara story character
 
-**Status:** Implemented on feature branch; CI verified green.  
+**Status:** Implemented on a branch based on latest `main`; continuous progression verified; PR awaiting merge.  
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Cumulative stat investment and Vlad Soara story character”.  
-**Base `main` head:** `52a8d78310fc7064513d5cd0f88bcfa14afc6716`.  
-**Branch:** `feature/cumulative-stat-investment-vlad-soara`.  
-**PR:** [#41 — Implement cumulative stat investment and Vlad Soara story progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/41).  
-**Verified runtime/test commit:** `f094adf9541d2b264b2d52486be5c0d5e40464cc`.  
-**Final CI:** [GitHub Actions run #52394383477](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52394383477) — **585 tests passed, 0 failed, 0 skipped**. Main JavaScript syntax checks and the dungeon UI inline script syntax check both passed. Subsequent commits before this log updated only documentation/specification.
+**Base `main` head:** `6a2e03b361acfb21023633050727458d4db1bd13`.  
+**Branch:** `feature/vlad-soara-main-latest`.  
+**PR:** [#43 — Implement cumulative stat investment and full Vlad Soara progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43).  
+**Verified source/test head:** `b48ee867a6a39d1bde0a6928bab01d70e2fade94`.  
+**Final CI:** [GitHub Actions run #52397358533](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397358533) — **589 tests passed, 0 failed, 0 skipped**. Main runtime syntax checks and both inline HTML script checks passed.
 
 ### Implemented
 
-- Split character and player Demon Lord stat tracking into cumulative lifetime `statInvestment` and separate current-rank `statProgress`. Rank advancements subtract only the current threshold; lifetime totals remain intact. S-rank progress is zero and lifetime investment can continue without a cap.
-- Kept the current rank costs and existing per-point combat scaling. World/autoresolve and combat continue using the lifetime investment total once.
-- Updated Demon Lord test-menu allocation UI to show lifetime SP and progress to the next rank (or no cap at S), and to leave the investment action enabled at S when SP is available.
-- Guaranteed a Russian-origin country in newly generated worlds only when none exists, assigning it deterministically during country naming.
-- Added one persistent male Human Vlad Soara, stable story ID/key, random eligible Russian-origin country selection, and valid party placement using the selected country's existing reserve population. If no current party has capacity, a normal reserve companion is promoted and a legal two-member party is created.
-- Added a Vlad-only character-level-50 E-rank Swordsman → S-rank Aura Knight specialization, preserving earned Power/Body ranks and investment. At promotion, Mana is raised to A if below A without manufacturing SP investment. Generic specialization restrictions remain unchanged.
-- Added Vlad's Power-first/Body-catch-up progression, then Mana-to-S progression, then repeating 10-point Power / 10-point Body blocks. Persisted story state and class identity through combat/world-battle copies and save/load.
-- Preserved normal one-SP-per-level growth; future event SP and 5-SP-per-human-veterancy-star remain separate sources.
+- Split human-character and Demon Lord stat tracking into cumulative lifetime `statInvestment` and separate current-rank `statProgress`. Rank advances subtract only their threshold; lifetime totals never reset. S-rank progress is zero and investment can continue without a cap.
+- Kept the current rank thresholds and existing stat-point combat/world scaling, counting lifetime investment once.
+- Updated the Demon Lord test-menu UI to display lifetime investment and next-rank progress (or no cap at S), and allow investment after S when SP is available.
+- Preserved latest-main rival Demon Lord country-origin naming and gender-hydration changes, including current script cache tokens and country-origin mapping.
+- Ensured newly generated worlds have a Russian-origin country if none exists, chosen deterministically during the country-name assignment. Vlad is then created exactly once in one randomly selected eligible Russian-origin country.
+- Added persistent male Human Vlad Soara (stable story ID/key) as level-1 E-rank Swordsman, unlocked his initial Swordsman active skill at spawn, and placed him in a valid persistent party using existing population reserves.
+- At level 50, Vlad specializes directly into S-rank Aura Knight using a named-only exception, while generic specialization rules remain unchanged. Earned Power/Body ranks and lifetime investments are retained; Mana is set to A without fake SP investment.
+- Vlad earns 1 SP per level before specialization and 3 total SP per level after reaching Aura Knight (the ordinary 1 plus a named-only 2-SP bonus). This makes Mana reach S at level 84 and leaves the remaining 50 post-Mana points for five exact 10/10 Power/Body blocks by level 100.
+- Story progression state and class identity survive save/load, tactical combat copies, and world-battle copies.
+- No IndexedDB schema bump or cloud-save protocol change.
 
-### Files changed
+### Files changed by this PR
 
-- `IMPLEMENTATION_SPEC.md`
-- `engine.js`
-- `skill-system.js`
-- `index.html`
-- `dev.html`
-- `tests/cumulative-stat-investment.test.cjs`
-- `tests/story-character-vlad-soara.test.cjs`
-- `tests/demon-lord-races.test.cjs`
-- `tests/veterancy.test.cjs`
 - `.github/workflows/tactical-skill-ai.yml`
-- `SYSTEMS.md`
 - `DESIGN_DECISIONS.md`
 - `IMPLEMENTATION_LOG.md`
+- `IMPLEMENTATION_SPEC.md`
+- `SYSTEMS.md`
+- `dev.html`
+- `engine.js`
+- `index.html`
+- `skill-system.js`
+- `tests/cumulative-stat-investment.test.cjs`
+- `tests/demon-lord-races.test.cjs`
+- `tests/story-character-vlad-soara.test.cjs`
+- `tests/veterancy.test.cjs`
 
-### Tests and outcomes
+### Continuous progression verification
 
-- Cumulative ordinary-character investment: 99 remains 99 at A; 168 remains recorded on reaching S; extra post-S investment continues to accumulate.
-- Tactical stat scaling: points beyond S continue increasing the existing stat multiplier.
-- Player Demon Lord rank progress/lifetime accounting and post-S investment.
-- Creature-stack investment no longer discards SP when all stats are S.
-- Vlad's generated-world Russian-origin guarantee, one-time spawn, identity, country selection, party membership, population/reserve accounting, repeat initialization, and save/load idempotence.
-- Vlad's deterministic level-50 specialization, retained Power/Body investments, A-rank Mana start, Mana priority, exact 10/10 blocks, and tactical combat persistence.
-- Existing configured regression suites remained green.
-- Final Actions result: 585/585 passed; no skips or failures.
+The new end-to-end regression uses the actual shipped Swordsman and Aura Knight catalogue entries, not synthetic skill definitions. It runs the same Vlad instance from level 1 through level 100 and verifies:
 
-### Save impact
+- **Level 1:** Vlad is present in the Russian-origin country, is male, and starts as an E-rank Swordsman with the first active skill unlocked.
+- **Level 10:** the Swordsman passive is unlocked; every awarded SP has been automatically invested; Power and Body remain within one stat rank.
+- **Level 50:** Vlad becomes S-rank Aura Knight exactly once; the previous Swordsman class is retained; earned Power/Body investment and partial progress remain; Mana starts at A without fabricated lifetime investment.
+- **Level 83:** Mana remains A with 99/100 points toward S.
+- **Level 84:** Mana reaches S on the first point invested that level.
+- **Level 100:** the 150 post-specialization SP are fully invested; Mana has 100 lifetime points; exactly 30 additional Power points and 20 additional Body points were invested after Mana reached S; the five 10/10 blocks complete with the saved rotation positioned at the next Body block.
+- The Swordsman and Aura Knight active/passive milestone skills and Aura Knight ultimate all resolve to real entries in the shipped catalogue; no duplicate skill IDs occur; the resulting level-100 character and unlocks survive save/load.
 
-Old development saves are not required to preserve pre-change stat investment history, as confirmed by the user. The updated state is stored using the existing JSON fields; no IndexedDB schema bump or cloud-save protocol change was introduced.
-
-
+Final configured regression run: **589/589 passed**, zero failures, zero skips.
 
 ---
-
 ## 2026-12-28 — Generate rival Demon Lord names from home-country origins
 
 **Status:** Complete. Newly generated rival Demon Lords now receive a deterministic Male/Female identity and a full personal name drawn from the cultural origin of the country containing their initial home territory.
