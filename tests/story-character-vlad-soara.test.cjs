@@ -288,7 +288,7 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
     const body = ["F", "E", "D", "C", "B", "A", "S"].indexOf(vlad.statRanks.Body);
     assert.ok(Math.abs(power - body) <= 1, "Power/Body rank gap must remain <=1 at character level " + level);
   };
-  const levelTo = (target, expectedSpPerLevel) => {
+  const levelTo = (target, expectedSpPerLevel, afterEachLevel) => {
     const awards = [];
     while (vlad.level < target) {
       const nextLevel = vlad.level + 1;
@@ -298,6 +298,7 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
         "expected story SP award at character level " + nextLevel);
       assert.equal(vlad.sp, 0, "automatic SP should be fully invested at character level " + nextLevel);
       if (nextLevel <= 50) assertPowerBodyGap(nextLevel);
+      if (afterEachLevel) afterEachLevel(nextLevel, result);
     }
     return awards;
   };
@@ -332,8 +333,6 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assertPowerBodyGap(50);
   const earnedPowerAt50 = vlad.statInvestment.Power;
   const earnedBodyAt50 = vlad.statInvestment.Body;
-  const earnedPowerProgressAt50 = vlad.statProgress.Power;
-  const earnedBodyProgressAt50 = vlad.statProgress.Body;
   assert.equal(earnedPowerAt50 + earnedBodyAt50, 49,
     "all pre-specialization SP remains recorded in Power/Body lifetime investments");
 
@@ -346,7 +345,9 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
     "Aura Knight's first active skill is granted immediately on specialization");
 
   let manaReachedSAt = null;
-  const postSpecializationAwards = levelTo(100, level => 3);
+  const postSpecializationAwards = levelTo(100, level => 3, () => {
+    if (manaReachedSAt === null && vlad.statRanks.Mana === "S") manaReachedSAt = vlad.level;
+  });
   assert.equal(postSpecializationAwards.length, 50);
   assert.equal(postSpecializationAwards.reduce((sum, award) => sum + award, 0), 150);
   assert.equal(vlad.level, 100);
@@ -356,13 +357,16 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(vlad.statRanks.Mana, "S");
   assert.equal(vlad.statInvestment.Mana, 100);
   assert.equal(vlad.statProgress.Mana, 0);
+  assert.equal(manaReachedSAt, 84, "Mana reaches S on the first SP awarded at character level 84");
+  assert.equal(vlad.statInvestment.Power, 55);
+  assert.equal(vlad.statInvestment.Body, 44);
   assert.equal(vlad.statInvestment.Power + vlad.statInvestment.Body, 99,
     "49 pre-specialization points and 50 post-Mana points remain cumulatively invested in Power/Body");
   assert.equal(lifetimeTotal(), 199, "49 ordinary SP plus 150 story SP are all recorded");
-  assert.ok(vlad.statInvestment.Power >= earnedPowerAt50);
-  assert.ok(vlad.statInvestment.Body >= earnedBodyAt50);
-  assert.equal(vlad.statProgress.Power, earnedPowerProgressAt50 + (vlad.statInvestment.Power - earnedPowerAt50) -
-    (vlad.statRanks.Power === "B" ? 0 : 0), "Power progress is retained while additional points are invested");
+  assert.equal(vlad.statRanks.Power, "B");
+  assert.equal(vlad.statRanks.Body, "B");
+  assert.equal(vlad.statProgress.Power, 37, "Power's pre-specialization partial progress is preserved and gains 30 post-Mana SP");
+  assert.equal(vlad.statProgress.Body, 26, "Body's pre-specialization partial progress is preserved and gains 20 post-Mana SP");
   assert.ok(vlad.storyProgression.postManaCycle, "the post-Mana allocation cycle must be initialized");
   assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 },
     "50 post-Mana points complete Power/Body blocks of 10/10/10/10/10");
@@ -372,7 +376,11 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
     assert.ok(milestones.includes(auraKnightClass.classId + ":" + level + ":" + kind),
       "Aura Knight " + kind + " milestone at class level " + level + " must be unlocked");
   }
-  assert.ok(vlad.classProgression.unlockedUltimates.length >= 1,
+  assert.equal(vlad.classProgression.unlockedSkills.length, 8,
+    "four Swordsman actives and four Aura Knight actives are unlocked by their level milestones");
+  assert.equal(vlad.classProgression.unlockedPassives.length, 2,
+    "the Swordsman and Aura Knight level-10 passives are both unlocked");
+  assert.equal(vlad.classProgression.unlockedUltimates.length, 1,
     "character level 100 grants the Aura Knight ultimate skill");
   assert.equal(new Set(vlad.classProgression.unlockedSkills).size, vlad.classProgression.unlockedSkills.length,
     "no active skill can be duplicated");
