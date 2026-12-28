@@ -38,6 +38,12 @@
   for(const fact of facts)if(fact?.key)byKey.set(String(fact.key),fact);
   return [...byKey.values()];
  }
+ function isInternalDossierCode(value){
+  const text=String(value??"").trim();
+  return !text||/^(?:member_)?(?:story|adventurer|adventurers|adv|party|country|demon[-_]lord|dl)[-_][a-z0-9][a-z0-9_-]*$/i.test(text)||
+   /^member_.+_(?:identity|race|level|rank|class_rank|class|stats|equipment|status|morality)$/i.test(text)||
+   /^[a-f0-9]{24,}$/i.test(text);
+ }
  function hasDirectContact(ctx,country){
   const id=String(country?.id||"");
   return !!(country?.diplomatic?.embassy||
@@ -91,7 +97,7 @@
   const knownParties=Object.entries(partyDossiers).map(([id,dossier])=>{
    const facts=latestIntelFacts(dossier),identity=facts.find(f=>f.key==="party_identity");
    return {id:String(id),name:String(identity?.value||""),dossier,facts};
-  }).filter(p=>p.name).sort((a,b)=>a.name.localeCompare(b.name));
+  }).filter(p=>p.name&&!isInternalDossierCode(p.name)).sort((a,b)=>a.name.localeCompare(b.name));
   return {outer,inner,world,registry,diplomacy,countries,intelDossiers:{countries:countryDossiers,parties:partyDossiers,demonLords:demonLordDossiers},knownParties,knownDemonLords,surrenderOffers};
  }
  function leaderFor(ctx,country){return ctx.registry?.governmentHeads?.[country.leaderId]||ctx.registry?.adventurers?.[country.leaderId]||null}
@@ -365,12 +371,15 @@
    const id=match[1],field=match[2],record=grouped.get(id)||{};
    record[field]=fact.value;grouped.set(id,record);
   }
-  return [...grouped.values()].map(record=>({
-   name:String(record.identity||"").trim(),
-   className:String(record.class||"").trim(),
-   classRank:String(record.class_rank||"").trim(),
-   level:record.level,
-  })).filter(member=>member.name);
+  return [...grouped.entries()].map(([id,record])=>{
+   const name=String(record.identity||"").trim();
+   return {
+    name:name===id||isInternalDossierCode(name)?"":name,
+    className:String(record.class||"").trim(),
+    classRank:String(record.class_rank||"").trim(),
+    level:record.level,
+   };
+  }).filter(member=>member.name);
  }
  function partyMemberSummary(value){
   if(value===undefined||value===null||value==="")return [];
@@ -384,7 +393,7 @@
     classRank:rankLevel?rankLevel[1].toUpperCase():"",
     level:rankLevel?Number(rankLevel[2]):undefined,
    };
-  }).filter(Boolean);
+  }).filter(member=>member&&!isInternalDossierCode(member.name));
  }
  function knownPartyRoster(facts,leaderName,leaderFacts){
   const detailed=partyMemberFacts(facts),summary=partyMemberSummary(partyFactValue(facts,"party_members"));
@@ -421,7 +430,6 @@
  function renderKnownParties(ctx){
   const parties=ctx.knownParties||[];
   if(!parties.length)return '<div class="dip-panel"><div class="dip-empty">No adventurer parties have been positively identified by your character yet. Parties appear here only after a field report confirms their identity.</div></div>';
-  const countryDossiers=ctx.intelDossiers?.countries||{};
   const cards=parties.map(p=>{
    const facts=Array.isArray(p.facts)?p.facts:[],level=Math.max(1,Number(p.dossier?.level)||1);
    const confidence=Math.max(0,Number(p.dossier?.confidence)||0);
@@ -433,9 +441,11 @@
    const countryId=String(partyFactValue(facts,"party_country")||"");
    const country=ctx.countries.find(item=>String(item.id)===countryId);
    const countryFact=partyFactValue(facts,"party_country_name");
-   const countryName=country?.name||String(countryFact||"").trim();
+   const resolvedCountryName=country?.name||String(countryFact||"").trim();
+   const countryName=isInternalDossierCode(resolvedCountryName)?"":resolvedCountryName;
    const leaderField=String(partyFactValue(facts,"party_leader")||"");
-   const leaderName=(leaderField.split(" · ")[0]||String(partyFactValue(facts,"leader_identity")||"")).trim();
+   const rawLeaderName=(leaderField.split(" · ")[0]||String(partyFactValue(facts,"leader_identity")||"")).trim();
+   const leaderName=isInternalDossierCode(rawLeaderName)?"":rawLeaderName;
    const leaderFacts={
     className:partyFactValue(facts,"leader_class"),
     classRank:partyFactValue(facts,"leader_class_rank"),
