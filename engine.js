@@ -4750,6 +4750,8 @@ function blockRatingFor(unit,category="melee") {
     applyVeterancyState(character);
     registry.adventurers[id]=character;
     if(options.governmentHead)registry.governmentHeads[id]=character;
+    if(options.storyCharacterKey&&window.GameSkillSystem&&window.GameSkillCatalogue)
+      window.GameSkillSystem.advance(character,1,window.GameSkillCatalogue);
     return character;
   }
   function createPersistentParty(s,registry,country,members,index=0){
