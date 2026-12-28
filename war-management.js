@@ -1103,9 +1103,32 @@
     expandedGroups.push(group);
     stationVassal(victor, options.vassalId, selected[0]);
     if (options.inheritedUnits?.length) {
-      victor.armies = victor.armies || { stacks: [] };
       const inherited = clone(options.inheritedUnits).map(unit => ({ ...unit, territoryGroupId: groupId }));
-      victor.armies.stacks = [...list(victor.armies.stacks), ...inherited];
+      const inheritedVassals = inherited.filter(unit => unit &&
+        (unit._raidMemberType === 'vassal' || unit.isVassal === true || unit.vassal === true));
+      const inheritedTroops = inherited.filter(unit => !inheritedVassals.includes(unit));
+      victor.vassals = list(victor.vassals);
+      const knownVassals = new Map(victor.vassals.map(vassal => [id(vassal.id), vassal]));
+      for (const vassal of inheritedVassals) {
+        const existing = knownVassals.get(id(vassal.id));
+        const stationedTerritory = id(vassal.stationTerritoryId || vassal.territoryId ||
+          vassal.assignedTerritoryId || selected[0]);
+        const updated = { ...(existing || {}), ...vassal,
+          territoryGroupId: groupId,
+          stationTerritoryId: stationedTerritory,
+          assignedTerritoryId: stationedTerritory,
+          isTerritoryOverseer: id(vassal.id) === id(options.vassalId)
+        };
+        if (existing) Object.assign(existing, updated);
+        else { victor.vassals.push(updated); knownVassals.set(id(updated.id), updated); }
+        if (!group.vassalIds.includes(id(vassal.id))) group.vassalIds.push(id(vassal.id));
+      }
+      if (inheritedTroops.length) {
+        victor.armies = victor.armies || { stacks: [] };
+        const existingIds = new Set(list(victor.armies.stacks).map(unit => id(unit.id)));
+        victor.armies.stacks = [...list(victor.armies.stacks),
+          ...inheritedTroops.filter(unit => !existingIds.has(id(unit.id)))];
+      }
       for (const unit of options.inheritedUnits) unit.territoryGroupId = groupId;
     }
     return clone(group);
