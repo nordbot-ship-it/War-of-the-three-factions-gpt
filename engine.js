@@ -2941,9 +2941,12 @@
     const existingCreatureDef=UNIT_CATALOG[character?.unitKey];
     if(existingCreatureDef&&Number.isInteger(existingCreatureDef.evolution))ensureCreatureEvolutionState(character,existingCreatureDef);
     ensureCharacterStats(character);if(Number(character.level)>=100)throw new Error("Characters cannot exceed level 100.");
-    character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=1;
+    const isVladAuraKnight=character.storyCharacterKey==="vlad_soara"&&character.className==="Aura Knight"&&
+      (character.classProgression?.previousClasses||[]).some(previous=>previous?.className==="Swordsman");
+    const spGained=isVladAuraKnight?3:1;
+    character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=spGained;
     character.xpProgressionType=xpProgressionType(character,type);character.xpNext=xpThresholdForLevel(character.level+1,character.xpProgressionType);
-    const investment=autoInvestCharacterSP(character,1,{stack});
+    const investment=autoInvestCharacterSP(character,spGained,{stack});
     const deferCreatureEvolution=character.deferCreatureEvolution===true;
     const evolutionMilestones=deferCreatureEvolution?[]:recordEvolutionMilestones(character);
     const evolvedForms=deferCreatureEvolution?[]:advanceCreatureEvolution(character);
@@ -2958,7 +2961,7 @@
         syncCharacterOverallRank(character);
       }
     }
-    return {level:character.level,spGained:1,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
+    return {level:character.level,spGained,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
   }
   function combatStatValue(unit,stat,baseValue=10) {
     const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
