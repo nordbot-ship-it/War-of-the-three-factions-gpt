@@ -1,3 +1,43 @@
+## 2026-12-28 — Fix Rival Demon Lord Worker job transfer and startup handshake
+
+**Status:** Complete. The previously stalled new-world startup was traced to a Promise being included in the Worker job payload: `buildRivalDivineWarContext()` was declared `async` despite containing no asynchronous work, and its caller did not await it. The Promise could not be structured-cloned by `postMessage`. The single-message handoff also attempted to transfer the full cohort index and broad world context at once without catching synchronous transfer errors.
+
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Repair Rival Demon Lord Worker job handoff and bounded context transfer”.  
+**Base `main` head:** `dcf6a97a63994b486a43a77dfdb2dd520e215374`.  
+**Verified source/test head:** `8abed51a2ab65edc9f965bb57e1f84cefffac697`.  
+**PR:** [#39 — Fix Rival Demon Lord Worker startup handoff](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/39).  
+**Final CI:** [GitHub Actions run #52224391512](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52224391512) — **557 tests passed, 0 failed, 0 skipped**. Both main-page/Worker JavaScript syntax and embedded dungeon UI syntax checks passed.
+
+### Implemented behavior
+
+- **Clone-safe war context.** `buildRivalDivineWarContext()` is synchronous, so the bridge no longer passes a Promise. The worker header contains only target global turn, database ID, and seed.
+- **Minimal worker index.** New `rival-worker-transfer.js` projects only the ready/database/schema/processed-turn metadata, cohort IDs, sub-cohort IDs, and count fields required by `DemonLordSimulation.processDueCohorts` and `runRivalTurns`. It omits the full territory-to-Lord map and leaves the canonical page/save index untouched.
+- **Scoped participant context.** Home-territory and world-owned war context is built for the current due sub-cohort plus pinned active-world participants. Their territory/group ownership, Vassals, armies, HP, and divine-war locks/cooldowns are retained. Shared diplomacy, country-intelligence, market, named-adventurer, and intelligence-target data remain part of the transferred context.
+- **Acknowledged runtime-item transfer.** Runtime item data is split into bounded Unicode-safe chunks and acknowledged one at a time. The Worker reconstructs the registered item value before importing `items.js`.
+- **Acknowledged structured context transfer.** The helper emits deterministic bounded packets for nested objects, arrays, primitive values, and large strings. The Worker validates packet order, reassembles the original values, and only proceeds after the explicit context-complete marker.
+- **Failure recovery without duplicate cycles.** Every page-to-worker transfer is wrapped for synchronous errors. The startup watchdog stays active through header/runtime/context transfer. A pre-cohort failure terminates the Worker and starts the page fallback exactly once. Once a cohort/Lord processing event begins, later failures are surfaced and never trigger a duplicate simulation.
+- **Visible startup progress.** The existing three-line Game Menu now reports runtime item chunk and structured context packet progress without adding a new world-screen panel.
+- **Cache and test compatibility.** The page and Worker load the same refreshed rival-runner cache version. The Worker remains require-compatible for the existing Node strategic lifecycle integration test.
+
+### Files changed
+
+- `index.html` — synchronous/scoped context builders; worker-only context projection and staged transfer bridge; ACK sequencing, transfer exception handling, startup watchdog/fallback, cache refresh, and Game Menu progress.
+- `rival-worker.js` — staged Worker state machine for job header, runtime-item chunks, dependencies/IndexedDB, context packet reassembly, context validation, and simulation start; compact index metadata returned.
+- `rival-worker-transfer.js` — shared cohort-index projection, Unicode-safe string chunking, deterministic nested context packet generator, and packet reassembly.
+- `tests/rival-worker-transfer.test.cjs` — index projection, legacy index compatibility, bounded strings, exact nested data round-trip, structured-cloneability, and removal of the old Promise/one-message path.
+- `tests/rival-worker-bridge.test.cjs` — bridge-level structured cloning, sequential ACK protocol, pre-start DataCloneError fallback, watchdog fallback, and no-fallback-after-cohort-start.
+- `tests/rival-worker-runtime.test.cjs` — actual Worker script VM harness verifying runtime items are available before `items.js` import, no simulation before context completion, and exact transferred context.
+- `.github/workflows/tactical-skill-ai.yml` — syntax-check transfer helper and run the three new regression suites in CI.
+- `IMPLEMENTATION_SPEC.md` — requirements and final acceptance/verification status.
+
+### Save compatibility and non-changes
+
+No save format or version changes, IndexedDB schema/version changes (version remains 1), migration, cloud-save protocol changes, persistent-store changes, turn/AP rules, AI decision rules, combat behavior, or world outcome changes were made. The existing unified Demon Lord records and full cohort index remain authoritative. The worker projection and reassembled context are temporary per-turn data only.
+
+**Runtime verification note:** CI verifies source syntax, transfer behavior, the Worker state machine, and the existing strategic/integration tests. A real browser new-game launch was not available in this run and still needs live-game confirmation.
+
+---
+
 ## 2026-12-28 — Fix stalled Rival Demon Lord cohort initialization and scope scheduler residency
 
 **Status:** Complete. The new-world startup stall was caused by synchronously constructing and registering all 4,999 rival world actors after displaying “Starting strategic simulation” but before starting the Worker. Daily rehydration also attempted to restore every missing Lord from the full cohort index. The fix now loads and schedules only the current due sub-cohort, plus explicit active-world participants that must remain resident.
