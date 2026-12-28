@@ -136,7 +136,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
 <section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=dungeon-test-controls-20261227-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this device or the shared cloud save.</p><p id="cloudSaveStatusSaves" class="small" role="status" aria-live="polite"></p><div id="cloudSaveConflict" class="panel hidden" role="group" aria-label="Cloud save conflict"><strong>Cloud save conflict</strong><p id="cloudSaveConflictMessage" class="small">A newer cloud save exists. Your local save is safe.</p><div class="row"><button id="loadCloudSave" type="button">Load Cloud Save</button><button id="overwriteCloudSave" type="button">Replace Cloud Save With This Device</button></div></div><div id="cloudSaveHistory" class="panel hidden"><strong>Previous cloud saves</strong><p class="small">Restore one of the two previous cloud snapshots.</p><div id="cloudSaveHistoryList" class="stack"></div></div><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
-<section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
+<section id="menu" class="screen"><h1>Game Menu</h1><div id="rivalSimulationMenuPanel" class="panel" hidden role="status" aria-live="polite"><h2>Rival Demon Lord Simulation</h2><p id="rivalSimulationMenuPhase" class="small">Preparing status…</p><p id="rivalSimulationMenuDetails" class="small muted"></p></div><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
 <div id="urbanAssaultModal" role="dialog" aria-modal="true" aria-labelledby="urbanAssaultTitle" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:20px">
  <div style="width:min(520px,96vw);padding:22px;border:1px solid #536773;border-radius:14px;background:#15232b;color:#edf3f6;box-shadow:0 18px 60px rgba(0,0,0,.55)">
@@ -977,6 +977,63 @@ async function buildRivalDivineWarContext(){
  }
  return context;
 }
+function updateRivalDemonLordMenuProgress(progress){
+ if(!progress||typeof progress!=="object")return;
+ rivalDemonLordMenuProgress={...progress,updatedAt:Date.now()};
+ renderRivalDemonLordMenuProgress();
+}
+function renderRivalDemonLordMenuProgress(){
+ const panel=$("rivalSimulationMenuPanel"),phaseNode=$("rivalSimulationMenuPhase"),detailsNode=$("rivalSimulationMenuDetails");
+ if(!panel||!phaseNode||!detailsNode)return;
+ const index=state?.world?.demonLordCohorts;
+ if(!state?.started||!index){panel.hidden=true;return;}
+ panel.hidden=false;
+ const progress=rivalDemonLordMenuProgress||{};
+ const generatedTotal=Math.max(0,Math.floor(Number(index.activeDemonLordCount)||4999));
+ const generatedText=generatedTotal.toLocaleString()+" / "+generatedTotal.toLocaleString()+" Lords generated and stored";
+ let phase="Rival Demon Lord database status";
+ let details=generatedTotal.toLocaleString()+" Lords are assigned to the world.";
+ if(progress.phase==="generating"){
+  phase="Generating rival Demon Lords";
+  details=Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+Math.max(0,Number(progress.total)||generatedTotal).toLocaleString()+" Lords generated.";
+ }else if(progress.phase==="persisting"){
+  phase="Saving rival Demon Lord records";
+  details=generatedText+". Writing the unified cohort database to local storage…";
+ }else if(progress.phase==="starting"){
+  phase="Starting strategic simulation";
+  details=generatedText+". Preparing the current turn's sub-cohort pass…";
+ }else if(progress.phase==="simulating"){
+  phase="Strategic simulation in progress";
+  details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+" · "+
+   Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+Math.max(0,Number(progress.total)||0).toLocaleString()+
+   " Lords processed in this pass. This is a sub-cohort, not all 4,999 Lords at once.";
+ }else if(progress.phase==="completed"){
+  const total=Math.max(0,Number(progress.total)||0),processed=Math.max(0,Number(progress.processed??total)||0);
+  phase="Strategic simulation pass complete";
+  details=generatedText+". Last completed pass: Turn "+Math.max(1,Number(progress.globalTurn)||Number(index.lastProcessedGlobalTurn)||1)+
+   " · Sub-cohort "+String(progress.subCohortId||index.lastProcessedSubCohort||"—")+" · "+processed.toLocaleString()+" / "+total.toLocaleString()+" Lords.";
+ }else if(progress.phase==="failed"||index.processingFailed||index.status==="failed"){
+  phase="Strategic simulation paused — error";
+  details=String(progress.error||index.lastProcessingError||index.error||"An error stopped the rival simulation.").slice(0,700);
+ }else if(index.processing){
+  phase="Strategic simulation starting";
+  details=generatedText+". Waiting for the first sub-cohort progress report…";
+ }else if(index.ready){
+  phase="Rival Demon Lord database ready";
+  details=generatedText+(Number(index.lastProcessedGlobalTurn)>0
+   ?". Last completed pass: Turn "+Number(index.lastProcessedGlobalTurn)+" · Sub-cohort "+String(index.lastProcessedSubCohort||"—")+"."
+   :". Waiting for the first strategic simulation pass.");
+ }else if(index.status==="generating"||index.status==="initializing"){
+  phase="Preparing rival Demon Lords";
+  details="The rival database is being generated. Progress will appear here.";
+ }else{
+  phase="Rival Demon Lord simulation unavailable";
+  details=String(index.error||"The rival Demon Lord database is not ready.").slice(0,700);
+ }
+ phaseNode.textContent=phase;
+ detailsNode.textContent=details;
+}
+
 function processRivalDemonLordCohorts(targetGlobalTurn){
  const index=state?.world?.demonLordCohorts;
  if(!state?.started||!index?.ready||!(index.databaseId||index.storageSetId))return null;
@@ -987,11 +1044,13 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
   throw new Error("The rival Demon Lord action engine is unavailable.");
  const databaseId=index.databaseId||index.storageSetId;
  index.processing=true;index.processingFailed=false;delete index.lastProcessingError;
+ updateRivalDemonLordMenuProgress({phase:"starting",globalTurn:targetGlobalTurn});
  renderGame();
  rivalDemonLordProcessingPromise=(async()=>{
   const showProgress=progress=>{
    const status=$("topStatus");
    if(status)status.textContent="Simulating rival Demon Lords · Turn "+progress.globalTurn+" · Sub-cohort "+progress.subCohortId+" · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
+   updateRivalDemonLordMenuProgress({...progress,phase:"simulating"});
   };
   const intelligenceTargets=buildRivalDemonLordIntelTargets();
    const diplomacyContext=buildRivalDemonLordDiplomacyContext();
@@ -1003,12 +1062,19 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
   }));
   index.processing=false;
   index.lastProcessingError=null;
+  const latestProgress=rivalDemonLordMenuProgress||{};
+  updateRivalDemonLordMenuProgress({...latestProgress,phase:"completed",
+   globalTurn:result.lastProcessedGlobalTurn||targetGlobalTurn,
+   subCohortId:index.lastProcessedSubCohort||latestProgress.subCohortId,
+   processed:latestProgress.processed??latestProgress.total,
+   total:latestProgress.total});
   renderGame();
   if($("game")?.classList.contains("active"))drawMap("game");
   if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error("Autosave after rival processing failed:",error));
   return result;
  })().catch(error=>{
   index.processing=false;index.processingFailed=true;index.lastProcessingError=String(error?.message||error);
+  updateRivalDemonLordMenuProgress({phase:"failed",error:index.lastProcessingError});
   console.error("Rival Demon Lord cohort processing failed:",error);
   renderGame();
   alert("Rival Demon Lord simulation paused because an action failed: "+String(error?.message||error)+". The world clock and saving are locked so no cohort is silently skipped. Reloading the save will retry unfinished cohort work.");
@@ -1085,7 +1151,7 @@ const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let expeditionEstimateCacheKey='',expeditionEstimateCache=null;
 let demonLordCohortInitializationPromise=null;
-let rivalDemonLordProcessingPromise=null;
+let rivalDemonLordProcessingPromise=null,rivalDemonLordMenuProgress=null;
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,dungeonInitSentFor=null,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 let auraKnightStartingSkills=[],selectedStartingSkillId='',pendingPlayerProfile=null;
 const TERRAIN_TYPES={
@@ -2094,7 +2160,7 @@ window.addEventListener('message',async event=>{
 // Also initiate the handshake after the listener is installed. This covers an
 // iframe that finished loading before the load listener was attached.
 requestDungeonReady();
-function show(id){if(id!=='game')closeCountryInfo();document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon'||id==='diplomacy';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();if(dungeonInitializedForFrame)syncWorldRaidStateToDungeon();}if(id==='diplomacy'){window.DiplomacyUI?.enter?.();if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();setTimeout(()=>{window.DiplomacyUI?.render();renderWarManagementPanel();},0);}if(inGame){const activeView=id==='game'?'world':id==='dungeon'?'dungeon':'diplomacy';document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===activeView;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
+function show(id){if(id!=='game')closeCountryInfo();document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');if(id==='setup'||id==='game')$(id==='setup'?'setupWrap':'gameMapWrap').prepend($('worldMap'));const inGame=id==='game'||id==='dungeon'||id==='diplomacy';document.body.classList.toggle('in-game',inGame);$('mainInterfaceNav').classList.toggle('hidden',!inGame);if(id==='menu')renderRivalDemonLordMenuProgress();if(id==='game')setTimeout(()=>{if($('game').classList.contains('active')&&state?.world)drawMap('game')},80);if(id==='dungeon'){requestDungeonReady();sendDungeonInit();if(dungeonInitializedForFrame)syncWorldRaidStateToDungeon();}if(id==='diplomacy'){window.DiplomacyUI?.enter?.();if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();setTimeout(()=>{window.DiplomacyUI?.render();renderWarManagementPanel();},0);}if(inGame){const activeView=id==='game'?'world':id==='dungeon'?'dungeon':'diplomacy';document.querySelectorAll('[data-main-view]').forEach(b=>{const active=b.dataset.mainView===activeView;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));document.querySelectorAll('[data-main-view]').forEach(b=>b.onclick=()=>show(({world:'game',dungeon:'dungeon',diplomacy:'diplomacy'})[b.dataset.mainView]||'game'));
 document.querySelectorAll('[data-map-mode]').forEach(b=>b.onclick=()=>setGameMapMode(b.dataset.mapMode));
 function setGameMapMode(mode){
@@ -2611,6 +2677,7 @@ async function initializeRivalDemonLordCohorts(){
   const territoryIds=tiles.filter(tile=>state.world.owners?.[tile.id]==="chaos").map(tile=>String(tile.id));
   const setId=makeDemonLordDatabaseId("runtime_"+state.seed);
   state.world.demonLordCohorts={schemaVersion:3,ready:false,status:"generating",databaseId:null,storageSetId:null,activeDemonLordCount:territoryIds.length,cohortCounts:{A:0,B:0,C:0},subCohortCounts:{A1:0,A2:0,A3:0,B1:0,B2:0,B3:0,C1:0,C2:0,C3:0}};
+  updateRivalDemonLordMenuProgress({phase:"generating",processed:0,total:territoryIds.length});
   renderGame();
   const generated=await generator.generateCohorts({
    territoryIds,seed:state.seed,databaseId:setId,batchSize:50,day:state.day||1,globalTurn:Math.max(1,Number(state.globalTurn)||1),
@@ -2619,12 +2686,15 @@ async function initializeRivalDemonLordCohorts(){
    onProgress:progress=>{
     const status=$("topStatus");
     if(status)status.textContent="Creating rival Demon Lords · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
+    updateRivalDemonLordMenuProgress({...progress,phase:"generating"});
    }
   });
+  updateRivalDemonLordMenuProgress({phase:"persisting",processed:generated.records.length,total:generated.records.length});
   await writeDemonLordDatabase(setId,generated.records);
   generated.index.databaseId=setId;generated.index.storageSetId=setId;
   state.world.demonLordCohorts=generated.index;
   state.world.demonLordCohorts.initializedAtGlobalTurn=Number(state.globalTurn)||1;
+  updateRivalDemonLordMenuProgress({phase:"starting",globalTurn:Math.max(1,Number(state.globalTurn)||1)});
   registerWorldRivalDemonLordActors(
    generated.records.map(record=>buildRivalDemonLordWorldRaidActor(record,state.day||1)),state.day||1
   );
@@ -2634,6 +2704,7 @@ async function initializeRivalDemonLordCohorts(){
   return state.world.demonLordCohorts;
  })().catch(error=>{
   if(state?.world)state.world.demonLordCohorts={...(state.world.demonLordCohorts||{}),schemaVersion:1,ready:false,status:"failed",error:String(error?.message||error)};
+  updateRivalDemonLordMenuProgress({phase:"failed",error:String(error?.message||error)});
   renderGame();
   console.error("Rival Demon Lord generation failed:",error);
   alert("Rival Demon Lord initialization failed: "+String(error?.message||error)+". The game clock and saving remain disabled to avoid an incomplete world.");
