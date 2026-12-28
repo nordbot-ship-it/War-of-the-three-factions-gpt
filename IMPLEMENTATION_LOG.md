@@ -1473,3 +1473,46 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Player conquest UI, persistence, and integration tests: `91c3873d558464f24cff341999461ac906d77a83`, `9b5e645df7c7b127c0f6c46a3c6d8b72ee402b71`, `1130daf460913f850a26caba06988622e80b4716`, `37eb2312095b64790a02d964df2e53579f4becbe`.
 - Cache refresh: `9e7896399fdafd738da6659341c0bff08b34f666`.
 
+## 2026-12-27 — Deterministic betrayal/abandonment departure, victim-led fallback, and two-member source rehoming
+
+**Status:** Implemented and verified on `main`.  
+**Requirements-first specification amendment:** `72d621e72d31af6daec339d8490d1e4a1a427de0`.  
+**Final gameplay/test commit:** `0e445be40204ad18526fcd1db184da9cfed765bf`.  
+**Save rule:** No save format, IndexedDB schema, or IndexedDB version change.
+
+### Behavior implemented
+
+- Replaced the incorrect old-party replenishment callback with the canonical engine method `resolveForcedPartyDeparture`. A forced leaver is never used to recruit a replacement into the offending party.
+- When an eligible existing party accepts the victim, transfer the victim only. The destination must be active/available, roster-unique, below 20 members, not already touched during the review, and its adjusted appeal must be no more than eight points below the source-party appeal. Foreign destinations still require reciprocal friendly/cooperative/allied country relations and explicit destination permission.
+- When no eligible party accepts, the leaver becomes leader of a new two-member persistent party with one new level-one canonical Human Adventurer from their own country's reserve. The companion is created by the normal engine constructor, registered in the country Adventurer list, assigned to the new party, and included in the local rank-pool synchronization.
+- For a source party that had exactly two members, both original members are independently resolved in the same operation. The remaining member can move to a distinct eligible existing party or create a separate new party with their own reserve companion. Neither person is joined to the other's newly created party or a destination party already touched in that review. The old two-member source-party record is deleted.
+- For a source party of three or more, only the recorded victim leaves and the other two or more members remain together; the source leader is repaired if needed.
+- The two-member operation consumes two slots from the existing per-country move budget. If fewer than two slots remain, the entire pair is deferred to the next scheduled review instead of partially processed.
+- If no destination accepts and no reserve companion is available, the person remains active and unassigned. No negative population values, fabricated residents, or invalid singleton party records are created.
+- For each companion recruited, country/global reserve counts decrease by one and active Adventurer/population counts increase by one. Country current population and global total population are unchanged. The helper refreshes the country's rank pool.
+- The ten-day cadence, direct offender ID matching, deterministic 100% departure, foreign-border restrictions, and ordinary low-Trust/low-Bond behavior remain intact.
+
+### Files changed
+
+- `engine.js` — replaced source-party singleton replenishment with canonical victim-led party resolution and reserve-to-active accounting.
+- `world-raid-scheduler.js` — deterministic destination acceptance/fallback, independent two-member source resolution, source-party cleanup, event details, and atomic move-budget guard.
+- `index.html`, `dev.html` — runtime resolver bridge and cache refresh for scheduler, iframe, and engine.
+- `tests/world-raid-scheduler.test.cjs` — regressions for betrayal and abandonment, source parties of two and three, victim/survivor independent placement, separate fallback parties, distinct accepting parties, one-reserve ordering, no-reserve cleanup, diplomacy restrictions, and atomic move-budget deferral.
+- `tests/named-adventurers.test.cjs` — canonical companion creation, country/global population and rank-pool accounting, old-party deletion, no-reserve behavior, and save/load round-trip.
+- `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md` — requirements, verified runtime behavior, and lasting party lifecycle rules.
+
+### Validation
+
+- GitHub Actions **Tactical skill AI checks run #1658** (run ID `52191865245`) at code/test head `0e445be40204ad18526fcd1db184da9cfed765bf`: **500 tests passed, 0 failed**.
+- `node --check` for engine/scheduler and embedded `index.html` / `dev.html` syntax checks: **passed** in the same workflow.
+- The preceding full run #1657 passed 499/499 before the final atomic-budget regression was added. The first interim run #1653 had one failed hard-coded fixture expectation in the one-reserve test; that test was corrected to compare with captured starting counters. The final run #1658 is fully green.
+- Save/load round-trip for the new party and canonical companion passed. No save schema/version migration or IndexedDB change was introduced.
+
+### Implementation commits
+
+- Specification amendment: `72d621e72d31af6daec339d8490d1e4a1a427de0`.
+- Engine resolver: `f9879f93118acfdd7157272eaf2457290aa2c869`.
+- Scheduler implementation and event metadata refinement: `c02e456f0032018e997423d98a077366bc76a7df`, `cf049da6d9d0db82dfc737e5a6834270b60b9c0a`.
+- Runtime bridge/cache refresh: `f5e03aeb18ab2f5aa1eab55312afb0fc9accd293`, `28674cef476f1f484e239d0f77f10f7af84226a9`.
+- Scheduler/engine regression tests: `54d3fd9f5aa9ebb4cc78fecdf8efd6df0404e2c5`, `70553799f278eeeb99981fcfc4c5738bdd088ca1`, `2e8675756ac8c2b3f5a2707c0a92245bdaaea36c`, `0e445be40204ad18526fcd1db184da9cfed765bf`.
+- Lasting system/design documentation: `717068554db653415e9be9fbbe7226dce4b62f32`, `0c977b992aaac2f14b238cf6dcd80e5346106ac3`.
