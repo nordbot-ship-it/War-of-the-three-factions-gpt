@@ -1,6 +1,6 @@
 ## Current task — Diagnose stalled Rival Demon Lord startup with lifecycle and per-Lord progress (2026-12-27)
 
-**Status:** Approved; specification recorded before source edits.  
+**Status:** Complete. Implementation and regression coverage are committed; final CI is green.  
 **Verified `main` baseline:** `9175d0f4158eb04f171d2f3264bde41bda1d6045`. The current files were re-fetched from `main`, including `index.html`, `rival-worker.js`, `rival-runner.js`, `demon-lord-simulation.js`, the existing menu progress test, and configured CI workflow.  
 **User-observed issue:** After all 4,999 rival records were generated and stored, the menu remained at “Starting strategic simulation” for several minutes. This generation counter is not proof that the strategic pass has started or completed.
 
@@ -37,6 +37,15 @@
 ### Save compatibility and risk controls
 
 No save-format change, IndexedDB version/schema change, migration, local/cloud save behavior change, or persistent simulation-state field is planned. The new Lord identifiers and timing values are transient progress events/UI state only. The diagnostic stale warning never stops simulation or enables saving/passing turns.
+
+### Implementation and verification
+
+- **Requirements-first spec commit:** `222b7b482e80d2660f024f3386169af63219a0bf`.
+- **Implementation commits:** `7ac30e08b50f9b218568507008f9463a7509780b`, `e2af471319ea70c5b361a226eccac271e5bb6b90`, `46a09fcf71f6b548e62f3fdfa36d36639800fce2`, `50a315fe3cd7937908f6c1a55b3ea551b81153b4`, `d0dde8140de86b4873d710fd1900c8eb5a798594`, `c622da648ceac89f012ee30d25fc8764677d4322`, `963ef9b00e241cd971a44debe91c2cd94bc63349`, `673e550ed06ba62ebbf35f6698660e98006b3910`, `d7c7d9d150ab3bfef9546c6ad7a6001f862fdc14`, `37f5e3f38b6c9cbfe88c8f4cbf0092b677845698`, `2238e987a1d74e85ab1206027eb0cde7de85f3dc`, `f1ef332d6878c61d36aaaeb09a3d2db510bd9968`, `d9a50f593443276989f1362adff02ff95774d6a1`, and `92d355aeec1bac38f0bf332fece56b4e96cf7da2).
+- **Final verified code head:** `92d355aeec1bac38f0bf332fece56b4e96cf7da2`.
+- **GitHub Actions run #1746** (run ID `52213771898`): **532 tests passed, 0 failed, 0 skipped**. The JavaScript syntax check (including inline `index.html` script) and embedded `dev.html` dungeon UI syntax check both passed.
+- The first validation run exposed a menu-stage assertion mismatch and a Worker/module cache-version mismatch. Both were corrected; the final run above passed.
+- **Save compatibility:** unchanged. No save serialization, database schema/version, migration, local/cloud storage, or save/turn gating changes. New progress/timing data is transient only.
 
 ---
 
