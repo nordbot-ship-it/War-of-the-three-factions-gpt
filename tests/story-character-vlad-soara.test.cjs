@@ -345,7 +345,17 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
     "Aura Knight's first active skill is granted immediately on specialization");
 
   let manaReachedSAt = null;
-  const postSpecializationAwards = levelTo(100, level => 3, () => {
+  const postSpecializationAwards = levelTo(100, level => 3, currentLevel => {
+    if (currentLevel === 83) {
+      assert.equal(vlad.statRanks.Mana, "A");
+      assert.equal(vlad.statProgress.Mana, 99,
+        "Mana has exactly 99 of the 100 points needed for A→S at level 83");
+    }
+    if (currentLevel === 84) {
+      assert.equal(vlad.statRanks.Mana, "S",
+        "Mana must become S as the first SP is invested at level 84");
+      assert.equal(vlad.statInvestment.Mana, 100);
+    }
     if (manaReachedSAt === null && vlad.statRanks.Mana === "S") manaReachedSAt = vlad.level;
   });
   assert.equal(postSpecializationAwards.length, 50);
