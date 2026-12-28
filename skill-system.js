@@ -316,14 +316,14 @@
     return String(plan.types||"").split("").slice(0,10).map(code=>decode[code]||"physical");
   }
   const AURA_KNIGHT_ACTIVE = Object.freeze([
-    {name:"Crescent Severance",description:"Projects a crescent-shaped Aura Blade slash that can strike an enemy up to 5 tiles away. Has a 35% chance to Rend the target.",actionType:"ranged",damageMultiplier:1.45,range:5,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.35,amount:12}]},
-    {name:"Horizon Split",description:"Unleashes a powerful projected Aura Blade slash that can strike an enemy up to 6 tiles away. Has a 30% chance to Weaken the target.",actionType:"ranged",damageMultiplier:1.58,range:6,costs:{hp:0,stamina:18,mana:24},isMagical:true,statusEffects:[{key:"weakened",chance:.3,amount:12}]},
+    {name:"Crescent Severance",description:"Projects a crescent-shaped Aura Blade slash. Has a 35% chance to Rend the target.",actionType:"ranged",damageMultiplier:1.45,range:5,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.35,amount:12}]},
+    {name:"Horizon Split",description:"Unleashes a powerful projected Aura Blade slash. Has a 30% chance to Weaken the target.",actionType:"ranged",damageMultiplier:1.58,range:6,costs:{hp:0,stamina:18,mana:24},isMagical:true,statusEffects:[{key:"weakened",chance:.3,amount:12}]},
     {name:"Armor-Splitting Draw",description:"Draws the longsword through a nearby enemy with an aura-coated cut. Has a 65% chance to Rend the target.",actionType:"physical",damageMultiplier:1.78,range:1,costs:{hp:0,stamina:26,mana:22},isMagical:true,statusEffects:[{key:"rended",chance:.65,amount:18}]},
     {name:"Thousandfold Cut",description:"Delivers a rapid succession of close-range sword cuts. Has a 40% chance to cause Bleeding.",actionType:"physical",damageMultiplier:1.48,range:1,costs:{hp:0,stamina:24,mana:8},isMagical:false,statusEffects:[{key:"bleeding",chance:.4,amount:12}]},
-    {name:"Flash Advance",description:"Surges forward with an aura-reinforced step and strikes an enemy up to 2 tiles away. Has a 25% chance to Disorient the target.",actionType:"physical",damageMultiplier:1.34,range:2,costs:{hp:0,stamina:16,mana:14},isMagical:true,statusEffects:[{key:"disoriented",chance:.25,duration:1}]},
-    {name:"Returning Edge",description:"Sends a curved Aura Blade slash toward an enemy up to 5 tiles away. Has a 50% chance to Mark the target for 2 turns.",actionType:"ranged",damageMultiplier:1.38,range:5,costs:{hp:0,stamina:12,mana:16},isMagical:true,statusEffects:[{key:"marked",chance:.5,duration:2}]},
+    {name:"Flash Advance",description:"Surges forward with an aura-reinforced step and strikes a nearby enemy. Has a 25% chance to Disorient the target.",actionType:"physical",damageMultiplier:1.34,range:2,costs:{hp:0,stamina:16,mana:14},isMagical:true,statusEffects:[{key:"disoriented",chance:.25,duration:1}]},
+    {name:"Returning Edge",description:"Sends a curved Aura Blade slash toward a distant enemy. Has a 50% chance to Mark the target for 2 turns.",actionType:"ranged",damageMultiplier:1.38,range:5,costs:{hp:0,stamina:12,mana:16},isMagical:true,statusEffects:[{key:"marked",chance:.5,duration:2}]},
     {name:"Severing Line",description:"Channels aura through the longsword to deliver a focused straight-line cut. Has a 35% chance to Weaken the target.",actionType:"physical",damageMultiplier:1.62,range:1,costs:{hp:0,stamina:22,mana:12},isMagical:true,statusEffects:[{key:"weakened",chance:.35,amount:14}]},
-    {name:"Sword Echo",description:"Releases a projected sword echo that can strike an enemy up to 4 tiles away. Has a 30% chance to Rend the target.",actionType:"ranged",damageMultiplier:1.42,range:4,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.3,amount:10}]},
+    {name:"Sword Echo",description:"Releases a projected sword echo that travels outward toward a distant enemy. Has a 30% chance to Rend the target.",actionType:"ranged",damageMultiplier:1.42,range:4,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.3,amount:10}]},
     {name:"Aura Mantle",description:"Surrounds the knight in a hardened mana aura, granting Fortified and Powered Up for 2 turns.",actionType:"support",targetMode:"self",damageMultiplier:null,range:1,costs:{hp:0,stamina:0,mana:24},isMagical:true,statusEffects:[{key:"fortified",chance:1,duration:2},{key:"powered_up",chance:1,duration:2}]},
     {name:"Body of the Unbroken Star",description:"Channels aura through the knight's body, granting Hasted and Inspired for 2 turns.",actionType:"support",targetMode:"self",damageMultiplier:null,range:1,costs:{hp:0,stamina:12,mana:28},isMagical:true,statusEffects:[{key:"hastened",chance:1,duration:2},{key:"inspired",chance:1,duration:2}]}
   ]);
@@ -452,7 +452,7 @@
     return (Number.isInteger(rounded)?String(rounded):rounded.toFixed(1))+"%";
   }
   function displayStatus(effect){
-    return STATUS_DISPLAY_NAMES[effect?.key]||String(effect?.key||"effect").replace(/_/g," ").replace(/\\b\\w/g,ch=>ch.toUpperCase());
+    return STATUS_DISPLAY_NAMES[effect?.key]||String(effect?.key||"effect").replace(/_/g," ").replace(/\b\w/g,ch=>ch.toUpperCase());
   }
   function statusEffectSentence(effect,targetMode=""){
     const key=String(effect?.key||"");
