@@ -122,6 +122,24 @@ test("legacy full skill definitions refresh from the stable class catalogue ID w
   assert.equal(restored.player.name, "Legacy Skill Holder");
 });
 
+test("combat UI shows every declared skill resource and disables skills the caster cannot afford", () => {
+  const dungeon = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  assert.match(dungeon, /E\.combatSkillCostsFor\?\.\(state\.player,skill/);
+  assert.match(dungeon, /hpCost>0\?"HP "\+hpCost/);
+  assert.match(dungeon, /staminaCost>0\?"STA "\+staminaCost/);
+  assert.match(dungeon, /manaCost>0\?"MANA "\+manaCost/);
+
+  const mixed = auraKnight.active.find(skill =>
+    Number(skill.staminaCost) > 0 && Number(skill.manaCost) > 0
+  );
+  assert.ok(mixed, "Aura Knight exposes a mixed-resource active skill");
+  const state = createState();
+  const resolved = E.combatSkillCostsFor(state.player, mixed, 10);
+  assert.ok(resolved.costs.stamina > 0);
+  assert.ok(resolved.costs.mana > 0);
+  assert.equal(resolved.costs.hp, 0);
+});
+
 test("player initialization rejects blank names, invalid genders, and skills outside the Aura Knight active pool", () => {
   const selected = startingSkills[0];
   assert.throws(() => createState({
