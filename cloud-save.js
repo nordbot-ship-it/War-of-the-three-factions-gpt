@@ -99,15 +99,31 @@
     return map.get(saveKey);
   }
 
-  async function compressRow(row) {
-    if (!String(row.record_key).startsWith(COHORT_PREFIX) || !globalThis.LordRecords) return row;
-    const packed = await globalThis.LordRecords.pack(row.payload);
-    if (!packed || !packed.lordGzip) return row;
+  const toBase64 = bytes => {
     let binary = "";
-    for (let i = 0; i < packed.lordGzip.length; i += 0x8000) {
-      binary += String.fromCharCode.apply(null, packed.lordGzip.subarray(i, i + 0x8000));
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  };
+
+  // Demon Lord records and any other record over about 1 MB are sent gzipped.
+  async function compressRow(row) {
+    const lord = String(row.record_key).startsWith(COHORT_PREFIX);
+    if (lord && row.payload && row.payload.lordGzip) {
+      return { record_key: row.record_key, payload: { lordGzip64: toBase64(row.payload.lordGzip) } };
     }
-    return { record_key: row.record_key, payload: { lordGzip64: btoa(binary) } };
+    if (typeof CompressionStream !== "function") return row;
+    const text = JSON.stringify(row.payload);
+    if (!lord && text.length < 1024 * 1024) return row;
+    const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+    const data = toBase64(new Uint8Array(await new Response(stream).arrayBuffer()));
+    return { record_key: row.record_key, payload: lord ? { lordGzip64: data } : { gzip64: data } };
+  }
+
+  async function expandPayload(payload) {
+    if (!payload || typeof payload.gzip64 !== "string") return payload;
+    const bytes = Uint8Array.from(atob(payload.gzip64), ch => ch.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return JSON.parse(await new Response(stream).text());
   }
 
   function createClient(config) {
@@ -229,7 +245,11 @@
       let batch = [], chars = 0;
       const flush = async () => {
         if (!batch.length) return;
-        await rpc("append_game_save_records", { p_snapshot_id: snapshotId, p_records: batch });
+        try {
+          await rpc("append_game_save_records", { p_snapshot_id: snapshotId, p_records: batch });
+        } catch (error) {
+          throw new Error(error.message + " [v5, " + batch.length + " records, first " + batch[0].record_key.slice(0, 40) + "]");
+        }
         batch = []; chars = 0;
       };
       for (const record of records) {
@@ -259,6 +279,7 @@
     COHORT_PREFIX,
     CHUNK_REFS_KEY,
     CloudSaveConflictError,
+    expandPayload,
     buildSnapshotRecords,
     restoreSnapshotRecords,
     localSaveNeedsConflict,

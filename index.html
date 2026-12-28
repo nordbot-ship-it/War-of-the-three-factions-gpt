@@ -166,7 +166,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="save-chunks.js?v=2"></script>
 <script src="lord-records.js?v=1"></script>
 <script src="cloud-save-config.js?v=1"></script>
-<script src="cloud-save.js?v=4"></script>
+<script src="cloud-save.js?v=5"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -283,10 +283,13 @@ async function restoreCloudSaveRecords(latest){
  if(!saveKey)throw new Error("The cloud snapshot is missing its save-slot metadata.");
  const db=await openSaveDatabase(),existingChunkRefs=await saveDbGet(db,window.CloudSave.CHUNK_REFS_KEY)||{};let mainSave=null;
  const records=[];
- for(const row of latest.records)records.push(String(row?.record_key||"").startsWith(window.CloudSave.COHORT_PREFIX)
+ for(const source of latest.records){
+  const row={...source,payload:await window.CloudSave.expandPayload(source.payload)};
+  records.push(String(row?.record_key||"").startsWith(window.CloudSave.COHORT_PREFIX)
   ?{...row,payload:row.payload?.lordGzip64
    ?{lordGzip:Uint8Array.from(atob(row.payload.lordGzip64),ch=>ch.charCodeAt(0))}
    :await window.LordRecords.pack(row.payload)}:row);
+ }
  await new Promise((resolve,reject)=>{
   const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
   window.CloudSave.restoreSnapshotRecords(records,saveKey,(key,value)=>store.put({id:key,value}))
@@ -295,7 +298,7 @@ async function restoreCloudSaveRecords(latest){
   tx.onerror=()=>reject(tx.error||new Error("Could not restore the cloud save to this device."));
   tx.onabort=()=>reject(tx.error||new Error("Cloud save restoration was aborted."));
  });
- const cloudChunkRefs=latest.records.find(row=>row.record_key===window.CloudSave.CHUNK_REFS_KEY)?.payload||{};
+ const cloudChunkRefs=records.find(row=>row.record_key===window.CloudSave.CHUNK_REFS_KEY)?.payload||{};
  await saveDbPut(db,window.CloudSave.CHUNK_REFS_KEY,{...existingChunkRefs,...cloudChunkRefs});
  await saveDbPut(db,"cloud_save_state",{revision:Number(latest.head.revision)||0,saveKey,seed:mainSave?.seed??latest.snapshot.metadata?.seed??null,lastSyncedAt:new Date().toISOString(),snapshotId:latest.head.snapshot_id});
  await saveDbDelete(db,"cloud_save_pending").catch(()=>{});
