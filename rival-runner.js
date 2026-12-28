@@ -764,6 +764,29 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     syncRivalDemonLordRecordFromState(lord,sim);
     return result;
    },
+   onTerritoryGroupCommand:(lord,command,context)=>{
+    let sim=runtimeStates.get(lord.id);
+    if(!sim){
+     sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{
+      country:"Chaos",countryId:"chaos",lat:0,lng:0
+     });
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     runtimeStates.set(lord.id,sim);
+    }
+    const copyFields=["territoryGroupId","assignedGroupCommanderId","groupCommandPosture","isTerritoryOverseer","stationTerritoryId","assignedTerritoryId"];
+    const copyMetadata=(target,source)=>{
+     if(!target||!source)return;
+     for(const key of copyFields)if(source[key]!==undefined)target[key]=JSON.parse(JSON.stringify(source[key]));
+    };
+    const units=new Map((lord.armies?.stacks||[]).map(unit=>[String(unit.id),unit]));
+    for(const unit of sim.units||[])copyMetadata(unit,units.get(String(unit.id)));
+    const vassals=new Map((lord.vassals||[]).map(vassal=>[String(vassal.id),vassal]));
+    for(const vassal of sim.vassals||[])copyMetadata(vassal,vassals.get(String(vassal.id)));
+    sim.player.territoryGroups=JSON.parse(JSON.stringify(lord.territoryGroups||[]));
+    sim.player.territoryIds=[...(lord.territoryIds||[])];
+    sim.player.territoryCount=Math.max(1,Number(lord.territoryCount)||sim.player.territoryIds.length||1);
+    syncRivalDemonLordRecordFromState(lord,sim);
+   },
    getAvailableGroupActions:(lord,group,context)=>{
     const sim=runtimeStates.get(lord.id);
     if(!sim)throw new Error("Rival Demon Lord simulation state was not initialized for delegated group "+group.id+".");
@@ -783,6 +806,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      ?String(group.dungeonCommandTerritoryId):territoryIds[0];
     group.dungeonLayouts=group.dungeonLayouts&&typeof group.dungeonLayouts==="object"?group.dungeonLayouts:{};
     if(!group.dungeonLayouts[tileId])group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
+    sim.player.territoryGroups=JSON.parse(JSON.stringify(lord.territoryGroups||[]));
     const savedDungeon=sim.dungeon,savedDpUsed=sim.player.dpUsed;
     try{
      sim.dungeon=JSON.parse(JSON.stringify(group.dungeonLayouts[tileId]));
@@ -818,6 +842,8 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
      group.lastDungeonManagementDay=Math.max(1,Number(context.day)||1);
      group.lastDungeonManagerVassalId=String(overseer.id);
+     sim.player.territoryGroups=JSON.parse(JSON.stringify(lord.territoryGroups||[]));
+     syncRivalDemonLordRecordFromState(lord,sim);
      return {...result,event:"Overseer "+String(overseer.name||overseer.id)+" organized dungeon "+tileId+": "+String(result.actionId||action.id)};
     }finally{
      sim.dungeon=savedDungeon;
