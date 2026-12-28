@@ -2774,7 +2774,7 @@ The existing tests validate important individual bridges, but they do not establ
 
 ## Current task — Deterministic party departure after recorded betrayal or abandonment
 
-**Status:** User-approved; implementation in progress. The latest clarification also requires any sole survivor of a two-member source party to be rehomed with the same acceptor-or-new-party fallback as the original victim.  
+**Status:** Implemented and verified on `main`. GitHub Actions run #1658 (`52191865245`) passed all 500 tests; JavaScript and embedded dungeon-page syntax checks passed. The final source/test commit is `0e445be40204ad18526fcd1db184da9cfed765bf`.  
 **Date:** 2026-12-26 (America/Los_Angeles).  
 **Verified pre-change main commit:** `3e480e510e69706b3078ce4167e92dfc9bbf8412`.  
 **Save rule:** Preserve save compatibility. Do not change IndexedDB schema/version or introduce a save migration.
@@ -2925,3 +2925,13 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 - Infinite AP ON sets player AP to 1,000,000; OFF restores AP to the current normal AP maximum. Spending AP after enabling it remains supported by the existing AP system.
 - Existing game saves remain loadable and savable without a format-version, schema-version, or IndexedDB upgrade.
 - Add automated regression coverage for TEST-tab rendering/wiring, both level settings, complete reveal/clear isolation, Demon Lord cohort loading, and AP toggle on/off behavior.
+
+
+### Implementation verification — forced betrayal/abandonment departure
+
+- Implemented the victim-led new-party fallback and the additional two-member-source survivor rehoming rule.
+- A two-member source party resolves both members independently and atomically; each may join a distinct eligible destination or create a separate new party with their own level-one reserve companion. The old party is removed.
+- A source party with three or more members keeps its remaining members together. No-reserve fallbacks stay active/unassigned.
+- Reserve-to-active population accounting is performed through the canonical engine Adventurer constructor and rank-pool synchronization. No total population increase, save-format change, IndexedDB migration, or schema-version bump.
+- Final verified code/test head: `0e445be40204ad18526fcd1db184da9cfed765bf`.
+- Final GitHub Actions verification: run #1658, ID `52191865245`: **500 passed, 0 failed**; JavaScript syntax and embedded `index.html` / `dev.html` syntax checks passed.
