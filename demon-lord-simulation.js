@@ -86,14 +86,14 @@
     const count=Math.max(1,Math.floor(Number(territoryGroupCount)||1));
     return Math.pow(0.5,count-1);
   }
-  function getMaximumAP(level,totalTerritories,territoryGroupCount=1){
+  function getMaximumAP(level,totalTerritories,territoryGroupCount=1,surrenderBonus=0){
     const safeLevel=Math.max(1,Math.floor(Number(level)||1));
     const territoryCount=Math.max(1,Math.floor(Number(totalTerritories)||1));
     const nominal=100*(safeLevel+Math.max(0,territoryCount-1));
-    return Math.floor(nominal*territoryGroupAPMultiplier(territoryGroupCount));
+    return Math.floor(nominal*territoryGroupAPMultiplier(territoryGroupCount))+Math.max(0,Math.floor(Number(surrenderBonus)||0));
   }
-  function getSimulationAPBudget(level,totalTerritories,territoryGroupCount=1){
-    return getMaximumAP(level,totalTerritories,territoryGroupCount)*SIMULATED_TURNS_PER_COHORT_CYCLE;
+  function getSimulationAPBudget(level,totalTerritories,territoryGroupCount=1,surrenderBonus=0){
+    return getMaximumAP(level,totalTerritories,territoryGroupCount,surrenderBonus)*SIMULATED_TURNS_PER_COHORT_CYCLE;
   }
   function adjustRemainingSimulationAP(remainingAP,oldMaximumAP,newMaximumAP,remainingFraction){
     const fraction=Math.max(0,Math.min(1,Number(remainingFraction)||0));
@@ -204,7 +204,7 @@
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
       armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
-      ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0},
+      ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0,surrenderBonus:0,surrenderBonusOfferIds:[]},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
       relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId:mainCohort,subCohortId:subCohort,status:"active",
       scheduler:{lastSimulatedGlobalTurn:0,lastSimulatedDay:0,lastSimulatedSubCohort:null,nextSimulationGlobalTurn:null,pendingEvents:[]}
@@ -328,7 +328,7 @@
     if(warManagement?.processTerritoryGroups)warManagement.processTerritoryGroups(lord,day);
     const groupReview=reviewTerritoryGroups(lord,day);
     const groupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
-    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount);
+    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount,lord.ap?.surrenderBonus);
     const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
     const cycleStartTurn=simulationGlobalTurn,cycleEndTurn=simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1;
     const lockStart=Math.max(0,Math.floor(Number(lord.divineWarAPLockStartTurn)||0));
@@ -416,7 +416,7 @@
       history.push({id:String(selected.id),apCost:cost,result:result.event||null});
       reportLordActionProgress();
       const nextGroupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
-      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,nextGroupCount);
+      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,nextGroupCount,lord.ap?.surrenderBonus);
       if(nextMaximumAP!==maximumAP){
         const oldCycleBudget=maximumAP*Math.max(1,availableTurns);
         const remainingFraction=oldCycleBudget>0?remainingAP/oldCycleBudget:0;
@@ -491,7 +491,7 @@
           const previousDay=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedDay)||0));
           const lastSimulatedTurn=previousGlobalTurn>0?previousGlobalTurn:previousDay*3;
           let recordStatus="skipped",heartbeatTimer=null;
-          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
+          if(lord&&!["dead","absorbed","vassalized","surrendered"].includes(String(lord.status||"active").toLowerCase())&&lastSimulatedTurn<nextTurn){
             const lordStartedAt=Date.now();
             if(typeof strategy.onLordHeartbeat==="function"){
               const heartbeatInterval=Math.max(1000,Math.floor(Number(strategy.lordHeartbeatIntervalMs)||5000));
