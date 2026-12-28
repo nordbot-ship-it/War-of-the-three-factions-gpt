@@ -259,7 +259,7 @@ function uiIconEntry(name){
  image.onerror=()=>{
   if(entry.retries<2){
    entry.retries++;
-   entry.src='assets/icons/'+key+'.png?v=small-1&retry='+entry.retries;
+   entry.src='https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@main/assets/icons/'+key+'.png?v=small-1&retry='+entry.retries;
    image.src=entry.src;
   }
  };
@@ -275,7 +275,7 @@ document.addEventListener('error',event=>{
  const retries=Number(image.dataset.iconRetries||0);
  if(retries<2){
   image.dataset.iconRetries=String(retries+1);
-  image.src='assets/icons/'+encodeURIComponent(image.dataset.iconName||'')+'.png?v=small-1&retry='+(retries+1);
+  image.src='https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@main/assets/icons/'+encodeURIComponent(image.dataset.iconName||'')+'.png?v=small-1&retry='+(retries+1);
   return;
  }
  const fallback=document.createElement('span');
