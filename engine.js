@@ -9975,7 +9975,8 @@ function blockRatingFor(unit,category="melee") {
           const statusKeys=u=>(u.statusEffects||[]).map(effect=>effect.key);
           const unlockedSkillIds=[...(enemy.classProgression?.unlockedSkills||[]),...(enemy.classProgression?.unlockedUltimates||[])];
           const currentRoster=skillCatalogue?.classes?.[enemy.classProgression?.currentClassId];
-          const unlockedSkills=skillSystem.getUnlockedSkills?skillSystem.getUnlockedSkills(enemy,skillCatalogue):(currentRoster?[...currentRoster.active,...Object.values(skillCatalogue.ultimates||{}).flat()].filter(skill=>unlockedSkillIds.includes(skill.id)):[]);
+          const passives=creaturePassiveModifiers(enemy);
+          const unlockedSkills=skillSystem.getUnlockedSkills?skillSystem.getUnlockedSkills(enemy,skillCatalogue):(currentRoster?[...currentRoster.active,...(currentRoster.ultimates||[])].filter(skill=>unlockedSkillIds.includes(skill.id)):[]);
           const doctrine=party.leaderDoctrine||{};
           const relation=raidLeader&&enemy.id!==raidLeader.id?getRelationship(s,enemy.id,raidLeader.id):{trust:0,bond:0};
           const trustFactor=clamp((Number(relation.trust)-20)/65,0,1),bondFactor=clamp((Number(relation.bond)-15)/65,0,1);
@@ -9995,9 +9996,15 @@ function blockRatingFor(unit,category="melee") {
           const skillActions=[];
           for(const skill of unlockedSkills){
             const isSupport=skill.actionType==="support";
+             const costState={hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||Number(enemy.hp)||1,
+               stamina:Number(enemy.stamina??staminaCap),mana:Number(enemy.mana??manaCap),bp:Number(enemy.turnBP)||0,
+               staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier};
+             const declaredCosts=skillSystem.resolveSkillCosts(skill,costState);
+             if(!skillSystem.canAffordSkillCosts(skill,costState,declaredCosts))continue;
             if(isSupport){
               const effects=(skill.statusEffects||[]).map(effect=>effect.key).filter(key=>key!=="cleansed");
               for(const friend of supportFriends){
+                 if(skill.targetMode==="self"&&friend.id!==enemy.id)continue;
                 const d=distance(enemy.position,friend.position);if(d>Math.max(0,Number(skill.range)||0))continue;
                 const friendStatuses=statusKeys(friend),missingHp=Math.max(0,Number(friend.maxHp)-Number(friend.hp));
                 const projected=skillSystem.resolveValues(skill,staffRatingFor(enemy),{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
@@ -10020,7 +10027,8 @@ function blockRatingFor(unit,category="melee") {
                   incomingThreat:incoming,allyHasNegativeStatus:cleansable,
                   allyHasDangerousNegativeStatus:cleansable&&friendStatuses.some(key=>dangerousNegativeKeys.includes(key)),
                   hasUsefulBuffTarget:missingBuff,allyNeedsBuff:missingBuff,targetStatuses:friendStatuses,
-                  emergencySupport:!!emergency,mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),
+                  hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||1,targetIsSelf:friend.id===enemy.id,
+                   staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier,emergencySupport:!!emergency,mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),
                   manaReserve,staminaReserve,bp:Number(enemy.turnBP||0),bpReserve,
                   resourceConservation:resourceConservationScore(enemy),
                   staminaReservePressure,manaReservePressure,saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding"
@@ -10040,7 +10048,8 @@ function blockRatingFor(unit,category="melee") {
                   distance:d,targetPresent:true,targetMaxHp:target.maxHp||100,targetDangerous,targetControlled:controlled,
                   targetStatuses:effects,targetAffinity:target.elementalAffinity||null,
                   targetHealthRatio:target.hp/Math.max(1,target.maxHp),targetPriority:targetPriority(target)/5,targetRankScore:({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0)*2,
-                  mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),manaReserve,staminaReserve,
+                  hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||1,targetIsSelf:false,
+                   staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier,mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),manaReserve,staminaReserve,
                   bp:Number(enemy.turnBP||0),bpReserve,weaponDamage:physicalAttackPower(enemy,1,1),
                   staffRating:staffRatingFor(enemy),magicMultiplier:combatStatValue(enemy,"magic",10).multiplier,
                   resourceConservation:resourceConservationScore(enemy),staminaReservePressure,manaReservePressure,
@@ -10064,17 +10073,17 @@ function blockRatingFor(unit,category="melee") {
             const skillTarget=chosenAction.target;
             const skillRange=Math.max(0,Number(chosenSkill.range)||0);
             const skillDistance=skillTarget?.position?distance(enemy.position,skillTarget.position):0;
-            const actionCost=Math.max(1,Math.ceil(Number(chosenSkill.bpCost)||attackCost));
-            const physicalSkill=chosenSkill.actionType==="physical"||chosenSkill.actionType==="ranged";
-            const resourceCost=physicalSkill?Number(chosenSkill.staminaCost)||0:Number(chosenSkill.manaCost)||0;
-            const resourceKey=physicalSkill?"stamina":"mana";
-            const resourceAvailable=resourceKey==="stamina"?Number(enemy.stamina??effectiveMaxStamina(enemy)):Number(enemy.mana??effectiveMaxMana(enemy));
-            const resourceCap=resourceKey==="stamina"?effectiveMaxStamina(enemy):effectiveMaxMana(enemy);
-            const resourceReserveOk=true;
-            if(skillTarget&&skillDistance<=skillRange&&enemy.turnBP>=actionCost&&resourceAvailable>=resourceCost){
+            const chosenCostState={hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||Number(enemy.hp)||1,
+              stamina:Number(enemy.stamina)||0,mana:Number(enemy.mana)||0,bp:Number(enemy.turnBP)||0,
+              staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier};
+            const chosenCosts=skillSystem.resolveSkillCosts(chosenSkill,chosenCostState);
+            const actionCost=Math.max(1,Math.ceil(chosenCosts.bp||attackCost));
+            if(skillTarget&&skillDistance<=skillRange&&skillSystem.canAffordSkillCosts(chosenSkill,chosenCostState,chosenCosts)){
               enemy.turnBP-=actionCost;
-              if(resourceKey==="stamina")enemy.stamina=Math.max(0,resourceAvailable-resourceCost);
-              else if(resourceCost>0)drainMana(enemy,resourceCost);
+              if(chosenCosts.hp>0)enemy.hp=Math.max(0,Number(enemy.hp||0)-chosenCosts.hp);
+              if(chosenCosts.stamina>0)enemy.stamina=Math.max(0,Number(enemy.stamina||0)-chosenCosts.stamina);
+              if(chosenCosts.mana>0)drainMana(enemy,chosenCosts.mana);
+              if(enemy.hp<=0){enemy.status="dead";b.log.unshift(enemy.name+" paid a lethal skill cost.");continue;}
               let skillHit=true,skillDamage=0;
               const rating=staffRatingFor(enemy);
               const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
