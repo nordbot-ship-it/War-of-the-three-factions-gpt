@@ -273,17 +273,63 @@
     if(!databaseId||!COHORT_IDS.includes(String(cohortId)))throw new Error("A valid legacy Demon Lord cohort key is required.");
     return "demonlord_cohort:"+String(databaseId)+":"+String(cohortId);
   }
+  function reviewTerritoryGroups(lord, currentDay) {
+    const result = { reviewed: false, consolidated: [], retained: [], skipped: [] };
+    if (!warManagement?.ensureTerritoryGroups || !warManagement?.evaluateTerritoryGroupRetention ||
+        !warManagement?.consolidateTerritoryGroup) return result;
+    const day = Math.max(1, Math.floor(Number(currentDay) || 1));
+    lord.scheduler = lord.scheduler && typeof lord.scheduler === "object" ? lord.scheduler : {};
+    const cadence = Math.max(1, Math.floor(Number(warManagement.TERRITORY_GROUP_REVIEW_DAYS) || 30));
+    const lastReviewDay = Math.max(0, Math.floor(Number(lord.scheduler.lastTerritoryGroupReviewDay) || 0));
+    if (lastReviewDay === 0) {
+      // Seed old saves with a review baseline instead of immediately restructuring
+      // an existing group as soon as its first new strategic cycle is processed.
+      lord.scheduler.lastTerritoryGroupReviewDay = day;
+      return result;
+    }
+    if (day - lastReviewDay < cadence) return result;
+    const groups = warManagement.ensureTerritoryGroups(lord).filter(group => group.id !== "main");
+    for (const group of groups) {
+      const overseerId = String(group.overseerVassalId || group.vassalIds?.[0] || "");
+      const overseer = (Array.isArray(lord.vassals) ? lord.vassals : []).find(vassal => String(vassal?.id || "") === overseerId);
+      // Missing/invalid oversight remains under the established seven-day forced
+      // unstaffed-collapse rule; it is not a voluntary AP-efficiency consolidation.
+      const status = String(overseer?.status || "loyal").toLowerCase();
+      if (!overseer || ["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(status) ||
+          Number(overseer.hp ?? overseer.maxHp ?? 1) <= 0 || overseer.expeditionId || overseer.intelMissionId) {
+        result.skipped.push({ groupId: group.id, reason: "no_available_overseer" });
+        continue;
+      }
+      const decision = warManagement.evaluateTerritoryGroupRetention(lord, group.id, { day });
+      if (decision.keep) {
+        group.lastRetentionReviewDay = day;
+        group.lastRetentionScore = decision.score;
+        result.retained.push({ groupId: group.id, score: decision.score });
+      } else {
+        const consolidation = warManagement.consolidateTerritoryGroup(lord, group.id);
+        result.consolidated.push({ ...consolidation, score: decision.score });
+      }
+    }
+    lord.scheduler.lastTerritoryGroupReviewDay = day;
+    result.reviewed = true;
+    return result;
+  }
+
   async function runLordStrategicCycle(lord,options={}){
     if(!lord||!lord.id)throw new Error("A persistent Demon Lord record is required.");
     const getAvailableActions=options.getAvailableActions||(()=>[]);
     const executeAction=options.executeAction||(()=>null);
+    const getAvailableGroupActions=options.getAvailableGroupActions||(()=>[]);
+    const executeGroupAction=options.executeGroupAction||(()=>null);
     const maxActions=Math.max(1,Math.floor(Number(options.maxActions)||1000));
+    const maxGroupActionsPerGroup=Math.max(0,Math.floor(Number(options.maxGroupActionsPerGroup??2)));
+    const day=Math.max(1,Math.floor(Number(options.day)||1));
     if(integerLevel(lord.level)>=TERRITORY_GROUP_LEVEL)lord.territoryGroupsUnlocked=true;
-    if(warManagement?.processTerritoryGroups&&Number.isFinite(Number(options.day)))
-      warManagement.processTerritoryGroups(lord,options.day);
+    if(warManagement?.processTerritoryGroups)warManagement.processTerritoryGroups(lord,day);
+    const groupReview=reviewTerritoryGroups(lord,day);
     const groupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
     let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount);
-    const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3+1)));
+    const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
     const cycleStartTurn=simulationGlobalTurn,cycleEndTurn=simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1;
     const lockStart=Math.max(0,Math.floor(Number(lord.divineWarAPLockStartTurn)||0));
     const lockEnd=Math.max(0,Math.floor(Number(lord.divineWarAPLockUntilTurn)||0));
@@ -291,12 +337,51 @@
       ?Math.max(0,Math.min(cycleEndTurn,lockEnd)-Math.max(cycleStartTurn,lockStart)+1):0;
     const availableTurns=Math.max(0,SIMULATED_TURNS_PER_COHORT_CYCLE-suppressedTurns);
     const initialBudget=maximumAP*availableTurns;
-    let remainingAP=initialBudget,actionsTaken=0,guard=0;
+    let remainingAP=initialBudget,actionsTaken=0,groupActionsTaken=0,guard=0;
     const history=[];
     if(suppressedTurns>0)history.push({id:"divine_war_ap_lock",apCost:0,result:suppressedTurns+" world turns of this cohort cycle cannot regenerate AP."});
+
+    // Overseer decisions use the same group-adjusted AP pool as the Demon Lord.
+    // They receive no personal AP allowance, do not regenerate AP, and cannot
+    // create AP. Only local dungeon-management actions are offered to them.
+    const troopCommand = warManagement?.commandTerritoryGroups
+      ? warManagement.commandTerritoryGroups(lord,day) : { commands: [], commandedGroups: 0 };
+    const delegatedGroups=(warManagement?.ensureTerritoryGroups
+      ? warManagement.ensureTerritoryGroups(lord).filter(group=>group.id!=="main") : []);
+    for(const group of delegatedGroups){
+      if(remainingAP<=0||maxGroupActionsPerGroup<=0)break;
+      const overseerId=String(group.overseerVassalId||group.vassalIds?.[0]||"");
+      const overseer=(Array.isArray(lord.vassals)?lord.vassals:[]).find(vassal=>String(vassal?.id||"")===overseerId);
+      if(!overseer||!troopCommand.commands?.some(command=>command.groupId===group.id&&command.status!=="uncommanded"||command.groupId===group.id&&command.overseerVassalId))continue;
+      let groupGuard=0;
+      while(remainingAP>0&&groupGuard++<maxGroupActionsPerGroup){
+        await yieldIfSliceUsed();
+        const context={day,globalTurn:simulationGlobalTurn,cycleEndTurn,remainingAP,maximumAP,
+          actionsTaken,groupActionsTaken,groupId:group.id,overseerId};
+        const available=await getAvailableGroupActions(lord,group,context);
+        const legal=(Array.isArray(available)?available:[]).filter(action=>{
+          const cost=Number(action?.apCost??action?.cost??0);
+          return action?.id&&Number.isFinite(cost)&&cost>0&&cost<=remainingAP;
+        });
+        if(!legal.length)break;
+        const personality=overseer.nationalLeadership||overseer.personality||{};
+        const selected=chooseStrategicAction(legal,overseer.playstyle?.id||group.playstyleId,
+          personality,options.seed||1,String(lord.id)+"|"+group.id+"|"+overseer.id+"|"+simulationGlobalTurn+"|"+groupActionsTaken);
+        if(!selected)break;
+        const result=await executeGroupAction(lord,group,overseer,selected,context);
+        if(!result||result.success===false)break;
+        const cost=Number(result.apCost??selected.apCost??selected.cost);
+        if(!Number.isFinite(cost)||cost<=0)break;
+        if(cost>remainingAP+1e-9)throw new Error("Territory overseer exceeded the shared Demon Lord AP budget: "+selected.id+".");
+        remainingAP=Math.max(0,remainingAP-cost);
+        groupActionsTaken++;
+        history.push({id:"group:"+group.id+":"+String(selected.id),apCost:cost,result:result.event||null});
+      }
+    }
+
     while(remainingAP>0&&guard++<maxActions){
       await yieldIfSliceUsed();
-      const available=await getAvailableActions(lord,{day:options.day,globalTurn:simulationGlobalTurn,cycleEndTurn:simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1,remainingAP,maximumAP,actionsTaken});
+      const available=await getAvailableActions(lord,{day,globalTurn:simulationGlobalTurn,cycleEndTurn,remainingAP,maximumAP,actionsTaken,groupActionsTaken});
       const legal=(Array.isArray(available)?available:[]).filter(action=>{
         const cost=Number(action?.apCost??action?.cost??0);
         return action?.id&&(!Number.isFinite(cost)||cost<=0||cost<=remainingAP);
@@ -305,7 +390,7 @@
       const selected=chooseStrategicAction(legal,lord.playstyle?.id,lord.nationalLeadership||lord.personality,
         options.seed||1,String(lord.id)+"|"+String(simulationGlobalTurn)+"|"+actionsTaken);
       if(!selected)break;
-      const result=await executeAction(lord,selected,{day:options.day,globalTurn:simulationGlobalTurn,cycleEndTurn:simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1,remainingAP,maximumAP,actionsTaken});
+      const result=await executeAction(lord,selected,{day,globalTurn:simulationGlobalTurn,cycleEndTurn,remainingAP,maximumAP,actionsTaken,groupActionsTaken});
       if(!result||result.success===false)break;
       const cost=Number(result.apCost??selected.apCost??selected.cost);
       if(!Number.isFinite(cost)||cost<=0)break;
@@ -333,10 +418,11 @@
     lord.scheduler.lastSimulatedGlobalTurn=simulationGlobalTurn;
     lord.scheduler.lastSimulatedDay=Math.ceil(simulationGlobalTurn/3);
     lord.scheduler.lastSimulatedSubCohort=options.subCohortId||getScheduledCohortForTurn(simulationGlobalTurn);
-    lord.scheduler.lastSimulationActionCount=actionsTaken;
+    lord.scheduler.lastSimulationActionCount=actionsTaken+groupActionsTaken;
     lord.scheduler.lastSimulationProgressFraction=initialBudget>0?Math.max(0,Math.min(1,1-remainingAP/initialBudget)):1;
     lord.scheduler.lastSimulationHistory=history.slice(-25);
-    return {lordId:lord.id,globalTurn:simulationGlobalTurn,actionsTaken,remainingAPDiscarded:remainingAP,maximumAP,history};
+    return {lordId:lord.id,globalTurn:simulationGlobalTurn,actionsTaken:actionsTaken+groupActionsTaken,
+      parentActionsTaken:actionsTaken,groupActionsTaken,remainingAPDiscarded:remainingAP,maximumAP,groupReview,troopCommand,history};
   }
   async function processDueCohorts(index,targetGlobalTurn,io={},strategy={}){
     if(!index||!index.ready)throw new Error("The unified Demon Lord database index is not ready.");
