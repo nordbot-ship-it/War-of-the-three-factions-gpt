@@ -1904,3 +1904,36 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 - No save payload, save serialization, IndexedDB schema/version, cloud-save protocol, or migration was changed.
 - CI explicitly simulated the static asset returning HTTP 503 on all three remote attempts and verified that the bundled fallback still builds the 185-class catalogue and the ten valid starting-skill options. It also verified that a valid remote response is used without falling back.
 - GitHub Pages published the verified commit successfully. A separate manual browser session reproducing the user's original click path was not performed; the failure condition is covered by the automated loader integration test.
+
+## 2026-12-28 — Catalogue-wide skill naming, descriptions, and tile-range clarity
+
+**Status:** Implemented on `main`; final catalogue regression suite and JavaScript syntax checks passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, commit `c83f1b6ed120c4837a817cd1ffdf2120c8542329`.  
+**Runtime skill generator:** `skill-system.js`, implementation commit `f9e4a33a19410a2fcd626ebf3dbacb1f93fbf09d`; Aura Knight naming/description refinement commit `62f23b30d58697b181bd14cc64ee19038dbea9c2`.  
+**Final regression-test update:** `tests/class-skill-design.test.cjs`, commit `c0669e6e3a3f5eaab2720bd2cadc09fd86ba2bea`.  
+**CI:** [Tactical skill AI checks run #1895](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52378536370) — **573 passed, 0 failed, 0 skipped**. JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks passed.  
+**Pages:** [Deployment run #2955](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52378389981) succeeded on a later main-branch commit containing this runtime skill generator. The subsequent main-branch deployment was still running when this entry was written.
+
+### Implemented
+
+- Replaced class-name prefixes, broad-discipline prefixes, and decorative class-focus suffixes with concise standalone skill titles across the generated class catalogue. Aura Knight's active skills now use the agreed names: Crescent Severance, Horizon Split, Armor-Splitting Draw, Thousandfold Cut, Flash Advance, Returning Edge, Severing Line, Sword Echo, Aura Mantle, and Body of the Unbroken Star.
+- Removed the shared class-focus/identity boilerplate from generated active, passive, and ultimate descriptions. Active descriptions now state the actual action type and available damage/healing/shield information, applied statuses and duration/chance where defined; passive descriptions state their recorded modifier and value; ultimate descriptions describe scope and their authored mechanic.
+- Added a shared target-range sentence derived from each skill's existing `range` property. Every non-self-targeting active skill and ultimate states its maximum target range in tiles. Self-targeting skills, self-scoped ultimates, and passive skills do not display a target range.
+- Authored individual descriptions for all ten Aura Knight active skills and kept the five unique Worlds individually described.
+- Added catalogue-wide regression checks across all **185 classes** and their **4,625 active/passive/ultimate definitions** for skill counts, within-class unique names, individual descriptions, numeric passive modifiers, and exact target-range wording.
+
+### Files changed
+
+- Runtime generation: `skill-system.js`.
+- Regression coverage: `tests/class-skill-design.test.cjs`.
+- Requirements and acceptance criteria: `IMPLEMENTATION_SPEC.md`.
+- Skill authoring rules: `CLASS_SKILL_DESIGN.md`.
+- Confirmed lasting presentation rule: `DESIGN_DECISIONS.md`.
+- System documentation: `SYSTEMS.md`.
+
+### Compatibility and boundaries
+
+- Existing skill IDs, class IDs, class ranks, class pools, target ranges/scopes, action types, damage/healing/shield values, statuses, costs, BP costs, progression milestones, and ultimate selection rules are preserved. The change is to skill names and descriptive metadata.
+- Existing saved full skill definitions continue to reconcile against the current catalogue by stable skill ID. No `engine.js` save logic, save format/version, IndexedDB schema/version, cloud-save protocol, or migration was changed.
+- The class catalogue data and all 185 class entries remain unchanged. The resource model remains HP, stamina, mana, and BP.
+
