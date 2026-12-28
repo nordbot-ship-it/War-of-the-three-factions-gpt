@@ -1,11 +1,12 @@
 ## 2026-12-28 — Intelligence-limited Diplomacy Known Parties roster
 
-**Status:** Implemented on the feature branch; PR #44 open pending merge.  
+**Status:** Merged into `main` through PR #44; post-merge CI passed all 591 tests (0 failures), and GitHub Pages build/deployment succeeded.  
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Intelligence-limited Diplomacy Known Parties roster”.  
 **Base `main` head:** `a7a5b2cd281e70817f4546a3824fe09bfbc57f71`.  
 **Branch:** `feature/diplomacy-party-roster-vlad`.  
 **PR:** [#44 — Repair Diplomacy Known Parties roster display](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/44).  
-**Verified code head:** `f9440fd6df83b088aabcaec9b3b615eb4c34bda6`.  
+**Feature-branch validation head:** `7ad0d437ccbf8eb8223e57c256cd1b1e065b6bf8`.  
+**Merge commit:** `52a6720aaa9b213e82c3c7d80b9c18398c654a59`.  
 **Feature-branch CI:** [GitHub Actions run #52404185346](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52404185346) — **591 tests passed, 0 failed**. Both JavaScript syntax-check stages passed.
 
 ### Implemented
