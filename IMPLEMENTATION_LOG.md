@@ -1,12 +1,15 @@
 ## 2026-12-28 — Diplomacy War tab and Overview territory groups
 
-**Status:** Implemented on the feature branch; initial PR validation passed.  
+**Status:** Merged into `main` through PR #45. Post-merge CI passed.  
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Diplomacy War tab and Overview territory groups”.  
 **Base `main`:** `0fe223b00ebb2d93f66c959225d4b19c4ff7662b`.  
 **Branch:** `feature/diplomacy-war-tab`.  
 **PR:** [#45 — Move war management into a Diplomacy War tab](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/45).  
-**Validated source/test head:** `ddfdf62a38e7f867402637cdc716ef283801c84b`.  
-**PR CI:** [GitHub Actions run #52408453907](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408453907) — **593 tests passed, 0 failed**. Main-page JavaScript syntax and dungeon UI inline-script syntax checks passed.
+**Final PR head:** `e9748aeb1b335be33c11abbd57586c1a573b02da`.  
+**Merge commit:** `f2fe392596b175c81b2f52ad0afe8874dd737fe8`.  
+**Initial PR CI:** [GitHub Actions run #52408453907](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408453907) — **593 tests passed, 0 failed**.  
+**Final PR-head CI:** [GitHub Actions run #52408640453](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408640453) — **593 tests passed, 0 failed**.  
+**Post-merge `main` CI:** [GitHub Actions run #52408823228](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408823228) — **593 tests passed, 0 failed**. JavaScript syntax and both main-page / dungeon inline-script syntax checks passed.
 
 ### Implemented
 
