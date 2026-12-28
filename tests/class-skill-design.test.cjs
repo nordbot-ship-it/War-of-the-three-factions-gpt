@@ -122,6 +122,8 @@ test("class archetypes give signature skill vocabularies and effects instead of 
   assert.notEqual(footman.skillIdentity.archetype, bulwark.skillIdentity.archetype);
   assert.notEqual(bulwark.skillIdentity.archetype, juggernaut.skillIdentity.archetype);
   assert.notEqual(footman.active[0].name, bulwark.active[0].name);
+  assert.equal(byClass("elementalist").skillIdentity.archetype, "elemental");
+  assert.equal(byClass("elemental_sovereign").skillIdentity.archetype, "elemental");
   assert.ok(byClass("trapper").active.some(skill => skill.statusEffects?.some(effect => effect.key === "rooted")));
   assert.ok(byClass("poisoner").active.some(skill => skill.statusEffects?.some(effect => effect.key === "poisoned")));
   assert.ok(byClass("blood_mage").active.some(skill => Number(skill.costs?.hpPercent) > 0));
