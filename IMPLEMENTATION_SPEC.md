@@ -6765,3 +6765,23 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 
 - Apply Claude's supplied `lord-speed-fix.patch` to the latest `main` source rather than replacing current `rival-runner.js` with the separately supplied older full-file copy.
 - The expected runtime source changes are limited to `rival-runner.js`, `index.html`, and `rival-worker.js`; add the focused regression assertion in `tests/rival-diplomacy-ai.test.cjs`. Record actual verification results and commit references in `IMPLEMENTATION_LOG.md` after implementation.
+
+
+## 2026-12-28 — Make starting-skill catalogue resilient to static-host 503 responses
+
+### Confirmed requirements and acceptance criteria
+
+- The player character-creation screen must continue to provide its ten required S-rank Aura Knight starting active-skill choices when the browser's request for `data/class_catalogue.json.gz.b64` receives a transient or persistent HTTP 503 response.
+- Keep the existing 185-class catalogue data and the existing generated skill catalogue as the source of truth. Do not alter skill names, IDs, definitions, costs, class identity, eligibility, or the selected starting-skill behavior.
+- The browser loader must make a small bounded number of retries for a failed remote catalogue request, then decode a bundled copy of the current compressed catalogue if the remote request remains unavailable. The bundled data must be validated by the same 185-class completeness check before publication.
+- Successful remote loading must remain supported. The loader must set `GameClassCatalog`, `GameSkillCatalogue`, and `GameClassCatalogLoaded` consistently for either the remote or bundled path, and `GameClassCatalogReady` must resolve to the validated catalogue.
+- Character creation must continue to expose exactly ten valid S-rank Aura Knight active skills when fallback loading succeeds; it must not silently substitute another class or skill pool.
+- Add regression coverage that simulates an unavailable/503 remote asset and verifies that the bundled fallback builds the complete class/skill catalogue and yields all ten Aura Knight starting choices. Retain existing character-creation/save compatibility assertions.
+- Refresh the class loader script cache key in `dev.html` and the dungeon iframe cache key in `index.html` so deployed clients receive the corrected loader.
+- Scope is limited to the catalogue loader, its cache keys, the focused character-creation regression tests, and this spec/implementation log. Preserve all gameplay rules, balance, save data, save serialization, IndexedDB schema/version, cloud-save protocol, and existing save compatibility. Do not introduce a save migration.
+
+### Implementation boundary
+
+- Base all edits on the current `main` branch and the live `data/class_catalogue.json.gz.b64` asset; do not use an archived catalogue or a stale build.
+- Keep the existing remote asset as the preferred source. Use the embedded compressed copy only after bounded remote retries fail, and validate/decompress it through the same catalogue parser as the remote response.
+- Record the final commit, cache-key values, test results, deployment status, and any remaining runtime limitation in `IMPLEMENTATION_LOG.md`.
