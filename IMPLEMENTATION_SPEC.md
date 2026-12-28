@@ -1,6 +1,6 @@
 ## Current task — Cumulative stat investment and Vlad Soara story character (2026-12-28)
 
-**Status:** Requirements recorded before runtime implementation.  
+**Status:** Implemented; GitHub Actions verified 585/585 tests passing (run #52394383477).  
 **Base `main` head:** `52a8d78310fc7064513d5cd0f88bcfa14afc6716`.  
 **Working branch:** `feature/cumulative-stat-investment-vlad-soara`.  
 **Requirements source:** Explicit user approval in the current conversation: “yes begin implementation everything looks good”.
@@ -38,6 +38,12 @@
 - `index.html` assigns country origins from the eight origin pools; Russian is an existing supported origin, but generated worlds do not currently guarantee one.
 - `dev.html` disables Demon Lord stat investment at S and shows the current investment count against the rank cost; this display must distinguish lifetime total from current-rank progress and allow investment beyond S.
 - Named Adventurers are stored under `world.order.namedAdventurers`; persistent parties contain 2–20 members; the existing country reserve pool can be materialized into an active character without changing total population.
+
+### Implementation and verification record
+
+- Runtime implementation completed on `feature/cumulative-stat-investment-vlad-soara` and proposed in [PR #41](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/41).
+- Runtime/test commit verified by [GitHub Actions run #52394383477](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52394383477): JavaScript syntax checks passed; **585 tests passed, 0 failed, 0 skipped**.
+- Documentation-only updates to this specification, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` followed the verified runtime/test commit. No further runtime source or test changes followed that run.
 
 ### Expected implementation scope
 
