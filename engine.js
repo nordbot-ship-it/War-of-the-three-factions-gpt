@@ -700,6 +700,147 @@
     addEvent(s,"experience",(recipient.name||killer.name||"Allied unit")+" gained "+Math.floor(reward)+" XP for defeating "+(target.name||"an enemy")+".");
     return reward;
   }
+
+  function debugSetPlayerLevel(s,requestedLevel){
+    if(!s?.player)throw new Error("No active player Demon Lord exists.");
+    const level=Math.floor(Number(requestedLevel));
+    if(![1,10].includes(level))throw new Error("The TEST level controls support only level 1 or level 10.");
+    const previousLevel=Math.max(1,Math.floor(Number(s.player.level)||1));
+    s.player.level=level;
+    s.player.xp=0;
+    s.player.xpNext=xpThresholdForLevel(level+1,"demonLord");
+    s.player.xpProgressionType="demonLord";
+    addEvent(s,"testing","TEST control set Demon Lord level to "+level+".",{fromLevel:previousLevel,toLevel:level});
+    return {level,xp:s.player.xp,xpNext:s.player.xpNext,previousLevel};
+  }
+  function debugSetInfiniteAP(s,enabled){
+    if(!s?.player)throw new Error("No active player Demon Lord exists.");
+    const active=enabled===true;
+    const normalMaximum=Math.max(0,Math.floor(Number(s.player.apMax)||100));
+    s.player.ap=active?1000000:normalMaximum;
+    addEvent(s,"testing",active?"TEST control granted 1,000,000 AP.":"TEST control restored normal AP to "+normalMaximum+".",{infiniteAP:active,ap:s.player.ap});
+    return {enabled:active,ap:s.player.ap,normalMaximum};
+  }
+  function debugDossierFact(key,value,turn,source="TEST menu"){
+    return {key:String(key),value:String(value??"Unknown"),source,turn,confidence:100,verified:true};
+  }
+  function debugUpsertDossier(bucket,id,name,facts,turn,source){
+    const key=String(id||"").trim();if(!key)return false;
+    const existing=bucket[key]||{id:key,name:String(name||key),level:0,confidence:0,facts:[]};
+    const seen=new Set((existing.facts||[]).map(fact=>String(fact.key)+"|"+String(fact.value)));
+    for(const fact of facts||[]){
+      const entry=debugDossierFact(fact.key,fact.value,turn,source),signature=entry.key+"|"+entry.value;
+      if(!seen.has(signature)){existing.facts.push(entry);seen.add(signature);}
+    }
+    existing.name=String(name||existing.name||key);
+    existing.level=5;existing.confidence=100;existing.lastUpdatedTurn=turn;
+    existing.debugRevealed=true;
+    bucket[key]=existing;return true;
+  }
+  function debugCharacterIntelFacts(character,prefix="member"){
+    if(!character)return [];
+    const facts=[],add=(key,value)=>facts.push({key:prefix+"_"+key,value});
+    add("identity",character.name||character.displayName||character.id);
+    add("race",character.race||character.species||character.unitKey||"Unknown");
+    add("level",Math.max(1,Number(character.level)||1));
+    add("rank",character.overallRank||character.rank||"Unknown");
+    add("class",character.className||"Unknown");
+    if(character.classRank)add("class_rank",character.classRank);
+    if(character.stats)add("stats",JSON.stringify(character.stats));
+    else if(character.statRanks)add("stats",JSON.stringify(character.statRanks));
+    if(character.equipment)add("equipment",JSON.stringify(character.equipment));
+    if(character.status)add("status",character.status);
+    if(character.morality!==undefined)add("morality",Math.round(Number(character.morality)||0));
+    return facts;
+  }
+  function debugRevealAllWorldIntel(s,rivalLordRecords=[]){
+    if(!s?.player)throw new Error("No active player Demon Lord exists.");
+    const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers||{};
+    const turn=Math.max(1,Math.floor(Number(s.meta?.turn)||1)),dossiers=root.demonLord.dossiers;
+    const countries=Object.values(registry.countries||{}),parties=Object.values(registry.parties||{});
+    let countryCount=0,partyCount=0,lordCount=0;
+    for(const country of countries){
+      if(!country?.id)continue;
+      const headId=String(country.governmentHeadId||country.leaderId||"");
+      const head=registry.governmentHeads?.[headId]||registry.adventurers?.[headId]||null;
+      const countryParties=(country.partyIds||[]).map(id=>registry.parties?.[String(id)]).filter(Boolean);
+      const facts=[
+        {key:"country_identity",value:country.name||country.id},
+        {key:"country_origin",value:country.origin||"Unknown"},
+        {key:"country_alignment",value:country.factionAlignment||country.relationship||"Unknown"},
+        {key:"country_population",value:country.currentPopulation??country.startingPopulation??0},
+        {key:"country_active_adventurers",value:country.activeAdventurerCount??country.activePopulation??0},
+        {key:"country_reserve_adventurers",value:country.reservePopulation??0},
+        {key:"country_territories",value:(country.territoryIds||[]).length||country.territoryCount||0},
+        {key:"country_parties",value:countryParties.length}
+      ];
+      if(country.capitalName)facts.push({key:"country_capital",value:country.capitalName});
+      if(head){
+        facts.push({key:"government_head",value:head.name||head.id});
+        facts.push(...debugCharacterIntelFacts(head,"ruler"));
+      }else facts.push({key:"government_head",value:"No registered government head"});
+      debugUpsertDossier(dossiers.countries,country.id,country.name||country.id,facts,turn,"TEST menu · complete world registry");
+      countryCount++;
+    }
+    for(const party of parties){
+      if(!party?.id)continue;
+      const leader=registry.adventurers?.[party.leaderId]||registry.governmentHeads?.[party.leaderId]||null;
+      const members=(party.memberIds||[]).map(id=>registry.adventurers?.[id]||registry.governmentHeads?.[id]).filter(Boolean);
+      const facts=[
+        {key:"party_identity",value:party.name||party.id},
+        {key:"party_country",value:party.countryId||"Unknown"},
+        {key:"party_size",value:(party.memberIds||[]).length},
+        {key:"party_renown",value:party.renown??0},
+        {key:"party_infamy",value:party.infamy??0},
+        {key:"party_guild",value:party.guildName||"Independent"},
+        {key:"party_status",value:party.status||"Unknown"}
+      ];
+      if(leader){facts.push({key:"party_leader",value:leader.name||leader.id});facts.push(...debugCharacterIntelFacts(leader,"leader"));}
+      for(const member of members)facts.push(...debugCharacterIntelFacts(member,"member_"+String(member.id||"unknown")));
+      debugUpsertDossier(dossiers.parties,party.id,party.name||party.id,facts,turn,"TEST menu · complete world registry");
+      partyCount++;
+    }
+    for(const lord of Array.isArray(rivalLordRecords)?rivalLordRecords:[]){
+      if(!lord?.id)continue;
+      const facts=Array.isArray(lord.facts)?lord.facts:[];
+      debugUpsertDossier(dossiers.demonLords,lord.id,lord.name||lord.id,facts,turn,"TEST menu · persistent rival Demon Lord database");
+      lordCount++;
+    }
+    const summary={
+      id:uid("intel-report"),turn,day:Math.max(1,Math.floor(Number(s.meta?.day)||1)),type:"debug_world_intel",
+      title:"Complete world intelligence revealed",summary:"TEST menu revealed every registered country and ruler, Adventurer party and member, and rival Demon Lord.",
+      source:"TEST menu",sourceType:"debug control",confidence:100,verified:true,targetType:"world",targetId:"world",
+      facts:[
+        debugDossierFact("countries_revealed",countryCount,turn),
+        debugDossierFact("parties_revealed",partyCount,turn),
+        debugDossierFact("rival_demon_lords_revealed",lordCount,turn)
+      ]
+    };
+    root.demonLord.reports.unshift(summary);
+    if(root.demonLord.reports.length>100)root.demonLord.reports.length=100;
+    addEvent(s,"testing","TEST control revealed complete intelligence for "+countryCount+" countries, "+partyCount+" Adventurer parties, and "+lordCount+" rival Demon Lords.",{countryCount,partyCount,rivalDemonLordCount:lordCount});
+    return {countryCount,partyCount,rivalDemonLordCount:lordCount,total:countryCount+partyCount+lordCount};
+  }
+  function debugWipePlayerIntel(s){
+    const root=ensureIntelligenceSystems(s),demonLord=root.demonLord,buckets=demonLord.dossiers||{};
+    const removed={
+      reports:(demonLord.reports||[]).length,
+      dossiers:Object.values(buckets).reduce((sum,bucket)=>sum+Object.keys(bucket||{}).length,0),
+      bestiary:(demonLord.codex?.bestiary||[]).length
+    };
+    demonLord.reports=[];
+    demonLord.dossiers={dungeons:{},countries:{},parties:{},guilds:{},prisoners:{},demonLords:{}};
+    demonLord.codex=demonLord.codex||{lore:[],mechanics:[],bestiary:[]};
+    demonLord.codex.bestiary=[];
+    for(const signal of root.hiddenSignals||[]){
+      if(signal?.discoveredByOwners)delete signal.discoveredByOwners.demonLord;
+    }
+    if(root.market?.deliveryLedger){
+      for(const key of Object.keys(root.market.deliveryLedger))if(key.startsWith("player|"))delete root.market.deliveryLedger[key];
+    }
+    addEvent(s,"testing","TEST control wiped the player's acquired intelligence records.",removed);
+    return removed;
+  }
   function checkLevelRequirements(s) {
     const targetLevel=s.player.level+1;
     const requirement={4:{players:5,monsters:40},5:{players:50,monsters:50}};
@@ -5482,12 +5623,12 @@ function blockRatingFor(unit,category="melee") {
   function ensureIntelligenceSystems(s){
     if(!s||typeof s!=="object")throw new Error("A game state is required for intelligence.");
     s.world=s.world||{};
-    const root=s.world.intelligence||(s.world.intelligence={version:1,demonLord:{reports:[],dossiers:{dungeons:{},countries:{},parties:{}},codex:{lore:[],mechanics:[],bestiary:[]}},order:{countries:{},guilds:{}},operations:{},hiddenSignals:[],nextOperation:1});
+    const root=s.world.intelligence||(s.world.intelligence={version:1,demonLord:{reports:[],dossiers:{dungeons:{},countries:{},parties:{},demonLords:{}},codex:{lore:[],mechanics:[],bestiary:[]}},order:{countries:{},guilds:{}},operations:{},hiddenSignals:[],nextOperation:1});
     root.version=1;
-    root.demonLord=root.demonLord||{reports:[],dossiers:{dungeons:{},countries:{},parties:{}},codex:{lore:[],mechanics:[],bestiary:[]}};
+    root.demonLord=root.demonLord||{reports:[],dossiers:{dungeons:{},countries:{},parties:{},demonLords:{}},codex:{lore:[],mechanics:[],bestiary:[]}};
     root.demonLord.reports=Array.isArray(root.demonLord.reports)?root.demonLord.reports:[];
     root.demonLord.dossiers=root.demonLord.dossiers||{dungeons:{},countries:{},parties:{},prisoners:{}};
-    for(const key of ["dungeons","countries","parties","guilds","prisoners"])root.demonLord.dossiers[key]=root.demonLord.dossiers[key]||{};
+    for(const key of ["dungeons","countries","parties","guilds","prisoners","demonLords"])root.demonLord.dossiers[key]=root.demonLord.dossiers[key]||{};
     root.demonLord.codex=root.demonLord.codex||{lore:[],mechanics:[],bestiary:[]};
     for(const key of ["lore","mechanics","bestiary"])root.demonLord.codex[key]=Array.isArray(root.demonLord.codex[key])?root.demonLord.codex[key]:[];
     root.order=root.order||{countries:{},guilds:{}};
@@ -5541,7 +5682,7 @@ function blockRatingFor(unit,category="melee") {
   function intelOwnerKey(owner){return owner?.type==="country"?"country:"+String(owner.id):owner?.id&&String(owner.id)!=="player"?"demonlord:"+String(owner.id):"player";}
   function sameIntelOwner(a,b){return !!a&&!!b&&a.type===b.type&&String(a.id)===String(b.id);}
   function intelOwnerReports(s,owner){const root=ensureIntelligenceSystems(s);return owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).reports:root.demonLord.reports;}
-  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
+  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="demon_lord"?"demonLords":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
   function intelOwnerDossier(s,owner,type,id){
     const bucket=intelDossierBucket(type);if(!bucket)return null;
     const root=ensureIntelligenceSystems(s),dossiers=owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).dossiers:root.demonLord.dossiers;
@@ -5830,7 +5971,8 @@ function blockRatingFor(unit,category="melee") {
     const root=ensureIntelligenceSystems(s),knowledge=demonLordKnowledgeCodex(s),turn=Number(s.meta?.turn)||1;
     const operations=Object.values(root.operations).filter(op=>op.owner==="demonLord"&&["active","returning"].includes(op.status)).map(op=>({...clone(op),turnsRemaining:Math.max(0,op.dueTurn-turn),daysRemaining:Math.max(0,Math.ceil((op.dueTurn-turn)/3))}));
     const reports=root.demonLord.reports.map(report=>({...clone(report),ageTurns:Math.max(0,turn-Number(report.turn||turn)),freshness:turn-Number(report.turn||turn)>(Number(report.staleAfterTurns)||24)?"stale":"current"}));
-    return {knowledge,reports,operations,rations:Number(s.inventory?.rations)||0,zenny:Number(s.inventory?.gold)||0,ap:Number(s.player?.ap)||0};
+    const dossierCounts=Object.fromEntries(Object.entries(root.demonLord.dossiers||{}).map(([key,bucket])=>[key,Object.keys(bucket||{}).length]));
+    return {knowledge,reports,operations,rations:Number(s.inventory?.rations)||0,zenny:Number(s.inventory?.gold)||0,ap:Number(s.player?.ap)||0,dossierCounts};
   }
   function buyTravelRations(s,quantity=5){
     ensureIntelligenceSystems(s);const count=Math.floor(Number(quantity));
@@ -11096,7 +11238,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
 
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
-    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
