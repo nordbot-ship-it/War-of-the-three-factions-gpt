@@ -6,6 +6,7 @@ const html = fs.readFileSync("index.html", "utf8");
 const worker = fs.readFileSync("rival-worker.js", "utf8");
 const runner = fs.readFileSync("rival-runner.js", "utf8");
 const simulation = fs.readFileSync("demon-lord-simulation.js", "utf8");
+const scheduler = fs.readFileSync("world-raid-scheduler.js", "utf8");
 
 function sectionById(id) {
   const start = html.indexOf('<section id="' + id + '"');
@@ -87,4 +88,73 @@ test("per-Lord activity, elapsed time, heartbeat, and stale warning are exposed 
   assert.ok(simulation.includes("actionCount-lastReportedActionCount<25"));
   assert.ok(html.includes("Saving is unavailable until rival Demon Lord simulation is complete."));
   assert.ok(html.includes("The world cannot advance until rival Demon Lord processing is complete."));
+});
+
+test("new-world initialization does not construct and register all 4,999 world actors before simulation", () => {
+  const start = html.indexOf("async function initializeRivalDemonLordCohorts()");
+  const end = html.indexOf("function startGame()", start);
+  assert.notEqual(start, -1);
+  assert.ok(end > start);
+  const initialize = html.slice(start, end);
+  assert.doesNotMatch(initialize, /registerWorldRivalDemonLordActors\s*\(\s*generated\.records/);
+  assert.match(initialize, /await processRivalDemonLordCohorts/);
+});
+
+test("world actor residency is limited to the scheduled sub-cohort and explicitly pinned participants", () => {
+  assert.match(html, /function getRivalDemonLordDueSubCohort/);
+  assert.match(html, /getScheduledCohortForTurn\?\./);
+  assert.match(html, /function collectPinnedRivalDemonLordIds/);
+  assert.match(html, /function pruneRivalDemonLordWorldActors/);
+  const start = html.indexOf("async function ensureWorldRivalDemonLordActors");
+  const end = html.indexOf("function expeditionNpcDispatch", start);
+  assert.ok(start >= 0 && end > start);
+  const cache = html.slice(start, end);
+  assert.match(cache, /getRivalDemonLordDueSubCohort\(globalTurn\)/);
+  assert.match(cache, /collectPinnedRivalDemonLordIds\(\)/);
+  assert.match(cache, /missingIds\.slice\(start,start\+50\)/);
+  assert.match(cache, /await yieldRivalSchedulerToBrowser\(\)/);
+  assert.match(cache, /pruneRivalDemonLordWorldActors/);
+});
+
+test("only due rival IDs make new ordinary raid and divine-war decisions", () => {
+  assert.match(scheduler, /rivalDemonLordIds/);
+  assert.match(scheduler, /if\(dueRivalIds&&!dueRivalIds\.has\(String\(rival\?\.id\|\|""\)\)\)continue/);
+  assert.match(scheduler, /processRivalDivineWarDeclarations\(world,engineState,state,current,runtimeOptions\.rivalDemonLordIds\)/);
+  assert.match(scheduler, /registerRivalDemonLords/);
+});
+
+test("active world pins are prepared before strategic context and actor state is persisted before eviction", () => {
+  const start = html.indexOf("function processRivalDemonLordCohorts(targetGlobalTurn)");
+  const end = html.indexOf("async function migrateLegacyDemonLordCohortSet", start);
+  assert.ok(start >= 0 && end > start);
+  const process = html.slice(start, end);
+  const ensure = process.indexOf("await ensureWorldRivalDemonLordActors(state.day||1,targetGlobalTurn)");
+  const intelligence = process.indexOf("buildRivalDemonLordIntelTargets()");
+  const worker = process.indexOf("runRivalTurnsInBackground(");
+  const prune = process.indexOf("await pruneRivalDemonLordActorsForTurn(targetGlobalTurn)");
+  const unlock = process.indexOf("index.processing=false");
+  assert.ok(ensure >= 0 && intelligence > ensure && worker > intelligence);
+  assert.ok(prune > worker && unlock > prune,
+    "off-cohort records must be flushed and evicted before processing unlocks");
+  assert.match(html, /mergeWorldRaidActorIntoDemonLordRecord/);
+  assert.match(html, /worldRaidState:/);
+  assert.match(runner, /worldRaidState\.nextDecisionDay/);
+  assert.match(runner, /worldRaidState\.currentExpeditionId/);
+});
+
+test("daily world scheduler receives only due cohort IDs while off-cohort active participants are pinned", () => {
+  assert.match(html, /rivalActorCache=await ensureWorldRivalDemonLordActors\(reportedDay,state\.globalTurn/);
+  assert.match(html, /rivalDemonLordIds:rivalActorCache\.rivalDemonLordIds/);
+  assert.match(html, /for\(const war of Object\.values\(world\.wars\?\.records\|\|\{\}\)\)/);
+  assert.match(html, /pendingConquestChoices/);
+});
+
+test("worker startup watchdog is bounded and stops only after actual cohort processing begins", () => {
+  assert.match(html, /startupWatchdog=setTimeout/);
+  assert.match(html, /\},30000\)/);
+  assert.match(html, /firstCohortStarted/);
+  assert.match(html, /if\(firstCohortStarted\|\|completed\|\|fallbackStarted\)return/);
+  assert.match(html, /firstCohortStarted=true;clearStartupWatchdog\(\)/);
+  assert.match(html, /subcohort-start/);
+  assert.match(html, /page-fallback/);
 });
