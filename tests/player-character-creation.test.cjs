@@ -337,7 +337,7 @@ test("Stats page uses compact ordered summary rows and places level requirements
   assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
   assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
 
-  assert.match(parent, /dev\.html\?v=class-catalogue-fallback-20261228-1/);
+  assert.match(parent, /dev\.html\?v=demon-lord-surrender-20261228-1/);
   assert.match(dungeon, /class-catalogue\.js\?v=class-catalogue-fallback-20261228-1/);
 });
 
