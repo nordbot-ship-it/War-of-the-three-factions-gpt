@@ -2347,6 +2347,17 @@
                 for(const unit of settlement.inheritedUnits)if(unit?.id&&!known.has(String(unit.id)))victoriousDemonLord.members.push(clone(unit));
               }
             }
+             if(victoriousDemonLord&&victoriousDemonLord!==engineState?.player){
+               const vassalsById=new Map(list(victoriousDemonLord.vassals).map(item=>[String(item.id),item]));
+               const troopsById=new Map(list(victoriousDemonLord.armies?.stacks).map(item=>[String(item.id),item]));
+               victoriousDemonLord.members=list(victoriousDemonLord.members).map(member=>{
+                 const isVassal=member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true;
+                 const idValue=String(member?.vassalId||member?.id||"");
+                 const canonical=isVassal?vassalsById.get(idValue):troopsById.get(idValue);
+                 return canonical?{...member,...clone(canonical)}:member;
+               });
+             }
+
             for(const tileId of holdings){
               if(!war.territoryChanges.some(change=>String(change.territoryId)===tileId)){
                 warManagement.recordTerritoryChange(world,war.id,{
