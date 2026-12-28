@@ -1311,6 +1311,9 @@
       if (id(unit.territoryGroupId) === group.id ||
           selected.has(id(unit.territoryId || unit.stationTerritoryId || unit.homeTerritoryId))) {
         unit.territoryGroupId = 'main';
+        // The former overseer no longer owns this troop's command assignment.
+        delete unit.assignedGroupCommanderId;
+        delete unit.groupCommandPosture;
         movedUnits.add(id(unit.id));
       }
     };
