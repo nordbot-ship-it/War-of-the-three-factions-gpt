@@ -158,7 +158,7 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
       unlockedMilestones: []
     }
   };
-  assert.throws(() => S.specialize(ordinary, catalogue.classes["aura-knight"].classId, catalogue, 50),
+  assert.throws(() => S.specialize(ordinary, catalogue.classes["aura-knight"], catalogue, 50),
     /one to three class ranks/,
     "the Swordsman-to-Aura Knight rank-gap exception must remain exclusive to Vlad");
 });
@@ -216,7 +216,8 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   const registry = state.world.order.namedAdventurers;
   const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
   const party = registry.parties[vlad.partyId];
-  const members = party.memberIds.slice(0, 2).map(id => registry.adventurers[id]);
+  const memberIds = [vlad.id, party.memberIds.find(id => id !== vlad.id)];
+  const members = memberIds.map(id => registry.adventurers[id]);
 
   vlad.className = "Aura Knight";
   vlad.classId = catalogue.classes["aura-knight"].classId;
