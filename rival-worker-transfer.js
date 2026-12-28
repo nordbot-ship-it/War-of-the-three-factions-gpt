@@ -9,15 +9,20 @@
 
  function cloneJsonData(value,seen=new WeakSet()){
   if(value===null||typeof value!=="object")return value;
-  if(seen.has(value))throw new TypeError("Worker transfer data must not contain circular or repeated object references.");
+  if(seen.has(value))throw new TypeError("Worker transfer data must not contain circular references.");
   seen.add(value);
-  if(Array.isArray(value))return value.map(item=>cloneJsonData(item,seen));
-  const prototype=Object.getPrototypeOf(value);
-  if(prototype!==Object.prototype&&prototype!==null)
-   throw new TypeError("Worker transfer data must contain only plain objects and arrays.");
-  const copy={};
-  for(const key of Object.keys(value))
-   Object.defineProperty(copy,key,{value:cloneJsonData(value[key],seen),enumerable:true,writable:true,configurable:true});
+  let copy;
+  if(Array.isArray(value)){
+   copy=value.map(item=>cloneJsonData(item,seen));
+  }else{
+   const prototype=Object.getPrototypeOf(value);
+   if(prototype!==Object.prototype&&prototype!==null)
+    throw new TypeError("Worker transfer data must contain only plain objects and arrays.");
+   copy={};
+   for(const key of Object.keys(value))
+    Object.defineProperty(copy,key,{value:cloneJsonData(value[key],seen),enumerable:true,writable:true,configurable:true});
+  }
+  seen.delete(value);
   return copy;
  }
 
