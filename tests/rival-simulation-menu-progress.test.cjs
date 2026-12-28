@@ -67,7 +67,7 @@ test("per-Lord activity, elapsed time, heartbeat, and stale warning are exposed 
     assert.ok(html.includes(marker), "menu must show " + marker);
   }
   for (const callback of ["onSubCohortStart", "onBatchStart", "onBatchLoaded", "onLordStart",
-    "onLordActionProgress", "onLordComplete", "onBatchPersisted", "onSubCohortComplete"]) {
+    "onLordActionProgress", "onLordHeartbeat", "onLordComplete", "onBatchPersisted", "onSubCohortComplete"]) {
     assert.ok(runner.includes(callback), "runner must bridge " + callback);
     assert.ok(simulation.includes(callback), "simulation must emit " + callback);
   }
