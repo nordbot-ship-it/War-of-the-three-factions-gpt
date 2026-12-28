@@ -2893,7 +2893,7 @@ This amendment supersedes the earlier fallback instruction that left a one-membe
 
 ### Current-chat request — Dungeon TEST menu debug controls (2026-12-27)
 
-This section records the current-chat request only. It is not a permanent gameplay-design decision; implementation remains pending the user's approval of the proposed change set.
+This section records the current-chat request and its approved implementation. It is not a permanent gameplay-design decision; the controls are development-only and remain scoped to the dungeon TEST menu.
 
 #### Requested controls
 
@@ -2905,15 +2905,15 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 4. **Wipe Player Intel** — remove the player's acquired intelligence records for the above world entities.
 5. **Infinite AP toggle** — when enabled, set the player's current AP to 1,000,000; when disabled, restore current AP to the player's normal AP maximum. This is a large one-time AP grant while enabled, not a separate AP regeneration mechanic.
 
-#### Proposed implementation boundaries, pending approval
+#### Implemented boundaries
 
 - Keep all controls inside the dungeon screen's existing TEST tab; do not add them to the normal player-facing navigation.
 - Treat the player-owned intelligence under `state.world.intelligence.demonLord` as the target for reveal and wipe. Country dossiers include their ruler/government-head facts; party dossiers include party and member facts. Add a player-owned Demon Lord dossier bucket for rival Demon Lords, since the current dossier model has no dedicated Lord bucket.
 - Read rival Demon Lord identity/progression/intelligence-summary facts from the active world's existing persistent cohort database. Do not create, edit, or delete rival Demon Lord records as part of either intel action.
-- Keep ORDER country intelligence and other NPC Demon Lord intelligence separate and unchanged. Wiping player intel clears the player's acquired reports, dossiers (including the new Demon Lord bucket), and collected bestiary entries; it does not cancel currently active field operations or erase Knowledge-derived lore/mechanics.
+- Keep ORDER country intelligence and other NPC Demon Lord intelligence separate and unchanged. Wiping player intel clears the player's acquired reports, dossiers (including the new Demon Lord bucket), collected bestiary entries, the player's hidden-signal discovery markers, and the player's market-delivery ledger entries; it does not cancel currently active field operations or erase Knowledge-derived lore/mechanics.
 - The level controls change the player's level and reset current XP/recalculate the next-level threshold. They do not fabricate kill records, grant or roll back per-level SP/AP/DP rewards, erase skills, change race choice, or alter territory/world state. This keeps the controls narrowly scoped to setting the level for tests.
 - The AP toggle changes only current player AP. Its UI toggle state is runtime-only; the granted AP value continues to use the existing save system. No save-format or IndexedDB schema migration is intended.
-- Show a clear result/error message after each action, including counts of countries, parties, and rival Demon Lords revealed.
+- Show a clear result/error message after each action, including counts of countries, parties, and rival Demon Lords revealed. Show acquired dossier totals for countries/rulers, parties, and rival Demon Lords in the normal Intelligence screen.
 
 #### Acceptance criteria
 
@@ -2921,7 +2921,8 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 - Level controls set the player to exactly level 10 or level 1 immediately, without XP/kill gates; current XP and the next-level threshold match the selected level.
 - Reveal All World Intel covers every country and ruler, every Adventurer party and its registered members, and every rival Demon Lord in the active cohort database; player-owned dossier entries are marked fully known (level 5 / 100% confidence).
 - Intel reveal does not mutate ORDER intelligence, rival Demon Lord records, or any NPC-owned intelligence.
-- Wipe Player Intel removes the player's acquired reports, all player dossier categories, and the collected bestiary while leaving ORDER/NPC intelligence, active field operations, and Knowledge-derived lore/mechanics intact.
+- Wipe Player Intel removes the player's acquired reports, all player dossier categories, the collected bestiary, player hidden-signal discovery markers, and player market-delivery ledger entries while leaving ORDER/NPC intelligence, active field operations, and Knowledge-derived lore/mechanics intact.
+- The Intelligence screen displays the acquired country/ruler, party, and rival Demon Lord dossier totals after reveal and after wipe.
 - Infinite AP ON sets player AP to 1,000,000; OFF restores AP to the current normal AP maximum. Spending AP after enabling it remains supported by the existing AP system.
 - Existing game saves remain loadable and savable without a format-version, schema-version, or IndexedDB upgrade.
 - Add automated regression coverage for TEST-tab rendering/wiring, both level settings, complete reveal/clear isolation, Demon Lord cohort loading, and AP toggle on/off behavior.
@@ -2935,3 +2936,12 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 - Reserve-to-active population accounting is performed through the canonical engine Adventurer constructor and rank-pool synchronization. No total population increase, save-format change, IndexedDB migration, or schema-version bump.
 - Final verified code/test head: `0e445be40204ad18526fcd1db184da9cfed765bf`.
 - Final GitHub Actions verification: run #1658, ID `52191865245`: **500 passed, 0 failed**; JavaScript syntax and embedded `index.html` / `dev.html` syntax checks passed.
+#### Implementation verification
+
+- Implemented in engine.js, dev.html, and index.html; regression coverage is in tests/dungeon-test-menu.test.cjs and is included in the Tactical skill AI workflow.
+- Exactly five controls are present in the dungeon TEST tab; normal world navigation remains unchanged.
+- Rival Demon Lord dossiers are built from the active world's persistent cohort database. The database records are read-only during reveal, and player intelligence remains separate from ORDER and other NPC intelligence.
+- Wiping player intel also clears only the player's hidden-signal discovery markers and player-keyed market delivery ledger entries, allowing later re-discovery/re-sharing without changing other owners' records.
+- The Intelligence screen reports acquired dossier counts for countries/rulers, parties, and rival Demon Lords.
+- GitHub Actions run #1667 (run ID 52192494003), code/test head f1e8895014310d6f17e245e3c056acf7334ca06a: 505 tests passed, 0 failed. Engine JavaScript, inline index.html, and embedded dev.html syntax checks passed.
+- No save-format/version, engine state schema, or IndexedDB version migration was introduced.
