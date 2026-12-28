@@ -95,6 +95,33 @@ test("the selected skill and player identity survive the existing save/load roun
   assert.equal(restored.player.activeSkills[0].id, selected.id);
 });
 
+test("legacy full skill definitions refresh from the stable class catalogue ID without losing player data", () => {
+  const selected = startingSkills[1];
+  const state = createState({
+    name: "Legacy Skill Holder",
+    gender: "Male",
+    startingSkillId: selected.id
+  });
+  const legacyDefinition = {
+    ...selected,
+    description: "Old saved skill description",
+    manaCost: 999,
+    obsoleteMetadata: "preserve unrelated legacy fields"
+  };
+  state.player.activeSkills = [{ ...legacyDefinition }];
+  state.player.startingSkill = { ...legacyDefinition };
+  state.player.customPersistentValue = "must survive refresh";
+
+  const restored = E.load(E.save(state));
+
+  assert.equal(restored.player.activeSkills[0].description, selected.description);
+  assert.equal(restored.player.activeSkills[0].manaCost, selected.manaCost);
+  assert.equal(restored.player.activeSkills[0].obsoleteMetadata, "preserve unrelated legacy fields");
+  assert.equal(restored.player.startingSkill.description, selected.description);
+  assert.equal(restored.player.customPersistentValue, "must survive refresh");
+  assert.equal(restored.player.name, "Legacy Skill Holder");
+});
+
 test("player initialization rejects blank names, invalid genders, and skills outside the Aura Knight active pool", () => {
   const selected = startingSkills[0];
   assert.throws(() => createState({
