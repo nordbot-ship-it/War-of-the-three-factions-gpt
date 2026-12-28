@@ -2614,11 +2614,11 @@
       for(const skill of unit.skillPools?.passive||[])if(ids.has(skill.id))apply(skill);
     }
     const progression=unit?.classProgression;
-    const classId=progression?.currentClassId||unit?.classId;
-    const roster=classId&&window.GameSkillCatalogue?.classes?.[classId];
-    if(roster&&Array.isArray(roster.passive)){
-      const ids=new Set(progression?.unlockedPassives||[]);
-      for(const skill of roster.passive)if(ids.has(skill.id))apply(skill);
+    const unlockedClassPassives=new Set(progression?.unlockedPassives||[]);
+    if(unlockedClassPassives.size){
+      for(const roster of Object.values(window.GameSkillCatalogue?.classes||{})){
+        for(const skill of roster?.passive||[])if(unlockedClassPassives.has(skill.id))apply(skill);
+      }
     }
     out.damageReduction=clamp(out.damageReduction,0,0.7);out.accuracy=clamp(out.accuracy,-25,20);out.evasion=clamp(out.evasion,0,25);out.statusResistance=clamp(out.statusResistance,0,0.7);
     return out;
