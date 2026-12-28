@@ -48,14 +48,15 @@
  function getContext(){
   const outer=currentState(),inner=outer?.dungeonState||null,world=inner?.world||{},registry=world?.order?.namedAdventurers||null,diplomacy=world?.diplomacy||null;
   const intel=world?.intelligence?.demonLord||{},rawDossiers=intel.dossiers||{};
-  const countryDossiers={...(rawDossiers.countries||{})},partyDossiers={...(rawDossiers.parties||{})};
+  const countryDossiers={...(rawDossiers.countries||{})},partyDossiers={...(rawDossiers.parties||{})},demonLordDossiers={...(rawDossiers.demonLords||{})};
   // Older saves may contain completed field reports without their matching dossier entry.
   for(const report of intel.reports||[]){
    const targetType=String(report.targetType||""),targetId=String(report.targetId||"");
    if(!targetId||!Array.isArray(report.facts))continue;
-   const destination=targetType==="country"?countryDossiers:targetType==="party"?partyDossiers:null;
+   const destination=targetType==="country"?countryDossiers:targetType==="party"?partyDossiers:targetType==="demon_lord"?demonLordDossiers:null;
    if(!destination)continue;
-   const hasIdentity=report.facts.some(f=>f?.key===(targetType==="country"?"country_identity":"party_identity"));
+   const identityKey=targetType==="country"?"country_identity":targetType==="party"?"party_identity":"demon_lord_identity";
+   const hasIdentity=report.facts.some(f=>f?.key===identityKey);
    if(!hasIdentity)continue;
    const previous=destination[targetId]||{id:targetId,name:report.title||targetId,level:0,facts:[],confidence:0,lastUpdatedTurn:0};
    destination[targetId]={...previous,level:Math.max(Number(previous.level)||0,Number(report.intelligenceLevel)||1),confidence:Math.max(Number(previous.confidence)||0,Number(report.confidence)||0),lastUpdatedTurn:Math.max(Number(previous.lastUpdatedTurn)||0,Number(report.turn)||0),facts:[...(previous.facts||[]),...report.facts]};
@@ -79,11 +80,19 @@
     factionAlignment:factionOf(dc.factionAlignment||record.factionAlignment||"neutral"),diplomatic:dc,
     intelDossier:dossier,intelFacts:facts,intelName:String(identity?.value||"")};
   }).filter(c=>c.leaderId&&c.intelName);
+  const knownDemonLords=Object.entries(demonLordDossiers).map(([id,dossier])=>{
+   const facts=latestIntelFacts(dossier),identity=facts.find(f=>f.key==="demon_lord_identity");
+   const factValue=key=>facts.find(f=>f.key===key)?.value||"";
+   return {id:String(id),name:String(identity?.value||dossier.name||id),race:factValue("demon_lord_race"),
+    level:factValue("demon_lord_level"),rank:factValue("demon_lord_rank"),status:factValue("demon_lord_status"),dossier,facts};
+  }).filter(item=>item.name).sort((a,b)=>a.name.localeCompare(b.name));
+  const surrenderOffers=Object.values(outer?.world?.expeditions?.scheduler?.pendingDemonLordSurrenders||{})
+   .filter(offer=>offer&&offer.status==="pending"&&String(offer.receivingDemonLordId)==="player");
   const knownParties=Object.entries(partyDossiers).map(([id,dossier])=>{
    const facts=latestIntelFacts(dossier),identity=facts.find(f=>f.key==="party_identity");
    return {id:String(id),name:String(identity?.value||""),dossier,facts};
   }).filter(p=>p.name).sort((a,b)=>a.name.localeCompare(b.name));
-  return {outer,inner,world,registry,diplomacy,countries,intelDossiers:{countries:countryDossiers,parties:partyDossiers},knownParties};
+  return {outer,inner,world,registry,diplomacy,countries,intelDossiers:{countries:countryDossiers,parties:partyDossiers,demonLords:demonLordDossiers},knownParties,knownDemonLords,surrenderOffers};
  }
  function leaderFor(ctx,country){return ctx.registry?.governmentHeads?.[country.leaderId]||ctx.registry?.adventurers?.[country.leaderId]||null}
  function relationRecord(ctx,fromId,toId){
@@ -371,6 +380,31 @@
   const vassals=ctx.countries.filter(c=>c.diplomatic?.subjectStatus==="vassal").length;
   return '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Intelligence-Limited Overview</h2></div><div class="dip-section"><div class="dip-overview-grid"><div class="dip-stat"><span>Known Countries</span><b>'+number(ctx.countries.length)+'</b></div><div class="dip-stat"><span>Known Parties</span><b>'+number(ctx.knownParties.length)+'</b></div><div class="dip-stat"><span>Known Agreements</span><b>'+number(active)+'</b></div><div class="dip-stat"><span>Pending Offers</span><b>'+number(pending)+'</b></div></div><p style="margin-top:12px">This overview includes only confirmed country and party dossiers held by your character. Unidentified world records are not shown.</p></div></div><div class="dip-panel"><div class="dip-panel-heading"><h2>Identified Countries</h2></div><div class="dip-section"><div class="dip-treaty-list">'+(records||'<div class="dip-empty">No countries have been identified yet. Complete a country intelligence expedition to add a dossier.</div>')+'</div></div></div></div>';
  }
+ function renderDemonLords(ctx){
+  const incoming=ctx.surrenderOffers||[];
+  const offerRows=incoming.map(offer=>
+   '<div class="dip-list-row"><div><strong>'+esc(offer.surrenderingDemonLordName||offer.surrenderingDemonLordId)+'</strong><p>'+
+   (offer.source==="combat"?"Surrender offered during combat.":"Diplomatic surrender offer.")+
+   ' Accepting makes this Lord an A-rank Vassal and transfers all his troops and territories into a divided group. Declining executes him.</p></div>'+
+   '<div class="dip-proposal-buttons"><button type="button" class="dip-button-primary" data-dip-surrender="accept" data-offer-id="'+esc(offer.id)+'">Accept Surrender</button>'+
+   '<button type="button" class="dip-button-danger" data-dip-surrender="decline" data-offer-id="'+esc(offer.id)+'">Decline &amp; Execute</button></div></div>'
+  ).join("");
+  const known=ctx.knownDemonLords||[];
+  const knownRows=known.map(lord=>{
+   const terminal=["dead","defeated","vassalized","surrendered","inactive"].includes(String(lord.status||"").toLowerCase());
+   return '<div class="dip-list-row"><div><strong>'+esc(lord.name)+'</strong><p>'+
+    esc(lord.race||"Race unknown")+' · '+(lord.rank?esc(lord.rank)+' rank · ':"")+
+    (lord.level?"Level "+esc(lord.level):"Level unknown")+
+    (lord.status?" · "+esc(lord.status):"")+'</p></div>'+
+    '<button type="button" data-dip-surrender="offer" data-lord-id="'+esc(lord.id)+'" '+(terminal?'disabled':'')+'>Offer Surrender</button></div>';
+  }).join("");
+  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Incoming Surrender Offers</h2><span class="dip-approval">'+number(incoming.length)+' pending</span></div><div class="dip-section">'+
+   (offerRows||'<div class="dip-empty">No Demon Lords have offered to surrender to you.</div>')+
+   '</div></div><div class="dip-panel"><div class="dip-panel-heading"><h2>Known Demon Lords</h2><span class="dip-approval">'+number(known.length)+' identified</span></div><div class="dip-section">'+
+   '<p class="dip-subtitle">Only Demon Lords identified through your character’s intelligence records are shown here. You can offer your own surrender to a known rival.</p>'+
+   (knownRows||'<div class="dip-empty">No rival Demon Lords have been identified yet. Complete a Demon Lord intelligence report first.</div>')+
+   '</div></div>';
+ }
  function render(ctxOverride){
   const ctx=ctxOverride||getContext(),content=byId("diplomacyContent");
   if(!content)return;
@@ -381,8 +415,8 @@
   }
   const country=getSelected(ctx),pendingFlash=flashMessage?'<div class="dip-flash'+(flashError?' error':'')+'">'+esc(flashMessage)+'</div>':'';
   content.innerHTML=pendingFlash+
-   '<div class="dip-tabs"><button class="dip-tab '+(activeTab==="overview"?"active":"")+'" data-dip-tab="overview">Overview</button><button class="dip-tab '+(activeTab==="countries"?"active":"")+'" data-dip-tab="countries">Known Countries</button><button class="dip-tab '+(activeTab==="parties"?"active":"")+'" data-dip-tab="parties">Known Parties</button><button class="dip-tab '+(activeTab==="negotiations"?"active":"")+'" data-dip-tab="negotiations">Negotiations</button><button class="dip-tab '+(activeTab==="history"?"active":"")+'" data-dip-tab="history">History</button></div>'+
-   (activeTab==="overview"?renderOverview(ctx):activeTab==="parties"?renderKnownParties(ctx):activeTab==="negotiations"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · Pending Offers</h2></div><div class="dip-section">'+renderProposals(ctx,null)+'</div></div>':activeTab==="history"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · History</h2></div><div class="dip-section">'+renderHistory(ctx,null)+'</div></div>':
+   '<div class="dip-tabs"><button class="dip-tab '+(activeTab==="overview"?"active":"")+'" data-dip-tab="overview">Overview</button><button class="dip-tab '+(activeTab==="countries"?"active":"")+'" data-dip-tab="countries">Known Countries</button><button class="dip-tab '+(activeTab==="parties"?"active":"")+'" data-dip-tab="parties">Known Parties</button><button class="dip-tab '+(activeTab==="demonlords"?"active":"")+'" data-dip-tab="demonlords">Demon Lords</button><button class="dip-tab '+(activeTab==="negotiations"?"active":"")+'" data-dip-tab="negotiations">Negotiations</button><button class="dip-tab '+(activeTab==="history"?"active":"")+'" data-dip-tab="history">History</button></div>'+
+   (activeTab==="overview"?renderOverview(ctx):activeTab==="parties"?renderKnownParties(ctx):activeTab==="demonlords"?renderDemonLords(ctx):activeTab==="negotiations"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · Pending Offers</h2></div><div class="dip-section">'+renderProposals(ctx,null)+'</div></div>':activeTab==="history"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · History</h2></div><div class="dip-section">'+renderHistory(ctx,null)+'</div></div>':
    '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Known Countries</h2><span class="dip-approval">'+number(ctx.countries.length)+'</span></div><div class="dip-section"><input class="dip-country-search" id="dipCountrySearch" placeholder="Search identified countries" value="'+esc(searchText)+'"></div><div class="dip-country-list" id="diplomacyCountryList"></div></div><div class="dip-main">'+(country?renderCountryProfile(ctx,country)+renderCountryActions(ctx,country)+renderInboundAndEvents(ctx,country):'<div class="dip-empty">Your character has not identified any countries yet. Use the Intel tab to send a field expedition; confirmed countries will appear here when reports return.</div>')+'</div></div>');
   if(activeTab==="countries")renderCountryList(ctx,country);
   bindContent(content);
@@ -394,6 +428,20 @@
    if(countryButton){selectedCountryId=countryButton.dataset.dipCountry;activeTab="countries";flashMessage="";render();return}
    const tab=event.target.closest("[data-dip-tab]");
    if(tab){activeTab=tab.dataset.dipTab;flashMessage="";render();return}
+   const surrenderButton=event.target.closest("[data-dip-surrender]");
+   if(surrenderButton){
+    const action=surrenderButton.dataset.dipSurrender;
+    try{
+     if(action==="accept"||action==="decline"){
+      const result=window.FantasyWars?.resolveDemonLordSurrenderOffer?.(surrenderButton.dataset.offerId,action==="accept");
+      setFlash(action==="accept"?"Surrender accepted. The Lord joined your Vassals and his surviving forces were retained.":"Surrender declined. The Lord was executed under the ordinary defeat rules.",false);
+     }else if(action==="offer"){
+      const result=window.FantasyWars?.offerDemonLordSurrender?.(surrenderButton.dataset.lordId);
+      setFlash(result?.message||"Your surrender offer was delivered to the rival Demon Lord.",false);
+     }
+    }catch(error){setFlash(error?.message||String(error),true);}
+    render();return;
+   }
    const button=event.target.closest("[data-dip-action]");
    if(!button)return;
    const action=button.dataset.dipAction,ctx=getContext(),country=ctx.countries.find(c=>c.id===selectedCountryId);
