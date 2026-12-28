@@ -1175,7 +1175,7 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
    engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,onLifecycle,intelligenceTargets,diplomacyContext,warContext,
    onRecordsSaved:actors=>registerWorldRivalDemonLordActors(actors,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)),
    io:{loadRecords:ids=>loadDemonLordRecordsByIds(databaseId,ids),saveRecords:records=>saveDemonLordCohort(databaseId,records)}
-  }));
+  }),showLifecycle);
   index.processing=false;
   index.lastProcessingError=null;
   const latestProgress=rivalDemonLordMenuProgress||{};
