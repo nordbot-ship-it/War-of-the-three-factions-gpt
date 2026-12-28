@@ -1015,3 +1015,36 @@ test("rival battle write-back uses the canonical progression copier for units, V
   assert.deepEqual(proxy.veterancyRecord, vassal.veterancyRecord);
   assert.equal(proxy.hp, vassal.hp);
 });
+
+
+test("rival world roster assigns each troop and Vassal to its territory group and preserves group dungeon plans",()=>{
+  const layoutA={floors:[{id:"floor-1",width:10,height:10}],rooms:[{id:"main-room",template:"barracks",x:1,y:1}],conditions:[]};
+  const layoutB={floors:[{id:"floor-1",width:10,height:10}],rooms:[{id:"satellite-trap",template:"trap_corridor_horizontal",x:2,y:2}],conditions:[]};
+  const lord=makeLord({
+    homeTerritoryId:"A",territoryIds:["A","B","C"],territoryCount:3,
+    territoryGroups:[
+      {id:"main",territoryIds:["A"],vassalIds:["v-main"],overseerVassalId:"v-main",dungeonLayouts:{A:layoutA}},
+      {id:"east",territoryIds:["B","C"],vassalIds:["v-east"],overseerVassalId:"v-east",dungeonLayouts:{B:layoutB}}
+    ],
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,maxHp:100,stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-east",status:"loyal",hp:100,maxHp:100,stationTerritoryId:"B",territoryGroupId:"east",isTerritoryOverseer:true}
+    ],
+    armies:{stacks:[
+      {id:"troop-main",status:"active",hp:50,maxHp:50,count:2,territoryId:"A",territoryGroupId:"main"},
+      {id:"troop-east-b",status:"active",hp:60,maxHp:60,count:3,territoryId:"B",territoryGroupId:"east"},
+      {id:"troop-east-c",status:"active",hp:70,maxHp:70,count:4,territoryId:"C",territoryGroupId:"east"}
+    ]}
+  });
+  const members=buildRivalDemonLordRaidMembers(lord,{marching:false});
+  const byId=Object.fromEntries(members.map(member=>[member.id,member]));
+  assert.equal(byId[lord.id].territoryGroupId,"main");
+  assert.equal(byId["v-main"].territoryGroupId,"main");
+  assert.equal(byId["v-east"].territoryGroupId,"east");
+  assert.equal(byId["troop-main"].territoryGroupId,"main");
+  assert.equal(byId["troop-east-b"].territoryGroupId,"east");
+  assert.equal(byId["troop-east-c"].territoryGroupId,"east");
+  const actor=buildRivalDemonLordWorldRaidActor(lord,9);
+  assert.deepEqual(actor.territoryGroups.find(group=>group.id==="east").dungeonLayouts.B,layoutB);
+  assert.equal(actor.territoryGroups.find(group=>group.id==="east").overseerVassalId,"v-east");
+});
