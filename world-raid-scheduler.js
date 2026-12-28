@@ -2021,7 +2021,7 @@
           (existing?.armies?.stacks||list(actor.members).filter(member=>member?._raidMemberType==="unit")))},
       territoryGroups:clone(actor.territoryGroups||existing?.territoryGroups||[{id:"main",territoryIds:list(actor.territoryIds).map(String),vassalIds:[],unsupervisedSinceDay:null}]),
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
-      nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
+      nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,number(existing?.nextDecisionDay,2)))),
       currentExpeditionId:actor.currentExpeditionId||existing?.currentExpeditionId||null,
       raidPartyMemberIds:clone(actor.raidPartyMemberIds||existing?.raidPartyMemberIds||{}),
       warPartyMemberIds:clone(actor.warPartyMemberIds||existing?.warPartyMemberIds||{}),
