@@ -71,7 +71,7 @@ test("cross-device snapshot restore writes every linked record and returns the m
   });
   assert.deepEqual(main, fixture.mainSave);
   assert.equal(destination.get("savechunk:chunk-countries"), "packed-countries");
-  assert.equal(destination.get("demonlord_record:world-set-77:lord-c"), fixture.linkedRows[4].value);
+  assert.deepEqual(destination.get("demonlord_record:world-set-77:lord-c"), fixture.linkedRows[4].value);
   assert.deepEqual(destination.get("savechunk_refs"), {
     "threefactions_save_1": ["savechunk:chunk-countries", "savechunk:chunk-parties"]
   });
