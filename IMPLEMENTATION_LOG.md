@@ -1633,3 +1633,9 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 - New regression coverage includes local same-seed later-turn and same-turn later-timestamp protection, as well as full linked-record round-trip and cloud revision compare-and-swap.
 - No game save-format version change or IndexedDB version bump.
 - Cloud service still requires a Supabase project, the committed SQL migration, and the public project URL/publishable key in `cloud-save-config.js`; it is not live until configured.
+
+
+### Supabase project configuration — 2026-12-27
+
+- Configured the Supabase project URL and browser-safe `sb_publishable_...` key in `cloud-save-config.js` on `main` (configuration commit `32cbfb5a1fd79d85dbdc72e91b606ac4e6461493`). The key is intentionally stored in the browser config because Supabase publishable keys are designed for client use; no database password or service-role/secret key was added.
+- Remaining activation step: the user must run the complete committed SQL migration in the Supabase SQL Editor. The cloud-save feature is not considered live until the migration has been executed successfully and a runtime round-trip has been verified.
