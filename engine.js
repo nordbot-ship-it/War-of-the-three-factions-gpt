@@ -8152,7 +8152,15 @@ function blockRatingFor(unit,category="melee") {
         if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
         awardCombatKillXP(s,b,target,actor);
       }
-      log(actor.name+" invoked "+skill.name+"; the Absolute Edge cut through "+target.name+"'s armour and defenses for "+damage+" damage.");
+      if(effect.persistent===true){
+        const duration=Math.max(1,Number(effect.duration)||2);
+        b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
+        b.classSkillDomains=b.classSkillDomains.filter(domain=>!(domain.ownerId===actor.id&&domain.kind==="absolute_edge_world"));
+        b.classSkillDomains.push({kind:"absolute_edge_world",ownerId:actor.id,scope:"all_hostiles",expiresAtTurn:b.turn+duration,
+          source:skill.id,damage:Math.max(1,Math.round(physicalAttackPower(actor,1,Math.max(1,Number(actor.count)||1))*Math.max(.1,Number(effect.tickDamageScale)||.45))),
+          statusKeys:Array.isArray(effect.statusKeys)?effect.statusKeys:["rended"],attackType:"physical",ignoreArmor:effect.ignoreArmor===true});
+      }
+      log(actor.name+" invoked "+skill.name+"; the Absolute Edge cut through "+target.name+"'s armour and defenses for "+damage+" damage, opening a two-turn field of absolute cuts.");
       updateBattleClearState(b);
       return {handled:true,damage,target};
     }
@@ -8163,13 +8171,19 @@ function blockRatingFor(unit,category="melee") {
       applyStatusEffect(actor,"powered_up",{duration,source:skill.id,turn:b.turn});
       const bonus=Math.max(0,Math.floor(Number(effect.bonusBP)||4));
       if(!b.infiniteBP)b.bp=Math.min(Number(b.bpMax)||battlePointsForSize(actor.size||1),(Number(b.bp)||0)+bonus);
-      log(actor.name+" invoked "+skill.name+"; the World of a Thousand Steps accelerates every movement and cut.");
+      if(effect.persistent===true){
+        b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
+        b.classSkillDomains=b.classSkillDomains.filter(domain=>!(domain.ownerId===actor.id&&domain.kind==="thousand_steps_world"));
+        b.classSkillDomains.push({kind:"thousand_steps_world",ownerId:actor.id,scope:"self",expiresAtTurn:b.turn+duration,
+          source:skill.id,statusKeys:Array.isArray(effect.statusKeys)?effect.statusKeys:["hastened","inspired","powered_up"],damage:0});
+      }
+      log(actor.name+" invoked "+skill.name+"; the World of a Thousand Steps accelerates every movement and cut for "+duration+" turns.");
       return {handled:true,damage:0,target:actor};
     }
     if(kind==="flame_world"){
       const combined=Math.max(1,Math.round(physicalAttackPower(actor,1.15,1)*.45+spellAttackPower(actor,35,1)*.55));
       const duration=Math.max(1,Number(effect.duration)||3);
-      const domain={kind:"flame_world",ownerId:actor.id,damage:Math.max(1,Math.round(combined*.55)),expiresAtTurn:b.turn+duration,source:skill.id};
+      const domain={kind:"flame_world",ownerId:actor.id,scope:"all_hostiles",damage:Math.max(1,Math.round(combined*.55)),expiresAtTurn:b.turn+duration,source:skill.id,statusKeys:["burning"],attackType:"spell"};
       b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
       b.classSkillDomains=b.classSkillDomains.filter(item=>!(item.ownerId===actor.id&&item.kind==="flame_world"));
       b.classSkillDomains.push(domain);
@@ -8278,7 +8292,11 @@ function blockRatingFor(unit,category="melee") {
         for(const foe of foes){
           if(Number(domain.damage)>0){
             const prior=foe.status;
-            resolveHumanDamage(b,foe,Math.max(1,Number(domain.damage)||1),domain.kind||"class ultimate",domain.attackType==="spell"?"magic":domain.attackType==="ranged"?"ranged":"melee",100,null,owner,s);
+            if(domain.ignoreArmor===true){
+              const amount=Math.max(1,Math.round(Number(domain.damage)||1));
+              foe.hp=Math.max(0,Number(foe.hp||0)-amount);
+              if(foe.hp<=0){foe.status="defeated";foe.icon="💀";}
+            }else resolveHumanDamage(b,foe,Math.max(1,Number(domain.damage)||1),domain.kind||"class ultimate",domain.attackType==="spell"?"magic":domain.attackType==="ranged"?"ranged":"melee",100,null,owner,s);
             if(foe.status==="defeated"&&prior!=="defeated"){
               if(owner===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
               awardCombatKillXP(s,b,foe,owner);
