@@ -2518,7 +2518,7 @@
               ...clone(outcome),day,warMetricsApplied:true,
               positionTileId:String(outcome.positionTileId||operation.destinationTileId||"")
             },
-            onOffer:options.onDemonLordSurrenderOffer
+            onOffer:outcome.onDemonLordSurrenderOffer
           });
           operation.pendingDemonLordSurrenderId=surrenderOffer.id;
           operation.status="awaiting_demon_lord_surrender";
@@ -2536,7 +2536,7 @@
           if(String(victoriousDemonLord.id)==="player")return clone(operation);
           const accept=rivalAcceptsDemonLordSurrender(victoriousDemonLord,losingDemonLord,{day});
           resolveDemonLordSurrenderOffer(world,engineState,surrenderOffer.id,accept,day,{
-            onResolved:options.onDemonLordSurrenderResolved
+            onResolved:outcome.onDemonLordSurrenderResolved
           });
           return clone(operation);
         }
