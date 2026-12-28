@@ -1,3 +1,77 @@
+## Current task — Cumulative stat investment and Vlad Soara story character (2026-12-28)
+
+**Status:** Implemented; GitHub Actions verified 585/585 tests passing (run #52394383477).  
+**Base `main` head:** `52a8d78310fc7064513d5cd0f88bcfa14afc6716`.  
+**Working branch:** `feature/cumulative-stat-investment-vlad-soara`.  
+**Requirements source:** Explicit user approval in the current conversation: “yes begin implementation everything looks good”.
+
+### Confirmed requirements
+
+1. **Lifetime stat investment is cumulative for all character stat systems.**
+   - `statInvestment[stat]` is the lifetime total of every SP ever invested in that stat. It never decreases or resets when the stat advances a rank and remains uncapped after S.
+   - `statProgress[stat]` is separate: it tracks only progress toward the next natural rank threshold. On natural rank-up, subtract the threshold and carry any excess progress forward. At S, progress remains zero while later points continue to increase lifetime investment.
+   - With current ordinary costs F→E 1, E→D 2, D→C 5, C→B 10, B→A 50, A→S 100, cumulative thresholds from zero are E 1, D 3, C 8, B 18, A 68, and S 168. A-rank with 99 lifetime points must remain 99; reaching S does not erase the 168 points invested to reach it.
+   - Both ordinary/human character investment and the separate player Demon Lord investment system follow these semantics. No investment ceiling at S; spending after S is valid and contributes through the existing per-point stat-power scaling. A rank advancement remains more powerful than an ordinary extra point; do not change the existing stat multiplier formula unless tests prove it is incompatible.
+   - World autoresolve reads lifetime investment once; it must not add lifetime investment and rank-progress together as duplicate investment.
+   - Free/class-granted rank increases do not erase prior lifetime investment or partial natural rank progress.
+2. **Vlad Soara is one guaranteed unique named story Adventurer per new game.**
+   - Fixed ID/key and name: Vlad Soara; male; Human; exactly one instance per game.
+   - The world must contain at least one country whose origin is exactly `Russian`. When world country origins are generated and none is Russian, assign Russian origin deterministically to one country before its name/settlement naming is finalized. Do not replace an existing Russian country or create multiple mandatory Vlad instances.
+   - During named-Adventurer world initialization, choose exactly one Russian-origin country at random and create Vlad there. The registry stores a stable story-character pointer/marker to make repeated initialization, load, worker synchronization, and re-entry idempotent.
+   - Vlad begins as an E-rank Swordsman class at character level 1. Existing ordinary field-Adventurer base stat ranks remain unchanged (F at creation); class rank and stat rank are separate.
+   - Vlad must be placed in a valid persistent party. Prefer a same-country party with a free slot. If none exists, materialize a normal country reserve companion and create a legal 2-member party, adjusting active/reserve counts without inventing or deleting population. Do not create a one-member party.
+3. **Vlad-only progression exception.**
+   - At character level 50, force specialization from Swordsman directly to S-rank Aura Knight. This named-story exception is allowed to bypass the generic maximum-three-class-rank specialization rule. All ordinary characters keep the existing random/eligible specialization behavior.
+   - Promotion preserves Vlad's earned Power/Body ranks, lifetime investments, and partial rank progress; it does not apply Aura Knight's generic S-rank Physical Fighter stat floors. Mana is raised to A at promotion if it is below A, without fabricating lifetime SP investment or resetting investment history.
+   - From levels 51–100 while he is Aura Knight, Vlad receives 3 SP per level (the normal 1 plus a named-character-only 2-SP bonus). This provides 150 SP after specialization: 100 completes Mana A→S, then the remaining 50 follows the Power/Body 10-point blocks. Mana must reach S at level 84, with no dependency on Veterancy or event rewards.
+   - Before Aura Knight, allocate Vlad's automatic SP to Power first; Body catches up. Power may never be more than one stat rank ahead of Body.
+   - After Aura Knight specialization, prioritize Mana until it reaches S. After Mana is S, allocate exactly 10 SP to Power, then 10 SP to Body, then repeat Power/Body in 10-point blocks indefinitely. Maintain this cycle across combat and world-battle copies.
+   - Vlad receives the ordinary 1 SP per level before specialization and 3 SP per level after specialization. The additional 2 SP per level is exclusive to Vlad and must not affect other characters. Future event rewards and the human Veterancy rule (5 SP per star, up to 50) remain separate additional sources.
+4. **Persistence / old development saves.**
+   - The user confirms no real game has begun and the project is still in development; old development saves need not be preserved or have lost lifetime investment reconstructed. Implement the new cumulative semantics as the forward-going baseline.
+   - Persist the new character marker and 10/10 rotation state in the current JSON state. No IndexedDB schema bump or cloud protocol change is required. Do not add an unrelated save-format/version migration.
+
+### Verified implementation observations
+
+- `engine.js` currently sets `statInvestment` equal to partial `statProgress` and resets it at each rank-up, and separately blocks Demon Lord and human investment at S. `combatStatPoints` and world-stat power already read `statInvestment`, while combat stat scaling uses the existing `1 + points × 0.003` contribution.
+- `levelUpCharacter` awards 1 SP per level to ordinary characters. Vlad's story exception awards 3 total SP per level after his Swordsman-to-Aura Knight specialization, and auto-invests the full award before advancing class milestones.
+- `skill-system.js` performs generic specialization at level 50 and enforces a one-to-three-class-rank advancement. S-rank Physical Fighter specialization currently raises Body/Power to S and other stats to A; Vlad must bypass those floors only.
+- `index.html` assigns country origins from the eight origin pools; Russian is an existing supported origin, but generated worlds do not currently guarantee one.
+- `dev.html` disables Demon Lord stat investment at S and shows the current investment count against the rank cost; this display must distinguish lifetime total from current-rank progress and allow investment beyond S.
+- Named Adventurers are stored under `world.order.namedAdventurers`; persistent parties contain 2–20 members; the existing country reserve pool can be materialized into an active character without changing total population.
+
+### Implementation and verification record
+
+- Runtime implementation completed on `feature/cumulative-stat-investment-vlad-soara` and proposed in [PR #41](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/41).
+- Runtime/test commit verified by [GitHub Actions run #52394383477](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52394383477): JavaScript syntax checks passed; **585 tests passed, 0 failed, 0 skipped**.
+- Documentation-only updates to this specification, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` followed the verified runtime/test commit. No further runtime source or test changes followed that run.
+
+### Expected implementation scope
+
+- `engine.js`: global lifetime investment and rank-progress accounting; Demon Lord equivalent; no S-rank investment cap; Vlad spawn, party placement/population accounting, custom stat allocation, and progression metadata copied through combat/world battle.
+- `skill-system.js`: guarded Vlad-only level-50 Aura Knight specialization exception; preserve generic specialization behavior for everyone else.
+- `index.html`: ensure the generated world contains at least one Russian-origin country without disturbing an existing Russian country.
+- `dev.html`: correct lifetime/progress display and allow Demon Lord investment after S.
+- `tests/cumulative-stat-investment.test.cjs` and `tests/story-character-vlad-soara.test.cjs` (or equivalent focused suites); `.github/workflows/tactical-skill-ai.yml` includes them.
+- `SYSTEMS.md`: document cumulative stat investment and Vlad's guaranteed story-character progression.
+- `DESIGN_DECISIONS.md`: correct the existing world-power rule which currently describes statInvestment/statProgress as mirrored values.
+- `IMPLEMENTATION_LOG.md`: update only after actual tests and CI results are known.
+
+### Acceptance criteria
+
+- Natural stat rank-ups never lower lifetime investment; partial progress is carried correctly across multiple thresholds.
+- Cumulative totals remain correct through S, and all additional SP at S may be invested and affects combat/world-stat calculation through existing scaling.
+- Player Demon Lord and ordinary human-character stat interfaces report lifetime points separately from current-rank progress and do not disable post-S investment.
+- Vlad exists exactly once, is male, belongs to exactly one Russian-origin country, starts E-rank Swordsman, and is placed in a valid party without population-accounting errors.
+- Repeated initialization and serialization/load do not duplicate Vlad.
+- At level 50 Vlad becomes Aura Knight deterministically, preserving his actual stat ranks and investment; ordinary character specialization remains unchanged.
+- Vlad's automatic investment follows Power/Body catch-up before specialization, Mana-to-S after specialization, then exact 10-Power/10-Body blocks; the cycle survives combat/world battles. No per-level SP rate change.
+- Focused tests and the existing configured test suite pass; `engine.js`, `skill-system.js`, both inline HTML scripts pass syntax validation; CI is green.
+- No IndexedDB schema or cloud-save protocol change.
+
+
+---
+
 ## Current task — Country-origin names for rival Demon Lords (2026-12-28)
 
 **Status:** Requirements recorded; gameplay implementation awaits the user's approval of the proposed change set below.
