@@ -955,9 +955,18 @@
       if (inheritedUnitsById.has(id(unit.id))) continue;
       inheritedUnitsById.set(id(unit.id), unit);
     }
+    const formerVassalIds = new Set(sourceVassals.map(vassal => id(vassal?.id)).filter(Boolean));
     for (const unit of inheritedUnitsById.values()) {
       unit.territoryId = territories.includes(id(unit.territoryId)) ? id(unit.territoryId) : firstTerritory;
       unit.territoryGroupId = groupId;
+      // Attached stacks become independent regular units when their former
+      // Vassal leader is demoted. Never leave links to the old Vassal record.
+      if (formerVassalIds.has(id(unit.vassalLeaderId))) delete unit.vassalLeaderId;
+      if (formerVassalIds.has(id(unit.attachedVassalId))) delete unit.attachedVassalId;
+      if (formerVassalIds.has(id(unit.vassalId))) delete unit.vassalId;
+      if (Array.isArray(unit.vassalIds)) unit.vassalIds = unit.vassalIds.filter(value => !formerVassalIds.has(id(value)));
+      unit.isVassal = false;
+      unit.vassal = false;
     }
     const inheritedUnits = [...inheritedUnitsById.values()];
     const dungeonLayouts = {
