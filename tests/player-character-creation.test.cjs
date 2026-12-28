@@ -188,3 +188,47 @@ test("Stats page uses compact ordered summary rows and places level requirements
   assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
   assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
 });
+
+test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
+  const state = createState();
+  const roster = window.GameSkillCatalogue.classes.assassin;
+  const skill = roster.active.find(entry => entry.actionType === "physical");
+  assert.ok(skill);
+
+  const ally = {
+    id: "class-skill-adventurer", name: "Class Skill Adventurer", status: "active",
+    hp: 100, maxHp: 100, baseMaxHp: 100, stamina: 100, maxStamina: 100,
+    mana: 100, maxMana: 100, size: 1, count: 1, battlePoints: 24, attackBP: 2,
+    damage: 12, baseDamage: 12, speed: 10, role: "assassin", className: "Assassin",
+    weaponType: "sword", floorId: "floor-1", position: { x: 2, y: 2 }, facing: "E",
+    equipment: {}, statusEffects: [], behaviors: [],
+    playstyle: {
+      formation: "frontline",
+      action_preferences: { use_skill: 100 },
+      skill_preferences: { physical: 100, offensive: 100, support: 0 }
+    },
+    classProgression: {
+      currentClassId: roster.classId, currentClassLevel: 20, characterLevel: 20,
+      previousClasses: [], classUnlocks: [{ classId: roster.classId, level: 1 }],
+      unlockedSkills: [skill.id], unlockedPassives: [], unlockedUltimates: [], unlockedMilestones: []
+    }
+  };
+  assert.equal(ally.creatureSkillPools, undefined);
+  state.units.push(ally);
+
+  E.startCombat(state, "Allied Class Skill Test", { partySize: 1 });
+  const target = state.combat.enemies.find(enemy => enemy.status === "active");
+  assert.ok(target);
+  for (const enemy of state.combat.enemies) if (enemy !== target) enemy.status = "defeated";
+  ally.position = { x: 2, y: 2 };
+  target.position = { x: 3, y: 2 };
+  target.statusEffects = [];
+  target.hp = Math.max(100, Number(target.hp) || 0);
+  target.maxHp = Math.max(100, Number(target.maxHp) || 0);
+
+  E.nextBattleTurn(state);
+
+  assert.ok(state.combat.log.some(line => line.includes(ally.name + " used " + skill.name)),
+    "the ally should select and execute its unlocked class skill");
+  assert.ok(ally.stamina < 100, "the ally should pay the class skill's stamina cost");
+});
