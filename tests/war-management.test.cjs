@@ -633,3 +633,38 @@ test("territory overseer command organizes only its own group's troops and does 
   assert.equal(result.commandedGroups,2);
   assert.deepEqual(lord.territoryGroups.find(group=>group.id==="east").commandPlan.unitIds,["east-unit"]);
 });
+
+
+test("divided conquest inherits surviving enemy Vassals as Vassals and troop stacks as armies",()=>{
+  const victor={
+    id:"dl-victor",level:5,territoryIds:["A"],territoryCount:1,
+    territoryGroups:[{id:"main",territoryIds:["A"],vassalIds:["v-main"]}],
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-overseer",status:"loyal",hp:100,stationTerritoryId:"A",territoryGroupId:"main"}
+    ],
+    armies:{stacks:[]}
+  };
+  const defeated={id:"dl-defeated",territoryIds:["B"],territoryCount:1,armies:{stacks:[]}};
+  const inheritedVassal={
+    id:"v-inherited",vassalId:"v-inherited",_raidMemberType:"vassal",isVassal:true,vassal:true,
+    status:"active",hp:72,maxHp:100,level:12,rank:"C",territoryId:"B",stationTerritoryId:"B"
+  };
+  const inheritedTroop={id:"stack-inherited",status:"active",hp:42,maxHp:60,count:3,rank:"D",territoryId:"B"};
+  const result=War.resolveDemonLordDefeat({},{
+    defeatedLord:defeated,victoriousDemonLord:victor,reason:"direct_kill",killerType:"demon_lord_or_vassal",
+    territoryChoice:"divided",vassalId:"v-overseer",
+    unitsByTerritory:{B:[inheritedVassal,inheritedTroop]}
+  });
+  const group=victor.territoryGroups.find(item=>item.id==="conquered-2");
+  const transferredVassal=victor.vassals.find(item=>item.id==="v-inherited");
+  assert.ok(transferredVassal);
+  assert.equal(transferredVassal.territoryGroupId,group.id);
+  assert.equal(transferredVassal.stationTerritoryId,"B");
+  assert.ok(group.vassalIds.includes("v-inherited"));
+  assert.equal(victor.armies.stacks.some(item=>item.id==="stack-inherited"),true);
+  assert.equal(victor.armies.stacks.some(item=>item.id==="v-inherited"),false,
+    "Vassal character records must not be flattened into ordinary troop stacks");
+  assert.equal(result.inheritedUnits.length,2);
+  assert.equal(result.deletedUnits.length,0);
+});
