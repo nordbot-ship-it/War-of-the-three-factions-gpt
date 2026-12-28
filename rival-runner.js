@@ -140,6 +140,7 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
   }
   actor.territoryGroups=[...merged.values()];
  }
+ if (["vassalized","surrendered"].includes(String(existing.status||"").toLowerCase())) actor.territoryGroups=[];
  // Party-slot rosters are scheduler-owned deployment state. Cohort actor
  // refreshes must not reassign Vassals that are already deployed in another group.
  actor.raidPartyMemberIds = {
@@ -785,6 +786,8 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  if(Number.isFinite(Number(lord.maxHp)))sim.player.maxHp=Math.max(1,Number(lord.maxHp));
  if(Number.isFinite(Number(lord.hp)))sim.player.hp=Math.max(0,Math.min(sim.player.maxHp,Number(lord.hp)));
  if(String(lord.status||"").toLowerCase()==="dead"||sim.player.hp<=0)sim.player.status="dead";
+ if(["vassalized","surrendered"].includes(String(lord.status||"").toLowerCase()))sim.player.status="vassalized";
+ sim.player.surrenderAPBonus=Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0);
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
  sim.player.vassalIds=sim.vassals.map(vassal=>String(vassal.id));
