@@ -872,7 +872,8 @@
     };
     for (const key of [
       "vassalId", "vassalLeaderId", "attachedVassalId", "stackUnitId", "stackLeader",
-      "leadsStack", "isTerritoryOverseer", "intelMissionId", "expeditionId",
+      "leadsStack", "isTerritoryOverseer", "stationTerritoryId", "assignedTerritoryId",
+      "intelMissionId", "expeditionId",
       "vassalizedById", "_raidMemberType", "sourceDemonLordId", "surrenderOfferId"
     ]) delete unit[key];
     if (sourceStatus === "dead" || sourceStatus === "captured" || sourceStatus === "released") {
@@ -908,12 +909,12 @@
     const territories = [...new Set(list(surrenderingLord.territoryIds || [surrenderingLord.homeTerritoryId]).map(id).filter(Boolean))];
     const groupId = id(options.groupId || ("surrender-" + id(surrenderingLord.id)));
     const firstTerritory = territories[0];
-    if (!canAcceptDemonLordSurrender(victor, surrenderingLord, { ...options, groupId })) {
-      throw new Error("Surrender acceptance requires level 5, an eligible new overseer, and another living Vassal stationed in the main group.");
-    }
     const awardedIds = list(victor.surrenderAPBonusOfferIds).map(id);
     if (awardedIds.includes(offerId)) {
       throw new Error("This surrender offer has already been settled.");
+    }
+    if (!canAcceptDemonLordSurrender(victor, surrenderingLord, { ...options, groupId })) {
+      throw new Error("Surrender acceptance requires level 5, an eligible new overseer, and another living Vassal stationed in the main group.");
     }
 
     const newVassal = surrenderedLordVassalRecord(surrenderingLord, victor, groupId, firstTerritory, offerId);
@@ -967,6 +968,9 @@
     // All validation has completed before the first ownership mutation.
     victor.vassals = list(victor.vassals);
     victor.vassals.push(newVassal);
+    if (Array.isArray(victor.vassalIds) || String(victor.id) === "player") {
+      victor.vassalIds = [...new Set([...list(victor.vassalIds).map(id), id(newVassal.id)])];
+    }
     const group = retainDividedTerritories(victor, territories, {
       vassalId: newVassal.id, groupId, dungeonLayouts, inheritedUnits, day: options.day
     });
@@ -1016,7 +1020,9 @@
     surrenderingLord.territoryIds = [];
     surrenderingLord.territoryCount = 0;
     surrenderingLord.tileId = "";
+    surrenderingLord.homeTerritoryId = "";
     surrenderingLord.currentExpeditionId = null;
+    surrenderingLord.vassalIds = [];
     surrenderingLord.members = [];
     surrenderingLord.vassals = [];
     surrenderingLord.units = [];
