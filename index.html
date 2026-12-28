@@ -1052,7 +1052,21 @@ function renderRivalDemonLordMenuProgress(){
  const generatedText=generatedTotal.toLocaleString()+" / "+generatedTotal.toLocaleString()+" Lords generated and stored";
  let phase="Rival Demon Lord database status";
  let details=generatedTotal.toLocaleString()+" Lords are assigned to the world.";
- if(progress.stage==="worker-created"){
+ if(progress.stage==="actor-cache-prune"||progress.stage==="cohort-cache-prune"){
+  phase="Persisting off-cohort world state";
+  details="Saving "+Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+
+   Math.max(0,Number(progress.total)||0).toLocaleString()+" off-cohort records before unloading their scheduler actors…";
+ }else if(progress.stage==="actor-cache-loading"){
+  phase="Loading the scheduled Demon Lord cohort";
+  details="Sub-cohort "+String(progress.subCohortId||"—")+" · Loaded "+
+   Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+
+   Math.max(0,Number(progress.total)||0).toLocaleString()+" due-cohort and active-world records in batches of 50.";
+ }else if(progress.stage==="context-intelligence"||progress.stage==="context-diplomacy"||progress.stage==="context-war"){
+  const label=progress.stage==="context-intelligence"?"world intelligence":progress.stage==="context-diplomacy"?"diplomacy":"active wars";
+  phase="Preparing strategic context";
+  details="Building the "+label+" snapshot for Turn "+Math.max(1,Number(progress.globalTurn)||1)+
+   " · Sub-cohort "+String(progress.subCohortId||"—")+".";
+ }else if(progress.stage==="worker-created"){
   phase="Launching background worker";
   details="Creating a background thread for the rival simulation…";
  }else if(progress.stage==="worker-ready"){
@@ -1195,15 +1209,27 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
    }
    updateRivalDemonLordMenuProgress(next);
   };
+  const actorCache=await ensureWorldRivalDemonLordActors(state.day||1,targetGlobalTurn);
+  const dueRivalDemonLordIds=actorCache.rivalDemonLordIds||getRivalDemonLordDueSubCohort(targetGlobalTurn).ids;
+  updateRivalDemonLordMenuProgress({phase:"starting",stage:"context-intelligence",globalTurn:targetGlobalTurn,
+   subCohortId:actorCache.subCohortId,processed:0,total:dueRivalDemonLordIds.length});
+  await yieldRivalSchedulerToBrowser();
   const intelligenceTargets=buildRivalDemonLordIntelTargets();
-   const diplomacyContext=buildRivalDemonLordDiplomacyContext();
-   const warContext=buildRivalDivineWarContext();
-   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext,warContext},showProgress,
+  updateRivalDemonLordMenuProgress({phase:"starting",stage:"context-diplomacy",globalTurn:targetGlobalTurn,
+   subCohortId:actorCache.subCohortId,processed:dueRivalDemonLordIds.length,total:dueRivalDemonLordIds.length});
+  await yieldRivalSchedulerToBrowser();
+  const diplomacyContext=buildRivalDemonLordDiplomacyContext();
+  updateRivalDemonLordMenuProgress({phase:"starting",stage:"context-war",globalTurn:targetGlobalTurn,
+   subCohortId:actorCache.subCohortId,processed:dueRivalDemonLordIds.length,total:dueRivalDemonLordIds.length});
+  await yieldRivalSchedulerToBrowser();
+  const warContext=buildRivalDivineWarContext();
+  const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext,warContext},showProgress,
     onLifecycle=>runRivalTurns({
    engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,onLifecycle,intelligenceTargets,diplomacyContext,warContext,
    onRecordsSaved:actors=>registerWorldRivalDemonLordActors(actors,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)),
    io:{loadRecords:ids=>loadDemonLordRecordsByIds(databaseId,ids),saveRecords:records=>saveDemonLordCohort(databaseId,records)}
   }),showLifecycle);
+  await pruneRivalDemonLordActorsForTurn(targetGlobalTurn);
   index.processing=false;
   index.lastProcessingError=null;
   const latestProgress=rivalDemonLordMenuProgress||{};
@@ -2251,10 +2277,11 @@ window.addEventListener('message',async event=>{
      state.world.rivalRaidProfileProcessing=true;
      try{
       const raidEngine=$('dungeonFrame')?.contentWindow?.GameEngine;
-      await ensureWorldRivalDemonLordActors(reportedDay);
+      const rivalActorCache=await ensureWorldRivalDemonLordActors(reportedDay,state.globalTurn||((reportedDay-1)*3+1));
       const raidProfiles=await prepareRivalDemonLordRaidProfilesForDay(reportedDay,raidEngine);
       try{
        window.WorldRaidScheduler.processDay(state.world,state.dungeonState,tiles,reportedDay,{
+       rivalDemonLordIds:rivalActorCache.rivalDemonLordIds,
        seed:state.seed,startTerritoryId:state.startTerritoryId,
       startCountryId:state.world?.countries?.territoryCountry?.[state.startTerritoryId]||null,
       countryAnchor:getCountryAnchorTerritory,expeditionsApi:window.WorldExpeditions,dailyDispatchLimit:3,
@@ -2985,10 +3012,7 @@ async function initializeRivalDemonLordCohorts(){
   generated.index.databaseId=setId;generated.index.storageSetId=setId;
   state.world.demonLordCohorts=generated.index;
   state.world.demonLordCohorts.initializedAtGlobalTurn=Number(state.globalTurn)||1;
-  updateRivalDemonLordMenuProgress({phase:"starting",globalTurn:Math.max(1,Number(state.globalTurn)||1)});
-  registerWorldRivalDemonLordActors(
-   generated.records.map(record=>buildRivalDemonLordWorldRaidActor(record,state.day||1)),state.day||1
-  );
+  updateRivalDemonLordMenuProgress({phase:"starting",stage:"actor-cache-preparing",globalTurn:Math.max(1,Number(state.globalTurn)||1)});
   await processRivalDemonLordCohorts(Math.max(1,Number(state.globalTurn)||1));
   renderGame();
   if($("game")?.classList.contains("active"))drawMap("game");
