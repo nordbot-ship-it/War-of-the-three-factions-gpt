@@ -64,7 +64,7 @@ No save format or serialization changes, IndexedDB schema/version changes, migra
 
 ## Current task — Complete class-by-class skill identity and balance redesign (2026-12-27)
 
-**Status:** Implementation committed to `main`; latest CI verification is being run against the completed class-archetype additions. Preserve the acceptance criteria below as the permanent implementation contract.  
+**Status:** Gameplay implementation committed to `main`; verified by GitHub Actions run #1838 (`4bb3edc9a4c8723acfc57d67c889cff05d5fde8b`) with **566 passed, 0 failed, 0 skipped**. Implementation and regression work is complete. The remaining boundary is live-game numerical play-balance tuning across the full creature/weapon matchup space; automated CI does not claim that manual playtest is complete.  
 **Verified pre-code `main` head:** `a1ab2cd3787c03330da64ab3b2309659a9b1abc3`.  
 **Requirements source:** Current user instructions in this conversation, including the user's corrections to the initial proposal.
 
