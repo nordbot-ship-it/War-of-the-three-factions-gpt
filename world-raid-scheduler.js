@@ -1638,6 +1638,14 @@
              target[key]=clone(value);
            }
          }
+         const lordSnapshot=list(outcome.defenderRoster).find(member=>
+           member?.isDemonLord===true||String(member?.id||"")===String(rosterOwner.id));
+         if(lordSnapshot){
+           rosterOwner.hp=Math.max(0,number(lordSnapshot.hp,rosterOwner.hp));
+           rosterOwner.maxHp=Math.max(1,number(lordSnapshot.maxHp,rosterOwner.maxHp||rosterOwner.hp));
+           if(rosterOwner.hp<=0)rosterOwner.status="dead";
+         }
+
          if(rosterOwner.members.length&&rosterOwner.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))rosterOwner.status="inactive";
          if(typeof options.onRivalRaidRosterUpdated==="function")options.onRivalRaidRosterUpdated(String(rosterOwner.id),outcome.defenderRoster,"defender");
        }
