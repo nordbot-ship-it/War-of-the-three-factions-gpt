@@ -1639,3 +1639,11 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 
 - Configured the Supabase project URL and browser-safe `sb_publishable_...` key in `cloud-save-config.js` on `main` (configuration commit `32cbfb5a1fd79d85dbdc72e91b606ac4e6461493`). The key is intentionally stored in the browser config because Supabase publishable keys are designed for client use; no database password or service-role/secret key was added.
 - Remaining activation step: the user must run the complete committed SQL migration in the Supabase SQL Editor. The cloud-save feature is not considered live until the migration has been executed successfully and a runtime round-trip has been verified.
+
+
+### Supabase migration execution confirmation — 2026-12-27
+
+- User reports that the full migration `supabase/migrations/20261227000100_shared_single_player_cloud_saves.sql` completed in the Supabase SQL Editor with the success message `Success. No rows returned`. That is expected for this DDL/function migration.
+- The Supabase project URL and browser-safe publishable key are configured in `cloud-save-config.js` (key configuration commit `32cbfb5a1fd79d85dbdc72e91b606ac4e6461493`).
+- GitHub Actions run #1721 / 52200033501 on the key-config commit passed. Follow-up docs commit `6822d7d955da1a87fc4a07aa0078210fce26110e` also passed CI run #1722 / 52200073457; GitHub Pages deployment run #2791 / 52200072063 succeeded.
+- Activation is now configured and the database migration is user-confirmed as executed. Still pending: browser runtime verification of cloud head read and a real save/load round-trip between devices. Do not call cross-device synchronization fully validated until this is tested in the running game.

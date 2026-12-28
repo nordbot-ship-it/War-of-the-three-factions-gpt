@@ -3080,3 +3080,10 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 
 - Supabase project URL and publishable browser key are configured in `cloud-save-config.js` (commit `32cbfb5a1fd79d85dbdc72e91b606ac4e6461493`).
 - The complete SQL migration at `supabase/migrations/20261227000100_shared_single_player_cloud_saves.sql` still needs to be executed in the project's Supabase SQL Editor. Do not mark cloud sync as live until that succeeds and an end-to-end save/load has been verified.
+
+
+### Supabase migration execution update — 2026-12-27
+
+- User confirmed the complete SQL migration ran successfully in Supabase SQL Editor (`Success. No rows returned`, expected for the migration).
+- Project URL and publishable key are present in `cloud-save-config.js`; CI and the GitHub Pages deployment for the current documented `main` head succeeded.
+- Remaining acceptance check: open the deployed game, verify the cloud head is read, create a save, and load it from a second device/browser. Cross-device runtime round-trip is not yet independently verified.
