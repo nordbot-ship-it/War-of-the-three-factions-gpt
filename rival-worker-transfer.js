@@ -6,6 +6,10 @@
  "use strict";
  const DEFAULT_MAX_OPERATIONS=24;
  const DEFAULT_MAX_STRING_CHARS=16384;
+ function isPlainObject(value){
+  const prototype=Object.getPrototypeOf(value);
+  return prototype===null||Object.getPrototypeOf(prototype)===null;
+ }
 
  function cloneJsonData(value,seen=new WeakSet()){
   if(value===null||typeof value!=="object")return value;
@@ -90,8 +94,7 @@
      if(item.length)stack.push({type:"array-next",path,value:item,index:0});
      else active.delete(item);
     }else if(item!==null&&typeof item==="object"){
-     const prototype=Object.getPrototypeOf(item);
-     if(prototype!==Object.prototype&&prototype!==null)
+     if(!isPlainObject(item))
       throw new TypeError("Worker transfer data must contain only plain objects and arrays.");
      if(active.has(item))throw new TypeError("Worker transfer data must not contain circular references.");
      active.add(item);
