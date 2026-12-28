@@ -1,3 +1,18 @@
+## Follow-up regression — Worker lifecycle callback was not passed by the page caller (2026-12-27)
+
+**Status:** Fix required within the already-approved lifecycle instrumentation task. The current page caller invokes `runRivalTurnsInBackground(job, showProgress, runOnPage)` but omits its fourth `onLifecycle` argument. The worker bridge therefore receives worker lifecycle messages but silently drops them through optional chaining; the menu remains on the old “Starting strategic simulation” phase until the much slower batch progress callback arrives.
+
+### Required correction
+
+1. Pass the existing `showLifecycle` function as the fourth argument to `runRivalTurnsInBackground`.
+2. Add a regression that checks the actual call site wires the fourth argument, rather than only checking that the handler function exists.
+3. Keep the page fallback behavior and all AI/scheduling/persistence/save behavior unchanged.
+4. Verify the new commit with the full configured GitHub Actions test suite.
+
+This is a correction to the approved diagnostic wiring, not a gameplay change. No save format, IndexedDB schema/version, migration, or gameplay behavior change.
+
+---
+
 ## Current task — Diagnose stalled Rival Demon Lord startup with lifecycle and per-Lord progress (2026-12-27)
 
 **Status:** Complete. Implementation and regression coverage are committed; final CI is green.  
