@@ -1,3 +1,51 @@
+## Current task — Repair Rival Demon Lord Worker job handoff and bounded context transfer (2026-12-27/28)
+
+**Status:** Requirements approved; implementation not yet started.  
+**Verified pre-code `main` head at investigation:** `e0631ca6910e6dc366e4ac20293886659851a681`; revalidated against later `main` revisions before this requirements update.  
+**Requirements source:** Current-chat investigation and the user's explicit approval: “yes try this fix”.
+
+### Confirmed root cause and current failure
+
+- `buildRivalDivineWarContext()` contains no asynchronous work but is declared `async`. Its call site in `processRivalDemonLordCohorts()` does not await it, so `warContext` is a Promise.
+- The Worker bridge currently posts `{...job,runtimeItems}` as one message. That job therefore contains a Promise, which is not structured-cloneable and causes a synchronous `DataCloneError`. The same message also includes the full cohort index and broad world context.
+- The `postMessage` call is not protected by an immediate error handler. The current watchdog is timer-based on the main thread and cannot protect against a main-thread stall during a large synchronous clone.
+- Existing progress tests do not exercise actual Worker handoff, structured cloneability, acknowledgements, or synchronous `postMessage` failures.
+
+### Approved implementation requirements
+
+1. Remove the Promise from the worker job: make the war-context builder synchronous, or await it before any job construction. Tests must prove the actual submitted payload contains no Promise and is structured-cloneable.
+2. Build a worker-only projection of the existing cohort index. Preserve every field required by `DemonLordSimulation.processDueCohorts` and `runRivalTurns`, including legacy `cohortIds` fallback and processed-turn metadata. Do not send the unused 5,000-entry `territoryToDemonLordId` map to the Worker. Do not mutate or replace the canonical page/save index.
+3. Scope transferred home-territory and world-owned war context to the current due sub-cohort plus explicitly pinned active-world Demon Lords. Preserve all active war locks, cooldowns, territory/group ownership, Vassals, armies, and HP for those participants. Preserve the complete existing shared diplomacy, country-intelligence, market, named-adventurer, and intelligence-target data needed by the runner; do not discard gameplay context merely to reduce transfer size.
+4. Replace the single unbounded Worker job message with an acknowledged staged protocol:
+   - Worker script readiness, then a small job header and immediate `job-received` acknowledgement.
+   - Bounded runtime-item string chunks, reassembled before `items.js` is loaded so current runtime item behavior is preserved.
+   - Dependency and database initialization, followed by a request for context.
+   - Bounded structured context packets with sequence acknowledgements/backpressure, reassembled without changing object/array values, followed by an explicit context-complete message.
+   - Start the simulation only after the full payload has been received and validated.
+5. Use a shared, deterministic transfer helper for bounded string/context packet creation and worker-side context reassembly. Keep each packet bounded by a conservative item/string limit; never serialize the entire job into one JSON string as a workaround.
+6. Catch synchronous transfer errors and protocol failures immediately. Invoke main-thread fallback only while the Worker has not started any cohort/Lord processing. Once processing has started, do not launch a second simulation; surface the error instead. The startup watchdog must remain active throughout handshake and context transfer and reset on successful transfer acknowledgements.
+7. Expose the new transfer stages and chunk progress in the existing three-line Game Menu without adding a distracting panel to the world screen.
+8. Add regressions covering Promise/structured-clone safety, worker-index projection (including omission of the territory map and legacy compatibility), recursive object/array chunking and exact reassembly, bounded runtime-string chunks, handshake/ack ordering, synchronous transfer failure/fallback, startup timeout, and the no-duplicate-after-processing rule. Retain the existing full strategic simulation and integration tests.
+
+### Approved implementation scope
+
+Expected files: `index.html`, `rival-worker.js`, a shared `rival-worker-transfer.js` helper, relevant Worker/menu regression tests (including a new focused transfer test if useful), and this specification. Update `IMPLEMENTATION_LOG.md` only after the implementation and verification results are known. Update `DESIGN_DECISIONS.md` only if implementation establishes a new lasting design decision.
+
+### Save compatibility and non-changes
+
+No save format or serialization changes, IndexedDB schema/version changes, migration, cloud-save protocol changes, persistent-store changes, cohort reassignment, turn/AP rules, AI decision rules, combat behavior, or world outcome changes. The canonical page index and the existing unified Demon Lord records remain authoritative. The Worker receives a temporary, minimal projection only.
+
+### Acceptance criteria
+
+- The live page never sends a Promise or the full cohort territory lookup map through the Worker bridge.
+- Every Worker message is bounded and acknowledged; the Worker does not begin simulation before runtime items, dependencies, database, and all required context are ready.
+- A transfer/clone/handshake failure before cohort processing triggers one main-thread fallback; no failure after cohort processing starts can launch a duplicate cycle.
+- The assembled Worker context exactly preserves its submitted values, including nested objects and arrays, and active pinned participants retain their war/territory state.
+- New focused tests and the complete existing Node test suite pass; both main-page and Worker JavaScript syntax checks pass; GitHub Actions is green.
+- No save format, IndexedDB schema/version, migration, or cloud-save change is made.
+
+---
+
 ## Current task — Complete class-by-class skill identity and balance redesign (2026-12-27)
 
 **Status:** Requirements approved; implementation not yet started.  
