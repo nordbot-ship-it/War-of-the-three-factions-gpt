@@ -1585,6 +1585,9 @@
     s.world.isRivalDemonLordSimulation=true;
     player.isRivalDemonLord=true;
     player.id=String(record.id);player.name=String(record.name||"Rival Demon Lord");
+    player.gender=String(record.gender||record.sex||"");
+    player.sex=player.gender;
+    player.nameOrigin=String(record.nameOrigin||record.identity?.nameOrigin||"");
     player.nationalLeadership=clone(record.nationalLeadership||record.personality||{});
     player.personality=clone(record.personality||record.nationalLeadership||{});
     player.playstyle=clone(record.playstyle||{});
