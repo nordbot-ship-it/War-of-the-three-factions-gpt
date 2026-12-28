@@ -706,6 +706,11 @@ function saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim){
   resolutionSequence:Math.max(0,Math.floor(Number(diplomacy.resolutionSequence)||0))};
  const saved={namedAdventurers:order.namedAdventurers,orderIntel:intelligence.order,market:intelligence.market,baseline:world.rivalDemonLordSharedContextBaseline,
   diplomacy:world.diplomacy,homeCountry:world.rivalDemonLordHomeCountry,contacts:world.rivalDemonLordDiplomacyContacts};
+<<<<<<< Updated upstream
+=======
+ if(engine.pruneDefaultDiplomacyFear)world.rivalDemonLordDiplomacyPrivate.fearRelations=
+  engine.pruneDefaultDiplomacyFear(sim,world.rivalDemonLordDiplomacyPrivate.fearRelations);
+>>>>>>> Stashed changes
  try{
   delete order.namedAdventurers;delete intelligence.order;delete intelligence.market;delete world.diplomacy;delete world.rivalDemonLordSharedContextBaseline;
   delete world.rivalDemonLordHomeCountry;delete world.rivalDemonLordDiplomacyContacts;

@@ -63,10 +63,14 @@ function databaseAdapter(database,databaseId,warContext={}){
   }
  };
 }
+<<<<<<< Updated upstream
 async function initializeWorker(){
  if(workerInitializing||workerInitialized)return;
  workerInitializing=true;
  try{
+=======
+async function loadDependencies(){
+>>>>>>> Stashed changes
   if(runtimeItemsPresent)storedItems.set('wotf.runtimeItems.v1',runtimeItemParts.join(''));
   // Items registered during play must exist before items.js reads them.
   importScripts('items.js?v=prisoner-management-20261225-1');
@@ -74,13 +78,20 @@ async function initializeWorker(){
    'character-names.js?v=named-adventurers-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
+<<<<<<< Updated upstream
    'engine.js?v=class-skill-redesign-20261228-3',
    'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
    'rival-runner.js?v=rival-context-once-20261228-1');
+=======
+   'engine.js?v=rival-workers-20261228-3',
+   'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
+   'rival-runner.js?v=rival-workers-20261228-3');
+>>>>>>> Stashed changes
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
   postLifecycle({stage:"database-ready"});
+<<<<<<< Updated upstream
   workerInitialized=true;
   post("request-context");
  }catch(error){
@@ -99,7 +110,117 @@ async function runPreparedSimulation(){
   throw new Error("The transferred Worker index does not match its database header.");
  simulationStarted=true;
  postLifecycle({stage:"simulation-starting"});
+=======
+}
+async function initializeWorker(){
+ if(workerInitializing||workerInitialized)return;
+ workerInitializing=true;
+>>>>>>> Stashed changes
  try{
+  await loadDependencies();
+  workerInitialized=true;
+  post("request-context");
+ }catch(error){
+  failBeforeSimulation(error);
+ }finally{
+  workerInitializing=false;
+ }
+}
+// Lords are split between up to four helper Workers. Each Lord stays with one helper for the whole job.
+function rivalWorkerCount(){
+ if(typeof Worker!=="function")return 1;
+ const cores=Math.floor(Number(self.navigator?.hardwareConcurrency)||1);
+ return Math.max(1,Math.min(4,cores<=2?cores:cores-1));
+}
+function splitRivalIndex(index,count){
+ const share=(groups,slot)=>groups&&Object.fromEntries(Object.entries(groups).map(([key,ids])=>[key,ids.filter((_,i)=>i%count===slot)]));
+ return Array.from({length:count},(_,slot)=>({...index,
+  ...(index.subCohortIds?{subCohortIds:share(index.subCohortIds,slot)}:{}),
+  ...(index.cohortIds?{cohortIds:share(index.cohortIds,slot)}:{})}));
+}
+async function startHelpers(count){
+ const helpers=[];
+ try{
+  await Promise.all(Array.from({length:count},()=>new Promise((resolve,reject)=>{
+   const helper=new Worker(self.location.href);helpers.push(helper);
+   const timer=setTimeout(()=>reject(new Error("A rival helper Worker did not start.")),45000);
+   helper.onerror=event=>{clearTimeout(timer);reject(new Error(event.message||"A rival helper Worker failed to load."));};
+   helper.onmessage=({data})=>{
+    if(data.type==="helper-ready"){clearTimeout(timer);resolve();}
+    else if(data.type==="helper-failed"){clearTimeout(timer);reject(new Error(data.message));}
+   };
+   helper.postMessage({type:"helper-init",runtimeItems:runtimeItemsPresent?runtimeItemParts.join(''):null});
+  })));
+  return helpers;
+ }catch(error){
+  helpers.forEach(helper=>helper.terminate());
+  console.warn("Running rival Demon Lords on one Worker.",error);
+  return null;
+ }
+}
+// Runs the helpers and reports their combined progress to the page as if one Worker did the work.
+function runHelpers(helpers,context,header){
+ const parts=splitRivalIndex(context.index,helpers.length);
+ const turns=new Map(),deltas=[];
+ const groupKey=turn=>self.DemonLordSimulation.getScheduledCohortForTurn(turn);
+ const totalFor=turn=>(context.index.subCohortIds?.[groupKey(turn)]||[]).length;
+ const tally=turn=>{if(!turns.has(turn))turns.set(turn,{done:0,started:0,finished:0});return turns.get(turn);};
+ return new Promise((resolve,reject)=>{
+  let remaining=helpers.length,failed=false,final=null;
+  const stop=()=>helpers.forEach(helper=>helper.terminate());
+  const fail=message=>{if(failed)return;failed=true;stop();reject(new Error(message));};
+  helpers.forEach((helper,slot)=>{
+   helper.onerror=event=>fail(event.message||"A rival helper Worker stopped unexpectedly.");
+   helper.onmessage=({data})=>{
+    if(failed)return;
+    if(data.type==="error")return fail(data.message);
+    if(data.type==="actors-saved")return post("actors-saved",{actors:data.actors,day:data.day});
+    if(data.type==="lifecycle"){
+     const status={...data.status},turn=status.globalTurn;
+     const state=tally(turn),total=totalFor(turn)||status.total;
+     if(status.stage==="subcohort-start"){if(++state.started>1)return;}
+     if(status.stage==="subcohort-complete"){if(++state.finished<helpers.length)return;status.processed=total;status.recordCount=total;}
+     if(status.stage==="lord-complete")state.done++;
+     if(status.total!==undefined){
+      status.total=total;
+      if(status.stage!=="subcohort-complete")status.processed=state.done;
+      if(status.position!==undefined)status.position=Math.min(total,state.done+(status.stage==="lord-complete"?0:1));
+     }
+     return postLifecycle(status);
+    }
+    if(data.type==="progress"){
+     const turn=data.progress.globalTurn;
+     return post("progress",{progress:{...data.progress,processed:tally(turn).done,total:totalFor(turn)},completed:data.completed});
+    }
+    if(data.type==="done"){
+     if(data.result.diplomacyDelta)deltas.push({...data.result.diplomacyDelta,id:data.result.diplomacyDelta.id+"|w"+slot});
+     final=data;helper.terminate();
+     if(--remaining===0)resolve({result:{...final.result,diplomacyDelta:null,diplomacyDeltas:deltas},indexMetadata:final.indexMetadata});
+    }
+   };
+   helper.postMessage({type:"helper-run",header,context:{...context,index:parts[slot]}});
+  });
+ });
+}
+async function runPreparedSimulation(){
+ if(simulationStarted)return;
+ if(!workerInitialized||!contextTransferStarted||!workerContext?.index?.ready)
+  throw new Error("The rival Worker was asked to start before its dependencies, database, and context were ready.");
+ const {index,intelligenceTargets,diplomacyContext,warContext}=workerContext;
+ const {targetGlobalTurn,databaseId,seed}=jobHeader;
+ if(!databaseId||String(index.databaseId)!==String(databaseId))
+  throw new Error("The transferred Worker index does not match its database header.");
+ simulationStarted=true;
+ postLifecycle({stage:"simulation-starting"});
+ try{
+  const count=self.isRivalHelper?1:rivalWorkerCount();
+  const helpers=count>1?await startHelpers(count):null;
+  if(helpers){
+   const combined=await runHelpers(helpers,workerContext,jobHeader);
+   Object.assign(index,combined.indexMetadata);
+   post("done",combined);
+   return;
+  }
   const result=await runRivalTurns({
    engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,diplomacyContext,warContext,
    io:databaseAdapter(db,databaseId,warContext),
@@ -122,6 +243,22 @@ async function runPreparedSimulation(){
 self.onmessage=({data})=>{
  try{
   if(!data||typeof data!=="object")throw new Error("The rival Worker received an invalid transfer message.");
+<<<<<<< Updated upstream
+=======
+  if(data.type==="helper-init"){
+   runtimeItemsPresent=data.runtimeItems!==null;
+   runtimeItemParts=runtimeItemsPresent?[data.runtimeItems]:[];
+   loadDependencies().then(()=>{workerInitialized=true;post("helper-ready");},
+    error=>post("helper-failed",{message:String(error?.message||error)}));
+   return;
+  }
+  if(data.type==="helper-run"){
+   jobHeader=data.header;workerContext=data.context;contextTransferStarted=true;
+   self.isRivalHelper=true;
+   void runPreparedSimulation();
+   return;
+  }
+>>>>>>> Stashed changes
   if(data.type==="prepare"){
    if(jobHeader)throw new Error("The rival Worker received a duplicate job header.");
    const job=data.job||{};

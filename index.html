@@ -160,7 +160,11 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-expeditions.js?v=divine-war-redirect-20261227-2"></script>
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
 <script src="demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1"></script>
+<<<<<<< Updated upstream
 <script src="rival-runner.js?v=rival-context-once-20261228-1"></script>
+=======
+<script src="rival-runner.js?v=rival-workers-20261228-3"></script>
+>>>>>>> Stashed changes
 <script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
@@ -692,7 +696,11 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
 
 // Runs the rival simulation in a background thread. Falls back to the page only if the worker cannot start.
 function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
+<<<<<<< Updated upstream
  const applyResult=result=>{if(result?.diplomacyDelta)applyRivalDemonLordDiplomacyDelta(result.diplomacyDelta);return result;};
+=======
+ const applyResult=result=>{for(const delta of [result?.diplomacyDelta,...(result?.diplomacyDeltas||[])])if(delta)applyRivalDemonLordDiplomacyDelta(delta);return result;};
+>>>>>>> Stashed changes
  const transfer=window.RivalWorkerTransfer;
  if(!transfer){
   onLifecycle?.({stage:"page-fallback",message:"The Worker transfer helper is unavailable; using the game page."});
@@ -801,7 +809,11 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
    }
   };
   try{
+<<<<<<< Updated upstream
    worker=new Worker("rival-worker.js?v=rival-context-once-20261228-1");
+=======
+   worker=new Worker("rival-worker.js?v=rival-workers-20261228-3");
+>>>>>>> Stashed changes
    onLifecycle?.({stage:"worker-created"});
    armStartupWatchdog("worker script readiness");
   }catch(error){
