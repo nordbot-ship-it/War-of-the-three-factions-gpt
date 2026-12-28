@@ -36,8 +36,9 @@
 - `character-names.js`: expose male/female given-name pools while preserving the existing mixed pools.
 - `demon-lord-simulation.js`: generate deterministic gendered full names using each home territory's country origin and store the identity on the existing rival record.
 - `index.html`: pass the territory-to-country-origin map and the already-loaded character-name data into the existing rival cohort-generation call.
-- `dev.html` and `rival-worker.js`: bump the character-name script cache token/import URL so the updated loader is not hidden by an old cached script.
-- `tests/demon-lord-simulation.test.cjs` and, if needed, `tests/country-naming.test.cjs`: add focused generation, origin-mapping, loader, and regression coverage. Reuse the existing CI test invocation rather than adding an unnecessary separate workflow.
+- `engine.js`: copy the generated rival's persisted `gender`/`sex` onto the rival simulation's player state so the identity remains consistent after the record is hydrated.
+- `dev.html`, `index.html`, and `rival-worker.js`: bump the relevant character-name and Demon Lord simulation cache tokens/import URLs so updated loader/generation code is not hidden by cached scripts.
+- `tests/demon-lord-simulation.test.cjs` and the applicable rival integration test: add focused coverage for generated names, origin mapping, gender propagation, determinism, missing data, and existing identifiers/quotas. Reuse the existing CI test invocation rather than adding an unnecessary separate workflow.
 
 No gameplay source has been changed for this task. Update `IMPLEMENTATION_LOG.md` after the approved implementation and its test results. Update `DESIGN_DECISIONS.md` only if the user confirms a lasting project-wide naming rule.
 
