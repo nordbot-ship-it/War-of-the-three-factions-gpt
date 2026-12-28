@@ -110,14 +110,18 @@
     if (!fetchImpl) throw new Error("This browser does not support cloud-save network requests.");
 
     async function request(path, options) {
-      const response = await fetchImpl(baseUrl + path, {
+      let response;
+      try { response = await fetchImpl(baseUrl + path, {
         ...(options || {}),
         headers: {
           apikey: publishableKey,
           "Content-Type": "application/json",
           ...(options && options.headers || {})
         }
-      });
+      }); } catch (error) {
+        const size = options && options.body ? " (sending " + Math.ceil(options.body.length / 1024) + " KB)" : "";
+        throw new Error("Could not reach " + path.split("?")[0] + size + ": " + error.message);
+      }
       const raw = await response.text();
       let body = null;
       if (raw) {
