@@ -1693,7 +1693,9 @@
       const attackerOutcome={
         ...outcome,day,combatRecordsApplied:outcome.combatRecordsApplied===true,
         battleReport:outcome.battleReport||null,
-        positionTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId
+        positionTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId,
+        onDemonLordSurrenderOffer:options.onDemonLordSurrenderOffer,
+        onDemonLordSurrenderResolved:options.onDemonLordSurrenderResolved
       };
       resolveOperation(world,engineState,operation.id,attackerOutcome);
       if(targetOperation){
