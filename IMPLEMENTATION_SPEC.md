@@ -22,10 +22,11 @@
    - Vlad must be placed in a valid persistent party. Prefer a same-country party with a free slot. If none exists, materialize a normal country reserve companion and create a legal 2-member party, adjusting active/reserve counts without inventing or deleting population. Do not create a one-member party.
 3. **Vlad-only progression exception.**
    - At character level 50, force specialization from Swordsman directly to S-rank Aura Knight. This named-story exception is allowed to bypass the generic maximum-three-class-rank specialization rule. All ordinary characters keep the existing random/eligible specialization behavior.
-   - Promotion preserves Vlad's earned Power/Body ranks, lifetime investments, and partial rank progress; it does not apply Aura Knight's generic S-rank Physical Fighter stat floors. Mana is raised to A at promotion if it is below A, without fabricating lifetime SP investment or resetting investment history. The normal 50 SP from levels 51–100 plus up to 50 human Veterancy SP can then complete A→S Mana; future event rewards are additional sources.
+   - Promotion preserves Vlad's earned Power/Body ranks, lifetime investments, and partial rank progress; it does not apply Aura Knight's generic S-rank Physical Fighter stat floors. Mana is raised to A at promotion if it is below A, without fabricating lifetime SP investment or resetting investment history.
+   - From levels 51–100 while he is Aura Knight, Vlad receives 3 SP per level (the normal 1 plus a named-character-only 2-SP bonus). This provides 150 SP after specialization: 100 completes Mana A→S, then the remaining 50 follows the Power/Body 10-point blocks. Mana must reach S at level 84, with no dependency on Veterancy or event rewards.
    - Before Aura Knight, allocate Vlad's automatic SP to Power first; Body catches up. Power may never be more than one stat rank ahead of Body.
    - After Aura Knight specialization, prioritize Mana until it reaches S. After Mana is S, allocate exactly 10 SP to Power, then 10 SP to Body, then repeat Power/Body in 10-point blocks indefinitely. Maintain this cycle across combat and world-battle copies.
-   - Vlad continues receiving the existing ordinary 1 SP per level. Do not add a per-level SP bonus. Future event rewards and the human Veterancy rule (5 SP per star, up to 50) remain the intended additional SP sources.
+   - Vlad receives the ordinary 1 SP per level before specialization and 3 SP per level after specialization. The additional 2 SP per level is exclusive to Vlad and must not affect other characters. Future event rewards and the human Veterancy rule (5 SP per star, up to 50) remain separate additional sources.
 4. **Persistence / old development saves.**
    - The user confirms no real game has begun and the project is still in development; old development saves need not be preserved or have lost lifetime investment reconstructed. Implement the new cumulative semantics as the forward-going baseline.
    - Persist the new character marker and 10/10 rotation state in the current JSON state. No IndexedDB schema bump or cloud protocol change is required. Do not add an unrelated save-format/version migration.
@@ -33,7 +34,7 @@
 ### Verified implementation observations
 
 - `engine.js` currently sets `statInvestment` equal to partial `statProgress` and resets it at each rank-up, and separately blocks Demon Lord and human investment at S. `combatStatPoints` and world-stat power already read `statInvestment`, while combat stat scaling uses the existing `1 + points × 0.003` contribution.
-- `levelUpCharacter` currently awards 1 SP per level and auto-invests it before calling class progression.
+- `levelUpCharacter` awards 1 SP per level to ordinary characters. Vlad's story exception awards 3 total SP per level after his Swordsman-to-Aura Knight specialization, and auto-invests the full award before advancing class milestones.
 - `skill-system.js` performs generic specialization at level 50 and enforces a one-to-three-class-rank advancement. S-rank Physical Fighter specialization currently raises Body/Power to S and other stats to A; Vlad must bypass those floors only.
 - `index.html` assigns country origins from the eight origin pools; Russian is an existing supported origin, but generated worlds do not currently guarantee one.
 - `dev.html` disables Demon Lord stat investment at S and shows the current investment count against the rank cost; this display must distinguish lifetime total from current-rank progress and allow investment beyond S.
