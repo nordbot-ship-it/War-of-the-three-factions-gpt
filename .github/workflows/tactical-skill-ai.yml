@@ -22,7 +22,6 @@ jobs:
           node --check cloud-save-config.js
           node --check engine.js
           node --check class-skill-profiles.js
-          node --check class-skill-profiles.js
           node --check skill-system.js
           node --check diplomacy-ui.js
           node --check world-expeditions.js
