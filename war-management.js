@@ -953,6 +953,7 @@
     vassal.assignedTerritoryId = id(territoryId);
     vassal.territoryGroupId = group.id;
     vassal.isTerritoryOverseer = true;
+    group.overseerVassalId = id(vassalId);
     group.unsupervisedSinceDay = null;
     group.vassalIds = list(group.vassalIds).filter(value => value !== id(vassalId));
     group.vassalIds.push(id(vassalId));
@@ -1109,13 +1110,74 @@
     };
     if (requested) {
       const exact = candidates.find(vassal => id(vassal.id) === requested);
-      if (valid(exact)) return exact;
+      const exactStation = id(exact?.stationTerritoryId || exact?.territoryId || exact?.assignedTerritoryId);
+      if (valid(exact) && (id(exact.territoryGroupId) === id(group.id) ||
+          list(group?.vassalIds).includes(requested) ||
+          list(group?.territoryIds).map(id).includes(exactStation))) return exact;
     }
     const territories = new Set(list(group?.territoryIds).map(id));
     return candidates.find(vassal => valid(vassal) &&
-      (territories.has(id(vassal.territoryGroupId)) ||
+      (id(vassal.territoryGroupId) === id(group.id) ||
        territories.has(id(vassal.stationTerritoryId || vassal.territoryId || vassal.assignedTerritoryId)) ||
        list(group?.vassalIds).includes(id(vassal.id)))) || null;
+  }
+
+  function commandTerritoryGroups(lord, day, options = {}) {
+    if (!lord || typeof lord !== 'object') throw new Error('A Demon Lord record is required.');
+    const currentDay = Math.max(1, integer(day, 1));
+    const groups = ensureTerritoryGroups(lord);
+    const units = [...list(lord.armies?.stacks), ...list(lord.units)];
+    const seen = new Set();
+    const uniqueUnits = units.filter(unit => {
+      const key = id(unit?.id);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const commands = [];
+    for (const group of groups) {
+      if (group.id === 'main') continue;
+      const overseer = territoryGroupOverseer(lord, group);
+      if (!overseer) {
+        commands.push({ groupId: group.id, status: 'uncommanded', unitIds: [] });
+        continue;
+      }
+      const traits = object(overseer.nationalLeadership?.traits || overseer.personality?.traits || overseer.personality);
+      const aggression = clamp(traits.aggression ?? 50, 0, 100);
+      const caution = clamp(traits.caution ?? 50, 0, 100);
+      const independence = clamp(traits.independence ?? 50, 0, 100);
+      const posture = aggression >= 70 && caution < 55 ? 'forward_defense' :
+        caution >= 70 ? 'fortified_defense' : independence >= 70 ? 'active_patrol' : 'balanced_defense';
+      const territorySet = new Set(group.territoryIds);
+      const commanded = [];
+      for (const unit of uniqueUnits) {
+        const status = id(unit?.status || 'active').toLowerCase();
+        if (!unit || ['dead', 'defeated', 'captured', 'retired', 'inactive', 'destroyed'].includes(status) ||
+            Number(unit.hp ?? 1) <= 0 || Number(unit.count ?? 1) <= 0) continue;
+        const station = id(unit.territoryId || unit.stationTerritoryId || unit.homeTerritoryId);
+        const belongs = id(unit.territoryGroupId) === group.id ||
+          (station && territorySet.has(station)) ||
+          id(unit.vassalId || unit.attachedVassalId) === id(overseer.id);
+        if (!belongs) continue;
+        unit.territoryGroupId = group.id;
+        unit.assignedGroupCommanderId = id(overseer.id);
+        unit.groupCommandPosture = posture;
+        commanded.push(id(unit.id));
+      }
+      // This is organizational state only: no AP is created, refunded, or spent here.
+      group.commandPlan = {
+        overseerVassalId: id(overseer.id),
+        posture,
+        unitIds: commanded,
+        territoryIds: [...group.territoryIds],
+        lastCommandDay: currentDay
+      };
+      group.lastCommandDay = currentDay;
+      overseer.commandedTerritoryGroupId = group.id;
+      commands.push({ groupId: group.id, overseerVassalId: id(overseer.id), posture, unitIds: commanded });
+    }
+    return { commands, commandedGroups: commands.filter(item => item.status !== 'uncommanded').length,
+      uncommandedGroups: commands.filter(item => item.status === 'uncommanded').length };
   }
 
   function groupTroopValue(units) {
@@ -1449,6 +1511,7 @@
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
     retainDividedTerritories, canRetainDividedTerritories, evaluateTerritoryDivision,
-    evaluateTerritoryGroupRetention, consolidateTerritoryGroup, resolveTerritoryCoreDestruction, canTargetParticipant
+    evaluateTerritoryGroupRetention, consolidateTerritoryGroup, commandTerritoryGroups,
+    resolveTerritoryCoreDestruction, canTargetParticipant
   });
 });
