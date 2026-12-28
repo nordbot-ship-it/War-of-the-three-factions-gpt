@@ -1,3 +1,76 @@
+## Current task — Rival Demon Lord territory-group decision-making and delegated group command (2026-12-27)
+
+**Status:** Requirements recorded on `main`; gameplay implementation is awaiting the user's approval of the exact change set below. No gameplay/source file has been edited for this task.  
+**Verified baseline:** `main` commit `57d57ae6b6a073268c947f5220b5df7b02fcf5b5` (2026-12-27 Pacific time / 2026-12-28 UTC).  
+**Inspected files:** `README.txt`, `war-management.js`, `world-raid-scheduler.js`, `demon-lord-simulation.js`, `rival-runner.js`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and the relevant territory/conquest tests in `tests/war-management.test.cjs`, `tests/war-campaign-integration.test.cjs`, and `tests/demon-lord-simulation.test.cjs`.  
+**Save constraint:** No database-version bump, IndexedDB version change, destructive migration, or breaking save-format change. Any decision/review metadata must be optional and default safely for older saves.
+
+### Repository-verified existing behavior and gap
+
+- A rival's direct Demon Lord kill currently chooses the first eligible Vassal that passes `canRetainDividedTerritories` and automatically sets `territoryChoice = "divided"`. Mere Vassal eligibility is therefore sufficient to divide; neither personality nor strategic value is evaluated.
+- The current group system requires level 5, a staffed main group, and a distinct living available Vassal for each separated group. Each additional non-main group halves the Demon Lord's effective AP again: `0.5 ^ (groupCount - 1)`.
+- The defeated Lord's surviving units are inherited only for a valid divided direct-kill outcome. The inherited units receive the new group's `territoryGroupId`.
+- Existing seven-day unstaffed-group collapse is a separate failure rule and currently destroys troops. Do not silently change that forced-collapse rule as part of voluntary strategic consolidation.
+- **Important missing capability:** the rival strategic simulation currently runs one Demon Lord action loop. `territoryGroups` affect AP and assign overseers, but the rival runner does not run an independent group-level decision loop for the overseer or constrain world troop-management decisions by group. The requested "second lord" benefit is therefore not fully realized in current `main`; this task must add a scoped delegated military-management pass rather than merely changing the split probability.
+- Player-directed conquest remains a saved player choice. Do not replace or bypass the player's pending Absorb/Keep Divided decision.
+- White-peace scoring/threshold and the 25% urban-destruction default are outside this task and must remain unchanged.
+
+### Confirmed user requirements
+
+1. Rival Demon Lords must not divide conquered holdings automatically just because an eligible overseer exists.
+2. After a rival directly kills a hostile Demon Lord, it should usually prefer a divided outcome when a valid overseer is available, because that preserves the defeated Lord's surviving troops and gives the victor another Vassal-led command group.
+3. Afterward, the AI must periodically reconsider whether to keep each division or absorb it, using the Demon Lord's personality and the strategic value of the group.
+4. Division has a real and substantial opportunity cost: every additional separated group halves the parent's effective AP again. The decision must account for this cost rather than treating division as free.
+5. A divided group's overseer is intended to act as an autonomous sub-lord with an independent decision process and authority over the group's own troops. It must not issue orders for troops or territories belonging to another group.
+6. Voluntary absorption/consolidation must return and preserve the group's troops and Vassals under the main group. It must not reuse the conquest-absorption path that deletes inherited forces.
+7. Retain existing eligibility, ownership, troop inheritance, player choice, war party limits, and save-compatibility rules unless this specification explicitly changes them.
+
+### Proposed implementation change set — pending approval
+
+1. **`war-management.js` — decision model and safe consolidation**
+   - Add a deterministic, testable territory-group decision evaluator for rival AI.
+   - The immediate post-conquest evaluation starts with a meaningful preference for dividing a hostile Lord's holdings (to preserve surviving troops), then adjusts for surviving troop value, group/territory value, available overseer suitability, the marginal AP reduction from another group, and the ruler's existing leadership traits/goals.
+   - Independence/delegation-oriented personalities should be more willing to maintain a separate group; more centralized personalities should be more willing to absorb; pragmatic traits should increase sensitivity to actual troop value versus AP cost. Use the existing leadership/personality fields; do not invent a new personality system.
+   - Add an atomic voluntary consolidation helper that moves group territories into the main group, returns its Vassals to main-group service, and moves every affected troop's group assignment to `main` (or clears the redundant group marker). Preserve unit IDs, quantities, HP, XP, Veterancy, equipment, injuries, and positions. Update group membership, territory count, overseer assignments, and effective AP exactly once.
+   - Keep the existing destructive seven-day unstaffed-group collapse behavior separate and unchanged.
+
+2. **`world-raid-scheduler.js` — personality-driven conquest choice**
+   - Replace the current "first valid overseer means divide" rule with the shared evaluator.
+   - Keep the existing valid-overseer/main-group staffing checks. If division is selected, choose and station an eligible overseer and inherit surviving forces exactly once. If not selected, use the existing absorption outcome.
+   - Preserve the player-only pending conquest choice path and all existing direct-kill/core-elimination distinctions.
+
+3. **`demon-lord-simulation.js` and `rival-runner.js` — reassessment and delegated command**
+   - Reassess existing groups on a periodic strategic cadence; proposed initial cadence is every **30 in-game days**, with at most one voluntary group consolidation decision per group per review. Persist the last-review/decision marker only as optional metadata on the existing Demon Lord scheduler record.
+   - Add one bounded group-level military-management decision pass for each active non-main group during its overseer/Demon Lord strategic cycle. The overseer uses its own available personality/playstyle information (with a deterministic fallback when an older Vassal record lacks a full profile) and may manage only units and territories assigned to that group.
+   - Keep the main Demon Lord's existing dungeon-building/economy action loop intact. The delegated pass is for group-local world troop/party management and defense; it must not create duplicate parent actions or allow a subordinate to spend the parent's AP twice.
+   - Preserve the existing ordinary three-party non-war expedition cap and ten-party-per-side war cap. Group autonomy does not raise either cap.
+
+4. **Regression tests**
+   - `tests/war-management.test.cjs`: division evaluator responds to personality, inherited-force value, and AP cost; valid overseer alone does not force division; voluntary consolidation preserves all troop/Vassal state and returns ownership to main; forced seven-day unstaffed collapse retains its existing behavior.
+   - `tests/war-campaign-integration.test.cjs` and/or `tests/rival-world-raid-integration.test.cjs`: rival direct hostile-Lord kill makes a personality/value-based decision, inherits surviving troops once when divided, and absorbs when appropriate; player pending choice is unchanged.
+   - `tests/demon-lord-simulation.test.cjs`: periodic reviews obey the cadence across save/reload; the delegated group manager acts independently, is restricted to its own group's troop/territory IDs, and does not consume parent AP twice.
+   - Add integration coverage for multiple groups, group overseer loss, AP recalculation, and no cross-group unit/territory control.
+   - Run the full configured CI workflow, JavaScript syntax checks, embedded dungeon-page syntax checks, and the focused territory/conquest/rival simulation tests. Report actual totals and failures.
+
+5. **Documentation and compatibility**
+   - After implementation and verification, update `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`, `IMPLEMENTATION_SPEC.md`, and `DESIGN_DECISIONS.md` as appropriate.
+   - No IndexedDB schema/version migration. Legacy saves with no group-review metadata default to no prior review marker; existing single-main-group saves continue unchanged.
+   - Do not modify white-peace acceptance, urban destruction, unrelated combat balance, or other war mechanics.
+
+### Acceptance criteria
+
+- A valid overseer is necessary but no longer sufficient for a rival AI to divide after a direct hostile Demon Lord kill.
+- The AI usually favors division when valuable surviving troops can be inherited, but personality and the sharply reduced AP budget can lead it to absorb instead.
+- Existing divisions receive periodic personality/utility reassessment, without rapid oscillation.
+- Each overseer has a genuine bounded, independent group-local military decision pass; no subordinate can command another group's units or territory.
+- Voluntary consolidation preserves all inherited troops and Vassal state; no unit is silently deleted, duplicated, reset, or detached.
+- Player-directed conquest, forced unstaffed collapse, existing war caps, and older save compatibility remain intact.
+- Full CI and targeted regressions pass with zero unreported failures.
+
+**Approval gate:** Do not edit gameplay/source files until the user explicitly approves this change set. The 30-day reassessment cadence and the bounded delegated scope (group-local world troop/party management and defense; no duplicate dungeon-building/economy loop) are proposed implementation defaults, not previously specified numeric/design decisions.
+
+---
+
 ## Current task — War Update: divine wars, human wars, territory groups, conquest, and population losses
 
 **Status:** The 2026-12-27 War Update completion pass is implemented on `main`. Final code verification: GitHub Actions run #1640 succeeded with **495 tests passed, 0 failed**, plus JavaScript and embedded dungeon-page syntax checks; the latest panel eligibility-refresh change is included in the subsequent verification run. No gameplay work remains gated on the former change-set proposal.  
