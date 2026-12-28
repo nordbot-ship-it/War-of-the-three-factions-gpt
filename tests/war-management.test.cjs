@@ -524,3 +524,112 @@ test("a Demon Lord claiming an urban settlement changes tile alignment while ret
   assert.equal(lord.territoryCount,2);
   assert.equal(lord.baseApMax,100,"urban conquest must not add a duplicate flat AP award");
 });
+
+
+test("rival conquest division weighs surviving troops, overseer suitability, personality and marginal AP cost",()=>{
+  const lord={
+    id:"dl-parent",level:5,territoryIds:["A"],territoryCount:1,
+    territoryGroups:[{id:"main",territoryIds:["A"],vassalIds:["v-main"]}],
+    nationalLeadership:{traits:{ambition:50,caution:50,pragmatism:50}},
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,level:15,rank:"B",stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-weak",status:"loyal",hp:100,level:1,rank:"F",stationTerritoryId:"A",territoryGroupId:"main"}
+    ]
+  };
+  const weak=War.evaluateTerritoryDivision(lord,["B"],{survivingUnits:[]});
+  assert.equal(weak.shouldDivide,false,"an eligible but inexperienced overseer alone is not enough to justify the AP loss");
+  assert.equal(weak.overseerId,"v-main","the strongest eligible Vassal is selected as overseer");
+
+  const strong=War.evaluateTerritoryDivision(lord,["B"],{
+    survivingUnits:[{id:"inherited",status:"active",count:12,hp:400,maxHp:500,rank:"A",level:30}]
+  });
+  assert.equal(strong.shouldDivide,true,"valuable inherited troops should usually favor retaining a staffed division");
+  assert.ok(strong.forceValue>0);
+  assert.ok(strong.apOpportunityCost>=18);
+
+  const dividedAlready={...JSON.parse(JSON.stringify(lord)),
+    territoryIds:["A","C"],territoryCount:2,
+    territoryGroups:[{id:"main",territoryIds:["A"],vassalIds:["v-main"]},
+      {id:"east",territoryIds:["C"],vassalIds:["v-existing"],overseerVassalId:"v-existing"}],
+    vassals:[...JSON.parse(JSON.stringify(lord.vassals)),
+      {id:"v-existing",status:"loyal",hp:100,level:1,rank:"F",stationTerritoryId:"C",territoryGroupId:"east"}]
+  };
+  const another=War.evaluateTerritoryDivision(dividedAlready,["B"],{
+    survivingUnits:[{id:"inherited",status:"active",count:12,hp:400,maxHp:500,rank:"A",level:30}]
+  });
+  assert.ok(another.apOpportunityCost>strong.apOpportunityCost,
+    "each additional separated group makes another split more expensive");
+});
+
+test("voluntary territory-group consolidation preserves troops, Vassals and separate dungeon layouts",()=>{
+  const troop={
+    id:"east-stack",territoryId:"B",territoryGroupId:"east",count:4,hp:34,maxHp:50,
+    xp:987,totalXP:1200,veterancyRecord:{stars:3,xp:55},equipment:{weapon:{id:"steel-sword",rating:42}},
+    injuries:[{id:"wound-1",severity:"medium"}],position:{x:4,y:3},orders:"guard"
+  };
+  const originalTroop=JSON.parse(JSON.stringify(troop));
+  const layout={floors:[{id:"floor-1",width:10,height:10}],rooms:[
+    {id:"trap-1",template:"trap_corridor_horizontal",x:3,y:4,dp:5},
+    {id:"core-1",template:"throne_room",x:8,y:8,dp:0}
+  ],conditions:[{key:"darkness"}]};
+  const originalLayout=JSON.parse(JSON.stringify(layout));
+  const lord={
+    id:"dl-parent",level:5,territoryIds:["A","B"],territoryCount:2,
+    territoryGroups:[
+      {id:"main",territoryIds:["A"],vassalIds:["v-main"],dungeonLayouts:{}},
+      {id:"east",territoryIds:["B"],vassalIds:["v-east"],overseerVassalId:"v-east",dungeonLayouts:{B:layout}}
+    ],
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-east",status:"loyal",hp:80,stationTerritoryId:"B",territoryGroupId:"east",isTerritoryOverseer:true}
+    ],
+    armies:{stacks:[troop]}
+  };
+  assert.equal(War.territoryGroupAPMultiplier(lord),0.5);
+  const result=War.consolidateTerritoryGroup(lord,"east");
+  assert.deepEqual(lord.territoryGroups.map(group=>group.id),["main"]);
+  assert.deepEqual(lord.territoryGroups[0].territoryIds.sort(),["A","B"]);
+  assert.equal(lord.territoryCount,2);
+  assert.deepEqual(lord.territoryGroups[0].dungeonLayouts.B,originalLayout);
+  assert.deepEqual(lord.armies.stacks[0],{...originalTroop,territoryGroupId:"main"});
+  assert.equal(lord.vassals.find(vassal=>vassal.id==="v-east").stationTerritoryId,"B");
+  assert.equal(lord.vassals.find(vassal=>vassal.id==="v-east").territoryGroupId,"main");
+  assert.equal(lord.vassals.find(vassal=>vassal.id==="v-east").isTerritoryOverseer,false);
+  assert.ok(lord.territoryGroups[0].vassalIds.includes("v-east"));
+  assert.equal(War.territoryGroupAPMultiplier(lord),1);
+  assert.deepEqual(result.preservedDungeonTerritoryIds,["B"]);
+});
+
+test("territory overseer command organizes only its own group's troops and does not alter the AP pool",()=>{
+  const ap={maxPerTurn:300,remaining:177,spent:123};
+  const lord={
+    id:"dl-parent",level:5,territoryIds:["A","B","C"],territoryCount:3,ap,
+    territoryGroups:[
+      {id:"main",territoryIds:["A"],vassalIds:["v-main"]},
+      {id:"east",territoryIds:["B"],vassalIds:["v-east"],overseerVassalId:"v-east"},
+      {id:"west",territoryIds:["C"],vassalIds:["v-west"],overseerVassalId:"v-west"}
+    ],
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-east",status:"loyal",hp:100,stationTerritoryId:"B",territoryGroupId:"east",
+        nationalLeadership:{traits:{aggression:85,caution:20,independence:80}}},
+      {id:"v-west",status:"loyal",hp:100,stationTerritoryId:"C",territoryGroupId:"west"}
+    ],
+    armies:{stacks:[
+      {id:"east-unit",territoryId:"B",territoryGroupId:"east",count:2,hp:20},
+      {id:"main-unit",territoryId:"A",territoryGroupId:"main",count:1,hp:20},
+      {id:"west-unit",territoryId:"C",territoryGroupId:"west",count:1,hp:20}
+    ]}
+  };
+  const result=War.commandTerritoryGroups(lord,12);
+  const east=lord.armies.stacks.find(unit=>unit.id==="east-unit");
+  const main=lord.armies.stacks.find(unit=>unit.id==="main-unit");
+  const west=lord.armies.stacks.find(unit=>unit.id==="west-unit");
+  assert.equal(east.assignedGroupCommanderId,"v-east");
+  assert.equal(east.groupCommandPosture,"forward_defense");
+  assert.equal(main.assignedGroupCommanderId,undefined);
+  assert.equal(west.assignedGroupCommanderId,"v-west");
+  assert.deepEqual(ap,{maxPerTurn:300,remaining:177,spent:123});
+  assert.equal(result.commandedGroups,2);
+  assert.deepEqual(lord.territoryGroups.find(group=>group.id==="east").commandPlan.unitIds,["east-unit"]);
+});
