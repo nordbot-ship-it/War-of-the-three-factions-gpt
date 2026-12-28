@@ -973,10 +973,13 @@
 
     victor.surrenderAPBonus = Math.max(0, integer(victor.surrenderAPBonus, 0)) + 100;
     victor.surrenderAPBonusOfferIds = [...awardedIds, offerId];
-    victor.ap = victor.ap && typeof victor.ap === "object" ? victor.ap : {};
-    victor.ap.surrenderBonus = Math.max(0, integer(victor.ap.surrenderBonus, 0)) + 100;
-    victor.ap.surrenderBonusOfferIds = [...list(victor.ap.surrenderBonusOfferIds).map(id), offerId];
-    if (id(victor.id) === "player") {
+    // Rival records store strategic AP in an object. The player uses a numeric
+    // current-AP field, so never replace player.ap with an object.
+    if (String(victor.id) !== "player") {
+      victor.ap = victor.ap && typeof victor.ap === "object" ? victor.ap : {};
+      victor.ap.surrenderBonus = Math.max(0, integer(victor.ap.surrenderBonus, 0)) + 100;
+      victor.ap.surrenderBonusOfferIds = [...list(victor.ap.surrenderBonusOfferIds).map(id), offerId];
+    } else {
       victor.apMax = Math.max(1, integer(victor.apMax, 100) + 100);
     }
 
