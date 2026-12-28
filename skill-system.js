@@ -289,6 +289,9 @@
       id:id+".active."+String(i+1).padStart(2,"0"),classId:id,className:name,category,kind:"active",
       accuracy:skill.actionType==="physical"?100:skill.actionType==="ranged"?90:100,
       affinity:null,bpCost:Math.min(6,1+Math.floor(i/2)),statusEffects:[],tags:[category.toLowerCase().replace(/ /g,"_"),"class_skill",skill.actionType,"aura_blade"],...skill,
+      hpCost:Number(skill.costs?.hp)||0,hpCostPercent:Number(skill.costs?.hpPercent)||0,
+      staminaCost:Number(skill.costs?.stamina)||0,manaCost:Number(skill.costs?.mana)||0,
+      resource:"mixed",
       description:skill.name+" channels mana aura through a longsword, projecting and reinforcing the knight's own mental image of the world."
     }));
     const passives=AURA_KNIGHT_PASSIVES&&id==="aura_knight"?AURA_KNIGHT_PASSIVES.map((nameValue,i)=>({
