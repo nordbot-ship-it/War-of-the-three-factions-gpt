@@ -516,7 +516,7 @@ test("Demon Lord attribute investment spends one SP per click, affects pending s
   const second = E.investDemonLordStat(state, "Body", 1);
   assert.equal(state.player.sp, 0);
   assert.equal(state.player.stats.Body, "D");
-  assert.equal(second.investment, 0);
+  assert.equal(second.investment, 2, "both SP remain in the lifetime investment total after the rank-up");
   assert.deepEqual(second.advancements.map(item => [item.from, item.to]), [["E", "D"]]);
 
   const partial = createState();
@@ -535,7 +535,8 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   const requirementsStart = ui.indexOf("const levelRequirements=");
   const requirementsEnd = ui.indexOf("return `", requirementsStart);
   const requirements = ui.slice(requirementsStart, requirementsEnd);
-  assert.ok(ui.includes("${progress.required?"), "stat SP thresholds must remain visible at every Knowledge rank");
+  assert.ok(ui.includes("toward next rank"), "current-rank progress must remain visible below S");
+  assert.ok(ui.includes("no investment cap"), "S-rank investments must remain available");
   assert.ok(allocation.includes("${statRows}"), "the allocation card should render every attribute row");
   assert.ok(allocation.indexOf("stats-points-balance") < allocation.indexOf("${statRows}"), "available SP should sit at the top of the allocation card");
   assert.ok(requirements.includes("Player kills:"));

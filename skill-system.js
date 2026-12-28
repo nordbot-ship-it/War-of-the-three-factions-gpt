@@ -871,7 +871,16 @@
     const milestones=isS&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const firstUnlock=(at===1&&kind==="active")||(at===10&&kind==="passive");const priorSkills=kind==="active"?p.unlockedSkills:p.unlockedPassives;const alreadyHasKind=firstUnlock&&priorSkills.some(id=>findSkill(catalogue,id)?.classId===roster.classId);if(alreadyHasKind)continue;const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
-    if(!isS&&level>=50&&p.previousClasses.length===0){rollSpecialization(unit,catalogue);return advance(unit,level,catalogue);}
+    if(!isS&&level>=50&&p.previousClasses.length===0){
+      if(unit.storyCharacterKey==="vlad_soara"){
+        const currentClass=catalogue.classes[p.currentClassId];
+        const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S");
+        if(!currentClass||currentClass.className!=="Swordsman"||String(currentClass.rank).toUpperCase()!=="E"||!target)
+          throw new Error("Vlad Soara's guaranteed Swordsman-to-Aura Knight story specialization is unavailable in the current class catalogue.");
+        specialize(unit,target,catalogue,50,{storyException:true,preserveStatRanks:true});
+      }else rollSpecialization(unit,catalogue);
+      return advance(unit,level,catalogue);
+    }
     if(level>=100&&!p.unlockedUltimates.length){const pool=Array.isArray(roster.ultimates)?roster.ultimates:(catalogue.ultimates[roster.classId]||catalogue.ultimates[roster.category]||[]);const u=pick(pool,hashSeed(unit.id+":ultimate:"+roster.classId),p.unlockedUltimates);if(u)p.unlockedUltimates.push(u.id);}
     return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.filter(id=>!beforeSkills.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.filter(id=>!beforePassives.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.filter(id=>!beforeUltimates.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean)};
   }
@@ -888,12 +897,15 @@
     const p=character?.classProgression||{},ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])];
     return ids.map(id=>findSkill(catalogue,id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
   }
-  function specialize(unit,newClass,catalogue,totalLevel=50) {
+  function specialize(unit,newClass,catalogue,totalLevel=50,options={}) {
     const p=ensureCharacter(unit),old=catalogue.classes[p.currentClassId];if(!old)throw new Error("Current class is unavailable.");
     if(old.rank==="S")throw new Error("S-rank classes cannot specialize.");
     const next=catalogue.classes[classId(newClass)];if(!next)throw new Error("Specialization class is unavailable.");
+    const namedVladException=options.storyException===true&&options.preserveStatRanks===true&&
+      unit.storyCharacterKey==="vlad_soara"&&old.className==="Swordsman"&&
+      next.className==="Aura Knight"&&String(old.rank).toUpperCase()==="E"&&String(next.rank).toUpperCase()==="S";
     const oldIndex=RANKS.indexOf(old.rank),newIndex=RANKS.indexOf(next.rank);
-    if(newIndex<=oldIndex||newIndex>oldIndex+3)throw new Error("Specialization must advance one to three class ranks.");
+    if(newIndex<=oldIndex||newIndex>oldIndex+3&&!namedVladException)throw new Error("Specialization must advance one to three class ranks.");
     p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50});
     p.classUnlocks.push({classId:next.classId,level:1,specializedAt:50});
     p.currentClassId=next.classId;p.currentClassLevel=1;p.characterLevel=Math.max(50,Number(totalLevel)||50);
@@ -903,12 +915,19 @@
     unit.statRanks=unit.statRanks&&typeof unit.statRanks==="object"?unit.statRanks:{};
     const category=String(next.category||"").toLowerCase();
     const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
-    for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
-      const targetStatRank=String(next.rank).toUpperCase()==="S"?(sStats.includes(stat)?"S":"A"):String(next.rank).toUpperCase();
-      const current=String(unit.statRanks[stat]||"F").toUpperCase(),currentIndex=rankOrder.indexOf(current),targetStatIndex=rankOrder.indexOf(targetStatRank);
-      if(currentIndex<targetStatIndex)unit.statRanks[stat]=targetStatRank;
+    if(!namedVladException){
+      for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
+        const targetStatRank=String(next.rank).toUpperCase()==="S"?(sStats.includes(stat)?"S":"A"):String(next.rank).toUpperCase();
+        const current=String(unit.statRanks[stat]||"F").toUpperCase(),currentIndex=rankOrder.indexOf(current),targetStatIndex=rankOrder.indexOf(targetStatRank);
+        if(currentIndex<targetStatIndex)unit.statRanks[stat]=targetStatRank;
+      }
+      unit.rank=rankOrder[Math.max(targetIndex,...Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0))];
+    }else{
+      const manaRank=String(unit.statRanks.Mana||"F").toUpperCase();
+      if(rankOrder.indexOf(manaRank)<rankOrder.indexOf("A"))unit.statRanks.Mana="A";
+      const actualRanks=Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0).sort((a,b)=>b-a);
+      unit.rank=rankOrder[actualRanks[1]??0]||"F";
     }
-    unit.rank=rankOrder[Math.max(targetIndex,...Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0))];
     unit.overallRank=unit.rank;
     const skill=grant(unit,"active",next,50,hashSeed(unit.id+":specialize:"+next.classId));
     if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":1:active";
