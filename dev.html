@@ -449,7 +449,7 @@ function stats(){
  const statRows=Object.entries(p.stats).map(([key])=>{
   const progress=E.demonLordStatInvestment(state,key);
   const icon=key==="Creation"?uiIcon("tab_units","Creation","small"):key==="Alchemy"?uiIcon("tab_alchemy","Alchemy","small"):statIcon(key);
-  return const progressLabel=progress.rank==="S"?" · no investment cap":` · ${progress.progress} / ${progress.required} toward next rank`;
+  const progressLabel=progress.rank==="S"?" · no investment cap":` · ${progress.progress} / ${progress.required} toward next rank`;
   return `<div class="listitem row between"><div><b>${icon} ${key}</b><div class="label">Rank ${progress.rank}${progress.effectiveRank!==progress.rank?" · effective "+progress.effectiveRank:""} · Lifetime SP invested ${progress.invested}${progressLabel}</div></div><button data-invest-stat="${key}" ${p.sp<1?"disabled":""}>Invest +1 SP</button></div>`;
  }).join("");
  const levelRequirements=`<div class="card stats-level-requirements"><h3>Level Up Requirements</h3><p class="small muted">To reach level ${check.targetLevel}, meet these requirements:</p><div class="label">Player kills: ${p.kills.players} / ${check.required.players} · Monster kills: ${p.kills.monsters} / ${check.required.monsters}</div>${knowledgeRank>=3?`<div class="label">Experience points: ${p.xp.toLocaleString()} / ${p.xpNext.toLocaleString()}</div>`:""}<p class="small muted">${check.canLevel?"All requirements are met. You can advance now.":"Meet the requirements to unlock advancement."}</p><button id="levelUp" ${!check.canLevel?"disabled":""}>Level up</button></div>`;
