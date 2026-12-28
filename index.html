@@ -4071,6 +4071,20 @@ async function loadSaveData(saved){
   show("saves");
  }
 }
+async function uploadSlotToCloud(slot){
+ const key='threefactions_save_'+slot;
+ try{
+  if(!cloudSaveClient)throw new Error('The cloud is not connected. Reload and try again.');
+  const save=await readSaveByKey(key);if(!save)throw new Error('That slot is empty.');
+  const label='Slot '+slot+' (Day '+save.day+', Turn '+(save.turn||1)+', Level '+save.level+')';
+  if(!confirm('Make '+label+' the current cloud save?'))return;
+  const head=await cloudSaveClient.readHead();
+  const result=await syncLocalSaveToCloud(key,{force:true,expectedRevision:Number(head.revision)||0});
+  if(result.status!=='published')throw new Error(String(result.error?.message||result.status));
+  await refreshCloudSaveHistory();
+  alert(label+' is now the cloud save.');
+ }catch(error){alert('Upload failed: '+error.message);}
+}
 async function renderSaves(){
  await ensureSaveStorage();
  const autoList=$('autoSaveList');autoList.innerHTML='';
@@ -4083,7 +4097,7 @@ async function renderSaves(){
  const list=$('saveList');list.innerHTML='';
  for(let i=1;i<=slots;i++){
   const saved=await readSaveByKey('threefactions_save_'+i),box=document.createElement('div');box.className='panel';
-  if(saved){try{const current=migrateSave(saved),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+current.faction+' · Day '+current.day+' · Turn '+(current.turn||1)+' · Level '+current.level+(current.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=async()=>loadSaveData(await readSaveByKey('threefactions_save_'+i));box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}
+  if(saved){try{const current=migrateSave(saved),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+current.faction+' · Day '+current.day+' · Turn '+(current.turn||1)+' · Level '+current.level+(current.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=async()=>loadSaveData(await readSaveByKey('threefactions_save_'+i));const up=document.createElement('button');up.textContent='Upload Slot '+i+' to cloud';up.onclick=()=>uploadSlotToCloud(i);box.append(info,load,up)}catch{box.textContent='Slot '+i+' · Invalid save'}}
   else box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>';
   list.appendChild(box);
  }
