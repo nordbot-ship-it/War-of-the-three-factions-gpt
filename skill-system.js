@@ -299,7 +299,7 @@
       classId:id,className:name,category,kind:"passive",affinity:null,
       modifiers:PASSIVE_MODIFIERS["Physical Fighter"][i],tags:["physical_fighter","passive","aura_knight"]
     })): (AUTHORED_PASSIVE_SUFFIXES[category]||AUTHORED_PASSIVE_SUFFIXES["Physical Fighter"]).map((suffix,i)=>({
-      id:id+".passive."+String(i+1).padStart(2,"0"),name:label+" "+suffix,
+      id:id+".passive."+String(i+1).padStart(2,"0"),name:name+": "+label+" "+suffix,
       description:name+" passive discipline: "+suffix+" improves the class's defining approach ("+profile.focus+").",
       classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),
       modifiers:PASSIVE_MODIFIERS[category][i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",id]
