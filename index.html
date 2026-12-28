@@ -166,7 +166,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="save-chunks.js?v=2"></script>
 <script src="lord-records.js?v=1"></script>
 <script src="cloud-save-config.js?v=1"></script>
-<script src="cloud-save.js?v=1"></script>
+<script src="cloud-save.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -276,15 +276,15 @@ async function collectCloudSaveRecords(saveKey){
  if(cohort?.ready===true&&databaseId){
   linked.push(...await saveDbGetAllByPrefix(db,window.CloudSave.COHORT_PREFIX+String(databaseId)+":"));
  }
- for(const row of linked)if(row.id.startsWith(window.CloudSave.COHORT_PREFIX))row.value=await window.LordRecords.unpack(row.value);
  return window.CloudSave.buildSnapshotRecords(saveKey,mainSave,linked);
 }
 async function restoreCloudSaveRecords(latest){
  const saveKey=window.CloudSave&&latest?.snapshot?.metadata?.saveKey;
  if(!saveKey)throw new Error("The cloud snapshot is missing its save-slot metadata.");
  const db=await openSaveDatabase(),existingChunkRefs=await saveDbGet(db,window.CloudSave.CHUNK_REFS_KEY)||{};let mainSave=null;
- const records=await Promise.all(latest.records.map(async row=>String(row?.record_key||"").startsWith(window.CloudSave.COHORT_PREFIX)
-  ?{...row,payload:await window.LordRecords.pack(row.payload)}:row));
+ const records=[];
+ for(const row of latest.records)records.push(String(row?.record_key||"").startsWith(window.CloudSave.COHORT_PREFIX)
+  ?{...row,payload:await window.LordRecords.pack(row.payload)}:row);
  await new Promise((resolve,reject)=>{
   const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
   window.CloudSave.restoreSnapshotRecords(records,saveKey,(key,value)=>store.put({id:key,value}))
@@ -332,7 +332,7 @@ async function syncLocalSaveToCloud(saveKey,options={}){
    return {status:"conflict",error};
   }
   console.warn("Cloud save upload deferred; local save is safe:",error);
-  setCloudSaveStatus("Saved on this device · cloud sync will retry when online.");return {status:"queued",error};
+  setCloudSaveStatus("Saved on this device · cloud upload failed: "+String(error?.message||error));return {status:"queued",error};
  }
 }
 async function findMostRecentLocalSave(){
@@ -359,7 +359,7 @@ async function initializeCloudSaves(){
   }
   cloudSaveClient=window.CloudSave.createClient(config);setCloudSaveStatus("Connecting to your shared cloud save…");
   const db=await openSaveDatabase();cloudSaveLocalState=await saveDbGet(db,"cloud_save_state");
-  const pending=await saveDbGet(db,"cloud_save_pending"),latest=await cloudSaveClient.readLatest();
+  const pending=await saveDbGet(db,"cloud_save_pending"),latest=await cloudSaveClient.readLatestInfo();
   if(latest.snapshot){
    const remoteRevision=Number(latest.head.revision)||0;
    if(pending){
@@ -372,7 +372,8 @@ async function initializeCloudSaves(){
     const local=await findMostRecentLocalSave(),remoteTurn=Number(latest.snapshot.metadata?.globalTurn)||0;
     if(local&&window.CloudSave.localSaveNeedsConflict(local.save,latest.snapshot.metadata)){
      await persistCloudSavePending(local.key,"new-world");showCloudSaveConflict(local.key,remoteRevision,"new-world",latest);
-    }else await restoreCloudSaveRecords(latest);
+    }else if(!local||cloudSaveLocalState?.snapshotId!==latest.head.snapshot_id)await restoreCloudSaveRecords(await cloudSaveClient.readLatest());
+    else setCloudSaveStatus("Cloud save connected · revision "+remoteRevision+".");
    }
   }else{
    const local=await findMostRecentLocalSave();cloudSaveLocalState=cloudSaveLocalState||{revision:0,seed:null,saveKey:null};
@@ -3996,7 +3997,7 @@ async function saveWorldAndDungeonToSlot(slot){
   const oldSetId=previous?.world?.demonLordCohorts?.storageSetId;
   if(oldSetId&&oldSetId!==sourceSetId&&oldSetId!==copiedSetId)await deleteDemonLordDatabase(oldSetId).catch(error=>console.warn("Old cohort snapshot cleanup failed.",error));
   const cloudResult=await syncLocalSaveToCloud(key);
-  const cloudMessage=cloudResult.status==="published"?" Cloud synchronized.":cloudResult.status==="conflict"?" Saved locally; resolve the cloud conflict from Load Save.":cloudResult.status==="queued"?" Saved locally; cloud synchronization will retry when online.":"";
+  const cloudMessage=cloudResult.status==="published"?" Cloud synchronized.":cloudResult.status==="conflict"?" Saved locally; resolve the cloud conflict from Load Save.":cloudResult.status==="queued"?" Saved locally; cloud upload failed: "+String(cloudResult.error?.message||cloudResult.error):"";
   alert("Saved the complete game (world, dungeon, and rival Demon Lord cohorts) to Save Slot "+slot+"."+(storage==="IndexedDB"?"":" Using browser storage fallback.")+cloudMessage);
  }catch(error){
   if(copiedSetId)await deleteDemonLordDatabase(copiedSetId).catch(()=>{});
@@ -4036,7 +4037,7 @@ async function autoSaveGame(){
 async function loadSaveData(saved){
  try{
   if(saved?.adventurerChunks)saved=await window.SaveChunks.hydrate(await openSaveDatabase(),SAVE_DB_STORE,saved);
-  const loaded=JSON.parse(JSON.stringify(migrateSave(saved)));
+  const loaded=migrateSave(saved);
   const sourceSetId=loaded.world?.demonLordCohorts?.databaseId||loaded.world?.demonLordCohorts?.storageSetId;
   if(loaded.world?.demonLordCohorts?.ready&&sourceSetId){
    const runtimeSetId=makeDemonLordDatabaseId("loaded_"+loaded.seed);
@@ -4064,14 +4065,14 @@ async function renderSaves(){
  const autoList=$('autoSaveList');autoList.innerHTML='';
  for(let i=1;i<=3;i++){
   const saved=await readSaveByKey('threefactions_autosave_'+i),box=document.createElement('div');box.className='panel';
-  if(saved){const info=document.createElement('div');info.innerHTML='<b>Autosave '+i+'</b><div class="small">'+(saved.autosaveLabel||saved.autosaveAt||'Timestamp unavailable')+' · Day '+saved.day+' · Turn '+saved.turn+' · Level '+saved.level+'</div>';const load=document.createElement('button');load.textContent='Load Autosave';load.onclick=()=>loadSaveData(saved);box.append(info,load)}
+  if(saved){const info=document.createElement('div');info.innerHTML='<b>Autosave '+i+'</b><div class="small">'+(saved.autosaveLabel||saved.autosaveAt||'Timestamp unavailable')+' · Day '+saved.day+' · Turn '+saved.turn+' · Level '+saved.level+'</div>';const load=document.createElement('button');load.textContent='Load Autosave';load.onclick=async()=>loadSaveData(await readSaveByKey('threefactions_autosave_'+i));box.append(info,load)}
   else box.innerHTML='<b>Autosave '+i+'</b><div class="small">Empty</div>';
   autoList.appendChild(box);
  }
  const list=$('saveList');list.innerHTML='';
  for(let i=1;i<=slots;i++){
   const saved=await readSaveByKey('threefactions_save_'+i),box=document.createElement('div');box.className='panel';
-  if(saved){try{const current=migrateSave(saved),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+current.faction+' · Day '+current.day+' · Turn '+(current.turn||1)+' · Level '+current.level+(current.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=()=>loadSaveData(current);box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}
+  if(saved){try{const current=migrateSave(saved),info=document.createElement('div');info.innerHTML='<b>Slot '+i+'</b><div class="small">'+current.faction+' · Day '+current.day+' · Turn '+(current.turn||1)+' · Level '+current.level+(current.migrationNotice?' · Fantasy map migration':'')+'</div>';const load=document.createElement('button');load.textContent='Load';load.onclick=async()=>loadSaveData(await readSaveByKey('threefactions_save_'+i));box.append(info,load)}catch{box.textContent='Slot '+i+' · Invalid save'}}
   else box.innerHTML='<b>Slot '+i+'</b><div class="small">Empty</div>';
   list.appendChild(box);
  }

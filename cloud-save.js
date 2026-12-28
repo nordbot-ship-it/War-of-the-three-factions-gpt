@@ -179,6 +179,15 @@
       return { head, snapshot: loaded.snapshot, records: loaded.records };
     }
 
+    async function readLatestInfo() {
+      const head = await readHead();
+      if (!head.snapshot_id) return { head, snapshot: null };
+      const rows = await request("/rest/v1/game_save_snapshots?snapshot_id=eq." +
+        encodeURIComponent(head.snapshot_id) + "&select=snapshot_id,revision,created_at,metadata&limit=1");
+      if (!Array.isArray(rows) || !rows.length) throw new Error("The requested cloud snapshot is missing.");
+      return { head, snapshot: rows[0] };
+    }
+
     async function publish(records, metadata, expectedRevision) {
       if (!Array.isArray(records) || !records.length) throw new Error("There is no save data to upload.");
       const revision = Math.max(0, Math.floor(Number(expectedRevision) || 0));
@@ -201,7 +210,12 @@
       }
 
       for (let index = 0; index < records.length; index += batchSize) {
-        const batch = records.slice(index, index + batchSize);
+        const batch = [];
+        for (const row of records.slice(index, index + batchSize)) {
+          batch.push(row.payload && row.payload.lordGzip
+            ? { record_key: row.record_key, payload: await globalThis.LordRecords.unpack(row.payload) }
+            : row);
+        }
         await rpc("append_game_save_records", {
           p_snapshot_id: snapshotId,
           p_records: batch
@@ -219,7 +233,7 @@
       return { snapshotId, revision: Number(finished.revision) || revision + 1 };
     }
 
-    return Object.freeze({ readHead, readLatest, readSnapshot, readHistory, publish });
+    return Object.freeze({ readHead, readLatest, readLatestInfo, readSnapshot, readHistory, publish });
   }
 
   return Object.freeze({
