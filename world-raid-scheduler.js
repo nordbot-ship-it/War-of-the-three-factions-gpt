@@ -2270,6 +2270,38 @@
     }
     return result;
   }
+  function cancelOperationsAfterDemonLordSurrender(world,state,surrenderingLordId,offer,day) {
+    const lordId = String(surrenderingLordId || "");
+    const affected = [];
+    for (const operation of Object.values(state.pendingOperations || {})) {
+      if (!operation || String(operation.id) === String(offer.operationId || "")) continue;
+      const sameWar = !!offer.warId && String(operation.warId || "") === String(offer.warId);
+      const ownedBySurrenderingLord = [
+        operation.rivalId, operation.demonLordId, operation.ownerDemonLordId,
+        operation.surrenderingDemonLordId
+      ].some(value => String(value || "") === lordId);
+      if (!sameWar && !ownedBySurrenderingLord) continue;
+      if (["resolved","completed","cancelled"].includes(String(operation.status || "").toLowerCase())) continue;
+      operation.status = "resolved";
+      operation.result = "demon_lord_surrendered";
+      operation.resolvedDay = day;
+      operation.surrenderedLordId = lordId;
+      const expedition = world?.expeditions?.parties?.[String(operation.expeditionId || "")];
+      if (expedition) {
+        expedition.status = "returned";
+        expedition.missionStatus = "surrendered";
+        expedition.returnedDay = day;
+        expedition.resolvedDay = day;
+        expedition.currentTileId = String(expedition.currentTileId || expedition.destinationTileId || expedition.originTileId || "");
+      }
+      affected.push(String(operation.id));
+    }
+    if (affected.length) appendHistory(state,{
+      day,type:"surrendered_demon_lord_operations_recalled",surrenderingDemonLordId:lordId,
+      offerId:String(offer.id),operationIds:affected
+    });
+    return affected;
+  }
   function resolveDemonLordSurrenderOffer(world,engineState,offerId,accept,day,options={}) {
     const currentDay = Math.max(1,Math.floor(number(day,engineState?.meta?.day||1)));
     const state = ensure(world,currentDay);
@@ -2356,6 +2388,7 @@
           war.events.push({turn:currentDay*3,type:"demon_lord_surrender_accepted",offerId:String(offer.id)});
         }
       }
+      cancelOperationsAfterDemonLordSurrender(world,state,surrendering.id,offer,currentDay);
       offer.status = "accepted";
       offer.accepted = true;
       offer.resolvedDay = currentDay;
