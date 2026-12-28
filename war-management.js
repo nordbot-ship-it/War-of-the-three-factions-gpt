@@ -16,6 +16,7 @@
   const HUMAN_PEACE_MIN_DAYS = 90;
   const TERRITORY_GROUP_LEVEL = 5;
   const GROUP_VASSAL_GRACE_DAYS = 7;
+  const TERRITORY_GROUP_REVIEW_DAYS = 30;
   const ACTIVE_EXPEDITION_STATUSES = new Set(['in_transit', 'encounter', 'arrived']);
 
   const list = value => Array.isArray(value) ? value : [];
@@ -872,10 +873,12 @@
       lord.territoryGroups = [{ id: 'main', territoryIds: territories, vassalIds: [], unsupervisedSinceDay: null }];
     }
     lord.territoryGroups = lord.territoryGroups.map((group, index) => ({
+      ...clone(object(group)),
       id: id(group.id || (index === 0 ? 'main' : 'group-' + (index + 1))),
       territoryIds: [...new Set(list(group.territoryIds).map(id).filter(t => territories.includes(t)))],
       vassalIds: list(group.vassalIds).map(id),
-      unsupervisedSinceDay: group.unsupervisedSinceDay == null ? null : integer(group.unsupervisedSinceDay, null)
+      unsupervisedSinceDay: group.unsupervisedSinceDay == null ? null : integer(group.unsupervisedSinceDay, null),
+      dungeonLayouts: object(group.dungeonLayouts)
     })).filter(group => group.territoryIds.length > 0);
     if (!lord.territoryGroups.some(group => group.id === 'main')) {
       lord.territoryGroups.unshift({ id: 'main', territoryIds: [], vassalIds: [], unsupervisedSinceDay: null });
@@ -930,7 +933,8 @@
       throw new Error('A living, available Vassal must be assigned to oversee the new territory group.');
     }
     for (const territoryId of selected) main.territoryIds = main.territoryIds.filter(item => item !== territoryId);
-    const created = { id: newId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
+    const created = { id: newId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null,
+      overseerVassalId: id(options.vassalId), dungeonLayouts: {} };
     groups.push(created);
     stationVassal(lord, options.vassalId, selected[0]);
     return clone(created);
@@ -947,6 +951,7 @@
     }
     vassal.stationTerritoryId = id(territoryId);
     vassal.assignedTerritoryId = id(territoryId);
+    vassal.territoryGroupId = group.id;
     vassal.isTerritoryOverseer = true;
     group.unsupervisedSinceDay = null;
     group.vassalIds = list(group.vassalIds).filter(value => value !== id(vassalId));
@@ -1081,7 +1086,8 @@
     const expandedGroups = ensureTerritoryGroups(victor);
     const expandedMain = expandedGroups.find(group => group.id === 'main');
     expandedMain.territoryIds = expandedMain.territoryIds.filter(territoryId => !selected.includes(territoryId));
-    const group = { id: groupId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null };
+    const group = { id: groupId, territoryIds: selected, vassalIds: [], unsupervisedSinceDay: null,
+      overseerVassalId: id(options.vassalId), dungeonLayouts: object(options.dungeonLayouts) };
     expandedGroups.push(group);
     stationVassal(victor, options.vassalId, selected[0]);
     if (options.inheritedUnits?.length) {
@@ -1091,6 +1097,176 @@
       for (const unit of options.inheritedUnits) unit.territoryGroupId = groupId;
     }
     return clone(group);
+  }
+
+  function territoryGroupOverseer(lord, group) {
+    const candidates = list(lord?.vassals);
+    const requested = id(group?.overseerVassalId);
+    const valid = vassal => {
+      const status = id(vassal?.status || 'loyal').toLowerCase();
+      return !!vassal && !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(status) &&
+        Number(vassal.hp ?? vassal.maxHp ?? 1) > 0 && !vassal.expeditionId && !vassal.intelMissionId;
+    };
+    if (requested) {
+      const exact = candidates.find(vassal => id(vassal.id) === requested);
+      if (valid(exact)) return exact;
+    }
+    const territories = new Set(list(group?.territoryIds).map(id));
+    return candidates.find(vassal => valid(vassal) &&
+      (territories.has(id(vassal.territoryGroupId)) ||
+       territories.has(id(vassal.stationTerritoryId || vassal.territoryId || vassal.assignedTerritoryId)) ||
+       list(group?.vassalIds).includes(id(vassal.id)))) || null;
+  }
+
+  function groupTroopValue(units) {
+    const rankScore = { F: 1, E: 2, D: 3, C: 4, B: 5, A: 6, S: 7, SS: 8 };
+    return list(units).reduce((sum, unit) => {
+      const status = id(unit?.status || 'active').toLowerCase();
+      if (!unit || ['dead', 'defeated', 'captured', 'retired', 'inactive', 'destroyed'].includes(status) ||
+          Number(unit.hp ?? 1) <= 0 || Number(unit.count ?? 1) <= 0) return sum;
+      const rank = rankScore[id(unit.overallRank || unit.rank || 'F').toUpperCase()] || 1;
+      const count = Math.max(1, Number(unit.count) || 1);
+      const level = Math.max(1, Number(unit.level) || 1);
+      return sum + Math.min(10, rank * Math.sqrt(count) + Math.min(3, (level - 1) * 0.08));
+    }, 0);
+  }
+
+  function availableOverseersForDivision(lord, territoryIds, options = {}) {
+    return list(options.vassals || lord?.vassals).filter(vassal => {
+      const status = id(vassal?.status || 'loyal').toLowerCase();
+      if (!vassal || ['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(status) ||
+          Number(vassal.hp ?? vassal.maxHp ?? 1) <= 0 || vassal.expeditionId || vassal.intelMissionId) return false;
+      return canRetainDividedTerritories(lord, territoryIds, { vassalId: id(vassal.id), day: options.day });
+    }).sort((a, b) => {
+      const score = vassal => {
+        const rank = { F: 1, E: 2, D: 3, C: 4, B: 5, A: 6, S: 7, SS: 8 }[id(vassal.overallRank || vassal.rank || 'F').toUpperCase()] || 1;
+        const level = Math.max(1, Number(vassal.level) || 1);
+        const loyalty = Number(vassal.loyalty ?? vassal.bond ?? 50);
+        return rank * 3 + Math.min(20, level * 0.25) + loyalty * 0.05;
+      };
+      return score(b) - score(a) || id(a.id).localeCompare(id(b.id));
+    });
+  }
+
+  function evaluateTerritoryDivision(victor, territoryIds, options = {}) {
+    const selected = [...new Set(list(territoryIds).map(id).filter(Boolean))];
+    const candidates = availableOverseersForDivision(victor, selected, options);
+    if (!candidates.length) return { shouldDivide: false, score: 0, threshold: 50, overseer: null, reasons: ['No eligible overseer can staff both the main and new groups.'] };
+    const units = options.survivingUnits || selected.flatMap(tile => list(options.unitsByTerritory?.[tile]));
+    const forceValue = groupTroopValue(units);
+    const groupCount = Math.max(1, ensureTerritoryGroups(victor).length);
+    const traits = object(victor?.nationalLeadership?.traits || victor?.personality?.traits || victor?.personality);
+    const overseer = candidates[0];
+    const overseerTraits = object(overseer?.nationalLeadership?.traits || overseer?.personality?.traits || overseer?.personality);
+    const autonomy = Number(overseerTraits.independence ?? traits.independence ?? 50);
+    const pragmatism = Number(overseerTraits.pragmatism ?? traits.pragmatism ?? 50);
+    const ambition = Number(traits.ambition ?? 50);
+    const caution = Number(traits.caution ?? 50);
+    const forceBenefit = Math.min(25, forceValue * 1.15);
+    const territoryBenefit = Math.min(8, selected.length * 2);
+    const overseerBenefit = Math.min(8, (Number(overseer.level) || 1) * 0.25 +
+      (({ F: 1, E: 2, D: 3, C: 4, B: 5, A: 6, S: 7, SS: 8 })[id(overseer.overallRank || overseer.rank || 'F').toUpperCase()] || 1));
+    const personality = (autonomy - 50) * 0.18 + (pragmatism - 50) * 0.12 -
+      (ambition - 50) * 0.07 - (caution - 50) * 0.05;
+    // A further group halves the remaining parent AP pool again; the marginal cost
+    // therefore grows as the Lord accumulates already-separated groups.
+    const apOpportunityCost = 18 + Math.max(0, groupCount - 1) * 7;
+    const score = clamp(60 + forceBenefit + territoryBenefit + overseerBenefit + personality - apOpportunityCost, 0, 100);
+    return { shouldDivide: score >= 50, score: Math.round(score * 100) / 100, threshold: 50,
+      overseer: clone(overseer), overseerId: id(overseer.id), forceValue: Math.round(forceValue * 100) / 100,
+      groupCount, apOpportunityCost, reasons: [
+        'Inherited surviving troops: +' + Math.round(forceBenefit * 100) / 100,
+        'Territory value: +' + territoryBenefit,
+        'Overseer suitability: +' + Math.round(overseerBenefit * 100) / 100,
+        'Personality: ' + (personality >= 0 ? '+' : '') + Math.round(personality * 100) / 100,
+        'Marginal AP opportunity cost: -' + apOpportunityCost
+      ] };
+  }
+
+  function evaluateTerritoryGroupRetention(lord, groupId, options = {}) {
+    const groups = ensureTerritoryGroups(lord);
+    const group = groups.find(item => item.id === id(groupId) && item.id !== 'main');
+    if (!group) return { keep: false, score: 0, reason: 'missing_group' };
+    const overseer = territoryGroupOverseer(lord, group);
+    if (!overseer) return { keep: false, score: 0, reason: 'no_overseer' };
+    const territories = new Set(group.territoryIds);
+    const units = [
+      ...list(lord?.armies?.stacks),
+      ...list(lord?.units)
+    ].filter(unit => id(unit.territoryGroupId) === group.id ||
+      territories.has(id(unit.territoryId || unit.stationTerritoryId || unit.homeTerritoryId)));
+    const forceBenefit = Math.min(25, groupTroopValue(units) * 0.9);
+    const layouts = Object.values(object(group.dungeonLayouts));
+    const layoutRooms = layouts.reduce((sum, layout) => sum + list(layout?.rooms).length, 0);
+    const trapCount = layouts.reduce((sum, layout) => sum + list(layout?.rooms).filter(room =>
+      room && (id(room.template).startsWith('trap_') || room.kind === 'trap')).length, 0);
+    const dungeonBenefit = Math.min(12, layouts.length * 2 + trapCount * 1.5 + layoutRooms * 0.15);
+    const overseerTraits = object(overseer.nationalLeadership?.traits || overseer.personality?.traits || overseer.personality);
+    const rulerTraits = object(lord?.nationalLeadership?.traits || lord?.personality?.traits || lord?.personality);
+    const autonomy = Number(overseerTraits.independence ?? 50);
+    const pragmatic = Number(overseerTraits.pragmatism ?? rulerTraits.pragmatism ?? 50);
+    const caution = Number(rulerTraits.caution ?? 50);
+    const centralization = Number(rulerTraits.ambition ?? 50);
+    const personality = (autonomy - 50) * 0.22 + (pragmatic - 50) * 0.1 -
+      (caution - 50) * 0.06 - (centralization - 50) * 0.08;
+    const groupCount = Math.max(1, groups.length);
+    const apOpportunityCost = 18 + Math.max(0, groupCount - 2) * 7;
+    const territoryBenefit = Math.min(8, group.territoryIds.length * 2);
+    const score = clamp(40 + forceBenefit + dungeonBenefit + territoryBenefit + personality - apOpportunityCost, 0, 100);
+    return { keep: score >= 50, score: Math.round(score * 100) / 100, groupId: group.id,
+      overseerId: id(overseer.id), forceBenefit, dungeonBenefit, territoryBenefit, personality,
+      apOpportunityCost, reason: score >= 50 ? 'delegated_value_exceeds_ap_cost' : 'ap_cost_exceeds_delegated_value' };
+  }
+
+  function consolidateTerritoryGroup(lord, groupId) {
+    if (!lord || !lord.id) throw new Error('A Demon Lord record is required.');
+    const groups = ensureTerritoryGroups(lord);
+    const group = groups.find(item => item.id === id(groupId) && item.id !== 'main');
+    if (!group) throw new Error('A non-main territory group is required for consolidation.');
+    const main = groups.find(item => item.id === 'main');
+    if (!main) throw new Error('The main territory group is missing.');
+    const selected = new Set(group.territoryIds);
+    const mergedLayouts = { ...object(main.dungeonLayouts) };
+    for (const [territoryId, layout] of Object.entries(object(group.dungeonLayouts))) {
+      if (!mergedLayouts[territoryId]) mergedLayouts[territoryId] = clone(layout);
+    }
+    main.dungeonLayouts = mergedLayouts;
+    main.territoryIds = [...new Set([...main.territoryIds, ...group.territoryIds])];
+    const movedUnits = new Set();
+    const moveUnit = unit => {
+      if (!unit || typeof unit !== 'object') return;
+      if (id(unit.territoryGroupId) === group.id ||
+          selected.has(id(unit.territoryId || unit.stationTerritoryId || unit.homeTerritoryId))) {
+        unit.territoryGroupId = 'main';
+        movedUnits.add(id(unit.id));
+      }
+    };
+    for (const unit of list(lord.armies?.stacks)) moveUnit(unit);
+    for (const unit of list(lord.units)) moveUnit(unit);
+    const mainAnchor = main.territoryIds[0] || id(lord.homeTerritoryId);
+    const movedVassals = new Set();
+    for (const vassal of list(lord.vassals)) {
+      if (id(vassal.territoryGroupId) === group.id ||
+          id(vassal.stationTerritoryId || vassal.territoryId || vassal.assignedTerritoryId) &&
+            selected.has(id(vassal.stationTerritoryId || vassal.territoryId || vassal.assignedTerritoryId)) ||
+          list(group.vassalIds).includes(id(vassal.id))) {
+        vassal.territoryGroupId = 'main';
+        vassal.isTerritoryOverseer = false;
+        if (!id(vassal.stationTerritoryId || vassal.territoryId || vassal.assignedTerritoryId)) {
+          vassal.stationTerritoryId = mainAnchor;
+          vassal.assignedTerritoryId = mainAnchor;
+        }
+        if (!main.vassalIds.includes(id(vassal.id))) main.vassalIds.push(id(vassal.id));
+        movedVassals.add(id(vassal.id));
+      }
+    }
+    lord.territoryGroups = groups.filter(item => item.id !== group.id);
+    lord.territoryIds = [...new Set([...list(lord.territoryIds).map(id), ...group.territoryIds])];
+    lord.territoryCount = lord.territoryIds.length;
+    ensureTerritoryGroups(lord);
+    return { groupId: group.id, absorbedTerritories: [...selected], movedUnitIds: [...movedUnits],
+      movedVassalIds: [...movedVassals], preservedDungeonTerritoryIds: Object.keys(object(group.dungeonLayouts)),
+      apMultiplier: territoryGroupAPMultiplier(lord) };
   }
 
   function resolveTerritoryCoreDestruction(world, options = {}) {
@@ -1261,7 +1437,7 @@
 
   return Object.freeze({
     VERSION, WAR_PARTY_LIMIT, DIVINE_WAR_TURNS, DIVINE_GRACE_TURNS, DIVINE_TRUCE_TURNS,
-    HUMAN_PEACE_MIN_DAYS, TERRITORY_GROUP_LEVEL, GROUP_VASSAL_GRACE_DAYS,
+    HUMAN_PEACE_MIN_DAYS, TERRITORY_GROUP_LEVEL, GROUP_VASSAL_GRACE_DAYS, TERRITORY_GROUP_REVIEW_DAYS,
     ensure, declareDemonLordWar, declareHumanWar, getWar, activeWarsForLord,
     isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, isBilateralTruced, canAttack,
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
@@ -1272,6 +1448,7 @@
     recordPopulationCasualties, applyOrderHomelandDefense, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
-    retainDividedTerritories, canRetainDividedTerritories, resolveTerritoryCoreDestruction, canTargetParticipant
+    retainDividedTerritories, canRetainDividedTerritories, evaluateTerritoryDivision,
+    evaluateTerritoryGroupRetention, consolidateTerritoryGroup, resolveTerritoryCoreDestruction, canTargetParticipant
   });
 });
