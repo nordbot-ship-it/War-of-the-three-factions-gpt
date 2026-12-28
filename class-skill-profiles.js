@@ -1,0 +1,1303 @@
+/* Class-by-class authored skill identities. Loaded before skill-system.js. */
+(() => {
+  "use strict";
+  const profiles = {
+  "footman": {
+    "className": "Footman",
+    "category": "Tank",
+    "focus": "disciplined line infantry; formation spacing and shield-to-shield defence",
+    "prohibited": "No spellcasting or healing",
+    "ultimate": "Lock a battle line in place and redirect attacks into its ranks"
+  },
+  "guard": {
+    "className": "Guard",
+    "category": "Tank",
+    "focus": "watchful perimeter defence; intercept threats and punish approaches",
+    "prohibited": "No healing or ranged-caster kit",
+    "ultimate": "Perfect Intercept: intercept every hostile attack aimed at a chosen ally, then counter"
+  },
+  "shield_infantry": {
+    "className": "Shield Infantry",
+    "category": "Tank",
+    "focus": "shield-wall formation; brace, advance and repel groups",
+    "prohibited": "No magical nukes or healing",
+    "ultimate": "Shieldwall Domain: an advancing wall that crushes and displaces enemy formations"
+  },
+  "sentry": {
+    "className": "Sentry",
+    "category": "Tank",
+    "focus": "sentinel post; detection, watch arcs and ranged interception",
+    "prohibited": "No healing; defensive post rather than mobile bruiser",
+    "ultimate": "Unblinking Watch: expose every hostile and automatically intercept the first attack from each"
+  },
+  "bulwark": {
+    "className": "Bulwark",
+    "category": "Tank",
+    "focus": "immovable defensive mass; barriers, bracing and damage absorption",
+    "prohibited": "No healing or offensive spell kit",
+    "ultimate": "Citadel of the Last Wall: a temporary fortification that absorbs a massive finite damage pool"
+  },
+  "militia_defender": {
+    "className": "Militia Defender",
+    "category": "Tank",
+    "focus": "improvised defence; teamwork, scavenged shields and stubborn survival",
+    "prohibited": "No advanced magic or high-speed duelling",
+    "ultimate": "Rally of the Common Line: nearby allies stand together and share incoming pressure"
+  },
+  "gatekeeper": {
+    "className": "Gatekeeper",
+    "category": "Tank",
+    "focus": "threshold control; deny passage, shove intruders back and hold narrow approaches",
+    "prohibited": "No healing or ranged magic",
+    "ultimate": "The Uncrossable Gate: hostile movement and passage through a chosen lane are sealed"
+  },
+  "man_at_arms": {
+    "className": "Man-at-Arms",
+    "category": "Tank",
+    "focus": "trained weapon-and-shield soldier; disciplined counters and weapon drills",
+    "prohibited": "No healing or magical artillery",
+    "ultimate": "Armsmaster's Muster: a sequence of perfectly timed guards and counterstrikes"
+  },
+  "heavy_infantry": {
+    "className": "Heavy Infantry",
+    "category": "Tank",
+    "focus": "heavy armour and measured advances; stagger resistance and crushing contact",
+    "prohibited": "No healing or caster-style attacks",
+    "ultimate": "Iron March: an unstoppable armoured advance that breaks enemy guard and formation"
+  },
+  "shieldbearer": {
+    "className": "Shieldbearer",
+    "category": "Tank",
+    "focus": "shield mastery; angled blocks, ally cover and shield bashes",
+    "prohibited": "No healing or offensive magic",
+    "ultimate": "Living Rampart: a mobile shield domain protects allies behind the bearer"
+  },
+  "sentinel": {
+    "className": "Sentinel",
+    "category": "Tank",
+    "focus": "alert guardian; threat marking, interception and counter timing",
+    "prohibited": "No healing or ranged magical damage",
+    "ultimate": "Sentinel's Edict: mark a protected ally; attacks against them trigger guaranteed interception"
+  },
+  "ironclad": {
+    "className": "Ironclad",
+    "category": "Tank",
+    "focus": "armour endurance; harden, brace and retaliate against heavy blows",
+    "prohibited": "No healing or spellcasting",
+    "ultimate": "Adamant Shell: near-total mitigation for a short, finite window, followed by a retaliatory shock"
+  },
+  "guardian": {
+    "className": "Guardian",
+    "category": "Tank",
+    "focus": "ally protection; body-blocking, guard links and threat redirection",
+    "prohibited": "No damage-focused spell kit or solo assassin tricks",
+    "ultimate": "Guardian's Covenant: bind the party's survival to one protected charge"
+  },
+  "phalanx_soldier": {
+    "className": "Phalanx Soldier",
+    "category": "Tank",
+    "focus": "spear-and-shield ranks; layered reach and formation thrusts",
+    "prohibited": "No healing or free-form spellcasting",
+    "ultimate": "Phalanx of the Unbroken Sun: a unified spear wall attacks and defends as one"
+  },
+  "tower_guard": {
+    "className": "Tower Guard",
+    "category": "Tank",
+    "focus": "long-reach perimeter defence; elevated guard arcs and area denial",
+    "prohibited": "No healing or fast assassin movement",
+    "ultimate": "Tower's Reach: a vast defensive arc that denies approach and punishes entry"
+  },
+  "bodyguard": {
+    "className": "Bodyguard",
+    "category": "Tank",
+    "focus": "personal protection; intercept, escort, disarm and counter for one chosen ally",
+    "prohibited": "No broad offensive magic or party healing",
+    "ultimate": "No Step Past Me: all hostile intent against the chosen charge is intercepted"
+  },
+  "knight": {
+    "className": "Knight",
+    "category": "Tank",
+    "focus": "longsword-and-shield knight; mounted-style charge, disciplined cuts and guard",
+    "prohibited": "No healing unless explicitly a Paladin-like specialization",
+    "ultimate": "Knight's Vow: a single charge that breaks the enemy line and protects the allies behind"
+  },
+  "paladin": {
+    "className": "Paladin",
+    "category": "Tank",
+    "focus": "holy oath and shield; radiant defence, judgement and limited restorative blessing",
+    "prohibited": "No generic mage artillery or assassin techniques",
+    "ultimate": "Sanctified Bastion: a holy refuge that shields allies and punishes attackers"
+  },
+  "oathbearer": {
+    "className": "Oathbearer",
+    "category": "Tank",
+    "focus": "vow-bound defender; oath marks, sacrifice and duty-based protection",
+    "prohibited": "No unrelated elemental spell kit",
+    "ultimate": "Oath Fulfilled: take a chosen ally's lethal blow and return its force against the attacker"
+  },
+  "warden": {
+    "className": "Warden",
+    "category": "Tank",
+    "focus": "containment and restraint; bind dangerous targets and hold territory",
+    "prohibited": "No healing or high-damage caster kit",
+    "ultimate": "Warden's Sentence: imprison a chosen hostile in an inescapable restraint field"
+  },
+  "vanguard": {
+    "className": "Vanguard",
+    "category": "Tank",
+    "focus": "frontline breach; charge, shield-break and create space for allies",
+    "prohibited": "No healing or backline sniping",
+    "ultimate": "First Through: a breach-domain that opens the enemy formation and draws fire"
+  },
+  "fortress_knight": {
+    "className": "Fortress Knight",
+    "category": "Tank",
+    "focus": "siege defence; layered guard, fortification and heavy counterattacks",
+    "prohibited": "No healing or agile assassin moves",
+    "ultimate": "Mobile Fortress: erect a temporary fortress around the party and retaliate against assaults"
+  },
+  "dreadnought": {
+    "className": "Dreadnought",
+    "category": "Tank",
+    "focus": "relentless heavy combat; poise, stagger and crushing retaliation",
+    "prohibited": "No healing or ranged spellcasting",
+    "ultimate": "Dreadnought Protocol: become an unstoppable siege presence that cannot be displaced"
+  },
+  "bastion_guard": {
+    "className": "Bastion Guard",
+    "category": "Tank",
+    "focus": "bastion defence; barriers, cover lanes and shared protection",
+    "prohibited": "No offensive mage kit or healing spam",
+    "ultimate": "Bastion of a Thousand Shields: a layered party-wide barrier with a finite reserve"
+  },
+  "templar": {
+    "className": "Templar",
+    "category": "Tank",
+    "focus": "consecrated martial defence; warding, judgement and shielded charges",
+    "prohibited": "No elemental mage kit or generic healing pool",
+    "ultimate": "Temple of the Vow: consecrate the field so hostile attacks are judged and repelled"
+  },
+  "juggernaut": {
+    "className": "Juggernaut",
+    "category": "Tank",
+    "focus": "momentum and unstoppable impact; charges, shoves and armour-breaking",
+    "prohibited": "No healing, stealth or delicate ranged attacks",
+    "ultimate": "Worldweight Charge: build unstoppable momentum and devastate a chosen path"
+  },
+  "aegis_defender": {
+    "className": "Aegis Defender",
+    "category": "Tank",
+    "focus": "reflective defence; deflect force and punish attackers",
+    "prohibited": "No healing or unrelated spell damage",
+    "ultimate": "Aegis Reversal: reflect a bounded portion of incoming damage back at its sources"
+  },
+  "aegis_knight": {
+    "className": "Aegis Knight",
+    "category": "Tank",
+    "focus": "elite aegis-and-longsword defender; aura-like guard and precise counters",
+    "prohibited": "No generic healer skills or ranged-mage pool",
+    "ultimate": "Absolute Aegis: create a personal defensive domain that converts blocked force into a decisive counter"
+  },
+  "immortal_guardian": {
+    "className": "Immortal Guardian",
+    "category": "Tank",
+    "focus": "regeneration, persistence and protection against attrition",
+    "prohibited": "No offensive mage artillery or assassin kit",
+    "ultimate": "Eternal Watch: survive otherwise fatal pressure for a limited duration while guarding allies"
+  },
+  "worldshield": {
+    "className": "Worldshield",
+    "category": "Tank",
+    "focus": "battlefield-scale protection; anchor, shelter and deny territory",
+    "prohibited": "No healing spam or ordinary melee-only kit",
+    "ultimate": "Worldshield Domain: designate a protected territory where allied positions cannot be overrun"
+  },
+  "king_of_kings": {
+    "className": "King of Kings",
+    "category": "Tank",
+    "focus": "sovereign champion; command presence, royal guard and supreme martial defence",
+    "prohibited": "No generic spellcaster or healer kit",
+    "ultimate": "Sovereign Mandate: command the battlefield's defensive hierarchy and personally answer the greatest threat"
+  },
+  "brawler": {
+    "className": "Brawler",
+    "category": "Physical Fighter",
+    "focus": "close-quarters fists; hooks, body shots, grapples and pressure",
+    "prohibited": "No spellcasting, ranged weapons or healing",
+    "ultimate": "Eightfold Impact: a chained body-strike sequence that overwhelms guard"
+  },
+  "swordsman": {
+    "className": "Swordsman",
+    "category": "Physical Fighter",
+    "focus": "longsword fundamentals; cuts, thrusts, parries and footwork",
+    "prohibited": "No healing or spellcaster actions",
+    "ultimate": "Sword Saint's Arc: one perfect sword sequence with escalating cuts"
+  },
+  "axeman": {
+    "className": "Axeman",
+    "category": "Physical Fighter",
+    "focus": "heavy axe technique; cleaves, hooks, armour splitting and momentum",
+    "prohibited": "No healing or spellcasting",
+    "ultimate": "Worldsplitter's Hew: a colossal armour-breaking cleave"
+  },
+  "spearman": {
+    "className": "Spearman",
+    "category": "Physical Fighter",
+    "focus": "spear reach; thrust lines, sweeps, counters and zone control",
+    "prohibited": "No healing or unrelated magic",
+    "ultimate": "Unbroken Thrustline: command a corridor with layered, unavoidable spear strikes"
+  },
+  "club_fighter": {
+    "className": "Club Fighter",
+    "category": "Physical Fighter",
+    "focus": "blunt-force impact; stagger, knockdown and guard crushing",
+    "prohibited": "No healing or spellcasting",
+    "ultimate": "Mountainfall Blow: one devastating impact that shatters poise and armour"
+  },
+  "pit_fighter": {
+    "className": "Pit Fighter",
+    "category": "Physical Fighter",
+    "focus": "arena brawling; feints, grapples, dirty counters and finishing holds",
+    "prohibited": "No spellcasting or healing",
+    "ultimate": "Pit Champion's Rule: isolate one opponent in a brutal no-retreat duel"
+  },
+  "knifeman": {
+    "className": "Knifeman",
+    "category": "Physical Fighter",
+    "focus": "knife work; quick cuts, close thrusts and evasive positioning",
+    "prohibited": "No healing or elemental spellcasting",
+    "ultimate": "Hundred Hidden Points: a precise multi-angle knife execution"
+  },
+  "thug": {
+    "className": "Thug",
+    "category": "Physical Fighter",
+    "focus": "dirty street fighting; ambushes, shoves, improvised weapons and intimidation",
+    "prohibited": "No healing or formal spell kit",
+    "ultimate": "No Rules Brawl: turn the nearby fight into a chaotic close-range beatdown"
+  },
+  "berserker": {
+    "className": "Berserker",
+    "category": "Physical Fighter",
+    "focus": "rage-fuelled weapon assault; pain conversion and escalating pressure",
+    "prohibited": "No healing or ranged spellcasting",
+    "ultimate": "Redline Frenzy: trade safety for an overwhelming rampage"
+  },
+  "lancer": {
+    "className": "Lancer",
+    "category": "Physical Fighter",
+    "focus": "long spear charges; momentum, piercing lines and mounted-style attacks",
+    "prohibited": "No healing or spellcasting",
+    "ultimate": "Heaven-Piercing Charge: a full-lane unstoppable lance assault"
+  },
+  "martial_artist": {
+    "className": "Martial Artist",
+    "category": "Physical Fighter",
+    "focus": "disciplined unarmed forms; counters, pressure points and body control",
+    "prohibited": "No ordinary weapon or healing skills",
+    "ultimate": "Perfect Form: chain counters and pressure-point strikes without losing rhythm"
+  },
+  "greatweapon_fighter": {
+    "className": "Greatweapon Fighter",
+    "category": "Physical Fighter",
+    "focus": "greatsword and heavy-weapon control; wide arcs and committed blows",
+    "prohibited": "No healing or spellcasting",
+    "ultimate": "Colossus Cleave: a battlefield-wide heavy-weapon arc"
+  },
+  "cutpurse": {
+    "className": "Cutpurse",
+    "category": "Physical Fighter",
+    "focus": "quick theft and opportunistic knife attacks; disarm and resource theft",
+    "prohibited": "No healing or direct spellcasting",
+    "ultimate": "Empty the King's Hand: disarm, strip and execute a chosen target's exposed guard"
+  },
+  "skirmisher": {
+    "className": "Skirmisher",
+    "category": "Physical Fighter",
+    "focus": "hit-and-run melee; rapid reposition, feints and pursuit",
+    "prohibited": "No healing or stationary tanking kit",
+    "ultimate": "Vanishing Engagement: strike through multiple positions before enemies can respond"
+  },
+  "trapper": {
+    "className": "Trapper",
+    "category": "Physical Fighter",
+    "focus": "physical traps, snares and prepared ambushes; immobilize and punish movement",
+    "prohibited": "No healing or elemental mage artillery",
+    "ultimate": "Killing Ground: turn a defined combat area into a coordinated trap field"
+  },
+  "scout": {
+    "className": "Scout",
+    "category": "Physical Fighter",
+    "focus": "reconnaissance and ambush; precise opening strikes and evasive movement",
+    "prohibited": "No healing or heavy tanking kit",
+    "ultimate": "Ghostpath Ambush: exploit every detected opening for a coordinated first strike"
+  },
+  "weaponmaster": {
+    "className": "Weaponmaster",
+    "category": "Physical Fighter",
+    "focus": "adaptive weapon mastery; switch techniques and exploit weapon matchups",
+    "prohibited": "No healing or generic spellcasting",
+    "ultimate": "Arsenal Without Limit: chain the defining techniques of mastered weapon forms"
+  },
+  "gladiator": {
+    "className": "Gladiator",
+    "category": "Physical Fighter",
+    "focus": "arena spectacle and pressure; counters, sweeping attacks and crowd momentum",
+    "prohibited": "No healing or spellcasting",
+    "ultimate": "Grand Arena: force a chosen duel while crowd momentum empowers every exchange"
+  },
+  "champion": {
+    "className": "Champion",
+    "category": "Physical Fighter",
+    "focus": "honourable single-combat mastery; perfect attacks and resilient resolve",
+    "prohibited": "No healing or mage abilities",
+    "ultimate": "Champion's Certain Victory: challenge one foe and dominate every exchange"
+  },
+  "duelist": {
+    "className": "Duelist",
+    "category": "Physical Fighter",
+    "focus": "precision fencing; parries, ripostes, feints and disarming thrusts",
+    "prohibited": "No healing or spellcasting",
+    "ultimate": "One Perfect Exchange: read and punish a target's next committed action"
+  },
+  "assassin": {
+    "className": "Assassin",
+    "category": "Physical Fighter",
+    "focus": "stealth, vulnerable-point attacks and lethal single-target openings",
+    "prohibited": "No healing or overt magic artillery",
+    "ultimate": "Silent End: a single concealed execution against a target with a confirmed opening"
+  },
+  "cutthroat": {
+    "className": "Cutthroat",
+    "category": "Physical Fighter",
+    "focus": "close ambush and brutal finishing cuts; bleeding and interruption",
+    "prohibited": "No healing or ranged magic",
+    "ultimate": "Throat-Severing Moment: a guaranteed finishing strike against a fully exposed target"
+  },
+  "nightstalker": {
+    "className": "Nightstalker",
+    "category": "Physical Fighter",
+    "focus": "night pursuit, shadowed approach and repeated flank attacks",
+    "prohibited": "No healing or front-line tanking",
+    "ultimate": "Hunt Beneath the Dark: plunge the field into darkness and strike from unseen angles"
+  },
+  "poisoner": {
+    "className": "Poisoner",
+    "category": "Physical Fighter",
+    "focus": "weapon-delivered toxins; poison stacks, weakening and delayed lethality",
+    "prohibited": "No healing or generic elemental casting",
+    "ultimate": "Venom Sovereign: a toxin sequence that turns every wound into a cascading poison"
+  },
+  "shadowblade": {
+    "className": "Shadowblade",
+    "category": "Physical Fighter",
+    "focus": "shadow-infused blade attacks; phase steps and ambush cuts",
+    "prohibited": "No healing or generic mage support",
+    "ultimate": "Shadow-Edge Dominion: attack through shadows from every marked angle"
+  },
+  "deathstalker": {
+    "className": "Deathstalker",
+    "category": "Physical Fighter",
+    "focus": "relentless predator; mark, pursue and finish wounded prey",
+    "prohibited": "No healing or heavy shield-wall tactics",
+    "ultimate": "Final Quarry: mark one prey and relentlessly execute its escape routes"
+  },
+  "saboteur": {
+    "className": "Saboteur",
+    "category": "Physical Fighter",
+    "focus": "physical sabotage; disable equipment, break formations and set charges",
+    "prohibited": "No healing or direct spellcasting",
+    "ultimate": "Collapse the Plan: disable a target's combat advantages and detonate a prepared chain"
+  },
+  "phantom_blade": {
+    "className": "Phantom Blade",
+    "category": "Physical Fighter",
+    "focus": "intangible sword movement; phase cuts and spatial feints",
+    "prohibited": "No healing or generic mage blasts",
+    "ultimate": "Blade Between Moments: strike from a displaced instant through a sequence of phase cuts"
+  },
+  "soul_assassin": {
+    "className": "Soul Assassin",
+    "category": "Physical Fighter",
+    "focus": "soul-marked precision attacks; harvest vitality and punish one target",
+    "prohibited": "No healing or broad elemental spellcasting",
+    "ultimate": "Soul's Last Name: sever one marked target's life-thread in a deterministic execution"
+  },
+  "living_shadow": {
+    "className": "Living Shadow",
+    "category": "Physical Fighter",
+    "focus": "shadow-body combat; split, merge, evade and attack from darkness",
+    "prohibited": "No healing or conventional ranged weapons",
+    "ultimate": "Night Made Flesh: expand into a living shadow that attacks from every connected dark space"
+  },
+  "aura_knight": {
+    "className": "Aura Knight",
+    "category": "Physical Fighter",
+    "focus": "mana-aura longsword; projected Aura Blade slashes, body/speed reinforcement and absolute sword edge; 8+ martial actives and only 1–2 self-buffs",
+    "prohibited": "No healing, generic support actions, physical skills powered only by mana-free defaults, or unrelated elemental spells",
+    "ultimate": "Five personal Worlds: a passion-born flaming storm; a revenge World with a guaranteed one-target kill; an absolute-edge World; a thousand-step speed World; and a horizon-spanning Aura Blade World"
+  },
+  "blade_master": {
+    "className": "Blade Master",
+    "category": "Physical Fighter",
+    "focus": "technical sword supremacy; stance transitions, precision cuts and perfect counters",
+    "prohibited": "No healing or unrelated spellcasting",
+    "ultimate": "Blade Without Equal: combine every mastered sword stance into one flawless sequence"
+  },
+  "slinger": {
+    "className": "Slinger",
+    "category": "Ranged Fighter",
+    "focus": "sling projectiles; ricochet, weighted stones and aim disruption",
+    "prohibited": "No melee brawler kit or healing",
+    "ultimate": "Heaven's Sling: a ricocheting projectile sequence that strikes every marked target"
+  },
+  "bow_hunter": {
+    "className": "Bow Hunter",
+    "category": "Ranged Fighter",
+    "focus": "hunting bow; tracking shots, weak-point aim and prey control",
+    "prohibited": "No melee skills or healing",
+    "ultimate": "Perfect Hunt: mark a quarry and land a sequence of unavoidable hunting shots"
+  },
+  "javelin_thrower": {
+    "className": "Javelin Thrower",
+    "category": "Ranged Fighter",
+    "focus": "javelin throws; piercing trajectory and retrieval pressure",
+    "prohibited": "No melee brawler kit or healing",
+    "ultimate": "Skyline Impaler: a line of piercing javelins across the battlefield"
+  },
+  "knife_thrower": {
+    "className": "Knife Thrower",
+    "category": "Ranged Fighter",
+    "focus": "throwing knives; rapid volleys, ricochets and precision marks",
+    "prohibited": "No melee knife-fighting kit or healing",
+    "ultimate": "Thousand Knives: fill a chosen arc with precision-guided blades"
+  },
+  "axe_thrower": {
+    "className": "Axe Thrower",
+    "category": "Ranged Fighter",
+    "focus": "throwing axes; heavy projectile impact and shield disruption",
+    "prohibited": "No melee axe kit or healing",
+    "ultimate": "Storm of Returning Axes: a rotating axe barrage that punishes every exposed target"
+  },
+  "crossbowman": {
+    "className": "Crossbowman",
+    "category": "Ranged Fighter",
+    "focus": "crossbow use; reload discipline, penetration and pinning",
+    "prohibited": "No melee weapon kit or healing",
+    "ultimate": "Boltstorm Formation: a coordinated penetrating volley"
+  },
+  "pistolier": {
+    "className": "Pistolier",
+    "category": "Ranged Fighter",
+    "focus": "single-pistol technique; quick draw, measured shots and recoil control",
+    "prohibited": "No melee skills or healing",
+    "ultimate": "First Draw, Last Word: a perfect draw sequence against marked hostiles"
+  },
+  "musketeer": {
+    "className": "Musketeer",
+    "category": "Ranged Fighter",
+    "focus": "musket volleys; formation fire, bayonet-distance control and reload timing",
+    "prohibited": "No healing or magic artillery",
+    "ultimate": "Grand Volley: synchronised musket fire across the visible enemy line"
+  },
+  "archer": {
+    "className": "Archer",
+    "category": "Ranged Fighter",
+    "focus": "general bow mastery; rapid shots, precision and arrow control",
+    "prohibited": "No melee or healing",
+    "ultimate": "Rain of True Arrows: a controlled storm of arrows across multiple marked foes"
+  },
+  "longbowman": {
+    "className": "Longbowman",
+    "category": "Ranged Fighter",
+    "focus": "longbow range and draw power; armour-piercing distance shots",
+    "prohibited": "No melee or healing",
+    "ultimate": "Far Horizon: a single extreme-range shot that pierces a line of targets"
+  },
+  "shortbow_skirmisher": {
+    "className": "Shortbow Skirmisher",
+    "category": "Ranged Fighter",
+    "focus": "mobile shortbow combat; quick releases and evasive firing",
+    "prohibited": "No melee or healing",
+    "ultimate": "Moving Rain: maintain a relentless moving volley while never holding position"
+  },
+  "composite_bowman": {
+    "className": "Composite Bowman",
+    "category": "Ranged Fighter",
+    "focus": "composite-bow force; flexible draw, punch-through and rapid release",
+    "prohibited": "No melee or healing",
+    "ultimate": "Composite Cataclysm: a full-draw shot that fractures a defensive line"
+  },
+  "harpooner": {
+    "className": "Harpooner",
+    "category": "Ranged Fighter",
+    "focus": "harpoon throws; tether, drag and anchor control",
+    "prohibited": "No melee or healing",
+    "ultimate": "Leviathan's Hook: impale and drag a chosen target through a lethal firing lane"
+  },
+  "blowgunner": {
+    "className": "Blowgunner",
+    "category": "Ranged Fighter",
+    "focus": "blowgun darts; toxins, silence and subtle precision",
+    "prohibited": "No melee or healing",
+    "ultimate": "Breath of Stillness: a near-silent dart sequence that shuts down marked targets"
+  },
+  "rifleman": {
+    "className": "Rifleman",
+    "category": "Ranged Fighter",
+    "focus": "rifle marksmanship; stable aim, penetration and controlled fire",
+    "prohibited": "No melee or healing",
+    "ultimate": "Dead-Stable Line: a piercing rifle shot through every aligned target"
+  },
+  "grenadier": {
+    "className": "Grenadier",
+    "category": "Ranged Fighter",
+    "focus": "hand-thrown explosives; blast placement, fragmentation and area denial",
+    "prohibited": "No melee or healing",
+    "ultimate": "Saturation Pattern: blanket a chosen zone with a timed explosive sequence"
+  },
+  "marksman": {
+    "className": "Marksman",
+    "category": "Ranged Fighter",
+    "focus": "precision marksmanship; weak-point shots and target prioritisation",
+    "prohibited": "No melee or healing",
+    "ultimate": "One Breath, Many Hearts: precision shots chain through a sequence of marked weak points"
+  },
+  "crossbow_sniper": {
+    "className": "Crossbow Sniper",
+    "category": "Ranged Fighter",
+    "focus": "patient crossbow sniping; penetration, setup and single-shot certainty",
+    "prohibited": "No melee or healing",
+    "ultimate": "Bolt Beyond Guard: a perfectly placed bolt that ignores ordinary cover and armour gaps"
+  },
+  "javelin_master": {
+    "className": "Javelin Master",
+    "category": "Ranged Fighter",
+    "focus": "master javelin trajectories; repeated throws, pins and line control",
+    "prohibited": "No melee or healing",
+    "ultimate": "Spearfall: a field-spanning javelin storm with a guaranteed central hit"
+  },
+  "chakram_fighter": {
+    "className": "Chakram Fighter",
+    "category": "Ranged Fighter",
+    "focus": "returning circular blades; multi-angle throws and orbiting trajectories",
+    "prohibited": "No melee or healing",
+    "ultimate": "Orbit of Severance: a ring of chakrams that repeatedly cuts all marked targets"
+  },
+  "dual_pistol_shooter": {
+    "className": "Dual Pistol Shooter",
+    "category": "Ranged Fighter",
+    "focus": "paired pistols; alternating volleys, crossfire and rapid target switching",
+    "prohibited": "No melee or healing",
+    "ultimate": "Twin-Horizon Barrage: converging crossfire from both firing hands"
+  },
+  "sharpshooter": {
+    "className": "Sharpshooter",
+    "category": "Ranged Fighter",
+    "focus": "elite precision shooting; focus, aim windows and devastating single shots",
+    "prohibited": "No melee or healing",
+    "ultimate": "Perfect Sightline: every shot through one chosen sightline strikes its target"
+  },
+  "bombardier": {
+    "className": "Bombardier",
+    "category": "Ranged Fighter",
+    "focus": "heavy bombardment; explosive arcs, blast timing and area suppression",
+    "prohibited": "No melee or healing",
+    "ultimate": "Siegefall: a chained bombardment that reshapes a large combat zone"
+  },
+  "repeater_gunner": {
+    "className": "Repeater Gunner",
+    "category": "Ranged Fighter",
+    "focus": "repeating firearms; sustained fire, heat and suppression",
+    "prohibited": "No melee or healing",
+    "ultimate": "Endless Magazine: a sustained firing domain that pins multiple enemies"
+  },
+  "deadeye": {
+    "className": "Deadeye",
+    "category": "Ranged Fighter",
+    "focus": "single-shot certainty; target analysis and critical precision",
+    "prohibited": "No melee or healing",
+    "ultimate": "The Last Sight: select one visible target and land a devastating assured shot"
+  },
+  "artillery_specialist": {
+    "className": "Artillery Specialist",
+    "category": "Ranged Fighter",
+    "focus": "long-range artillery; trajectory calculation and zone saturation",
+    "prohibited": "No melee or healing",
+    "ultimate": "Coordinates of Ruin: a precisely targeted artillery strike across a large area"
+  },
+  "demolitionist": {
+    "className": "Demolitionist",
+    "category": "Ranged Fighter",
+    "focus": "structural explosives; chained charges, breaches and controlled collapse",
+    "prohibited": "No melee or healing",
+    "ultimate": "Total Demolition: a staged detonation sequence that devastates a chosen zone"
+  },
+  "phantom_marksman": {
+    "className": "Phantom Marksman",
+    "category": "Ranged Fighter",
+    "focus": "ethereal precision shots; phasing projectiles and impossible angles",
+    "prohibited": "No melee or healing",
+    "ultimate": "Shot From Nowhere: fire from several displaced angles in one instant"
+  },
+  "master_bombardier": {
+    "className": "Master Bombardier",
+    "category": "Ranged Fighter",
+    "focus": "advanced explosive craft; timed payloads and multi-stage blast patterns",
+    "prohibited": "No melee or healing",
+    "ultimate": "Grand Ordnance: a carefully sequenced battlefield-wide explosive pattern"
+  },
+  "death_s_reach": {
+    "className": "Death's Reach",
+    "category": "Ranged Fighter",
+    "focus": "extreme-distance execution shooting; mark, wait and strike from beyond response range",
+    "prohibited": "No melee or healing",
+    "ultimate": "Beyond the Worldline: one lethal shot from the farthest valid sightline"
+  },
+  "gunslinger": {
+    "className": "Gunslinger",
+    "category": "Ranged Fighter",
+    "focus": "pistols, rapid draws and trick shots; movement-linked firing",
+    "prohibited": "No melee or healing",
+    "ultimate": "Sixfold Last Draw: a perfect multi-target draw sequence with no wasted shot"
+  },
+  "apprentice_mage": {
+    "className": "Apprentice Mage",
+    "category": "Mage",
+    "focus": "foundational arcane bolts, shaping and disciplined spell control",
+    "prohibited": "No physical weapon damage and no healing",
+    "ultimate": "Arcane Graduation: turn every prepared spell into one convergent arcane strike"
+  },
+  "fire_caster": {
+    "className": "Fire Caster",
+    "category": "Mage",
+    "focus": "direct fire spells; ignition, flame arcs and burning pressure",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Sunheart Eruption: a catastrophic fire domain that consumes the battlefield"
+  },
+  "frost_caster": {
+    "className": "Frost Caster",
+    "category": "Mage",
+    "focus": "ice magic; shards, freezing fields and brittle shatter effects",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Absolute Winter: freeze the battlefield's movement and shatter the frozen field"
+  },
+  "storm_caster": {
+    "className": "Storm Caster",
+    "category": "Mage",
+    "focus": "storm and lightning magic; chaining arcs and charged air",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Eye of the Worldstorm: a storm domain that chains lightning through every hostile"
+  },
+  "earth_caster": {
+    "className": "Earth Caster",
+    "category": "Mage",
+    "focus": "earth shaping; stone spikes, walls and crushing pressure",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Continental Rupture: raise and fracture the battlefield with earth magic"
+  },
+  "water_caster": {
+    "className": "Water Caster",
+    "category": "Mage",
+    "focus": "water shaping; pressure jets, currents and crushing waves",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Abyssal Tide: drown the field in a crushing magical tide"
+  },
+  "arcane_student": {
+    "className": "Arcane Student",
+    "category": "Mage",
+    "focus": "pure arcane geometry; bolts, barriers and formula control",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Perfect Equation: solve and release a single overwhelming arcane formula"
+  },
+  "necromantic_acolyte": {
+    "className": "Necromantic Acolyte",
+    "category": "Mage",
+    "focus": "minor necromancy; grave energy, spectral hands and curse marks",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "First Grave: call a spectral host to overwhelm all marked enemies"
+  },
+  "pyromancer": {
+    "className": "Pyromancer",
+    "category": "Mage",
+    "focus": "advanced flame shaping; explosions, firestorms and ignition chains",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Worldfire: turn the combat area into a sustained inferno"
+  },
+  "cryomancer": {
+    "className": "Cryomancer",
+    "category": "Mage",
+    "focus": "advanced ice shaping; prisons, frozen lances and shatter control",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Glacial Prison: seal hostile movement in an absolute frozen domain"
+  },
+  "electromancer": {
+    "className": "Electromancer",
+    "category": "Mage",
+    "focus": "lightning shaping; conduction, chaining and paralysis",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Heaven's Circuit: chain one vast lightning circuit through the enemy force"
+  },
+  "geomancer": {
+    "className": "Geomancer",
+    "category": "Mage",
+    "focus": "earth magic; terrain pillars, fault lines and stone constructs",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Living Mountain: raise a moving stone domain that crushes hostile positions"
+  },
+  "hydromancer": {
+    "className": "Hydromancer",
+    "category": "Mage",
+    "focus": "water magic; pressure, mist, currents and water constructs",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "World Ocean: create an oceanic pressure field that controls the entire combat space"
+  },
+  "windcaller": {
+    "className": "Windcaller",
+    "category": "Mage",
+    "focus": "wind magic; cutting gusts, vacuum pockets and trajectory control",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Breath of the Firmament: command every current of air in a battlefield-wide storm"
+  },
+  "shadow_caster": {
+    "className": "Shadow Caster",
+    "category": "Mage",
+    "focus": "shadow magic; bolts, binding darkness and visibility distortion",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Nightfall Beyond Night: extinguish light and attack through connected shadows"
+  },
+  "spirit_caller": {
+    "className": "Spirit Caller",
+    "category": "Mage",
+    "focus": "spirit magic; spectral bolts, bindings and temporary spirit manifestations",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Spirit Procession: unleash a procession of spectral entities against marked enemies"
+  },
+  "elementalist": {
+    "className": "Elementalist",
+    "category": "Mage",
+    "focus": "multi-element magic; switch elements to exploit resistance and status",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Primal Convergence: combine elemental forces into one convergent catastrophe"
+  },
+  "battle_mage": {
+    "className": "Battle Mage",
+    "category": "Mage",
+    "focus": "combat spellcraft; rapid offensive spells and self-directed arcane reinforcement",
+    "prohibited": "No physical weapon damage and no healing",
+    "ultimate": "War-Sorcery Engine: cast a chained sequence of battle spells without a gap"
+  },
+  "arcanist": {
+    "className": "Arcanist",
+    "category": "Mage",
+    "focus": "arcane structures, glyphs and formulae; calculated spell effects",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Grand Arcanum: inscribe a vast spell matrix and trigger it at once"
+  },
+  "necromancer": {
+    "className": "Necromancer",
+    "category": "Mage",
+    "focus": "death magic; spectral assault, soul bindings and undead manifestations",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Kingdom of the Dead: flood the battlefield with a temporary necromantic dominion"
+  },
+  "summoner": {
+    "className": "Summoner",
+    "category": "Mage",
+    "focus": "conjuration; call magical entities and coordinate their attacks",
+    "prohibited": "No physical weapon damage or healing",
+    "ultimate": "Thousandfold Calling: summon a unique overwhelming host for one decisive battle"
+  },
+  "blood_mage": {
+    "className": "Blood Mage",
+    "category": "Mage",
+    "focus": "blood magic; spend caster HP for powerful offensive spells and bindings",
+    "prohibited": "No physical weapon damage or healing; HP cost is central to the discipline",
+    "ultimate": "Crimson Genesis: convert the caster's vitality into a devastating blood domain"
+  },
+  "curse_weaver": {
+    "className": "Curse Weaver",
+    "category": "Mage",
+    "focus": "curse magic; marks, afflictions, delayed triggers and compounding weakness",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Thread of Ruin: link all marked enemies so every curse cascades between them"
+  },
+  "rune_mage": {
+    "className": "Rune Mage",
+    "category": "Mage",
+    "focus": "rune arrays; prepared sigils, spell traps and precise detonations",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Runic Worldscript: inscribe a battlefield rune that triggers an ordered chain of effects"
+  },
+  "spellblade": {
+    "className": "Spellblade",
+    "category": "Mage",
+    "focus": "magical blade constructs and spell-shaped edges; all damage is Magic-based",
+    "prohibited": "No physical weapon damage or healing; blade visuals remain magical",
+    "ultimate": "Blade of the Written Law: manifest an arcane blade that cuts through magical laws"
+  },
+  "void_mage": {
+    "className": "Void Mage",
+    "category": "Mage",
+    "focus": "void magic; spatial collapse, erasure pulses and silence",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Absolute Null: create a bounded void that consumes hostile magic and space"
+  },
+  "soul_reaper": {
+    "className": "Soul Reaper",
+    "category": "Mage",
+    "focus": "soul magic; soul marks, drain and spectral scythes",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Harvest of Names: reap the souls of marked enemies in a single sweeping rite"
+  },
+  "archmage": {
+    "className": "Archmage",
+    "category": "Mage",
+    "focus": "supreme arcane breadth; high-order formulas and spell chaining",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Archmage's First Principle: rewrite the active magical conditions of the battlefield"
+  },
+  "elemental_sovereign": {
+    "className": "Elemental Sovereign",
+    "category": "Mage",
+    "focus": "elemental authority; command and combine element-specific domains",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Sovereign Elemental World: impose a chosen element as the battlefield's ruling law"
+  },
+  "worldbreaker": {
+    "className": "Worldbreaker",
+    "category": "Mage",
+    "focus": "catastrophic magic; reality pressure, spatial fracture and world-scale attacks",
+    "prohibited": "No physical damage or healing",
+    "ultimate": "Worldbreak: rupture the battlefield's structure with a bounded reality-ending spell"
+  },
+  "field_medic": {
+    "className": "Field Medic",
+    "category": "Healer",
+    "focus": "fast battlefield triage; stabilise, bandage and restore wounded allies",
+    "prohibited": "No offensive weapon damage or mage artillery",
+    "ultimate": "Mass Casualty Protocol: stabilise and restore the entire allied line in one decisive triage"
+  },
+  "herbalist": {
+    "className": "Herbalist",
+    "category": "Healer",
+    "focus": "herbal remedies; restorative brews, antidotes and regeneration",
+    "prohibited": "No physical attacks or elemental mage nukes",
+    "ultimate": "Garden of Renewal: create a healing field of restorative flora"
+  },
+  "first_aid_adept": {
+    "className": "First Aid Adept",
+    "category": "Healer",
+    "focus": "immediate first aid; stop bleeding, restore function and prevent downing",
+    "prohibited": "No offensive attacks",
+    "ultimate": "Hands That Refuse: prevent allied deaths and restore the most critical wounded"
+  },
+  "novice_cleric": {
+    "className": "Novice Cleric",
+    "category": "Healer",
+    "focus": "basic sacred restoration; cleansing and protective blessings",
+    "prohibited": "No physical weapon skills or offensive mage pool",
+    "ultimate": "First Benediction: a broad sacred blessing that restores and shields allies"
+  },
+  "life_acolyte": {
+    "className": "Life Acolyte",
+    "category": "Healer",
+    "focus": "early life magic; vitality transfer, regeneration and stabilisation",
+    "prohibited": "No physical damage or unrelated elemental attacks",
+    "ultimate": "Pulse of First Life: return vitality to every wounded ally"
+  },
+  "chirurgeon": {
+    "className": "Chirurgeon",
+    "category": "Healer",
+    "focus": "surgical precision; wound treatment, fracture repair and emergency recovery",
+    "prohibited": "No combat weapon attacks or offensive spells",
+    "ultimate": "The Perfect Operation: instantly repair the gravest wounds in the allied party"
+  },
+  "wound_tender": {
+    "className": "Wound Tender",
+    "category": "Healer",
+    "focus": "ongoing wound care; pain relief, recovery over time and injury control",
+    "prohibited": "No physical attacks or mage damage",
+    "ultimate": "Mercy Without End: remove severe wounds and maintain continuous regeneration"
+  },
+  "vitalist_apprentice": {
+    "className": "Vitalist Apprentice",
+    "category": "Healer",
+    "focus": "vitality manipulation; restore HP, stamina and life-force stability",
+    "prohibited": "No offensive damage skills",
+    "ultimate": "Vitality Cascade: flood the party with renewed life and endurance"
+  },
+  "medic": {
+    "className": "Medic",
+    "category": "Healer",
+    "focus": "trained battlefield medicine; efficient triage and multi-target recovery",
+    "prohibited": "No physical attacks or offensive spells",
+    "ultimate": "Field Hospital: establish a temporary field hospital that continuously restores allies"
+  },
+  "priest": {
+    "className": "Priest",
+    "category": "Healer",
+    "focus": "prayer and divine restoration; blessings, cleansing and protection",
+    "prohibited": "No weapon damage kit or dark mage attacks",
+    "ultimate": "Divine Intercession: prevent a lethal outcome and restore the chosen ally"
+  },
+  "druidic_healer": {
+    "className": "Druidic Healer",
+    "category": "Healer",
+    "focus": "nature-based restoration; roots, herbs and living regeneration",
+    "prohibited": "No physical weapon damage or offensive elemental nukes",
+    "ultimate": "Worldtree Sanctuary: grow a living sanctuary that heals and shelters all allies"
+  },
+  "restoration_mage": {
+    "className": "Restoration Mage",
+    "category": "Healer",
+    "focus": "pure restoration magic; potent healing, shields and magical cleansing",
+    "prohibited": "No physical damage or offensive mage kit",
+    "ultimate": "Restoration Beyond Death: restore all allies to fighting condition and remove severe afflictions"
+  },
+  "purifier": {
+    "className": "Purifier",
+    "category": "Healer",
+    "focus": "purification; remove curses, poisons and hostile conditions",
+    "prohibited": "No physical attacks or generic damage magic",
+    "ultimate": "Absolute Purge: cleanse the party and erase hostile status effects in a wide field"
+  },
+  "spirit_healer": {
+    "className": "Spirit Healer",
+    "category": "Healer",
+    "focus": "spirit-guided recovery; soul repair and protective spirit wards",
+    "prohibited": "No physical weapon attacks or offensive spirit mage pool",
+    "ultimate": "Choir of Returning Souls: restore fallen allies within the battle's valid recovery rules"
+  },
+  "regenerator": {
+    "className": "Regenerator",
+    "category": "Healer",
+    "focus": "continuous tissue and vitality restoration; regeneration and resilience",
+    "prohibited": "No offensive weapon or spell damage",
+    "ultimate": "Everlasting Renewal: grant extreme regeneration to all allies for a finite duration"
+  },
+  "bone_mender": {
+    "className": "Bone Mender",
+    "category": "Healer",
+    "focus": "skeletal repair; fractures, structure and physical recovery",
+    "prohibited": "No physical attacks or mage artillery",
+    "ultimate": "Sculptor of Life: repair broken bodies and restore structural integrity"
+  },
+  "cleric": {
+    "className": "Cleric",
+    "category": "Healer",
+    "focus": "mature divine healing; restoration, warding and cleansing",
+    "prohibited": "No physical weapon damage or unrelated offensive spells",
+    "ultimate": "Sanctuary Absolute: a powerful sanctuary that protects and restores the whole party"
+  },
+  "life_weaver": {
+    "className": "Life Weaver",
+    "category": "Healer",
+    "focus": "weave vitality between allies; redirect healing and distribute recovery",
+    "prohibited": "No offensive weapon or magic damage",
+    "ultimate": "Tapestry of Life: link all allies and distribute healing wherever it is needed"
+  },
+  "high_medic": {
+    "className": "High Medic",
+    "category": "Healer",
+    "focus": "expert medical triage; large-scale recovery and injury treatment",
+    "prohibited": "No physical attacks or offensive spellcasting",
+    "ultimate": "Grand Triage: resolve every critical wound and restore a broad allied group"
+  },
+  "plague_doctor": {
+    "className": "Plague Doctor",
+    "category": "Healer",
+    "focus": "medical toxins and antidotes; remove disease, poison and infection while sustaining allies",
+    "prohibited": "No physical weapon attacks or pure destructive mage pool",
+    "ultimate": "Black-and-White Remedy: convert hostile disease effects into restorative recovery"
+  },
+  "soul_healer": {
+    "className": "Soul Healer",
+    "category": "Healer",
+    "focus": "soul restoration; mend spiritual damage and clear soul-afflictions",
+    "prohibited": "No physical attacks or necromantic offensive damage",
+    "ultimate": "Soul's Homecoming: restore a chosen fallen ally's spirit and return them to battle"
+  },
+  "resurrectionist": {
+    "className": "Resurrectionist",
+    "category": "Healer",
+    "focus": "revival rites; recover downed allies and prevent permanent loss in combat",
+    "prohibited": "No physical attacks or offensive magic",
+    "ultimate": "Second Dawn: revive all eligible fallen allies under the battle's revival limits"
+  },
+  "nature_s_hand": {
+    "className": "Nature's Hand",
+    "category": "Healer",
+    "focus": "living nature restoration; pollen, roots, sap and natural recovery",
+    "prohibited": "No weapon damage or destructive elemental spells",
+    "ultimate": "Mother's Green World: a living restorative domain that continuously mends allies"
+  },
+  "blood_healer": {
+    "className": "Blood Healer",
+    "category": "Healer",
+    "focus": "blood transfusion and vitality exchange; powerful healing with HP trade-offs",
+    "prohibited": "No physical weapon attacks or generic blood-mage damage kit",
+    "ultimate": "Blood Covenant: restore allies by redistributing a large, explicitly costed pool of vitality"
+  },
+  "high_priest": {
+    "className": "High Priest",
+    "category": "Healer",
+    "focus": "supreme sacred restoration; mass cleansing, blessing and protection",
+    "prohibited": "No physical damage or generic attack spells",
+    "ultimate": "Heaven's Mercy: a battlefield-wide divine restoration and protection rite"
+  },
+  "saint": {
+    "className": "Saint",
+    "category": "Healer",
+    "focus": "miraculous healing; protection from death and extraordinary recovery",
+    "prohibited": "No weapon damage or offensive mage attacks",
+    "ultimate": "Miracle of the Living: reverse a decisive allied defeat within explicit battle limits"
+  },
+  "life_sage": {
+    "className": "Life Sage",
+    "category": "Healer",
+    "focus": "life theory; precision healing, vitality efficiency and complete restoration",
+    "prohibited": "No physical attacks or offensive spells",
+    "ultimate": "Origin of Life: restore allies and renew their life-force beyond ordinary healing"
+  },
+  "miracle_worker": {
+    "className": "Miracle Worker",
+    "category": "Healer",
+    "focus": "improbable saves; emergency revival and status reversal",
+    "prohibited": "No physical damage or mage artillery",
+    "ultimate": "The Impossible Answer: reverse one otherwise decisive combat outcome for the allies"
+  },
+  "soul_redeemer": {
+    "className": "Soul Redeemer",
+    "category": "Healer",
+    "focus": "soul release and redemption; recover corrupted or damaged spirits",
+    "prohibited": "No physical attacks or curse damage",
+    "ultimate": "Redemption of Every Soul: free and restore every eligible allied soul in the battle"
+  },
+  "avatar_of_life": {
+    "className": "Avatar of Life",
+    "category": "Healer",
+    "focus": "embodied life force; supreme healing aura and regeneration",
+    "prohibited": "No physical weapon attacks or offensive mage kit",
+    "ultimate": "Avatar's World of Spring: impose a life domain that restores and protects allies"
+  },
+  "the_blessed_one": {
+    "className": "The Blessed One",
+    "category": "Healer",
+    "focus": "transcendent blessing; protection, recovery and miraculous intervention",
+    "prohibited": "No physical attacks or unrelated offensive magic",
+    "ultimate": "Blessing Beyond Fate: grant the party a short, extraordinary reprieve from defeat"
+  },
+  "standard_bearer": {
+    "className": "Standard Bearer",
+    "category": "Support",
+    "focus": "banner positioning; rally, formation signals and morale anchors",
+    "prohibited": "No healing role or weapon-damage rotation",
+    "ultimate": "Banner of the Last Advance: the banner becomes an unbreakable rally point"
+  },
+  "war_drummer": {
+    "className": "War Drummer",
+    "category": "Support",
+    "focus": "battle rhythm; tempo buffs, timing disruption and cadence control",
+    "prohibited": "No healing or physical damage kit",
+    "ultimate": "Drumbeat of the End: impose a battle rhythm that synchronises every allied action"
+  },
+  "encourager": {
+    "className": "Encourager",
+    "category": "Support",
+    "focus": "morale and courage; rally fear, restore resolve and strengthen allies",
+    "prohibited": "No physical damage or destructive mage spells",
+    "ultimate": "Courage Without End: remove fear and amplify allied commitment for a decisive window"
+  },
+  "hex_acolyte": {
+    "className": "Hex Acolyte",
+    "category": "Support",
+    "focus": "minor hexes; weakness marks, bad-luck effects and enemy disruption",
+    "prohibited": "No healing or physical weapon attacks",
+    "ultimate": "Hex of the Forsaken: bind a marked enemy group under compounding misfortune"
+  },
+  "intimidator": {
+    "className": "Intimidator",
+    "category": "Support",
+    "focus": "fear and coercion; frighten, interrupt and scatter hostile resolve",
+    "prohibited": "No healing or physical damage kit",
+    "ultimate": "Terror Made Real: a fear domain that collapses enemy coordination"
+  },
+  "distractor": {
+    "className": "Distractor",
+    "category": "Support",
+    "focus": "misdirection; decoys, false targets and attention control",
+    "prohibited": "No healing or weapon damage",
+    "ultimate": "One Hundred False Selves: fill the field with convincing false positions and misdirect every hostile"
+  },
+  "snare_setter": {
+    "className": "Snare Setter",
+    "category": "Support",
+    "focus": "field snares; roots, movement denial and prepared control zones",
+    "prohibited": "No healing or physical attack rotation",
+    "ultimate": "Web of the Unseen: lay a vast control network across the combat field"
+  },
+  "signal_caller": {
+    "className": "Signal Caller",
+    "category": "Support",
+    "focus": "signals and coordination; target marking, timing and movement orders",
+    "prohibited": "No healing or direct damage focus",
+    "ultimate": "Perfect Signal: coordinate every ally into one perfectly timed action sequence"
+  },
+  "war_priest": {
+    "className": "War Priest",
+    "category": "Support",
+    "focus": "battle liturgy; morale, protection and enemy suppression through sacred rites",
+    "prohibited": "No physical damage or dedicated healer pool",
+    "ultimate": "Litany of the Unbroken: establish a sacred battle cadence that empowers and protects allies"
+  },
+  "tactician": {
+    "className": "Tactician",
+    "category": "Support",
+    "focus": "battlefield analysis; order changes, vulnerabilities and tactical prediction",
+    "prohibited": "No healing or personal damage rotation",
+    "ultimate": "Checkmate Formation: constrain enemy options and coordinate a decisive allied trap"
+  },
+  "banner_knight": {
+    "className": "Banner Knight",
+    "category": "Support",
+    "focus": "martial banner leadership; guard-linked buffs and formation protection",
+    "prohibited": "No healing or mage artillery",
+    "ultimate": "Standard of the Iron Host: the banner projects a protective command field"
+  },
+  "curse_caster": {
+    "className": "Curse Caster",
+    "category": "Support",
+    "focus": "curses and lingering debuffs; weaken, mark and suppress hostile actions",
+    "prohibited": "No physical weapon damage or healing",
+    "ultimate": "Curse of the Empty Crown: strip a chosen foe group of its defining combat advantages"
+  },
+  "enfeebler": {
+    "className": "Enfeebler",
+    "category": "Support",
+    "focus": "weakening effects; reduce enemy force, accuracy and resolve",
+    "prohibited": "No healing or weapon damage",
+    "ultimate": "The Frailty Principle: make enemy strength collapse across a defined field"
+  },
+  "fearmonger": {
+    "className": "Fearmonger",
+    "category": "Support",
+    "focus": "psychological warfare; stack fear and trigger rout behaviour",
+    "prohibited": "No healing or direct physical attacks",
+    "ultimate": "Nightmare Procession: force the enemy line to confront its own fears"
+  },
+  "entangler": {
+    "className": "Entangler",
+    "category": "Support",
+    "focus": "binding magic and field control; roots, vines and movement denial",
+    "prohibited": "No healing or weapon attacks",
+    "ultimate": "Thousand Roots: the battlefield itself binds every hostile position"
+  },
+  "illusionist": {
+    "className": "Illusionist",
+    "category": "Support",
+    "focus": "illusions; false terrain, decoys, concealment and target confusion",
+    "prohibited": "No healing or direct damage weapon kit",
+    "ultimate": "The Untrue World: replace perceived battlefield positions with a controlled illusion field"
+  },
+  "battle_commander": {
+    "className": "Battle Commander",
+    "category": "Support",
+    "focus": "group command; coordinated bursts, formation shifts and ally timing",
+    "prohibited": "No healing or personal damage rotation",
+    "ultimate": "Grand Command: issue a sequence of allied commands that resolves as one coordinated manoeuvre"
+  },
+  "enchanter": {
+    "className": "Enchanter",
+    "category": "Support",
+    "focus": "weapon and armour enchantment; empower allies and weaken hostile equipment",
+    "prohibited": "No healing or weapon-damage focus",
+    "ultimate": "Enchantment of the First Forge: temporarily rewrite allied equipment with powerful enhancements"
+  },
+  "spirit_conductor": {
+    "className": "Spirit Conductor",
+    "category": "Support",
+    "focus": "conduct spirit forces; link allies, disrupt enemies and guide spiritual effects",
+    "prohibited": "No healing or physical weapon attacks",
+    "ultimate": "Spirit Orchestra: command a host of spirits to empower allies and bind foes"
+  },
+  "doom_weaver": {
+    "className": "Doom Weaver",
+    "category": "Support",
+    "focus": "doom marks and delayed consequences; prepare triggers and punish actions",
+    "prohibited": "No healing or physical attacks",
+    "ultimate": "Doom's Final Thread: every prepared mark resolves together against its target"
+  },
+  "plague_binder": {
+    "className": "Plague Binder",
+    "category": "Support",
+    "focus": "spread and contain plague effects; infection links and debuff propagation",
+    "prohibited": "No healing or weapon attacks",
+    "ultimate": "Pestilence Network: link hostile targets so afflictions spread through their ranks"
+  },
+  "suppressor": {
+    "className": "Suppressor",
+    "category": "Support",
+    "focus": "suppress hostile abilities; silence, interrupt and reduce action opportunities",
+    "prohibited": "No healing or physical weapon damage",
+    "ultimate": "Silence of the Battlefield: shut down hostile skill use within a bounded suppression domain"
+  },
+  "gravity_controller": {
+    "className": "Gravity Controller",
+    "category": "Support",
+    "focus": "gravity manipulation; pin, pull, slow and distort positions",
+    "prohibited": "No healing or physical weapon attacks",
+    "ultimate": "Event Horizon: impose a gravity well that controls movement and compresses hostiles"
+  },
+  "battlefield_shaper": {
+    "className": "Battlefield Shaper",
+    "category": "Support",
+    "focus": "terrain control; create barriers, lanes, hazards and cover",
+    "prohibited": "No healing or direct weapon damage",
+    "ultimate": "Rewrite the Field: reshape a large part of the combat arena to favour allies"
+  },
+  "grand_enchanter": {
+    "className": "Grand Enchanter",
+    "category": "Support",
+    "focus": "high-order enchantment; layered ally enhancements and enemy gear suppression",
+    "prohibited": "No healing or direct weapon attacks",
+    "ultimate": "Grand Enchantment: sustain a multi-layer enchantment lattice across the party"
+  },
+  "master_hexer": {
+    "className": "Master Hexer",
+    "category": "Support",
+    "focus": "complex curses; linked hexes, escalation and conditional punishment",
+    "prohibited": "No healing or physical damage skills",
+    "ultimate": "Hexed Causality: link curse conditions so one hostile action triggers several punishments"
+  },
+  "war_controller": {
+    "className": "War Controller",
+    "category": "Support",
+    "focus": "battlefield command and denial; orders, suppression and action control",
+    "prohibited": "No healing or physical damage rotation",
+    "ultimate": "The War Engine: take command of a bounded field and dictate its tactical tempo"
+  },
+  "archon_of_command": {
+    "className": "Archon of Command",
+    "category": "Support",
+    "focus": "supreme command authority; coordinated orders and ally action amplification",
+    "prohibited": "No healing or personal attack rotation",
+    "ultimate": "Archon's Decree: issue one absolute battlefield command with powerful but bounded effects"
+  },
+  "grand_manipulator": {
+    "className": "Grand Manipulator",
+    "category": "Support",
+    "focus": "manipulate enemy intentions; feints, forced target shifts and confusion",
+    "prohibited": "No healing or weapon damage",
+    "ultimate": "Puppet Strings: seize control of hostile targeting and movement for a brief domain"
+  },
+  "fate_weaver": {
+    "className": "Fate Weaver",
+    "category": "Support",
+    "focus": "fate manipulation; probability marks, outcome redirection and conditional triggers",
+    "prohibited": "No healing or physical weapon damage",
+    "ultimate": "Worldline of the Chosen: choose a favourable outcome branch for a decisive allied action"
+  }
+};
+  if (typeof window !== "undefined") window.GameClassSkillProfiles = Object.freeze(profiles);
+  if (typeof module !== "undefined" && module.exports) module.exports = profiles;
+})();
