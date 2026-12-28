@@ -1844,3 +1844,32 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 - No save serialization version, IndexedDB schema/version, cloud-save protocol, or destructive migration was added.
 - Damage continues through the existing Power/weapon and Magic/staff attack pipelines, existing hit/defence/resistance handling, and shared damage resolution. No class/role base-damage override was introduced.
 - The automated suite verifies class catalogue completeness, off-theme restrictions, resource affordability, actual allied class-skill execution, the Aura Knight Revenge World, legacy skill refresh, and retention of former-class passives. It does **not** substitute for a complete manual play-balance pass across every class, weapon rating, creature rank/size, stack composition, and target defence. Those values still need playtesting/tuning in the running game.
+
+## 2026-12-28 — Rival Demon Lord shared-world context copy-once performance fix
+
+**Status:** Implemented on the feature branch; code and regression tests passed GitHub Actions.  
+**Base:** latest `main` commit `108987b9b977183a97de49cdcfb2dcdbbbc2af69`.  
+**Branch:** `fix/rival-context-copy-once`.  
+**Pull request:** [#40 — Fix repeated shared-world context copies during rival turns](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/40).  
+**Verified code/test head:** `17e81ec9539d0430296175a31a47236624182d4d`.  
+**CI:** [Run #1841](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52230004315) — **566 passed, 0 failed**. Main JavaScript syntax checks and embedded dungeon UI script syntax check passed.
+
+### Implemented
+
+- Applied the supplied patch's behavior to the latest `main` source: a `WeakMap` records which shared context object has already been attached to each active rival Lord simulation. Repeated action discovery/execution callbacks for that same simulation/context pair now skip the expensive deep-copy/reinitialization.
+- This prevents the next action callback from replacing the same Lord's in-progress shared-world changes. Its current cycle can retain country-wallet, country-intelligence, market/delivery-ledger, and diplomacy edits until the existing end-of-cycle merge publishes them to the canonical context.
+- A different Lord simulation still attaches independently from the current canonical context and sees already-merged changes.
+- Refreshed the `rival-runner.js` page import, Worker constructor URL, and Worker-side import to the matching cache key `rival-context-once-20261228-1`.
+- Extended `tests/rival-diplomacy-ai.test.cjs` to assert repeated attachment preserves the same shared object references and the existing merge still publishes the Lord's changes.
+
+### Files changed
+
+- Runtime: `rival-runner.js`, `index.html`, `rival-worker.js`.
+- Regression test: `tests/rival-diplomacy-ai.test.cjs`.
+- Requirements and record: `IMPLEMENTATION_SPEC.md`, this log.
+
+### Compatibility and verification limits
+
+- No game save serialization format, IndexedDB schema/version, cloud-save protocol, persistent record layout, or migration changed.
+- Claude's supplied standalone `rival-runner.js` was not copied over the newer `main` file; the patch's small targeted change was applied to current source so unrelated newer code was retained.
+- The 566-test CI run verifies regression and syntax behavior. Claude's reported synthetic Lords-per-five-seconds benchmark was not independently reproduced by this CI run, and the user's live save has not yet been benchmarked in a browser. Verify actual in-game Lords-per-five-seconds after deployment.
