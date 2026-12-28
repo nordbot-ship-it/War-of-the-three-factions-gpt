@@ -1557,7 +1557,7 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 
 ## 2026-12-27 — Login-free cross-device cloud saves
 
-**Status:** Source implementation and SQL migration prepared on `main`; automated CI verification and live Supabase activation are pending.
+**Status:** Source implementation, SQL migration, tests, and documentation are committed. GitHub Actions run #52196782437 on cloud-save commit `aad3342f4a56ec85ef08b7a2c3861d9a646de531` passed **521/521 tests** with zero failures or skips, plus both JavaScript syntax checks. Live Supabase activation is pending project configuration.
 
 ### Implemented change set
 
@@ -1583,3 +1583,14 @@ Create a Supabase project, execute the committed SQL migration, and set `supabas
 ### Validation
 
 Pending the GitHub Actions run for the cloud-save implementation commit. Do not report the full suite as passing until that run is complete.
+
+
+### Final cloud-save verification — 2026-12-27
+
+- Final verified cloud-save source commit: `aad3342f4a56ec85ef08b7a2c3861d9a646de531`.
+- GitHub Actions run #52196782437: **521 tests passed, 0 failed, 0 skipped**.
+- `node --check cloud-save.js`, `node --check cloud-save-config.js`, and the `index.html` inline script syntax check passed.
+- Embedded dungeon UI script syntax check passed.
+- New regression coverage includes local same-seed later-turn and same-turn later-timestamp protection, as well as full linked-record round-trip and cloud revision compare-and-swap.
+- No game save-format version change or IndexedDB version bump.
+- Cloud service still requires a Supabase project, the committed SQL migration, and the public project URL/publishable key in `cloud-save-config.js`; it is not live until configured.

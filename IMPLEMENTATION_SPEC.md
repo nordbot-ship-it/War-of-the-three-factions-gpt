@@ -1,6 +1,6 @@
 ## Current task — Login-free cross-device single-player cloud saves (2026-12-27)
 
-**Status:** Approved by the user. The cloud-save source, SQL migration, UI integration, tests, and documentation have been implemented in the current change set; CI verification and Supabase project activation remain pending.  
+**Status:** Approved by the user. The cloud-save source, SQL migration, UI integration, tests, and documentation are implemented. GitHub Actions run #52196782437 passed **521/521 tests**, with both JavaScript syntax checks passing. Supabase project activation remains pending.  
 **Verified repository baseline:** `main` commit `c1c9b9b6e94855a513a8ec9a54d360da350a0425` (latest commit checked for this task). The root `README.md` does not exist; the project uses `README.txt`.  
 **Inspected current files:** `README.txt`, `index.html`, `engine.js`, `save-chunks.js`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`.  
 **Source baselines:** `index.html` blob `7d972b70e5760718a4ab71bfc5eab78863e7f135`; `engine.js` blob `4af38c2613f9f860068ab8d91b652a07bbad4078`; `save-chunks.js` blob `e9a5216b509580dd24c4877af0686f065772a3be`.
@@ -3106,4 +3106,4 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 - Revision CAS prevents a stale device from silently replacing a newer cloud head. Explicit conflict controls let the player load the current cloud save or deliberately replace it with the local copy. Previous two completed revisions are exposed as recovery actions and restore forward as a new revision.
 - Existing IndexedDB database version 1 and game save format are unchanged.
 - Supabase activation requires a project URL, publishable key, and running the committed migration. No secrets are stored in the repository.
-- **CI result:** pending; append the actual run number, total test count, and outcomes after GitHub Actions completes.
+- **CI result:** GitHub Actions run #52196782437 on source commit `aad3342f4a56ec85ef08b7a2c3861d9a646de531` passed **521 tests, 0 failed, 0 skipped**. Cloud adapter/config and embedded page JavaScript syntax checks passed.
