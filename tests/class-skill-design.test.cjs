@@ -60,7 +60,7 @@ test("every class has ten unique active skills, ten unique passives, and five un
 });
 
 test("every class skill has an individual description and every non-self active/ultimate states its exact tile range", () => {
-  const rangePattern = /Target range: up to (\\d+) tiles?\\./;
+  const rangePattern = /Target range: up to (\d+) tiles?\\./;
   for (const roster of Object.values(catalogue.classes)) {
     for (const [kind, pool] of [["active", roster.active], ["passive", roster.passive], ["ultimate", roster.ultimates]]) {
       assert.equal(new Set(pool.map(skill => skill.description)).size, pool.length,
@@ -68,10 +68,10 @@ test("every class skill has an individual description and every non-self active/
       for (const skill of pool) {
         assert.ok(typeof skill.description === "string" && skill.description.startsWith(skill.name + ":"),
           roster.className + " " + kind + " " + skill.name + " must have a skill-specific description");
-        assert.doesNotMatch(skill.description, /signature technique:|This skill follows the class's|profile\\.focus/,
+        assert.doesNotMatch(skill.description, /signature technique:|This skill follows the class's|profile\.focus/,
           roster.className + " " + kind + " " + skill.name + " must not use generic class boilerplate");
         if (kind === "passive") {
-          assert.match(skill.description, /\\d+(?:\\.\\d+)?%|\\d+ percentage points|\\d+ points/,
+          assert.match(skill.description, /\d+(?:\\.\d+)?%|\d+ percentage points|\d+ points/,
             roster.className + " passive " + skill.name + " must state its actual modifier value");
           assert.doesNotMatch(skill.description, rangePattern,
             roster.className + " passive " + skill.name + " is not a targetable action");
