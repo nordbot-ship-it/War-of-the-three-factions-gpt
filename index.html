@@ -1942,9 +1942,12 @@ function assignCountryNames(countries,seed){
  const data=window.GameCountryNameData;
  if(!data)throw new Error('Country name data has not finished loading.');
  const origins=Object.keys(data).sort(),usedByOrigin=new Map(),orderedByOrigin=new Map();
+ const russianOriginIndex=countries.length&&origins.includes('Russian')&&
+  !countries.some(country=>String(country.origin||'').trim().toLowerCase()==='russian')
+   ?Math.floor(hash((seed||1)+61002,countries.length)*countries.length):-1;
  for(let index=0;index<countries.length;index++){
   const country=countries[index];
-  const origin=origins.includes(country.origin)?country.origin:origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
+  const origin=index===russianOriginIndex?'Russian':(origins.includes(country.origin)?country.origin:origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length]);
   const pool=data[origin]?.country||[];
   if(!pool.length)throw new Error('No fantasy country names are available for '+origin+'.');
   if(!orderedByOrigin.has(origin))orderedByOrigin.set(origin,window.GameCountryNaming.selectNames(pool,pool.length,String(seed||1)+'|'+origin+'|countries'));
