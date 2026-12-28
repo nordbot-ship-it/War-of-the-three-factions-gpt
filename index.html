@@ -160,7 +160,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-expeditions.js?v=divine-war-redirect-20261227-2"></script>
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
 <script src="demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1"></script>
-<script src="rival-runner.js?v=lord-gzip-20261229-2"></script>
+<script src="rival-runner.js?v=timing-20261229-3"></script>
 <script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
@@ -694,9 +694,11 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
 }
 
 let rivalSimulationTiming="";
-function reportRivalSimulationTiming(timing){
+function reportRivalSimulationTiming(timing,run){
  const workers=(timing||[]).filter(Boolean),sec=ms=>(ms/1000).toFixed(1)+"s";
- rivalSimulationTiming=workers.length+" worker(s) · "+workers.map((w,i)=>"#"+(i+1)+": "+w.lords+" Lords, "+(w.lords/Math.max(.001,w.totalMs/1000)).toFixed(1)+"/s (load "+sec(w.loadMs)+", simulate "+sec(Math.max(0,w.totalMs-w.loadMs-w.saveMs))+", save "+sec(w.saveMs)+")").join(" · ");
+ const lords=workers.reduce((sum,w)=>sum+w.lords,0)||run.lords;
+ const total="Took "+sec(run.totalMs)+" for "+lords+" Lords ("+(lords/Math.max(.001,run.totalMs/1000)*5).toFixed(0)+" per 5s). ";
+ rivalSimulationTiming=!workers.length?total+"Ran on the game page, no workers: "+run.fallback:total+workers.length+" worker(s)"+(workers[0].note?" ("+workers[0].note+")":"")+" · "+workers.map((w,i)=>"#"+(i+1)+": "+w.lords+" Lords, "+(w.lords/Math.max(.001,w.totalMs/1000)).toFixed(1)+"/s (load "+sec(w.loadMs)+", simulate "+sec(Math.max(0,w.totalMs-w.loadMs-w.saveMs))+", save "+sec(w.saveMs)+")").join(" · ");
  console.info("Rival simulation timing: "+rivalSimulationTiming);
  navigator.storage?.estimate?.().then(({usage,quota})=>{
   rivalSimulationTiming+=" · storage "+Math.round(usage/1048576)+" of "+Math.round(quota/1048576)+" MB";
@@ -705,15 +707,23 @@ function reportRivalSimulationTiming(timing){
 }
 // Runs the rival simulation in a background thread. Falls back to the page only if the worker cannot start.
 function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
+ const startedAt=Date.now(),report=onLifecycle;
+ let fallbackReason="";
+ onLifecycle=status=>{if(status?.stage==="page-fallback")fallbackReason=status.message;report?.(status);};
  const applyResult=result=>{for(const delta of [result?.diplomacyDelta,...(result?.diplomacyDeltas||[])])if(delta)applyRivalDemonLordDiplomacyDelta(delta);return result;};
+ // Page runs have no worker timing, so their result is timed here.
+ const applyPageResult=result=>{
+  if(typeof reportRivalSimulationTiming==="function")reportRivalSimulationTiming(null,{totalMs:Date.now()-startedAt,lords:(result?.cycles||[]).reduce((sum,cycle)=>sum+(Number(cycle.recordCount)||0),0),fallback:fallbackReason});
+  return applyResult(result);
+ };
  const transfer=window.RivalWorkerTransfer;
  if(!transfer){
   onLifecycle?.({stage:"page-fallback",message:"The Worker transfer helper is unavailable; using the game page."});
-  return Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyResult);
+  return Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyPageResult);
  }
  if(typeof Worker!=="function"){
   onLifecycle?.({stage:"page-fallback",message:"Background workers are unavailable in this browser."});
-  return Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyResult);
+  return Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyPageResult);
  }
  return new Promise((resolve,reject)=>{
   let worker,completed=false,fallbackStarted=false,firstCohortStarted=false,startupWatchdog=null;
@@ -744,7 +754,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
    worker?.terminate();
    console.warn("Rival worker handoff failed before cohort processing; simulating on the page.",reason);
    onLifecycle?.({stage:"page-fallback",message:String(reason||"The background worker handoff failed. The game page is running the simulation instead.")});
-   Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyResult).then(result=>{
+   Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyPageResult).then(result=>{
     completed=true;resolve(result);
    },error=>{
     completed=true;reject(error);
@@ -814,7 +824,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
    }
   };
   try{
-   worker=new Worker("rival-worker.js?v=lord-gzip-20261229-2");
+   worker=new Worker("rival-worker.js?v=timing-20261229-3");
    onLifecycle?.({stage:"worker-created"});
    armStartupWatchdog("worker script readiness");
   }catch(error){
@@ -887,7 +897,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
      fail(data.message||"The rival simulation Worker reported an error.");return;
     }
     if(data?.type==="done"){
-     reportRivalSimulationTiming(data.timing);
+     reportRivalSimulationTiming(data.timing,{totalMs:Date.now()-startedAt,lords:0});
      clearStartupWatchdog();completed=true;worker.terminate();
      Object.assign(job.index,data.indexMetadata||{});
      resolve(applyResult(data.result));return;

@@ -74,9 +74,9 @@ async function loadDependencies(){
    'character-names.js?v=named-adventurers-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
-   'engine.js?v=lord-gzip-20261229-2',
+   'engine.js?v=timing-20261229-3',
    'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
-   'rival-runner.js?v=lord-gzip-20261229-2');
+   'rival-runner.js?v=timing-20261229-3');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
@@ -107,6 +107,7 @@ function splitRivalIndex(index,count){
   ...(index.subCohortIds?{subCohortIds:share(index.subCohortIds,slot)}:{}),
   ...(index.cohortIds?{cohortIds:share(index.cohortIds,slot)}:{})}));
 }
+let helperFailure='';
 async function startHelpers(count){
  const helpers=[];
  try{
@@ -123,6 +124,7 @@ async function startHelpers(count){
   return helpers;
  }catch(error){
   helpers.forEach(helper=>helper.terminate());
+  helperFailure=String(error?.message||error);
   console.warn("Running rival Demon Lords on one Worker.",error);
   return null;
  }
@@ -209,7 +211,7 @@ async function runPreparedSimulation(){
     lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
     lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort}})
   });
-  post("done",{result,timing:[timed.finish()],indexMetadata:{
+  post("done",{result,timing:[{...timed.finish(),note:helperFailure||(!self.isRivalHelper&&typeof Worker!=="function"?"this browser cannot start helper workers":"")}],indexMetadata:{
    lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
    lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort,
    schemaVersion:index.schemaVersion
