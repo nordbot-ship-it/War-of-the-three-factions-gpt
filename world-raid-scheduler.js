@@ -2286,12 +2286,24 @@
           }
           let settlement;
           if(directLordKill){
+            const inheritedDungeonLayouts={};
+            if(victoriousDemonLord&&territoryChoice==="divided"){
+              for(const territoryId of holdings){
+                const siteRecord=state.dungeonSites.find(item=>String(item.tileId)===String(territoryId)&&
+                  String(item.ownerDemonLordId||"")===String(defeatedLord.id));
+                if(!siteRecord)continue;
+                const savedLayout=siteRecord.dungeon&&typeof siteRecord.dungeon==="object"
+                  ?siteRecord.dungeon
+                  :(Array.isArray(siteRecord.rooms)?{rooms:siteRecord.rooms}:null);
+                if(savedLayout)inheritedDungeonLayouts[String(territoryId)]=clone(savedLayout);
+              }
+            }
             settlement=warManagement.resolveDemonLordDefeat(world,{
               defeatedLord,victoriousDemonLord,
               reason:victoriousDemonLord?"direct_kill":"human_last_core",
               killerType:victoriousDemonLord?"demon_lord_or_vassal":"human_party",
               liberatingCountryId:victoriousCountryId||country?.id||null,victorCountryId:victoriousDemonLord?.countryId||victoriousCountryId||null,
-              remainingTerritories:holdings,unitsByTerritory,territoryChoice,vassalId,
+              remainingTerritories:holdings,unitsByTerritory,territoryChoice,vassalId,dungeonLayouts:inheritedDungeonLayouts,
               registry,world,day,turn:day*3
             });
           }else{
