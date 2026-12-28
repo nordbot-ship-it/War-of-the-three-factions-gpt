@@ -704,11 +704,10 @@ test("rival direct-kill absorption deletes surviving conquered garrisons when no
   assert.deepEqual(victor.territoryIds.sort(), ["A", "B", "D", "E"]);
   assert.equal(victor.territoryGroups.length, 1, "without a spare overseer, the holdings must be absorbed into the main group");
   assert.deepEqual(victor.territoryGroups[0].territoryIds.sort(), ["A", "B", "D", "E"]);
-  assert.equal(stackD.status, "dead");
-  assert.equal(stackE.status, "dead");
-  assert.equal(stackD.hp, 0);
-  assert.equal(stackE.count, 0);
-  assert.equal(victor.armies.stacks.length, 0);
+  assert.equal(defeated.members.length, 0);
+  assert.equal(defeated.armies.stacks.length, 0);
+  assert.equal(victor.armies.stacks.some(item => [stackD.id, stackE.id].includes(item.id)), false,
+    "absorbed garrison units must not be inherited by the victor");
   assert.equal(world.territoryDemonLordOwners.D, victor.id);
   assert.equal(world.territoryDemonLordOwners.E, victor.id);
   assert.equal(War.getWar(world, war.id, 3).status, "active");
@@ -724,6 +723,8 @@ test("rival-vs-rival non-final core capture destroys only the captured tile garr
   Scheduler.registerRivalDemonLord(world, defeatedInput);
   const victor = scheduler.rivalDemonLords.find(item => item.id === victorInput.id);
   const defeated = scheduler.rivalDemonLords.find(item => item.id === defeatedInput.id);
+  const defeatedStackD = defeated.members.find(item => item.id === stackD.id);
+  const defeatedStackE = defeated.members.find(item => item.id === stackE.id);
   const siteRecords = [
     { id: "partial-defender-core", tileId: "E", ownerDemonLordId: defeated.id,
       ownerCountryId: "country-b", ownerFaction: "chaos" },
@@ -741,9 +742,9 @@ test("rival-vs-rival non-final core capture destroys only the captured tile garr
   assert.equal(defeated.status, "active");
   assert.deepEqual(defeated.territoryIds, ["E"]);
   assert.equal(defeated.tileId, "E");
-  assert.equal(stackD.status, "dead");
-  assert.equal(stackD.hp, 0);
-  assert.equal(stackE.status, "active");
+  assert.equal(defeatedStackD.status, "dead");
+  assert.equal(defeatedStackD.hp, 0);
+  assert.equal(defeatedStackE.status, "active");
   assert.ok(victor.territoryIds.includes("D"));
   assert.equal(world.territoryDemonLordOwners.D, victor.id);
   assert.equal(world.territoryDemonLordOwners.E, defeated.id);
