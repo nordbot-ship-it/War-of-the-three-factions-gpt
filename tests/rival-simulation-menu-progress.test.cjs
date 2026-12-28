@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const html = fs.readFileSync("index.html", "utf8");
+const worker = fs.readFileSync("rival-worker.js", "utf8");
+const runner = fs.readFileSync("rival-runner.js", "utf8");
+const simulation = fs.readFileSync("demon-lord-simulation.js", "utf8");
 
 function sectionById(id) {
   const start = html.indexOf('<section id="' + id + '"');
@@ -41,4 +44,33 @@ test("simulation completion and failure are reflected in the menu without changi
   assert.match(html, /index\.processingFailed/);
   assert.match(html, /Saving is unavailable until rival Demon Lord simulation is complete\./);
   assert.match(html, /The world cannot advance until rival Demon Lord processing is complete\./);
+});
+
+
+test("worker startup, dependencies, database readiness, simulation start, and fallback are visible", () => {
+  for (const stage of ["worker-created", "worker-ready", "job-received", "dependencies-ready",
+    "database-ready", "simulation-starting", "page-fallback"]) {
+    assert.ok(html.includes('status.stage==="' + stage + '"') || html.includes('stage:"' + stage + '"'),
+      "menu must handle lifecycle stage " + stage);
+  }
+  for (const stage of ["job-received", "dependencies-ready", "database-ready", "simulation-starting"]) {
+    assert.ok(worker.includes('stage:"' + stage + '"'), "worker must report " + stage);
+  }
+  assert.ok(html.includes("runOnPage(onLifecycle)"), "fallback must forward lifecycle callbacks");
+  assert.ok(html.includes("onLifecycle=>runRivalTurns("), "page simulation must receive lifecycle callback");
+});
+
+test("per-Lord activity, elapsed time, heartbeat, and stale warning are exposed in the menu", () => {
+  for (const marker of ["stage===\"subcohort-start\"", "stage===\"batch-start\"", "currentLordId",
+    "currentLordStartedAt", "lastActivityAt", "inactiveSeconds>=30", "no activity update for"]) {
+    assert.ok(html.includes(marker), "menu must show " + marker);
+  }
+  for (const callback of ["onSubCohortStart", "onBatchStart", "onBatchLoaded", "onLordStart",
+    "onLordActionProgress", "onLordComplete", "onBatchPersisted", "onSubCohortComplete"]) {
+    assert.ok(runner.includes(callback), "runner must bridge " + callback);
+    assert.ok(simulation.includes(callback), "simulation must emit " + callback);
+  }
+  assert.ok(simulation.includes("actionCount-lastReportedActionCount<25"));
+  assert.ok(html.includes("Saving is unavailable until rival Demon Lord simulation is complete."));
+  assert.ok(html.includes("The world cannot advance until rival Demon Lord processing is complete."));
 });
