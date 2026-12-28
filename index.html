@@ -823,7 +823,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
      }},"small Worker job header");
      return;
     }
-    if(data?.type==="lifecycle"){
+    if(data.type==="lifecycle"){
      const status=data.status||{};
      if(["subcohort-start","batch-start","batch-loaded","lord-start","lord-action-progress","lord-heartbeat","lord-complete"].includes(status.stage)){
       firstCohortStarted=true;clearStartupWatchdog();
