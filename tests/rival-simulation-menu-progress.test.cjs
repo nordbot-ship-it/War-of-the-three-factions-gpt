@@ -50,7 +50,8 @@ test("simulation completion and failure are reflected in the menu without changi
 test("worker startup, dependencies, database readiness, simulation start, and fallback are visible", () => {
   for (const stage of ["worker-created", "worker-ready", "job-received", "dependencies-ready",
     "database-ready", "simulation-starting", "page-fallback"]) {
-    assert.ok(html.includes('status.stage==="' + stage + '"') || html.includes('stage:"' + stage + '"'),
+    assert.ok(html.includes('progress.stage==="' + stage + '"') ||
+      html.includes('status.stage==="' + stage + '"') || html.includes('stage:"' + stage + '"'),
       "menu must handle lifecycle stage " + stage);
   }
   for (const stage of ["job-received", "dependencies-ready", "database-ready", "simulation-starting"]) {
