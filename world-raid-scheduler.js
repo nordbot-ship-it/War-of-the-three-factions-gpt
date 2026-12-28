@@ -2917,20 +2917,30 @@
   }
   function rivalDemonLordMilitaryPower(lord){
     const rankValue={F:1,E:2,D:3,C:5,B:8,A:13,S:21};
-    const units=list(lord?.members||lord?.army).filter(unit=>unit&&
-      !["dead","defeated","captured","inactive"].includes(String(unit.status||"active").toLowerCase()));
-    const memberPower=units.reduce((sum,unit)=>sum+
-      4+(rankValue[String(unit.overallRank||unit.rank||"F").toUpperCase()]||1)*3+
-      Math.max(1,number(unit.level,1))*.35,0);
-    const stacks=list(lord?.armies?.stacks||lord?.stacks).filter(stack=>stack&&
-      !["dead","defeated","captured","inactive"].includes(String(stack.status||"active").toLowerCase()));
-    const stackPower=stacks.reduce((sum,stack)=>{
-      const count=Math.max(0,number(stack.count,1));
-      return sum+count*(2+(rankValue[String(stack.overallRank||stack.rank||"F").toUpperCase()]||1)*1.5+
-        Math.max(1,number(stack.level,1))*.08);
+    // March snapshots may project the same stack in both members and armies.stacks.
+    // Score each canonical member once so an actor does not appear stronger merely
+    // because its scheduler snapshot contains both representations.
+    const roster=new Map();
+    for(const unit of [...list(lord?.members||lord?.army),...list(lord?.armies?.stacks||lord?.stacks)]){
+      if(!unit)continue;
+      const id=String(unit.id||"");
+      if(id)roster.set(id,unit);
+      else roster.set("anonymous:"+roster.size,unit);
+    }
+    const memberPower=[...roster.values()].filter(unit=>
+      !["dead","defeated","captured","inactive","released","absorbed","imprisoned"].includes(String(unit.status||"active").toLowerCase())&&
+      number(unit.hp,1)>0&&number(unit.count,1)>0
+    ).reduce((sum,unit)=>{
+      const rank=rankValue[String(unit.overallRank||unit.rank||"F").toUpperCase()]||1;
+      const level=Math.max(1,number(unit.level,1));
+      const count=Math.max(1,number(unit.count,1));
+      const isDemonLord=unit.isDemonLord===true||unit._raidMemberType==="demon_lord";
+      const isVassal=unit.isVassal===true||unit._raidMemberType==="vassal";
+      const base=4+rank*3+level*.35;
+      return sum+(!isDemonLord&&!isVassal?base*Math.sqrt(count):base);
     },0);
     const rank=rankValue[String(lord?.rank||"E").toUpperCase()]||2;
-    return Math.max(1,memberPower+stackPower+rank*4+Math.max(1,number(lord?.level,1))*.75);
+    return Math.max(1,memberPower+rank*4+Math.max(1,number(lord?.level,1))*.75);
   }
   function rivalDemonLordWarOpportunityScore(world,tiles,attacker,target){
     const targetTerritories=[...new Set(list(target?.territoryIds).map(String).concat(target?.tileId?[String(target.tileId)]:[]))];
