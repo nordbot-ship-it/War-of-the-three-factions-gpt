@@ -1939,3 +1939,36 @@ test("mutually hostile neighboring human countries can autonomously declare war"
   assert.equal(wars[0].attacker.countryId,"c1");
   assert.equal(wars[0].defender.countryId,"c2");
 });
+
+
+test("rival scheduler registration retains canonical Vassal and army records for conquest decisions",()=>{
+  const world={owners:{A:"chaos"}};
+  const vassal={id:"rival-vassal",status:"loyal",hp:80,maxHp:100,level:12,
+    territoryId:"A",stationTerritoryId:"A",territoryGroupId:"main"};
+  const stack={id:"rival-stack",status:"active",count:4,hp:36,maxHp:50,
+    territoryId:"A",territoryGroupId:"main",xp:44};
+  Scheduler.registerRivalDemonLord(world,{
+    id:"rival-record",tileId:"A",territoryIds:["A"],territoryCount:1,level:5,hp:90,maxHp:100,
+    members:[
+      {id:"rival-record",isDemonLord:true,_raidMemberType:"demon_lord"},
+      {...vassal,_raidMemberType:"vassal",isVassal:true,vassal:true},
+      {...stack,_raidMemberType:"unit"}
+    ],
+    vassals:[vassal],armies:{stacks:[stack]},
+    territoryGroups:[{id:"main",territoryIds:["A"],vassalIds:["rival-vassal"],overseerVassalId:null}]
+  });
+  const scheduler=Scheduler.ensure(world,1);
+  const first=scheduler.rivalDemonLords[0];
+  assert.deepEqual(first.vassals,[vassal]);
+  assert.deepEqual(first.armies.stacks,[stack]);
+  assert.equal(first.hp,90);
+  assert.equal(first.maxHp,100);
+
+  Scheduler.registerRivalDemonLord(world,{
+    id:"rival-record",tileId:"A",territoryIds:["A"],territoryCount:1,level:5,
+    members:[{id:"rival-record",isDemonLord:true,_raidMemberType:"demon_lord"}]
+  });
+  const refreshed=scheduler.rivalDemonLords[0];
+  assert.deepEqual(refreshed.vassals,[vassal],"an actor refresh without canonical fields must not erase Vassals");
+  assert.deepEqual(refreshed.armies.stacks,[stack],"an actor refresh without canonical fields must not erase troops");
+});
