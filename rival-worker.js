@@ -1,6 +1,6 @@
 // Runs rival Demon Lord turns off the main thread so clicks stay responsive.
 // The page and this Worker share a bounded, acknowledged transfer protocol.
-importScripts('rival-worker-transfer.js?v=rival-worker-handoff-20261227-1');
+if(typeof importScripts==="function")importScripts('rival-worker-transfer.js?v=rival-worker-handoff-20261227-1');
 self.window=self;
 const transfer=self.RivalWorkerTransfer;
 const storedItems=new Map();
@@ -76,7 +76,7 @@ async function initializeWorker(){
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'engine.js?v=rival-battle-progression-20261226-1',
    'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
-   'rival-runner.js?v=rival-lifecycle-progress-20261227-1');
+   'rival-runner.js?v=rival-worker-handoff-20261228-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
@@ -192,5 +192,5 @@ self.onmessage=({data})=>{
   failBeforeSimulation(error);
  }
 };
-post("ready");
+if(typeof importScripts==="function")post("ready");
 if(typeof module!=="undefined"&&module.exports)module.exports={openDatabase,databaseAdapter};
