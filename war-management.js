@@ -785,6 +785,252 @@
     return { requested: amount, applied, reserveLost, remainingPopulation: country.currentPopulation };
   }
 
+  function surrenderedDemonLordRace(lord) {
+    const raw = String(lord?.activeRace || lord?.assignedRace || lord?.identity?.assignedRace ||
+      lord?.identity?.race || lord?.race || "").trim().toLowerCase().replace(/[ -]/g, "_");
+    const race = raw === "vampire" ? "vampiric" : raw;
+    const display = race === "vampiric" ? "Vampire" :
+      race.split("_").map(part => part ? part[0].toUpperCase() + part.slice(1) : "").join(" ");
+    return { race, display };
+  }
+
+  function surrenderedLordVassalRecord(lord, victor, groupId, territoryId, offerId) {
+    const { race, display } = surrenderedDemonLordRace(lord);
+    if (!race || race === "demon_lord" || race === "unassigned") {
+      throw new Error("The surrendering Demon Lord must have an assigned race before becoming a Vassal.");
+    }
+    const record = {
+      ...clone(lord),
+      id: id(lord.id),
+      name: String(lord.name || ("A-rank " + display)),
+      race,
+      species: display,
+      raceFamily: race,
+      rank: "A",
+      overallRank: "A",
+      level: Math.max(1, integer(lord.level, 1)),
+      status: "loyal",
+      method: "demon_lord_surrender",
+      isVassal: true,
+      isDemonLord: false,
+      isRivalDemonLord: false,
+      covert: false,
+      sourceDemonLordId: id(lord.id),
+      surrenderedToDemonLordId: id(victor.id),
+      surrenderOfferId: id(offerId),
+      territoryGroupId: id(groupId),
+      stationTerritoryId: id(territoryId),
+      assignedTerritoryId: id(territoryId),
+      isTerritoryOverseer: true,
+      stackUnitId: null,
+      stackGroupId: null,
+      leadsStack: false,
+      orders: "guard",
+      xpProgressionType: "vassal"
+    };
+    for (const key of [
+      "assignedRace", "assignedRaceDefinitionId", "assignedRacePending", "activeRace",
+      "activeCreatureDefinitionId", "activeElementalAffinity", "creatureDefinitionId",
+      "territoryIds", "territoryCount", "territoryGroups", "territoryGroupsUnlocked",
+      "homeTerritoryId", "tileId", "armies", "members", "units", "vassals", "prisoners",
+      "prisonerHistory", "prisonerSystem", "resources", "dungeon", "scheduler",
+      "currentExpeditionId", "activeExpeditionId", "expeditionId", "raidPartyMemberIds",
+      "warPartyMemberIds", "cohortId", "subCohortId", "worldRaidState", "simulationState",
+      "isRivalDemonLord"
+    ]) delete record[key];
+    return record;
+  }
+
+  function demotedFormerVassalUnit(vassal, proxy, victorId, groupId, defaultTerritoryId) {
+    const source = { ...clone(vassal || {}), ...clone(proxy || {}) };
+    const vassalId = id(vassal?.id || proxy?.vassalId || proxy?.id);
+    const unitId = id(proxy?.id || ("vassal-unit-" + vassalId));
+    const terminal = ["dead", "defeated", "captured", "released", "absorbed", "inactive"];
+    const sourceStatus = id(proxy?.status || (vassal?.status === "loyal" ? "active" : vassal?.status || "active")).toLowerCase();
+    const status = terminal.includes(sourceStatus) ? sourceStatus :
+      (sourceStatus === "injured" ? "active" : "active");
+    const unit = {
+      ...source,
+      id: unitId,
+      name: String(vassal?.name || proxy?.name || "Former Vassal"),
+      race: String(vassal?.race || proxy?.race || "human"),
+      rank: String(proxy?.rank || vassal?.rank || "F"),
+      overallRank: String(proxy?.overallRank || vassal?.overallRank || vassal?.rank || "F"),
+      unitKey: String(proxy?.unitKey || vassal?.unitKey || ("vassal:" + vassalId)),
+      count: 1,
+      maxStack: 1,
+      status,
+      ownerDemonLordId: id(victorId),
+      territoryId: id(proxy?.territoryId || proxy?.stationTerritoryId || vassal?.stationTerritoryId || defaultTerritoryId),
+      territoryGroupId: id(groupId),
+      stackRootId: unitId,
+      stackGroupId: unitId,
+      xpProgressionType: "alliedStack",
+      isVassal: false,
+      vassal: false
+    };
+    for (const key of [
+      "vassalId", "vassalLeaderId", "attachedVassalId", "stackUnitId", "stackLeader",
+      "leadsStack", "isTerritoryOverseer", "intelMissionId", "expeditionId",
+      "vassalizedById", "_raidMemberType"
+    ]) delete unit[key];
+    if (sourceStatus === "dead" || sourceStatus === "captured" || sourceStatus === "released") {
+      unit.hp = 0;
+    }
+    return unit;
+  }
+
+  function canAcceptDemonLordSurrender(victor, surrenderingLord, options = {}) {
+    if (!victor?.id || !surrenderingLord?.id || id(victor.id) === id(surrenderingLord.id)) return false;
+    if (id(victor.status || "active") !== "active" || id(surrenderingLord.status || "active") !== "active") return false;
+    const territories = [...new Set(list(surrenderingLord.territoryIds || [surrenderingLord.homeTerritoryId]).map(id).filter(Boolean))];
+    if (!territories.length || integer(victor.level, 1) < TERRITORY_GROUP_LEVEL) return false;
+    const { race } = surrenderedDemonLordRace(surrenderingLord);
+    if (!race || race === "demon_lord" || race === "unassigned") return false;
+    const groupId = id(options.groupId || ("surrender-" + id(surrenderingLord.id)));
+    const candidate = clone(victor);
+    candidate.vassals = list(candidate.vassals);
+    const proposed = surrenderedLordVassalRecord(surrenderingLord, victor, groupId, territories[0], options.offerId || "preflight");
+    if (candidate.vassals.some(vassal => id(vassal?.id) === id(proposed.id))) return false;
+    candidate.vassals.push(proposed);
+    return canRetainDividedTerritories(candidate, territories, {
+      vassalId: id(proposed.id), groupId, day: options.day
+    });
+  }
+
+  function resolveDemonLordSurrender(world, options = {}) {
+    const surrenderingLord = options.surrenderingLord;
+    const victor = options.receivingDemonLord;
+    if (!surrenderingLord?.id || !victor?.id) throw new Error("Both Demon Lord records are required for surrender settlement.");
+    const offerId = id(options.offerId);
+    if (!offerId) throw new Error("A stable surrender offer ID is required.");
+    const territories = [...new Set(list(surrenderingLord.territoryIds || [surrenderingLord.homeTerritoryId]).map(id).filter(Boolean))];
+    const groupId = id(options.groupId || ("surrender-" + id(surrenderingLord.id)));
+    const firstTerritory = territories[0];
+    if (!canAcceptDemonLordSurrender(victor, surrenderingLord, { ...options, groupId })) {
+      throw new Error("Surrender acceptance requires level 5, an eligible new overseer, and another living Vassal stationed in the main group.");
+    }
+    const awardedIds = list(victor.surrenderAPBonusOfferIds).map(id);
+    if (awardedIds.includes(offerId)) {
+      throw new Error("This surrender offer has already been settled.");
+    }
+
+    const newVassal = surrenderedLordVassalRecord(surrenderingLord, victor, groupId, firstTerritory, offerId);
+    const sourceVassals = list(surrenderingLord.vassals).map(clone);
+    const sourceStacks = list(surrenderingLord.armies?.stacks).map(clone);
+    const sourceMembers = list(surrenderingLord.members).map(clone);
+    const proxyFor = vassal => sourceStacks.find(unit =>
+      id(unit?.vassalId) === id(vassal.id) || id(unit?.id) === ("vassal-unit-" + id(vassal.id))
+    ) || sourceMembers.find(member =>
+      id(member?.vassalId || member?.id) === id(vassal.id) &&
+      (member?._raidMemberType === "vassal" || member?.isVassal === true || member?.vassal === true)
+    ) || null;
+
+    const inheritedUnitsById = new Map();
+    const vassalProxyIds = new Set(sourceVassals.map(vassal => id(proxyFor(vassal)?.id)).filter(Boolean));
+    for (const source of [...sourceStacks, ...sourceMembers.filter(member => member?._raidMemberType === "unit")]) {
+      if (!source?.id || source._raidMemberType === "demon_lord" || source.isDemonLord === true) continue;
+      if (source.vassalId || source.isVassal === true || source.vassal === true || vassalProxyIds.has(id(source.id))) continue;
+      const status = id(source.status || "active").toLowerCase();
+      if (["dead", "defeated", "captured", "absorbed", "released", "inactive", "destroyed"].includes(status) ||
+          Number(source.hp ?? 1) <= 0 || Number(source.count ?? 1) <= 0) continue;
+      const unit = {
+        ...clone(source),
+        ownerDemonLordId: id(victor.id),
+        territoryId: territories.includes(id(source.territoryId || source.stationTerritoryId || source.homeTerritoryId))
+          ? id(source.territoryId || source.stationTerritoryId || source.homeTerritoryId) : firstTerritory,
+        territoryGroupId: groupId,
+        status: "active"
+      };
+      delete unit._raidMemberType;
+      inheritedUnitsById.set(id(unit.id), unit);
+    }
+
+    for (const vassal of sourceVassals) {
+      if (!vassal?.id) continue;
+      const proxy = proxyFor(vassal);
+      const unit = demotedFormerVassalUnit(vassal, proxy, victor.id, groupId, firstTerritory);
+      if (inheritedUnitsById.has(id(unit.id))) continue;
+      inheritedUnitsById.set(id(unit.id), unit);
+    }
+    for (const unit of inheritedUnitsById.values()) {
+      unit.territoryId = territories.includes(id(unit.territoryId)) ? id(unit.territoryId) : firstTerritory;
+      unit.territoryGroupId = groupId;
+    }
+    const inheritedUnits = [...inheritedUnitsById.values()];
+    const dungeonLayouts = {
+      ...object(options.dungeonLayouts),
+      ...Object.assign({}, ...list(surrenderingLord.territoryGroups).map(group => object(group?.dungeonLayouts)))
+    };
+
+    // All validation has completed before the first ownership mutation.
+    victor.vassals = list(victor.vassals);
+    victor.vassals.push(newVassal);
+    const group = retainDividedTerritories(victor, territories, {
+      vassalId: newVassal.id, groupId, dungeonLayouts, inheritedUnits, day: options.day
+    });
+
+    victor.surrenderAPBonus = Math.max(0, integer(victor.surrenderAPBonus, 0)) + 100;
+    victor.surrenderAPBonusOfferIds = [...awardedIds, offerId];
+    victor.ap = victor.ap && typeof victor.ap === "object" ? victor.ap : {};
+    victor.ap.surrenderBonus = Math.max(0, integer(victor.ap.surrenderBonus, 0)) + 100;
+    victor.ap.surrenderBonusOfferIds = [...list(victor.ap.surrenderBonusOfferIds).map(id), offerId];
+    if (id(victor.id) === "player") {
+      victor.apMax = Math.max(1, integer(victor.apMax, 100) + 100);
+    }
+
+    const ownerId = id(options.victorCountryId || victor.countryId || victor.id);
+    const ownership = world?.countries?.territoryCountry;
+    world.owners = object(world.owners);
+    world.territoryDemonLordOwners = object(world.territoryDemonLordOwners);
+    for (const territoryId of territories) {
+      if (ownership) setTerritoryCountryOwner(world, territoryId, ownerId, "chaos", options.registry);
+      world.owners[territoryId] = "chaos";
+      world.territoryDemonLordOwners[territoryId] = id(victor.id);
+    }
+
+    victor.members = list(victor.members);
+    const existingMemberIds = new Set(victor.members.map(member => id(member?.id)));
+    if (!existingMemberIds.has(id(newVassal.id))) {
+      victor.members.push({ ...clone(newVassal), id: id(newVassal.id), _raidMemberType: "vassal", isVassal: true });
+    }
+    for (const unit of inheritedUnits) {
+      if (!existingMemberIds.has(id(unit.id))) victor.members.push({ ...clone(unit), _raidMemberType: "unit", isVassal: false, vassal: false });
+    }
+
+    for (const site of list(options.dungeonSites)) {
+      if (!territories.includes(id(site?.tileId)) || id(site?.ownerDemonLordId) !== id(surrenderingLord.id)) continue;
+      site.ownerDemonLordId = id(victor.id);
+      site.ownerFaction = "chaos";
+      site.territoryGroupId = groupId;
+      site.groupOverseerVassalId = id(newVassal.id);
+    }
+
+    surrenderingLord.status = "vassalized";
+    surrenderingLord.vassalizedById = id(victor.id);
+    surrenderingLord.surrenderOfferId = offerId;
+    surrenderingLord.territoryIds = [];
+    surrenderingLord.territoryCount = 0;
+    surrenderingLord.tileId = "";
+    surrenderingLord.currentExpeditionId = null;
+    surrenderingLord.members = [];
+    surrenderingLord.vassals = [];
+    surrenderingLord.units = [];
+    surrenderingLord.armies = surrenderingLord.armies && typeof surrenderingLord.armies === "object" ? surrenderingLord.armies : {};
+    surrenderingLord.armies.stacks = [];
+    surrenderingLord.prisoners = [];
+    surrenderingLord.prisonerHistory = [];
+    return {
+      surrenderedLordId: id(surrenderingLord.id),
+      victorId: id(victor.id),
+      vassal: clone(newVassal),
+      transferredTerritories: territories,
+      inheritedUnits: clone(inheritedUnits),
+      group: clone(group),
+      maximumAPBonus: 100
+    };
+  }
+
   function resolveDemonLordDefeat(world, options = {}) {
     const lord = options.defeatedLord;
     if (!lord?.id) throw new Error('The defeated Demon Lord record is required.');
@@ -1550,6 +1796,7 @@
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
     retainDividedTerritories, canRetainDividedTerritories, evaluateTerritoryDivision,
+    canAcceptDemonLordSurrender, resolveDemonLordSurrender,
     evaluateTerritoryGroupRetention, consolidateTerritoryGroup, commandTerritoryGroups,
     resolveTerritoryCoreDestruction, canTargetParticipant
   });
