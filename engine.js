@@ -8067,6 +8067,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function completeCombatTurn(s,b) {
     b.turn++;b.round++;
+    tickClassSkillDomains(s,b);
         const completed=b.turn-1;
     if(completed>0&&completed%8===0&&!b.worldTurnSimulation){advanceGlobalTurn(s);addEvent(s,"turn",`Global turn advanced after ${completed} completed combat turns. Battle Points refreshed from the Demon Lord size profile.`);}
     if(!b.infiniteBP){b.bpMax=battlePointsForSize(s.player.size);b.bp=b.movementLockedNextTurn?Math.floor(b.bpMax/2):b.bpMax;b.movementLocked=!!b.movementLockedNextTurn;b.movementLockedNextTurn=false;if(b.movementLocked)b.log.unshift("Movement recovery: half BP this turn; movement is unavailable.");}
@@ -8161,7 +8162,7 @@ function blockRatingFor(unit,category="melee") {
       applyStatusEffect(actor,"inspired",{duration,source:skill.id,turn:b.turn});
       applyStatusEffect(actor,"powered_up",{duration,source:skill.id,turn:b.turn});
       const bonus=Math.max(0,Math.floor(Number(effect.bonusBP)||4));
-      if(!b.infiniteBP)b.bp=Math.min(Number(b.bpMax)||battlePointsForSize(actor.size||1),Number(b.bp)||0+bonus);
+      if(!b.infiniteBP)b.bp=Math.min(Number(b.bpMax)||battlePointsForSize(actor.size||1),(Number(b.bp)||0)+bonus);
       log(actor.name+" invoked "+skill.name+"; the World of a Thousand Steps accelerates every movement and cut.");
       return {handled:true,damage:0,target:actor};
     }
@@ -8348,6 +8349,15 @@ function blockRatingFor(unit,category="melee") {
     s.player.lastVeterancyActionType=physical?(actionType==="ranged"?"ranged":"physical"):magical?"spell":"support";
     s.player.lastVeterancyWeaponType=String(s.player.equipment?.weapon?.weaponType||s.player.equipment?.staff?.weaponType||"skill").toLowerCase();
 
+    if(skill.ultimateEffect){
+      const ultimate=executeClassUltimate(s,b,s.player,target,skill,{
+        hostiles:b.enemies||[],friends:[s.player,...(s.units||[])].filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0)
+      });
+      if(ultimate.handled){
+        updateBattleClearState(b);
+        return {damage:Number(ultimate.damage)||0,bpCost,target:clone(ultimate.target||target),active:b.active,skillId:skill.id};
+      }
+    }
     if(support){
       const targetPassives=creaturePassiveModifiers(target);
       const healing=Math.min(Math.max(0,Number(target.maxHp||0)-Number(target.hp||0)),
@@ -8913,6 +8923,10 @@ function blockRatingFor(unit,category="melee") {
       if(costs.stamina>0)actor.stamina=Math.max(0,Number(actor.stamina||0)-costs.stamina);
       if(costs.mana>0)drainMana(actor,costs.mana);
       if(actor.hp<=0){actor.status="dead";return bpCost;}
+      if(skill.ultimateEffect){
+        const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends});
+        if(ultimate.handled)return bpCost;
+      }
       const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
       const applyEffects=recipient=>{
         for(const effect of skill.statusEffects||[]){
@@ -10267,6 +10281,10 @@ function blockRatingFor(unit,category="melee") {
               if(chosenCosts.stamina>0)enemy.stamina=Math.max(0,Number(enemy.stamina||0)-chosenCosts.stamina);
               if(chosenCosts.mana>0)drainMana(enemy,chosenCosts.mana);
               if(enemy.hp<=0){enemy.status="dead";b.log.unshift(enemy.name+" paid a lethal skill cost.");continue;}
+              if(chosenSkill.ultimateEffect){
+                const ultimate=executeClassUltimate(s,b,enemy,skillTarget,chosenSkill,{hostiles:hostileTargets,friends:[enemy,...supportFriends]});
+                if(ultimate.handled)continue;
+              }
               let skillHit=true,skillDamage=0;
               const rating=staffRatingFor(enemy);
               const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
