@@ -1,8 +1,9 @@
 ## Current task — Cumulative stat investment and Vlad Soara story character (2026-12-28)
 
-**Status:** Implemented; GitHub Actions verified 585/585 tests passing (run #52394383477).  
-**Base `main` head:** `52a8d78310fc7064513d5cd0f88bcfa14afc6716`.  
-**Working branch:** `feature/cumulative-stat-investment-vlad-soara`.  
+**Status:** Implemented; final GitHub Actions run verified 589/589 tests passing (run #52397358533).  
+**Base `main` head:** `6a2e03b361acfb21023633050727458d4db1bd13`.  
+**Working branch:** `feature/vlad-soara-main-latest`.  
+**PR:** [#43 — Implement cumulative stat investment and full Vlad Soara progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43).  
 **Requirements source:** Explicit user approval in the current conversation: “yes begin implementation everything looks good”.
 
 ### Confirmed requirements
@@ -23,7 +24,7 @@
 3. **Vlad-only progression exception.**
    - At character level 50, force specialization from Swordsman directly to S-rank Aura Knight. This named-story exception is allowed to bypass the generic maximum-three-class-rank specialization rule. All ordinary characters keep the existing random/eligible specialization behavior.
    - Promotion preserves Vlad's earned Power/Body ranks, lifetime investments, and partial rank progress; it does not apply Aura Knight's generic S-rank Physical Fighter stat floors. Mana is raised to A at promotion if it is below A, without fabricating lifetime SP investment or resetting investment history.
-   - From levels 51–100 while he is Aura Knight, Vlad receives 3 SP per level (the normal 1 plus a named-character-only 2-SP bonus). This provides 150 SP after specialization: 100 completes Mana A→S, then the remaining 50 follows the Power/Body 10-point blocks. Mana must reach S at level 84, with no dependency on Veterancy or event rewards.
+   - From levels 51–100 while he is Aura Knight, Vlad receives 3 SP per level (the normal 1 plus a named-character-only 2-SP bonus). This provides 150 SP after specialization: 100 completes Mana A→S, then the remaining 50 follows the Power/Body 10-point blocks. Mana must reach S at level 84, with no dependency on Veterancy or event rewards. The continuous test records that his starting lvl50 Power/Body lifetime-investment split may be uneven, and verifies exactly +30 Power and +20 Body after Mana reaches S.
    - Before Aura Knight, allocate Vlad's automatic SP to Power first; Body catches up. Power may never be more than one stat rank ahead of Body.
    - After Aura Knight specialization, prioritize Mana until it reaches S. After Mana is S, allocate exactly 10 SP to Power, then 10 SP to Body, then repeat Power/Body in 10-point blocks indefinitely. Maintain this cycle across combat and world-battle copies.
    - Vlad receives the ordinary 1 SP per level before specialization and 3 SP per level after specialization. The additional 2 SP per level is exclusive to Vlad and must not affect other characters. Future event rewards and the human Veterancy rule (5 SP per star, up to 50) remain separate additional sources.
@@ -42,9 +43,10 @@
 
 ### Implementation and verification record
 
-- Runtime implementation completed on `feature/cumulative-stat-investment-vlad-soara` and proposed in [PR #41](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/41).
-- Runtime/test commit verified by [GitHub Actions run #52394383477](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52394383477): JavaScript syntax checks passed; **585 tests passed, 0 failed, 0 skipped**.
-- Documentation-only updates to this specification, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` followed the verified runtime/test commit. No further runtime source or test changes followed that run.
+- Runtime implementation and continuous level 1–100 simulation are on `feature/vlad-soara-main-latest` in [PR #43](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43), based directly on latest `main` head `6a2e03b361acfb21023633050727458d4db1bd13`.
+- Final GitHub Actions run [#52397358533](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397358533): **589 tests passed, 0 failed, 0 skipped**. Both project JavaScript syntax checks and both main-page/dungeon inline-script syntax checks passed.
+- The new continuous test uses the shipped class catalogue and runs the same persistent Vlad from level 1 to 100, checking the level-10 passive, level-50 Aura Knight specialization/retention, level-83 Mana A progress 99, level-84 Mana S, exact 10/10 Power/Body block totals, every Swordsman/Aura Knight active/passive milestone and Aura Knight ultimate, and save/load.
+- No runtime or test changes followed the verified head used by run #52397358533; the current implementation log/spec updates record the final result.
 
 ### Expected implementation scope
 
@@ -55,7 +57,7 @@
 - `tests/cumulative-stat-investment.test.cjs` and `tests/story-character-vlad-soara.test.cjs` (or equivalent focused suites); `.github/workflows/tactical-skill-ai.yml` includes them.
 - `SYSTEMS.md`: document cumulative stat investment and Vlad's guaranteed story-character progression.
 - `DESIGN_DECISIONS.md`: correct the existing world-power rule which currently describes statInvestment/statProgress as mirrored values.
-- `IMPLEMENTATION_LOG.md`: update only after actual tests and CI results are known.
+- `IMPLEMENTATION_LOG.md`: updated after the continuous simulation and final 589-test CI result.
 
 ### Acceptance criteria
 
@@ -65,7 +67,7 @@
 - Vlad exists exactly once, is male, belongs to exactly one Russian-origin country, starts E-rank Swordsman, and is placed in a valid party without population-accounting errors.
 - Repeated initialization and serialization/load do not duplicate Vlad.
 - At level 50 Vlad becomes Aura Knight deterministically, preserving his actual stat ranks and investment; ordinary character specialization remains unchanged.
-- Vlad's automatic investment follows Power/Body catch-up before specialization, Mana-to-S after specialization, then exact 10-Power/10-Body blocks; the cycle survives combat/world battles. No per-level SP rate change.
+- Vlad's automatic investment follows Power/Body catch-up before specialization, Mana-to-S after specialization, then exact 10-Power/10-Body blocks; the cycle survives combat/world battles. His named-only 3-SP/level post-specialization exception is verified; all other characters retain ordinary SP growth.
 - Focused tests and the existing configured test suite pass; `engine.js`, `skill-system.js`, both inline HTML scripts pass syntax validation; CI is green.
 - No IndexedDB schema or cloud-save protocol change.
 
