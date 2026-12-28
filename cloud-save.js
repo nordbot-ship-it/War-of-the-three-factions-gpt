@@ -25,6 +25,15 @@
     return String(key);
   }
 
+  function localSaveNeedsConflict(localSave, remoteMetadata) {
+    if (!localSave || typeof localSave !== "object") return false;
+    const metadata = remoteMetadata || {};
+    if (metadata.seed !== undefined && metadata.seed !== null &&
+        String(localSave.seed) !== String(metadata.seed)) return true;
+    return (Number(localSave.globalTurn) || 0) > (Number(metadata.globalTurn) || 0);
+  }
+
+
   function buildSnapshotRecords(saveKey, mainSave, linkedRows) {
     assertSaveKey(saveKey);
     if (!mainSave || typeof mainSave !== "object") throw new Error("The main save record is missing.");
@@ -217,6 +226,7 @@
     CloudSaveConflictError,
     buildSnapshotRecords,
     restoreSnapshotRecords,
+    localSaveNeedsConflict,
     createClient
   });
 });

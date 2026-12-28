@@ -365,7 +365,7 @@ async function initializeCloudSaves(){
     }
    }else{
     const local=await findMostRecentLocalSave(),remoteTurn=Number(latest.snapshot.metadata?.globalTurn)||0;
-    if(local&&local.turn>remoteTurn&&String(local.save.seed)!==String(latest.snapshot.metadata?.seed)){
+    if(local&&window.CloudSave.localSaveNeedsConflict(local.save,latest.snapshot.metadata)){
      await persistCloudSavePending(local.key,"new-world");showCloudSaveConflict(local.key,remoteRevision,"new-world",latest);
     }else await restoreCloudSaveRecords(latest);
    }

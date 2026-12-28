@@ -207,3 +207,22 @@ test("cloud save history exposes only the three most recent completed snapshots"
   assert.equal(history.length, 3);
   assert.deepEqual(history.map(item => item.revision), [9, 8, 7]);
 });
+
+test("startup protects a newer local world even when it has the same seed as the cloud world", () => {
+  assert.equal(CloudSave.localSaveNeedsConflict(
+    { seed: 77, globalTurn: 46 },
+    { seed: 77, globalTurn: 45 }
+  ), true);
+  assert.equal(CloudSave.localSaveNeedsConflict(
+    { seed: 77, globalTurn: 45 },
+    { seed: 77, globalTurn: 45 }
+  ), false);
+  assert.equal(CloudSave.localSaveNeedsConflict(
+    { seed: 88, globalTurn: 1 },
+    { seed: 77, globalTurn: 100 }
+  ), true);
+  assert.equal(CloudSave.localSaveNeedsConflict(
+    { seed: 77, globalTurn: 20 },
+    { seed: 77, globalTurn: 21 }
+  ), false);
+});
