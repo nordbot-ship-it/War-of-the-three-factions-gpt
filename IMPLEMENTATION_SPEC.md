@@ -25,6 +25,7 @@
 
 - `index.html`: add a compact Rival Demon Lord status panel to the existing `#menu` screen; keep it out of the World and Dungeon screens. Track the current generation/simulation progress in runtime UI state, update the panel from generation and worker progress callbacks, and refresh it when the menu opens. Retain clear phase labels and handle completion/failure/idle states without changing the existing simulation lock.
 - `tests/rival-simulation-menu-progress.test.cjs` (or an equivalent focused test in the existing suite): verify that the panel lives inside the Game Menu, that the World screen receives no new permanent progress panel, and that generation and strategic simulation are exposed as distinct phases with turn/sub-cohort/count information.
+- `.github/workflows/tactical-skill-ai.yml`: include the focused regression test in the configured CI test command.
 - `IMPLEMENTATION_LOG.md`: record actual implementation, test results, and commit after verification.
 - `DESIGN_DECISIONS.md`: no change planned; this is a UI presentation correction, not a new durable gameplay rule.
 
