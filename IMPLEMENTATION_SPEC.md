@@ -64,7 +64,7 @@ No save format or serialization changes, IndexedDB schema/version changes, migra
 
 ## Current task — Complete class-by-class skill identity and balance redesign (2026-12-27)
 
-**Status:** Requirements approved; implementation not yet started.  
+**Status:** Implementation committed to `main`; latest CI verification is being run against the completed class-archetype additions. Preserve the acceptance criteria below as the permanent implementation contract.  
 **Verified pre-code `main` head:** `a1ab2cd3787c03330da64ab3b2309659a9b1abc3`.  
 **Requirements source:** Current user instructions in this conversation, including the user's corrections to the initial proposal.
 
