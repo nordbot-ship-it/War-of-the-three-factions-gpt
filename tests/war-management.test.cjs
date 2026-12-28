@@ -538,7 +538,7 @@ test("rival conquest division weighs surviving troops, overseer suitability, per
   };
   const weak=War.evaluateTerritoryDivision(lord,["B"],{survivingUnits:[]});
   assert.equal(weak.shouldDivide,false,"an eligible but inexperienced overseer alone is not enough to justify the AP loss");
-  assert.equal(weak.overseerId,"v-main","the strongest eligible Vassal is selected as overseer");
+  assert.equal(weak.overseerId,"v-weak","the main-group overseer must remain in place, so only the separate eligible Vassal can lead the new group");
 
   const strong=War.evaluateTerritoryDivision(lord,["B"],{
     survivingUnits:[{id:"inherited",status:"active",count:12,hp:400,maxHp:500,rank:"A",level:30}]
