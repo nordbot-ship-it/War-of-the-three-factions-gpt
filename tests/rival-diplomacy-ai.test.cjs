@@ -492,11 +492,18 @@ test("rival political diplomacy offers resource aid and its own embassy without 
   assert.ok(embassy, "a rival with 100 gold and sufficient AP should be able to establish an embassy");
   assert.ok(["gold", "silver", "copper", "herb", "iron", "hide", "wood"].includes(aid.diplomacyAction.resource));
   assert.ok(aid.diplomacyAction.amount > 0);
+  const giftResource = aid.diplomacyAction.resource;
+  const beforeResource = ["gold", "silver", "copper"].includes(giftResource)
+    ? sim.inventory[giftResource]
+    : sim.inventory.materials[giftResource];
   const aidResult = E.executeRivalDemonLordAction(sim, aid);
   assert.equal(aidResult.success, true);
   assert.equal(aidResult.apCost, 5);
-  assert.ok(sim.inventory.gold < beforeGold || sim.inventory.silver < 5000 ||
-    Object.values(sim.inventory.materials || {}).some(value => value > 0));
+  const afterResource = ["gold", "silver", "copper"].includes(giftResource)
+    ? sim.inventory[giftResource]
+    : sim.inventory.materials[giftResource];
+  assert.equal(afterResource, beforeResource - aid.diplomacyAction.amount);
+  assert.equal(neighbor.aidReceived[giftResource], aid.diplomacyAction.amount);
   assert.ok(sim.relationships[leaderId + "::" + sim.player.id].trust > 90,
     "aid should improve the relationship with the acting Demon Lord");
   assert.equal(sim.relationships[leaderId + "::player"], playerFacingTrust,
@@ -525,10 +532,17 @@ test("rival diplomacy proposes political treaties, handles incoming proposals, a
   for (const treatyType of ["trade_agreement", "open_borders", "cultural_exchange", "mutual_assistance", "protection_pact"]) {
     assert.ok(proposedTypes.has(treatyType), "rival AI should consider " + treatyType);
   }
-  assert.ok(actions.some(action => action.type === "rival_diplomacy_action" &&
+  const tradeOffer = actions.find(action => action.type === "rival_diplomacy_action" &&
     action.diplomacyAction?.type === "propose_treaty" &&
-    action.diplomacyAction.treatyType === "trade_agreement"),
-  "another Lord's active trade agreement must not block this Lord's own offer");
+    action.diplomacyAction.treatyType === "trade_agreement");
+  assert.ok(tradeOffer,
+    "another Lord's active trade agreement must not block this Lord's own offer");
+  const tradeResult = E.executeRivalDemonLordAction(sim, tradeOffer);
+  assert.equal(tradeResult.success, true);
+  assert.ok(d.proposals.some(item => item.countryId === "neighbor" &&
+    item.type === "trade_agreement" && item.fromCountryId === sim.player.id &&
+    item.actorId === sim.player.id),
+  "the rival's non-intelligence offer must flow through canonical actor-owned proposals");
 
   const incoming = {
     id: "neighbor-request-protection", type: "request_protection", countryId: "neighbor",
