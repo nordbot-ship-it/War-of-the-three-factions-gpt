@@ -150,6 +150,26 @@
   }
   function integerLevel(value){return Math.max(1,Math.floor(Number(value)||1));}
   const TERRITORY_GROUP_LEVEL=5;
+  function createRivalPersonalIdentity(tileId,seed,options={}){
+    const territoryId=String(tileId);
+    const origin=String(options.originByTerritory?.[territoryId]||"").trim();
+    if(!origin)throw new Error("Cannot name rival Demon Lord "+territoryId+": its home territory has no country-origin mapping.");
+    const pool=options.characterNameData?.[origin];
+    if(!pool)throw new Error("Cannot name rival Demon Lord "+territoryId+": the character-name dataset is missing origin \""+origin+"\".");
+    const maleNames=Array.isArray(pool.maleFirstNames)?pool.maleFirstNames:[];
+    const femaleNames=Array.isArray(pool.femaleFirstNames)?pool.femaleFirstNames:[];
+    const lastNames=Array.isArray(pool.lastNames)?pool.lastNames:[];
+    if(!maleNames.length||!femaleNames.length||!lastNames.length)
+      throw new Error("Cannot name rival Demon Lord "+territoryId+": origin \""+origin+"\" is missing male, female, or surname entries.");
+    const gender=randomUnit(seed,"rival-demon-lord-gender|"+territoryId)<0.5?"Male":"Female";
+    const firstNames=gender==="Male"?maleNames:femaleNames;
+    const firstIndex=Math.floor(randomUnit(seed,"rival-demon-lord-first|"+territoryId)*firstNames.length);
+    const lastIndex=Math.floor(randomUnit(seed,"rival-demon-lord-last|"+territoryId)*lastNames.length);
+    const firstName=String(firstNames[Math.min(firstNames.length-1,firstIndex)]||"").trim();
+    const lastName=String(lastNames[Math.min(lastNames.length-1,lastIndex)]||"").trim();
+    if(!firstName||!lastName)throw new Error("Cannot name rival Demon Lord "+territoryId+": origin \""+origin+"\" produced an empty name.");
+    return {name:firstName+" "+lastName,firstName,lastName,gender,sex:gender,nameOrigin:origin};
+  }
   function createRivalRecord(tileId,cohortId,seed,options={}){
     const id="rival-demon-lord:"+String(tileId);
     const raceId=options.raceByTerritory?.[String(tileId)]||options.raceId;
@@ -160,6 +180,7 @@
     if(!assignedRaceDefinition?.isDemonLordRaceTemplate)throw new Error("The canonical assigned-race profile is missing for "+assignedRaceDefinitionId+".");
     const definition=options.creatureDefinitions?.demon_lord||null;
     if(!definition?.isDemonLord)throw new Error("The canonical unselected Demon Lord profile is missing.");
+    const personalIdentity=createRivalPersonalIdentity(tileId,seed,options);
     const style=choosePlaystyle(seed,id);
     const leadership=typeof options.createLeadershipProfile==="function"
       ?options.createLeadershipProfile(id,tileId)
@@ -184,8 +205,11 @@
     const mainCohort=String(cohortId||"A");
     const subCohort=String(options.subCohortId||mainCohort+"1");
     return {
-      schemaVersion:2,id,name:"Demon Lord "+String(tileId),
+      schemaVersion:2,id,name:personalIdentity.name,
+      gender:personalIdentity.gender,sex:personalIdentity.sex,nameOrigin:personalIdentity.nameOrigin,
+      firstName:personalIdentity.firstName,lastName:personalIdentity.lastName,
       identity:{race:race.id,assignedRace:race.id,elementalAffinity:assignedRaceDefinition.elementalAffinity||race.elementalAffinity,
+        gender:personalIdentity.gender,nameOrigin:personalIdentity.nameOrigin,
         creatureDefinitionId:"demon_lord",assignedRaceDefinitionId,raceSpawnWeight:race.weight,
         assignmentType:"guaranteed_quota",activationLevel:3},
       race:race.id,assignedRace:race.id,activeRace:"demon_lord",
