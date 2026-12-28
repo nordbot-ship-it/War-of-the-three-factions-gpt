@@ -1,6 +1,6 @@
 ## Current task — Intelligence-limited Diplomacy Known Parties roster (2026-12-28)
 
-**Status:** Approved for implementation; requirements-first update recorded before source changes.  
+**Status:** Implemented on the feature branch; PR #44 open pending merge. Feature-branch CI run #52404185346 passed all 591 tests (0 failures).  
 **Baseline:** Latest `main` at `a7a5b2cd281e70817f4546a3824fe09bfbc57f71`.  
 **Implementation branch:** `feature/diplomacy-party-roster-vlad`.  
 **Requirements source:** The user's explicit approval in the current conversation (“yes proceed with the repair”) of the described Known Parties roster repair and Vlad regression test.
