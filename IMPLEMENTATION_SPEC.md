@@ -7081,3 +7081,51 @@ Regression coverage: `tests/class-skill-design.test.cjs` and any narrowly requir
 Documentation: this specification, `CLASS_SKILL_DESIGN.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, and `IMPLEMENTATION_LOG.md`.  
 Do not modify `engine.js`, class catalogue data, player UI, AI behavior, combat formulas, or save code unless testing proves a specific required change; the requested range and description rules are catalogue presentation metadata only.
 
+
+
+## Current task — Diplomacy War tab and Overview territory groups (2026-12-28)
+
+**Status:** Approved for implementation in the current conversation; implementation in progress.
+**Base `main`:** `0fe223b00ebb2d93f66c959225d4b19c4ff7662b`.
+**Implementation branch:** `feature/diplomacy-war-tab`.
+**Requirements source:** The user's explicit current-chat approval, with the clarification: “territory grouping should remain on overview for now. yes urban assaults”.
+
+### Confirmed behavior
+
+1. Add a **War** tab to the Diplomacy navigation.
+2. Move the following existing War Management features from the bottom of Overview into the War tab:
+   - Divine War target selection and declaration.
+   - Active war status and deployed-party counts.
+   - Urban assault target selection and launch control.
+   - Pending conquest decisions.
+3. Keep **Territory groups** on the **Overview** tab, including:
+   - Existing group summaries and effective AP multiplier.
+   - Vassal stationing / overseer assignment.
+   - Creating a separate territory group.
+4. The Overview tab continues to show the intelligence-limited overview and identified countries, followed by the existing territory-grouping controls. Do not duplicate territory-group controls in the War tab.
+5. Preserve the existing controls' behavior and callbacks. Refresh the relevant panel after switching tabs and after war/group actions; do not leave stale content or duplicate DOM IDs.
+6. The War tab is presentation/navigation only. Do not change declaration eligibility, war rules, active-war calculations, urban-assault mechanics, conquest resolution, territory-group rules, AP multipliers, or Vassal eligibility.
+
+### Implementation scope
+
+- `diplomacy-ui.js`: add the War tab, render a War Management mount only for the War tab, render an Overview mount for territory groups, and refresh the relevant existing panel renderer after tab rendering.
+- `index.html`: split the existing `renderWarManagementPanel()` output into the War controls and Overview territory-group controls; relocate the mounts from the static sibling panel into their respective Diplomacy tabs. Keep existing war and group action handlers attached to their respective controls.
+- `tests/diplomacy-war-tab.test.cjs`: add UI regression coverage for tab visibility, War-only declaration / urban assault / active-war / pending-conquest controls, Overview-only territory-grouping and Vassal assignment controls, and refresh behavior when switching tabs.
+- `.github/workflows/tactical-skill-ai.yml`: include the new regression test in the configured suite.
+- `IMPLEMENTATION_SPEC.md` is updated before source changes. Append implementation and verification details to `IMPLEMENTATION_LOG.md` after testing.
+- Do not modify `war-management.js` or war mechanics unless a test uncovers a separate defect; such a defect is outside this approved UI task and must be reported rather than expanded into scope.
+
+### Persistence and save impact
+
+None expected. No engine state, save fields, save serialization, save schema, IndexedDB, cloud-save protocol, or migration changes. All changes are UI rendering, panel placement, and regression coverage.
+
+### Acceptance criteria
+
+- Diplomacy has a selectable **War** tab.
+- Overview displays territory grouping, the effective AP multiplier, Vassal overseer assignments, and group creation controls.
+- Overview no longer displays the declaration, active-war, urban-assault, or pending-conquest sections.
+- War displays declaration controls, current active wars, urban assaults, and pending conquest choices.
+- Switching between Overview and War reconstructs the correct mounts and refreshes their data without duplicate IDs or lost event handlers.
+- Existing action IDs and action methods continue to work; targeted UI tests, configured Node test suite, and JavaScript / inline-script syntax checks pass.
+- No changes to game rules or persistence.
+
