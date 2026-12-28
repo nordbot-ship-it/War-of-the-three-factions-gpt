@@ -496,7 +496,8 @@
     player.statProgress=player.statProgress&&typeof player.statProgress==="object"?player.statProgress:{};
     for(const stat of STAT_NAMES){
       player.statInvestment[stat]=Math.max(0,Number(player.statInvestment[stat])||0);
-      player.statProgress[stat]=Math.max(0,Number(player.statProgress[stat])||0);
+      player.statProgress[stat]=String(player.stats?.[stat]||"E").toUpperCase()==="S"
+        ?0:Math.max(0,Number(player.statProgress[stat])||0);
     }
     player.sp=Math.max(0,Math.floor(Number(player.sp)||0));
     return player;
@@ -2533,7 +2534,8 @@
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
       character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
-      character.statProgress[stat]=Math.max(0,Number(character.statProgress[stat])||0);
+      character.statProgress[stat]=character.statRanks[stat]==="S"
+        ?0:Math.max(0,Number(character.statProgress[stat])||0);
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
   }
