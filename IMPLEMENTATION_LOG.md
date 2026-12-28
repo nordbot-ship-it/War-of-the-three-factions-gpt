@@ -1,3 +1,39 @@
+## 2026-12-28 — Intelligence-limited Diplomacy Known Parties roster
+
+**Status:** Implemented on the feature branch; PR #44 open pending merge.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Intelligence-limited Diplomacy Known Parties roster”.  
+**Base `main` head:** `a7a5b2cd281e70817f4546a3824fe09bfbc57f71`.  
+**Branch:** `feature/diplomacy-party-roster-vlad`.  
+**PR:** [#44 — Repair Diplomacy Known Parties roster display](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/44).  
+**Verified code head:** `f9440fd6df83b088aabcaec9b3b615eb4c34bda6`.  
+**Feature-branch CI:** [GitHub Actions run #52404185346](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52404185346) — **591 tests passed, 0 failed**. Both JavaScript syntax-check stages passed.
+
+### Implemented
+
+- Replaced raw party-fact rows in Diplomacy → Known Parties with roster cards that follow the Adventurer Registry presentation: party title, member slots/portrait placeholders, name, class, class rank, level, and a clear leader marker.
+- Reconstructed roster members exclusively from the player's party dossier. The renderer groups ID-scoped `member_<id>_<field>` facts internally and separately parses the existing `party_members` summary format. Duplicate names merge, preferring detailed dossier fields. Unknown attributes stay unknown rather than being filled from the live registry.
+- Shows party size only when recorded in the dossier. Resolves a party country only when that country's identity is already known to the player. Filters internal IDs and technical dossier codes from visible labels.
+- Added `tests/diplomacy-party-roster.test.cjs` with two integration tests: Vlad's spawn → persistent party → Give All Intel → actual Diplomacy rendering chain, and the ordinary `party_members` summary fallback.
+- Added the focused regression test to `.github/workflows/tactical-skill-ai.yml`.
+
+### Regression findings and corrections
+
+- Vlad spawned exactly once and was already assigned to his persistent Russian adventurer party. The engine's Give All Intel action correctly generated Vlad's identity, Swordsman class, E class rank, and level 1 facts; no spawn, country-origin, or party-assignment repair was needed.
+- The first end-to-end render exposed a UI parser ambiguity: a greedy member-ID capture split `class_rank` at its final underscore. The member-ID capture is now lazy so the complete suffix is parsed. The Vlad regression now verifies the displayed `Class rank E` label.
+- Dossier facts normalize values to strings; test assertions match that existing engine contract.
+
+### Files changed
+
+- `IMPLEMENTATION_SPEC.md`
+- `diplomacy-ui.js`
+- `diplomacy.css`
+- `tests/diplomacy-party-roster.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+
+**Persistence impact:** None. No changes to `engine.js`, Vlad spawning, reserve/party rules, save schemas, IndexedDB, Supabase, cloud saves, or data migrations.
+
+---
+
 ## 2026-12-28 — Cumulative stat investment and Vlad Soara story character
 
 **Status:** Merged into `main`; continuous progression verified; post-merge CI green.  

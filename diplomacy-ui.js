@@ -38,6 +38,12 @@
   for(const fact of facts)if(fact?.key)byKey.set(String(fact.key),fact);
   return [...byKey.values()];
  }
+ function isInternalDossierCode(value){
+  const text=String(value??"").trim();
+  return !text||/^(?:member_)?(?:story|adventurer|adventurers|adv|party|country|demon[-_]lord|dl)[-_][a-z0-9][a-z0-9_-]*$/i.test(text)||
+   /^member_.+_(?:identity|race|level|rank|class_rank|class|stats|equipment|status|morality)$/i.test(text)||
+   /^[a-f0-9]{24,}$/i.test(text);
+ }
  function hasDirectContact(ctx,country){
   const id=String(country?.id||"");
   return !!(country?.diplomatic?.embassy||
@@ -91,7 +97,7 @@
   const knownParties=Object.entries(partyDossiers).map(([id,dossier])=>{
    const facts=latestIntelFacts(dossier),identity=facts.find(f=>f.key==="party_identity");
    return {id:String(id),name:String(identity?.value||""),dossier,facts};
-  }).filter(p=>p.name).sort((a,b)=>a.name.localeCompare(b.name));
+  }).filter(p=>p.name&&!isInternalDossierCode(p.name)).sort((a,b)=>a.name.localeCompare(b.name));
   return {outer,inner,world,registry,diplomacy,countries,intelDossiers:{countries:countryDossiers,parties:partyDossiers,demonLords:demonLordDossiers},knownParties,knownDemonLords,surrenderOffers};
  }
  function leaderFor(ctx,country){return ctx.registry?.governmentHeads?.[country.leaderId]||ctx.registry?.adventurers?.[country.leaderId]||null}
@@ -351,14 +357,112 @@
    '<div class="dip-section"><h3>Field Intelligence Dossier</h3><p class="dip-subtitle">'+(age===null?"Update date unavailable":age===0?"Updated this world turn":"Last updated "+number(age)+" world turn(s) ago")+'. Information below is limited to facts actually returned by your intelligence operations.</p>'+(factRows||'<div class="dip-empty">The country has been identified, but no further details have been confirmed.</div>')+'</div>'+
    relationshipPanel+'</div>';
  }
+ function partyFactValue(facts,key){
+  const fact=(facts||[]).find(item=>String(item?.key||"")===key);
+  return fact?.value;
+ }
+ function partyMemberFacts(facts){
+  const suffixes="class_rank|identity|race|level|rank|class|stats|equipment|status|morality";
+  const memberPattern=new RegExp("^member_(.+?)_("+suffixes+")$");
+  const grouped=new Map();
+  for(const fact of facts||[]){
+   const match=String(fact?.key||"").match(memberPattern);
+   if(!match)continue;
+   const id=match[1],field=match[2],record=grouped.get(id)||{};
+   record[field]=fact.value;grouped.set(id,record);
+  }
+  return [...grouped.entries()].map(([id,record])=>{
+   const name=String(record.identity||"").trim();
+   return {
+    name:name===id||isInternalDossierCode(name)?"":name,
+    className:String(record.class||"").trim(),
+    classRank:String(record.class_rank||"").trim(),
+    level:record.level,
+   };
+  }).filter(member=>member.name);
+ }
+ function partyMemberSummary(value){
+  if(value===undefined||value===null||value==="")return [];
+  return String(value).split(";").map(entry=>{
+   const parts=entry.trim().split(" · ").map(part=>part.trim()).filter(Boolean);
+   if(parts.length<2||!parts[0])return null;
+   const rankLevel=parts.length>2?parts[parts.length-1].match(/^([A-Z][A-Z0-9+]*):(\d+)$/i):null;
+   return {
+    name:parts[0],
+    className:rankLevel?parts.slice(1,-1).join(" · "):parts.slice(1).join(" · "),
+    classRank:rankLevel?rankLevel[1].toUpperCase():"",
+    level:rankLevel?Number(rankLevel[2]):undefined,
+   };
+  }).filter(member=>member&&!isInternalDossierCode(member.name));
+ }
+ function knownPartyRoster(facts,leaderName,leaderFacts){
+  const detailed=partyMemberFacts(facts),summary=partyMemberSummary(partyFactValue(facts,"party_members"));
+  const byName=new Map();
+  for(const member of [...detailed,...summary]){
+   const key=member.name.toLocaleLowerCase();
+   const existing=byName.get(key)||{};
+   byName.set(key,{
+    name:existing.name||member.name,
+    className:existing.className||member.className,
+    classRank:existing.classRank||member.classRank,
+    level:existing.level??member.level,
+   });
+  }
+  const leaderKey=String(leaderName||"").trim().toLocaleLowerCase();
+  if(leaderKey&&!byName.has(leaderKey)){
+   const classFromPartyLeader=String(partyFactValue(facts,"party_leader")||"").split(" · ").slice(1).join(" · ");
+   byName.set(leaderKey,{
+    name:leaderName,
+    className:String(partyFactValue(facts,"leader_class")||classFromPartyLeader||"").trim(),
+    classRank:String(partyFactValue(facts,"leader_class_rank")||"").trim(),
+    level:partyFactValue(facts,"leader_level"),
+   });
+  }else if(leaderKey&&leaderFacts){
+   const leader=byName.get(leaderKey);
+   if(leader){
+    leader.className=leader.className||String(leaderFacts.className||"").trim();
+    leader.classRank=leader.classRank||String(leaderFacts.classRank||"").trim();
+    leader.level=leader.level??leaderFacts.level;
+   }
+  }
+  return [...byName.values()].map(member=>({...member,isLeader:!!leaderKey&&member.name.toLocaleLowerCase()===leaderKey}));
+ }
  function renderKnownParties(ctx){
   const parties=ctx.knownParties||[];
   if(!parties.length)return '<div class="dip-panel"><div class="dip-empty">No adventurer parties have been positively identified by your character yet. Parties appear here only after a field report confirms their identity.</div></div>';
-  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Adventurer Parties</h2><span class="dip-approval">'+number(parties.length)+' identified</span></div><div class="dip-section"><div class="dip-treaty-list">'+parties.map(p=>{
-   const level=Math.max(1,Number(p.dossier?.level)||1),confidence=Math.max(0,Number(p.dossier?.confidence)||0);
-   const rows=p.facts.filter(f=>f.key!=="party_identity").map(f=>'<div class="dip-list-row"><div><strong>'+esc(label(f.key))+'</strong><p>'+esc(f.value||"No details recorded.")+'</p><span class="dip-subtitle">Source: '+esc(f.source||"Field intelligence")+' · '+number(f.confidence??confidence)+'% confidence</span></div></div>').join("");
-   return '<div class="dip-country-card"><div class="dip-title-row"><div><h3>'+esc(p.name)+'</h3><span class="dip-subtitle">Intelligence level '+level+'/5 · '+confidence+'% confidence</span></div></div>'+(rows||'<div class="dip-empty">Identity confirmed; no further details are recorded.</div>')+'</div>';
-  }).join("")+'</div></div></div>';
+  const cards=parties.map(p=>{
+   const facts=Array.isArray(p.facts)?p.facts:[],level=Math.max(1,Number(p.dossier?.level)||1);
+   const confidence=Math.max(0,Number(p.dossier?.confidence)||0);
+   const partySize=partyFactValue(facts,"party_size");
+   const parsedSize=partySize===undefined||partySize===null||partySize===""?"":(/^\s*\d+\s*$/.test(String(partySize))?number(partySize)+" members":String(partySize).trim());
+   const memberPreview=partyMemberFacts(facts),summaryMembers=partyMemberSummary(partyFactValue(facts,"party_members"));
+   const knownMemberCount=new Set([...memberPreview,...summaryMembers].map(member=>member.name.toLocaleLowerCase())).size;
+   const sizeLabel=parsedSize||(knownMemberCount?knownMemberCount+" identified members":"");
+   const countryId=String(partyFactValue(facts,"party_country")||"");
+   const country=ctx.countries.find(item=>String(item.id)===countryId);
+   const countryFact=partyFactValue(facts,"party_country_name");
+   const resolvedCountryName=country?.name||String(countryFact||"").trim();
+   const countryName=isInternalDossierCode(resolvedCountryName)?"":resolvedCountryName;
+   const leaderField=String(partyFactValue(facts,"party_leader")||"");
+   const rawLeaderName=(leaderField.split(" · ")[0]||String(partyFactValue(facts,"leader_identity")||"")).trim();
+   const leaderName=isInternalDossierCode(rawLeaderName)?"":rawLeaderName;
+   const leaderFacts={
+    className:partyFactValue(facts,"leader_class"),
+    classRank:partyFactValue(facts,"leader_class_rank"),
+    level:partyFactValue(facts,"leader_level"),
+   };
+   const members=knownPartyRoster(facts,leaderName,leaderFacts);
+   const meta=[sizeLabel,countryName?"Country: "+countryName:""].filter(Boolean).join(" · ");
+   const memberCards=members.map(member=>{
+    const isLeader=member.isLeader;
+    const rank=member.classRank?"Class rank "+esc(member.classRank):"Class rank unknown";
+    const levelLabel=member.level!==undefined&&member.level!==null&&String(member.level)!==""?"Level "+esc(member.level):"Level unknown";
+    return '<div class="dip-party-member'+(isLeader?' leader':'')+'"><span class="dip-party-portrait" aria-hidden="true">'+(isLeader?'★':'◇')+'</span><span class="dip-party-member-copy"><strong>'+esc(member.name)+'</strong><span class="dip-party-member-rank">'+rank+' · '+levelLabel+'</span><span class="dip-party-member-class">'+esc(member.className||"Class unknown")+'</span></span>'+(isLeader?'<span class="dip-party-leader-badge">Leader</span>':'')+'</div>';
+   }).join("");
+   const leaderLine=leaderName?'<p class="dip-party-leader-line"><strong>Party leader:</strong> '+esc(leaderName)+'</p>':"";
+   return '<article class="dip-party-card"><div class="dip-party-card-heading"><div><h3>'+esc(p.name)+'</h3>'+(meta?'<div class="dip-subtitle">'+esc(meta)+'</div>':'')+'<div class="dip-subtitle">Intelligence level '+level+'/5 · '+number(confidence)+'% confidence</div></div></div>'+leaderLine+(memberCards?'<div class="dip-party-member-grid">'+memberCards+'</div>':'<div class="dip-empty">No individual member identities have been confirmed in this dossier.</div>')+'</article>';
+  }).join("");
+  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Adventurer Parties</h2><span class="dip-approval">'+number(parties.length)+' identified</span></div><div class="dip-section"><div class="dip-party-list">'+cards+'</div></div></div>';
  }
  function renderCountryActions(ctx,country){
   return '<div class="dip-panel"><div class="dip-panel-heading"><h3>Diplomatic Actions</h3><span class="dip-approval">'+number(ctx.inner?.player?.ap||0)+' AP available</span></div><div class="dip-section">'+renderActions(ctx,country)+'</div></div>'+
