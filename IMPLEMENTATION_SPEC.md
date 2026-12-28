@@ -1,7 +1,8 @@
 ## Current task — Fix cohort-scoped Rival Demon Lord startup and scheduler workload (2026-12-28)
 
-**Status:** Approved for implementation.  
+**Status:** Complete and verified on `main`.  
 **Verified `main` baseline:** `4d8e41e5ed16fd902d98ef7ef744fc1706011d27`.  
+**Final verified `main` head:** `73bd1412601cd43f2b59ab4e0a7796706c164caf`.  
 **Source baseline blobs:** `index.html` `a5a82287f9ad7ae8bdea420bec917ff7d2d49336`; `world-raid-scheduler.js` `0d22e0c0268474de381328693654b9679548f606`; `rival-worker.js` `2f88c90ad62f16263adc8138632ef746d3c24c79`; `rival-runner.js` `bbb876df0fd6475a4d978a59eb32f16d11c03ec8`; `demon-lord-simulation.js` `01d94e8aa6c9bb313c2dde73ce9772236b7c5d09`.  
 **User-approved objective:** Fix the new-world stall after all 4,999 rival records are generated/stored. Keep saving and turn advancement locked until required initial processing genuinely completes. The user clarified that the scheduler should schedule the due cohort—not all 4,999 Lords and their party/army payloads—and that cohorts must be subdivided into smaller processing batches.
 
@@ -50,6 +51,20 @@ The previously fixed Worker lifecycle callback wiring is correct on this baselin
 - Any additional world-raid runtime metadata must remain optional fields inside existing rival records and default safely when absent; old saves must continue to load and rehydrate.
 - Existing cohort assignments, global-turn order, AP budgets, AI action selection, party caps, war caps, battle resolution, conquest rules, XP/veterancy, and outcomes must remain unchanged.
 - No record may be skipped, processed twice, or have world-owned state lost because of cohort eviction.
+
+### Implementation and final verification
+
+**Implemented on main:** Commits from `5f00b4bfd03dabcddce64148df7e2297b0b89a41` through final head `73bd1412601cd43f2b59ab4e0a7796706c164caf`.
+
+- New-world initialization no longer builds and registers every rival actor before invoking the first strategic cohort.
+- Daily and initial actor residency is limited to the due nine-way sub-cohort plus the pinned active-world participants. Cohort actor hydration and registration use batches of at most 50 with browser yields.
+- The world raid scheduler uses bulk ID-map upserts and gates new ordinary rival raid decisions and new rival divine-war declarations on the due cohort IDs. Existing active wars, operations, battles, expeditions, and pending conquest decisions continue to use their pinned participants.
+- Off-cohort actor state is persisted into the existing unified Demon Lord record before that actor is removed. Actors are removed incrementally after each saved 50-record batch, then rehydrated when due. Rehydration preserves current world tile, territory/group layout, Vassals, army stacks, HP, cooldown, expedition and raid/war party assignments, and declaration metadata.
+- A bounded 30-second Worker startup watchdog falls back to main-thread simulation only before the first cohort-processing event. It does not time out an active Lord cycle.
+- The Game Menu reports actor-cache preparation, cache persistence/loading, context preparation, Worker startup, batch loading elapsed time, and stale/no-progress warnings.
+- No save format/version, IndexedDB schema/version (remains v1), cloud-save protocol, migration, strategic AI action chooser, AP budget, cohort allocation, battle resolution, conquest rules, XP/veterancy or outcome rules changed.
+
+**Final CI:** GitHub Actions workflow run [#1771](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52218297731), head `73bd1412601cd43f2b59ab4e0a7796706c164caf`: **542 tests passed, 0 failed, 0 skipped**. Main-page JavaScript syntax and embedded dungeon UI syntax checks passed.
 
 ### Acceptance criteria
 
