@@ -1982,7 +1982,16 @@
       divineWarAPLockUntilTurn:Math.max(Number(existing?.divineWarAPLockUntilTurn)||0,Number(actor.divineWarAPLockUntilTurn)||0),
       nationalLeadership:clone(actor.nationalLeadership||existing?.nationalLeadership||{}),
       playstyle:clone(actor.playstyle||existing?.playstyle||{}),
+      hp:Math.max(0,number(actor.hp,number(existing?.hp,actor.maxHp||1))),
+      maxHp:Math.max(1,number(actor.maxHp,number(existing?.maxHp,actor.hp||1))),
       members:list(actor.members||actor.army).map(member=>clone(member)),
+      // Keep authoritative canonical records as well as snapshots: direct-kill
+      // conquest needs actual eligible Vassals and full surviving troop state.
+      vassals:clone(Array.isArray(actor.vassals)?actor.vassals:
+        (existing?.vassals||list(actor.members).filter(member=>member?._raidMemberType==="vassal"))),
+      armies:{...(clone(actor.armies||existing?.armies||{})),
+        stacks:clone(Array.isArray(actor.armies?.stacks)?actor.armies.stacks:
+          (existing?.armies?.stacks||list(actor.members).filter(member=>member?._raidMemberType==="unit")))},
       territoryGroups:clone(actor.territoryGroups||existing?.territoryGroups||[{id:"main",territoryIds:list(actor.territoryIds).map(String),vassalIds:[],unsupervisedSinceDay:null}]),
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
