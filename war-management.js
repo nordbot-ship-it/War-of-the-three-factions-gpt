@@ -817,6 +817,7 @@
       covert: false,
       sourceDemonLordId: id(lord.id),
       surrenderedToDemonLordId: id(victor.id),
+      ownerDemonLordId: id(victor.id),
       surrenderOfferId: id(offerId),
       territoryGroupId: id(groupId),
       stationTerritoryId: id(territoryId),
@@ -872,7 +873,7 @@
     for (const key of [
       "vassalId", "vassalLeaderId", "attachedVassalId", "stackUnitId", "stackLeader",
       "leadsStack", "isTerritoryOverseer", "intelMissionId", "expeditionId",
-      "vassalizedById", "_raidMemberType"
+      "vassalizedById", "_raidMemberType", "sourceDemonLordId", "surrenderOfferId"
     ]) delete unit[key];
     if (sourceStatus === "dead" || sourceStatus === "captured" || sourceStatus === "released") {
       unit.hp = 0;
@@ -1016,6 +1017,8 @@
     surrenderingLord.members = [];
     surrenderingLord.vassals = [];
     surrenderingLord.units = [];
+    surrenderingLord.territoryGroups = [];
+    surrenderingLord.territoryGroupsUnlocked = false;
     surrenderingLord.armies = surrenderingLord.armies && typeof surrenderingLord.armies === "object" ? surrenderingLord.armies : {};
     surrenderingLord.armies.stacks = [];
     surrenderingLord.prisoners = [];
