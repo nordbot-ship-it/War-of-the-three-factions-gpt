@@ -745,6 +745,20 @@ function buildRivalDiplomacyDelta(context,baseline,deltaId){
  return {id:String(deltaId||""),countryBalances:balances,countryIntel,diplomacy:diplomacyDelta,
   transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
 }
+function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
+ if(!lord||!sim?.player)return;
+ sim.player.territoryIds=[...(lord.territoryIds||[])].map(String);
+ sim.player.territoryCount=Math.max(1,Number(lord.territoryCount)||sim.player.territoryIds.length||1);
+ sim.player.territoryGroups=cloneRivalData(lord.territoryGroups||[{id:"main",territoryIds:sim.player.territoryIds,vassalIds:[],unsupervisedSinceDay:null}]);
+ sim.player.territoryGroupsUnlocked=lord.territoryGroupsUnlocked===true||Number(lord.level)>=5;
+ sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
+ sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
+ sim.player.vassalIds=sim.vassals.map(vassal=>String(vassal.id));
+ for(const unit of sim.units||[])if(!unit.vassal)unit.deferRaidProfile=true;
+ if(typeof engine?.prepareRivalDemonLordSimulationState==="function")
+  engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+ return sim;
+}
 async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,onProgress,intelligenceTargets,diplomacyContext,onRecordsSaved,warContext={}}){
  const runtimeStates=new Map();
  const diplomacyBaseline=captureRivalDiplomacyBaseline(diplomacyContext);
@@ -757,6 +771,18 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      lord.divineWarCooldownUntilTurn=Math.max(Number(lord.divineWarCooldownUntilTurn)||0,Number(lock.divineWarCooldownUntilTurn)||0);
      lord.divineWarAPLockStartTurn=Math.max(Number(lord.divineWarAPLockStartTurn)||0,Number(lock.divineWarAPLockStartTurn)||0);
      lord.divineWarAPLockUntilTurn=Math.max(Number(lord.divineWarAPLockUntilTurn)||0,Number(lock.divineWarAPLockUntilTurn)||0);
+     const worldOwned=lock.worldOwnedState;
+     if(worldOwned&&typeof worldOwned==="object"){
+      if(Array.isArray(worldOwned.territoryIds)){
+       lord.territoryIds=[...new Set(worldOwned.territoryIds.map(String))];
+       lord.territoryCount=Math.max(1,Number(worldOwned.territoryCount)||lord.territoryIds.length||1);
+      }
+      if(Array.isArray(worldOwned.territoryGroups))lord.territoryGroups=cloneRivalData(worldOwned.territoryGroups);
+      if(Array.isArray(worldOwned.vassals))lord.vassals=cloneRivalData(worldOwned.vassals);
+      if(worldOwned.armies&&typeof worldOwned.armies==="object")lord.armies=cloneRivalData(worldOwned.armies);
+      if(Number.isFinite(Number(worldOwned.hp)))lord.hp=Math.max(0,Number(worldOwned.hp));
+      if(Number.isFinite(Number(worldOwned.maxHp)))lord.maxHp=Math.max(1,Number(worldOwned.maxHp));
+     }
     }
     return lord;
    });
@@ -780,6 +806,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
       country:"Chaos",countryId:"chaos",lat:0,lng:0
      });
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
      runtimeStates.set(lord.id,sim);
     }
     attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
@@ -820,6 +847,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
       country:"Chaos",countryId:"chaos",lat:0,lng:0
      });
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
      runtimeStates.set(lord.id,sim);
     }
     const copyFields=["territoryGroupId","assignedGroupCommanderId","groupCommandPosture","isTerritoryOverseer","stationTerritoryId","assignedTerritoryId"];
@@ -909,6 +937,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
       country:"Chaos",countryId:"chaos",lat:0,lng:0
      });
      engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
      runtimeStates.set(lord.id,sim);
     }
     attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
