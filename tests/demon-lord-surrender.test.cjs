@@ -247,6 +247,10 @@ test("a surviving Demon Lord's severe divine-war defeat creates a persisted comb
         "war-expedition": {
           id: "war-expedition", status: "in_transit",
           destinationTileId: "C", memberIds: ["player"]
+        },
+        "other-war-expedition": {
+          id: "other-war-expedition", status: "in_transit",
+          destinationTileId: "D", memberIds: ["former-war-party"]
         }
       },
       scheduler: {
@@ -278,6 +282,11 @@ test("a surviving Demon Lord's severe divine-war defeat creates a persisted comb
     expeditionId: "war-expedition",
     status: "awaiting_tactical_resolution"
   };
+  scheduler.pendingOperations["other-war-operation"] = {
+    id: "other-war-operation", operationType: "rival_raid",
+    rivalId: surrendered.id, warId: war.id, expeditionId: "other-war-expedition",
+    status: "in_transit"
+  };
   let popupOffer = null;
   const operation = Scheduler.resolveOperation(world, engineState, "combat-surrender-operation", {
     day: 12,
@@ -296,4 +305,11 @@ test("a surviving Demon Lord's severe divine-war defeat creates a persisted comb
   assert.equal(popupOffer.receivingDemonLordId, "player");
   assert.equal(surrendered.status, "active", "the surviving Lord is not killed while the decision is pending");
   assert.equal(Scheduler.getPendingDemonLordSurrenders(world, 12).length, 1);
+
+  const accepted = Scheduler.resolveDemonLordSurrenderOffer(world,engineState,popupOffer.id,true,12);
+  assert.equal(accepted.accepted,true);
+  assert.equal(surrendered.status,"vassalized");
+  assert.equal(scheduler.pendingOperations["other-war-operation"].status,"resolved");
+  assert.equal(world.expeditions.parties["other-war-expedition"].status,"returned");
+  assert.equal(world.expeditions.parties["other-war-expedition"].missionStatus,"surrendered");
 });
