@@ -654,7 +654,8 @@ test("divided conquest inherits surviving enemy Vassals as Vassals and troop sta
   const result=War.resolveDemonLordDefeat({},{
     defeatedLord:defeated,victoriousDemonLord:victor,reason:"direct_kill",killerType:"demon_lord_or_vassal",
     territoryChoice:"divided",vassalId:"v-overseer",
-    unitsByTerritory:{B:[inheritedVassal,inheritedTroop]}
+    unitsByTerritory:{B:[inheritedVassal,inheritedTroop]},
+    dungeonLayouts:{B:{floors:[{id:"floor-1",width:10,height:10}],rooms:[{id:"captured-room",template:"trap_corridor_horizontal"}],conditions:[]}}
   });
   const group=victor.territoryGroups.find(item=>item.id==="conquered-2");
   const transferredVassal=victor.vassals.find(item=>item.id==="v-inherited");
@@ -665,6 +666,8 @@ test("divided conquest inherits surviving enemy Vassals as Vassals and troop sta
   assert.equal(victor.armies.stacks.some(item=>item.id==="stack-inherited"),true);
   assert.equal(victor.armies.stacks.some(item=>item.id==="v-inherited"),false,
     "Vassal character records must not be flattened into ordinary troop stacks");
+  assert.equal(group.dungeonLayouts.B.rooms[0].id,"captured-room",
+    "a divided conquest preserves the defeated territory's existing dungeon layout");
   assert.equal(result.inheritedUnits.length,2);
   assert.equal(result.deletedUnits.length,0);
 });
