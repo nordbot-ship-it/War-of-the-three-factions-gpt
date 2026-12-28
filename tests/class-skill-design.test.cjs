@@ -60,7 +60,6 @@ test("every class has ten unique active skills, ten unique passives, and five un
 });
 
 test("every class skill has an individual description and every non-self active/ultimate states its exact tile range", () => {
-  const rangePattern = /Target range: up to (\d+) tiles?\./;
   for (const roster of Object.values(catalogue.classes)) {
     for (const [kind, pool] of [["active", roster.active], ["passive", roster.passive], ["ultimate", roster.ultimates]]) {
       assert.equal(new Set(pool.map(skill => skill.description)).size, pool.length,
@@ -68,24 +67,25 @@ test("every class skill has an individual description and every non-self active/
       for (const skill of pool) {
         assert.ok(typeof skill.description === "string" && skill.description.startsWith(skill.name + ":"),
           roster.className + " " + kind + " " + skill.name + " must have a skill-specific description");
-        assert.doesNotMatch(skill.description, /signature technique:|This skill follows the class's|profile\.focus/,
+        assert.doesNotMatch(skill.description, /signature technique:|This skill follows the class's|profile\\.focus/,
           roster.className + " " + kind + " " + skill.name + " must not use generic class boilerplate");
+        const hasRangeText = skill.description.includes("Target range: up to ");
         if (kind === "passive") {
-          assert.match(skill.description, /\d+(?:\.\d+)?%|\d+ percentage points|\d+ points/,
+          assert.match(skill.description, /\\d+(?:\\.\\d+)?%|\\d+ percentage points|\\d+ points/,
             roster.className + " passive " + skill.name + " must state its actual modifier value");
-          assert.doesNotMatch(skill.description, rangePattern,
+          assert.equal(hasRangeText, false,
             roster.className + " passive " + skill.name + " is not a targetable action");
           continue;
         }
         const selfTargeted = skill.targetMode === "self" || skill.ultimateEffect?.scope === "self";
         if (selfTargeted) {
-          assert.doesNotMatch(skill.description, rangePattern,
+          assert.equal(hasRangeText, false,
             roster.className + " self-targeted " + skill.name + " should not display a target range");
         } else {
-          const match = skill.description.match(rangePattern);
-          assert.ok(match, roster.className + " " + kind + " " + skill.name + " must state its target range in tiles");
-          assert.equal(Number(match[1]), Number(skill.range),
-            roster.className + " " + kind + " " + skill.name + " range text must match its existing range field");
+          const range = Math.max(0, Math.floor(Number(skill.range) || 0));
+          const expectedRange = "Target range: up to " + range + " tile" + (range === 1 ? "" : "s") + ".";
+          assert.ok(skill.description.includes(expectedRange),
+            roster.className + " " + kind + " " + skill.name + " expected [" + expectedRange + "] but got [" + skill.description + "]");
         }
       }
     }
