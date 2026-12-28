@@ -5282,14 +5282,18 @@ function blockRatingFor(unit,category="melee") {
     const existing=(existingId&&registry.adventurers[String(existingId)])||
       Object.values(registry.adventurers||{}).find(character=>character?.storyCharacterKey==="vlad_soara");
     if(existing){registry.storyCharacters.vlad_soara=existing.id;return existing;}
-    const russianCountries=Object.values(registry.countries||{}).filter(country=>
-      String(country.origin||"").trim().toLowerCase()==="russian"&&Number(country.reservePopulation)>0);
-    if(!russianCountries.length)return null;
-    const country=russianCountries[Math.floor(Math.random()*russianCountries.length)];
+    const eligibleRussianCountries=Object.values(registry.countries||{}).filter(country=>{
+      if(String(country.origin||"").trim().toLowerCase()!=="russian")return false;
+      const hasParty=(country.partyIds||[]).some(id=>{
+        const candidate=registry.parties[String(id)];
+        return candidate&&Array.isArray(candidate.memberIds)&&candidate.memberIds.length<20;
+      });
+      return Number(country.reservePopulation)>=(hasParty?1:2);
+    });
+    if(!eligibleRussianCountries.length)return null;
+    const country=eligibleRussianCountries[Math.floor(Math.random()*eligibleRussianCountries.length)];
     const party=(country.partyIds||[]).map(id=>registry.parties[String(id)]).find(item=>
       item&&Array.isArray(item.memberIds)&&item.memberIds.length<20);
-    const reserveNeeded=party?1:2;
-    if(Number(country.reservePopulation)<reserveNeeded)return null;
     const vlad=makePersistentAdventurer(s,registry,country,"E",{
       id:"story-vlad-soara",className:"Swordsman",name:"Vlad Soara",firstName:"Vlad",lastName:"Soara",sex:"Male",
       storyCharacterKey:"vlad_soara"
