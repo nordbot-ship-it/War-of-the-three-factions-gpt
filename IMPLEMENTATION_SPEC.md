@@ -1,3 +1,44 @@
+## Current task — Show Rival Demon Lord simulation progress in the three-line Game Menu (2026-12-27)
+
+**Status:** User-requested UI correction. Requirements recorded before source-code edits. Scope is limited to progress visibility; it does not change rival AI scheduling or execution.
+
+**Verified repository baseline:** `main` commit `56a4ea77629c5013cc7a58f96f1721f6eb544b5f`. Relevant current files inspected: `index.html`, `dev.html`, `demon-lord-simulation.js`, `rival-runner.js`, `rival-worker.js`, `README.txt`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and the existing implementation records. The main-page header containing `#topStatus` is hidden while in-game; the existing three-line navigation button opens the `#menu` screen.
+
+### Confirmed requirements from this chat
+
+1. Display the Rival Demon Lord simulation readout inside the existing Game Menu opened by the three-line (hamburger) button.
+2. Do not add a persistent progress display to the World Map / normal game screen. The progress readout must not distract from gameplay.
+3. Clearly distinguish **Demon Lord generation/storage progress** (up to 4,999 / 4,999) from the **strategic simulation pass** (the current scheduled sub-cohort and its own processed / total count). Completing generation must never be labelled as completing the strategic simulation.
+4. Show the current simulation turn, sub-cohort (for example A1), and that sub-cohort's processed / total count; show a clear starting, running, completed, idle, or failed state as applicable.
+5. Keep the displayed values current while the menu is open, and show the most recent state immediately when the player opens the menu during or after processing.
+6. Preserve the existing save format, IndexedDB schema/version, simulation work, and save/turn gating. No save migration or gameplay-balance changes.
+
+### Repository-verified behavior relevant to this task
+
+- `initializeRivalDemonLordCohorts()` generates and persists the 4,999 rival records, reporting generation progress separately.
+- `processRivalDemonLordCohorts()` subsequently runs the scheduled strategic pass. Its worker reports per-sub-cohort progress through `runRivalTurnsInBackground()`; the progress includes global turn, sub-cohort ID, processed count, and total count.
+- The current progress callback writes only to `#topStatus`. CSS hides the main header during in-game navigation, so the readout is not visible while playing.
+- The existing three-line button opens the `#menu` screen, which currently contains the save, return-to-game, and main-menu controls.
+- Saving and ending the turn are intentionally gated while rival simulation is active or has failed; those conditions are not changed by this task.
+
+### Planned change set
+
+- `index.html`: add a compact Rival Demon Lord status panel to the existing `#menu` screen; keep it out of the World and Dungeon screens. Track the current generation/simulation progress in runtime UI state, update the panel from generation and worker progress callbacks, and refresh it when the menu opens. Retain clear phase labels and handle completion/failure/idle states without changing the existing simulation lock.
+- `tests/rival-simulation-menu-progress.test.cjs` (or an equivalent focused test in the existing suite): verify that the panel lives inside the Game Menu, that the World screen receives no new permanent progress panel, and that generation and strategic simulation are exposed as distinct phases with turn/sub-cohort/count information.
+- `IMPLEMENTATION_LOG.md`: record actual implementation, test results, and commit after verification.
+- `DESIGN_DECISIONS.md`: no change planned; this is a UI presentation correction, not a new durable gameplay rule.
+
+### Acceptance criteria
+
+- Opening the three-line Game Menu during rival simulation displays the current phase and progress.
+- The strategic simulation readout distinguishes the current sub-cohort pass from the 4,999-record generation stage.
+- Progress continues to refresh while the menu remains open and is up to date when the menu is opened after processing has begun.
+- No persistent simulation progress is added to the World Map / normal gameplay screen.
+- No save serialization, save format, IndexedDB schema/version, simulation scheduling, AI decisions, or turn/save gating behavior changes.
+- Focused tests and configured CI/syntax checks pass; actual results and final commit are recorded.
+
+---
+
 ## Current task — Login-free cross-device single-player cloud saves (2026-12-27)
 
 **Status:** Approved by the user. The cloud-save source, SQL migration, UI integration, tests, and documentation are implemented. GitHub Actions run #52196782437 passed **521/521 tests**, with both JavaScript syntax checks passing. Supabase project activation remains pending.  
