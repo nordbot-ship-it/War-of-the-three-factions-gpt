@@ -1,7 +1,7 @@
 ## Current task — Rival Demon Lord territory-group decision-making and delegated group command (2026-12-27)
 
-**Status:** Requirements recorded on `main`; gameplay implementation is awaiting the user's approval of the exact change set below. No gameplay/source file has been edited for this task.  
-**Verified baseline:** `main` commit `57d57ae6b6a073268c947f5220b5df7b02fcf5b5` (2026-12-27 Pacific time / 2026-12-28 UTC).  
+**Status:** Approved by the user; implementation in progress.  
+**Verified implementation baseline:** `main` commit `aa000800f32046a6e6f265ed3d2827f627aacded` (2026-12-27 Pacific time / 2026-12-28 UTC).  
 **Inspected files:** `README.txt`, `war-management.js`, `world-raid-scheduler.js`, `demon-lord-simulation.js`, `rival-runner.js`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and the relevant territory/conquest tests in `tests/war-management.test.cjs`, `tests/war-campaign-integration.test.cjs`, and `tests/demon-lord-simulation.test.cjs`.  
 **Save constraint:** No database-version bump, IndexedDB version change, destructive migration, or breaking save-format change. Any decision/review metadata must be optional and default safely for older saves.
 
@@ -21,7 +21,7 @@
 2. After a rival directly kills a hostile Demon Lord, it should usually prefer a divided outcome when a valid overseer is available, because that preserves the defeated Lord's surviving troops and gives the victor another Vassal-led command group.
 3. Afterward, the AI must periodically reconsider whether to keep each division or absorb it, using the Demon Lord's personality and the strategic value of the group.
 4. Division has a real and substantial opportunity cost: every additional separated group halves the parent's effective AP again. The decision must account for this cost rather than treating division as free.
-5. A divided group's overseer is intended to act as an autonomous sub-lord with an independent decision process and authority over the group's own troops. It must not issue orders for troops or territories belonging to another group.
+5. A divided group's overseer acts as an autonomous sub-lord with an independent decision process and authority over the group's troops and dungeon layouts. It must not issue orders for troops or modify dungeon layouts belonging to another group. **The Vassal receives no separate AP, does not increase the Demon Lord's AP, and does not spend or regenerate the parent's AP.** The existing AP reduction from maintaining multiple groups remains unchanged. Group management is a delegated command/organization process, not a second AP economy.
 6. Voluntary absorption/consolidation must return and preserve the group's troops and Vassals under the main group. It must not reuse the conquest-absorption path that deletes inherited forces.
 7. Retain existing eligibility, ownership, troop inheritance, player choice, war party limits, and save-compatibility rules unless this specification explicitly changes them.
 
@@ -41,8 +41,8 @@
 
 3. **`demon-lord-simulation.js` and `rival-runner.js` — reassessment and delegated command**
    - Reassess existing groups on a periodic strategic cadence; proposed initial cadence is every **30 in-game days**, with at most one voluntary group consolidation decision per group per review. Persist the last-review/decision marker only as optional metadata on the existing Demon Lord scheduler record.
-   - Add one bounded group-level military-management decision pass for each active non-main group during its overseer/Demon Lord strategic cycle. The overseer uses its own available personality/playstyle information (with a deterministic fallback when an older Vassal record lacks a full profile) and may manage only units and territories assigned to that group.
-   - Keep the main Demon Lord's existing dungeon-building/economy action loop intact. The delegated pass is for group-local world troop/party management and defense; it must not create duplicate parent actions or allow a subordinate to spend the parent's AP twice.
+   - Add one bounded group-level command pass for each active non-main group. The overseer uses its own personality/playstyle data (deterministic fallback for legacy Vassals) to organize only that group's existing troops, garrisons, party assignments, and dungeon layout. Group dungeon layouts are stored in the existing group record and routed to the matching owned dungeon site so they affect that territory's defensive simulation.
+   - The overseer receives no AP pool and performs no AP-costing actions. It does not add to or consume the parent Demon Lord's AP. The parent continues to run its existing AP-limited dungeon/economy action loop, while delegated group command handles local organization and layout management only.
    - Preserve the existing ordinary three-party non-war expedition cap and ten-party-per-side war cap. Group autonomy does not raise either cap.
 
 4. **Regression tests**
@@ -67,7 +67,7 @@
 - Player-directed conquest, forced unstaffed collapse, existing war caps, and older save compatibility remain intact.
 - Full CI and targeted regressions pass with zero unreported failures.
 
-**Approval gate:** Do not edit gameplay/source files until the user explicitly approves this change set. The 30-day reassessment cadence and the bounded delegated scope (group-local world troop/party management and defense; no duplicate dungeon-building/economy loop) are proposed implementation defaults, not previously specified numeric/design decisions.
+**Approval:** The user approved implementation and explicitly clarified that the Vassal gets no additional AP; the overseer can organize the troops and dungeon layouts within its assigned territory group. The 30-day reassessment cadence remains the agreed implementation default. No gameplay-code approval gate remains.
 
 ---
 
