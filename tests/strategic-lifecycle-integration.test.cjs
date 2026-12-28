@@ -24,6 +24,7 @@ const Simulation = require("../demon-lord-simulation.js");
 const {
   runRivalTurns,
   buildRivalDemonLordWorldRaidActor,
+  mergeRivalDemonLordWorldRaidActor,
   applyRivalDemonLordRaidRosterToSimulation
 } = require("../rival-runner.js");
 const Scheduler = require("../world-raid-scheduler.js");
@@ -620,6 +621,60 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
   assert.equal(expedition.destinationTileId, "C");
   assert.equal(expedition.kind, "adventurer");
   assert.ok(dispatched.events.some(event => event.type === "party_dispatched") || expedition.status === "in_transit");
+});
+
+
+test("cohort rehydration restores world-raid location, cooldown, party slots, and war metadata", () => {
+  const record = {
+    id: "cohort-rehydrate-lord",
+    name: "Cohort Rehydrate Lord",
+    homeTerritoryId: "A",
+    territoryIds: ["A", "B"],
+    territoryCount: 2,
+    cohortId: "B",
+    subCohortId: "B2",
+    status: "active",
+    level: 1,
+    hp: 100,
+    maxHp: 100,
+    scheduler: { lastSimulatedGlobalTurn: 6 },
+    worldRaidState: {
+      tileId: "B",
+      nextDecisionDay: 19,
+      currentExpeditionId: "expedition-live",
+      raidPartyMemberIds: { "1": ["vassal-1"] },
+      warPartyMemberIds: { "2": ["vassal-2"] },
+      lastDivineWarDeclarationTurn: 12
+    }
+  };
+  const hydrated = buildRivalDemonLordWorldRaidActor(record, 7);
+  assert.equal(hydrated.tileId, "B");
+  assert.equal(hydrated.cohortId, "B");
+  assert.equal(hydrated.subCohortId, "B2");
+  assert.equal(hydrated.nextDecisionDay, 19);
+  assert.equal(hydrated.currentExpeditionId, "expedition-live");
+  assert.deepEqual(hydrated.raidPartyMemberIds, { "1": ["vassal-1"] });
+  assert.deepEqual(hydrated.warPartyMemberIds, { "2": ["vassal-2"] });
+  assert.equal(hydrated.lastDivineWarDeclarationTurn, 12);
+
+  const worldOwnedActor = {
+    ...hydrated,
+    tileId: "C",
+    nextDecisionDay: 23,
+    raidPartyMemberIds: { "3": ["vassal-3"] },
+    warPartyMemberIds: { "4": ["vassal-4"] }
+  };
+  const refreshed = mergeRivalDemonLordWorldRaidActor(worldOwnedActor, {
+    ...hydrated,
+    tileId: "B",
+    nextDecisionDay: 8,
+    raidPartyMemberIds: {},
+    warPartyMemberIds: {}
+  });
+  assert.equal(refreshed.tileId, "C", "the current scheduler location wins over a stale cohort snapshot");
+  assert.equal(refreshed.nextDecisionDay, 23);
+  assert.deepEqual(refreshed.raidPartyMemberIds, { "3": ["vassal-3"] });
+  assert.deepEqual(refreshed.warPartyMemberIds, { "4": ["vassal-4"] });
 });
 
 test.after(async () => {
