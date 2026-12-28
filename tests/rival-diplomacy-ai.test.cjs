@@ -333,6 +333,12 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
     }
   };
   RivalRunner.attachRivalDemonLordDiplomacyContext(sim, lord, context);
+  const attachedWorldObjects = {
+    namedAdventurers: sim.world.order.namedAdventurers,
+    countryIntel: sim.world.intelligence.order.countries.neighbor,
+    market: sim.world.intelligence.market,
+    diplomacy: sim.world.diplomacy
+  };
   const ownerId = sim.player.id;
   const initialCountryGold = context.namedAdventurers.countries.neighbor.intelTreasury;
   sim.world.order.namedAdventurers.countries.neighbor.intelTreasury -= 125;
@@ -398,6 +404,19 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
   sim.world.diplomacy.lastProcessedDay = 20;
   sim.world.diplomacy.resolutionSequence = 14;
   sim.world.diplomacy.fearRelations[leaderId + "::" + ownerId] = 41;
+
+  // The same Lord asks for available actions and executes multiple actions in
+  // one cycle. Re-attaching the identical canonical context must not replace
+  // its live copies or discard changes made since the first attachment.
+  RivalRunner.attachRivalDemonLordDiplomacyContext(sim, lord, context);
+  assert.strictEqual(sim.world.order.namedAdventurers, attachedWorldObjects.namedAdventurers,
+    "the shared Adventurer registry must be attached only once per Lord simulation");
+  assert.strictEqual(sim.world.intelligence.order.countries.neighbor, attachedWorldObjects.countryIntel,
+    "the Lord's in-progress country intelligence must not be overwritten");
+  assert.strictEqual(sim.world.intelligence.market, attachedWorldObjects.market,
+    "the Lord's in-progress market transactions and delivery ledger must not be overwritten");
+  assert.strictEqual(sim.world.diplomacy, attachedWorldObjects.diplomacy,
+    "the Lord's in-progress treaties and proposals must not be overwritten");
 
   RivalRunner.mergeRivalDemonLordSimulationWorldIntoContext(context, sim.world, ownerId);
   assert.equal(context.namedAdventurers.countries.neighbor.intelTreasury, initialCountryGold - 125);

@@ -76,7 +76,7 @@ async function initializeWorker(){
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'engine.js?v=class-skill-redesign-20261228-3',
    'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
-   'rival-runner.js?v=rival-worker-handoff-20261228-1');
+   'rival-runner.js?v=rival-context-once-20261228-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
