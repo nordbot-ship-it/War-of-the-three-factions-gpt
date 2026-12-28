@@ -101,7 +101,9 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  if (Array.isArray(existing.territoryIds)) {
   actor.territoryIds = [...existing.territoryIds];
   actor.territoryCount = actor.territoryIds.length;
-  actor.tileId = actor.territoryIds[0] || "";
+  // The scheduler owns the current location; the first owned territory is not
+  // necessarily where a travelling or recently returned Lord is stationed.
+  actor.tileId = String(existing.tileId || actor.tileId || actor.territoryIds[0] || "");
  }
  const mergeById=(incoming,prior)=>{
   const records=new Map((Array.isArray(prior)?prior:[]).map(item=>[String(item?.id||""),JSON.parse(JSON.stringify(item))]));
