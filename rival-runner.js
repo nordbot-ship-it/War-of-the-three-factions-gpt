@@ -97,7 +97,7 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  actor.divineWarAPLockUntilTurn=Math.max(Number(actor.divineWarAPLockUntilTurn)||0,Number(existing.divineWarAPLockUntilTurn)||0);
  // Territorial battle results are world-owned. Worker refreshes must not
  // restore a dead Lord or territories already liberated/conquered.
- if (existing.status === "dead") actor.status = "dead";
+ if (["dead","vassalized","surrendered"].includes(String(existing.status||"").toLowerCase())) actor.status = String(existing.status).toLowerCase();
  if (Array.isArray(existing.territoryIds)) {
   actor.territoryIds = [...existing.territoryIds];
   actor.territoryCount = actor.territoryIds.length;
@@ -110,9 +110,17 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
   for(const item of Array.isArray(incoming)?incoming:[])if(item?.id)records.set(String(item.id),JSON.parse(JSON.stringify(item)));
   return [...records.values()];
  };
- actor.vassals=mergeById(actor.vassals,existing.vassals);
- actor.armies={...(existing.armies||{}),...(actor.armies||{}),
-  stacks:mergeById(actor.armies?.stacks,existing.armies?.stacks)};
+ if (["vassalized","surrendered"].includes(String(existing.status||"").toLowerCase())) {
+  actor.vassals=[];actor.members=[];actor.units=[];actor.armies={...(actor.armies||{}),stacks:[]};
+  actor.territoryIds=[];actor.territoryCount=0;actor.tileId="";actor.currentExpeditionId=null;
+ } else {
+  actor.vassals=mergeById(actor.vassals,existing.vassals);
+  actor.armies={...(existing.armies||{}),...(actor.armies||{}),
+   stacks:mergeById(actor.armies?.stacks,existing.armies?.stacks)};
+ }
+ actor.ap={...(actor.ap||{}),...(existing.ap||{}),
+  surrenderBonus:Math.max(Number(actor.ap?.surrenderBonus)||0,Number(existing.ap?.surrenderBonus)||0)};
+ actor.surrenderAPBonus=Math.max(Number(actor.surrenderAPBonus)||0,Number(existing.surrenderAPBonus)||0,Number(actor.ap.surrenderBonus)||0);
  // Merge persistent group layouts while keeping world-owned territory membership.
  // A prior satellite disappears only when its territories are now explicitly
  // included in an incoming group (the voluntary-consolidation signal).
@@ -433,7 +441,7 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const members = buildRivalDemonLordRaidMembers(lord, { marching: true });
  const recordStatus = String(lord.status || "active").toLowerCase();
  const simulated = Math.max(0, Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn) || 0)) > 0;
- const isDead = recordStatus === "dead" || leaderHp <= 0;
+ const isDead = ["dead","vassalized","surrendered"].includes(recordStatus) || leaderHp <= 0;
  // New records wait for a strategic turn; after that only eligible march members
  // are projected. Ordinary home-garrison stacks remain in the unified database.
  const isEligible = !isDead && recordStatus === "active" && simulated && members.length > 0;
@@ -453,6 +461,7 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   tileId: territoryId, territoryIds, territoryCount:territoryIds.length,
   cohortId:lord.cohortId||null,subCohortId:lord.subCohortId||null,
   level:Math.max(1,Math.floor(Number(lord.level)||1)),rank:String(lord.rank||"E"),
+  ap:JSON.parse(JSON.stringify(lord.ap||{})),surrenderAPBonus:Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0),
   divineWarCooldownUntilTurn:Math.max(0,Number(lord.divineWarCooldownUntilTurn)||0),
   divineWarAPLockStartTurn:Math.max(0,Number(lord.divineWarAPLockStartTurn)||0),
   divineWarAPLockUntilTurn:Math.max(0,Number(lord.divineWarAPLockUntilTurn)||0),
