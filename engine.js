@@ -8319,7 +8319,7 @@ function blockRatingFor(unit,category="melee") {
     const legacyManaCost=(!skill.costs&&!skill.resourceCosts&&!skill.hpCost&&!skill.hpCostPercent&&!physical)
       ?manaCostForSpell(s.player,{strength:preDefenseBase||baseSpellDamage,duration:Math.max(0,...(skill.statusEffects||[]).map(effect=>Number(effect.duration)||0))}):0;
     const costSituation={hp:Number(s.player.hp)||0,maxHp:Number(s.player.maxHp)||Number(s.player.baseMaxHp)||100,
-      stamina:Number(s.player.stamina)||0,mana:Number(s.player.mana)||0,bp:Number(b.bp)||0,
+      stamina:Number(s.player.stamina)||0,mana:Number(s.player.mana)||0,bp:b.infiniteBP?Infinity:(Number(b.bp)||0),
       staminaCostMultiplier:passiveCosts.staminaCostMultiplier,manaCostMultiplier:passiveCosts.manaCostMultiplier,
       dynamicManaCost:legacyManaCost};
     const skillCosts=window.GameSkillSystem?.resolveSkillCosts
