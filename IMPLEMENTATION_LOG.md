@@ -1937,3 +1937,50 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 - Existing saved full skill definitions continue to reconcile against the current catalogue by stable skill ID. No `engine.js` save logic, save format/version, IndexedDB schema/version, cloud-save protocol, or migration was changed.
 - The class catalogue data and all 185 class entries remain unchanged. The resource model remains HP, stamina, mana, and BP.
 
+
+
+## 2026-12-28 — Demon Lord surrender, forced division, Vassal conversion, and combat decision popup
+
+**Status:** Implemented on `main`; full configured CI passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, commit `0eadacbb4ddbfe921e5f6249ce37ec76c4a359f2`.  
+**Final tested source head:** `740699407188c5348c4d3b94f60a0e65909ad105`.  
+**GitHub Actions:** [Tactical skill AI checks run #1908](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52379848789) — **577 passed, 0 failed, 0 skipped**. Parent-page JavaScript syntax and embedded dungeon UI JavaScript syntax checks passed.
+
+### Implemented
+
+- Added one persisted, stable-ID surrender offer/response lifecycle used by Diplomacy and world-war combat. Duplicate pending offers are reused; an offer can be settled only once; stale offers are invalidated if either Lord is no longer alive and independent.
+- Added a Diplomacy **Demon Lords** section with pending incoming surrender offers, accept/execute decisions, and a surrender offer action for identified rival Lords. The known-Lord list is derived from existing Demon Lord intelligence dossiers rather than exposing undiscovered rivals.
+- Severe non-lethal **Defeat** or **Crushing Defeat** in a Demon Lord-versus-Demon Lord divine-war battle creates a combat surrender offer when the losing Lord survives. Directly killed Lords do not receive a surrender offer.
+- A player recipient sees a blocking, full-screen popup in the active dungeon combat screen with **Accept Surrender** and **Decline & Execute**. The popup resolves the same persisted offer as Diplomacy and blocks further combat input until answered. Rival AI recipients make an immediate deterministic personality/eligibility decision rather than leaving a pending player action.
+- Acceptance always creates a divided/satellite territory group; no Absorb choice is shown. The surrendered Lord becomes an A-rank Vassal of his selected ordinary race. The conversion retains the character's name, level, XP/SP, stat investments, skills, equipment, injuries, and individual combat data, while removing the old independent Demon Lord identity/ownership.
+- All surviving ordinary army units transfer to the recipient and the new group. Every former Vassal of the surrendering Lord is demoted to one ordinary unit, removed from Vassal ownership/capacity, and transferred with the group's roster. Stale Vassal leader/attachment references are removed from formerly attached troop stacks.
+- Existing per-territory dungeon layouts transfer with the new group. Acceptance is preflighted against the existing level-five group unlock and separate living main-group Vassal staffing rule. Failed preflight leaves both Lords and ownership unchanged.
+- The recipient receives a permanent cumulative **+100 maximum AP** per accepted offer, keyed by offer ID. Player AP remains numeric; the player's AP-capacity recalculation includes the additive bonus. Rival strategic AP calculation and cohort synchronization preserve the same bonus.
+- Other outstanding war operations and expeditions are recalled when surrender is accepted. A surrendered rival is excluded from future independent Demon Lord war declarations and targets, and cohort refreshes cannot restore the old independent status or ownership.
+- Declining executes the surrendering Lord via the existing direct-Demon-Lord defeat route. Ordinary kill-based Absorb/Keep Divided and troop-retention behavior is unchanged.
+
+### Files changed
+
+- Runtime: `engine.js`, `war-management.js`, `world-raid-scheduler.js`, `demon-lord-simulation.js`, `rival-runner.js`, `index.html`, `diplomacy-ui.js`, and `dev.html`.
+- Regression coverage: new `tests/demon-lord-surrender.test.cjs`, plus its inclusion in `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md`; this implementation record is updated here after verification.
+
+### Regression coverage and validation
+
+Eight focused surrender regressions pass:
+1. Vampire, Fairy, and Dragon surrender conversion to A-rank race Vassals with forced division.
+2. Transfer of surviving armies and former-Vassal demotion, including removal of stale attachment links.
+3. Exactly-once +100 permanent maximum AP reward and rival AP calculation.
+4. Atomic rejection when the recipient cannot keep the main group staffed.
+5. Persisted offer and player acceptance into the live Vassal roster.
+6. Decline/execute through the ordinary direct-conquest settlement.
+7. Severe combat defeat creates the persisted offer and fires the combat popup callback while leaving the surviving Lord alive pending a choice; accepted resolution recalls other expeditions in that war.
+8. A surrendered rival is no longer eligible to declare or receive independent Demon Lord wars.
+
+The full configured workflow passed **577/577 tests** at the final tested source head. The parent page and embedded dungeon UI syntax checks both passed.
+
+### Compatibility and remaining verification
+
+- No save-format version, IndexedDB schema/version, cloud-save protocol, or migration change was made. New offer, AP-bonus, ownership, and status fields are additive to existing saved state.
+- Ordinary direct-kill conquest rules, human-country diplomacy, human-human peace, normal Vassal recruitment, and unrelated prisoner/capture behavior were not changed.
+- Automated tests and syntax checks passed. A live browser gameplay session exercising the full world-war → combat popup → accept/decline sequence was not performed in this verification.
