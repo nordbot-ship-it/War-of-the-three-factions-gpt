@@ -273,3 +273,9 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Aura Knight remains a predominantly physical longsword specialist with eight Aura Blade/longsword attack techniques and two self-buffs. Its martial/aura techniques can combine stamina and mana. Its five level-100 personal Worlds are Last Flame, Unanswered Vow, Absolute Edge, Thousand Steps, and Distant Horizon. The Unanswered Vow is a deterministic one-character execution against an active enemy character, including bosses; it does not target structures.
 - Player Demon Lords, allied Adventurers/Vassals, invading human Adventurers, and eligible creature actors use their current unlocked skills through shared tactical cost and combat execution rules. All class passives recorded as unlocked in a character's progression remain active after specialization, including passives from former classes.
 - Existing saves keep their format and IndexedDB schema/version. Saved full skill definitions refresh from the current catalogue by stable skill ID on load, while unmatched legacy definitions remain available. This design introduces no save migration or destructive skill-data conversion.
+
+## Catalogue-wide skill names and descriptions — 2026-12-28
+
+- Class skill names are concise standalone titles that describe the specific move, passive benefit, or ultimate mechanic. They do not repeat the class name, broad role/discipline label, or decorative class-focus suffix.
+- Each active, passive, and ultimate description is specific to its own definition. Active and ultimate descriptions disclose the actual target range in tiles unless the skill targets only its user; passive descriptions state their real recorded stat modifiers and values.
+- This is a catalogue presentation contract, not a combat rebalance. Existing skill IDs, ranges, target scopes, costs, damage/healing/shield values, status payloads, progression, ultimate ownership, and save compatibility remain unchanged.
