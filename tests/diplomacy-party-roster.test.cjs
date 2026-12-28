@@ -1,6 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
@@ -27,6 +26,7 @@ window.GameClassCatalog = classDefinitions;
 window.GameSkillCatalogue = catalogue;
 require("../engine.js");
 const E = window.GameEngine;
+require("../diplomacy-ui.js");
 
 const countries = [
   { id: "russian-a", name: "Russian Realm A", origin: "Russian", startingAdventurerPopulation: 20000 },
