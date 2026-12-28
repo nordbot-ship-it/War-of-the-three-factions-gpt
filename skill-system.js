@@ -99,7 +99,7 @@
       const statusEffects=category==="Tank"?(i===1?[{key:"weakened",chance:0.35,amount:15}]:i===2?[{key:"taunted",chance:0.85,duration:2}]:i===3?[{key:"encouraged",chance:1,duration:2}]:i===5?[{key:"slowed",chance:0.35,duration:2}]:i===6?[{key:"rallied",chance:1,duration:2}]:i===7?[{key:"encouraged",chance:1,duration:2}]:i===8?[{key:"powered_up",chance:1,duration:2}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):category==="Healer"?(i===5?[{key:"regenerating",chance:0.8,amount:20}]:i===8?[{key:"cleansed",chance:1,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):category==="Support"?(i===0?[{key:"rallied",chance:1,duration:2}]:i===2?[{key:"inspired",chance:1,duration:2}]:i===3?[{key:"encouraged",chance:1,duration:2}]:i===5?[{key:"regenerating",chance:0.8,amount:20}]:i===6?[{key:"cleansed",chance:1,duration:1}]:i===8?[{key:"hastened",chance:1,duration:2}]:i===9?[{key:"inspired",chance:1,duration:2}]:[]):i===2?[{key:"bleeding",chance:0.2,amount:8+i*2}]:i===3?[{key:"weakened",chance:0.3,amount:12}]:i===4?[{key:"burning",chance:0.25,amount:10}]:i===5?[{key:"slowed",chance:0.25,duration:2}]:i===6?[{key:"stunned",chance:0.12,duration:1}]:i===9?[{key:"inspired",chance:1,duration:2}]:[];
       const baseHealing=support&&category==="Healer"&&[3,4,5,7,9].includes(i)?25+i*8:0,baseShield=support&&(category==="Tank"||category==="Healer"&&i===6||category==="Support"&&[1,4,7].includes(i))?30+i*7:0;
       return {
-        id:id+".active."+String(i+1).padStart(2,"0"),name:(CATEGORY_SKILL_NAMES[category]?.[i]||form[0]),description:form[1],classId:id,className:name,category,
+        id:id+".active."+String(i+1).padStart(2,"0"),name:(CATEGORY_SKILL_NAMES[category]?.[i]||form[0]),description:"",classId:id,className:name,
         kind:"active",actionType,damageMultiplier:physical?1.15+i*.08:null,baseDamage:spell?18+i*5:0,
         baseHealing,baseShield,
         accuracy:Math.max(45,Math.min(100,(actionType==="physical"?100:actionType==="ranged"?90:spell?80:70)+[0,-10,5,-5,0,5,-10,0,5,-5][i])),
@@ -109,12 +109,14 @@
         tags:[category.toLowerCase().replace(/ /g,"_"),actionType,form[0].toLowerCase().replace(/ /g,"_"),...(support?["defensive",...(baseHealing>0?["healing"]:[]),...(baseShield>0?["shielding"]:[]),...(statusEffects.length?["buff"]:[])]:["offensive"]),...(statusEffects.some(e=>["stunned","slowed","weakened","rooted","silenced","frozen","fearful","petrified","crippled","disoriented","taunted"].includes(e.key))?["control"]:[])]
       };
     });
+    for(const skill of active)skill.description=describeActiveSkill(skill);
     const passiveMods=[
       {staminaCostMultiplier:.95},{damageReduction:.04},{accuracy:2},{magicDamageMultiplier:1.05},
       {affinityDamageMultiplier:1.08},{damageMultiplier:1.03},{damageReduction:.03},{manaCostMultiplier:.95},
       {damageMultiplier:1.04},{healingMultiplier:1.05}
     ];
-    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:form[0],description:form[1],classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
+    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:form[0],description:"",classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
+    for(const skill of passive)skill.description=describePassiveSkill(skill);
     return {classId:id,className:name,category,rank,active,passive,preferredWeaponTypes:preferredWeaponTypesForClass(c),skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
   }
   const AUTHORED_ACTIVE_SUFFIXES = Object.freeze({
@@ -314,16 +316,16 @@
     return String(plan.types||"").split("").slice(0,10).map(code=>decode[code]||"physical");
   }
   const AURA_KNIGHT_ACTIVE = Object.freeze([
-    {name:"Aura Blade: Crescent Severance",actionType:"ranged",damageMultiplier:1.45,range:5,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.35,amount:12}]},
-    {name:"Aura Blade: Horizon Split",actionType:"ranged",damageMultiplier:1.58,range:6,costs:{hp:0,stamina:18,mana:24},isMagical:true,statusEffects:[{key:"weakened",chance:.3,amount:12}]},
-    {name:"Absolute Edge: Armour-Splitting Draw",actionType:"physical",damageMultiplier:1.78,range:1,costs:{hp:0,stamina:26,mana:22},isMagical:true,statusEffects:[{key:"rended",chance:.65,amount:18}]},
-    {name:"Thousandfold Cut",actionType:"physical",damageMultiplier:1.48,range:1,costs:{hp:0,stamina:24,mana:8},isMagical:false,statusEffects:[{key:"bleeding",chance:.4,amount:12}]},
-    {name:"Worldline Step: Flash Advance",actionType:"physical",damageMultiplier:1.34,range:2,costs:{hp:0,stamina:16,mana:14},isMagical:true,statusEffects:[{key:"disoriented",chance:.25,duration:1}]},
-    {name:"Aura Blade: Returning Edge",actionType:"ranged",damageMultiplier:1.38,range:5,costs:{hp:0,stamina:12,mana:16},isMagical:true,statusEffects:[{key:"marked",chance:.5,duration:2}]},
-    {name:"Severing Draw: Unbroken Line",actionType:"physical",damageMultiplier:1.62,range:1,costs:{hp:0,stamina:22,mana:12},isMagical:true,statusEffects:[{key:"weakened",chance:.35,amount:14}]},
-    {name:"Sword Echo: Second Horizon",actionType:"ranged",damageMultiplier:1.42,range:4,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.3,amount:10}]},
-    {name:"Aura Mantle: The Unbroken Self",actionType:"support",targetMode:"self",damageMultiplier:null,range:1,costs:{hp:0,stamina:0,mana:24},isMagical:true,statusEffects:[{key:"fortified",chance:1,duration:2},{key:"powered_up",chance:1,duration:2}]},
-    {name:"Body of the Unbroken Star",actionType:"support",targetMode:"self",damageMultiplier:null,range:1,costs:{hp:0,stamina:12,mana:28},isMagical:true,statusEffects:[{key:"hastened",chance:1,duration:2},{key:"inspired",chance:1,duration:2}]}
+    {name:"Crescent Severance",description:"Projects a crescent-shaped Aura Blade slash that can strike an enemy up to 5 tiles away. Has a 35% chance to Rend the target.",actionType:"ranged",damageMultiplier:1.45,range:5,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.35,amount:12}]},
+    {name:"Horizon Split",description:"Unleashes a powerful projected Aura Blade slash that can strike an enemy up to 6 tiles away. Has a 30% chance to Weaken the target.",actionType:"ranged",damageMultiplier:1.58,range:6,costs:{hp:0,stamina:18,mana:24},isMagical:true,statusEffects:[{key:"weakened",chance:.3,amount:12}]},
+    {name:"Armor-Splitting Draw",description:"Draws the longsword through a nearby enemy with an aura-coated cut. Has a 65% chance to Rend the target.",actionType:"physical",damageMultiplier:1.78,range:1,costs:{hp:0,stamina:26,mana:22},isMagical:true,statusEffects:[{key:"rended",chance:.65,amount:18}]},
+    {name:"Thousandfold Cut",description:"Delivers a rapid succession of close-range sword cuts. Has a 40% chance to cause Bleeding.",actionType:"physical",damageMultiplier:1.48,range:1,costs:{hp:0,stamina:24,mana:8},isMagical:false,statusEffects:[{key:"bleeding",chance:.4,amount:12}]},
+    {name:"Flash Advance",description:"Surges forward with an aura-reinforced step and strikes an enemy up to 2 tiles away. Has a 25% chance to Disorient the target.",actionType:"physical",damageMultiplier:1.34,range:2,costs:{hp:0,stamina:16,mana:14},isMagical:true,statusEffects:[{key:"disoriented",chance:.25,duration:1}]},
+    {name:"Returning Edge",description:"Sends a curved Aura Blade slash toward an enemy up to 5 tiles away. Has a 50% chance to Mark the target for 2 turns.",actionType:"ranged",damageMultiplier:1.38,range:5,costs:{hp:0,stamina:12,mana:16},isMagical:true,statusEffects:[{key:"marked",chance:.5,duration:2}]},
+    {name:"Severing Line",description:"Channels aura through the longsword to deliver a focused straight-line cut. Has a 35% chance to Weaken the target.",actionType:"physical",damageMultiplier:1.62,range:1,costs:{hp:0,stamina:22,mana:12},isMagical:true,statusEffects:[{key:"weakened",chance:.35,amount:14}]},
+    {name:"Sword Echo",description:"Releases a projected sword echo that can strike an enemy up to 4 tiles away. Has a 30% chance to Rend the target.",actionType:"ranged",damageMultiplier:1.42,range:4,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.3,amount:10}]},
+    {name:"Aura Mantle",description:"Surrounds the knight in a hardened mana aura, granting Fortified and Powered Up for 2 turns.",actionType:"support",targetMode:"self",damageMultiplier:null,range:1,costs:{hp:0,stamina:0,mana:24},isMagical:true,statusEffects:[{key:"fortified",chance:1,duration:2},{key:"powered_up",chance:1,duration:2}]},
+    {name:"Body of the Unbroken Star",description:"Channels aura through the knight's body, granting Hasted and Inspired for 2 turns.",actionType:"support",targetMode:"self",damageMultiplier:null,range:1,costs:{hp:0,stamina:12,mana:28},isMagical:true,statusEffects:[{key:"hastened",chance:1,duration:2},{key:"inspired",chance:1,duration:2}]}
   ]);
   const AURA_KNIGHT_PASSIVES = Object.freeze([
     "Aura Perception","Longsword Harmony","Mental Projection","Mana Circulation","Edge Coherence",
@@ -388,15 +390,177 @@
     if(classIdValue==="soul_assassin"&&index===7){costs.hpPercent=.035;costs.stamina+=10;}
     return costs;
   }
+  const STATUS_DISPLAY_NAMES = Object.freeze({
+    bleeding:"Bleeding",pain:"Pain",fracture:"Fracture",poisoned:"Poison",regenerating:"Regeneration",wither:"Wither",
+    rended:"Rend",weakened:"Weaken",disoriented:"Disorientation",suppressed:"Suppression",enraged:"Enrage",
+    crippled:"Cripple",mana_sickness:"Mana Sickness",cursed:"Curse",rooted:"Root",silenced:"Silence",
+    stunned:"Stun",blinded:"Blind",frozen:"Freeze",slowed:"Slow",fearful:"Fear",petrified:"Petrification",
+    burning:"Burning",hexed:"Hex",marked:"Mark",inspired:"Inspired",rallied:"Rally",cleansed:"Cleanse",
+    taunted:"Taunt",fortified:"Fortified",encouraged:"Encouraged",powered_up:"Powered Up",hastened:"Haste"
+  });
+  const BENEFICIAL_STATUS_KEYS = new Set(["regenerating","inspired","rallied","cleansed","fortified","encouraged","powered_up","hastened"]);
+  const STATUS_SKILL_NAMES = Object.freeze({
+    bleeding:"Bleeding Cut",pain:"Pain Strike",fracture:"Fracturing Blow",poisoned:"Venom Strike",
+    regenerating:"Renewal Pulse",wither:"Withering Touch",rended:"Armor Break",weakened:"Weakening Strike",
+    disoriented:"Disorienting Feint",suppressed:"Suppressing Strike",enraged:"Rage Drive",crippled:"Crippling Blow",
+    mana_sickness:"Mana Break",cursed:"Curse Mark",rooted:"Binding Strike",silenced:"Silencing Cut",
+    stunned:"Staggering Strike",blinded:"Blinding Feint",frozen:"Frost Bind",slowed:"Hamstring",
+    fearful:"Terror Pulse",petrified:"Stonebind",burning:"Ignition Burst",hexed:"Hex Mark",
+    marked:"Marked Shot",inspired:"Battle Focus",rallied:"Rallying Cry",cleansed:"Purifying Touch",
+    taunted:"Taunting Challenge",fortified:"Fortifying Guard",encouraged:"Courage Surge",
+    powered_up:"Power Surge",hastened:"Quickstep"
+  });
+  const ACTIVE_NAME_FALLBACKS = Object.freeze({
+    "Tank":["Advance","Brace","Interpose","Countermarch","Challenge","Guard Break","Holdfast","Guard Rotation","Reprisal","Last Bastion"],
+    "Physical Fighter":["Opening Cut","Driving Assault","Feinting Step","Counterstrike","Guard Break","Pursuit Cut","Sweeping Form","Pressure Sequence","Finishing Cut","Apex Form"],
+    "Ranged Fighter":["Quick Release","Piercing Shot","Repositioning Volley","Marked Shot","Suppressing Fire","Penetrating Barrage","Ricochet Line","Precision Burst","Pursuit Shot","Apex Trajectory"],
+    "Mage":["First Invocation","Arcane Lance","Conduit Shift","Overload Pulse","Binding Formula","Chain Invocation","Domain Pulse","Spell Collapse","Ruinous Formula","Apex Incantation"],
+    "Healer":["Rapid Triage","Restorative Touch","Purifying Rite","Regenerative Flow","Vitality Transfer","Protective Benediction","Deep Restoration","Cleansing Wave","Renewal Circle","Life's Answer"],
+    "Support":["Command Signal","Tactical Feint","Weakening Mark","Binding Directive","Rallying Edict","Disruption Pattern","Protective Array","Field Reversal","Coordinated Response","Final Directive"]
+  });
+
+  function uniqueSkillNames(names,fallbacks=[]){
+    const used=new Set();
+    return names.map((raw,index)=>{
+      let title=String(raw||"").trim();
+      if(!title||used.has(title))title=String(fallbacks[index]||"").trim();
+      if(!title||used.has(title))title="Skill "+(index+1);
+      let candidate=title,suffix=2;
+      while(used.has(candidate))candidate=title+" "+suffix++;
+      used.add(candidate);
+      return candidate;
+    });
+  }
+  function activeSkillNamesFor(plan,category){
+    const fallbacks=ACTIVE_NAME_FALLBACKS[category]||ACTIVE_NAME_FALLBACKS["Physical Fighter"];
+    const moves=Array.isArray(plan?.moves)?plan.moves:[];
+    const statuses=Array.isArray(plan?.statuses)?plan.statuses:[];
+    const names=Array.from({length:10},(_,i)=>{
+      if(i<5)return moves[i]||fallbacks[i];
+      const status=statuses.length?statuses[(i-5)%statuses.length]:null;
+      return STATUS_SKILL_NAMES[status]||fallbacks[i];
+    });
+    return uniqueSkillNames(names,fallbacks);
+  }
+  function passiveSkillNamesFor(plan,category){
+    const authored=AUTHORED_PASSIVE_SUFFIXES[category]||AUTHORED_PASSIVE_SUFFIXES["Physical Fighter"];
+    const names=[...(Array.isArray(plan?.passives)?plan.passives.slice(0,5):[]),...authored.slice(5,10)];
+    return uniqueSkillNames(names,authored);
+  }
+  function formatPercent(value){
+    const rounded=Math.round(Number(value||0)*10)/10;
+    return (Number.isInteger(rounded)?String(rounded):rounded.toFixed(1))+"%";
+  }
+  function displayStatus(effect){
+    return STATUS_DISPLAY_NAMES[effect?.key]||String(effect?.key||"effect").replace(/_/g," ").replace(/\\b\\w/g,ch=>ch.toUpperCase());
+  }
+  function statusEffectSentence(effect,targetMode=""){
+    const key=String(effect?.key||"");
+    const status=displayStatus(effect);
+    const duration=Number(effect?.duration)>0?" for "+Number(effect.duration)+" turn"+(Number(effect.duration)===1?"":"s"):"";
+    const chance=Number.isFinite(Number(effect?.chance))?Math.max(0,Math.min(1,Number(effect.chance))):1;
+    let action;
+    if(key==="cleansed")action=targetMode==="self"?"cleanses the user":"cleanses the recipient";
+    else if(BENEFICIAL_STATUS_KEYS.has(key))action="grants "+status+" to "+(targetMode==="self"?"the user":"the recipient");
+    else action="inflicts "+status+" on the target";
+    return chance<.999
+      ?"Has a "+Math.round(chance*100)+"% chance to "+action+duration+"."
+      :action.charAt(0).toUpperCase()+action.slice(1)+duration+".";
+  }
+  function targetRangeSentence(skill){
+    if(skill?.targetMode==="self"||skill?.ultimateEffect?.scope==="self")return "";
+    const range=Math.max(0,Math.floor(Number(skill?.range)||0));
+    return range>0?"Target range: up to "+range+" tile"+(range===1?"":"s")+".":"";
+  }
+  function describeActiveSkill(skill){
+    const type=String(skill?.actionType||"").toLowerCase();
+    let action;
+    if(skill?.targetMode==="self")action="Strengthens the user.";
+    else if(Number(skill?.baseHealing)>0)action="Restores "+Number(skill.baseHealing)+" base HP to an ally.";
+    else if(Number(skill?.baseShield)>0)action="Creates a "+Number(skill.baseShield)+"-point shield on an ally.";
+    else if(type==="physical")action="Makes a close-range weapon strike using a "+Number(skill.damageMultiplier||1).toFixed(2)+"× damage multiplier.";
+    else if(type==="ranged")action="Launches a ranged attack using a "+Number(skill.damageMultiplier||1).toFixed(2)+"× damage multiplier.";
+    else if(type==="spell")action="Casts an offensive spell for "+Number(skill.baseDamage||0)+" base magical damage.";
+    else if(type==="control"||type==="debuff")action="Disrupts the target with a control effect.";
+    else if(type==="support")action="Applies a targeted support effect.";
+    else action="Performs a class-specific combat action.";
+    const statuses=(Array.isArray(skill?.statusEffects)?skill.statusEffects:[]).map(effect=>statusEffectSentence(effect,skill?.targetMode||""));
+    const extras=[action,...statuses,targetRangeSentence(skill)].filter(Boolean);
+    return String(skill?.name||"Skill")+": "+extras.join(" ");
+  }
+  function describePassiveSkill(skill){
+    const modifiers=skill?.modifiers&&typeof skill.modifiers==="object"?skill.modifiers:{};
+    const sentences=[];
+    for(const [key,raw] of Object.entries(modifiers)){
+      const value=Number(raw);
+      if(!Number.isFinite(value))continue;
+      const multiplierPercent=(v)=>formatPercent(v>1?(v-1)*100:v*100);
+      if(key==="physicalDamageMultiplier")sentences.push("increases physical damage dealt by "+multiplierPercent(value));
+      else if(key==="magicDamageMultiplier")sentences.push("increases magical damage dealt by "+multiplierPercent(value));
+      else if(key==="damageMultiplier")sentences.push("increases overall damage dealt by "+multiplierPercent(value));
+      else if(key==="affinityDamageMultiplier")sentences.push("increases affinity-aligned damage by "+multiplierPercent(value));
+      else if(key==="healingMultiplier")sentences.push("increases healing performed by "+multiplierPercent(value));
+      else if(key==="healingReceivedMultiplier")sentences.push("increases healing received by "+multiplierPercent(value));
+      else if(key==="staminaCostMultiplier")sentences.push("reduces stamina costs by "+formatPercent(value<0?-value*100:(1-value)*100));
+      else if(key==="manaCostMultiplier")sentences.push("reduces mana costs by "+formatPercent(value<0?-value*100:(1-value)*100));
+      else if(key==="damageReduction")sentences.push("reduces incoming damage by "+formatPercent(value*100));
+      else if(key==="statusResistance")sentences.push("increases status resistance by "+formatPercent(value*100));
+      else if(key==="accuracy")sentences.push("adds "+value+" percentage points to skill accuracy");
+      else if(key==="evasion")sentences.push("adds "+value+" points to evasion");
+      else sentences.push("modifies "+key.replace(/([A-Z])/g," $1").toLowerCase()+" by "+value);
+    }
+    return String(skill?.name||"Passive")+": "+(sentences.length?sentences.join("; "):"provides its recorded class passive bonus")+".";
+  }
+  const AURA_WORLD_DESCRIPTIONS=Object.freeze({
+    flame_world:"Creates a flame domain that burns all hostiles for 3 turns.",
+    revenge_execution:"Selects one active enemy character and guarantees that character's death; bosses are valid targets.",
+    absolute_edge_world:"Creates a 2-turn sword domain that ignores armour and repeatedly rends hostiles.",
+    thousand_steps_world:"Reinforces the user for 2 turns with Haste, Inspired, and Powered Up, and grants 4 additional BP.",
+    horizon_blade_world:"Projects an Aura Blade across all hostiles, dealing continuing damage and applying Rend and Mark for 2 turns."
+  });
+  function describeUltimateSkill(skill){
+    const effect=skill?.ultimateEffect||{},scope=String(effect.scope||"all_hostiles");
+    const special=AURA_WORLD_DESCRIPTIONS[effect.kind];
+    const parts=[];
+    if(special)parts.push(special);
+    else{
+      if(scope==="self")parts.push("Affects the user.");
+      else if(scope==="one_target")parts.push("Targets one enemy character.");
+      else if(scope==="all_allies")parts.push("Affects all allies.");
+      else if(scope==="all_hostiles")parts.push("Affects all hostile characters.");
+      else parts.push("Affects the defined target area.");
+      if(effect.guaranteedKill)parts.push("Guarantees the selected active enemy character's death, including bosses.");
+      else if(effect.ignoreArmor)parts.push("Ignores armour.");
+      if(Number(skill?.damageMultiplier)>0)parts.push("Uses a "+Number(skill.damageMultiplier).toFixed(2)+"× damage multiplier.");
+      else if(Number(skill?.baseDamage)>0)parts.push("Deals "+Number(skill.baseDamage)+" base magical damage.");
+      if(Number(skill?.baseHealing)>0)parts.push("Restores "+Number(skill.baseHealing)+" base HP.");
+      if(Number(skill?.baseShield)>0)parts.push("Creates "+Number(skill.baseShield)+" shield points.");
+      if(Number(effect.damageScale)>0)parts.push("Deals continuing damage while the effect persists.");
+      if(Number(effect.bonusBP)>0)parts.push("Grants "+Number(effect.bonusBP)+" additional BP.");
+      const statuses=Array.isArray(effect.statusKeys)?effect.statusKeys:[];
+      if(statuses.length){
+        const statusText=statuses.map(key=>STATUS_DISPLAY_NAMES[key]||String(key).replace(/_/g," ")).join(" and ");
+        parts.push("Applies "+statusText+(Number(effect.duration)>0?" for "+Number(effect.duration)+" turns.":"."));
+      }else if(Number(effect.duration)>0)parts.push("Lasts "+Number(effect.duration)+" turns.");
+    }
+    const range=targetRangeSentence(skill);
+    if(range)parts.push(range);
+    return String(skill?.name||"Ultimate")+": "+parts.join(" ");
+  }
+  function appendTargetRange(description,skill){
+    const range=targetRangeSentence(skill);
+    return [String(description||"").trim(),range].filter(Boolean).join(" ");
+  }
+
   function buildAuthoredRoster(c,profile){
     const name=className(c),id=classId(c),category=profile.category,rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
-    const label=themeLabel(profile),archetype=id==="aura_knight"?"blade":skillArchetypeFor(name,category);
+    const archetype=id==="aura_knight"?"blade":skillArchetypeFor(name,category);
     const plan=CLASS_SKILL_ARCHETYPES[archetype]||CLASS_SKILL_ARCHETYPES[
       category==="Tank"?"infantry":category==="Physical Fighter"?"martial":category==="Ranged Fighter"?"bow":category==="Mage"?"arcane":category==="Healer"?"triage":"command"
     ];
     const types=archetypeActiveTypes(plan,category);
-    const activeNames=Array.from({length:10},(_,i)=>plan.moves[Math.floor(i/2)]+" "+(i%2===0?"Technique":"Master Form"));
-    const passiveNames=Array.from({length:10},(_,i)=>plan.passives[Math.floor(i/2)]+" "+(i%2===0?"Discipline":"Mastery"));
+    const activeNames=activeSkillNamesFor(plan,category);
+    const passiveNames=passiveSkillNamesFor(plan,category);
     const active=types.map((actionType,i)=>{
       const costs=authoredCosts(category,actionType,i,id),physical=actionType==="physical"||actionType==="ranged",
         spell=actionType==="spell"||actionType==="control"||actionType==="debuff";
@@ -421,10 +585,8 @@
       const baseHealing=healSlots.includes(i)?12+i*4:0;
       const baseShield=shieldSlots.includes(i)?24+i*5:0;
       const selfBuff=actionType==="support"&&(category==="Physical Fighter"||category==="Ranged Fighter");
-      const skillName=name+": "+activeNames[i]+" · "+label;
-      return {
-        id:id+".active."+String(i+1).padStart(2,"0"),name:skillName,
-        description:name+" signature technique: "+activeNames[i]+". "+profile.focus+". This skill follows the class's "+archetype.replace(/_/g," ")+" discipline and uses the shared combat formulas.",
+      const skill={
+        id:id+".active."+String(i+1).padStart(2,"0"),name:activeNames[i],description:"",
         classId:id,className:name,category,kind:"active",actionType,
         damageMultiplier:physical?Number((1.08+(i%5)*.12+(plan.damageBonus||0)).toFixed(2)):null,
         baseDamage:spell?Math.round((plan.baseDamage||14)+(i%5)*5):0,
@@ -437,6 +599,8 @@
         range:actionType==="physical"?Math.max(1,Number(plan.range)||1):actionType==="ranged"?Math.max(4,Number(plan.range)||5):actionType==="spell"?Math.max(4,Number(plan.range)||5):actionType==="control"||actionType==="debuff"?Math.max(3,Number(plan.range)||4):3,
         statusEffects,tags:[category.toLowerCase().replace(/ /g,"_"),"class_skill",actionType,id,archetype,...(statusEffects.length?["control"]:[])]
       };
+      skill.description=describeActiveSkill(skill);
+      return skill;
     });
     if(id==="aura_knight"){
       active.splice(0,active.length,...AURA_KNIGHT_ACTIVE.map((skill,i)=>({
@@ -445,25 +609,24 @@
         bpCost:Math.min(6,1+Math.floor(i/2)),statusEffects:[],tags:[category.toLowerCase().replace(/ /g,"_"),"class_skill",skill.actionType,"aura_blade"],...skill,
         hpCost:Number(skill.costs?.hp)||0,hpCostPercent:Number(skill.costs?.hpPercent)||0,
         staminaCost:Number(skill.costs?.stamina)||0,manaCost:Number(skill.costs?.mana)||0,resource:"mixed",
-        description:skill.name+" channels mana aura through a longsword, projecting Aura Blade cuts and reinforcing the knight's body, speed and sword edge."
+        description:appendTargetRange(skill.description,skill)
       })));
     }
     const passives=id==="aura_knight"?AURA_KNIGHT_PASSIVES.map((value,i)=>({
-      id:id+".passive."+String(i+1).padStart(2,"0"),name:value,
-      description:"Aura Knight mastery: "+value+" strengthens longsword coordination, mana circulation or mental projection.",
+      id:id+".passive."+String(i+1).padStart(2,"0"),name:value,description:"",
       classId:id,className:name,category,kind:"passive",affinity:null,
       modifiers:PASSIVE_MODIFIERS["Physical Fighter"][i],tags:["physical_fighter","passive","aura_knight"]
     })) : passiveNames.map((suffix,i)=>({
-      id:id+".passive."+String(i+1).padStart(2,"0"),name:name+": "+suffix+" · "+label,
-      description:name+" passive: "+suffix+" improves "+profile.focus+". Its recorded bonus is applied when this passive is unlocked.",
+      id:id+".passive."+String(i+1).padStart(2,"0"),name:suffix,description:"",
       classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),
       modifiers:PASSIVE_MODIFIERS[category][i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",id,archetype]
     }));
+    for(const passive of passives)passive.description=describePassiveSkill(passive);
     let ultimates;
     if(id==="aura_knight"){
       ultimates=AURA_KNIGHT_ULTIMATES.map((u,i)=>({
         id:id+".ultimate."+String(i+1).padStart(2,"0"),classId:id,className:name,category,kind:"ultimate",
-        description:u.name+" manifests the knight's personal World: "+profile.ultimate+".",
+        description:"",
         accuracy:100,affinity:null,bpCost:10+i,range:u.range||6,
         baseDamage:u.baseDamage||0,baseHealing:0,baseShield:0,
         staminaCost:u.costs.stamina,manaCost:u.costs.mana,hpCost:u.costs.hp||0,costs:u.costs,
@@ -493,8 +656,7 @@
         const baseHealing=category==="Healer"?75+i*12:0;
         const baseShield=category==="Tank"||category==="Support"?70+i*10:0;
         return {
-          id:mechanicId,name:name+": "+suffix+" · "+label,
-          description:"Level-100 "+name+" ultimate: "+profile.ultimate+" It manifests as "+suffix.toLowerCase()+" using the class's "+archetype.replace(/_/g," ")+" discipline.",
+          id:mechanicId,name:suffix,description:"",
           classId:id,className:name,category,kind:"ultimate",actionType,
           damageMultiplier:["physical","ranged"].includes(actionType)?2.35+i*.2:null,
           baseDamage:actionType==="spell"?65+i*12:0,baseHealing:scope==="all_allies"?baseHealing:0,
@@ -509,6 +671,7 @@
         };
       });
     }
+    for(const ultimate of ultimates)ultimate.description=describeUltimateSkill(ultimate);
     return {classId:id,className:name,category,rank,active,passive:passives,ultimates,
       preferredWeaponTypes:preferredWeaponTypesForClass({...c,category}),
       skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})},
