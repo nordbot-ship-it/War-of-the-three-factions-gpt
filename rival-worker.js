@@ -178,7 +178,10 @@ self.onmessage=({data})=>{
     throw new Error("The Worker received an incomplete context transfer marker.");
    if(contextPendingStrings.size)
     throw new Error("The Worker context ended with an incomplete string value.");
-   if(!workerContext?.index||!Array.isArray(workerContext.index.subCohortIds)&&!workerContext.index.cohortIds)
+   const projectedIndex=workerContext?.index;
+   const hasSubCohorts=projectedIndex?.subCohortIds&&typeof projectedIndex.subCohortIds==="object";
+   const hasLegacyCohorts=projectedIndex?.cohortIds&&typeof projectedIndex.cohortIds==="object";
+   if(!projectedIndex||(!hasSubCohorts&&!hasLegacyCohorts))
     throw new Error("The Worker context is missing the cohort scheduler index.");
    post("context-complete-ack",{packetCount:contextPacketsReceived});
    Promise.resolve().then(()=>runPreparedSimulation()).catch(error=>failBeforeSimulation(error));
