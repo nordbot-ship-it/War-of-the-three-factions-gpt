@@ -4247,7 +4247,8 @@ function blockRatingFor(unit,category="melee") {
       if(v.apCapacityRate!==undefined&&v.apCapacityRate!==null)v.apCapacityPenalty=Math.ceil(effectiveBaseAp*Math.max(0,Number(v.apCapacityRate)||0))+Math.max(0,Number(v.apCapacityFlat)||0);
       else if(v.apCapacityFlat!==undefined&&v.apCapacityFlat!==null)v.apCapacityPenalty=Math.max(0,Number(v.apCapacityFlat)||0);
     }
-    s.player.apMax=Math.max(1,Math.floor(effectiveBaseAp-activePenalties));
+    const surrenderBonus=Math.max(0,Math.floor(Number(s.player.surrenderAPBonus)||0));
+    s.player.apMax=Math.max(1,Math.floor(effectiveBaseAp-activePenalties)+surrenderBonus);
     s.player.ap=Math.min(Math.max(0,Number(s.player.ap)||0),s.player.apMax);
     s.player.vassalApPenalty=activePenalties;
     return activePenalties;
