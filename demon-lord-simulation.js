@@ -339,6 +339,14 @@
     const initialBudget=maximumAP*availableTurns;
     let remainingAP=initialBudget,actionsTaken=0,groupActionsTaken=0,guard=0;
     const history=[];
+    let lastReportedActionCount=0,lastReportedActionAt=Date.now();
+    const reportLordActionProgress=()=>{
+      const actionCount=actionsTaken+groupActionsTaken,now=Date.now();
+      if(actionCount-lastReportedActionCount<25&&now-lastReportedActionAt<5000)return;
+      lastReportedActionCount=actionCount;lastReportedActionAt=now;
+      if(typeof options.onLordActionProgress==="function")
+        options.onLordActionProgress({lordId:String(lord.id),actionCount,parentActionsTaken:actionsTaken,groupActionsTaken});
+    };
     if(suppressedTurns>0)history.push({id:"divine_war_ap_lock",apCost:0,result:suppressedTurns+" world turns of this cohort cycle cannot regenerate AP."});
 
     // Overseer decisions use the same group-adjusted AP pool as the Demon Lord.
@@ -384,6 +392,7 @@
         remainingAP=Math.max(0,remainingAP-cost);
         groupActionsTaken++;
         history.push({id:"group:"+group.id+":"+String(selected.id),apCost:cost,result:result.event||null});
+        reportLordActionProgress();
       }
     }
 
@@ -405,6 +414,7 @@
       if(cost>remainingAP+1e-9)throw new Error("Rival Demon Lord action exceeded its remaining AP budget: "+selected.id+".");
       remainingAP=Math.max(0,remainingAP-cost);actionsTaken++;
       history.push({id:String(selected.id),apCost:cost,result:result.event||null});
+      reportLordActionProgress();
       const nextGroupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
       const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,nextGroupCount);
       if(nextMaximumAP!==maximumAP){
@@ -456,24 +466,44 @@
       const ids=Array.isArray(index.subCohortIds?.[subCohortId])?index.subCohortIds[subCohortId]:[];
       const day=Math.ceil(nextTurn/3);
       const lordResults=[];let recordsProcessed=0,activeProcessed=0;
+      if(typeof strategy.onSubCohortStart==="function")
+        strategy.onSubCohortStart({day,globalTurn:nextTurn,cohortId,subCohortId,processed:0,total:ids.length,batchSize});
       for(let start=0;start<ids.length;start+=batchSize){
-        const records=await io.loadRecords(ids.slice(start,start+batchSize));
+        const batchIds=ids.slice(start,start+batchSize);
+        const batchNumber=Math.floor(start/batchSize)+1;
+        const batchEnd=Math.min(start+batchSize,ids.length);
+        if(typeof strategy.onBatchStart==="function")
+          strategy.onBatchStart({day,globalTurn:nextTurn,cohortId,subCohortId,batchNumber,batchStart:start+1,batchEnd,processed:start,total:ids.length});
+        const records=await io.loadRecords(batchIds);
+        if(typeof strategy.onBatchLoaded==="function")
+          strategy.onBatchLoaded({day,globalTurn:nextTurn,cohortId,subCohortId,batchNumber,batchStart:start+1,batchEnd,loaded:records.length,processed:start,total:ids.length});
         recordsProcessed+=records.length;
         let processedInBatch=0;
         for(const lord of records){
           processedInBatch++;
+          const position=Math.min(start+processedInBatch,ids.length);
+          const lordId=String(lord?.id||batchIds[processedInBatch-1]||"");
+          const lordContext={day,globalTurn:nextTurn,cohortId,subCohortId,lordId,position,total:ids.length,
+            processed:position-1,batchNumber,batchStart:start+1,batchEnd};
+          if(typeof strategy.onLordStart==="function")strategy.onLordStart(lordContext);
           if(lord){lord.cohortId=lord.cohortId||cohortId;lord.subCohortId=lord.subCohortId||subCohortId;}
           const previousGlobalTurn=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedGlobalTurn)||0));
           const previousDay=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedDay)||0));
           const lastSimulatedTurn=previousGlobalTurn>0?previousGlobalTurn:previousDay*3;
+          let recordStatus="skipped";
           if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
-            const outcome=await runLordStrategicCycle(lord,{...strategy,day,globalTurn:nextTurn,subCohortId,seed:strategy.seed});
+            const outcome=await runLordStrategicCycle(lord,{...strategy,day,globalTurn:nextTurn,subCohortId,seed:strategy.seed,
+              onLordActionProgress:typeof strategy.onLordActionProgress==="function"
+                ?progress=>strategy.onLordActionProgress({...lordContext,...progress}):undefined});
             if(typeof strategy.onLordTurnEnd==="function")
               await strategy.onLordTurnEnd(lord,{day,globalTurn:nextTurn,cohortId,subCohortId,outcome});
             lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,
               remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
             activeProcessed++;
+            recordStatus="processed";
           }
+          if(typeof strategy.onLordComplete==="function")
+            strategy.onLordComplete({...lordContext,processed:position,recordStatus});
           if(processedInBatch%5===0){
             if(typeof strategy.onBatchProgress==="function")
               strategy.onBatchProgress({day,globalTurn:nextTurn,cohortId,subCohortId,
@@ -483,6 +513,9 @@
         }
         if(records.length)await io.saveRecords(records);
         if(typeof strategy.onBatchSaved==="function")strategy.onBatchSaved(records);
+        if(typeof strategy.onBatchPersisted==="function")
+          strategy.onBatchPersisted({day,globalTurn:nextTurn,cohortId,subCohortId,batchNumber,batchStart:start+1,batchEnd,
+            processed:Math.min(start+records.length,ids.length),total:ids.length});
         if(typeof strategy.onBatchProgress==="function")strategy.onBatchProgress({day,globalTurn:nextTurn,cohortId,subCohortId,
           processed:Math.min(start+batchSize,ids.length),total:ids.length});
       }
@@ -491,6 +524,8 @@
       index.lastProcessedCohort=cohortId;
       index.lastProcessedSubCohort=subCohortId;
       cycles.push({day,globalTurn:nextTurn,cohortId,subCohortId,recordCount:recordsProcessed,activeProcessed,results:lordResults});
+      if(typeof strategy.onSubCohortComplete==="function")
+        strategy.onSubCohortComplete({day,globalTurn:nextTurn,cohortId,subCohortId,processed:ids.length,total:ids.length,recordCount:recordsProcessed,activeProcessed});
       nextTurn++;
     }
     return {processed:cycles.length>0,targetGlobalTurn:endTurn,cycles,
