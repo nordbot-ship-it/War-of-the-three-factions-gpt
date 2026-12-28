@@ -1,22 +1,77 @@
-## Follow-up regression — Worker lifecycle callback was not passed by the page caller (2026-12-27)
+## Current task — Fix cohort-scoped Rival Demon Lord startup and scheduler workload (2026-12-28)
 
-**Status:** Complete. The page caller now passes `showLifecycle` as the Worker bridge's fourth argument; regression coverage verifies the actual call site. GitHub Actions run #1751 passed **533/533 tests**. The current page caller invokes `runRivalTurnsInBackground(job, showProgress, runOnPage)` but omits its fourth `onLifecycle` argument. The worker bridge therefore receives worker lifecycle messages but silently drops them through optional chaining; the menu remains on the old “Starting strategic simulation” phase until the much slower batch progress callback arrives.
+**Status:** Approved for implementation.  
+**Verified `main` baseline:** `4d8e41e5ed16fd902d98ef7ef744fc1706011d27`.  
+**Source baseline blobs:** `index.html` `a5a82287f9ad7ae8bdea420bec917ff7d2d49336`; `world-raid-scheduler.js` `0d22e0c0268474de381328693654b9679548f606`; `rival-worker.js` `2f88c90ad62f16263adc8138632ef746d3c24c79`; `rival-runner.js` `bbb876df0fd6475a4d978a59eb32f16d11c03ec8`; `demon-lord-simulation.js` `01d94e8aa6c9bb313c2dde73ce9772236b7c5d09`.  
+**User-approved objective:** Fix the new-world stall after all 4,999 rival records are generated/stored. Keep saving and turn advancement locked until required initial processing genuinely completes. The user clarified that the scheduler should schedule the due cohort—not all 4,999 Lords and their party/army payloads—and that cohorts must be subdivided into smaller processing batches.
 
-### Required correction
+### Confirmed diagnosis
 
-1. Pass the existing `showLifecycle` function as the fourth argument to `runRivalTurnsInBackground`.
-2. Add a regression that checks the actual call site wires the fourth argument, rather than only checking that the handler function exists.
-3. Keep the page fallback behavior and all AI/scheduling/persistence/save behavior unchanged.
-4. Verify the new commit with the full configured GitHub Actions test suite.
+The current new-world path completes record generation and the IndexedDB write, then sets the menu to “Starting strategic simulation”. Before invoking `processRivalDemonLordCohorts()`, it synchronously maps all 4,999 generated records through `buildRivalDemonLordWorldRaidActor()` and registers the complete array through `registerWorldRivalDemonLordActors()`. That path repeatedly searches the growing `scheduler.rivalDemonLords` array for an existing ID, while `registerRivalDemonLord()` performs another linear search. This blocks the main thread before the Worker is created and before any Worker lifecycle or cohort progress can be delivered.
 
-This is a correction to the approved diagnostic wiring, not a gameplay change. No save format, IndexedDB schema/version, migration, or gameplay behavior change.
+The daily `ensureWorldRivalDemonLordActors()` path also reconstructs every missing ID from the full cohort index, so removing only the new-game registration loop would leave another all-4,999 hydration path. The strategic `processDueCohorts()` already selects one scheduled sub-cohort and processes it in batches of 50; the world-raid layer currently iterates every actor present in its rival array and must be constrained to the same due sub-cohort for new decisions.
 
-### Correction and verification
+The previously fixed Worker lifecycle callback wiring is correct on this baseline. Do not reintroduce or describe it as still broken.
 
-- **Fix commit:** `a1d0562719a4d85c0686f01b8214f9f2589ce1e7`.
-- **Regression test commit:** `e56d729a1919169a08292b79073e4890c96ed462`.
-- **GitHub Actions run #1751** (run ID `52214766660`): **533 tests passed, 0 failed, 0 skipped**. JavaScript and embedded dungeon UI syntax checks passed.
-- The failure mechanism was the missing fourth callback argument at the `runRivalTurnsInBackground` call site. Worker lifecycle messages were received by the page but discarded because `onLifecycle` was undefined. The corrected call forwards the existing `showLifecycle` handler.
+### Required scheduling and batching behavior
+
+1. The nine-way schedule remains authoritative: derive the one due sub-cohort on each global turn using `DemonLordSimulation.getScheduledCohortForTurn(globalTurn)`. Do not run new strategic or ordinary rival raid decisions for the other eight sub-cohorts on that turn.
+2. Never bulk-build/register all 4,999 world-raid actor payloads during new-game initialization. Let strategic processing register processed records through its existing `onBatchSaved` callback, in batches of 50.
+3. The daily world-raid preparation path may hydrate only the due sub-cohort plus Lords pinned by live world activity: active rival expeditions, unresolved rival raid/battle operations, active divine-war participants, and pending conquest decisions. Load and register these records in batches of at most 50, yielding to the browser between batches.
+4. Pass the due sub-cohort IDs into `WorldRaidScheduler.processDay()`. Restrict ordinary rival raid dispatch decisions and new rival divine-war declarations to those IDs. Continue processing arrivals, auto-battles, already-active wars, existing operations, and settlement for their pinned participants even when they belong to another sub-cohort.
+5. Keep the resident scheduler actor set bounded to the due sub-cohort plus pinned participants. Before evicting an off-cohort actor, persist its world-owned state to that Lord's existing unified IndexedDB record (territory ownership/groups, Vassals/army stacks, HP, raid/war party-slot assignments, next world-raid decision day, active expedition/location metadata, and other mutable scheduler-owned fields). Rehydrate from that canonical record when the cohort becomes due again. Never silently discard off-cohort conquest, war, roster, or expedition state.
+6. Replace repeated linear ID searches during batched actor registration with a single ID map/bulk-upsert per batch. Registration remains idempotent and preserves scheduler-owned values where the incoming actor does not authoritatively replace them.
+7. Report startup phases before/while they run: actor-cache preparation, context preparation (intelligence, diplomacy, war), Worker creation/readiness, dependency readiness, IndexedDB readiness, sub-cohort loading, batch loading/persistence, and individual-Lord processing. Yield between expensive synchronous context-building stages so the Game Menu can paint the new stage.
+8. Add a bounded Worker startup watchdog. It may fall back only before the first sub-cohort/batch processing lifecycle event; it must not interrupt an active Lord cycle, duplicate processing, unlock saving, or advance the world.
+9. Preserve the existing save/turn gates. Failures must leave the world visibly failed/paused, not mark work complete.
+
+### Approved source/test change set
+
+- `index.html`: remove the 4,999-record synchronous startup registration; add due-subcohort/pinned-ID selection, 50-record actor loading, yielding, bounded active actor retention, safe persistence before eviction, staged context-preparation status, Worker startup watchdog, and due cohort IDs passed to the world scheduler. Continue registering each processed 50-record batch through the existing callback.
+- `world-raid-scheduler.js`: add efficient bulk actor upsert; accept the current due rival ID list in `processDay()`; restrict ordinary rival raid decisions and new divine-war declarations to that list while leaving existing-operation and active-war settlement logic intact.
+- `rival-runner.js`: include cohort metadata in world actor projections where needed and ensure canonical record/world actor merging retains the world-owned data required for later cohort reload.
+- `rival-worker.js`: retain lifecycle reporting and make startup failure/timeout behavior deterministic; do not change strategic simulation logic.
+- Tests: extend `tests/rival-simulation-menu-progress.test.cjs`, `tests/demon-lord-simulation.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `tests/strategic-lifecycle-integration.test.cjs` (or add focused equivalents) to prove:
+  - a 4,999-record world does not bulk-register 4,999 actors before the Worker/first cohort starts;
+  - only the scheduled sub-cohort is selected for new strategic/ordinary raid decisions;
+  - cohort actor hydration and registration occur in batches of at most 50 with yields/progress;
+  - active-war/expedition/pending-battle participants remain available off-cohort;
+  - off-cohort world-owned changes survive actor eviction and rehydration;
+  - duplicate registration remains idempotent;
+  - a never-ready Worker is bounded by the startup watchdog, while active cohort execution is never timed out;
+  - save/turn locks remain in place until actual completion.
+- `.github/workflows/tactical-skill-ai.yml`: ensure the focused tests run in CI.
+- `IMPLEMENTATION_LOG.md`: update only after implementation and verification, with actual changed files, commits, complete test totals, and CI results.
+- `DESIGN_DECISIONS.md`: do not modify; this is an implementation/performance rule for the existing cohort model, not a new game-design decision.
+
+### Save compatibility and explicit non-goals
+
+- No save-format version change, top-level save layout change, IndexedDB schema/version bump, database migration, or cloud-save protocol change.
+- Any additional world-raid runtime metadata must remain optional fields inside existing rival records and default safely when absent; old saves must continue to load and rehydrate.
+- Existing cohort assignments, global-turn order, AP budgets, AI action selection, party caps, war caps, battle resolution, conquest rules, XP/veterancy, and outcomes must remain unchanged.
+- No record may be skipped, processed twice, or have world-owned state lost because of cohort eviction.
+
+### Acceptance criteria
+
+- A new 4,999-Lord game reaches Worker startup and the first A1 batch without an all-4,999 actor-registration pass.
+- Only one due sub-cohort (about 555–556 Lords) is eligible for new cohort/ordinary raid decisions on a turn, with DB reads and actor registration chunked into groups of at most 50.
+- Loaded scheduler actor payloads are bounded to the due sub-cohort plus explicit active-world pins; other Lords remain in the unified record database and cohort index.
+- Existing wars, active expeditions, battle resolution, and pending conquest decisions continue to find their off-cohort participants.
+- Off-cohort state survives eviction and subsequent rehydration.
+- The menu identifies the actual preparation/worker/cohort/batch stage. A Worker startup stall cannot leave the promise pending forever.
+- Full configured CI passes, including syntax checks and integration tests.
+- Manual save, autosave, and world-turn gating semantics remain unchanged; saving/advancement stays blocked while cohort processing is incomplete.
+
+---
+
+## Resolved follow-up — Worker lifecycle callback wiring (2026-12-27)
+
+**Status:** Fixed and verified on main. The page calls `runRivalTurnsInBackground(job, onProgress, runOnPage, showLifecycle)`; Worker lifecycle messages reach the menu. The earlier missing-fourth-argument defect is historical and is not present in the current baseline.
+
+- Fix commit: `a1d0562719a4d85c0686f01b8214f9f2589ce1e7`.
+- Regression commit: `e56d729a1919169a08292b79073e4890c96ed462`.
+- GitHub Actions run #1751 passed 533 tests, 0 failed, 0 skipped.
+- Do not treat this resolved wiring defect as the cause of the current report; the current investigation identified the pre-Worker all-record actor registration loop and the daily all-ID hydration path described above.
 
 ---
 
