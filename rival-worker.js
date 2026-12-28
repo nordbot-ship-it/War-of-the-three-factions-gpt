@@ -52,7 +52,7 @@ self.onmessage=async({data})=>{
   importScripts('skill-system.js?v=creature-veterancy-upgrade-pools-20261226-1','character-names.js?v=named-adventurers-1',
    'class-catalogue.js?v=raid-leadership-2','data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1','engine.js?v=rival-battle-progression-20261226-1',
-   'demon-lord-simulation.js?v=raid-intel-priority-20261226-1','rival-runner.js?v=rival-battle-progression-20261226-1');
+   'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1','rival-runner.js?v=rival-lifecycle-progress-20261227-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
