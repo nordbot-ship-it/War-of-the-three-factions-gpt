@@ -1063,11 +1063,16 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
   index.processing=false;
   index.lastProcessingError=null;
   const latestProgress=rivalDemonLordMenuProgress||{};
-  updateRivalDemonLordMenuProgress({...latestProgress,phase:"completed",
-   globalTurn:result.lastProcessedGlobalTurn||targetGlobalTurn,
-   subCohortId:index.lastProcessedSubCohort||latestProgress.subCohortId,
-   processed:latestProgress.processed??latestProgress.total,
-   total:latestProgress.total});
+  const completedCycle=Array.isArray(result.cycles)&&result.cycles.length?result.cycles[result.cycles.length-1]:null;
+  if(completedCycle){
+   const completedSubCohort=String(completedCycle.subCohortId||index.lastProcessedSubCohort||"");
+   const completedTotal=Math.max(0,Number(index.subCohortIds?.[completedSubCohort]?.length)||Number(latestProgress.total)||Number(completedCycle.recordCount)||0);
+   updateRivalDemonLordMenuProgress({phase:"completed",globalTurn:completedCycle.globalTurn||result.lastProcessedGlobalTurn||targetGlobalTurn,
+    subCohortId:completedSubCohort,processed:completedTotal,total:completedTotal});
+  }else{
+   rivalDemonLordMenuProgress=null;
+   renderRivalDemonLordMenuProgress();
+  }
   renderGame();
   if($("game")?.classList.contains("active"))drawMap("game");
   if(state.globalTurn>0&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error("Autosave after rival processing failed:",error));
