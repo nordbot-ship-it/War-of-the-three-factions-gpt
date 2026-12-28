@@ -41,7 +41,10 @@ function surrenderFixture(race = "vampiric") {
         hp: 220, maxHp: 250, xp: 500, sp: 3, territoryId: "C", stackRootId: "army-stack" },
       { id: "former-vassal-proxy", vassalId: "former-vassal", isVassal: true,
         name: "Former Vassal", status: "active", count: 1, hp: 84, maxHp: 100,
-        unitKey: "vassal:former-vassal", territoryId: "C", rank: "B", xp: 1200, sp: 17 }
+        unitKey: "vassal:former-vassal", territoryId: "C", rank: "B", xp: 1200, sp: 17 },
+      { id: "formerly-attached-stack", unitKey: "wolf", status: "active", count: 3,
+        hp: 60, maxHp: 75, territoryId: "C", attachedVassalId: "former-vassal",
+        vassalLeaderId: "former-vassal", vassalIds: ["former-vassal"] }
     ]},
     members: []
   };
@@ -102,6 +105,11 @@ test("surrender transfers ordinary troops and demotes former Vassals to ordinary
   assert.equal(formerVassal.xp, 1200);
   assert.equal(formerVassal.sp, 17);
   assert.equal(formerVassal.hp, 84);
+  const formerlyAttached = victor.armies.stacks.find(unit => unit.id === "formerly-attached-stack");
+  assert.ok(formerlyAttached);
+  assert.equal(formerlyAttached.attachedVassalId, undefined);
+  assert.equal(formerlyAttached.vassalLeaderId, undefined);
+  assert.deepEqual(formerlyAttached.vassalIds, []);
   assert.equal(victor.vassals.some(item => item.id === "former-vassal"), false);
   assert.equal(result.inheritedUnits.filter(unit => unit.id === "former-vassal-proxy").length, 1);
   assert.equal(surrendered.status, "vassalized");
