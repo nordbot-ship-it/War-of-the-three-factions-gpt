@@ -161,6 +161,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
 <script src="demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1"></script>
 <script src="rival-runner.js?v=rival-lifecycle-progress-20261227-1"></script>
+<script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
 <script src="cloud-save-config.js?v=1"></script>
@@ -692,77 +693,198 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
 // Runs the rival simulation in a background thread. Falls back to the page only if the worker cannot start.
 function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
  const applyResult=result=>{if(result?.diplomacyDelta)applyRivalDemonLordDiplomacyDelta(result.diplomacyDelta);return result;};
+ const transfer=window.RivalWorkerTransfer;
+ if(!transfer){
+  onLifecycle?.({stage:"page-fallback",message:"The Worker transfer helper is unavailable; using the game page."});
+  return Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyResult);
+ }
  if(typeof Worker!=="function"){
   onLifecycle?.({stage:"page-fallback",message:"Background workers are unavailable in this browser."});
-  return runOnPage(onLifecycle).then(applyResult);
+  return Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyResult);
  }
  return new Promise((resolve,reject)=>{
-  let worker,started=false,completed=false,fallbackStarted=false,firstCohortStarted=false,startupWatchdog=null;
-  const clearStartupWatchdog=()=>{if(startupWatchdog!==null){clearTimeout(startupWatchdog);startupWatchdog=null;}};
+  let worker,completed=false,fallbackStarted=false,firstCohortStarted=false,startupWatchdog=null;
+  let runtimeChunks=[],runtimeNext=0,waitingRuntimeAck=null;
+  let contextIterator=null,contextNext=0,waitingContextAck=null;
+  const clearStartupWatchdog=()=>{
+   if(startupWatchdog!==null){clearTimeout(startupWatchdog);startupWatchdog=null;}
+  };
   const armStartupWatchdog=stage=>{
    if(firstCohortStarted||completed||fallbackStarted)return;
    clearStartupWatchdog();
    startupWatchdog=setTimeout(()=>{
-    fallBack("The background worker did not reach the first cohort-processing event within 30 seconds ("+String(stage||"startup")+").");
+    fail("The background worker did not complete "+String(stage||"startup")+
+     " within 30 seconds. The game page is taking over before any Lord cycle has started.");
    },30000);
   };
-  const fallBack=reason=>{
-   if(fallbackStarted||completed)return;
-   fallbackStarted=true;clearStartupWatchdog();
+  const fail=reason=>{
+   if(completed||fallbackStarted)return;
+   clearStartupWatchdog();
+   if(firstCohortStarted){
+    completed=true;
+    worker?.terminate();
+    onLifecycle?.({stage:"worker-error",message:String(reason||"The background worker failed after cohort processing began.")});
+    reject(new Error(String(reason||"The background worker failed after cohort processing began.")));
+    return;
+   }
+   fallbackStarted=true;
    worker?.terminate();
-   console.warn("Rival worker startup stalled; simulating on the page.",reason);
-   onLifecycle?.({stage:"page-fallback",message:"The background worker could not reach cohort processing ("+String(reason||"startup timeout") + "). The game page is running the simulation instead."});
+   console.warn("Rival worker handoff failed before cohort processing; simulating on the page.",reason);
+   onLifecycle?.({stage:"page-fallback",message:String(reason||"The background worker handoff failed. The game page is running the simulation instead.")});
    Promise.resolve().then(()=>runOnPage(onLifecycle)).then(applyResult).then(result=>{
     completed=true;resolve(result);
    },error=>{
     completed=true;reject(error);
    });
   };
-  try{
-   worker=new Worker("rival-worker.js?v=rival-lifecycle-progress-20261227-1");
-   onLifecycle?.({stage:"worker-created"});
-   armStartupWatchdog("worker script readiness");
-  }catch(error){fallBack(error?.message||error);return;}
-  worker.onerror=event=>{
-   event.preventDefault();clearStartupWatchdog();
-   if(!started)return fallBack(event.message);
-   if(completed||fallbackStarted)return;
-   completed=true;onLifecycle?.({stage:"worker-error",message:event.message||"The rival simulation worker stopped."});
-   worker.terminate();reject(new Error(event.message||"The rival simulation worker stopped."));
+  const send=(message,stage)=>{
+   try{
+    worker.postMessage(message);
+   }catch(error){
+    fail("Could not transfer "+String(stage||message?.type||"Worker data")+": "+
+     String(error?.name||"Error")+" · "+String(error?.message||error));
+    return false;
+   }
+   armStartupWatchdog(stage||message?.type||"Worker startup");
+   return true;
   };
-  worker.onmessage=({data})=>{
-   if(data.type==="ready"){
-    started=true;onLifecycle?.({stage:"worker-ready"});
-    armStartupWatchdog("worker job/dependency/database initialization");
-    let runtimeItems=null;try{runtimeItems=localStorage.getItem("wotf.runtimeItems.v1")}catch(error){}
-    worker.postMessage({...job,runtimeItems});return;
+  const sendNextRuntimeChunk=()=>{
+   if(runtimeNext>=runtimeChunks.length)return;
+   const sequence=runtimeNext;
+   waitingRuntimeAck=sequence;
+   if(send({type:"runtime-items-chunk",sequence,value:runtimeChunks[sequence]},"runtime item chunk "+(sequence+1))){
+    onLifecycle?.({stage:"runtime-items-transfer",chunk:sequence+1,total:runtimeChunks.length});
+    runtimeNext++;
    }
-   if(data.type==="lifecycle"){
-    const status=data.status||{};
-    if(["subcohort-start","batch-start","batch-loaded","lord-start","lord-action-progress","lord-heartbeat","lord-complete"].includes(status.stage)){
-     firstCohortStarted=true;clearStartupWatchdog();
-    }else if(!firstCohortStarted&&["job-received","dependencies-ready","database-ready","simulation-starting"].includes(status.stage)){
-     armStartupWatchdog(status.stage);
-    }
-    onLifecycle?.(status);return;
+  };
+  const beginRuntimeItems=()=>{
+   let runtimeItems=null;
+   try{runtimeItems=localStorage.getItem("wotf.runtimeItems.v1");}
+   catch(error){fail("Could not read registered runtime items: "+String(error?.message||error));return;}
+   runtimeChunks=runtimeItems===null?[]:transfer.chunkString(runtimeItems);
+   runtimeNext=0;waitingRuntimeAck=-1;
+   onLifecycle?.({stage:"runtime-items-transfer",chunk:0,total:runtimeChunks.length});
+   send({type:"runtime-items-start",present:runtimeItems!==null,chunkCount:runtimeChunks.length},"runtime item transfer header");
+  };
+  const beginContextTransfer=()=>{
+   try{
+    const payload={
+     index:transfer.projectIndex(job.index,job.databaseId),
+     intelligenceTargets:job.intelligenceTargets||[],
+     diplomacyContext:job.diplomacyContext||null,
+     warContext:job.warContext||{}
+    };
+    contextIterator=transfer.createContextPackets(payload)[Symbol.iterator]();
+    contextNext=0;waitingContextAck=-1;
+    onLifecycle?.({stage:"context-transfer",chunk:0});
+    send({type:"context-start"},"context transfer header");
+   }catch(error){
+    fail("Could not prepare the bounded Worker context: "+String(error?.message||error));
    }
-   if(data.type==="progress"){
-    firstCohortStarted=true;clearStartupWatchdog();
-    Object.assign(job.index,data.completed);onProgress(data.progress);return;
-   }
-   if(data.type==="actors-saved"){
-    registerWorldRivalDemonLordActors(data.actors,data.day||state?.day||1);
+  };
+  const sendNextContextPacket=()=>{
+   if(!contextIterator||completed||fallbackStarted)return;
+   let next;
+   try{next=contextIterator.next();}
+   catch(error){fail("Could not create the next Worker context packet: "+String(error?.message||error));return;}
+   if(next.done){
+    waitingContextAck=null;
+    send({type:"context-complete",packetCount:contextNext},"context completion marker");
     return;
    }
-   if(data.type==="load-failed")return fallBack(data.message);
-   clearStartupWatchdog();completed=true;worker.terminate();
-   const {processing,processingFailed,lastProcessingError,...updated}=data.index||{};
-   Object.assign(job.index,updated);
-   if(data.type==="done")resolve(applyResult(data.result));else reject(new Error(data.message));
+   const packet=next.value;
+   if(packet.sequence!==contextNext){fail("Worker context packet sequence became inconsistent.");return;}
+   waitingContextAck=contextNext;
+   if(send({type:"context-chunk",packet},"context packet "+(contextNext+1))){
+    onLifecycle?.({stage:"context-transfer",chunk:contextNext+1});
+    contextNext++;
+   }
   };
- });
+  try{
+   worker=new Worker("rival-worker.js?v=rival-worker-handoff-20261227-1");
+   onLifecycle?.({stage:"worker-created"});
+   armStartupWatchdog("worker script readiness");
+  }catch(error){
+   fail(error?.message||error);return;
+  }
+  worker.onerror=event=>{
+   event.preventDefault?.();
+   fail(event.message||"The rival simulation Worker stopped unexpectedly.");
+  };
+  worker.onmessageerror=()=>{
+   fail("The game page could not deserialize a message from the rival simulation Worker.");
+  };
+  worker.onmessage=({data})=>{
+   try{
+    if(data?.type==="ready"){
+     onLifecycle?.({stage:"worker-ready"});
+     send({type:"prepare",job:{
+      targetGlobalTurn:job.targetGlobalTurn,databaseId:job.databaseId,seed:job.seed
+     }},"small Worker job header");
+     return;
+    }
+    if(data.type==="lifecycle"){
+     const status=data.status||{};
+     if(["subcohort-start","batch-start","batch-loaded","lord-start","lord-action-progress","lord-heartbeat","lord-complete"].includes(status.stage)){
+      firstCohortStarted=true;clearStartupWatchdog();
+     }else if(!firstCohortStarted){
+      armStartupWatchdog(status.stage||"Worker initialization");
+     }
+     onLifecycle?.(status);return;
+    }
+    if(data?.type==="request-runtime-items"){
+     beginRuntimeItems();return;
+    }
+    if(data?.type==="runtime-items-ack"){
+     if(data.sequence!==waitingRuntimeAck){
+      fail("The Worker acknowledged an unexpected runtime-item chunk.");return;
+     }
+     waitingRuntimeAck=null;
+     armStartupWatchdog("runtime item transfer");
+     if(runtimeNext<runtimeChunks.length)sendNextRuntimeChunk();
+     else onLifecycle?.({stage:"runtime-items-transfer-complete",chunk:runtimeChunks.length,total:runtimeChunks.length});
+     return;
+    }
+    if(data?.type==="request-context"){
+     beginContextTransfer();return;
+    }
+    if(data?.type==="context-ack"){
+     if(data.sequence!==waitingContextAck){
+      fail("The Worker acknowledged an unexpected context packet.");return;
+     }
+     waitingContextAck=null;
+     armStartupWatchdog("context transfer");
+     sendNextContextPacket();return;
+    }
+    if(data?.type==="context-complete-ack"){
+     armStartupWatchdog("first cohort processing");
+     onLifecycle?.({stage:"context-transfer-complete",packetCount:contextNext});return;
+    }
+    if(data?.type==="progress"){
+     firstCohortStarted=true;clearStartupWatchdog();
+     Object.assign(job.index,data.completed||{});
+     onProgress(data.progress);return;
+    }
+    if(data?.type==="actors-saved"){
+     firstCohortStarted=true;
+     registerWorldRivalDemonLordActors(data.actors,data.day||state?.day||1);
+     return;
+    }
+    if(data?.type==="load-failed"||data?.type==="error"){
+     fail(data.message||"The rival simulation Worker reported an error.");return;
+    }
+    if(data?.type==="done"){
+     clearStartupWatchdog();completed=true;worker.terminate();
+     Object.assign(job.index,data.indexMetadata||{});
+     resolve(applyResult(data.result));return;
+    }
+    fail("The rival simulation Worker sent an unexpected message: "+String(data?.type||"unknown"));
+   }catch(error){
+    fail("The rival simulation handoff failed: "+String(error?.message||error));
+   }
+  };
+ }); 
 }
-
 function rivalIntelKnowledgeRank(character){
  const ranks=['F','E','D','C','B','A','S'];
  const raw=String(character?.stats?.Knowledge||character?.statRanks?.Knowledge||'F').toUpperCase();
@@ -862,7 +984,8 @@ function buildRivalDemonLordIntelTargets(){
 }
 
 function rivalJsonClone(value){return value==null?value:JSON.parse(JSON.stringify(value));}
-function buildRivalDemonLordDiplomacyContext(){
+function buildRivalDemonLordDiplomacyContext(requiredRivalDemonLordIds=null){
+ const requiredIds=Array.isArray(requiredRivalDemonLordIds)?new Set(requiredRivalDemonLordIds.map(String)):null;
  const outerWorld=state?.world||{},world=state?.dungeonState?.world||{},source=world.order?.namedAdventurers||{},atlas=outerWorld.countries||{};
  const sourceCountries=source.countries||{},heads=source.governmentHeads||{},adventurers=source.adventurers||{},sourceParties=source.parties||{};
  const countries={},governmentHeads={},leaderAdventurers={},parties={};
@@ -890,6 +1013,7 @@ function buildRivalDemonLordDiplomacyContext(){
  const homeCountriesByTerritory={},index=outerWorld.demonLordCohorts||{},territoryToLord=index.territoryToDemonLordId||{};
  const atlasCountries=new Map((atlas.countries||[]).map(country=>[String(country.id),country]));
  for(const territoryId of Object.keys(territoryToLord)){
+  if(requiredIds&&!requiredIds.has(String(territoryToLord[territoryId]||"")))continue;
   const countryId=String(atlas.territoryCountry?.[territoryId]||"");if(!countryId)continue;
   const country=atlasCountries.get(countryId);if(!country)continue;
   homeCountriesByTerritory[String(territoryId)]={id:countryId,name:country.name||countryId,
@@ -986,15 +1110,18 @@ function applyRivalDemonLordDiplomacyDelta(delta){
  }
  if(deltaId){market.appliedRivalDeltas.push(deltaId);if(market.appliedRivalDeltas.length>1000)market.appliedRivalDeltas=market.appliedRivalDeltas.slice(-1000);}
 }
-async function buildRivalDivineWarContext(){
+function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
+ const requiredIds=Array.isArray(requiredRivalDemonLordIds)?new Set(requiredRivalDemonLordIds.map(String)):null;
+ const isRequired=id=>!requiredIds||requiredIds.has(String(id));
  const world=state?.world||{},wars=world.wars||{},context={};
  for(const [lordId,untilTurn] of Object.entries(wars.declarationCooldowns||{})){
+  if(!isRequired(lordId))continue;
   const previous=context[String(lordId)]||{};
   context[String(lordId)]={...previous,divineWarCooldownUntilTurn:Math.max(Number(previous.divineWarCooldownUntilTurn)||0,Number(untilTurn)||0)};
  }
  // World conquest and group organization are authoritative between cohort passes.
  for(const rival of world?.expeditions?.scheduler?.rivalDemonLords||[]){
-  if(!rival?.id)continue;
+  if(!rival?.id||!isRequired(rival.id))continue;
   const lordId=String(rival.id),previous=context[lordId]||{};
   context[lordId]={
    ...previous,
@@ -1010,7 +1137,8 @@ async function buildRivalDivineWarContext(){
  }
  for(const war of Object.values(wars.records||{})){
   if(!war||war.status!=="active"||!war.divine||!war.apDisabledLordId)continue;
-  const lordId=String(war.apDisabledLordId),previous=context[lordId]||{};
+  const lordId=String(war.apDisabledLordId);if(!isRequired(lordId))continue;
+  const previous=context[lordId]||{};
   context[lordId]={
    ...previous,
    divineWarAPLockStartTurn:Math.max(Number(previous.divineWarAPLockStartTurn)||0,Number(war.graceUntilTurn||war.declaredTurn)+1),
@@ -1076,7 +1204,22 @@ function renderRivalDemonLordMenuProgress(){
   details="Creating a background thread for the rival simulation…";
  }else if(progress.stage==="worker-ready"){
   phase="Background worker started";
-  details="The worker script loaded. Sending the simulation job…";
+  details="Worker script ready. Sending a small job header…";
+ }else if(progress.stage==="runtime-items-transfer"){
+  phase="Preparing background worker";
+  details="Transferring runtime item data · chunk "+Math.max(0,Number(progress.chunk)||0)+
+   " / "+Math.max(0,Number(progress.total)||0)+".";
+ }else if(progress.stage==="runtime-items-transfer-complete"){
+  phase="Background worker initialized";
+  details="Runtime item data transferred. Loading the simulation dependencies…";
+ }else if(progress.stage==="context-transfer"){
+  phase="Transferring rival simulation context";
+  details="Sending bounded context packet "+Math.max(0,Number(progress.chunk)||0)+
+   ". Waiting for the Worker to acknowledge each packet.";
+ }else if(progress.stage==="context-transfer-complete"){
+  phase="Rival simulation context ready";
+  details="All "+Math.max(0,Number(progress.packetCount)||0).toLocaleString()+
+   " context packets were acknowledged. Starting the scheduled sub-cohort…";
  }else if(progress.stage==="job-received"){
   phase="Worker received the simulation job";
   details="Loading the game engine, catalogues, and rival simulation code…";
@@ -1213,7 +1356,8 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
    }else if(status.stage==="lord-complete"){
     next.phase="simulating";next.currentLordId=null;next.currentLordStartedAt=null;
     next.lastCompletedLordId=status.lordId;
-   }else if(["worker-created","worker-ready","job-received","dependencies-ready","database-ready","simulation-starting","page-fallback"].includes(status.stage)){
+   }else if(["worker-created","worker-ready","job-received","runtime-items-transfer","runtime-items-transfer-complete",
+    "dependencies-ready","database-ready","context-transfer","context-transfer-complete","simulation-starting","page-fallback"].includes(status.stage)){
     next.phase="starting";next.currentLordId=null;next.currentLordStartedAt=null;
    }else{
     next.phase="simulating";
@@ -1232,11 +1376,14 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
   updateRivalDemonLordMenuProgress({phase:"starting",stage:"context-diplomacy",globalTurn:targetGlobalTurn,
    subCohortId:actorCache.subCohortId,processed:dueRivalDemonLordIds.length,total:dueRivalDemonLordIds.length});
   await yieldRivalSchedulerToBrowser();
-  const diplomacyContext=buildRivalDemonLordDiplomacyContext();
   updateRivalDemonLordMenuProgress({phase:"starting",stage:"context-war",globalTurn:targetGlobalTurn,
    subCohortId:actorCache.subCohortId,processed:dueRivalDemonLordIds.length,total:dueRivalDemonLordIds.length});
   await yieldRivalSchedulerToBrowser();
-  const warContext=buildRivalDivineWarContext();
+  const workerRivalDemonLordIds=[...new Set([
+   ...dueRivalDemonLordIds,...(actorCache.pinnedRivalDemonLordIds||[])
+  ].map(String))];
+  const diplomacyContext=buildRivalDemonLordDiplomacyContext(workerRivalDemonLordIds);
+  const warContext=buildRivalDivineWarContext(workerRivalDemonLordIds);
   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext,warContext},showProgress,
     onLifecycle=>runRivalTurns({
    engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,onLifecycle,intelligenceTargets,diplomacyContext,warContext,
