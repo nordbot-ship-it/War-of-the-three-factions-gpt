@@ -16,6 +16,7 @@ const WORLD_RAID_MEMBER_FIELDS = Object.freeze([
  "unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds","classProgression","classPersonality",
  "creatureSkillPools","skillPools","evolution","evolutionMilestones","evolutionHistory","evolutionRootId",
  "stackUnitId","stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","attachedVassalId",
+  "territoryId","stationTerritoryId","assignedTerritoryId","homeTerritoryId","territoryGroupId","assignedGroupCommanderId","groupCommandPosture","isTerritoryOverseer",
  "injuries","wounds","statusEffects","availableForAdventure"
 ]);
 function snapshotWorldRaidMember(member, raidType) {
@@ -405,7 +406,8 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   status: isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(safeDay + 1,
    Math.floor(Number(lord.worldRaidNextDecisionDay) || 0) || safeDay + 1 + worldRaidDecisionOffset(id)),
-  currentExpeditionId: lord.activeExpeditionId || null
+  currentExpeditionId: lord.activeExpeditionId || null,
+  territoryGroups:JSON.parse(JSON.stringify(lord.territoryGroups||[{id:"main",territoryIds,vassalIds:[],unsupervisedSinceDay:null}]))
  };
  if(knownDungeonIds!==null)actor.knownDungeonIds=knownDungeonIds;
  return actor;
@@ -761,6 +763,66 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     const result=engine.executeRivalDemonLordAction(sim,action);
     syncRivalDemonLordRecordFromState(lord,sim);
     return result;
+   },
+   getAvailableGroupActions:(lord,group,context)=>{
+    const sim=runtimeStates.get(lord.id);
+    if(!sim)throw new Error("Rival Demon Lord simulation state was not initialized for delegated group "+group.id+".");
+    const overseer=(lord.vassals||[]).find(item=>String(item.id)===String(group.overseerVassalId||group.vassalIds?.[0]||""));
+    if(!overseer||["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(String(overseer.status||"loyal").toLowerCase())||
+       Number(overseer.hp??overseer.maxHp??1)<=0||overseer.expeditionId||overseer.intelMissionId)return [];
+    const territoryIds=(group.territoryIds||[]).map(String).filter(Boolean);
+    if(!territoryIds.length)return [];
+    const day=Math.max(1,Number(context.day)||1);
+    if(Number(group.dungeonCommandDay)!==day){
+     const cursor=Math.max(0,Math.floor(Number(group.dungeonTerritoryCursor)||0));
+     group.dungeonCommandTerritoryId=territoryIds[cursor%territoryIds.length];
+     group.dungeonTerritoryCursor=(cursor+1)%territoryIds.length;
+     group.dungeonCommandDay=day;
+    }
+    const tileId=territoryIds.includes(String(group.dungeonCommandTerritoryId))
+     ?String(group.dungeonCommandTerritoryId):territoryIds[0];
+    group.dungeonLayouts=group.dungeonLayouts&&typeof group.dungeonLayouts==="object"?group.dungeonLayouts:{};
+    if(!group.dungeonLayouts[tileId])group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
+    const savedDungeon=sim.dungeon,savedDpUsed=sim.player.dpUsed;
+    try{
+     sim.dungeon=JSON.parse(JSON.stringify(group.dungeonLayouts[tileId]));
+     sim.player.dpUsed=(sim.dungeon.rooms||[]).reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
+      (sim.dungeon.conditions||[]).reduce((sum,item)=>sum+Math.max(0,Number(item.dp)||0),0);
+     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
+     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
+     const actions=engine.getRivalDemonLordAvailableActions(sim,{
+      remainingAP:context.remainingAP,playstyleId:overseer.playstyle?.id||group.playstyleId
+     }).filter(action=>["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
+     return actions.map(action=>({...action,groupTerritoryId:tileId,id:String(action.id)+"@"+tileId}));
+    }finally{
+     sim.dungeon=savedDungeon;
+     sim.player.dpUsed=savedDpUsed;
+    }
+   },
+   executeGroupAction:(lord,group,overseer,action,context)=>{
+    const sim=runtimeStates.get(lord.id);
+    if(!sim)throw new Error("Rival Demon Lord simulation state was not initialized for delegated group "+group.id+".");
+    const tileId=String(action.groupTerritoryId||group.dungeonCommandTerritoryId||group.territoryIds?.[0]||"");
+    if(!tileId||!(group.dungeonLayouts||{})[tileId])throw new Error("The delegated dungeon layout is missing for territory "+tileId+".");
+    const savedDungeon=sim.dungeon,savedDpUsed=sim.player.dpUsed;
+    try{
+     sim.dungeon=JSON.parse(JSON.stringify(group.dungeonLayouts[tileId]));
+     sim.player.dpUsed=(sim.dungeon.rooms||[]).reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
+      (sim.dungeon.conditions||[]).reduce((sum,item)=>sum+Math.max(0,Number(item.dp)||0),0);
+     sim.meta=sim.meta||{};sim.meta.turn=Math.max(1,Number(context.globalTurn)||Number(sim.meta.turn)||1);
+     sim.meta.day=Math.max(1,Number(context.day)||Number(sim.meta.day)||1);
+     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
+     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
+     const executable={...action,id:String(action.id).split("@")[0]};
+     const result=engine.executeRivalDemonLordAction(sim,executable);
+     group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
+     group.lastDungeonManagementDay=Math.max(1,Number(context.day)||1);
+     group.lastDungeonManagerVassalId=String(overseer.id);
+     return {...result,event:"Overseer "+String(overseer.name||overseer.id)+" organized dungeon "+tileId+": "+String(result.actionId||action.id)};
+    }finally{
+     sim.dungeon=savedDungeon;
+     sim.player.dpUsed=savedDpUsed;
+    }
    },
    onLordTurnEnd:(lord,turn)=>{
     let sim=runtimeStates.get(lord.id);
