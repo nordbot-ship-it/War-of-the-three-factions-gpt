@@ -77,7 +77,7 @@ This document contains durable, confirmed project-wide decisions. Feature-specif
 - World autoresolve is a strategic power estimate, not a second tactical combat simulator. Apply the aggregate Veterancy quality percentage multiplier to every combatant category with earned stars, including ordinary creature stacks and regular units/adventurers as well as Vassals and the Demon Lord when present. The category does not change the star curve; zero stars remain neutral.
 - Do not execute individual active Veteran skills, passive effects, learned behavioral decisions, tactical buffs, healing, control or debuffs in world autoresolve. Those remain tactical-combat systems.
 - Actual stat ranks and partial SP investment/progress contribute to world power for ordinary creature stacks, Vassals and Demon Lords. Normalize individual attribute rank against the overall-rank stat component so the existing overall-rank world modifier is not counted a second time. A combatant with no usable stat data receives a neutral contribution.
-- `statInvestment` and `statProgress` are alternative/mirrored representations of partial investment, not values to add together. World power must not lose remaining points when only one field is populated or the legacy fields disagree; keep this reconciliation local to world autoresolve so tactical stat evaluation remains unchanged.
+- `statInvestment` is the cumulative lifetime total of SP invested in a stat; it never resets at natural rank-up and remains uncapped after S. `statProgress` is separate current-rank progress: subtract each rank threshold on advancement, carry any remainder forward, and keep progress at zero after S. Tactical and world-power calculations use lifetime investment once; never add `statProgress` to it as a duplicate.
 
 ## World autoresolve: casualty kill credit and ordinary XP progression
 
@@ -280,6 +280,13 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Each active, passive, and ultimate description is specific to its own definition. Active and ultimate descriptions disclose the actual target range in tiles unless the skill targets only its user; passive descriptions state their real recorded stat modifiers and values.
 - This is a catalogue presentation contract, not a combat rebalance. Existing skill IDs, ranges, target scopes, costs, damage/healing/shield values, status payloads, progression, ultimate ownership, and save compatibility remain unchanged.
 
+
+## Vlad Soara: named-story specialization exception
+
+- Vlad Soara is a guaranteed one-of-one male Human Adventurer placed in one randomly selected Russian-origin country. New generated worlds must ensure at least one Russian-origin country, and the story character is registered with a stable key in the existing named-Adventurer registry.
+- Vlad begins as an E-rank Swordsman and specializes deterministically into S-rank Aura Knight at character level 50. Only this named story character may bypass the normal maximum-three-rank class specialization restriction.
+- The promotion preserves Vlad's earned stat ranks and investment; it does not apply Aura Knight's ordinary class-derived stat floors. His automatic stat allocation is Power-first with Body catching up until specialization, Mana-first until Mana reaches S afterward, then alternating 10-point Power and Body blocks. The rotation state must be copied between persistent, tactical, and world-battle character representations.
+- The exception does not alter generic class specialization, normal one-SP-per-level growth, or the future event/Veterancy SP-award model.
 
 ## Demon Lord surrender — permanent rules
 
