@@ -751,6 +751,9 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  sim.player.territoryCount=Math.max(1,Number(lord.territoryCount)||sim.player.territoryIds.length||1);
  sim.player.territoryGroups=cloneRivalData(lord.territoryGroups||[{id:"main",territoryIds:sim.player.territoryIds,vassalIds:[],unsupervisedSinceDay:null}]);
  sim.player.territoryGroupsUnlocked=lord.territoryGroupsUnlocked===true||Number(lord.level)>=5;
+ if(Number.isFinite(Number(lord.maxHp)))sim.player.maxHp=Math.max(1,Number(lord.maxHp));
+ if(Number.isFinite(Number(lord.hp)))sim.player.hp=Math.max(0,Math.min(sim.player.maxHp,Number(lord.hp)));
+ if(String(lord.status||"").toLowerCase()==="dead"||sim.player.hp<=0)sim.player.status="dead";
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
  sim.player.vassalIds=sim.vassals.map(vassal=>String(vassal.id));
