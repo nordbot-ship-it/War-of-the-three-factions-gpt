@@ -1809,7 +1809,8 @@
         }
       }
       const embassyLastDay=Math.max(0,Number(countryCooldown.embassyDay)||0);
-      if(remainingAP>=10&&!dc.embassy&&(Number(s.inventory?.gold)||0)>=100&&
+      const actorHasEmbassy=actorId==="player"?!!dc.embassy:dc.embassyActors?.[actorId]===true;
+      if(remainingAP>=10&&!actorHasEmbassy&&(Number(s.inventory?.gold)||0)>=100&&
         (embassyLastDay===0||day-embassyLastDay>=90)){
         pushPolitical(countryId,{type:"establish_embassy",countryId},10,diplomacyWeight*1.1,"embassy");
       }
@@ -1846,7 +1847,7 @@
         String(p.actorId||actorId)===actorId&&["request_protection","covert_trade"].includes(p.type));
       for(const proposal of incoming){
         const accept=proposal.type==="request_protection"
-          ?(relation.trust>=35||relation.fear>=35||factionGoalForDiplomacy(s,"seek_chaos_protection"))
+          ?(relation.trust>=35||relation.fear>=35||diplomacyLeadershipGoals(s.player).includes("seek_chaos_protection"))
           :(relation.trust>=45&&relation.fear<75&&(Number(playerTraits.pragmatism)||50)>=55);
         pushPolitical(countryId,{type:"respond_proposal",proposalId:proposal.id,accept},3,
           diplomacyWeight*(accept?1.15:.65),"response");
@@ -5195,7 +5196,13 @@ function blockRatingFor(unit,category="melee") {
         setOrderCountryRelationship(s,actingHome,"friendly",country.name);
       }
     }
-    if(type==="protection_pact")dc.protectionPact=true;
+    if(type==="protection_pact"){
+      if(actorId==="player")dc.protectionPact=true;
+      else{
+        dc.protectionPactsByActor=dc.protectionPactsByActor&&typeof dc.protectionPactsByActor==="object"?dc.protectionPactsByActor:{};
+        dc.protectionPactsByActor[actorId]=true;
+      }
+    }
     const leaderId=country.leaderId;
     if(leaderId&&!["intelligence_sharing","intelligence_supplier"].includes(type)){
       const relation=type==="cultural_exchange"?{trust:3,bond:4}:type==="vassalage"?{trust:2,bond:1}:{trust:3,bond:1};
@@ -5256,7 +5263,8 @@ function blockRatingFor(unit,category="melee") {
     for(const country of Object.values(registry.countries||{})){
       const dc=d.countries[country.id],leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId];
       if(!dc||!leader||leader.status==="dead"||leader.status==="retired")continue;
-      if(dc.embassy)adjustRelationship(s,leader.id,actorId,{trust:.18,bond:.04});
+      const actorHasEmbassy=actorId==="player"?!!dc.embassy:dc.embassyActors?.[actorId]===true;
+      if(actorHasEmbassy)adjustRelationship(s,leader.id,actorId,{trust:.18,bond:.04});
       if(dc.subjectStatus==="vassal"){
         const relation=getRelationship(s,leader.id,actorId);
         dc.loyalty=clamp(Math.round((Number(dc.loyalty)||0)+(relation.trust-45)*.012+(relation.bond-20)*.006),0,100);
@@ -5349,10 +5357,18 @@ function blockRatingFor(unit,category="melee") {
       recordDiplomacyHistory(s,{countryId,action:"resource_aid",resource,amount,text:message});return {message};
     }
     if(type==="establish_embassy"){
-      if(dc.embassy)throw new Error("An embassy is already established in this country.");
-      if((Number(s.inventory?.gold)||0)<100)throw new Error("Establishing an embassy costs 100 gold.");
-      spendAP(s,10);s.inventory.gold-=100;dc.embassy=true;dc.embassyEstablishedDay=Number(s.meta?.day)||1;
       const actorId=diplomacyActorId(s);
+      const alreadyEstablished=actorId==="player"?!!dc.embassy:dc.embassyActors?.[actorId]===true;
+      if(alreadyEstablished)throw new Error("An embassy is already established for this Demon Lord in this country.");
+      if((Number(s.inventory?.gold)||0)<100)throw new Error("Establishing an embassy costs 100 gold.");
+      spendAP(s,10);s.inventory.gold-=100;
+      if(actorId==="player"){dc.embassy=true;dc.embassyEstablishedDay=Number(s.meta?.day)||1;}
+      else{
+        dc.embassyActors=dc.embassyActors&&typeof dc.embassyActors==="object"?dc.embassyActors:{};
+        dc.embassyActors[actorId]=true;
+        dc.embassyEstablishedDayByActor=dc.embassyEstablishedDayByActor&&typeof dc.embassyEstablishedDayByActor==="object"?dc.embassyEstablishedDayByActor:{};
+        dc.embassyEstablishedDayByActor[actorId]=Number(s.meta?.day)||1;
+      }
       adjustRelationship(s,leader.id,actorId,{trust:5,bond:2});adjustRelationship(s,actorId,leader.id,{trust:2,bond:1});adjustDiplomacyFear(s,leader.id,actorId,-3);
       recordDiplomacyHistory(s,{countryId,action:"embassy_established",text:"A Chaos diplomatic embassy was established in "+country.name+"."});
       return {message:"Embassy established in "+country.name+". It will improve relations gradually each in-game day."};
@@ -5362,11 +5378,13 @@ function blockRatingFor(unit,category="melee") {
     if(type==="propose_treaty"){
       const treatyType=String(action.treatyType||"");
       if(!["trade_agreement","open_borders","cultural_exchange","mutual_assistance","protection_pact","intelligence_sharing","intelligence_supplier"].includes(treatyType))throw new Error("That agreement is not available in this release.");
-      if(d.treaties.some(t=>t.countryId===countryId&&t.type===treatyType&&t.status==="active"))throw new Error("This agreement is already active.");
+      const actorId=diplomacyActorId(s);
+      if(d.treaties.some(t=>t.countryId===countryId&&t.type===treatyType&&t.status==="active"&&
+        String(t.actorId||t.fromCountryId||"player")===actorId))throw new Error("This agreement is already active for this Demon Lord.");
       const intelTerms=treatyType==="intelligence_supplier"?intelSupplierTerms(s,countryId,action):null;
       spendAP(s,8);
       const chance=diplomacyOfferChance(s,countryId,treatyType),roll=diplomacyResolutionRoll(s,countryId,treatyType),accepted=roll<chance;
-      const actorId=diplomacyActorId(s),proposal=diplomacyCreateProposal(s,{fromCountryId:actorId,toCountryId:countryId,countryId,type:treatyType,title:DIPLOMACY_TREATIES[treatyType].name,description:"The Demon Lord proposed a "+DIPLOMACY_TREATIES[treatyType].name+" to "+country.name+"."});
+      const proposal=diplomacyCreateProposal(s,{fromCountryId:actorId,toCountryId:countryId,countryId,type:treatyType,title:DIPLOMACY_TREATIES[treatyType].name,description:"The Demon Lord proposed a "+DIPLOMACY_TREATIES[treatyType].name+" to "+country.name+"."});
       proposal.status=accepted?"accepted":"rejected";proposal.responseDay=Number(s.meta?.day)||1;proposal.chance=chance;proposal.roll=roll;
       if(accepted){
         let terms={};
@@ -5393,7 +5411,14 @@ function blockRatingFor(unit,category="melee") {
         country.factionAlignment=dc.originalFactionAlignment||dc.initialFactionAlignment||"neutral";dc.factionAlignment=country.factionAlignment;
         adjustRelationship(s,leader.id,actorId,{trust:-12,bond:-4});adjustDiplomacyFear(s,leader.id,actorId,8);
       }
-      if(treaty.type==="protection_pact"&&!d.treaties.some(item=>item.countryId===countryId&&item.type==="protection_pact"&&item.status==="active"&&item.id!==treaty.id))dc.protectionPact=false;
+      if(treaty.type==="protection_pact"){
+        if(actorId==="player"){
+          if(!d.treaties.some(item=>item.countryId===countryId&&item.type==="protection_pact"&&item.status==="active"&&
+            item.id!==treaty.id&&String(item.actorId||item.fromCountryId||"player")==="player"))dc.protectionPact=false;
+        }else if(dc.protectionPactsByActor&&typeof dc.protectionPactsByActor==="object"){
+          delete dc.protectionPactsByActor[actorId];
+        }
+      }
       if(treaty.type==="open_borders"&&!d.treaties.some(item=>item.countryId===countryId&&item.type==="open_borders"&&item.status==="active"&&item.id!==treaty.id))setForeignAdventurerPermission(s,country.name,false);
       recordDiplomacyHistory(s,{countryId,action:"treaty_terminated",treatyType:treaty.type,text:"The Demon Lord terminated the "+(DIPLOMACY_TREATIES[treaty.type]?.name||treaty.type)+" with "+country.name+"."});
       return {message:"The agreement with "+country.name+" was terminated."};
