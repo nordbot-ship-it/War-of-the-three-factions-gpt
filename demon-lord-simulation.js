@@ -490,17 +490,26 @@
           const previousGlobalTurn=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedGlobalTurn)||0));
           const previousDay=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedDay)||0));
           const lastSimulatedTurn=previousGlobalTurn>0?previousGlobalTurn:previousDay*3;
-          let recordStatus="skipped";
+          let recordStatus="skipped",heartbeatTimer=null;
           if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
-            const outcome=await runLordStrategicCycle(lord,{...strategy,day,globalTurn:nextTurn,subCohortId,seed:strategy.seed,
-              onLordActionProgress:typeof strategy.onLordActionProgress==="function"
-                ?progress=>strategy.onLordActionProgress({...lordContext,...progress}):undefined});
-            if(typeof strategy.onLordTurnEnd==="function")
-              await strategy.onLordTurnEnd(lord,{day,globalTurn:nextTurn,cohortId,subCohortId,outcome});
-            lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,
-              remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
-            activeProcessed++;
-            recordStatus="processed";
+            const lordStartedAt=Date.now();
+            if(typeof strategy.onLordHeartbeat==="function"){
+              const heartbeatInterval=Math.max(1000,Math.floor(Number(strategy.lordHeartbeatIntervalMs)||5000));
+              heartbeatTimer=setInterval(()=>strategy.onLordHeartbeat({...lordContext,elapsedMs:Date.now()-lordStartedAt}),heartbeatInterval);
+            }
+            try{
+              const outcome=await runLordStrategicCycle(lord,{...strategy,day,globalTurn:nextTurn,subCohortId,seed:strategy.seed,
+                onLordActionProgress:typeof strategy.onLordActionProgress==="function"
+                  ?progress=>strategy.onLordActionProgress({...lordContext,...progress}):undefined});
+              if(typeof strategy.onLordTurnEnd==="function")
+                await strategy.onLordTurnEnd(lord,{day,globalTurn:nextTurn,cohortId,subCohortId,outcome});
+              lordResults.push({lordId:outcome.lordId,actionsTaken:outcome.actionsTaken,
+                remainingAPDiscarded:outcome.remainingAPDiscarded,maximumAP:outcome.maximumAP});
+              activeProcessed++;
+              recordStatus="processed";
+            }finally{
+              if(heartbeatTimer!==null)clearInterval(heartbeatTimer);
+            }
           }
           if(typeof strategy.onLordComplete==="function")
             strategy.onLordComplete({...lordContext,processed:position,recordStatus});
