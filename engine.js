@@ -8087,6 +8087,189 @@ function blockRatingFor(unit,category="melee") {
     if(!updateBattleClearState(b))throw new Error("You can end the battle after every enemy has fled, died, or been captured.");
     b.active=false;b.completed=true;finishCombat(s,b);addEvent(s,"combat","You ended the battle after clearing every enemy.");return {active:false,completed:true,globalTurn:s.meta.turn};
   }
+  function ultimateStatusTargets(skill,defaultKeys=[]){
+    const effects=Array.isArray(skill?.statusEffects)?skill.statusEffects:[];
+    return effects.length?effects:defaultKeys.map(key=>({key,chance:1,duration:Math.max(1,Number(skill?.ultimateEffect?.duration)||2)}));
+  }
+  function applyUltimateStatuses(target,skill,actor,b,defaultKeys=[]){
+    const effects=ultimateStatusTargets(skill,defaultKeys);
+    for(const effect of effects){
+      if(Math.random()>Number(effect.chance??1))continue;
+      try{applyStatusEffect(target,effect.key,{amount:effect.amount,duration:Math.max(1,skillEffectDuration(skill,actor,effect.duration)),source:skill.id,turn:b.turn,element:skill.affinity||actor.attackElement||null});}catch(error){}
+    }
+  }
+  function applyUltimateDamage(s,b,actor,target,skill,actionType,options={}){
+    if(!target||target.status!=="active"||Number(target.hp)<=0)return 0;
+    const origin=actor===s.player?b.playerPosition:(actor.position||b.playerPosition);
+    const position=target===s.player?b.playerPosition:target.position;
+    const d=distance(origin,position);
+    const range=Math.max(1,Number(skill.range)||1);
+    if(options.enforceRange!==false&&d>range)return 0;
+    const physical=actionType==="physical"||actionType==="ranged";
+    const category=physical?(actionType==="ranged"?"ranged":"melee"):actionType==="control"?"control":"magic";
+    const check=resolveCombatAttackCheck(actor,target,{category,distance:d,range,clearShot:hasClearShot(s,b,origin,position),light:ambientLightAt(s,origin),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,guardians:(options.hostiles||[]).filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===position?.x&&g.position?.y===position?.y)});
+    if(check.outcome==="dodged"||check.outcome==="perfect_block"||check.outcome==="critical_miss"||check.outcome==="parried")return 0;
+    const base=physical?physicalAttackPower(actor,Number(skill.damageMultiplier)||1,Math.max(1,Number(actor.count)||1)):
+      spellAttackPower(actor,Math.max(1,Number(skill.baseDamage)||40),Math.max(1,Number(actor.count)||1));
+    const formation=formationDamage(actor,target,origin,{ranged:actionType!=="physical",protectors:options.hostiles||[]});
+    const damage=base>0&&formation.damage>0?Math.max(0,rollDamage(base*formation.damage*check.damageMultiplier)):0;
+    const prior=target.status;
+    if(damage>0)resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);
+    if(target.status==="defeated"&&prior!=="defeated"){
+      if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
+      awardCombatKillXP(s,b,target,actor);
+    }
+    if(damage>0)target.lastDamagedTurn=b.turn;
+    if(check.damageMultiplier>0)applyUltimateStatuses(target,skill,actor,b);
+    return damage;
+  }
+  function executeClassUltimate(s,b,actor,target,skill,context={}){
+    const effect=skill?.ultimateEffect;
+    if(!effect||typeof effect!=="object")return {handled:false};
+    const kind=String(effect.kind||"");
+    const hostiles=(context.hostiles||[]).filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0);
+    const friends=(context.friends||[actor]).filter(unit=>unit&&["active","downed"].includes(unit.status)&&Number(unit.hp)>0);
+    const log=message=>b.log.unshift(message);
+    if(kind==="revenge_execution"){
+      if(!target||target.status!=="active"||Number(target.hp)<=0)return {handled:true,damage:0};
+      const damage=Math.max(1,Number(target.hp)||1);
+      target.hp=0;target.status="defeated";target.icon="💀";target.executed=true;target.demonLordPersonalKill=actor===s.player;
+      if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
+      awardCombatKillXP(s,b,target,actor);
+      log(actor.name+" invoked "+skill.name+"; the chosen target was erased by the Revenge World.");
+      updateBattleClearState(b);
+      return {handled:true,damage,target};
+    }
+    if(kind==="absolute_edge_world"){
+      if(!target||target.status!=="active"||Number(target.hp)<=0)return {handled:true,damage:0};
+      const damage=Math.max(1,Math.round(physicalAttackPower(actor,Number(skill.damageMultiplier)||3.2,Math.max(1,Number(actor.count)||1))));
+      const before=target.status;
+      target.hp=Math.max(0,Number(target.hp||0)-damage);
+      if(target.hp<=0){target.status="defeated";target.icon="💀";}
+      target.lastDamagedTurn=b.turn;
+      if(target.status==="defeated"&&before!=="defeated"){
+        if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
+        awardCombatKillXP(s,b,target,actor);
+      }
+      log(actor.name+" invoked "+skill.name+"; the Absolute Edge cut through "+target.name+"'s armour and defenses for "+damage+" damage.");
+      updateBattleClearState(b);
+      return {handled:true,damage,target};
+    }
+    if(kind==="thousand_steps_world"){
+      const duration=Math.max(1,Number(effect.duration)||2);
+      applyStatusEffect(actor,"hastened",{duration,source:skill.id,turn:b.turn});
+      applyStatusEffect(actor,"inspired",{duration,source:skill.id,turn:b.turn});
+      applyStatusEffect(actor,"powered_up",{duration,source:skill.id,turn:b.turn});
+      const bonus=Math.max(0,Math.floor(Number(effect.bonusBP)||4));
+      if(!b.infiniteBP)b.bp=Math.min(Number(b.bpMax)||battlePointsForSize(actor.size||1),Number(b.bp)||0+bonus);
+      log(actor.name+" invoked "+skill.name+"; the World of a Thousand Steps accelerates every movement and cut.");
+      return {handled:true,damage:0,target:actor};
+    }
+    if(kind==="flame_world"){
+      const combined=Math.max(1,Math.round(physicalAttackPower(actor,1.15,1)*.45+spellAttackPower(actor,35,1)*.55));
+      const duration=Math.max(1,Number(effect.duration)||3);
+      const domain={kind:"flame_world",ownerId:actor.id,damage:Math.max(1,Math.round(combined*.55)),expiresAtTurn:b.turn+duration,source:skill.id};
+      b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
+      b.classSkillDomains=b.classSkillDomains.filter(item=>!(item.ownerId===actor.id&&item.kind==="flame_world"));
+      b.classSkillDomains.push(domain);
+      let total=0;
+      for(const foe of hostiles){
+        if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>Math.max(1,Number(skill.range)||8))continue;
+        const amount=Math.max(1,Math.round(combined));
+        const prior=foe.status;resolveHumanDamage(b,foe,amount,skill.name,"magic",attackRatingFor(actor,"magic",amount),null,actor,s);
+        if(foe.status==="defeated"&&prior!=="defeated"){
+          if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
+          awardCombatKillXP(s,b,foe,actor);
+        }
+        applyStatusEffect(foe,"burning",{amount:Math.max(12,Math.round(combined*.12)),duration,source:skill.id,turn:b.turn,element:"fire"});
+        total+=amount;
+      }
+      log(actor.name+" manifested "+skill.name+"; a personal World of flame surrounds the battlefield for "+duration+" turns.");
+      updateBattleClearState(b);
+      return {handled:true,damage:total,target};
+    }
+    if(kind==="horizon_blade_world"||effect.scope==="all_hostiles"){
+      let total=0;
+      const actionType=String(skill.actionType||"physical");
+      for(const foe of hostiles){
+        if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>Math.max(1,Number(skill.range)||8))continue;
+        total+=applyUltimateDamage(s,b,actor,foe,skill,actionType,{hostiles,enforceRange:false});
+      }
+      const applied=kind==="horizon_blade_world"?["rended","marked"]:kind==="elemental_domain"?["burning"]:kind==="null_field"?["silenced"]:kind==="curse_domain"?["weakened","suppressed"]:kind==="illusion_domain"?["blinded","disoriented"]:kind==="gravity_domain"?["rooted","slowed"]:kind==="reality_rupture"?["suppressed","disoriented"]:[];
+      for(const foe of hostiles){
+        if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>Math.max(1,Number(skill.range)||8)||foe.status!=="active")continue;
+        for(const key of applied)try{applyStatusEffect(foe,key,{duration:Math.max(1,Number(effect.duration)||2),source:skill.id,turn:b.turn});}catch(error){}
+      }
+      if(["elemental_domain","null_field","curse_domain","illusion_domain","gravity_domain","reality_rupture","saturation_zone","ricochet_storm","multi_barrage","perfect_sight","piercing_mark","spell_cascade","summoning_rite"].includes(kind)){
+        b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
+        b.classSkillDomains.push({kind,ownerId:actor.id,expiresAtTurn:b.turn+Math.max(1,Number(effect.duration)||2),source:skill.id,damage:Math.max(1,Math.round(total*.25)),statusKeys:applied});
+      }
+      log(actor.name+" unleashed "+skill.name+" across "+hostiles.length+" hostile positions.");
+      updateBattleClearState(b);
+      return {handled:true,damage:total,target};
+    }
+    if(effect.scope==="all_allies"||["mass_restoration","mass_cleanse","battlefield_revive","life_domain","fatal_intercession","fortress_domain","guardian_intercept","reflective_bastion","formation_surge","last_stand","command_domain","fate_domain"].includes(kind)){
+      const values=window.GameSkillSystem?.resolveValues?window.GameSkillSystem.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier}):{};
+      let healed=0,shielded=0,revived=0;
+      for(const ally of friends){
+        if(kind==="battlefield_revive"&&ally.status==="downed"&&Number(ally.hp)>0){
+          ally.status="active";ally.hp=Math.max(1,Math.round(Number(ally.maxHp||ally.hp)*.35));ally.downedShock=false;ally.manaDowned=false;ally.icon=ally===s.player?"👑":"👤";revived++;continue;
+        }
+        if(kind==="mass_cleanse")for(const key of ["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended","hexed"])removeStatusEffect(ally,key);
+        const amount=Math.max(0,Math.round(Number(values.healing)||0));
+        if(amount>0){const before=Number(ally.hp)||0;ally.hp=Math.min(Number(ally.maxHp)||before,before+amount);healed+=ally.hp-before;}
+        const barrier=Math.max(0,Math.round(Number(values.shield)||0));
+        if(barrier>0){ally.skillShield=Math.max(0,Number(ally.skillShield)||0)+barrier;shielded+=barrier;}
+        const defaults=kind==="fortress_domain"||kind==="reflective_bastion"||kind==="guardian_intercept"||kind==="last_stand"?["fortified"]:
+          kind==="command_domain"||kind==="formation_surge"||kind==="fate_domain"?["rallied","inspired"]:
+          kind==="life_domain"||kind==="mass_restoration"||kind==="fatal_intercession"?["regenerating"]:[];
+        applyUltimateStatuses(ally,skill,actor,b,defaults);
+      }
+      if(["fortress_domain","reflective_bastion","guardian_intercept","last_stand","command_domain","fate_domain","life_domain"].includes(kind)){
+        b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
+        b.classSkillDomains.push({kind,ownerId:actor.id,expiresAtTurn:b.turn+Math.max(1,Number(effect.duration)||2),source:skill.id,damage:0});
+      }
+      log(actor.name+" invoked "+skill.name+(healed?" and restored "+healed+" allied HP":"")+(shielded?" and granted "+shielded+" shield":"")+(revived?" and revived "+revived+" downed allies":"")+".");
+      return {handled:true,damage:0,target:actor};
+    }
+    if(skill.actionType==="support"&&skill.targetMode==="self"){
+      const defaults=["hastened","inspired","powered_up"];
+      applyUltimateStatuses(actor,skill,actor,b,defaults);
+      const bonus=Math.max(0,Math.floor(Number(effect.bonusBP)||0));
+      if(bonus&&!b.infiniteBP)b.bp=Math.min(Number(b.bpMax)||battlePointsForSize(actor.size||1),(Number(b.bp)||0)+bonus);
+      log(actor.name+" invoked "+skill.name+" and entered its ultimate stance.");
+      return {handled:true,damage:0,target:actor};
+    }
+    if(target){
+      const damage=applyUltimateDamage(s,b,actor,target,skill,String(skill.actionType||"physical"),{hostiles});
+      log(actor.name+" invoked "+skill.name+" against "+target.name+" for "+damage+" damage.");
+      return {handled:true,damage,target};
+    }
+    return {handled:false};
+  }
+  function tickClassSkillDomains(s,b){
+    if(!Array.isArray(b.classSkillDomains)||!b.classSkillDomains.length)return;
+    const remaining=[];
+    for(const domain of b.classSkillDomains){
+      if(Number(b.turn)>Number(domain.expiresAtTurn)){continue;}
+      if(domain.kind==="flame_world"){
+        for(const foe of b.enemies||[]){
+          if(foe.status!=="active"||Number(foe.hp)<=0)continue;
+          const prior=foe.status;resolveHumanDamage(b,foe,Math.max(1,Number(domain.damage)||1),"Flame World","magic",100,null,s.player,s);
+          if(foe.status==="defeated"&&prior!=="defeated"){s.player.kills.players=(Number(s.player.kills.players)||0)+1;awardCombatKillXP(s,b,foe,s.player);}
+          applyStatusEffect(foe,"burning",{amount:Math.max(1,Math.round(Number(domain.damage)||1)*.1),duration:2,source:domain.source,turn:b.turn,element:"fire"});
+        }
+      }else if(["elemental_domain","null_field","curse_domain","illusion_domain","gravity_domain","reality_rupture"].includes(domain.kind)){
+        for(const foe of b.enemies||[]){
+          if(foe.status!=="active"||Number(foe.hp)<=0)continue;
+          for(const key of domain.statusKeys||[])try{applyStatusEffect(foe,key,{duration:1,source:domain.source,turn:b.turn});}catch(error){}
+        }
+      }
+      remaining.push(domain);
+    }
+    b.classSkillDomains=remaining;
+    updateBattleClearState(b);
+  }
   function combatAttack(s,targetId,skillId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);
