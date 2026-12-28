@@ -7960,7 +7960,7 @@ function blockRatingFor(unit,category="melee") {
       persistent.push({enemy,character});
       const partyId=character.partyId||enemy.partyId;
       if(partyId){if(!participants.has(partyId))participants.set(partyId,[]);participants.get(partyId).push(character.id);}
-      for(const key of ["level","characterLevel","rank","overallRank","statRanks","statInvestment","statProgress","resourcePersonality","classRank","classProgression","storyCharacterKey","storyProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured","wounds","bodyParts","statusEffects","stamina","maxStamina","mana","maxMana","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancyBaseName","displayName","classPersonality","playstyle"]){
+      for(const key of ["level","characterLevel","rank","overallRank","statRanks","statInvestment","statProgress","resourcePersonality","classId","className","classCategory","classRank","classProgression","storyCharacterKey","storyProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured","wounds","bodyParts","statusEffects","stamina","maxStamina","mana","maxMana","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancyBaseName","displayName","classPersonality","playstyle"]){
         if(enemy[key]!==undefined)character[key]=clone(enemy[key]);
       }
       ensureMorality(character);
@@ -10902,7 +10902,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     "xp","totalXP","totalXp","xpNext","xpProgressionType","sp","storyCharacterKey","storyProgression",
     "stats","statRanks","statInvestment","statProgress","statPoints","allocatedStats","attributes",
     "evolution","evolutionMilestones","evolutionHistory","evolutionRootId","evolvesFrom","evolvesTo",
-    "unitKey","creatureDefinitionId","baseXP","name","role",
+    "unitKey","creatureDefinitionId","baseXP","name","role","classId","className","classCategory",
     "elementalAffinity","attackElement","classProgression","classPersonality",
     "creatureSkillPools","skillPools","ultimateSkillId","selectedUltimateSkillId",
     "unlockedUltimateSkillIds","unlockedActiveSkillIds","unlockedPassiveSkillIds",
