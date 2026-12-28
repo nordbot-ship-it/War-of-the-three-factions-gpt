@@ -2476,34 +2476,176 @@ function registerWorldRivalDemonLord(actor){
  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
  return window.WorldRaidScheduler.registerRivalDemonLord(state.world,actor);
 }
+function yieldRivalSchedulerToBrowser(){
+ return new Promise(resolve=>{
+  if(typeof MessageChannel==="function"){
+   const channel=new MessageChannel();
+   channel.port1.onmessage=()=>{channel.port1.close();channel.port2.close();resolve();};
+   channel.port2.postMessage(0);
+  }else setTimeout(resolve,0);
+ });
+}
+function ensureRivalDemonLordSubCohortIndex(index){
+ if(!index||index.subCohortIds||!index.cohortIds)return;
+ const subCohortIds={A1:[],A2:[],A3:[],B1:[],B2:[],B3:[],C1:[],C2:[],C3:[]};
+ for(const cohortId of ["A","B","C"]){
+  const ids=Array.isArray(index.cohortIds[cohortId])?index.cohortIds[cohortId]:[];
+  ids.forEach((id,i)=>subCohortIds[cohortId+String((i%3)+1)].push(String(id)));
+ }
+ index.subCohortIds=subCohortIds;
+ index.subCohortCounts=Object.fromEntries(Object.entries(subCohortIds).map(([id,ids])=>[id,ids.length]));
+}
+function getRivalDemonLordDueSubCohort(globalTurn=state?.globalTurn||1){
+ const index=state?.world?.demonLordCohorts,simulation=window.DemonLordSimulation;
+ if(!index)return {subCohortId:"A1",ids:[]};
+ ensureRivalDemonLordSubCohortIndex(index);
+ const turn=Math.max(1,Math.floor(Number(globalTurn)||1));
+ const subCohortId=simulation?.getScheduledCohortForTurn?.(turn)||"A1";
+ return {subCohortId,ids:[...(index.subCohortIds?.[subCohortId]||[])].map(String)};
+}
+function collectPinnedRivalDemonLordIds(){
+ const world=state?.world||{},index=world.demonLordCohorts||{},scheduler=world.expeditions?.scheduler||{};
+ ensureRivalDemonLordSubCohortIndex(index);
+ const known=new Set(Object.values(index.subCohortIds||{}).flat().map(String)),pinned=new Set();
+ const add=id=>{const key=String(id||"");if(key&&key!=="player"&&known.has(key))pinned.add(key);};
+ const activeStatuses=new Set(["in_transit","encounter","arrived"]);
+ const expeditions=world.expeditions?.parties||{};
+ for(const expedition of Object.values(expeditions)){
+  if(!expedition||!activeStatuses.has(String(expedition.status||""))||String(expedition.missionStatus||"")==="returned")continue;
+  if(String(expedition.kind||"")==="rival_demon_lord")add(expedition.demonLordId||expedition.partyId);
+  add(expedition.targetDemonLordId||expedition.ownerDemonLordId);
+ }
+ const operations=scheduler.pendingOperations||{};
+ for(const operation of Object.values(operations)){
+  if(!operation||["resolved","completed","cancelled"].includes(String(operation.status||"")))continue;
+  add(operation.rivalId||operation.demonLordId||operation.attackerDemonLordId||operation.defenderDemonLordId);
+  add(operation.targetDemonLordId||operation.ownerDemonLordId||operation.defeatedLordId);
+  const expedition=expeditions[String(operation.expeditionId||"")];
+  if(String(expedition?.kind||"")==="rival_demon_lord")add(expedition.demonLordId||expedition.partyId||operation.rivalId);
+  const targetExpedition=expeditions[String(operation.targetExpeditionId||"")];
+  if(String(targetExpedition?.kind||"")==="rival_demon_lord")add(targetExpedition.demonLordId||targetExpedition.partyId);
+  const site=(scheduler.dungeonSites||[]).find(item=>String(item?.id||"")===String(operation.targetSiteId||""))||
+   operation.targetSiteSnapshot;
+  add(site?.ownerDemonLordId);
+ }
+ for(const war of Object.values(world.wars?.records||{})){
+  if(!war||war.status!=="active")continue;
+  for(const side of ["attacker","defender"]){
+   const seat=war[side];
+   if(seat?.type==="demon_lord")add(seat.demonLordId||seat.id);
+  }
+  add(war.apDisabledLordId);
+ }
+ for(const choice of Object.values(scheduler.pendingConquestChoices||{})){
+  if(!choice)continue;
+  add(choice.victoriousDemonLordId);add(choice.defeatedLordId);
+  const operation=operations[String(choice.operationId||"")];
+  add(operation?.rivalId||operation?.targetDemonLordId);
+ }
+ for(const threat of Object.values(scheduler.countryThreat||{}))add(threat?.targetDemonLordId);
+ return [...pinned];
+}
 function registerWorldRivalDemonLordActors(actors,day=state?.day||1){
  if(!state?.started||!state.world||!window.WorldRaidScheduler)return 0;
  const safeDay=Math.max(1,Math.floor(Number(day)||1));
  const scheduler=window.WorldRaidScheduler.ensure(state.world,safeDay);
- let registered=0;
+ const existingById=new Map((scheduler.rivalDemonLords||[]).map(item=>[String(item?.id||""),item]));
+ const incoming=[];
  for(const actor of Array.isArray(actors)?actors:[]){
   if(!actor?.id||!actor.tileId)continue;
-  const existing=(scheduler.rivalDemonLords||[]).find(item=>String(item.id)===String(actor.id));
-  const incoming=mergeRivalDemonLordWorldRaidActor(existing,actor);
-  registerWorldRivalDemonLord(incoming);
-  registered++;
+  const id=String(actor.id),merged=mergeRivalDemonLordWorldRaidActor(existingById.get(id),actor);
+  existingById.set(id,merged);incoming.push(merged);
  }
+ if(typeof window.WorldRaidScheduler.registerRivalDemonLords==="function")
+  return window.WorldRaidScheduler.registerRivalDemonLords(state.world,incoming);
+ let registered=0;
+ for(const actor of incoming){registerWorldRivalDemonLord(actor);registered++;}
  return registered;
 }
-async function ensureWorldRivalDemonLordActors(day=state?.day||1){
+function mergeWorldRaidActorIntoDemonLordRecord(record,actor){
+ if(!record||!actor?.id)throw new Error("Cannot persist a world-raid actor without its canonical Demon Lord record.");
+ if(Array.isArray(actor.territoryIds)&&actor.territoryIds.length){
+  record.territoryIds=[...new Set(actor.territoryIds.map(String))];
+  record.territoryCount=Math.max(1,Number(actor.territoryCount)||record.territoryIds.length);
+ }
+ if(Array.isArray(actor.territoryGroups))record.territoryGroups=JSON.parse(JSON.stringify(actor.territoryGroups));
+ if(Array.isArray(actor.vassals))record.vassals=JSON.parse(JSON.stringify(actor.vassals));
+ if(actor.armies&&typeof actor.armies==="object")
+  record.armies={...(record.armies||{}),...JSON.parse(JSON.stringify(actor.armies)),
+   stacks:JSON.parse(JSON.stringify(actor.armies.stacks||[]))};
+ if(Number.isFinite(Number(actor.hp)))record.hp=Math.max(0,Number(actor.hp));
+ if(Number.isFinite(Number(actor.maxHp)))record.maxHp=Math.max(1,Number(actor.maxHp));
+ record.divineWarCooldownUntilTurn=Math.max(Number(record.divineWarCooldownUntilTurn)||0,Number(actor.divineWarCooldownUntilTurn)||0);
+ record.divineWarAPLockStartTurn=Math.max(Number(record.divineWarAPLockStartTurn)||0,Number(actor.divineWarAPLockStartTurn)||0);
+ record.divineWarAPLockUntilTurn=Math.max(Number(record.divineWarAPLockUntilTurn)||0,Number(actor.divineWarAPLockUntilTurn)||0);
+ if(Array.isArray(actor.knownDungeonIds))record.knownDungeonIds=[...new Set(actor.knownDungeonIds.map(String))];
+ record.worldRaidState={
+  ...(record.worldRaidState||{}),
+  tileId:String(actor.tileId||record.worldRaidState?.tileId||record.homeTerritoryId||record.territoryIds?.[0]||""),
+  nextDecisionDay:Math.max(1,Math.floor(Number(actor.nextDecisionDay)||1)),
+  currentExpeditionId:actor.currentExpeditionId||null,
+  raidPartyMemberIds:JSON.parse(JSON.stringify(actor.raidPartyMemberIds||{})),
+  warPartyMemberIds:JSON.parse(JSON.stringify(actor.warPartyMemberIds||{})),
+  lastDivineWarDeclarationTurn:Math.max(0,Number(actor.lastDivineWarDeclarationTurn)||0)
+ };
+ if(actor.status==="dead"||Number(actor.hp)<=0)record.status="dead";
+ return record;
+}
+async function pruneRivalDemonLordWorldActors(databaseId,keepIds,progressPrefix="actor-cache-prune"){
+ const scheduler=window.WorldRaidScheduler?.ensure(state?.world,state?.day||1);
+ if(!scheduler||!databaseId)return 0;
+ const keep=new Set((keepIds||[]).map(String));
+ const stale=(scheduler.rivalDemonLords||[]).filter(actor=>actor?.id&&!keep.has(String(actor.id)));
+ if(!stale.length)return 0;
+ const evicted=new Set();
+ for(let start=0;start<stale.length;start+=50){
+  const batch=stale.slice(start,start+50),ids=batch.map(actor=>String(actor.id));
+  const records=await loadDemonLordRecordsByIds(databaseId,ids);
+  const byId=new Map(records.map(record=>[String(record.id),record]));
+  const updates=batch.map(actor=>{
+   const record=byId.get(String(actor.id));
+   if(!record)throw new Error("Cannot evict rival actor "+actor.id+": its canonical cohort record is missing.");
+   mergeWorldRaidActorIntoDemonLordRecord(record,actor);
+   return record;
+  });
+  await saveDemonLordCohort(databaseId,updates);
+  for(const id of ids)evicted.add(id);
+  updateRivalDemonLordMenuProgress({phase:"starting",stage:progressPrefix,processed:Math.min(start+batch.length,stale.length),total:stale.length});
+  await yieldRivalSchedulerToBrowser();
+ }
+ scheduler.rivalDemonLords=(scheduler.rivalDemonLords||[]).filter(actor=>!evicted.has(String(actor?.id||"")));
+ return evicted.size;
+}
+async function pruneRivalDemonLordActorsForTurn(globalTurn){
+ const index=state?.world?.demonLordCohorts,databaseId=index?.databaseId||index?.storageSetId;
+ if(!index?.ready||!databaseId)return 0;
+ const due=getRivalDemonLordDueSubCohort(globalTurn),pinned=collectPinnedRivalDemonLordIds();
+ return pruneRivalDemonLordWorldActors(databaseId,[...due.ids,...pinned],"cohort-cache-prune");
+}
+async function ensureWorldRivalDemonLordActors(day=state?.day||1,globalTurn=state?.globalTurn||1){
  const index=state?.world?.demonLordCohorts;
- if(!state?.started||!state.world||!index?.ready||!(index.databaseId||index.storageSetId)||!window.WorldRaidScheduler)return {registered:0,missing:0};
+ if(!state?.started||!state.world||!index?.ready||!(index.databaseId||index.storageSetId)||!window.WorldRaidScheduler)
+  return {registered:0,missing:0,rivalDemonLordIds:[],subCohortId:""};
+ const databaseId=index.databaseId||index.storageSetId,due=getRivalDemonLordDueSubCohort(globalTurn);
+ const pinned=collectPinnedRivalDemonLordIds(),keepIds=[...new Set([...due.ids,...pinned])];
+ await pruneRivalDemonLordWorldActors(databaseId,keepIds,"actor-cache-prune");
  const scheduler=window.WorldRaidScheduler.ensure(state.world,day);
- const missingIds=getMissingRivalDemonLordIds(index,scheduler.rivalDemonLords||[]);
- const databaseId=index.databaseId||index.storageSetId;
+ const knownIds=new Set(Object.values(index.subCohortIds||{}).flat().map(String));
+ const registeredIds=new Set((scheduler.rivalDemonLords||[]).map(actor=>String(actor?.id||"")));
+ const requestedIds=[...new Set(keepIds)].filter(id=>knownIds.has(String(id)));
+ const missingIds=requestedIds.filter(id=>!registeredIds.has(id));
  let registered=0;
+ updateRivalDemonLordMenuProgress({phase:"starting",stage:"actor-cache-loading",subCohortId:due.subCohortId,processed:0,total:missingIds.length});
  for(let start=0;start<missingIds.length;start+=50){
+  await yieldRivalSchedulerToBrowser();
   const batchIds=missingIds.slice(start,start+50);
   const records=await loadDemonLordRecordsByIds(databaseId,batchIds);
   const actors=records.map(record=>buildRivalDemonLordWorldRaidActor(record,day));
   registered+=registerWorldRivalDemonLordActors(actors,day);
+  updateRivalDemonLordMenuProgress({phase:"starting",stage:"actor-cache-loading",subCohortId:due.subCohortId,
+   processed:Math.min(start+batchIds.length,missingIds.length),total:missingIds.length});
  }
- return {registered,missing:missingIds.length};
+ return {registered,missing:missingIds.length,rivalDemonLordIds:due.ids,subCohortId:due.subCohortId,pinnedRivalDemonLordIds:pinned};
 }
 function expeditionNpcDispatch(options={},kind="adventurer"){
  if(!state?.started||!state.world)throw new Error("Start a world before dispatching an NPC expedition.");
