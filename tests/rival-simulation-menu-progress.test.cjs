@@ -116,6 +116,16 @@ test("world actor residency is limited to the scheduled sub-cohort and explicitl
   assert.match(cache, /missingIds\.slice\(start,start\+50\)/);
   assert.match(cache, /await yieldRivalSchedulerToBrowser\(\)/);
   assert.match(cache, /pruneRivalDemonLordWorldActors/);
+  const pruneStart = html.indexOf("async function pruneRivalDemonLordWorldActors");
+  const pruneEnd = html.indexOf("async function pruneRivalDemonLordActorsForTurn", pruneStart);
+  const prune = html.slice(pruneStart, pruneEnd);
+  assert.match(prune, /staleIds=/, "eviction should retain lightweight IDs, not a second copy of every actor payload");
+  assert.match(prune, /await saveDemonLordCohort\(databaseId,updates\)/);
+  const persist = prune.indexOf("await saveDemonLordCohort(databaseId,updates)");
+  const remove = prune.indexOf("scheduler.rivalDemonLords=(scheduler.rivalDemonLords||[]).filter");
+  const yieldAt = prune.indexOf("await yieldRivalSchedulerToBrowser()");
+  assert.ok(persist >= 0 && remove > persist && yieldAt > remove,
+    "each 50-record actor batch must be persisted and removed before the next batch yields");
 });
 
 test("only due rival IDs make new ordinary raid and divine-war decisions", () => {
