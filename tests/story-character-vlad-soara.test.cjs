@@ -237,9 +237,9 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   vlad.className = "Aura Knight";
   vlad.classId = auraKnightClass.classId;
   vlad.classRank = "S";
-  vlad.classProgression.currentClassId = catalogue.classes["aura-knight"].classId;
+  vlad.classProgression.currentClassId = auraKnightClass.classId;
   vlad.classProgression.previousClasses = [
-    { classId: catalogue.classes.swordsman.classId, className: "Swordsman", rank: "E", level: 50 }
+    { classId: swordsmanClass.classId, className: "Swordsman", rank: "E", level: 50 }
   ];
   vlad.storyProgression.postManaCycle = { nextStat: "Body", investedInBlock: 4 };
 
