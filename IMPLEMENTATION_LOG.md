@@ -1,3 +1,48 @@
+## 2026-12-28 — Generate rival Demon Lord names from home-country origins
+
+**Status:** Complete. Newly generated rival Demon Lords now receive a deterministic Male/Female identity and a full personal name drawn from the cultural origin of the country containing their initial home territory.
+
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Country-origin names for rival Demon Lords”.  
+**User approval:** Explicitly approved in the current chat on 2026-12-28.  
+**Base `main` head:** `22f58b23ddd7c6baf8724be16e7e4ea7afe8078a`.  
+**Implemented and tested source head:** `c6261c8f9d90b497852cf3b6a6d11335d732ab56`.  
+**GitHub Actions:** [Run #52395999731](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52395999731) — **580 tests passed, 0 failed, 0 skipped**. Main-page and dungeon UI JavaScript syntax checks passed.
+
+### Implementation
+
+- Extended `character-names.js` to expose `maleFirstNames` (dataset tags `b` and `e`) and `femaleFirstNames` (tags `g` and `e`) for every origin. The existing mixed `firstNames` and `lastNames` properties remain unchanged. Untagged entries remain available in the legacy mixed pool but are not treated as gender-specific options.
+- Updated the rival cohort generator to resolve a name using the origin mapped to each Lord's starting territory. It chooses gender with a deterministic seeded 50/50 roll, then deterministically selects a compatible given name and a surname from the same origin.
+- Stores the resulting full name, `gender`, `sex`, `nameOrigin`, `firstName`, and `lastName` on the existing rival record, without changing the territory-based record ID, race quotas, cohort placement, or scheduler index.
+- The parent world generator now builds the territory-to-country-origin map from the generated country atlas and passes it together with the already-loaded character-name dataset into cohort generation. Missing origin mappings or incomplete pools fail with a descriptive generation error rather than falling back to a territory ID.
+- `engine.js` carries the generated gender/sex and name origin into the rival simulation player state. Updated the relevant cache tokens/import URLs in `index.html`, `dev.html`, and `rival-worker.js`.
+- Added coverage for all eight gender-filtered name datasets, Roman / Latin and Italian origin selection, deterministic full names, approximately balanced gender distribution, missing-origin failure, unchanged Lord identifiers, and identity propagation through rival simulation hydration.
+
+### Files changed
+
+- `character-names.js`
+- `demon-lord-simulation.js`
+- `index.html`
+- `engine.js`
+- `dev.html`
+- `rival-worker.js`
+- `tests/country-naming.test.cjs`
+- `tests/demon-lord-simulation.test.cjs`
+- `tests/strategic-lifecycle-integration.test.cjs`
+
+### Save and compatibility impact
+
+- No save schema/version bump, migration, or rewrite of existing saved records.
+- Existing already-generated development-world Demon Lords are not bulk-renamed. Newly generated rival records receive the country-origin identity.
+- Player-selected Demon Lord names and gender are unchanged.
+- Conquest does not change a rival's stored original name or `nameOrigin`.
+
+### Verification
+
+- GitHub Actions run #52395999731 completed successfully: **580 passed, 0 failed, 0 skipped**.
+- JavaScript syntax checks for the main page, Worker/runtime source, and embedded dungeon UI passed.
+
+---
+
 ## 2026-12-28 — Fix Rival Demon Lord Worker job transfer and startup handshake
 
 **Status:** Complete. The previously stalled new-world startup was traced to a Promise being included in the Worker job payload: `buildRivalDivineWarContext()` was declared `async` despite containing no asynchronous work, and its caller did not await it. The Promise could not be structured-cloned by `postMessage`. The single-message handoff also attempted to transfer the full cohort index and broad world context at once without catching synchronous transfer errors.
