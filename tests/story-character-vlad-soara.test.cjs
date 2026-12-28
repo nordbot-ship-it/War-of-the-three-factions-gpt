@@ -141,10 +141,10 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   assert.equal(vlad.statRanks.Magic, "F");
   assert.equal(vlad.statRanks.Mana, "F");
   assert.equal(vlad.statRanks.Knowledge, "F");
-  assert.equal(vlad.statInvestment.Power, 33);
-  assert.equal(vlad.statInvestment.Body, 20, "only the normal level-50 Body SP is added");
-  assert.equal(vlad.statProgress.Power, 4);
-  assert.equal(vlad.statProgress.Body, 8);
+  assert.equal(vlad.statInvestment.Power, 34, "the normal level-50 SP goes to Power first");
+  assert.equal(vlad.statInvestment.Body, 19);
+  assert.equal(vlad.statProgress.Power, 5);
+  assert.equal(vlad.statProgress.Body, 7);
 
   const ordinary = {
     id: "ordinary-e-rank-swordsman",
