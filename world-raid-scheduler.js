@@ -1511,17 +1511,20 @@
         const getDefender=options.getRivalDemonLordDefenderActor||options.getRivalDemonLordActor;
         const rival=getDefender(String(site.ownerDemonLordId));
         if(rival&&Array.isArray(rival.members)&&rival.members.length){
-          const groupId=String(site.territoryGroupId||rival.territoryGroups?.find(group=>
-            (group.territoryIds||[]).map(String).includes(String(site.tileId)))?.id||"main");
-          const group=(rival.territoryGroups||[]).find(item=>String(item.id)===groupId)||null;
-          const groupTerritories=new Set((group?.territoryIds||[]).map(String));
-          const groupMembers=rival.members.filter(member=>{
-            const memberGroup=String(member.territoryGroupId||"");
-            const memberTerritory=String(member.territoryId||member.stationTerritoryId||member.homeTerritoryId||"");
-            if(groupId==="main")return memberGroup==="main"||(!memberGroup&&groupTerritories.has(memberTerritory))||
-              (member.isDemonLord===true&&String(member.id)===String(rival.id));
-            return memberGroup===groupId||(!memberGroup&&groupTerritories.has(memberTerritory));
-          }).filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
+           const hasGroupMetadata=Array.isArray(rival.territoryGroups)&&rival.territoryGroups.length>0;
+           const groupId=String(site.territoryGroupId||(hasGroupMetadata?rival.territoryGroups.find(group=>
+             (group.territoryIds||[]).map(String).includes(String(site.tileId)))?.id:"")||"main");
+           const group=(rival.territoryGroups||[]).find(item=>String(item.id)===groupId)||null;
+           const groupTerritories=new Set((group?.territoryIds||[]).map(String));
+           const livingRoster=rival.members.filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
+           // Legacy actors without territory-group metadata retain their whole home roster.
+           const groupMembers=!hasGroupMetadata?livingRoster:rival.members.filter(member=>{
+             const memberGroup=String(member.territoryGroupId||"");
+             const memberTerritory=String(member.territoryId||member.stationTerritoryId||member.homeTerritoryId||"");
+             if(groupId==="main")return memberGroup==="main"||(!memberGroup&&groupTerritories.has(memberTerritory))||
+               (member.isDemonLord===true&&String(member.id)===String(rival.id));
+             return memberGroup===groupId||(!memberGroup&&groupTerritories.has(memberTerritory));
+           }).filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
           const overseerId=String(group?.overseerVassalId||site.groupOverseerVassalId||"");
           const groupRival={...rival,activeTerritoryGroupId:groupId,
             leaderId:groupId==="main"?String(rival.id):overseerId};
