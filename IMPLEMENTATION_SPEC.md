@@ -1,3 +1,80 @@
+## Current task — Login-free cross-device single-player cloud saves (2026-12-27)
+
+**Status:** Requirements recorded; exact source-code change set proposed; implementation is pending explicit approval of the change set below and Supabase project configuration.  
+**Verified repository baseline:** `main` commit `c1c9b9b6e94855a513a8ec9a54d360da350a0425` (latest commit checked for this task). The root `README.md` does not exist; the project uses `README.txt`.  
+**Inspected current files:** `README.txt`, `index.html`, `engine.js`, `save-chunks.js`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`.  
+**Source baselines:** `index.html` blob `7d972b70e5760718a4ab71bfc5eab78863e7f135`; `engine.js` blob `4af38c2613f9f860068ab8d91b652a07bbad4078`; `save-chunks.js` blob `e9a5216b509580dd24c4877af0686f065772a3be`.
+
+### Repository-verified existing behavior
+
+- The game currently has **no network calls** in its deterministic engine.
+- The save adapter in `index.html` uses IndexedDB database `three-factions-saves`, version 1, object store `saveRecords`. It imports legacy `localStorage` save slots into IndexedDB and retains `localStorage` as a browser-local fallback.
+- The current UI has three manual save slots and three rolling autosave slots. Autosaves are produced every seven global turns.
+- A save is not a single self-contained record. `save-chunks.js` stores named-Adventurer profile groups as separate content-hashed records and records the references on the save. Rival Demon Lord cohort records are separately stored under keys scoped by the save's Demon Lord database ID. The snapshot's `dungeonState`, `world`, Adventurer chunks, and all corresponding Demon Lord records must travel together.
+- `engine.js` owns the canonical `save()` / `load()` serialization and hydration path. Keep that format and its existing migration/hydration logic intact.
+
+### Confirmed requirements from this chat
+
+1. There is one player and one shared single-player world/save. Do not build multiplayer, shared profiles, invitations, or per-player accounts.
+2. There must be **no login screen, username, password, email, or recurring authentication step**. Every device opening the deployed game connects to the same cloud save automatically.
+3. The cloud copy is the cross-device source of truth. The browser's existing IndexedDB remains a local backup/offline cache.
+4. Load the cloud snapshot automatically when the game is opened/continued and a cloud save exists. A first-time device with no cloud cache must be able to retrieve and resume the same world.
+5. Manual saves and the existing autosave cadence synchronize to the shared cloud save. Failed/offline cloud writes remain locally saved and are retried when connectivity returns.
+6. Include the entire saved world: main save payload, every Adventurer profile chunk referenced by it, and every rival Demon Lord cohort record referenced by its saved cohort database ID. Do not upload only the top-level save pointer.
+7. Protect against stale-device overwrites. Cloud writes must use a monotonically increasing revision / compare-and-swap check. A device with an out-of-date revision must not silently replace a newer cloud snapshot. When a true conflict occurs, show a clear reload-cloud / explicitly-overwrite choice rather than silently discarding either version.
+8. Retain a small rolling set of previous cloud snapshots for recovery. Keep local browser backups as well.
+9. No current saves need to be migrated; the user confirmed there are no existing saves to preserve. Nevertheless, do not introduce an unnecessary game save-format change, IndexedDB version bump, or destructive migration.
+10. The user accepts the free Supabase database allowance as sufficient for this single-player save at this stage.
+
+### Important no-login access trade-off
+
+Without any user login, device pairing, passkey, or secret supplied separately on each device, the game cannot prove which human is connecting. The approved simple model is one anonymous shared save endpoint with narrowly scoped policies for the single global save. Anyone who obtains the public game URL and inspects its client configuration could potentially read or overwrite that same save. This is an explicit single-player convenience trade-off, not private/authenticated storage. Do not claim that a public anonymous endpoint is private or protected from other visitors.
+
+### Proposed implementation change set — pending explicit approval
+
+1. **New `supabase/migrations/...` SQL migration**
+   - Create a single shared-save head/metadata record, snapshot records, and per-snapshot payload-record storage.
+   - Provide a transactional compare-and-swap publish function that advances the current revision only when the caller's expected revision matches.
+   - Retain the latest three completed snapshots and clean up older snapshot rows after the new snapshot becomes current.
+   - Enable narrowly scoped anonymous policies only for the single shared-save tables/functions. No Supabase Auth users or per-player rows.
+   - Do not store the game's static assets in Supabase.
+
+2. **New `cloud-save.js` and `cloud-save-config.example.js`**
+   - Implement the browser cloud adapter using the Supabase project's public URL and publishable/anon key (no service-role key in the browser).
+   - Package a consistent cloud snapshot from the existing IndexedDB records: the main save, all referenced Adventurer chunks, and all Demon Lord cohort records under the snapshot's saved database ID.
+   - Upload dependent records under a new snapshot ID first, then atomically publish the new head revision. Restore every record to IndexedDB before handing the save to the existing `loadSaveData` path.
+   - Track the last-known cloud revision locally. Reject stale writes; never silently last-write-wins over a newer device revision.
+   - Queue failed/offline saves locally, retry on reconnect/startup, and surface conflicts without automatically destroying either copy.
+   - Keep the client configuration limited to the public Supabase URL and anon/publishable key. Do not add any service-role or server secret to front-end files.
+
+3. **`index.html` integration**
+   - Load the cloud adapter and configuration.
+   - Automatically discover/download the current global cloud save when opening/continuing the game.
+   - Synchronize manual saves and the existing seven-turn autosaves to the global cloud snapshot, while preserving the existing local slots/autosaves as recovery copies.
+   - Show a small cloud status (connected/syncing/offline/conflict) and actionable conflict handling; do not add a login screen.
+   - Keep new-game flow available when no cloud save exists. Do not silently overwrite an existing cloud world when starting a new game; require an explicit replace confirmation.
+   - Do not change world simulation, combat, AI, save serialization format, or the existing save database version.
+
+4. **Tests and documentation**
+   - Add focused `tests/cloud-save.test.cjs` coverage for complete snapshot packaging, linked Adventurer/cohort records, round-trip restoration, revision compare-and-swap, stale-writer rejection, retries, and snapshot retention.
+   - Add integration coverage proving a save created on one simulated device can be hydrated on another, including the full Demon Lord cohort database and Adventurer chunks.
+   - Update `SYSTEMS.md`, `README.txt`, `IMPLEMENTATION_LOG.md`, this specification, and `DESIGN_DECISIONS.md` as appropriate after verification. Record the public no-login access trade-off explicitly.
+   - Run focused tests, the full configured CI workflow, JavaScript syntax checks, and embedded dungeon-page syntax checks; report actual results.
+
+### Acceptance criteria
+
+- Two different browsers/devices opening the same deployed game load the same single-player world without any login step.
+- Saving or autosaving from either device publishes all world, dungeon, Adventurer, and rival Demon Lord data to the shared cloud snapshot.
+- A second device can restore and continue that exact snapshot using the unchanged game hydration path.
+- Offline saves remain available locally and are retried when online; a stale device cannot silently overwrite a newer cloud revision.
+- Recovery snapshots and local backups remain available.
+- The feature adds no multiplayer/account system, no game save-format migration, and no IndexedDB version change.
+- Tests verify the complete record graph, cross-device hydration, revision safety, and failure handling.
+
+**External setup dependency:** Supabase project provisioning cannot be performed through the repository connection. After the code/migration are prepared, the user must create the Supabase project (or provide an existing project), run the included SQL migration, and supply its project URL plus public anon/publishable key so the static game can connect. The anon key is intended for browser use and must be constrained by the migration's policies; a service-role key must never be supplied.
+
+---
+
 ## Current task — Rival Demon Lord territory-group decision-making and delegated group command (2026-12-27)
 
 **Status:** Approved by the user; implementation in progress.  
