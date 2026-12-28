@@ -209,3 +209,45 @@ test("Vlad prioritizes Mana to S, then follows exact ten-point Power/Body blocks
   assert.equal(restoredVlad.statInvestment.Power, vlad.statInvestment.Power);
   assert.equal(restoredVlad.statInvestment.Body, vlad.statInvestment.Body);
 });
+
+test("Vlad's Aura Knight identity and 10-point rotation persist through tactical combat", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, countries);
+  const registry = state.world.order.namedAdventurers;
+  const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
+  const party = registry.parties[vlad.partyId];
+  const members = party.memberIds.slice(0, 2).map(id => registry.adventurers[id]);
+
+  vlad.className = "Aura Knight";
+  vlad.classId = catalogue.classes["aura-knight"].classId;
+  vlad.classRank = "S";
+  vlad.classProgression.currentClassId = catalogue.classes["aura-knight"].classId;
+  vlad.classProgression.previousClasses = [
+    { classId: catalogue.classes.swordsman.classId, className: "Swordsman", rank: "E", level: 50 }
+  ];
+  vlad.storyProgression.postManaCycle = { nextStat: "Body", investedInBlock: 4 };
+
+  const combat = E.startCombat(state, "Vlad story progression persistence test", {
+    adventurers: members,
+    partySize: members.length
+  });
+  const copy = combat.enemies.find(enemy => enemy.id === vlad.id);
+  assert.ok(copy);
+  copy.className = "Aura Knight";
+  copy.classId = catalogue.classes["aura-knight"].classId;
+  copy.classRank = "S";
+  copy.storyProgression.postManaCycle = { nextStat: "Power", investedInBlock: 7 };
+  for (const enemy of combat.enemies) enemy.status = "escaped";
+
+  E.endBattle(state);
+  const persisted = registry.adventurers[vlad.id];
+  assert.equal(persisted.className, "Aura Knight");
+  assert.equal(persisted.classId, catalogue.classes["aura-knight"].classId);
+  assert.equal(persisted.classRank, "S");
+  assert.deepEqual(persisted.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 7 });
+
+  const restored = E.load(E.save(state));
+  const restoredVlad = restored.world.order.namedAdventurers.adventurers[vlad.id];
+  assert.equal(restoredVlad.className, "Aura Knight");
+  assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 7 });
+});
