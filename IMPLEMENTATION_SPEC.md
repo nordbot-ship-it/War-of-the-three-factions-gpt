@@ -6785,3 +6785,79 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 - Base all edits on the current `main` branch and the live `data/class_catalogue.json.gz.b64` asset; do not use an archived catalogue or a stale build.
 - Keep the existing remote asset as the preferred source. Use the embedded compressed copy only after bounded remote retries fail, and validate/decompress it through the same catalogue parser as the remote response.
 - Record the final commit, cache-key values, test results, deployment status, and any remaining runtime limitation in `IMPLEMENTATION_LOG.md`.
+
+## Current task — Demon Lord surrender, annexation, and Vassal conversion (2026-12-28)
+
+**Status:** Requirements recorded; implementation not yet started.  
+**Verified pre-code `main` head:** `9096fe67b7d41354ae16a8024fbcf5a46425bd89`.  
+**Requirements source:** The user's explicit instructions and approval in the current conversation. The original implementation proposal was approved with the following corrections: accepted surrender always uses the divided outcome; surrendered Lords' former Vassals become ordinary units; and a surrender during active combat must immediately show a popup in that combat screen.
+
+### Confirmed requirements
+
+1. **Surrender entry points**
+   - A Demon Lord may offer surrender through the Diplomacy interface.
+   - A Demon Lord may offer surrender during an active combat encounter against an opposing Demon Lord or that Lord's Vassal-led force.
+   - Combat surrender is an offer/decision event, not a report that the surrendering Lord has already died. A Demon Lord killed in battle cannot subsequently surrender or be restored.
+   - Offers must identify the surrendering Lord, the receiving/controlling Demon Lord, the source encounter/war when applicable, and a stable unique offer ID so an offer is resolved at most once.
+
+2. **Acceptance and refusal**
+   - The receiving Demon Lord chooses **Accept Surrender** or **Decline and Execute**.
+   - When the player is the recipient, the decision is available in Diplomacy. A combat-origin offer must also appear immediately as a blocking popup in the active combat screen; the player must not need to open Diplomacy or wait for another world turn to discover or answer it.
+   - The combat popup must pause the current encounter at the decision boundary. It presents Accept Surrender and Decline and Execute, and the encounter resumes only after the choice is resolved.
+   - When an AI Demon Lord is the recipient, resolve the choice through the existing rival Demon Lord personality/strategic decision context. Do not leave an AI-versus-AI offer waiting for a player.
+   - Declining executes the surrendering Lord. Continue through the existing ordinary direct-Demon-Lord-defeat/conquest rules; this task does not change the troop-loss behavior of a normal kill.
+
+3. **Accepted surrender always uses the divided outcome**
+   - Acceptance automatically settles all surrendered holdings as one new divided/satellite territory group. There is no Absorb option, no Absorb/Divide choice screen, and no AI scored choice between the two for an accepted surrender.
+   - The surrendering Demon Lord becomes the new group's Vassal overseer. Preserve each transferred territory's dungeon layout under its existing per-territory group layout.
+   - Preserve the existing territory-group rule that the receiving Lord's main group must remain staffed by a separate living, available Vassal. The surrendered Lord is assigned to the new satellite group, not used to satisfy the main-group overseer requirement. The level-five territory-group unlock and the existing group/AP efficiency rules remain in force; acceptance must not create an invalid or permanently unstaffed group.
+   - A valid accepted surrender is atomic: preflight the recipient's group eligibility, transfer data, territory ownership and AP award before mutating either Lord. An invalid/ineligible acceptance must fail safely without partially transferring the Lord, troops, Vassals, territory, or AP.
+
+4. **Surrendering Lord conversion**
+   - Convert the surrendered character from a Demon Lord identity into an ordinary A-rank Vassal of the race he had selected. Examples: Demon Lord Vampire becomes an A-rank Vampire Vassal; Demon Lord Fairy becomes an A-rank Fairy Vassal; Demon Lord Dragon becomes an A-rank Dragon Vassal.
+   - Use the canonical ordinary race/Vassal profile, not the Demon Lord race-template identity. Remove Demon Lord-only identity/leadership flags so the character is treated as a Vassal and no longer runs an independent Demon Lord simulation.
+   - Preserve the surrendered character's identity/name, selected race, level and accumulated progression, XP/SP/stat investments, skills, equipment, injuries/current health state where valid, and other individual combat data. Set the Vassal's rank/overall rank to A. Do not recreate the character as a level-one recruit.
+   - Register the converted character exactly once in the receiving Lord's Vassal records and assign it as overseer of the new divided group.
+
+5. **Transfer of the surrendered Lord's forces and former Vassals**
+   - All surviving ordinary units/army stacks owned by the surrendering Lord transfer to the receiving Lord and become part of the new divided group's regular army.
+   - Every Vassal previously owned by the surrendering Lord is removed from that Lord's Vassal roster and is **demoted to an ordinary unit** under the receiving Lord. They must not remain Vassals, overseers, or Vassal slots under either Lord.
+   - Convert each former Vassal and its existing world/army proxy into one canonical ordinary unit. Remove Vassal-only ownership, proxy, leader, and group-command metadata; reconcile any attached stack relationship so that troop membership is valid without duplicating the character or stack.
+   - Preserve each transferred unit/former's Vassal individual identity, race, level/rank, XP/SP/stat investments, Veterancy, equipment, injuries, health percentage, skills, and combat profile. Do not replace individual data with parent-Lord or party-average values.
+   - All transferred units and demoted former Vassals are placed in the new satellite group and owned by the receiving Lord. No surviving transferred troops are deleted because the surrender settlement is divided.
+   - Update every canonical roster, proxy, owner ID, Vassal-ID list, group roster, and scheduler/war reference so old-owner links cannot restore the previous ownership on the next simulation, save, reload, or Worker/cohort refresh.
+
+6. **Permanent maximum-AP reward**
+   - Each successfully accepted surrender grants the receiving Demon Lord **+100 maximum AP**. Multiple accepted surrenders accumulate the bonus.
+   - This is a permanent additive bonus recorded on the receiving Lord and included in the authoritative maximum-AP calculation on every later turn, including group-efficiency recalculation, race/covenant AP recalculation, rival AI simulation, save/reload, and cloud synchronization. Do not implement it as a one-time temporary increase to the displayed AP field that normal recalculation can overwrite.
+   - Do not grant the bonus for an offer, an invalid/failed acceptance, a declined surrender, or a duplicate/replayed resolution. The same accepted offer ID must award at most one +100 bonus.
+
+7. **Diplomacy and combat user experience**
+   - Add a Demon Lords section to Diplomacy for surrender offers and pending player decisions, respecting the existing intelligence/visibility rules; do not reveal every rival Lord without appropriate information.
+   - Incoming player decisions must clearly identify the surrendering Lord and make the accept/execute consequences explicit.
+   - A combat-origin surrender to the player must open its decision popup in the current combat screen immediately when the offer is raised. The popup is not a passive notification; it captures the decision and prevents additional combat turns until the player answers.
+   - Keep a Diplomacy-accessible record/state for offers that occur when the player is not currently in combat. Do not create duplicate offers when navigating between screens or reloading.
+
+8. **Persistence and compatibility**
+   - Persist pending offers, offer resolution status, converted Vassal identity, transferred forces, territory-group ownership, and the cumulative AP bonus using existing save payload fields/additive optional state.
+   - Preserve current player/rival save compatibility. No save-format version change, IndexedDB schema/version bump, cloud-save protocol change, or destructive save migration.
+   - Reconciliation/hydration must preserve the new owner and demotion state; old-owner cohort refreshes must never reattach transferred Lords, Vassals, or units.
+
+### Required implementation and test sequence
+
+- Inspect the live `main` implementations for Diplomacy UI/state, tactical combat screen/iframe messaging, world raid battle/surrender settlement, territory-group construction, Demon Lord/Vassal profile conversion, rival cohort synchronization, AP calculation and save hydration before editing the relevant code.
+- Implement one shared surrender offer/resolve flow for Diplomacy and combat rather than separate settlement implementations. Route both accepted and declined outcomes through shared idempotent settlement helpers.
+- Implement accepted surrender as a dedicated forced-divided settlement. Reuse the existing territory-group and per-territory dungeon-layout mechanisms, while explicitly retaining all surrendered survivors and converting former Vassals into ordinary army units.
+- Apply the AP reward in the authoritative player and rival maximum-AP calculation, with an idempotency record keyed to the surrender offer.
+- Add regression coverage for diplomacy offers and responses; combat popup visibility, pause/resume and resolution; AI recipient decisions; death-before-surrender invalidation; all three example race conversions; A-rank Vassal identity; preservation of character progression/equipment/injuries; demotion and de-duplication of every former Vassal/proxy; complete unit transfer and group assignment; forced division with no troop loss; main-group staffing/level eligibility; cumulative/idempotent +100 AP; save/reload and rival Worker/cohort reconciliation; and unchanged ordinary direct-kill absorption/division behavior.
+- Run focused tests plus the full configured Node/CI workflow and applicable JavaScript/embedded-script syntax checks.
+
+### Approved implementation scope
+
+Expected runtime files: `engine.js`, `world-raid-scheduler.js`, `war-management.js`, `diplomacy-ui.js`, `index.html`, `dev.html` (if required by the active combat-screen popup/message bridge), `rival-runner.js`, and `demon-lord-simulation.js`. Add focused surrender integration tests and extend existing war, diplomacy, Vassal, world-autoresolve, save/reconciliation and combat UI tests where appropriate. Update `SYSTEMS.md` and `DESIGN_DECISIONS.md` after implementation is verified; update `IMPLEMENTATION_LOG.md` only with actual changed files, commit SHAs, test/CI results and any remaining live-browser limitations.
+
+### Non-changes
+
+- Ordinary Demon Lord kills continue to use the existing conquest and troop-retention rules, including the current Absorb/Keep Divided eligibility and troop-loss behavior.
+- Human-country diplomatic vassalage, human-human peace, ordinary Vassal recruitment methods/capacity, unrelated combat surrender/capture/prisoner behavior, divine-war rules, party limits, turn/AP scheduling, and unrelated AI decision rules remain unchanged.
+- Do not change the save format, IndexedDB/cloud schema, or existing save migration behavior.
