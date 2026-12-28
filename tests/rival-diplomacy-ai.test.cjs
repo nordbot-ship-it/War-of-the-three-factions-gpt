@@ -503,7 +503,7 @@ test("rival political diplomacy offers resource aid and its own embassy without 
     ? sim.inventory[giftResource]
     : sim.inventory.materials[giftResource];
   assert.equal(afterResource, beforeResource - aid.diplomacyAction.amount);
-  assert.equal(neighbor.aidReceived[giftResource], aid.diplomacyAction.amount);
+  assert.equal(sim.world.diplomacy.countries.neighbor.aidReceived[giftResource], aid.diplomacyAction.amount);
   assert.ok(sim.relationships[leaderId + "::" + sim.player.id].trust > 90,
     "aid should improve the relationship with the acting Demon Lord");
   assert.equal(sim.relationships[leaderId + "::player"], playerFacingTrust,
