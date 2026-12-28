@@ -1031,7 +1031,9 @@ function updateRivalDemonLordMenuProgress(progress){
   rivalDemonLordMenuProgress.currentLordId=null;
   rivalDemonLordMenuProgress.currentLordStartedAt=null;
  }
- if(rivalDemonLordMenuProgress.currentLordId){
+ const lifecycleActive=state?.world?.demonLordCohorts?.processing===true||
+  ["generating","persisting"].includes(rivalDemonLordMenuProgress.phase);
+ if(lifecycleActive){
   if(!rivalDemonLordMenuRefreshTimer)rivalDemonLordMenuRefreshTimer=setInterval(()=>{
    if($("menu")?.classList.contains("active"))renderRivalDemonLordMenuProgress();
   },1000);
@@ -1095,10 +1097,14 @@ function renderRivalDemonLordMenuProgress(){
   details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+" · 0 / "+
    Math.max(0,Number(progress.total)||0).toLocaleString()+" Lords. Preparing the first batch…";
  }else if(progress.stage==="batch-start"){
+  const now=Date.now();
+  const elapsed=Math.max(0,now-(Number(progress.batchStartedAt)||now));
+  const inactive=Math.max(0,now-(Number(progress.lastActivityAt)||now));
   phase="Loading rival Demon Lord records";
   details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+" · Batch "+
    Number(progress.batchNumber||1)+" · Records "+Number(progress.batchStart||0)+"–"+Number(progress.batchEnd||0)+
-   " of "+Math.max(0,Number(progress.total)||0).toLocaleString()+".";
+   " of "+Math.max(0,Number(progress.total)||0).toLocaleString()+" · Loading "+formatRivalSimulationElapsed(elapsed)+".";
+  if(inactive>=30000)details+=" WARNING: this batch has not reported back for "+formatRivalSimulationElapsed(inactive)+".";
  }else if(progress.stage==="batch-loaded"){
   phase="First rival batch loaded";
   details="Batch "+Number(progress.batchNumber||1)+" loaded ("+Number(progress.loaded||0)+" Lords). Processing records…";
@@ -1164,6 +1170,9 @@ function renderRivalDemonLordMenuProgress(){
   phase="Rival Demon Lord simulation unavailable";
   details=String(index.error||"The rival Demon Lord database is not ready.").slice(0,700);
  }
+ const inactiveSinceEvent=Math.max(0,Date.now()-(Number(progress.lastActivityAt||progress.updatedAt)||Date.now()));
+ if(index.processing&&inactiveSinceEvent>=30000&&!progress.currentLordId&&progress.stage!=="batch-start"&&!details.includes("WARNING:"))
+  details+=" WARNING: no new simulation progress event for "+formatRivalSimulationElapsed(inactiveSinceEvent)+". The simulation has not been stopped.";
  phaseNode.textContent=phase;
  detailsNode.textContent=details;
 }
@@ -1192,6 +1201,8 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
    if(!status||typeof status!=="object")return;
    const now=Date.now(),current=rivalDemonLordMenuProgress||{};
    const next={...current,...status,lastActivityAt:now};
+   if(status.stage==="batch-start")next.batchStartedAt=now;
+   else if(status.stage==="batch-loaded"||status.stage==="batch-persisted")next.batchStartedAt=null;
    if(status.stage==="lord-start"){
     next.phase="simulating";next.currentLordId=status.lordId;next.currentLordPosition=status.position;
     next.currentLordStartedAt=now;next.actionCount=0;
