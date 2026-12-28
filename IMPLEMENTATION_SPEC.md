@@ -1,3 +1,66 @@
+## Current task — Complete class-by-class skill identity and balance redesign (2026-12-27)
+
+**Status:** Requirements approved; implementation not yet started.  
+**Verified pre-code `main` head:** `a1ab2cd3787c03330da64ab3b2309659a9b1abc3`.  
+**Requirements source:** Current user instructions in this conversation, including the user's corrections to the initial proposal.
+
+### Confirmed design requirements
+
+1. Audit and redesign the skills for all **185 current classes**, not only Aura Knight.
+2. Every individual class receives exactly **10 unique active skills, 10 unique passive skills, and 5 unique ultimate skills** authored specifically for that class. Skills may share general engine mechanisms where appropriate, but their class-facing identity, purpose, names, descriptions, and effects must reflect that individual class rather than a broad category template.
+3. Keep the existing resource model. Do not invent class-specific resource types, class resource pools, or a separate class resource economy. Existing resources are HP, stamina, mana, and BP. Each skill independently declares its actual HP, stamina, and mana costs and may spend any one or combination of HP/stamina/mana. BP remains the combat action budget and is paid under the existing rules. Resource choice follows the skill's fiction and intended action, not a class-wide rule.
+4. Skill selection must match each class's playstyle and prohibited action families. A Mage's kit is magical and must not contain physical weapon-damage or healing skills merely because they fit a broad Mage category. An Aura Knight is primarily a physical longsword combatant, with at most one or two self-buff skills; its active kit must include Aura Blade projections, mana-aura body/speed reinforcement, and sword reinforcement techniques. Aura Knight should use a deliberate mix of stamina and mana costs, including skills that can spend both. Do not give Aura Knight generic healing/support actions. Other class examples must be audited to the same standard: distinguish weapon families, magical disciplines, defensive roles, utility and support identities instead of treating a whole broad category as interchangeable.
+5. Each class has its own pool of five class-specific ultimates. At character level 100, roll one ultimate from the current class's own five-skill pool. Do not assign a one-off generated ultimate to every individual character.
+6. Ultimates must be mechanically exceptional and class-defining, not ordinary skills with only a larger multiplier. Each class must have a distinctive ultimate mechanic/system appropriate to its identity. For Aura Knight, the five-ultimate pool includes the two discussed personal-World concepts (a passion-driven flaming-storm World and a revenge World with a guaranteed one-target killing strike) plus three additional Aura Knight Worlds. Aura Knights roll one of these five; individual characters do not generate a unique World.
+7. HP is an allowed skill cast-cost resource. For HP-cost skills, define exact eligibility, cost timing, affordability, interruption and death behavior. Unless an individual skill is explicitly authored as a lethal sacrifice, paying its HP cost must leave the caster at at least 1 HP. HP, stamina and mana affordability must be validated together before committing any costs or applying effects, so a failed cast cannot partially spend resources. Selection/scoring and actual execution must use the same cost contract.
+8. Balance all skill damage, healing, shielding, statuses, control, costs, range, duration, targeting, and ultimate effects against the **current implemented game data and combat formulas**, not arbitrary isolated numbers. Explicitly use the creature-balance implementation and its source data as the calibration baseline:
+   - canonical Human base HP 45 and humanoid base damage 1; Demon Lord/race-profile base HP 100 and base damage 5;
+   - each creature's actual individual HP, size, natural damage, rank/stat-rank profile, resistances/defences, and stack count/output;
+   - existing Power and Magic scaling and applicable Knowledge/Mana duration scaling;
+   - current weapon and staff catalogue ratings and formulas (weapon rating / 100 is flat damage; staff multiplier = 1 + effective staff rating / 10000);
+   - existing armour, physical/magical resistance, hit, formation, BP, stamina, and mana rules.
+   Do not restore class/role base-damage overrides or add an unexplained damage multiplier. Audit representative ranks, sizes, weapon types, stat ranks, and target HP pools.
+9. Preserve current class roster, rank, weapon preferences, specialization rules, character progression milestones, and BP as the combat action budget. Current active/passive progression unlocks remain unchanged, including active at class level 1 and first passive at class level 10; S-rank milestones and level-100 ultimate timing remain unchanged.
+10. Preserve existing character/save compatibility. Retain stable skill IDs and map old category-generated IDs to the new class-specific definitions wherever possible; old unlocked skills must not disappear or become unusable. Reconcile already-saved full skill definitions (including the Aura Knight starting skill) safely with their current catalogue definition without deleting unrelated player data. No save-format version change, database schema/version bump, migration, or destructive save conversion.
+11. Class-specific active/passive/ultimate pools must be available consistently to player Demon Lord skill selection, human Adventurers, Vassals/creature skill execution where applicable, tactical AI, and all current catalogue consumers. Invalid class/pool references must fail visibly or use an explicit compatibility fallback, never silently grant another class's abilities.
+
+### Required audit and implementation sequence
+
+- Inspect the complete live 185-class catalogue and its names/roles/ranks; do not use archived/pre-intel files as the implementation baseline.
+- Inspect the current `skill-system.js` generator and every execution/selection path in `engine.js`, along with the current creature catalogue, race-creature catalogue, items/weapons, stat scaling, HP calibration, resistances, and class loadout metadata.
+- Produce an explicit per-class design inventory before implementation: each class's intended combat identity, prohibited/off-theme action families, signature active/passive themes, resource expectations, and five ultimate concepts/mechanics.
+- Implement authored definitions using current class IDs and stable skill IDs. Keep catalogue construction deterministic and validate exactly 10 active + 10 passives + 5 ultimates for every class.
+- Make resource spending honour independently declared HP, stamina and mana costs, including mixed-cost skills, in player, Adventurer, ally/Vassal, and enemy execution/selection. Keep BP spending under existing rules. Affordability scoring and actual execution must share one cost evaluator/commit contract.
+- Add only the minimum general effect-resolution primitives needed for unique class mechanics. Domain/World and guaranteed-execution effects must explicitly define duration, area/target scope, hit/defense interaction, boss/elite immunity or resistance policy, interruption/removal, stacking, and persistence through the combat instance. No vague bypass of the shared combat pipeline. The guaranteed revenge kill is an explicit user-requested ultimate concept, so its rule must be implemented as a deterministic ultimate effect with clearly bounded target scope and explicit boss/elite policy, rather than as an ordinary damage multiplier.
+- Add catalogue completeness, theme/resource validity, tactical execution, ultimate mechanics, balance calibration, progression, old-save compatibility, and AI-use regressions. Include focused tests in CI.
+- Update `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `DESIGN_DECISIONS.md`, and then `IMPLEMENTATION_LOG.md` with actual implemented behavior and real verification results. Record lasting confirmed rules in `DESIGN_DECISIONS.md`; do not record assumptions as decisions.
+
+### Approved implementation scope
+
+Expected core files: `skill-system.js`; a new checked-in class-skill profile data file if that is safer and more maintainable than expanding the compressed class metadata; `engine.js` for shared resource/effect execution; relevant player/Adventurer skill UI or selection code only if required; creature/item/class source files only where calibration or data integration demonstrates a real need; relevant catalogue/progression/execution tests; `.github/workflows/tactical-skill-ai.yml`; `SYSTEMS.md`; `IMPLEMENTATION_SPEC.md`; `DESIGN_DECISIONS.md`; `IMPLEMENTATION_LOG.md`.
+
+### Save, scope, and implementation safeguards
+
+- Preserve existing saves and all previously unlocked skills; do not change save serialization/version, IndexedDB schema/version, cloud-save protocol, or introduce a migration.
+- Do not alter class ranks, weapon preference ordering, specialization eligibility, progression milestone levels, or BP action-budget rules.
+- Do not introduce class-specific resources or category-wide healing/physical actions where those violate a class's defined identity.
+- Do not start gameplay/source-code edits until the full live catalogue, balancing sources and skill execution paths have been audited against this requirements section.
+- Before implementation, preserve this requirements-first record in a dedicated documentation commit. Then implement and test against the then-current `main`; record actual file/commit/test/CI results in the implementation log only after verification.
+
+### Acceptance criteria
+
+- All 185 current classes have exactly 10 class-specific active skills, 10 class-specific passives, and five class-specific ultimates.
+- Active skill and passive identities are unique to the class; no generic category templates are silently substituted.
+- Each class's kit obeys its playstyle and explicitly prohibited actions; mixed resource costs are correctly represented, with HP permitted.
+- Every level-100 ultimate is rolled only from that class's five-ultimate pool.
+- Aura Knight has a predominantly physical longsword kit, at most two self-buff actives, Aura Blade projections, body/speed reinforcement and aura-reinforced cutting techniques; its stamina/mana mix is implemented. Its five unique Worlds include the two discussed concepts and three additional class-specific concepts.
+- Tactical AI evaluates each skill against its actual target/situation and pays exactly the declared resources without partial deduction or AI/execution cost mismatch.
+- Skill power is calibrated against actual creature HP/size/natural-damage/stat-rank/stack data and real item/stat formulas.
+- Existing class progression and previously unlocked skills work after catalogue replacement; legacy saves load without data loss.
+- Focused regression tests and configured CI pass, with no save/database migration.
+
+---
+
 ## Current task — Fix cohort-scoped Rival Demon Lord startup and scheduler workload (2026-12-28)
 
 **Status:** Complete and verified on `main`.  
