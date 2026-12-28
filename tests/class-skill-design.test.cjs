@@ -14,6 +14,10 @@ const profiles = window.GameClassSkillProfiles;
 const classes = source.classes || [];
 const catalogue = window.GameSkillSystem.build(source);
 const missing = classes.filter(def => !profiles[String(def.id || String(def.class_name || def.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""))]);
+const categoryMismatches = classes.filter(def => {
+  const id = String(def.id || String(def.class_name || def.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
+  return profiles[id] && window.GameSkillSystem.categoryOf(def) !== profiles[id].category;
+});
 const mismatched = classes.filter(def => {
   const id = String(def.id || String(def.class_name || def.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
   return profiles[id] && profiles[id].className !== (def.class_name || def.name);
@@ -34,6 +38,7 @@ test("every live class has a matching authored identity profile", () => {
   assert.equal(Object.keys(profiles).length, 185, "the authored identity inventory has 185 rows");
   assert.deepEqual(missing.map(def => def.class_name || def.name), [], "every actual class ID must have an authored identity");
   assert.deepEqual(mismatched.map(def => def.class_name || def.name), [], "identity rows must refer to the exact shipped class name");
+  assert.deepEqual(categoryMismatches.map(def => def.class_name || def.name), [], "every authored skill profile must match the live class category");
 });
 
 test("every class has ten unique active skills, ten unique passives, and five unique class ultimates", () => {
@@ -44,6 +49,7 @@ test("every class has ten unique active skills, ten unique passives, and five un
     assert.equal(roster.ultimates.length, 5, roster.className + " ultimate count");
     for (const [kind, pool] of [["active", roster.active], ["passive", roster.passive], ["ultimate", roster.ultimates]]) {
       assert.equal(new Set(pool.map(skill => skill.id)).size, pool.length, roster.className + " " + kind + " IDs must be unique");
+      assert.equal(new Set(pool.map(skill => skill.name)).size, pool.length, roster.className + " " + kind + " names must be unique");
       assert.ok(pool.every(skill => skill.classId === roster.classId && skill.className === roster.className && skill.kind === kind),
         roster.className + " " + kind + " definitions must belong to the class");
     }
