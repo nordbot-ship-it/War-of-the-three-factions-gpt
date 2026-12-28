@@ -131,7 +131,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
-<section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div><section id="warManagementPanel" aria-label="War Management"></section></div></section>
+<section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
 <section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=demon-lord-surrender-20261228-1" title="Dungeon interfaces"></iframe></section>
@@ -3367,8 +3367,13 @@ function startGame(){
  },40);
 }
 function renderWarManagementPanel(){
- const panel=$("warManagementPanel");
- if(!panel||!state?.started||!window.WarManagement){if(panel)panel.innerHTML="";return;}
+ const panel=$("warManagementPanel"),groupPanel=$("territoryGroupingPanel");
+ if(!panel&&!groupPanel)return;
+ if(!state?.started||!window.WarManagement){
+  if(panel)panel.innerHTML="";
+  if(groupPanel)groupPanel.innerHTML="";
+  return;
+ }
  const turn=Math.max(1,Math.floor(Number(state.globalTurn)||((Math.max(1,Number(state.day)||1)-1)*3+(Number(state.turn)||1))));
  const world=state.world||{},player=state.dungeonState?.player||{};
  const registry=state.dungeonState?.world?.order?.namedAdventurers||{};
@@ -3383,7 +3388,6 @@ function renderWarManagementPanel(){
  const groups=window.WarManagement.ensureTerritoryGroups({
   level:player.level,territoryIds:owned,territoryGroups:player.territoryGroups
  });
- const grouped=new Set(groups.flatMap(group=>group.territoryIds));
  const vassals=(state.dungeonState?.vassals||[]).filter(v=>{
   const status=String(v.status||"loyal").toLowerCase();
   return !["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(status)&&Number(v.hp??v.maxHp??1)>0;
@@ -3448,24 +3452,31 @@ function renderWarManagementPanel(){
    '<button type="button" data-wm-conquest="'+escapeCharacterOptionText(choiceId)+'">Finalize conquest</button></div>'+
    '</div>';
  }).join("");
- panel.innerHTML=
- '<style>#warManagementPanel{margin:14px 0 28px;padding:16px;border:1px solid #334650;border-radius:12px;background:#111b21;color:#e6edf0}#warManagementPanel h2{margin:0 0 10px}#warManagementPanel h3{margin:14px 0 7px}#warManagementPanel p,#warManagementPanel small{color:#aebdc4}#warManagementPanel .wm-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#warManagementPanel select,#warManagementPanel input{min-width:150px;padding:8px;background:#1c2a31;color:#fff;border:1px solid #465c67;border-radius:6px}#warManagementPanel button{padding:8px 12px}#warManagementPanel .wm-war,#warManagementPanel .wm-group,#warManagementPanel .wm-conquest{display:grid;gap:4px;padding:10px 0;border-top:1px solid #334650}#warManagementPanel .wm-muted{font-size:.88rem;color:#aebdc4}</style>'+
- '<h2>War Management</h2>'+
- '<p>Divine wars use the Evil God rules. Each side may deploy up to 10 parties simultaneously; troops within those parties are uncapped. Ordinary raids keep their existing limits.</p>'+
- '<div class="wm-row"><select id="wmTarget">'+targetHtml+'</select><button id="wmDeclare" '+(player.level<10||!targetOptions.length?"disabled":"")+' type="button">Declare Divine War</button></div><div class="wm-muted">'+escapeCharacterOptionText(status)+'</div>'+
- '<h3>Urban assaults</h3><p>During your divine war against a human country, choose a city, town, port or castle to attack on a 10×10 tactical map.</p>'+
- (uniqueUrbanTargets.length?'<div class="wm-row"><select id="wmUrbanTarget">'+urbanHtml+'</select><button id="wmUrbanStart" type="button">Assault settlement</button></div>':'<p class="wm-muted">No eligible settlements are currently available under an active divine war.</p>')+
- (conquestDecisionRows?'<h3>Pending conquest decisions</h3><p class="wm-muted">Choose how to settle the defeated Lord’s territories. Divide is shown only when level 5 and a separate living Vassal overseer are available.</p>'+conquestDecisionRows:'')+
- '<h3>Active wars</h3>'+(warRows||'<p class="wm-muted">There are no active wars recorded in this world.</p>')+
- '<h3>Territory groups</h3><p>Level 5 unlocks grouping. Every group, including the main group, needs a living stationed Vassal. An unsupervised group merges after seven days and loses its troops.</p>'+
- '<p><b>Effective AP multiplier:</b> '+Math.round(multiplier*100)+'%</p>'+
- (player.level<5?'<p class="wm-muted">Territory grouping unlocks at level 5.</p>':
- '<div>'+groupRows+'</div>'+
- '<div class="wm-row"><select id="wmStationTerritory">'+territoryOptions+'</select><select id="wmStationVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmStation" type="button" '+(!vassalOptions?"disabled":"")+'>Station Vassal here</button></div>'+
- '<div class="wm-row"><select id="wmSplitTerritory">'+splitOptions+'</select><select id="wmSplitVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmSplit" type="button" '+(player.level<5||ungrouped.length<=1||!vassalOptions?"disabled":"")+'>Create separate group</button></div>')+
- '<p id="wmFeedback" class="wm-muted" aria-live="polite"></p>';
- const feedback=message=>{const el=panel.querySelector("#wmFeedback");if(el)el.textContent=String(message||"");};
- panel.querySelectorAll("[data-wm-conquest]").forEach(button=>{
+ const sharedStyles='<style>#warManagementPanel,#territoryGroupingPanel{margin:14px 0 28px;padding:16px;border:1px solid #334650;border-radius:12px;background:#111b21;color:#e6edf0}#warManagementPanel h2,#territoryGroupingPanel h2{margin:0 0 10px}#warManagementPanel h3,#territoryGroupingPanel h3{margin:14px 0 7px}#warManagementPanel p,#warManagementPanel small,#territoryGroupingPanel p,#territoryGroupingPanel small{color:#aebdc4}#warManagementPanel .wm-row,#territoryGroupingPanel .wm-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#warManagementPanel select,#warManagementPanel input,#territoryGroupingPanel select,#territoryGroupingPanel input{min-width:150px;padding:8px;background:#1c2a31;color:#fff;border:1px solid #465c67;border-radius:6px}#warManagementPanel button,#territoryGroupingPanel button{padding:8px 12px}#warManagementPanel .wm-war,#warManagementPanel .wm-conquest,#territoryGroupingPanel .wm-group{display:grid;gap:4px;padding:10px 0;border-top:1px solid #334650}#warManagementPanel .wm-muted,#territoryGroupingPanel .wm-muted{font-size:.88rem;color:#aebdc4}</style>';
+ if(panel){
+  panel.innerHTML=sharedStyles+
+   '<h2>War Management</h2>'+
+   '<p>Divine wars use the Evil God rules. Each side may deploy up to 10 parties simultaneously; troops within those parties are uncapped. Ordinary raids keep their existing limits.</p>'+
+   '<div class="wm-row"><select id="wmTarget">'+targetHtml+'</select><button id="wmDeclare" '+(player.level<10||!targetOptions.length?"disabled":"")+' type="button">Declare Divine War</button></div><div class="wm-muted">'+escapeCharacterOptionText(status)+'</div>'+
+   '<h3>Urban assaults</h3><p>During your divine war against a human country, choose a city, town, port or castle to attack on a 10×10 tactical map.</p>'+
+   (uniqueUrbanTargets.length?'<div class="wm-row"><select id="wmUrbanTarget">'+urbanHtml+'</select><button id="wmUrbanStart" type="button">Assault settlement</button></div>':'<p class="wm-muted">No eligible settlements are currently available under an active divine war.</p>')+
+   (conquestDecisionRows?'<h3>Pending conquest decisions</h3><p class="wm-muted">Choose how to settle the defeated Lord’s territories. Divide is shown only when level 5 and a separate living Vassal overseer are available.</p>'+conquestDecisionRows:'')+
+   '<h3>Active wars</h3>'+(warRows||'<p class="wm-muted">There are no active wars recorded in this world.</p>')+
+   '<p id="wmFeedback" class="wm-muted" aria-live="polite"></p>';
+ }
+ if(groupPanel){
+  groupPanel.innerHTML=sharedStyles+
+   '<h2>Territory groups</h2><p>Level 5 unlocks grouping. Every group, including the main group, needs a living stationed Vassal. An unsupervised group merges after seven days and loses its troops.</p>'+
+   '<p><b>Effective AP multiplier:</b> '+Math.round(multiplier*100)+'%</p>'+
+   (player.level<5?'<p class="wm-muted">Territory grouping unlocks at level 5.</p>':
+   '<div>'+groupRows+'</div>'+
+   '<div class="wm-row"><select id="wmStationTerritory">'+territoryOptions+'</select><select id="wmStationVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmStation" type="button" '+(!vassalOptions?"disabled":"")+'>Station Vassal here</button></div>'+
+   '<div class="wm-row"><select id="wmSplitTerritory">'+splitOptions+'</select><select id="wmSplitVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmSplit" type="button" '+(player.level<5||ungrouped.length<=1||!vassalOptions?"disabled":"")+'>Create separate group</button></div>')+
+   '<p id="wmGroupFeedback" class="wm-muted" aria-live="polite"></p>';
+ }
+ const feedback=message=>{const el=panel?.querySelector("#wmFeedback");if(el)el.textContent=String(message||"");};
+ const groupFeedback=message=>{const el=groupPanel?.querySelector("#wmGroupFeedback");if(el)el.textContent=String(message||"");};
+ panel?.querySelectorAll("[data-wm-conquest]").forEach(button=>{
   button.addEventListener("click",()=>{
    const choiceId=String(button.getAttribute("data-wm-conquest")||"");
    const mode=$("wmConquestMode-"+choiceId)?.value||"absorb";
@@ -3478,7 +3489,7 @@ function renderWarManagementPanel(){
    }catch(error){feedback(error.message);}
   });
  });
- panel.querySelector("#wmDeclare")?.addEventListener("click",()=>{
+ panel?.querySelector("#wmDeclare")?.addEventListener("click",()=>{
   try{const [type,targetId]=String(panel.querySelector("#wmTarget")?.value||"").split("|");
    if(!type||!targetId)throw new Error("Select a valid target.");
    const war=window.FantasyWars.declareDivineWar(type,targetId);
@@ -3486,7 +3497,7 @@ function renderWarManagementPanel(){
    renderWarManagementPanel();
   }catch(error){feedback(error.message);}
  });
- panel.querySelector("#wmUrbanStart")?.addEventListener("click",()=>{
+ panel?.querySelector("#wmUrbanStart")?.addEventListener("click",()=>{
   try{
    const territoryId=String(panel.querySelector("#wmUrbanTarget")?.value||"");
    if(!territoryId)throw new Error("Select a settlement to assault.");
@@ -3495,20 +3506,20 @@ function renderWarManagementPanel(){
    if(result?.status!=="starting")feedback("Urban assault could not be started.");
   }catch(error){feedback(error.message);}
  });
- panel.querySelector("#wmStation")?.addEventListener("click",()=>{
-  try{const territory=panel.querySelector("#wmStationTerritory")?.value,vassal=panel.querySelector("#wmStationVassal")?.value;
-   const result=window.FantasyWars.stationTerritoryOverseer(vassal,territory);
-   feedback("Vassal assigned to territory "+territory+".");
+ groupPanel?.querySelector("#wmStation")?.addEventListener("click",()=>{
+  try{const territory=groupPanel.querySelector("#wmStationTerritory")?.value,vassal=groupPanel.querySelector("#wmStationVassal")?.value;
+   window.FantasyWars.stationTerritoryOverseer(vassal,territory);
+   groupFeedback("Vassal assigned to territory "+territory+".");
    renderWarManagementPanel();
-  }catch(error){feedback(error.message);}
+  }catch(error){groupFeedback(error.message);}
  });
- panel.querySelector("#wmSplit")?.addEventListener("click",()=>{
-  try{const territory=panel.querySelector("#wmSplitTerritory")?.value,vassal=panel.querySelector("#wmSplitVassal")?.value;
+ groupPanel?.querySelector("#wmSplit")?.addEventListener("click",()=>{
+  try{const territory=groupPanel.querySelector("#wmSplitTerritory")?.value,vassal=groupPanel.querySelector("#wmSplitVassal")?.value;
    if(!territory||!vassal)throw new Error("Choose a territory and an overseeing Vassal.");
    const result=window.FantasyWars.createTerritoryGroup([territory],vassal,{});
-   feedback("Created territory group "+result.id+".");
+   groupFeedback("Created territory group "+result.id+".");
    renderWarManagementPanel();
-  }catch(error){feedback(error.message);}
+  }catch(error){groupFeedback(error.message);}
  });
 }
 function renderGame(){if(!state)return;if($('diplomacy')?.classList.contains('active'))renderWarManagementPanel();$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver||!!(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed));const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
