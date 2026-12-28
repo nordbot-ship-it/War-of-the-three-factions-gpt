@@ -1,3 +1,58 @@
+## 2026-12-28 — Cumulative stat investment and Vlad Soara story character
+
+**Status:** Implemented on feature branch; CI verified green.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Cumulative stat investment and Vlad Soara story character”.  
+**Base `main` head:** `52a8d78310fc7064513d5cd0f88bcfa14afc6716`.  
+**Branch:** `feature/cumulative-stat-investment-vlad-soara`.  
+**PR:** [#41 — Implement cumulative stat investment and Vlad Soara story progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/41).  
+**Verified runtime/test commit:** `f094adf9541d2b264b2d52486be5c0d5e40464cc`.  
+**Final CI:** [GitHub Actions run #52394383477](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52394383477) — **585 tests passed, 0 failed, 0 skipped**. Main JavaScript syntax checks and the dungeon UI inline script syntax check both passed. Subsequent commits before this log updated only documentation/specification.
+
+### Implemented
+
+- Split character and player Demon Lord stat tracking into cumulative lifetime `statInvestment` and separate current-rank `statProgress`. Rank advancements subtract only the current threshold; lifetime totals remain intact. S-rank progress is zero and lifetime investment can continue without a cap.
+- Kept the current rank costs and existing per-point combat scaling. World/autoresolve and combat continue using the lifetime investment total once.
+- Updated Demon Lord test-menu allocation UI to show lifetime SP and progress to the next rank (or no cap at S), and to leave the investment action enabled at S when SP is available.
+- Guaranteed a Russian-origin country in newly generated worlds only when none exists, assigning it deterministically during country naming.
+- Added one persistent male Human Vlad Soara, stable story ID/key, random eligible Russian-origin country selection, and valid party placement using the selected country's existing reserve population. If no current party has capacity, a normal reserve companion is promoted and a legal two-member party is created.
+- Added a Vlad-only character-level-50 E-rank Swordsman → S-rank Aura Knight specialization, preserving earned Power/Body ranks and investment. At promotion, Mana is raised to A if below A without manufacturing SP investment. Generic specialization restrictions remain unchanged.
+- Added Vlad's Power-first/Body-catch-up progression, then Mana-to-S progression, then repeating 10-point Power / 10-point Body blocks. Persisted story state and class identity through combat/world-battle copies and save/load.
+- Preserved normal one-SP-per-level growth; future event SP and 5-SP-per-human-veterancy-star remain separate sources.
+
+### Files changed
+
+- `IMPLEMENTATION_SPEC.md`
+- `engine.js`
+- `skill-system.js`
+- `index.html`
+- `dev.html`
+- `tests/cumulative-stat-investment.test.cjs`
+- `tests/story-character-vlad-soara.test.cjs`
+- `tests/demon-lord-races.test.cjs`
+- `tests/veterancy.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+- `SYSTEMS.md`
+- `DESIGN_DECISIONS.md`
+- `IMPLEMENTATION_LOG.md`
+
+### Tests and outcomes
+
+- Cumulative ordinary-character investment: 99 remains 99 at A; 168 remains recorded on reaching S; extra post-S investment continues to accumulate.
+- Tactical stat scaling: points beyond S continue increasing the existing stat multiplier.
+- Player Demon Lord rank progress/lifetime accounting and post-S investment.
+- Creature-stack investment no longer discards SP when all stats are S.
+- Vlad's generated-world Russian-origin guarantee, one-time spawn, identity, country selection, party membership, population/reserve accounting, repeat initialization, and save/load idempotence.
+- Vlad's deterministic level-50 specialization, retained Power/Body investments, A-rank Mana start, Mana priority, exact 10/10 blocks, and tactical combat persistence.
+- Existing configured regression suites remained green.
+- Final Actions result: 585/585 passed; no skips or failures.
+
+### Save impact
+
+Old development saves are not required to preserve pre-change stat investment history, as confirmed by the user. The updated state is stored using the existing JSON fields; no IndexedDB schema bump or cloud-save protocol change was introduced.
+
+
+---
+
 ## 2026-12-28 — Fix Rival Demon Lord Worker job transfer and startup handshake
 
 **Status:** Complete. The previously stalled new-world startup was traced to a Promise being included in the Worker job payload: `buildRivalDivineWarContext()` was declared `async` despite containing no asynchronous work, and its caller did not await it. The Promise could not be structured-cloned by `postMessage`. The single-message handoff also attempted to transfer the full cohort index and broad world context at once without catching synchronous transfer errors.
