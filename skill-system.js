@@ -923,6 +923,8 @@
       }
       unit.rank=rankOrder[Math.max(targetIndex,...Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0))];
     }else{
+      const manaRank=String(unit.statRanks.Mana||"F").toUpperCase();
+      if(rankOrder.indexOf(manaRank)<rankOrder.indexOf("A"))unit.statRanks.Mana="A";
       const actualRanks=Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0).sort((a,b)=>b-a);
       unit.rank=rankOrder[actualRanks[1]??0]||"F";
     }
