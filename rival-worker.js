@@ -70,11 +70,11 @@ async function initializeWorker(){
   if(runtimeItemsPresent)storedItems.set('wotf.runtimeItems.v1',runtimeItemParts.join(''));
   // Items registered during play must exist before items.js reads them.
   importScripts('items.js?v=prisoner-management-20261225-1');
-  importScripts('class-skill-profiles.js?v=class-skill-redesign-20261227-1','skill-system.js?v=class-skill-redesign-20261227-1',
+  importScripts('class-skill-profiles.js?v=class-skill-redesign-20261228-2','skill-system.js?v=class-skill-redesign-20261228-2',
    'character-names.js?v=named-adventurers-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
-   'engine.js?v=rival-battle-progression-20261226-1',
+   'engine.js?v=class-skill-redesign-20261228-2',
    'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
    'rival-runner.js?v=rival-worker-handoff-20261228-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
