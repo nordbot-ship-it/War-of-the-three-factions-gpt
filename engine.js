@@ -495,9 +495,9 @@
     player.statInvestment=player.statInvestment&&typeof player.statInvestment==="object"?player.statInvestment:{};
     player.statProgress=player.statProgress&&typeof player.statProgress==="object"?player.statProgress:{};
     for(const stat of STAT_NAMES){
-      const progress=Math.max(0,Number(player.statProgress[stat]??player.statInvestment[stat])||0);
-      player.statProgress[stat]=progress;
-      player.statInvestment[stat]=progress;
+      player.statInvestment[stat]=Math.max(0,Number(player.statInvestment[stat])||0);
+      player.statProgress[stat]=String(player.stats?.[stat]||"E").toUpperCase()==="S"
+        ?0:Math.max(0,Number(player.statProgress[stat])||0);
     }
     player.sp=Math.max(0,Math.floor(Number(player.sp)||0));
     return player;
@@ -509,7 +509,8 @@
     const rank=String(player.stats?.[stat]||"E").toUpperCase();
     const required=DL_STAT_COST[rank]||0;
     const invested=Math.max(0,Number(player.statInvestment[stat])||0);
-    return {stat,rank,effectiveRank:demonLordStatRank(s,stat),invested,required,remaining:required?Math.max(0,required-invested):0,maxed:rank==="S"};
+    const progress=rank==="S"?0:Math.min(required,Math.max(0,Number(player.statProgress[stat])||0));
+    return {stat,rank,effectiveRank:demonLordStatRank(s,stat),invested,progress,required,remaining:required?Math.max(0,required-progress):0,maxed:rank==="S"};
   }
   function investDemonLordStat(s,stat,amount=1){
     if(!s?.player)throw new Error("No active Demon Lord.");
@@ -518,36 +519,36 @@
     const points=Number(amount);
     if(!Number.isInteger(points)||points<1)throw new Error("Invest exactly one or more whole SP.");
     const currentRank=String(player.stats?.[stat]||"E").toUpperCase();
-    if(currentRank==="S")throw new Error("That stat is already at its maximum rank.");
+    if(!DL_RANKS.includes(currentRank))throw new Error("That stat has an invalid base rank.");
     if(player.sp<points)throw new Error("Not enough SP. "+points+" required; have "+player.sp+".");
     const resourceBefore=demonLordResourceSnapshot(player);
     const advancements=[];
-    let remaining=points,rank=currentRank,invested=player.statInvestment[stat];
-    if(!DL_RANKS.includes(rank))throw new Error("That stat has an invalid base rank.");
+    let remaining=points,rank=currentRank,progress=rank==="S"?0:Math.max(0,Number(player.statProgress[stat])||0);
+    let lifetime=Math.max(0,Number(player.statInvestment[stat])||0);
     while(remaining>0&&rank!=="S"){
       const threshold=DL_STAT_COST[rank];
       if(!threshold)throw new Error("That stat cannot advance from rank "+rank+".");
-      const applied=Math.min(remaining,threshold-invested);
-      invested+=applied;remaining-=applied;
-      if(invested>=threshold){
+      const applied=Math.min(remaining,Math.max(0,threshold-progress));
+      progress+=applied;lifetime+=applied;remaining-=applied;
+      if(progress>=threshold){
         const next=DL_RANKS[DL_RANKS.indexOf(rank)+1];
         advancements.push({from:rank,to:next,cost:threshold});
-        rank=next;invested=0;
+        rank=next;progress=0;
       }
     }
-    const spent=points-remaining;
-    player.sp-=spent;
+    if(rank==="S"&&remaining>0){lifetime+=remaining;remaining=0;progress=0;}
+    player.sp-=points;
     player.stats[stat]=rank;
-    player.statInvestment[stat]=invested;
-    player.statProgress[stat]=invested;
+    player.statInvestment[stat]=lifetime;
+    player.statProgress[stat]=progress;
     player.statRanks=player.statRanks&&typeof player.statRanks==="object"?player.statRanks:{};
     player.statRanks[stat]=rank;
     refreshDemonLordDerivedResources(player,{previous:resourceBefore});
     for(const advancement of advancements){
       addEvent(s,"leveling",stat+" advanced from "+advancement.from+" to "+advancement.to+".",{stat,...advancement,spCost:advancement.cost});
     }
-    addEvent(s,"leveling",stat+" received "+spent+" SP investment.",{stat,spent,investment:invested,rank,remainingSP:player.sp});
-    return {stat,spent,remainingSP:player.sp,investment:invested,required:DL_STAT_COST[rank]||0,rank,effectiveRank:demonLordStatRank(s,stat),advancements};
+    addEvent(s,"leveling",stat+" received "+points+" SP investment.",{stat,spent:points,investment:lifetime,progress,rank,remainingSP:player.sp});
+    return {stat,spent:points,remainingSP:player.sp,investment:lifetime,progress,required:DL_STAT_COST[rank]||0,rank,effectiveRank:demonLordStatRank(s,stat),advancements};
   }
   // Legacy callers now invest one point instead of bypassing the milestone track.
   function rankUpStat(s,stat){return investDemonLordStat(s,stat,1);}
@@ -2536,7 +2537,8 @@
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
       character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
-      character.statProgress[stat]=Math.max(0,Number(character.statProgress[stat])||0);
+      character.statProgress[stat]=character.statRanks[stat]==="S"
+        ?0:Math.max(0,Number(character.statProgress[stat])||0);
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
   }
@@ -2557,15 +2559,17 @@
     if(!key)throw new Error("Unknown character stat: "+stat);
     if(!Number.isInteger(points)||points<1)throw new Error("SP investment must be a positive whole number.");
     if(character.sp<points)throw new Error("Not enough SP. "+points+" required; have "+character.sp+".");
-    character.sp-=points;character.statProgress[key]+=points;character.statInvestment[key]=character.statProgress[key];
+    character.sp-=points;character.statInvestment[key]+=points;character.statProgress[key]+=points;
     const advancements=[];let rank=character.statRanks[key];
     while(rank!=="S"){
       const cost=CHARACTER_STAT_ADVANCE_COST[rank];if(!cost||character.statProgress[key]<cost)break;
       character.statProgress[key]-=cost;const next=CHARACTER_STAT_RANKS[CHARACTER_STAT_RANKS.indexOf(rank)+1];
-      advancements.push({from:rank,to:next,cost});rank=next;character.statRanks[key]=rank;character.statInvestment[key]=0;
+      advancements.push({from:rank,to:next,cost});rank=next;character.statRanks[key]=rank;
     }
+    if(rank==="S")character.statProgress[key]=0;
     const overallRank=syncCharacterOverallRank(character);
-    return {stat:key,spent:points,remainingSP:character.sp,investment:character.statInvestment[key],statProgress:character.statProgress[key],statRank:rank,advancements,overallRank};
+    const required=CHARACTER_STAT_ADVANCE_COST[rank]||0;
+    return {stat:key,spent:points,remainingSP:character.sp,investment:character.statInvestment[key],statProgress:character.statProgress[key],required,remaining:required?Math.max(0,required-character.statProgress[key]):0,statRank:rank,advancements,overallRank};
   }
   function characterStatPriority(character){
     const identity=String(character?.className||character?.class||character?.role||character?.classProgression?.currentClassId||"").toLowerCase();
@@ -2578,14 +2582,45 @@
   }
   function autoInvestCharacterSP(character,amount=1,{stack=false}={}){
     ensureCharacterStats(character);const points=Math.min(character.sp,Math.max(0,Math.floor(Number(amount)||0))),invested=[];
+    const isVlad=character.storyCharacterKey==="vlad_soara";
     for(let i=0;i<points;i++){
-      const eligible=CHARACTER_STAT_NAMES.filter(name=>String(character.statRanks[name]||"F").toUpperCase()!=="S");
-      if(!eligible.length)break;
-      const stat=stack
-        ?eligible.slice().sort((a,b)=>combatStatValue(character,b,10).value-combatStatValue(character,a,10).value||CHARACTER_STAT_NAMES.indexOf(a)-CHARACTER_STAT_NAMES.indexOf(b))[0]
-        :characterStatPriority(character).find(name=>eligible.includes(name));
+      let stat=null;
+      if(isVlad){
+        const progression=character.classProgression||{},currentClass=window.GameSkillCatalogue?.classes?.[progression.currentClassId];
+        const isAuraKnight=currentClass?.className==="Aura Knight"||
+          ((progression.previousClasses||[]).some(item=>item?.className==="Swordsman")&&character.className==="Aura Knight");
+        if(!isAuraKnight){
+          const powerIndex=CHARACTER_STAT_RANKS.indexOf(String(character.statRanks.Power||"F").toUpperCase());
+          const bodyIndex=CHARACTER_STAT_RANKS.indexOf(String(character.statRanks.Body||"F").toUpperCase());
+          stat=powerIndex<=bodyIndex?"Power":"Body";
+        }else if(String(character.statRanks.Mana||"F").toUpperCase()!=="S"){
+          stat="Mana";
+        }else{
+          character.storyProgression=character.storyProgression&&typeof character.storyProgression==="object"?character.storyProgression:{};
+          const cycle=character.storyProgression.postManaCycle=character.storyProgression.postManaCycle&&typeof character.storyProgression.postManaCycle==="object"
+            ?character.storyProgression.postManaCycle:{nextStat:"Power",investedInBlock:0};
+          if(!["Power","Body"].includes(cycle.nextStat))cycle.nextStat="Power";
+          cycle.investedInBlock=Math.max(0,Math.floor(Number(cycle.investedInBlock)||0));
+          stat=cycle.nextStat;
+        }
+      }
+      if(!stat){
+        const eligible=CHARACTER_STAT_NAMES.filter(name=>String(character.statRanks[name]||"F").toUpperCase()!=="S");
+        const candidates=eligible.length?eligible:CHARACTER_STAT_NAMES;
+        stat=stack
+          ?candidates.slice().sort((a,b)=>combatStatValue(character,b,10).value-combatStatValue(character,a,10).value||CHARACTER_STAT_NAMES.indexOf(a)-CHARACTER_STAT_NAMES.indexOf(b))[0]
+          :characterStatPriority(character).find(name=>candidates.includes(name));
+      }
       if(!stat)break;
       const result=investCharacterStat(character,stat,1);invested.push({stat,advancements:result.advancements});
+      if(isVlad&&String(character.statRanks.Mana||"F").toUpperCase()==="S"&&
+        (character.className==="Aura Knight"||window.GameSkillCatalogue?.classes?.[character.classProgression?.currentClassId]?.className==="Aura Knight")&&stat!=="Mana"){
+        const cycle=character.storyProgression?.postManaCycle;
+        if(cycle){
+          cycle.investedInBlock++;
+          if(cycle.investedInBlock>=10){cycle.nextStat=cycle.nextStat==="Power"?"Body":"Power";cycle.investedInBlock=0;}
+        }
+      }
     }
     return {spent:invested.length,remainingSP:character.sp,invested,overallRank:syncCharacterOverallRank(character)};
   }
@@ -2909,9 +2944,12 @@
     const existingCreatureDef=UNIT_CATALOG[character?.unitKey];
     if(existingCreatureDef&&Number.isInteger(existingCreatureDef.evolution))ensureCreatureEvolutionState(character,existingCreatureDef);
     ensureCharacterStats(character);if(Number(character.level)>=100)throw new Error("Characters cannot exceed level 100.");
-    character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=1;
+    const isVladAuraKnight=character.storyCharacterKey==="vlad_soara"&&character.className==="Aura Knight"&&
+      (character.classProgression?.previousClasses||[]).some(previous=>previous?.className==="Swordsman");
+    const spGained=isVladAuraKnight?3:1;
+    character.level=Math.max(1,Math.floor(Number(character.level)||1))+1;character.sp+=spGained;
     character.xpProgressionType=xpProgressionType(character,type);character.xpNext=xpThresholdForLevel(character.level+1,character.xpProgressionType);
-    const investment=autoInvestCharacterSP(character,1,{stack});
+    const investment=autoInvestCharacterSP(character,spGained,{stack});
     const deferCreatureEvolution=character.deferCreatureEvolution===true;
     const evolutionMilestones=deferCreatureEvolution?[]:recordEvolutionMilestones(character);
     const evolvedForms=deferCreatureEvolution?[]:advanceCreatureEvolution(character);
@@ -2926,7 +2964,7 @@
         syncCharacterOverallRank(character);
       }
     }
-    return {level:character.level,spGained:1,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
+    return {level:character.level,spGained,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
   }
   function combatStatValue(unit,stat,baseValue=10) {
     const statRank=combatStatRank(unit,stat),overallRank=String(unit?.rank??unit?.overallRank??"E").toUpperCase();
@@ -4260,7 +4298,7 @@ function blockRatingFor(unit,category="melee") {
     ensureCharacterStats(character);
     const current=String(character.statRanks[stat]||"F").toUpperCase(),index=CHARACTER_STAT_RANKS.indexOf(current);
     if(index<0||index>=CHARACTER_STAT_RANKS.length-1)return {from:current,to:current,changed:false};
-    const next=CHARACTER_STAT_RANKS[index+1];character.statRanks[stat]=next;character.statProgress[stat]=0;character.statInvestment[stat]=0;syncCharacterOverallRank(character);
+    const next=CHARACTER_STAT_RANKS[index+1];character.statRanks[stat]=next;syncCharacterOverallRank(character);
     return {from:current,to:next,changed:true};
   }
   function removeRandomVassalSkills(character){
@@ -4672,7 +4710,16 @@ function blockRatingFor(unit,category="melee") {
     return {firstName:first,lastName:last,name:first+" "+last};
   }
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
-    const id=uid("adventurer"),cls=adventurerClassRoster(classRank),name=adventurerName(country,registry.nextNameIndex++);
+    const requestedClass=options.className
+      ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===String(options.className).toLowerCase())
+      :null;
+    if(options.className&&!requestedClass)throw new Error("Required story class is unavailable: "+options.className+".");
+    const cls=requestedClass||adventurerClassRoster(classRank);
+    if(requestedClass&&String(requestedClass.rank).toUpperCase()!==String(classRank).toUpperCase())
+      throw new Error("Story class rank does not match the requested rank for "+options.className+".");
+    const id=String(options.id||uid("adventurer"));
+    const generatedName=adventurerName(country,registry.nextNameIndex++);
+    const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
     const category=String(cls?.category||"").toLowerCase();
     const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
     const classRankProfile=String(classRank).toUpperCase()==="S"
@@ -4688,9 +4735,10 @@ function blockRatingFor(unit,category="melee") {
       hp:Number(HUMAN_BASE_DEFINITION.hp)||65,maxHp:Number(HUMAN_BASE_DEFINITION.hp)||65,baseMaxHp:Number(HUMAN_BASE_DEFINITION.hp)||65,
       race:"Human",species:HUMAN_BASE_DEFINITION.species,isHumanoid:true,canUseWeapons:true,size:Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(HUMAN_BASE_DEFINITION.size)||1,
       speed:Number(HUMAN_BASE_DEFINITION.speed)||25,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,range:Number(HUMAN_BASE_DEFINITION.range)||1,
-      name:name.name,firstName:name.firstName,lastName:name.lastName,sex:Math.random()<.5?"Female":"Male",age:18+Math.floor(Math.random()*35),
+      name:name.name,firstName:name.firstName,lastName:name.lastName,sex:options.sex|| (Math.random()<.5?"Female":"Male"),age:Number(options.age)||18+Math.floor(Math.random()*35),
       country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
       isAdventurer:true,isNamedAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
+       ...(options.storyCharacterKey?{storyCharacterKey:String(options.storyCharacterKey),storyProgression:{}}:{}),
       classId,className,classCategory:cls?.category||"Physical Fighter",role:adventurerRoleForClass(cls),classRank:String(classRank).toUpperCase(),
       level:1,characterLevel:1,statRanks,rank:"F",overallRank:"F",morality:50,partyId:null,
       renown:0,fame:0,infamy:0,achievements:{sRankDemonLordClear:false},
@@ -4705,6 +4753,8 @@ function blockRatingFor(unit,category="melee") {
     applyVeterancyState(character);
     registry.adventurers[id]=character;
     if(options.governmentHead)registry.governmentHeads[id]=character;
+    if(options.storyCharacterKey&&window.GameSkillSystem&&window.GameSkillCatalogue)
+      window.GameSkillSystem.advance(character,1,window.GameSkillCatalogue);
     return character;
   }
   function createPersistentParty(s,registry,country,members,index=0){
@@ -5236,9 +5286,51 @@ function blockRatingFor(unit,category="melee") {
     throw new Error("Unknown diplomatic action.");
   }
 
+  function ensureVladSoaraSpawned(s,registry){
+    registry.storyCharacters=registry.storyCharacters&&typeof registry.storyCharacters==="object"?registry.storyCharacters:{};
+    const existingId=registry.storyCharacters.vlad_soara;
+    const existing=(existingId&&registry.adventurers[String(existingId)])||
+      Object.values(registry.adventurers||{}).find(character=>character?.storyCharacterKey==="vlad_soara");
+    if(existing){registry.storyCharacters.vlad_soara=existing.id;return existing;}
+    const eligibleRussianCountries=Object.values(registry.countries||{}).filter(country=>{
+      if(String(country.origin||"").trim().toLowerCase()!=="russian")return false;
+      const hasParty=(country.partyIds||[]).some(id=>{
+        const candidate=registry.parties[String(id)];
+        return candidate&&Array.isArray(candidate.memberIds)&&candidate.memberIds.length<20;
+      });
+      return Number(country.reservePopulation)>=(hasParty?1:2);
+    });
+    if(!eligibleRussianCountries.length)return null;
+    const country=eligibleRussianCountries[Math.floor(Math.random()*eligibleRussianCountries.length)];
+    const party=(country.partyIds||[]).map(id=>registry.parties[String(id)]).find(item=>
+      item&&Array.isArray(item.memberIds)&&item.memberIds.length<20);
+    const vlad=makePersistentAdventurer(s,registry,country,"E",{
+      id:"story-vlad-soara",className:"Swordsman",name:"Vlad Soara",firstName:"Vlad",lastName:"Soara",sex:"Male",
+      storyCharacterKey:"vlad_soara"
+    });
+    if(party){
+      country.reservePopulation=Math.max(0,Number(country.reservePopulation)-1);
+      registry.totalReserves=Math.max(0,Number(registry.totalReserves||0)-1);
+      country.activePopulation=Math.max(0,Number(country.activePopulation)||0)+1;
+      country.activeAdventurerCount=Math.max(0,Number(country.activeAdventurerCount)||0)+1;
+      registry.totalActive=Math.max(0,Number(registry.totalActive)||0)+1;
+      assignAdventurerToParty(registry,vlad,party);
+    }else{
+      const companion=makePersistentAdventurer(s,registry,country,rollAdventurerClassRank());
+      country.reservePopulation=Math.max(0,Number(country.reservePopulation)-2);
+      registry.totalReserves=Math.max(0,Number(registry.totalReserves||0)-2);
+      country.activePopulation=Math.max(0,Number(country.activePopulation)||0)+2;
+      country.activeAdventurerCount=Math.max(0,Number(country.activeAdventurerCount)||0)+2;
+      registry.totalActive=Math.max(0,Number(registry.totalActive)||0)+2;
+      createPersistentParty(s,registry,country,[vlad,companion],country.partyIds.length);
+    }
+    registry.storyCharacters.vlad_soara=vlad.id;
+    syncCountryOrderAdventurers(s,country);
+    return vlad;
+  }
   function initializeAdventurerWorld(s,countries=[],options={}){
     const o=ensureOrderSystems(s),registry=o.namedAdventurers;
-    if(registry.initialized){initializeDiplomacy(s,countries);return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:Object.keys(registry.countries).length,partyCount:Object.keys(registry.parties).length});}
+    if(registry.initialized){ensureVladSoaraSpawned(s,registry);initializeDiplomacy(s,countries);return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:Object.keys(registry.countries).length,partyCount:Object.keys(registry.parties).length});}
     if(!Array.isArray(countries)||!countries.length)return {initialized:false,reason:"Country population data has not been supplied."};
     registry.countries={};registry.adventurers={};registry.governmentHeads={};registry.parties={};registry.nextNameIndex=1;
     registry.activePopulationFraction=ADVENTURER_ACTIVE_POPULATION_FRACTION;registry.classRankWeights={...ADVENTURER_CLASS_RANK_WEIGHTS};
@@ -5270,6 +5362,7 @@ function blockRatingFor(unit,category="melee") {
         orderCountryRecord.adventurers.localByRank={F:fieldCount,E:0,D:0,C:0,B:0,A:0,S:0};
       }
     }
+    ensureVladSoaraSpawned(s,registry);
     registry.initialized=true;registry.initializedTurn=s.meta?.turn||1;registry.initializedDay=Number(s.meta?.day)||1;
     initializeDiplomacy(s,countries);
     const summary={countries:Object.keys(registry.countries).length,active:registry.totalActive,reserves:registry.totalReserves,parties:Object.keys(registry.parties).length};
@@ -5558,8 +5651,8 @@ function blockRatingFor(unit,category="melee") {
     o.threat=o.threat||{value:0,momentum:0,lastChangeTurn:s.meta?.turn||1,history:[],weights:{...ORDER_THREAT_ACTIONS},calmWeights:{...ORDER_CALM_ACTIONS},passiveDecay:0.04,momentumDecay:0.08};
     o.threat.history=Array.isArray(o.threat.history)?o.threat.history:[];
     o.countries=o.countries||{};
-    o.namedAdventurers=o.namedAdventurers||{version:1,initialized:false,activePopulationFraction:ADVENTURER_ACTIVE_POPULATION_FRACTION,classRankWeights:{...ADVENTURER_CLASS_RANK_WEIGHTS},countries:{},adventurers:{},governmentHeads:{},parties:{},totalPopulation:0,totalActive:0,totalReserves:0,totalDeaths:0,nextNameIndex:1};
-    o.namedAdventurers.countries=o.namedAdventurers.countries||{};o.namedAdventurers.adventurers=o.namedAdventurers.adventurers||{};o.namedAdventurers.governmentHeads=o.namedAdventurers.governmentHeads||{};o.namedAdventurers.parties=o.namedAdventurers.parties||{};
+    o.namedAdventurers=o.namedAdventurers||{version:1,initialized:false,activePopulationFraction:ADVENTURER_ACTIVE_POPULATION_FRACTION,classRankWeights:{...ADVENTURER_CLASS_RANK_WEIGHTS},countries:{},adventurers:{},governmentHeads:{},parties:{},storyCharacters:{},totalPopulation:0,totalActive:0,totalReserves:0,totalDeaths:0,nextNameIndex:1};
+    o.namedAdventurers.countries=o.namedAdventurers.countries||{};o.namedAdventurers.adventurers=o.namedAdventurers.adventurers||{};o.namedAdventurers.governmentHeads=o.namedAdventurers.governmentHeads||{};o.namedAdventurers.parties=o.namedAdventurers.parties||{};o.namedAdventurers.storyCharacters=o.namedAdventurers.storyCharacters||{};
     for(const name of ORDER_COUNTRIES){
       if(!o.countries[name])o.countries[name]={name,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},relationships:{},territoryIds:[]};
     }
@@ -7001,7 +7094,7 @@ function blockRatingFor(unit,category="melee") {
     };
     const copyProgression=(source,target)=>{
       if(!source||!target)return;
-      for(const key of ["veterancyRecord","veterancyXP","veterancySP","veterancyStars","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyBaseName","veterancyPersonality","veterancySkillState","classPersonality","playstyle","unlockedActiveSkillIds","statRanks","statInvestment","statProgress","sp"]){
+      for(const key of ["veterancyRecord","veterancyXP","veterancySP","veterancyStars","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyBaseName","veterancyPersonality","veterancySkillState","classPersonality","playstyle","unlockedActiveSkillIds","statRanks","statInvestment","statProgress","storyCharacterKey","storyProgression","sp"]){
         if(source[key]!==undefined)target[key]=clone(source[key]);
       }
       target.veterancyRecord=clone(source.veterancyRecord);
@@ -7877,7 +7970,7 @@ function blockRatingFor(unit,category="melee") {
       persistent.push({enemy,character});
       const partyId=character.partyId||enemy.partyId;
       if(partyId){if(!participants.has(partyId))participants.set(partyId,[]);participants.get(partyId).push(character.id);}
-      for(const key of ["level","characterLevel","rank","overallRank","statRanks","statInvestment","statProgress","resourcePersonality","classRank","classProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured","wounds","bodyParts","statusEffects","stamina","maxStamina","mana","maxMana","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancyBaseName","displayName","classPersonality","playstyle"]){
+      for(const key of ["level","characterLevel","rank","overallRank","statRanks","statInvestment","statProgress","resourcePersonality","classId","className","classCategory","classRank","classProgression","storyCharacterKey","storyProgression","xp","totalXP","sp","morality","conduct","records","achievements","hp","maxHp","equipment","injuries","permanentlyInjured","wounds","bodyParts","statusEffects","stamina","maxStamina","mana","maxMana","veterancyLevel","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancyBaseName","displayName","classPersonality","playstyle"]){
         if(enemy[key]!==undefined)character[key]=clone(enemy[key]);
       }
       ensureMorality(character);
@@ -10816,10 +10909,10 @@ function blockRatingFor(unit,category="melee") {
   }
 const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     "level","characterLevel","rank","overallRank","classRank",
-    "xp","totalXP","totalXp","xpNext","xpProgressionType","sp",
+    "xp","totalXP","totalXp","xpNext","xpProgressionType","sp","storyCharacterKey","storyProgression",
     "stats","statRanks","statInvestment","statProgress","statPoints","allocatedStats","attributes",
     "evolution","evolutionMilestones","evolutionHistory","evolutionRootId","evolvesFrom","evolvesTo",
-    "unitKey","creatureDefinitionId","baseXP","name","role",
+    "unitKey","creatureDefinitionId","baseXP","name","role","classId","className","classCategory",
     "elementalAffinity","attackElement","classProgression","classPersonality",
     "creatureSkillPools","skillPools","ultimateSkillId","selectedUltimateSkillId",
     "unlockedUltimateSkillIds","unlockedActiveSkillIds","unlockedPassiveSkillIds",
