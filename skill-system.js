@@ -294,7 +294,8 @@
     ["Support",/fear|intimid|encourag/i,"morale"],
     ["Support",/hex|curse|enfeebler/i,"hex"],
     ["Support",/illusion|distractor/i,"illusion"],
-    ["Support",/snare|entangler|gravity|battlefield shaper/i,"control"],
+    ["Support",/gravity/i,"gravity"],
+    ["Support",/snare|entangler|battlefield shaper/i,"control"],
     ["Support",/enchant/i,"enchant"],
     ["Support",/doom|plague/i,"doom"],
     ["Support",/suppress/i,"suppress"],
@@ -765,5 +766,5 @@
       staffMultiplier,magicMultiplier
     };
   }
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,build,makeClassRoster,categoryOf,preferredWeaponTypesForClass,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,resolveValues,resolveSkillCosts,canAffordSkillCosts,staffEffectMultiplier,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,CLASS_SKILL_ARCHETYPES,skillArchetypeFor,build,makeClassRoster,categoryOf,preferredWeaponTypesForClass,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,resolveValues,resolveSkillCosts,canAffordSkillCosts,staffEffectMultiplier,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
 })();
