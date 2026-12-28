@@ -1998,13 +1998,14 @@
     return clone(party);
   }
   function makeRivalDemonLordSchedulerRecord(actor,existing=null){
-    if(!actor||!actor.id||!actor.tileId)throw new Error("A rival Demon Lord needs an ID and a real world territory.");
+    const surrendered=["vassalized","surrendered"].includes(String(actor?.status||existing?.status||"").toLowerCase());
+    if(!actor||!actor.id||(!actor.tileId&&!surrendered))throw new Error("A rival Demon Lord needs an ID and a real world territory.");
     return {
       id:String(actor.id),name:String(actor.name||"Rival Demon Lord"),countryId:actor.countryId||null,
-      faction:String(actor.faction||"chaos").toLowerCase(),tileId:String(actor.tileId),
+      faction:String(actor.faction||"chaos").toLowerCase(),tileId:surrendered?"":String(actor.tileId||""),
       cohortId:actor.cohortId||existing?.cohortId||null,subCohortId:actor.subCohortId||existing?.subCohortId||null,
-      territoryIds:[...new Set((list(actor.territoryIds).length?actor.territoryIds:[actor.tileId]).map(String))],
-      territoryCount:Math.max(1,number(actor.territoryCount,list(actor.territoryIds).length||1)),
+      territoryIds:surrendered?[]:[...new Set((list(actor.territoryIds).length?actor.territoryIds:[actor.tileId]).map(String))],
+      territoryCount:surrendered?0:Math.max(1,number(actor.territoryCount,list(actor.territoryIds).length||1)),
       level:Math.max(1,Math.floor(number(actor.level,1))),rank:String(actor.rank||"E"),
       divineWarCooldownUntilTurn:Math.max(Number(existing?.divineWarCooldownUntilTurn)||0,Number(actor.divineWarCooldownUntilTurn)||0),
       divineWarAPLockStartTurn:Math.max(Number(existing?.divineWarAPLockStartTurn)||0,Number(actor.divineWarAPLockStartTurn)||0),
@@ -2013,16 +2014,18 @@
       playstyle:clone(actor.playstyle||existing?.playstyle||{}),
       hp:Math.max(0,number(actor.hp,number(existing?.hp,actor.maxHp||1))),
       maxHp:Math.max(1,number(actor.maxHp,number(existing?.maxHp,actor.hp||1))),
-      members:list(actor.members||actor.army).map(member=>clone(member)),
+      members:surrendered?[]:list(actor.members||actor.army).map(member=>clone(member)),
       // Keep authoritative canonical records as well as snapshots: direct-kill
       // conquest needs actual eligible Vassals and full surviving troop state.
-      vassals:clone(Array.isArray(actor.vassals)?actor.vassals:
+      vassals:surrendered?[]:clone(Array.isArray(actor.vassals)?actor.vassals:
         (existing?.vassals||list(actor.members).filter(member=>member?._raidMemberType==="vassal"))),
-      armies:{...(clone(actor.armies||existing?.armies||{})),
-        stacks:clone(Array.isArray(actor.armies?.stacks)?actor.armies.stacks:
+      armies:{...(surrendered?{}:clone(actor.armies||existing?.armies||{})),
+        stacks:surrendered?[]:clone(Array.isArray(actor.armies?.stacks)?actor.armies.stacks:
           (existing?.armies?.stacks||list(actor.members).filter(member=>member?._raidMemberType==="unit")))},
-      territoryGroups:clone(actor.territoryGroups||existing?.territoryGroups||[{id:"main",territoryIds:list(actor.territoryIds).map(String),vassalIds:[],unsupervisedSinceDay:null}]),
-      knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
+      territoryGroups:surrendered?[]:clone(actor.territoryGroups||existing?.territoryGroups||[{id:"main",territoryIds:list(actor.territoryIds).map(String),vassalIds:[],unsupervisedSinceDay:null}]),
+      ap:{...(existing?.ap||{}),...(actor.ap||{}),surrenderBonus:Math.max(Number(existing?.ap?.surrenderBonus)||0,Number(actor.ap?.surrenderBonus)||0)},
+      surrenderAPBonus:Math.max(Number(existing?.surrenderAPBonus)||0,Number(actor.surrenderAPBonus)||Number(actor.ap?.surrenderBonus)||0),
+      knownDungeonIds:list(actor.knownDungeonIds).map(String),status:surrendered?"vassalized":(actor.status||existing?.status||"active"),
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,number(existing?.nextDecisionDay,2)))),
       currentExpeditionId:actor.currentExpeditionId||existing?.currentExpeditionId||null,
       raidPartyMemberIds:clone(actor.raidPartyMemberIds||existing?.raidPartyMemberIds||{}),
@@ -2034,7 +2037,7 @@
     const state=ensure(world,1),byId=new Map(state.rivalDemonLords.map(item=>[String(item?.id||""),item]));
     let registered=0;
     for(const actor of list(actors)){
-      if(!actor?.id||!actor?.tileId)continue;
+      if(!actor?.id||(!actor?.tileId&&! ["vassalized","surrendered"].includes(String(actor?.status||"").toLowerCase())))continue;
       const id=String(actor.id),existing=byId.get(id),record=makeRivalDemonLordSchedulerRecord(actor,existing);
       if(existing)Object.assign(existing,record);
       else {state.rivalDemonLords.push(record);byId.set(id,record);}
@@ -2043,7 +2046,7 @@
     return registered;
   }
   function registerRivalDemonLord(world,actor){
-    if(!actor||!actor.id||!actor.tileId)throw new Error("A rival Demon Lord needs an ID and a real world territory.");
+    if(!actor||!actor.id||(!actor.tileId&&! ["vassalized","surrendered"].includes(String(actor.status||"").toLowerCase())))throw new Error("A rival Demon Lord needs an ID and a real world territory.");
     registerRivalDemonLords(world,[actor]);
     const found=ensure(world,1).rivalDemonLords.find(item=>String(item.id)===String(actor.id));
     return clone(found||null);
