@@ -43,7 +43,9 @@ function databaseAdapter(db,databaseId,warContext={}){
 let db=null;
 self.onmessage=async({data})=>{
  const {index,targetGlobalTurn,databaseId,seed,runtimeItems,intelligenceTargets,diplomacyContext,warContext={}}=data;
+ const postLifecycle=status=>self.postMessage({type:"lifecycle",status});
  try{
+  postLifecycle({stage:"job-received"});
   // Items registered during play must exist before items.js reads them.
   if(runtimeItems)storedItems.set('wotf.runtimeItems.v1',runtimeItems);
   importScripts('items.js?v=prisoner-management-20261225-1');
@@ -52,13 +54,17 @@ self.onmessage=async({data})=>{
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1','engine.js?v=rival-battle-progression-20261226-1',
    'demon-lord-simulation.js?v=raid-intel-priority-20261226-1','rival-runner.js?v=rival-battle-progression-20261226-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
+  postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
+  postLifecycle({stage:"database-ready"});
  }catch(error){self.postMessage({type:'load-failed',message:String(error?.message||error)});return;}
  try{
+  postLifecycle({stage:"simulation-starting"});
   const result=await runRivalTurns({
    engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,diplomacyContext,
    io:databaseAdapter(db,databaseId,warContext),
    onRecordsSaved:actors=>self.postMessage({type:'actors-saved',actors,day:Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)}),
+   onLifecycle:status=>postLifecycle(status),
    onProgress:progress=>self.postMessage({type:'progress',progress,completed:{
     lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
     lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort}})
