@@ -660,8 +660,10 @@ function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId){
  shared.initialized=shared.initialized||!!simDiplomacy.initialized;
  if(!shared.rules&&simDiplomacy.rules)shared.rules=cloneRivalData(simDiplomacy.rules);
 }
+const rivalAttachedContexts=new WeakMap();
 function attachRivalDemonLordDiplomacyContext(sim,lord,context){
- if(!context)return;
+ if(!context||rivalAttachedContexts.get(sim)===context)return;
+ rivalAttachedContexts.set(sim,context);
  const world=sim.world||(sim.world={}),lordId=String(lord.id);
  const home=cloneRivalData(context.homeCountriesByTerritory?.[String(lord.homeTerritoryId||lord.territoryIds?.[0]||"")])||null;
  const contacts=Array.isArray(home?.neighborIds)?home.neighborIds.map(String):[];
