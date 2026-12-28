@@ -1064,6 +1064,7 @@ test("rival cohort loading hydrates world-owned territory groups, Vassals and tr
   lord.simulationState=E.save(stale);
   const worldOwnedState={
     territoryIds:["A","B"],territoryCount:2,
+    hp:280,maxHp:480,
     territoryGroups:[
       {id:"main",territoryIds:["A"],vassalIds:["v-main"],dungeonLayouts:{}},
       {id:"east",territoryIds:["B"],vassalIds:["v-east"],overseerVassalId:"v-east",
@@ -1083,7 +1084,8 @@ test("rival cohort loading hydrates world-owned territory groups, Vassals and tr
       vassals:sim.vassals.map(vassal=>vassal.id),
       units:sim.units.map(unit=>unit.id),
       overseer:sim.player.territoryGroups.find(group=>group.id==="east")?.overseerVassalId,
-      layout:sim.player.territoryGroups.find(group=>group.id==="east")?.dungeonLayouts?.B?.rooms?.[0]?.id
+      layout:sim.player.territoryGroups.find(group=>group.id==="east")?.dungeonLayouts?.B?.rooms?.[0]?.id,
+      hp:sim.player.hp,maxHp:sim.player.maxHp
     };
     return [];
   }};
@@ -1104,4 +1106,6 @@ test("rival cohort loading hydrates world-owned territory groups, Vassals and tr
   assert.deepEqual(observed.units,["inherited-east-troop"]);
   assert.equal(observed.overseer,"v-east");
   assert.equal(observed.layout,"satellite-room");
+  assert.equal(observed.hp,280);
+  assert.equal(observed.maxHp,480);
 });
