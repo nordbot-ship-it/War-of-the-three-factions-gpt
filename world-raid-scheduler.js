@@ -1850,7 +1850,7 @@
       ?new Set(options.rivalDemonLordIds.map(String)):null;
     for(const rival of state.rivalDemonLords){
       if(dueRivalIds&&!dueRivalIds.has(String(rival?.id||"")))continue;
-      if(!rival||rival.status==="dead"||rival.status==="inactive")continue;
+      if(!rival||["dead","inactive","vassalized","surrendered"].includes(String(rival.status||"active").toLowerCase()))continue;
       rival.nextDecisionDay=Math.max(0,Math.floor(number(rival.nextDecisionDay,day+1+(hash(rival.id)%5))));
       if(warManagement?.activeWarsForLord(world,rival.id,day*3).length){
         rival.nextDecisionDay=Math.max(number(rival.nextDecisionDay,day+1),day+1);
@@ -2494,6 +2494,44 @@
           :(outcome.attackerLordKilled===true||report.attackerLordKilled===true);
         const directLordKill=!!losingDemonLord&&
           (explicitLosingLordDeath||losingLordDeathIds.includes(String(losingDemonLord.id)));
+        const losingSide=success?defendingSide:attackingSide;
+        const losingBattleOutcome=success?String(report.defenderOutcome||""):String(report.attackerOutcome||"");
+        const surrenderSnapshot=(success?list(outcome.defenderRoster):list(outcome.attackerRoster))
+          .find(member=>String(member?.id||"")===String(losingDemonLord?.id||""));
+        const lordSurvivedBattle=surrenderSnapshot
+          ? !["dead","defeated","captured"].includes(String(surrenderSnapshot.status||"").toLowerCase())&&number(surrenderSnapshot.hp,1)>0
+          : number(losingDemonLord?.hp,number(losingDemonLord?.maxHp,1))>0;
+        if(war.kind==="divine_demon_lord"&&victoriousDemonLord&&losingDemonLord&&
+          !directLordKill&&!outcome.surrenderResolvedOfferId&&!operation.surrenderResolvedOfferId&&
+          ["Defeat","Crushing Defeat"].includes(losingBattleOutcome)&&lordSurvivedBattle){
+          const surrenderOffer=createDemonLordSurrenderOffer(world,engineState,losingDemonLord.id,victoriousDemonLord.id,{
+            source:"combat",day,warId:war.id,operationId:operation.id,losingSide,
+            battleOutcome:{
+              ...clone(outcome),day,warMetricsApplied:true,
+              positionTileId:String(outcome.positionTileId||operation.destinationTileId||"")
+            },
+            onOffer:options.onDemonLordSurrenderOffer
+          });
+          operation.pendingDemonLordSurrenderId=surrenderOffer.id;
+          operation.status="awaiting_demon_lord_surrender";
+          operation.success=success;
+          operation.battleReport=clone(report);
+          const completedExpedition=world?.expeditions?.parties?.[String(operation.expeditionId)];
+          if(completedExpedition){
+            completedExpedition.status="arrived";
+            completedExpedition.missionStatus="awaiting_demon_lord_surrender";
+            completedExpedition.resolvedDay=day;
+          }
+          appendHistory(state,{day,type:"demon_lord_surrender_pending",offerId:surrenderOffer.id,
+            warId:war.id,operationId:operation.id,surrenderingDemonLordId:String(losingDemonLord.id),
+            receivingDemonLordId:String(victoriousDemonLord.id)});
+          if(String(victoriousDemonLord.id)==="player")return clone(operation);
+          const accept=rivalAcceptsDemonLordSurrender(victoriousDemonLord,losingDemonLord,{day});
+          resolveDemonLordSurrenderOffer(world,engineState,surrenderOffer.id,accept,day,{
+            onResolved:options.onDemonLordSurrenderResolved
+          });
+          return clone(operation);
+        }
         const defeatedLord=directLordKill?losingDemonLord:targetLord;
         const defeatedLordId=String(defeatedLord?.id||targetLordId);
         if(defeatedLord===engineState?.player){
@@ -3602,6 +3640,9 @@
   }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,registerRivalDemonLords,recordEvent,processDay,resolveOperation,resolvePendingConquestChoice,processAutoBattles,
+    offerDemonLordSurrender:createDemonLordSurrenderOffer,resolveDemonLordSurrenderOffer,
+    getPendingDemonLordSurrenders:(world,day=1)=>Object.values(ensure(world,day).pendingDemonLordSurrenders).filter(offer=>offer&&offer.status==="pending").map(clone),
+    rivalAcceptsDemonLordSurrender,
     processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processRivalDivineWarCampaigns,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
