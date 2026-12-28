@@ -1844,7 +1844,10 @@
   }
   function processRivalDemonLords(world,tiles,engineState,state,day,options){
     const registry=registryOf(engineState);
+    const dueRivalIds=Array.isArray(options?.rivalDemonLordIds)
+      ?new Set(options.rivalDemonLordIds.map(String)):null;
     for(const rival of state.rivalDemonLords){
+      if(dueRivalIds&&!dueRivalIds.has(String(rival?.id||"")))continue;
       if(!rival||rival.status==="dead"||rival.status==="inactive")continue;
       rival.nextDecisionDay=Math.max(0,Math.floor(number(rival.nextDecisionDay,day+1+(hash(rival.id)%5))));
       if(warManagement?.activeWarsForLord(world,rival.id,day*3).length){
@@ -1992,12 +1995,12 @@
     schedulePartyDecision(state,party,Math.max(day,number(party.nextWorldDecisionDay,day)));
     return clone(party);
   }
-  function registerRivalDemonLord(world,actor){
+  function makeRivalDemonLordSchedulerRecord(actor,existing=null){
     if(!actor||!actor.id||!actor.tileId)throw new Error("A rival Demon Lord needs an ID and a real world territory.");
-    const state=ensure(world,1),existing=state.rivalDemonLords.find(item=>String(item.id)===String(actor.id));
-    const record={
+    return {
       id:String(actor.id),name:String(actor.name||"Rival Demon Lord"),countryId:actor.countryId||null,
       faction:String(actor.faction||"chaos").toLowerCase(),tileId:String(actor.tileId),
+      cohortId:actor.cohortId||existing?.cohortId||null,subCohortId:actor.subCohortId||existing?.subCohortId||null,
       territoryIds:[...new Set((list(actor.territoryIds).length?actor.territoryIds:[actor.tileId]).map(String))],
       territoryCount:Math.max(1,number(actor.territoryCount,list(actor.territoryIds).length||1)),
       level:Math.max(1,Math.floor(number(actor.level,1))),rank:String(actor.rank||"E"),
@@ -2021,10 +2024,27 @@
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
       currentExpeditionId:actor.currentExpeditionId||existing?.currentExpeditionId||null,
       raidPartyMemberIds:clone(actor.raidPartyMemberIds||existing?.raidPartyMemberIds||{}),
-      warPartyMemberIds:clone(actor.warPartyMemberIds||existing?.warPartyMemberIds||{})
+      warPartyMemberIds:clone(actor.warPartyMemberIds||existing?.warPartyMemberIds||{}),
+      lastDivineWarDeclarationTurn:Math.max(Number(existing?.lastDivineWarDeclarationTurn)||0,Number(actor.lastDivineWarDeclarationTurn)||0)
     };
-    if(existing)Object.assign(existing,record);else state.rivalDemonLords.push(record);
-    return clone(existing||record);
+  }
+  function registerRivalDemonLords(world,actors){
+    const state=ensure(world,1),byId=new Map(state.rivalDemonLords.map(item=>[String(item?.id||""),item]));
+    let registered=0;
+    for(const actor of list(actors)){
+      if(!actor?.id||!actor?.tileId)continue;
+      const id=String(actor.id),existing=byId.get(id),record=makeRivalDemonLordSchedulerRecord(actor,existing);
+      if(existing)Object.assign(existing,record);
+      else {state.rivalDemonLords.push(record);byId.set(id,record);}
+      registered++;
+    }
+    return registered;
+  }
+  function registerRivalDemonLord(world,actor){
+    if(!actor||!actor.id||!actor.tileId)throw new Error("A rival Demon Lord needs an ID and a real world territory.");
+    registerRivalDemonLords(world,[actor]);
+    const found=ensure(world,1).rivalDemonLords.find(item=>String(item.id)===String(actor.id));
+    return clone(found||null);
   }
   function recordEvent(world,engineState,event={}){
     const day=Math.max(1,Math.floor(number(event.day,engineState?.meta?.day||1)));
@@ -2518,10 +2538,12 @@
       goals.some(goal=>["contain_chaos","preserve_order","secure_borders"].includes(goal))||
       number(candidate.reputation,50)>=75;
   }
-  function processRivalDivineWarDeclarations(world,engineState,state,day){
+  function processRivalDivineWarDeclarations(world,engineState,state,day,rivalDemonLordIds=null){
     if(!warManagement)return [];
     const currentTurn=Math.max(1,Math.floor(number(day,1)*3));
-    const rivals=list(state.rivalDemonLords),countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
+    const dueRivalIds=Array.isArray(rivalDemonLordIds)?new Set(rivalDemonLordIds.map(String)):null;
+    const rivals=list(state.rivalDemonLords).filter(lord=>!dueRivalIds||dueRivalIds.has(String(lord?.id||""))),
+      countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
     const eligibleRivals=rivals.filter(lord=>lord&&lord.status!=="dead"&&Number(lord.level)>=10&&
       !warManagement.activeWarsForLord(world,lord.id,currentTurn).length&&
       currentTurn>Math.max(Number(lord.divineWarCooldownUntilTurn)||0,Number(world?.wars?.declarationCooldowns?.[String(lord.id)])||0));
@@ -3247,6 +3269,8 @@
     initializePartyDecisionSchedule(state,registry,state.lastProcessedDay+1);
     const startIndex=state.history.length;
     const runtimeOptions={...options,engineState,tiles};
+    if(Array.isArray(options.rivalDemonLordIds))
+      runtimeOptions.rivalDemonLordIds=[...new Set(options.rivalDemonLordIds.map(String))];
     importDungeonSites(world,engineState,runtimeOptions,target,tiles);
      syncRivalTerritoryGroupDungeons(world,state,target);
     const dispatches=[];
@@ -3254,7 +3278,7 @@
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
-      processRivalDivineWarDeclarations(world,engineState,state,current);
+      processRivalDivineWarDeclarations(world,engineState,state,current,runtimeOptions.rivalDemonLordIds);
       processRivalDivineWarCampaigns(world,tiles,engineState,state,current,runtimeOptions);
       processHumanHumanWarDeclarations(world,engineState,state,current);
       processHumanHumanWars(world,tiles,engineState,state,current,runtimeOptions);
@@ -3279,7 +3303,7 @@
     return {processed:true,day:target,dispatches,events:state.history.slice(0,Math.max(0,state.history.length-startIndex)).map(clone)};
   }
   return Object.freeze({
-    VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,recordEvent,processDay,resolveOperation,resolvePendingConquestChoice,processAutoBattles,
+    VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,registerRivalDemonLords,recordEvent,processDay,resolveOperation,resolvePendingConquestChoice,processAutoBattles,
     processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processRivalDivineWarCampaigns,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
