@@ -846,6 +846,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     const tileId=String(action.groupTerritoryId||group.dungeonCommandTerritoryId||group.territoryIds?.[0]||"");
     if(!tileId||!(group.dungeonLayouts||{})[tileId])throw new Error("The delegated dungeon layout is missing for territory "+tileId+".");
     const savedDungeon=sim.dungeon,savedDpUsed=sim.player.dpUsed;
+    let result;
     try{
      sim.dungeon=JSON.parse(JSON.stringify(group.dungeonLayouts[tileId]));
      sim.player.dpUsed=(sim.dungeon.rooms||[]).reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
@@ -855,17 +856,19 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
      sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
      const executable={...action,id:String(action.id).split("@")[0]};
-     const result=engine.executeRivalDemonLordAction(sim,executable);
+     result=engine.executeRivalDemonLordAction(sim,executable);
      group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
      group.lastDungeonManagementDay=Math.max(1,Number(context.day)||1);
      group.lastDungeonManagerVassalId=String(overseer.id);
-     sim.player.territoryGroups=JSON.parse(JSON.stringify(lord.territoryGroups||[]));
-     syncRivalDemonLordRecordFromState(lord,sim);
-     return {...result,event:"Overseer "+String(overseer.name||overseer.id)+" organized dungeon "+tileId+": "+String(result.actionId||action.id)};
     }finally{
+     // Restore the parent dungeon before serializing the shared Demon Lord state.
+     // The edited satellite layout lives only in group.dungeonLayouts[tileId].
      sim.dungeon=savedDungeon;
      sim.player.dpUsed=savedDpUsed;
     }
+    sim.player.territoryGroups=JSON.parse(JSON.stringify(lord.territoryGroups||[]));
+    syncRivalDemonLordRecordFromState(lord,sim);
+    return {...result,event:"Overseer "+String(overseer.name||overseer.id)+" organized dungeon "+tileId+": "+String(result.actionId||action.id)};
    },
    onLordTurnEnd:(lord,turn)=>{
     let sim=runtimeStates.get(lord.id);
