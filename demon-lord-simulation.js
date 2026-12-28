@@ -346,6 +346,8 @@
     // create AP. Only local dungeon-management actions are offered to them.
     const troopCommand = warManagement?.commandTerritoryGroups
       ? warManagement.commandTerritoryGroups(lord,day) : { commands: [], commandedGroups: 0 };
+    if(typeof options.onTerritoryGroupCommand==="function")
+      await options.onTerritoryGroupCommand(lord,troopCommand,{day,globalTurn:simulationGlobalTurn,maximumAP,remainingAP});
     const delegatedGroups=(warManagement?.ensureTerritoryGroups
       ? warManagement.ensureTerritoryGroups(lord).filter(group=>group.id!=="main") : []);
     for(const group of delegatedGroups){
@@ -364,8 +366,14 @@
           return action?.id&&Number.isFinite(cost)&&cost>0&&cost<=remainingAP;
         });
         if(!legal.length)break;
-        const personality=overseer.nationalLeadership||overseer.personality||{};
-        const selected=chooseStrategicAction(legal,overseer.playstyle?.id||group.playstyleId,
+        let overseerStyle=overseer.playstyle;
+        if(!overseerStyle?.id){
+          const chosenStyle=choosePlaystyle(options.seed||lord.worldSeed||1,String(lord.id)+"|territory-overseer|"+String(overseer.id));
+          overseerStyle={id:chosenStyle.id,name:chosenStyle.name,preferredActions:[...chosenStyle.preferredActions]};
+          overseer.playstyle=overseerStyle;
+        }
+        const personality=overseer.nationalLeadership||overseer.personality||lord.nationalLeadership||lord.personality||{};
+        const selected=chooseStrategicAction(legal,overseerStyle.id||group.playstyleId,
           personality,options.seed||1,String(lord.id)+"|"+group.id+"|"+overseer.id+"|"+simulationGlobalTurn+"|"+groupActionsTaken);
         if(!selected)break;
         const result=await executeGroupAction(lord,group,overseer,selected,context);
