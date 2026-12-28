@@ -1627,7 +1627,7 @@
          rosterOwner.armies.stacks=list(rosterOwner.armies.stacks);
          for(const member of list(outcome.defenderRoster)){
            const isVassal=member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true;
-           const memberId=String(member?.vassalId||member?.id||"");
+           const memberId=String(isVassal?(member?.vassalId||member?.id||""):(member?.id||""));
            if(!memberId)continue;
            const target=isVassal
              ?rosterOwner.vassals.find(item=>String(item.id)===memberId)
@@ -2352,7 +2352,7 @@
                const troopsById=new Map(list(victoriousDemonLord.armies?.stacks).map(item=>[String(item.id),item]));
                victoriousDemonLord.members=list(victoriousDemonLord.members).map(member=>{
                  const isVassal=member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true;
-                 const idValue=String(member?.vassalId||member?.id||"");
+                 const idValue=String(isVassal?(member?.vassalId||member?.id||""):(member?.id||""));
                  const canonical=isVassal?vassalsById.get(idValue):troopsById.get(idValue);
                  return canonical?{...member,...clone(canonical)}:member;
                });
