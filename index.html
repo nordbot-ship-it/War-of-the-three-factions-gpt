@@ -690,23 +690,37 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
 }
 
 // Runs the rival simulation in a background thread. Falls back to the page only if the worker cannot start.
-function runRivalTurnsInBackground(job,onProgress,runOnPage){
+function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
  const applyResult=result=>{if(result?.diplomacyDelta)applyRivalDemonLordDiplomacyDelta(result.diplomacyDelta);return result;};
- if(typeof Worker!=="function")return runOnPage().then(applyResult);
+ if(typeof Worker!=="function"){
+  onLifecycle?.({stage:"page-fallback",message:"Background workers are unavailable in this browser."});
+  return runOnPage(onLifecycle).then(applyResult);
+ }
  return new Promise((resolve,reject)=>{
   let worker,started=false;
-  const fallBack=reason=>{worker?.terminate();console.warn("Rival worker unavailable; simulating on the page.",reason);runOnPage().then(applyResult).then(resolve,reject);};
-  try{worker=new Worker("rival-worker.js?v=rival-battle-progression-20261226-1");}catch(error){fallBack(error);return;}
+  const fallBack=reason=>{
+   worker?.terminate();
+   console.warn("Rival worker unavailable; simulating on the page.",reason);
+   onLifecycle?.({stage:"page-fallback",message:"The background worker could not continue ("+String(reason||"startup error")+"). The game page is running the simulation instead."});
+   runOnPage(onLifecycle).then(applyResult).then(resolve,reject);
+  };
+  try{
+   worker=new Worker("rival-worker.js?v=rival-simulation-lifecycle-progress-20261227-1");
+   onLifecycle?.({stage:"worker-created"});
+  }catch(error){fallBack(error?.message||error);return;}
   worker.onerror=event=>{
    event.preventDefault();
    if(!started)return fallBack(event.message);
+   onLifecycle?.({stage:"worker-error",message:event.message||"The rival simulation worker stopped."});
    worker.terminate();reject(new Error(event.message||"The rival simulation worker stopped."));
   };
   worker.onmessage=({data})=>{
    if(data.type==="ready"){
-    started=true;let runtimeItems=null;try{runtimeItems=localStorage.getItem("wotf.runtimeItems.v1")}catch(error){}
+    started=true;onLifecycle?.({stage:"worker-ready"});
+    let runtimeItems=null;try{runtimeItems=localStorage.getItem("wotf.runtimeItems.v1")}catch(error){}
     worker.postMessage({...job,runtimeItems});return;
    }
+   if(data.type==="lifecycle"){onLifecycle?.(data.status);return;}
    if(data.type==="progress"){Object.assign(job.index,data.completed);onProgress(data.progress);return;}
    if(data.type==="actors-saved"){
     registerWorldRivalDemonLordActors(data.actors,data.day||state?.day||1);
@@ -977,9 +991,26 @@ async function buildRivalDivineWarContext(){
  }
  return context;
 }
+function formatRivalSimulationElapsed(milliseconds){
+ const seconds=Math.max(0,Math.floor((Number(milliseconds)||0)/1000));
+ const minutes=Math.floor(seconds/60);
+ return minutes?minutes+"m "+String(seconds%60).padStart(2,"0")+"s":seconds+"s";
+}
 function updateRivalDemonLordMenuProgress(progress){
  if(!progress||typeof progress!=="object")return;
- rivalDemonLordMenuProgress={...progress,updatedAt:Date.now()};
+ rivalDemonLordMenuProgress={...(rivalDemonLordMenuProgress||{}),...progress,updatedAt:Date.now()};
+ if(progress.phase==="completed"||progress.phase==="failed"){
+  rivalDemonLordMenuProgress.currentLordId=null;
+  rivalDemonLordMenuProgress.currentLordStartedAt=null;
+ }
+ if(rivalDemonLordMenuProgress.currentLordId){
+  if(!rivalDemonLordMenuRefreshTimer)rivalDemonLordMenuRefreshTimer=setInterval(()=>{
+   if($("menu")?.classList.contains("active"))renderRivalDemonLordMenuProgress();
+  },1000);
+ }else if(rivalDemonLordMenuRefreshTimer){
+  clearInterval(rivalDemonLordMenuRefreshTimer);
+  rivalDemonLordMenuRefreshTimer=null;
+ }
  renderRivalDemonLordMenuProgress();
 }
 function renderRivalDemonLordMenuProgress(){
@@ -993,7 +1024,65 @@ function renderRivalDemonLordMenuProgress(){
  const generatedText=generatedTotal.toLocaleString()+" / "+generatedTotal.toLocaleString()+" Lords generated and stored";
  let phase="Rival Demon Lord database status";
  let details=generatedTotal.toLocaleString()+" Lords are assigned to the world.";
- if(progress.phase==="generating"){
+ if(progress.stage==="worker-created"){
+  phase="Launching background worker";
+  details="Creating a background thread for the rival simulation…";
+ }else if(progress.stage==="worker-ready"){
+  phase="Background worker started";
+  details="The worker script loaded. Sending the simulation job…";
+ }else if(progress.stage==="job-received"){
+  phase="Worker received the simulation job";
+  details="Loading the game engine, catalogues, and rival simulation code…";
+ }else if(progress.stage==="dependencies-ready"){
+  phase="Rival simulation dependencies loaded";
+  details="Opening the local rival Demon Lord database…";
+ }else if(progress.stage==="database-ready"){
+  phase="Rival database ready";
+  details="The worker opened the database. Preparing the scheduled sub-cohort…";
+ }else if(progress.stage==="simulation-starting"){
+  phase="Beginning strategic simulation";
+  details="Database ready. Calculating the current turn and scheduled sub-cohort…";
+ }else if(progress.stage==="page-fallback"){
+  phase="Using main-thread simulation fallback";
+  details=String(progress.message||"The background worker could not start; the simulation is continuing on the game page.");
+ }else if(progress.stage==="subcohort-start"){
+  phase="Strategic simulation in progress";
+  details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+" · 0 / "+
+   Math.max(0,Number(progress.total)||0).toLocaleString()+" Lords. Preparing the first batch…";
+ }else if(progress.stage==="batch-start"){
+  phase="Loading rival Demon Lord records";
+  details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+" · Batch "+
+   Number(progress.batchNumber||1)+" · Records "+Number(progress.batchStart||0)+"–"+Number(progress.batchEnd||0)+
+   " of "+Math.max(0,Number(progress.total)||0).toLocaleString()+".";
+ }else if(progress.stage==="batch-loaded"){
+  phase="First rival batch loaded";
+  details="Batch "+Number(progress.batchNumber||1)+" loaded ("+Number(progress.loaded||0)+" Lords). Processing records…";
+ }else if(progress.currentLordId){
+  const now=Date.now();
+  const elapsed=Math.max(0,now-(Number(progress.currentLordStartedAt)||now));
+  const inactive=Math.max(0,now-(Number(progress.lastActivityAt)||now));
+  const inactiveSeconds=Math.floor(inactive/1000);
+  phase="Processing rival Demon Lord";
+  details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+
+   " · Lord "+Math.max(1,Number(progress.currentLordPosition)||Number(progress.position)||1)+" / "+
+   Math.max(0,Number(progress.total)||0).toLocaleString()+" ("+String(progress.currentLordId)+") · "+
+   Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+Math.max(0,Number(progress.total)||0).toLocaleString()+
+   " completed · Running "+formatRivalSimulationElapsed(elapsed)+" · Last activity "+formatRivalSimulationElapsed(inactive)+" ago.";
+  if(inactiveSeconds>=30)details+=" WARNING: no activity update for "+formatRivalSimulationElapsed(inactive)+". The simulation has not been stopped.";
+ }else if(progress.stage==="lord-complete"){
+  phase="Strategic simulation in progress";
+  details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+" · "+
+   Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+Math.max(0,Number(progress.total)||0).toLocaleString()+
+   " Lords processed. Last record: "+String(progress.lordId||"—")+" ("+String(progress.recordStatus||"processed")+").";
+ }else if(progress.stage==="batch-persisted"){
+  phase="Saving completed rival batch";
+  details="Batch "+Number(progress.batchNumber||1)+" saved · "+Math.max(0,Number(progress.processed)||0).toLocaleString()+
+   " / "+Math.max(0,Number(progress.total)||0).toLocaleString()+" Lords processed in this sub-cohort.";
+ }else if(progress.stage==="subcohort-complete"){
+  phase="Strategic sub-cohort pass complete";
+  details="Turn "+Math.max(1,Number(progress.globalTurn)||1)+" · Sub-cohort "+String(progress.subCohortId||"—")+" · "+
+   Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+Math.max(0,Number(progress.total)||0).toLocaleString()+" records processed.";
+ }else if(progress.phase==="generating"){
   phase="Generating rival Demon Lords";
   details=Math.max(0,Number(progress.processed)||0).toLocaleString()+" / "+Math.max(0,Number(progress.total)||generatedTotal).toLocaleString()+" Lords generated.";
  }else if(progress.phase==="persisting"){
@@ -1050,13 +1139,40 @@ function processRivalDemonLordCohorts(targetGlobalTurn){
   const showProgress=progress=>{
    const status=$("topStatus");
    if(status)status.textContent="Simulating rival Demon Lords · Turn "+progress.globalTurn+" · Sub-cohort "+progress.subCohortId+" · "+progress.processed.toLocaleString()+" / "+progress.total.toLocaleString();
-   updateRivalDemonLordMenuProgress({...progress,phase:"simulating"});
+   const current=rivalDemonLordMenuProgress||{};
+   updateRivalDemonLordMenuProgress({...current,...progress,phase:"simulating",
+    stage:current.currentLordId?current.stage:"batch-progress",lastActivityAt:Date.now()});
+  };
+  const showLifecycle=status=>{
+   if(!status||typeof status!=="object")return;
+   const now=Date.now(),current=rivalDemonLordMenuProgress||{};
+   const next={...current,...status,lastActivityAt:now};
+   if(status.stage==="lord-start"){
+    next.phase="simulating";next.currentLordId=status.lordId;next.currentLordPosition=status.position;
+    next.currentLordStartedAt=now;next.actionCount=0;
+   }else if(status.stage==="lord-action-progress"){
+    next.phase="simulating";next.currentLordId=current.currentLordId||status.lordId;
+    next.currentLordPosition=current.currentLordPosition||status.position;
+    next.currentLordStartedAt=current.currentLordStartedAt||now;
+   }else if(status.stage==="lord-complete"){
+    next.phase="simulating";next.currentLordId=null;next.currentLordStartedAt=null;
+    next.lastCompletedLordId=status.lordId;
+   }else if(["worker-created","worker-ready","job-received","dependencies-ready","database-ready","simulation-starting","page-fallback"].includes(status.stage)){
+    next.phase="starting";next.currentLordId=null;next.currentLordStartedAt=null;
+   }else{
+    next.phase="simulating";
+    if(["subcohort-start","batch-start","batch-loaded","batch-persisted","subcohort-complete"].includes(status.stage)){
+     next.currentLordId=null;next.currentLordStartedAt=null;
+    }
+   }
+   updateRivalDemonLordMenuProgress(next);
   };
   const intelligenceTargets=buildRivalDemonLordIntelTargets();
    const diplomacyContext=buildRivalDemonLordDiplomacyContext();
    const warContext=buildRivalDivineWarContext();
-   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext,warContext},showProgress,()=>runRivalTurns({
-   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,intelligenceTargets,diplomacyContext,warContext,
+   const result=await runRivalTurnsInBackground({index,targetGlobalTurn,databaseId,seed:state.seed,intelligenceTargets,diplomacyContext,warContext},showProgress,
+    onLifecycle=>runRivalTurns({
+   engine,simulation,index,targetGlobalTurn,seed:state.seed,onProgress:showProgress,onLifecycle,intelligenceTargets,diplomacyContext,warContext,
    onRecordsSaved:actors=>registerWorldRivalDemonLordActors(actors,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)),
    io:{loadRecords:ids=>loadDemonLordRecordsByIds(databaseId,ids),saveRecords:records=>saveDemonLordCohort(databaseId,records)}
   }));
@@ -1156,7 +1272,7 @@ const worldImage=new Image();worldImage.crossOrigin='anonymous';worldImage.src='
 const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let expeditionEstimateCacheKey='',expeditionEstimateCache=null;
 let demonLordCohortInitializationPromise=null;
-let rivalDemonLordProcessingPromise=null,rivalDemonLordMenuProgress=null;
+let rivalDemonLordProcessingPromise=null,rivalDemonLordMenuProgress=null,rivalDemonLordMenuRefreshTimer=null;
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,dungeonInitSentFor=null,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 let auraKnightStartingSkills=[],selectedStartingSkillId='',pendingPlayerProfile=null;
 const TERRAIN_TYPES={
