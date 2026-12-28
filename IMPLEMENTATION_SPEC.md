@@ -1,8 +1,8 @@
 ## Current task — Cumulative stat investment and Vlad Soara story character (2026-12-28)
 
-**Status:** Implemented; final GitHub Actions run verified 589/589 tests passing (run #52397358533).  
-**Base `main` head:** `6a2e03b361acfb21023633050727458d4db1bd13`.  
-**Working branch:** `feature/vlad-soara-main-latest`.  
+**Status:** Merged into `main`; post-merge GitHub Actions verified 589/589 tests passing (run #52397860475).  
+**Merged commit:** `042847abc54a54f432321df2494d7659492fba20`.  
+**Implementation branch:** `feature/vlad-soara-main-latest`, based on `main` at `6a2e03b361acfb21023633050727458d4db1bd13`.  
 **PR:** [#43 — Implement cumulative stat investment and full Vlad Soara progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43).  
 **Requirements source:** Explicit user approval in the current conversation: “yes begin implementation everything looks good”.
 
@@ -43,8 +43,9 @@
 
 ### Implementation and verification record
 
-- Runtime implementation and continuous level 1–100 simulation are on `feature/vlad-soara-main-latest` in [PR #43](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43), based directly on latest `main` head `6a2e03b361acfb21023633050727458d4db1bd13`.
-- Final GitHub Actions run [#52397358533](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397358533): **589 tests passed, 0 failed, 0 skipped**. Both project JavaScript syntax checks and both main-page/dungeon inline-script syntax checks passed.
+- Runtime implementation and continuous level 1–100 simulation were merged into `main` through [PR #43](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43); merge commit `042847abc54a54f432321df2494d7659492fba20`.
+- PR verification: [Actions run #52397358533](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397358533), 589/589 passed.
+- Post-merge verification on `main`: [Actions run #52397860475](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397860475), **589 tests passed, 0 failed, 0 skipped**. Both project JavaScript syntax checks and both main-page/dungeon inline-script syntax checks passed.
 - The new continuous test uses the shipped class catalogue and runs the same persistent Vlad from level 1 to 100, checking the level-10 passive, level-50 Aura Knight specialization/retention, level-83 Mana A progress 99, level-84 Mana S, exact 10/10 Power/Body block totals, every Swordsman/Aura Knight active/passive milestone and Aura Knight ultimate, and save/load.
 - No runtime or test changes followed the verified head used by run #52397358533; the current implementation log/spec updates record the final result.
 
