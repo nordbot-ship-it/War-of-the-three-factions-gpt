@@ -115,12 +115,12 @@ test("Vlad survives spawn, party membership, Give All Intel, and the Diplomacy K
   const fact = key => dossier.facts.find(entry => entry.key === key)?.value;
   assert.equal(fact("party_identity"), party.name);
   assert.equal(fact("party_country"), party.countryId);
-  assert.equal(fact("party_size"), party.memberIds.length);
+  assert.equal(fact("party_size"), String(party.memberIds.length));
   assert.equal(fact("party_leader"), leader.name);
   assert.equal(fact("member_" + vlad.id + "_identity"), "Vlad Soara");
   assert.equal(fact("member_" + vlad.id + "_class"), "Swordsman");
   assert.equal(fact("member_" + vlad.id + "_class_rank"), "E");
-  assert.equal(fact("member_" + vlad.id + "_level"), 1);
+  assert.equal(fact("member_" + vlad.id + "_level"), "1");
 
   const html = renderKnownPartyTab(state, registry);
   assert.match(html, new RegExp(party.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
