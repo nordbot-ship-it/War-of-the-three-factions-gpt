@@ -267,7 +267,7 @@
       const statusEffects=authoredStatus(profile,category,i,actionType);
       const baseHealing=category==="Healer"&&[0,1,3,4,6,8,9].includes(i)?10+i*4:0;
       const baseShield=(category==="Tank"&&[8,9].includes(i))?22+i*5:(category==="Healer"&&i===5?24:0);
-      const defaultName=label+" "+names[i];
+      const defaultName=name+": "+label+" "+names[i];
       return {
         id:id+".active."+String(i+1).padStart(2,"0"),
         name:defaultName,
@@ -275,7 +275,7 @@
         classId:id,className:name,category,kind:"active",actionType,
         damageMultiplier:physical?1.08+(i%5)*.12:null,
         baseDamage:spell?10+(i%7)*4:0,
-        baseHealing,baseShield,
+        baseHealing,baseShield,targetMode:actionType==="support"&&(category==="Physical Fighter"||category==="Ranged Fighter")?"self":undefined,
         accuracy:actionType==="physical"?100:actionType==="ranged"?90:actionType==="spell"?80:actionType==="control"?70:100,
         affinity:elementFor(i,hashSeed(id)%6),resource:Object.values(costs).filter(v=>Number(v)>0).length>1?"mixed":costs.stamina>0?"stamina":costs.mana>0?"mana":costs.hp>0||costs.hpPercent>0?"hp":"none",
         costs, hpCost:costs.hp||0,hpCostPercent:costs.hpPercent||0,
@@ -319,13 +319,17 @@
       const kinds=ULTIMATE_KINDS[category]||ULTIMATE_KINDS["Physical Fighter"];
       ultimates=ultimateNames.map((suffix,i)=>{
         const kind=kinds[i],support=category==="Healer"||category==="Support"||category==="Tank"&&i===0;
-        const actionType=category==="Healer"||category==="Support"||category==="Tank"&&[0,1].includes(i)?"support":
-          category==="Mage"?(i===4?"control":"spell"):category==="Ranged Fighter"?"ranged":"physical";
+        const actionType=category==="Healer"||category==="Tank"&&[0,1].includes(i)||category==="Support"&&[0,4].includes(i)?"support":
+          category==="Mage"?(i===4?"control":"spell"):category==="Ranged Fighter"?"ranged":category==="Support"?"control":"physical";
         const costs={hp:0,stamina:["physical","ranged"].includes(actionType)?42+i*4:0,mana:["spell","control","support"].includes(actionType)?48+i*5:0};
         if(id==="blood_mage"&&i===4){costs.hpPercent=.1;costs.mana+=20;}
-        const effect={kind,scope:["mass_restoration","mass_cleanse","battlefield_revive","life_domain","fatal_intercession","fortress_domain","guardian_intercept","reflective_bastion","formation_surge","last_stand","command_domain","curse_domain","illusion_domain","gravity_domain","fate_domain"].includes(kind)?"all_allies":"all_hostiles",duration:3,scale:1+i*.2};
+        const effect={
+          kind,
+          scope:["mass_restoration","mass_cleanse","battlefield_revive","life_domain","fatal_intercession","fortress_domain","guardian_intercept","reflective_bastion","formation_surge","last_stand","command_domain","fate_domain"].includes(kind)?"all_allies":"all_hostiles",
+          duration:3,scale:1+i*.2,mechanicId:id+".ultimate."+kind,signature:profile.ultimate,classId:id
+        };
         return {
-          id:id+".ultimate."+String(i+1).padStart(2,"0"),name:label+": "+suffix,
+          id:id+".ultimate."+String(i+1).padStart(2,"0"),name:name+": "+label+" "+suffix,
           description:"A level-100 "+name+" ultimate: "+profile.ultimate+" This variation manifests as "+suffix.toLowerCase()+".",
           classId:id,className:name,category,kind:"ultimate",actionType,
           damageMultiplier:["physical","ranged"].includes(actionType)?2.5+i*.25:null,
