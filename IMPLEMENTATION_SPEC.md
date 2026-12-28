@@ -1,6 +1,6 @@
 ## Follow-up regression — Worker lifecycle callback was not passed by the page caller (2026-12-27)
 
-**Status:** Fix required within the already-approved lifecycle instrumentation task. The current page caller invokes `runRivalTurnsInBackground(job, showProgress, runOnPage)` but omits its fourth `onLifecycle` argument. The worker bridge therefore receives worker lifecycle messages but silently drops them through optional chaining; the menu remains on the old “Starting strategic simulation” phase until the much slower batch progress callback arrives.
+**Status:** Complete. The page caller now passes `showLifecycle` as the Worker bridge's fourth argument; regression coverage verifies the actual call site. GitHub Actions run #1751 passed **533/533 tests**. The current page caller invokes `runRivalTurnsInBackground(job, showProgress, runOnPage)` but omits its fourth `onLifecycle` argument. The worker bridge therefore receives worker lifecycle messages but silently drops them through optional chaining; the menu remains on the old “Starting strategic simulation” phase until the much slower batch progress callback arrives.
 
 ### Required correction
 
@@ -10,6 +10,13 @@
 4. Verify the new commit with the full configured GitHub Actions test suite.
 
 This is a correction to the approved diagnostic wiring, not a gameplay change. No save format, IndexedDB schema/version, migration, or gameplay behavior change.
+
+### Correction and verification
+
+- **Fix commit:** `a1d0562719a4d85c0686f01b8214f9f2589ce1e7`.
+- **Regression test commit:** `e56d729a1919169a08292b79073e4890c96ed462`.
+- **GitHub Actions run #1751** (run ID `52214766660`): **533 tests passed, 0 failed, 0 skipped**. JavaScript and embedded dungeon UI syntax checks passed.
+- The failure mechanism was the missing fourth callback argument at the `runRivalTurnsInBackground` call site. Worker lifecycle messages were received by the page but discarded because `onLifecycle` was undefined. The corrected call forwards the existing `showLifecycle` handler.
 
 ---
 
