@@ -163,7 +163,7 @@ function getMissingRivalDemonLordIds(index, registeredActors = []) {
 }
 function isLivingWorldRaidMember(member) {
  return !!member &&
-  !["dead","defeated","captured","absorbed","retired","released","inactive"].includes(String(member.status || "active").toLowerCase()) &&
+  !["dead","defeated","captured","absorbed","retired","released","inactive","vassalized","surrendered"].includes(String(member.status || "active").toLowerCase()) &&
   Number(member.hp ?? member.maxHp ?? 1) > 0 &&
   Number(member.count ?? 1) > 0;
 }
@@ -435,16 +435,17 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
  const worldRaidState=lord.worldRaidState&&typeof lord.worldRaidState==="object"?lord.worldRaidState:{};
+ const recordStatus=String(lord.status||"active").toLowerCase();
+ const surrendered=["vassalized","surrendered"].includes(recordStatus);
  const territoryId = String(worldRaidState.tileId || lord.homeTerritoryId || lord.territoryIds?.[0] || "");
- if (!territoryId) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
+ if (!territoryId&&!surrendered) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
  const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? lord.creatureBaseData?.hp) || 0);
  const members = buildRivalDemonLordRaidMembers(lord, { marching: true });
- const recordStatus = String(lord.status || "active").toLowerCase();
  const simulated = Math.max(0, Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn) || 0)) > 0;
- const isDead = ["dead","vassalized","surrendered"].includes(recordStatus) || leaderHp <= 0;
+ const isDead = recordStatus === "dead" || leaderHp <= 0;
  // New records wait for a strategic turn; after that only eligible march members
  // are projected. Ordinary home-garrison stacks remain in the unified database.
- const isEligible = !isDead && recordStatus === "active" && simulated && members.length > 0;
+ const isEligible = !surrendered && !isDead && recordStatus === "active" && simulated && members.length > 0;
  const safeDay = Math.max(1, Math.floor(Number(day) || 1));
  const persistedSimulationState=rivalSimulationStateFromRecord(lord);
  const hasReportHistory=!!(persistedSimulationState&&(
@@ -455,7 +456,7 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const knownDungeonIds=hasReportHistory
   ? deriveRivalKnownDungeonIds(lord,persistedSimulationState)
   : (hasLegacyTargets?[...new Set(lord.knownDungeonIds.map(String))]:null);
- const territoryIds=[...new Set((Array.isArray(lord.territoryIds)&&lord.territoryIds.length?lord.territoryIds:[territoryId]).map(String))];
+ const territoryIds=surrendered?[]:[...new Set((Array.isArray(lord.territoryIds)&&lord.territoryIds.length?lord.territoryIds:[territoryId]).map(String))];
  const actor={
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
   tileId: territoryId, territoryIds, territoryCount:territoryIds.length,
@@ -467,13 +468,13 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   divineWarAPLockUntilTurn:Math.max(0,Number(lord.divineWarAPLockUntilTurn)||0),
   nationalLeadership:JSON.parse(JSON.stringify(lord.nationalLeadership||lord.personality||{})),
   playstyle:JSON.parse(JSON.stringify(lord.playstyle||{})),
-  members,
+  members:surrendered?[]:members,
   // Keep canonical troop/Vassal records on the world actor as well as the raid
   // snapshot. Conquest and territory-group management operate on these records.
   vassals:JSON.parse(JSON.stringify(lord.vassals||[])),
   armies:{stacks:JSON.parse(JSON.stringify(lord.armies?.stacks||[]))},
   hp:Math.max(0,Number(lord.hp)||0),maxHp:Math.max(1,Number(lord.maxHp)||Number(lord.hp)||1),
-  status: isDead ? "dead" : isEligible ? "active" : "inactive",
+  status: surrendered ? "vassalized" : isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(1,Math.floor(Number(worldRaidState.nextDecisionDay??lord.worldRaidNextDecisionDay)||
    (safeDay + 1 + worldRaidDecisionOffset(id)))),
   currentExpeditionId: worldRaidState.currentExpeditionId || lord.activeExpeditionId || null,
