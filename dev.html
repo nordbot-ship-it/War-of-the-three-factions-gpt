@@ -551,13 +551,19 @@ function renderPlayerCombatSkillTiles(attacks,b){
  const cards=attacks.map(a=>{
   const stamina=Number(state.player.stamina??E.effectiveMaxStamina(state.player));
   const mana=Number(state.player.mana??E.effectiveMaxMana(state.player));
-  const unavailable=b.bp<a.bp||(a.resource==="stamina"&&stamina<a.cost)||(a.resource!=="stamina"&&mana<a.cost);
+  const costs=a.costs||{},hpCost=Math.max(0,Number(costs.hp)||0),staminaCost=Math.max(0,Number(costs.stamina)||0),manaCost=Math.max(0,Number(costs.mana)||0);
+  const affordable=a.affordable===undefined
+   ?state.player.hp-hpCost>=1&&stamina>=staminaCost&&mana>=manaCost&&(b.infiniteBP||b.bp>=a.bp)
+   :a.affordable;
   const type=esc(String(a.actionType||"physical").toUpperCase());
-  const output=a.baseDamage?("Base "+a.baseDamage+" damage"):a.damageMultiplier>1?("×"+a.damageMultiplier+" physical power"):"effect skill";
-  return '<button type="button" class="attack-tile" data-select-attack="'+esc(a.id)+'" style="--attack-color:'+esc(a.color)+'" '+(unavailable?'disabled':'')+'><strong>'+esc(a.name)+'</strong><span class="attack-meta">'+type+' · BP '+a.bp+' · Range '+a.range+'</span><span class="attack-meta">'+(a.resource==="stamina"?"STA ":"MAN ")+a.cost+' · '+a.accuracy+'% · '+output+'</span></button>';
+  const output=a.baseDamage?("Base "+a.baseDamage+" damage"):a.damageMultiplier>1?("×"+a.damageMultiplier+" weapon power"):"effect skill";
+  const resourceParts=[hpCost>0?"HP "+hpCost:"",staminaCost>0?"STA "+staminaCost:"",manaCost>0?"MANA "+manaCost:""].filter(Boolean);
+  const resourceLabel=resourceParts.length?resourceParts.join(" · "):"No HP/STA/MANA cost";
+  return '<button type="button" class="attack-tile" data-select-attack="'+esc(a.id)+'" style="--attack-color:'+esc(a.color)+'" '+(affordable?'':'disabled')+'><strong>'+esc(a.name)+'</strong><span class="attack-meta">'+type+' · BP '+a.bp+' · Range '+a.range+'</span><span class="attack-meta">'+resourceLabel+' · '+a.accuracy+'% · '+output+'</span></button>';
  }).join('');
  return '<div class="attack-grid">'+cards+'</div>';
 }
+
 function playerCombatSkills(){
  const skills=[...(state?.player?.activeSkills||[]),...(state?.player?.startingSkill?[state.player.startingSkill]:[])];
  const unique=new Map();
@@ -888,9 +894,14 @@ async function sendBattleDialogue(event){
 function combat(){const b=state.combat;if(!b?.active)return `<div class="card"><h3>Combat status</h3><p class="muted">${b?.retreat?'You retreated from the previous encounter.':'No active battle.'}</p><label class="label" for="invaderObjective">Invading party objective</label><select id="invaderObjective"><option value="dungeon_clear">Dungeon Clear · Default</option><option value="grinding">Grinding</option><option value="vengeance">Vengeance</option><option value="looting">Looting</option><option value="exploration">Exploration</option><option value="questing">Questing</option><option value="rescue_captive">Rescue Captive</option><option value="find_missing_adventurer">Find Missing Adventurer</option><option value="dungeon_snipe" ${state.meta?.lastVengeanceFailed?'':'disabled'}>Dungeon Snipe · Requires failed Vengeance</option></select><div class="row" style="gap:6px"><select id="questTargetType" style="flex:1"><option value="core">Quest target: Core</option><option value="demon_lord">Demon Lord</option><option value="room">Room</option><option value="mob">Monster</option><option value="staircase">Staircase</option><option value="prisoner">Missing Adventurer</option></select><select id="questAction" style="flex:1"><option value="destroy">Destroy</option><option value="research">Research</option><option value="gather">Gather</option></select></div><input id="questTargetId" list="missingAdventurerTargets" placeholder="Optional target ID / room template / monster key"><datalist id="missingAdventurerTargets">${E.getMissingAdventurerIntelTargets(state).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||'Missing adventurer')+'</option>').join('')}</datalist><label class="label" for="combatEntryMode">Opening movement</label><select id="combatEntryMode"><option value="walk">Walk into position</option><option value="sprint">Sprint into position · 2 tiles</option></select><button class="primary wide" id="startCombat">Start Battle</button><p class="small muted">Sprint applies to allied and invading parties on their opening combat movement. Battle takes place on your current Ground Floor layout, using its entrance, core, and placed rooms.</p></div>`;
 const attacks=playerCombatSkills().map(skill=>{
  const actionType=String(skill.actionType||"physical").toLowerCase(),physical=actionType==="physical"||actionType==="ranged";
- const resource=skill.resource||(physical?"stamina":"mana");
- const cost=Math.max(0,Number(physical?skill.staminaCost:skill.manaCost)||0);
- return {id:skill.id,name:skill.name,actionType,bp:Math.max(1,Number(skill.bpCost)||1),range:Math.max(1,Number(skill.range)||1),color:physical?"#777777":actionType==="support"?"#478c75":"#56358e",physical,resource,cost,accuracy:Number(skill.accuracy)||80,baseDamage:Number(skill.baseDamage)||0,damageMultiplier:Number(skill.damageMultiplier)||1};
+ const resolved=E.combatSkillCostsFor?.(state.player,skill,b.infiniteBP?Infinity:b.bp);
+ const costs=resolved?.costs||window.GameSkillSystem?.resolveSkillCosts?.(skill,{
+  hp:Number(state.player.hp)||0,maxHp:Number(state.player.maxHp)||Number(state.player.baseMaxHp)||100,
+  stamina:Number(state.player.stamina)||0,mana:Number(state.player.mana)||0,bp:b.infiniteBP?Infinity:Number(b.bp)||0
+ })||{hp:Number(skill.hpCost)||0,stamina:Number(skill.staminaCost)||0,mana:Number(skill.manaCost)||0,bp:Math.max(1,Number(skill.bpCost)||1)};
+ return {id:skill.id,name:skill.name,skill,actionType,bp:Math.max(1,Number(costs.bp)||1),range:Math.max(1,Number(skill.range)||1),
+  color:physical?"#777777":actionType==="support"?"#478c75":"#56358e",physical,costs,affordable:resolved?.affordable,
+  accuracy:Number(skill.accuracy)||80,baseDamage:Number(skill.baseDamage)||0,damageMultiplier:Number(skill.damageMultiplier)||1};
 });
 if(!attacks.some(skill=>skill.id===selectedAttackStyle))selectedAttackStyle=attacks[0]?.id||"";
 const selectedSkill=attacks.find(skill=>skill.id===selectedAttackStyle)||null;
