@@ -1160,11 +1160,14 @@ function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
   context[lordId]={
    ...previous,
    worldOwnedState:{
+    status:String(rival.status||"active"),
     territoryIds:[...(rival.territoryIds||[])].map(String),
-    territoryCount:Math.max(1,Number(rival.territoryCount)||rival.territoryIds?.length||1),
+    territoryCount:Math.max(0,Number(rival.territoryCount)||rival.territoryIds?.length||0),
     territoryGroups:JSON.parse(JSON.stringify(rival.territoryGroups||[])),
     vassals:JSON.parse(JSON.stringify(rival.vassals||[])),
     armies:JSON.parse(JSON.stringify(rival.armies||{stacks:[]})),
+    ap:JSON.parse(JSON.stringify(rival.ap||{})),
+    surrenderAPBonus:Math.max(0,Number(rival.surrenderAPBonus)||Number(rival.ap?.surrenderBonus)||0),
     hp:Number(rival.hp)||undefined,maxHp:Number(rival.maxHp)||undefined
    }
   };
