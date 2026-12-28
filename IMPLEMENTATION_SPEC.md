@@ -6861,3 +6861,38 @@ Expected runtime files: `engine.js`, `world-raid-scheduler.js`, `war-management.
 - Ordinary Demon Lord kills continue to use the existing conquest and troop-retention rules, including the current Absorb/Keep Divided eligibility and troop-loss behavior.
 - Human-country diplomatic vassalage, human-human peace, ordinary Vassal recruitment methods/capacity, unrelated combat surrender/capture/prisoner behavior, divine-war rules, party limits, turn/AP scheduling, and unrelated AI decision rules remain unchanged.
 - Do not change the save format, IndexedDB/cloud schema, or existing save migration behavior.
+
+## Current task — Catalogue-wide skill naming, descriptions, and target-range clarity (2026-12-28)
+
+**Status:** Requirements recorded before runtime source changes.  
+**Requirements source:** The user's explicit approval in this conversation to apply the revised naming, individual descriptions, and tile-range disclosure to every class skill, not only Aura Knight.
+
+### Confirmed requirements
+
+1. Apply the presentation/content cleanup to the complete live 185-class catalogue: each class's 10 active skills, 10 passive skills, and 5 ultimate skills (4,625 class-skill definitions total). Do not limit the work to the ten Aura Knight starting choices.
+2. Skill names must be concise, standalone titles that identify the actual technique, passive benefit, or ultimate mechanic. Remove redundant class-name prefixes, repeated discipline/category prefixes, decorative class-focus suffixes, and filler labels such as generic "Technique" / "Master Form" where they do not identify a distinct action. Preserve useful signature names such as "Thousandfold Cut" and "Body of the Unbroken Star". Names must remain unique within each class's active, passive, and ultimate pools.
+3. Every skill description must describe that individual skill's actual action and gameplay effect. Do not reuse the owning class's general focus sentence or one generic sentence across all of its skills. Active descriptions must identify the action type and applicable damage, healing, shielding, control/status effect, chance, amount and/or duration as represented by the skill definition. Passive descriptions must state the actual modifier and value. Ultimate descriptions must explain their actual mechanic, scope, status/effect and duration where applicable.
+4. Every non-self-targeting active skill and ultimate must explicitly state its actual target range in tiles, derived from its existing `range` property. Use singular "tile" for a range of one and plural "tiles" otherwise. Self-targeting active skills and self-scoped ultimates do not need a tile-range statement. Passive skills have no target range and do not need one.
+5. Range disclosure is descriptive only: do not change the underlying `range`, target mode, target scope, action type, effect, damage/healing/shield values, status chance, duration, accuracy, resource cost, BP cost, or combat resolution.
+6. For Aura Knight, use the approved concise active names and individual descriptions, including explicit ranges for its eight non-self-targeting attacks. Keep the ten existing Aura Knight passive names and five personal World mechanics unless a correction is needed to make their descriptions individually accurate.
+7. Preserve every existing skill ID and class association so already-unlocked skills and saved skill references continue to resolve. The current save-load reconciliation by stable skill ID should refresh renamed/described definitions without changing save format, IndexedDB schema/version, cloud-save protocol, or stored progression.
+8. Keep the current 185-class catalogue, class ranks, archetype assignments, playstyle restrictions, skill counts, resource model, costs, progression milestones, ultimate selection, and combat effects unchanged.
+
+### Implementation and acceptance criteria
+
+- Inspect the current generator, class skill identity profiles, all 185 live class definitions, existing class skill tests, and save-definition reconciliation before editing runtime code.
+- Update catalogue generation so every current class skill has a meaningful concise name and a mechanically specific description.
+- Remove class/focus boilerplate from skill descriptions and redundant class/focus decoration from skill names.
+- Add a reliable shared target-range formatter so every non-self-targeting active/ultimate description states the exact existing range in tiles; do not add range text to passives or self-targeting skills.
+- Keep the five Aura Knight Worlds individually described, including the deterministic one-active-character revenge execution, armour-ignoring Absolute Edge domain, Thousand Steps reinforcement, flame domain, and horizon-spanning Aura Blade domain.
+- Extend regression tests over all 185 classes to validate counts, within-pool name uniqueness, meaningful per-skill descriptions, passive modifier descriptions, and exact tile-range statements for every non-self-targeting active/ultimate. Retain class-theme, resource, progression, ultimate, and save-compatibility tests.
+- Verify generated catalogue outputs, JavaScript syntax, relevant automated tests, and the full configured CI workflow. Record actual outcomes only after they complete.
+- Preserve all save data and stable skill IDs; no format/version, IndexedDB schema/version, cloud-save, or migration change is permitted.
+
+### Expected implementation boundary
+
+Primary runtime change: `skill-system.js`.  
+Regression coverage: `tests/class-skill-design.test.cjs` and any narrowly required existing skill-retention test.  
+Documentation: this specification, `CLASS_SKILL_DESIGN.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, and `IMPLEMENTATION_LOG.md`.  
+Do not modify `engine.js`, class catalogue data, player UI, AI behavior, combat formulas, or save code unless testing proves a specific required change; the requested range and description rules are catalogue presentation metadata only.
+
