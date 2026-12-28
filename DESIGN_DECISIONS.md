@@ -279,3 +279,14 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Class skill names are concise standalone titles that describe the specific move, passive benefit, or ultimate mechanic. They do not repeat the class name, broad role/discipline label, or decorative class-focus suffix.
 - Each active, passive, and ultimate description is specific to its own definition. Active and ultimate descriptions disclose the actual target range in tiles unless the skill targets only its user; passive descriptions state their real recorded stat modifiers and values.
 - This is a catalogue presentation contract, not a combat rebalance. Existing skill IDs, ranges, target scopes, costs, damage/healing/shield values, status payloads, progression, ultimate ownership, and save compatibility remain unchanged.
+
+
+## Demon Lord surrender — permanent rules
+
+- Accepted Demon Lord surrender always settles as a divided territory group; it never offers Absorb. The surrendering Demon Lord becomes the A-rank Vassal overseer of that group, and every surviving army unit is retained under the recipient.
+- The surrendering Lord's previous Vassals are demoted to ordinary units and removed from Vassal/overseer ownership. They retain their character progression and individual combat data and do not consume the recipient's Vassal capacity.
+- The recipient must have the level-five territory-group unlock and a separate living available Vassal remaining to staff the main group. The surrendered Lord staffs only the new satellite group.
+- Each accepted, uniquely identified surrender permanently adds 100 maximum AP to the recipient. The bonus is cumulative and survives all AP recalculation and save/cohort synchronization paths; rejected, invalid, or duplicate offers award nothing.
+- A player-facing surrender offer raised during a world-war battle interrupts the active combat screen with a blocking Accept Surrender / Decline & Execute popup. The popup and Diplomacy tab resolve the same persisted offer.
+- Declining surrender executes the Lord through normal direct-Demon-Lord defeat rules. These surrender-specific rules do not alter ordinary kill-based Absorb/Keep Divided behavior.
+- All new fields remain compatible with existing player/rival saves; no save-format, IndexedDB, cloud protocol, or migration version change.
