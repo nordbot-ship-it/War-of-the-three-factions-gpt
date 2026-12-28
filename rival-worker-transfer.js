@@ -52,7 +52,7 @@
  function* createContextPackets(value,options={}){
   const maxOperations=Math.max(1,Math.floor(Number(options.maxOperations)||DEFAULT_MAX_OPERATIONS));
   const maxStringChars=Math.max(2,Math.floor(Number(options.maxStringChars)||DEFAULT_MAX_STRING_CHARS));
-  const seen=new WeakSet();
+  const active=new WeakSet();
   const stack=[{type:"value",path:[],value}];
   let operations=[],sequence=0;
   const pushOperation=operation=>operations.push(operation);
@@ -67,29 +67,33 @@
     if(task.index<task.value.length){
      stack.push({...task,index:task.index+1});
      stack.push({type:"value",path:[...task.path,task.index],value:task.value[task.index]});
-    }
+    }else active.delete(task.value);
    }else if(task.type==="object-next"){
     if(task.index<task.keys.length){
      const key=task.keys[task.index];
      stack.push({...task,index:task.index+1});
      stack.push({type:"value",path:[...task.path,key],value:task.value[key]});
-    }
+    }else active.delete(task.value);
+   }else if(task.type==="operation"){
+    pushOperation(task.operation);
    }else{
     const item=task.value,path=task.path;
     if(Array.isArray(item)){
-     if(seen.has(item))throw new TypeError("Worker transfer data must not contain circular or repeated object references.");
-     seen.add(item);
+     if(active.has(item))throw new TypeError("Worker transfer data must not contain circular references.");
+     active.add(item);
      pushOperation({kind:"array",path,length:item.length});
      if(item.length)stack.push({type:"array-next",path,value:item,index:0});
+     else active.delete(item);
     }else if(item!==null&&typeof item==="object"){
      const prototype=Object.getPrototypeOf(item);
      if(prototype!==Object.prototype&&prototype!==null)
       throw new TypeError("Worker transfer data must contain only plain objects and arrays.");
-     if(seen.has(item))throw new TypeError("Worker transfer data must not contain circular or repeated object references.");
-     seen.add(item);
+     if(active.has(item))throw new TypeError("Worker transfer data must not contain circular references.");
+     active.add(item);
      const keys=Object.keys(item);
      pushOperation({kind:"object",path});
      if(keys.length)stack.push({type:"object-next",path,value:item,keys,index:0});
+     else active.delete(item);
     }else if(typeof item==="string"&&item.length>maxStringChars){
      const chunks=chunkString(item,maxStringChars);
      pushOperation({kind:"string-start",path,length:item.length,chunkCount:chunks.length});
@@ -101,7 +105,6 @@
      pushOperation({kind:"value",path,value:item});
     }
    }
-   if(task.type==="operation")pushOperation(task.operation);
    if(operations.length>=maxOperations)yield flush();
   }
   if(operations.length)yield flush();
