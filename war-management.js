@@ -957,7 +957,10 @@
     group.unsupervisedSinceDay = null;
     group.vassalIds = list(group.vassalIds).filter(value => value !== id(vassalId));
     group.vassalIds.push(id(vassalId));
-    for (const other of lord.territoryGroups) if (other.id !== group.id) other.vassalIds = list(other.vassalIds).filter(value => value !== id(vassalId));
+    for (const other of lord.territoryGroups) if (other.id !== group.id) {
+      other.vassalIds = list(other.vassalIds).filter(value => value !== id(vassalId));
+      if (id(other.overseerVassalId) === id(vassalId)) other.overseerVassalId = null;
+    }
     return clone(group);
   }
 
@@ -1067,9 +1070,17 @@
     const overseerAlive = !!overseer &&
       !['dead', 'defeated', 'captured', 'imprisoned', 'released', 'retired', 'inactive'].includes(id(overseer.status || 'loyal').toLowerCase()) &&
       Number(overseer.hp ?? overseer.maxHp ?? 1) > 0 && !overseer.expeditionId && !overseer.intelMissionId;
-    // Moving the sole main-group overseer would violate the requirement that every
-    // retained group, including the main group, remains independently staffed.
-    return overseerAlive && mainVassals.some(vassal => id(vassal.id) !== id(options.vassalId));
+    const station = id(overseer?.stationTerritoryId || overseer?.territoryId || overseer?.assignedTerritoryId);
+    const alreadyOverseesSatellite = groups.some(group => group.id !== 'main' && (
+      id(group.overseerVassalId) === id(options.vassalId) ||
+      list(group.vassalIds).includes(id(options.vassalId)) ||
+      id(overseer?.territoryGroupId) === id(group.id) ||
+      (station && group.territoryIds.includes(station))
+    ));
+    // One Vassal may oversee only one satellite group. Moving a main-group
+    // Vassal is valid only when another living Vassal remains in the main group.
+    return overseerAlive && !alreadyOverseesSatellite &&
+      mainVassals.some(vassal => id(vassal.id) !== id(options.vassalId));
   }
 
   function retainDividedTerritories(victor, territoryIds, options = {}) {
