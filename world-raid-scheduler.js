@@ -1527,7 +1527,10 @@
            }).filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
           const overseerId=String(group?.overseerVassalId||site.groupOverseerVassalId||"");
           const groupRival={...rival,activeTerritoryGroupId:groupId,
-            leaderId:groupId==="main"?String(rival.id):overseerId};
+            leaderId:groupId==="main"?String(rival.id):overseerId,members:groupMembers};
+          // The battle receives only this group, while results merge back into the
+          // original full roster so other territory groups retain their members.
+          Object.defineProperty(groupRival,"_parentRival",{value:rival,enumerable:false});
           defenderActor={kind:"party",members:groupMembers,partyId:String(rival.id||site.ownerDemonLordId),rival:groupRival};
           defenderMembers=groupMembers;
         }
@@ -1614,12 +1617,14 @@
           if(typeof options.onRivalRaidRosterUpdated==="function")options.onRivalRaidRosterUpdated(String(attackerRival.id),outcome.attackerRoster,"attacker");
         }
       }
-      if(outcome.defenderRoster&&defenderActor?.rival){
-        const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
-        defenderActor.rival.members=list(defenderActor.rival.members).map(member=>updated.get(String(member.id))||member);
-        if(defenderActor.rival.members.length&&defenderActor.rival.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))defenderActor.rival.status="inactive";
-        if(typeof options.onRivalRaidRosterUpdated==="function")options.onRivalRaidRosterUpdated(String(defenderActor.rival.id),outcome.defenderRoster,"defender");
-      }
+       if(outcome.defenderRoster&&defenderActor?.rival){
+         const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
+         const rosterOwner=defenderActor.rival._parentRival||defenderActor.rival;
+         rosterOwner.members=list(rosterOwner.members).map(member=>updated.get(String(member.id))||member);
+         defenderActor.rival.members=rosterOwner.members;
+         if(rosterOwner.members.length&&rosterOwner.members.every(member=>member.status!=="active"||number(member.hp,0)<=0))rosterOwner.status="inactive";
+         if(typeof options.onRivalRaidRosterUpdated==="function")options.onRivalRaidRosterUpdated(String(rosterOwner.id),outcome.defenderRoster,"defender");
+       }
       if(outcome.defenderRoster&&defenderActor?.party){
         const updated=new Map(list(outcome.defenderRoster).map(member=>[String(member.id),member]));
         for(const id of defenderActor.party.memberIds||[]){
