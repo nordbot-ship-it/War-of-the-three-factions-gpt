@@ -1,8 +1,11 @@
 ## Current task — Country-origin names for rival Demon Lords (2026-12-28)
 
-**Status:** Requirements recorded; gameplay implementation awaits the user's approval of the proposed change set below.
-**Verified baseline:** `main` at `52a8d78310fc7064513d5cd0f88bcfa14afc6716`.
-**Requirements source:** The user's explicit request in the current chat.
+**Status:** Complete.
+**User approval:** Approved in the current chat on 2026-12-28.
+**Verified baseline:** `main` at `22f58b23ddd7c6baf8724be16e7e4ea7afe8078a`.
+**Implemented and tested source head:** `c6261c8f9d90b497852cf3b6a6d11335d732ab56`.
+**GitHub Actions:** [Run #52395999731](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52395999731) — **580 passed, 0 failed, 0 skipped**; main-page and dungeon UI syntax checks passed.
+**Requirements source:** The user's explicit request and approval in the current chat.
 
 ### Confirmed requirements
 
@@ -11,7 +14,7 @@
 - The current territory-derived placeholder name (for example, a `FR-xxxxx` territory label) must no longer be used as the Lord's display name.
 - The existing territory-based Demon Lord record ID and world/scheduler ownership mapping are internal identifiers and must remain unchanged.
 
-### Proposed implementation details — awaiting approval
+### Implemented behavior
 
 - Assign each generated rival Demon Lord a Male or Female gender, selected deterministically from the world seed and home territory so the same world seed produces the same identity.
 - Use a full personal name: a gender-appropriate given name plus a surname from the same country-origin pool. Treat dataset `b` entries as male, `g` entries as female, and `e` entries as usable for either gender. Exclude untagged entries from gender-specific pools when tagged options exist.
@@ -40,7 +43,7 @@
 - `dev.html`, `index.html`, and `rival-worker.js`: bump the relevant character-name and Demon Lord simulation cache tokens/import URLs so updated loader/generation code is not hidden by cached scripts.
 - `tests/demon-lord-simulation.test.cjs` and the applicable rival integration test: add focused coverage for generated names, origin mapping, gender propagation, determinism, missing data, and existing identifiers/quotas. Reuse the existing CI test invocation rather than adding an unnecessary separate workflow.
 
-No gameplay source has been changed for this task. Update `IMPLEMENTATION_LOG.md` after the approved implementation and its test results. Update `DESIGN_DECISIONS.md` only if the user confirms a lasting project-wide naming rule.
+Implementation is complete on `main`. The generated names/genders are stored on existing rival records and are carried into rival simulation player state. Existing development records are not bulk-renamed; newly generated records use the origin-specific identity. No save schema/version migration or other save-format change was introduced. The completed changes and verified CI result are recorded in `IMPLEMENTATION_LOG.md`.
 
 ---
 
