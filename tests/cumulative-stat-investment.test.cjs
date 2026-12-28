@@ -45,21 +45,21 @@ test("ordinary character investment is cumulative across rank advances and remai
 });
 
 test("lifetime investment continues to affect the tactical stat multiplier after S", () => {
-  const make = (rank, invested) => ({
-    id: "power-scaling-" + rank,
+  const make = (powerRank, invested, overallRank, otherRanks) => ({
+    id: "power-scaling-" + powerRank + "-" + invested,
     race: "Human",
-    rank,
+    rank: overallRank,
     size: 1,
-    statRanks: { Magic: rank, Mana: rank, Body: rank, Power: rank, Knowledge: rank },
+    statRanks: { Magic: otherRanks, Mana: otherRanks, Body: otherRanks, Power: powerRank, Knowledge: otherRanks },
     statInvestment: { Magic: 0, Mana: 0, Body: 0, Power: invested, Knowledge: 0 },
     statProgress: { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 }
   });
-  const highInvestmentA = E.combatAttributes(make("A", 99)).powerMultiplier;
-  const zeroInvestmentS = E.combatAttributes(make("S", 0)).powerMultiplier;
+  const highInvestmentA = E.combatAttributes(make("A", 99, "A", "A")).powerMultiplier;
+  const zeroInvestmentS = E.combatAttributes(make("S", 0, "F", "F")).powerMultiplier;
   assert.ok(highInvestmentA > zeroInvestmentS,
-    "the existing point multiplier allows a heavily invested A-rank stat to exceed an uninvested S-rank stat");
-  const sBefore = E.combatAttributes(make("S", 0)).powerMultiplier;
-  const sAfter = E.combatAttributes(make("S", 100)).powerMultiplier;
+    "a heavily invested A-rank stat can exceed an uninvested S-rank stat when the S-ranker has a much lower overall rank");
+  const sBefore = E.combatAttributes(make("S", 0, "S", "S")).powerMultiplier;
+  const sAfter = E.combatAttributes(make("S", 100, "S", "S")).powerMultiplier;
   assert.ok(sAfter > sBefore, "points invested beyond S still contribute to tactical stat strength");
 });
 
