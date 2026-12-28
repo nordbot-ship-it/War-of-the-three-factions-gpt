@@ -265,7 +265,7 @@ test("territory overseer dungeon decisions spend only from the parent's group-ad
     day:5,globalTurn:13,seed:71,maxActions:5,maxGroupActionsPerGroup:2,
     getAvailableGroupActions:async(_lord,group,context)=>{
       assert.equal(group.id,"east");
-      groupBudgetSeen=context.remainingAP;
+      if(groupBudgetSeen===null)groupBudgetSeen=context.remainingAP;
       return groupOffers++===0?[{id:"group-place-room",type:"place_room",apCost:50,weight:1}]:[];
     },
     executeGroupAction:async(_lord,group,overseer,action,context)=>{
@@ -275,7 +275,7 @@ test("territory overseer dungeon decisions spend only from the parent's group-ad
       return {success:true,apCost:50,event:"managed satellite layout"};
     },
     getAvailableActions:async(_lord,context)=>{
-      parentBudgetSeen=context.remainingAP;
+      if(parentBudgetSeen===null)parentBudgetSeen=context.remainingAP;
       return parentOffers++===0?[{id:"parent-build-room",type:"place_room",apCost:75}]:[];
     },
     executeAction:async(_lord,action,context)=>{
