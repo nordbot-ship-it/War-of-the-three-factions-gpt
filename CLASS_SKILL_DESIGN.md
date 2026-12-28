@@ -201,3 +201,10 @@
 | Fate Weaver | Support | fate manipulation; probability marks, outcome redirection and conditional triggers | No healing or physical weapon damage | Worldline of the Chosen: choose a favourable outcome branch for a decisive allied action |
 
 **Catalogue audit:** 185 classes. Category counts: Tank 31; Physical Fighter 32; Ranged Fighter 31; Mage 30; Healer 31; Support 30. The identity above is the source for per-class active/passive/ultimate authoring and theme/resource validation tests.
+
+## Skill naming, descriptions, and target-range display
+
+- Every class skill has a concise, standalone name for the actual technique or benefit. Do not prepend the class name or broad discipline and do not append a decorative class-focus label. Avoid filler distinctions such as "Technique" and "Master Form" when they do not describe a mechanically distinct action.
+- Every active and ultimate description is written for that definition's mechanics, not copied from the class's general identity paragraph. State its attack, spell, healing, shield, control or domain behavior and the relevant status/chance/duration/value.
+- Every non-self-targeting active and ultimate explicitly states its existing maximum target range in tiles. Self-targeting skills and passive skills do not receive a tile-range sentence.
+- Passive descriptions state their actual recorded modifier and magnitude. Ultimate descriptions state their real target scope and signature mechanic. Descriptive improvements do not alter skill IDs or mechanics.
