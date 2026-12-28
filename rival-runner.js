@@ -800,6 +800,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
    onBatchLoaded:event=>onLifecycle?.({stage:"batch-loaded",...event}),
    onLordStart:event=>onLifecycle?.({stage:"lord-start",...event}),
    onLordActionProgress:event=>onLifecycle?.({stage:"lord-action-progress",...event}),
+   onLordHeartbeat:event=>onLifecycle?.({stage:"lord-heartbeat",...event}),
    onLordComplete:event=>onLifecycle?.({stage:"lord-complete",...event}),
    onBatchPersisted:event=>onLifecycle?.({stage:"batch-persisted",...event}),
    onSubCohortComplete:event=>onLifecycle?.({stage:"subcohort-complete",...event}),
