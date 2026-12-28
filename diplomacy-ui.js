@@ -362,7 +362,7 @@
   return fact?.value;
  }
  function partyMemberFacts(facts){
-  const suffixes="identity|race|level|rank|class_rank|class|stats|equipment|status|morality";
+  const suffixes="class_rank|identity|race|level|rank|class|stats|equipment|status|morality";
   const memberPattern=new RegExp("^member_(.+)_("+suffixes+")$");
   const grouped=new Map();
   for(const fact of facts||[]){
