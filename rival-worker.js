@@ -63,14 +63,7 @@ function databaseAdapter(database,databaseId,warContext={}){
   }
  };
 }
-<<<<<<< Updated upstream
-async function initializeWorker(){
- if(workerInitializing||workerInitialized)return;
- workerInitializing=true;
- try{
-=======
 async function loadDependencies(){
->>>>>>> Stashed changes
   if(runtimeItemsPresent)storedItems.set('wotf.runtimeItems.v1',runtimeItemParts.join(''));
   // Items registered during play must exist before items.js reads them.
   importScripts('items.js?v=prisoner-management-20261225-1');
@@ -78,44 +71,17 @@ async function loadDependencies(){
    'character-names.js?v=named-adventurers-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
-<<<<<<< Updated upstream
-   'engine.js?v=class-skill-redesign-20261228-3',
-   'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
-   'rival-runner.js?v=rival-context-once-20261228-1');
-=======
    'engine.js?v=rival-workers-20261228-3',
    'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
    'rival-runner.js?v=rival-workers-20261228-3');
->>>>>>> Stashed changes
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
   postLifecycle({stage:"database-ready"});
-<<<<<<< Updated upstream
-  workerInitialized=true;
-  post("request-context");
- }catch(error){
-  failBeforeSimulation(error);
- }finally{
-  workerInitializing=false;
- }
-}
-async function runPreparedSimulation(){
- if(simulationStarted)return;
- if(!workerInitialized||!contextTransferStarted||!workerContext?.index?.ready)
-  throw new Error("The rival Worker was asked to start before its dependencies, database, and context were ready.");
- const {index,intelligenceTargets,diplomacyContext,warContext}=workerContext;
- const {targetGlobalTurn,databaseId,seed}=jobHeader;
- if(!databaseId||String(index.databaseId)!==String(databaseId))
-  throw new Error("The transferred Worker index does not match its database header.");
- simulationStarted=true;
- postLifecycle({stage:"simulation-starting"});
-=======
 }
 async function initializeWorker(){
  if(workerInitializing||workerInitialized)return;
  workerInitializing=true;
->>>>>>> Stashed changes
  try{
   await loadDependencies();
   workerInitialized=true;
@@ -243,8 +209,6 @@ async function runPreparedSimulation(){
 self.onmessage=({data})=>{
  try{
   if(!data||typeof data!=="object")throw new Error("The rival Worker received an invalid transfer message.");
-<<<<<<< Updated upstream
-=======
   if(data.type==="helper-init"){
    runtimeItemsPresent=data.runtimeItems!==null;
    runtimeItemParts=runtimeItemsPresent?[data.runtimeItems]:[];
@@ -258,7 +222,6 @@ self.onmessage=({data})=>{
    void runPreparedSimulation();
    return;
   }
->>>>>>> Stashed changes
   if(data.type==="prepare"){
    if(jobHeader)throw new Error("The rival Worker received a duplicate job header.");
    const job=data.job||{};
