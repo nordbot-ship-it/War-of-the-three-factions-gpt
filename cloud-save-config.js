@@ -1,6 +1,6 @@
 // Cloud-save configuration. The publishable key is intended for browser use.
-// Never put a Supabase secret/service-role key in this file.
+// Never put a Supabase secret/service-role key or database password in this file.
 window.GAME_CLOUD_SAVE_CONFIG = Object.freeze({
-  supabaseUrl: "",
+  supabaseUrl: "https://joarufdssgevykalqmbv.supabase.co",
   publishableKey: ""
 });
