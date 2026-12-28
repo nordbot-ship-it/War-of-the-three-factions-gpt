@@ -950,6 +950,22 @@ async function buildRivalDivineWarContext(){
   const previous=context[String(lordId)]||{};
   context[String(lordId)]={...previous,divineWarCooldownUntilTurn:Math.max(Number(previous.divineWarCooldownUntilTurn)||0,Number(untilTurn)||0)};
  }
+ // World conquest and group organization are authoritative between cohort passes.
+ for(const rival of world?.expeditions?.scheduler?.rivalDemonLords||[]){
+  if(!rival?.id)continue;
+  const lordId=String(rival.id),previous=context[lordId]||{};
+  context[lordId]={
+   ...previous,
+   worldOwnedState:{
+    territoryIds:[...(rival.territoryIds||[])].map(String),
+    territoryCount:Math.max(1,Number(rival.territoryCount)||rival.territoryIds?.length||1),
+    territoryGroups:JSON.parse(JSON.stringify(rival.territoryGroups||[])),
+    vassals:JSON.parse(JSON.stringify(rival.vassals||[])),
+    armies:JSON.parse(JSON.stringify(rival.armies||{stacks:[]})),
+    hp:Number(rival.hp)||undefined,maxHp:Number(rival.maxHp)||undefined
+   }
+  };
+ }
  for(const war of Object.values(wars.records||{})){
   if(!war||war.status!=="active"||!war.divine||!war.apDisabledLordId)continue;
   const lordId=String(war.apDisabledLordId),previous=context[lordId]||{};
