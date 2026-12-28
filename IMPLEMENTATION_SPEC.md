@@ -1,6 +1,6 @@
 ## Current task — Show Rival Demon Lord simulation progress in the three-line Game Menu (2026-12-27)
 
-**Status:** User-requested UI correction. Requirements recorded before source-code edits. Scope is limited to progress visibility; it does not change rival AI scheduling or execution.
+**Status:** Complete. The menu-only progress panel, focused regression test, CI integration, and documentation are committed. GitHub Actions run #1729 (`52209866521`) passed **527/527 tests**, with both JavaScript and embedded dungeon UI syntax checks passing.
 
 **Verified repository baseline:** `main` commit `56a4ea77629c5013cc7a58f96f1721f6eb544b5f`. Relevant current files inspected: `index.html`, `dev.html`, `demon-lord-simulation.js`, `rival-runner.js`, `rival-worker.js`, `README.txt`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and the existing implementation records. The main-page header containing `#topStatus` is hidden while in-game; the existing three-line navigation button opens the `#menu` screen.
 
@@ -28,6 +28,12 @@
 - `.github/workflows/tactical-skill-ai.yml`: include the focused regression test in the configured CI test command.
 - `IMPLEMENTATION_LOG.md`: record actual implementation, test results, and commit after verification.
 - `DESIGN_DECISIONS.md`: no change planned; this is a UI presentation correction, not a new durable gameplay rule.
+
+### Verification and completion record
+
+- Implementation commits: `11d2c40b44a91a3266e356850754f81aa28d6eae`, `1e55c5a18b021fd08c0bc96004147da228606a4e`, `f4c9a8c49481cc25f307a412dfc78e649a9f65a4`, and `596785623ade42b85c20589df4f28dba8eda7e5b`.
+- GitHub Actions run #1729, ID `52209866521`: **527 passed, 0 failed, 0 skipped**. JavaScript syntax and embedded dungeon UI syntax checks passed.
+- No save-format, IndexedDB schema/version, migration, rival scheduling, or gameplay-balance changes.
 
 ### Acceptance criteria
 
