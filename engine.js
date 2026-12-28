@@ -8651,15 +8651,21 @@ function blockRatingFor(unit,category="melee") {
       const hostiles=livingEnemies(),actions=[];
       const negativeStatuses=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended","hexed"];
       for(const skill of skills){
-        const actionType=skill.actionType||"physical",support=actionType==="support",bpCost=Math.max(1,Math.ceil(Number(skill.bpCost)||2));
-        if(Number(actor.turnBP||0)<bpCost)continue;
-        const resourceKey=["physical","ranged"].includes(actionType)?"stamina":"mana";
-        const baseCost=resourceKey==="stamina"?Number(skill.staminaCost)||0:Number(skill.manaCost)||0;
-        const costMultiplier=resourceKey==="stamina"?passives.staminaCostMultiplier:passives.manaCostMultiplier;
-        const resourceCost=Math.max(0,Math.ceil(baseCost*costMultiplier));
-        if(Number(actor[resourceKey]||0)<resourceCost)continue;
+        const actionType=skill.actionType||"physical",support=actionType==="support";
+        const costs=system.resolveSkillCosts(skill,{
+          hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||Number(actor.hp)||1,
+          stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,bp:Number(actor.turnBP)||0,
+          staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier
+        });
+        if(!system.canAffordSkillCosts(skill,{
+          hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||Number(actor.hp)||1,
+          stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,bp:Number(actor.turnBP)||0,
+          staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier
+        },costs))continue;
+        const bpCost=Math.max(1,Math.ceil(costs.bp||2));
         if(support){
           for(const target of friends){
+            if(skill.targetMode==="self"&&target.id!==actor.id)continue;
             const d=distance(actor.position||b.playerPosition,target.position||b.playerPosition),range=Math.max(1,Number(skill.range)||3);
             if(target.id!==actor.id&&d>range)continue;
             const hpRatio=clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1);
@@ -8672,7 +8678,7 @@ function blockRatingFor(unit,category="melee") {
             const recentlyDamaged=Number.isFinite(target.lastDamagedTurn)&&b.turn-target.lastDamagedTurn<=1;
             const incomingThreat=nearbyThreats.reduce((sum,enemy)=>sum+Math.max(1,Number(enemy.damage)||1),0);
             actions.push({skill,target,situation:{
-              canUse:true,distance:d,bp:Number(actor.turnBP)||0,stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,targetPresent:true,targetStatuses,resourceConservation:0,
+              canUse:true,distance:d,bp:Number(actor.turnBP)||0,hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||1,stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,targetIsSelf:target.id===actor.id,targetPresent:true,targetStatuses,resourceConservation:0,
               allyHpRatio:hpRatio,allyNeedsHealing:Number(skill.baseHealing)>0&&hpRatio<.92,allyRecentlyDamaged:recentlyDamaged,
               allyCritical:hpRatio<=.3,allyTriagePriority:(1-hpRatio)*100+(Number(actor.playstyle?.teamwork?.heal_ally)||50)*.12,
               healingWasteRatio:0,allyThreatened:nearbyThreats.length>0||recentlyDamaged,allyAlreadyShielded:Number(target.skillShield||0)>0,
@@ -8690,7 +8696,7 @@ function blockRatingFor(unit,category="melee") {
             const rolePriority=targetRole==="healer"?18:targetRole==="mage"?14:targetRole==="ranged"?10:targetRole==="support"?8:0;
             const targetRank=Math.max(0,["F","E","D","C","B","A","S","S+","SS","SSR","SSS"].indexOf(String(target.rank||"E").toUpperCase()));
             actions.push({skill,target,situation:{
-              canUse:true,distance:d,bp:Number(actor.turnBP)||0,stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,targetPresent:true,targetStatuses,resourceConservation:0,
+              canUse:true,distance:d,bp:Number(actor.turnBP)||0,hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||1,stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,targetIsSelf:false,targetPresent:true,targetStatuses,resourceConservation:0,
               targetHealthRatio:clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1),targetMaxHp:Number(target.maxHp)||100,
               targetDangerous:rolePriority>=14,targetControlled:targetStatuses.some(key=>["stunned","rooted","frozen","slowed"].includes(key)),
               targetPriority:rolePriority+Math.max(-5,Math.min(12,combatThreatScore(actor,target.id,b.turn)/10)),targetRankScore:targetRank*1.5,
@@ -8708,11 +8714,22 @@ function blockRatingFor(unit,category="melee") {
       const skill=selected.skill,target=selected.target,actionType=skill.actionType||"physical";
       actor.lastVeterancyActionType=actionType;actor.lastVeterancySkillTags=Array.isArray(skill.tags)?skill.tags.slice():[];
       actor.lastVeterancyWeaponType=String(skill.weaponType||skill.tags?.find(tag=>/explosive|bomb|grenade/.test(String(tag)))||actor.weaponType||"").toLowerCase();
-      const bpCost=Math.max(1,Math.ceil(Number(skill.bpCost)||2)),resourceKey=["physical","ranged"].includes(actionType)?"stamina":"mana";
-      const costMultiplier=resourceKey==="stamina"?passives.staminaCostMultiplier:passives.manaCostMultiplier;
-      const resourceCost=Math.max(0,Math.ceil((resourceKey==="stamina"?Number(skill.staminaCost)||0:Number(skill.manaCost)||0)*costMultiplier));
-      if(Number(actor.turnBP||0)<bpCost||Number(actor[resourceKey]||0)<resourceCost)return 0;
-      if(resourceKey==="stamina")actor.stamina=Math.max(0,Number(actor.stamina||0)-resourceCost);else drainMana(actor,resourceCost);
+      const costs=system.resolveSkillCosts(skill,{
+        hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||Number(actor.hp)||1,
+        stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,bp:Number(actor.turnBP)||0,
+        staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier
+      });
+      const costState={
+        hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||Number(actor.hp)||1,
+        stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,bp:Number(actor.turnBP)||0,
+        staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier
+      };
+      if(!system.canAffordSkillCosts(skill,costState,costs))return 0;
+      const bpCost=Math.max(1,Math.ceil(costs.bp||2));
+      if(costs.hp>0)actor.hp=Math.max(0,Number(actor.hp||0)-costs.hp);
+      if(costs.stamina>0)actor.stamina=Math.max(0,Number(actor.stamina||0)-costs.stamina);
+      if(costs.mana>0)drainMana(actor,costs.mana);
+      if(actor.hp<=0){actor.status="dead";return bpCost;}
       const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
       const applyEffects=recipient=>{
         for(const effect of skill.statusEffects||[]){
