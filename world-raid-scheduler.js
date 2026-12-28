@@ -732,6 +732,10 @@
       ownerCountryId:site.ownerCountryId?String(site.ownerCountryId):null,
       ownerFaction:site.ownerFaction?String(site.ownerFaction).toLowerCase():null,
       ownerDemonLordId:site.ownerDemonLordId||site.demonLordId||null,
+      territoryGroupId:site.territoryGroupId?String(site.territoryGroupId):null,
+      groupOverseerVassalId:site.groupOverseerVassalId?String(site.groupOverseerVassalId):null,
+      rooms:list(site.rooms||site.dungeon?.rooms).map(room=>clone(room)),
+      dungeon:site.dungeon&&typeof site.dungeon==="object"?clone(site.dungeon):null,
       rank:String(site.rank||site.estimatedRank||"E").toUpperCase(),
       resourceImpact:clamp(number(site.resourceImpact,100),0,100),
       xpZone:site.xpZone===undefined?number(site.resourceImpact,100)>25:!!site.xpZone,
@@ -1507,8 +1511,22 @@
         const getDefender=options.getRivalDemonLordDefenderActor||options.getRivalDemonLordActor;
         const rival=getDefender(String(site.ownerDemonLordId));
         if(rival&&Array.isArray(rival.members)&&rival.members.length){
-          defenderActor={kind:"party",members:rival.members,partyId:String(rival.id||site.ownerDemonLordId),rival};
-          defenderMembers=rival.members.filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
+          const groupId=String(site.territoryGroupId||rival.territoryGroups?.find(group=>
+            (group.territoryIds||[]).map(String).includes(String(site.tileId)))?.id||"main");
+          const group=(rival.territoryGroups||[]).find(item=>String(item.id)===groupId)||null;
+          const groupTerritories=new Set((group?.territoryIds||[]).map(String));
+          const groupMembers=rival.members.filter(member=>{
+            const memberGroup=String(member.territoryGroupId||"");
+            const memberTerritory=String(member.territoryId||member.stationTerritoryId||member.homeTerritoryId||"");
+            if(groupId==="main")return memberGroup==="main"||(!memberGroup&&groupTerritories.has(memberTerritory))||
+              (member.isDemonLord===true&&String(member.id)===String(rival.id));
+            return memberGroup===groupId||(!memberGroup&&groupTerritories.has(memberTerritory));
+          }).filter(member=>member&&member.status!=="dead"&&member.status!=="captured"&&number(member.hp,1)>0);
+          const overseerId=String(group?.overseerVassalId||site.groupOverseerVassalId||"");
+          const groupRival={...rival,activeTerritoryGroupId:groupId,
+            leaderId:groupId==="main"?String(rival.id):overseerId};
+          defenderActor={kind:"party",members:groupMembers,partyId:String(rival.id||site.ownerDemonLordId),rival:groupRival};
+          defenderMembers=groupMembers;
         }
       }
       if(targetKind==="player_dungeon")defenderMembers=[];
@@ -1957,6 +1975,7 @@
       nationalLeadership:clone(actor.nationalLeadership||existing?.nationalLeadership||{}),
       playstyle:clone(actor.playstyle||existing?.playstyle||{}),
       members:list(actor.members||actor.army).map(member=>clone(member)),
+      territoryGroups:clone(actor.territoryGroups||existing?.territoryGroups||[{id:"main",territoryIds:list(actor.territoryIds).map(String),vassalIds:[],unsupervisedSinceDay:null}]),
       knownDungeonIds:list(actor.knownDungeonIds).map(String),status:actor.status||"active",
       nextDecisionDay:Math.max(1,Math.floor(number(actor.nextDecisionDay,2))),
       currentExpeditionId:actor.currentExpeditionId||existing?.currentExpeditionId||null,
@@ -2217,7 +2236,20 @@
             const valid=candidates.find(vassal=>warManagement.canRetainDividedTerritories(victoriousDemonLord,holdings,{
               vassalId:String(vassal.id),day
             }));
-            if(valid){territoryChoice="divided";vassalId=String(valid.id);}
+            if(valid){
+           const decision=warManagement.evaluateTerritoryDivision(victoriousDemonLord,holdings,{
+             day,unitsByTerritory,survivingUnits:holdings.flatMap(tileId=>unitsByTerritory[tileId]||[])
+           });
+           if(decision.shouldDivide){
+             territoryChoice="divided";vassalId=String(decision.overseerId||valid.id);
+             operation.territoryGroupDecision={score:decision.score,threshold:decision.threshold,
+               overseerVassalId:vassalId,reasons:clone(decision.reasons||[]),day};
+           }else{
+             territoryChoice="absorb";
+             operation.territoryGroupDecision={score:decision.score,threshold:decision.threshold,
+               overseerVassalId:null,reasons:clone(decision.reasons||[]),day};
+           }
+         }
           }
           let settlement;
           if(directLordKill){
@@ -3109,6 +3141,39 @@
     }
     return processed;
   }
+  function syncRivalTerritoryGroupDungeons(world,state,day){
+    for(const rival of list(state.rivalDemonLords)){
+      if(!rival||rival.status==="dead")continue;
+      const ownedTerritories=new Set(list(rival.territoryIds).map(String));
+      for(const group of list(rival.territoryGroups)){
+        for(const territoryId of list(group.territoryIds).map(String)){
+          const layout=group.dungeonLayouts&&group.dungeonLayouts[territoryId];
+          if(!layout||typeof layout!=="object"||!ownedTerritories.has(territoryId))continue;
+          let site=state.dungeonSites.find(item=>String(item.tileId)===territoryId);
+          if(site&&site.ownerDemonLordId&&String(site.ownerDemonLordId)!==String(rival.id))continue;
+          if(!site){
+            site=registerDungeon(world,{
+              id:"dungeon-"+territoryId,tileId:territoryId,name:"Demon Lord Dungeon",
+              ownerDemonLordId:rival.id,ownerFaction:"chaos",rank:rival.rank||"E",
+              resourceImpact:100,xpZone:true,lootPotential:20,updatedDay:day
+            });
+            site=state.dungeonSites.find(item=>String(item.tileId)===territoryId&&
+              String(item.ownerDemonLordId||"")===String(rival.id))||site;
+          }
+          site.ownerDemonLordId=String(rival.id);
+          site.ownerFaction="chaos";
+          site.territoryGroupId=String(group.id);
+          site.groupOverseerVassalId=group.id==="main"?null:String(group.overseerVassalId||"");
+          site.rooms=clone(list(layout.rooms));
+          site.dungeon=clone(layout);
+          site.trapCount=site.rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
+            (String(room.template||"").startsWith("trap_")||room.kind==="trap")).length;
+          site.updatedDay=Math.max(1,Math.floor(number(day,1)));
+        }
+      }
+    }
+  }
+
   function processDay(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
@@ -3119,6 +3184,7 @@
     const startIndex=state.history.length;
     const runtimeOptions={...options,engineState,tiles};
     importDungeonSites(world,engineState,runtimeOptions,target,tiles);
+     syncRivalTerritoryGroupDungeons(world,state,target);
     const dispatches=[];
     for(let current=state.lastProcessedDay+1;current<=target;current++){
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
