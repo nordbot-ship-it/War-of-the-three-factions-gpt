@@ -1,3 +1,26 @@
+## 2026-12-27/28 — Fix missing Worker lifecycle callback argument
+
+**Status:** Complete. Investigation of the user's repeat report found that the Worker lifecycle event handler existed and the worker sent the events, but the live page did not pass the handler into the bridge.
+
+### Root cause
+
+`runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle)` expects four arguments. The caller supplied only three, so `onLifecycle` was undefined on the Worker path. The Worker message handler's optional call silently discarded the startup/database/per-Lord messages. The menu therefore stayed at the old “Starting strategic simulation” status, waiting for the much slower five-Lord batch progress callback.
+
+### Correction
+
+- `index.html` — pass `showLifecycle` as the fourth argument to `runRivalTurnsInBackground`.
+- `tests/rival-simulation-menu-progress.test.cjs` — assert the actual page call site passes `showLifecycle` fourth and that the Worker event handler forwards lifecycle messages.
+- `IMPLEMENTATION_SPEC.md` — record root cause, correction, and acceptance result.
+
+### Verification
+
+- Fix commit: `a1d0562719a4d85c0686f01b8214f9f2589ce1e7`.
+- Regression test commit: `e56d729a1919169a08292b79073e4890c96ed462`.
+- GitHub Actions run #1751 (ID `52214766660`): **533 tests passed, 0 failed, 0 skipped**. Main page JavaScript syntax and embedded dungeon UI syntax checks both passed.
+- No AI decisions, strategic scheduling, world outcomes, persistence ordering, save/turn gating, save serialization, IndexedDB schema/version, migrations, or cloud-save behavior changed.
+
+---
+
 ## 2026-12-27 — Diagnose and expose Rival Demon Lord simulation startup and per-Lord activity
 
 **Status:** Complete. The Game Menu now distinguishes worker startup, dependency loading, database readiness, simulation start, batch loading, individual Lord processing, and sub-cohort completion. It reports the current Lord, elapsed processing time, time since the last activity event, and a non-blocking warning after 30 seconds without an activity update.
