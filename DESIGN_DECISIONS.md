@@ -246,3 +246,15 @@ This gate applies to every implementation task, including follow-up work in a lo
 - If a two-member source party loses its directly betrayed/abandoned member, the sole remaining member is independently rehomed using the same destination-or-new-party rules. The two former members cannot join the same newly formed party or an already-touched destination in that review. If the source had three or more members, its other two or more members remain together.
 - A source party emptied by this forced pair resolution is deleted. A mover who cannot find a destination and has no reserve companion available remains active and unassigned; do not create an invalid singleton party or fabricate population.
 - Every recruited companion converts an existing reserve resident: reserve counts decrease by one and active counts increase by one, while current and global total population stay unchanged. No save schema/version migration is introduced.
+
+
+## Single-player cloud saves: shared login-free device sync
+
+- The game has one global single-player save shared by every device. There is no sign-in, account creation, player identity, or per-device account mapping.
+- Supabase stores completed snapshots separately from their individual records. The main world/dungeon save, its Adventurer profile chunks, and every rival Demon Lord cohort record referenced by the saved database ID must be included in one snapshot.
+- A single head row carries a monotonically increasing revision and current snapshot ID. A database-side compare-and-swap finalize function advances the head only when the caller's expected revision still matches. A stale device must not silently overwrite a newer save.
+- Cloud publication occurs by opening a staging snapshot, uploading all records in batches, and atomically finalizing only after the expected record count is present. A competing writer that loses the revision race leaves its local copy intact and must use the explicit conflict-resolution flow.
+- Keep the latest three completed cloud snapshots. The Load Save interface exposes the previous two; restoring one publishes its contents as a new current revision rather than rewinding the revision counter.
+- Keep the existing browser IndexedDB save database (name `three-factions-saves`, version 1), engine save format, SaveChunks layout, and load/hydration pipeline. Local saves remain the offline cache; queued cloud uploads retry after connectivity returns.
+- Use only the Supabase public publishable key in `cloud-save-config.js`. Never ship a secret/service-role key in browser code.
+- The no-login design is an accepted convenience trade-off for this single-player prototype: the global save endpoint is public, so any person who obtains the game URL/configuration can potentially read or replace the shared save. Do not describe it as private or protected from public visitors. Adding per-player authentication later is a separate future decision.

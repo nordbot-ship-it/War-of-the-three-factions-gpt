@@ -66,7 +66,7 @@ h1{font-size:clamp(25px,6vw,38px);line-height:1.15;margin:8px 0 12px}h2{font-siz
 .country-population-segment.chaos{background:#8652c5;color:#fff}
 .country-population-segment span{display:block;max-width:100%;padding:0 3px;overflow:hidden;text-overflow:clip}
 .country-structure-lines{padding:9px 10px;background:#111;border:1px solid #3d3d3d;border-radius:9px;margin:8px 0 0;line-height:1.65;font-size:13px}
-.country-info-backdrop.hidden{display:none!important}
+.country-info-backdrop.hidden{display:none!important}#cloudSaveStatus,#cloudSaveStatusSaves{margin:8px 0;color:#aab6bb}#cloudSaveConflict{border-color:#a58a52}#cloudSaveConflict .row{display:flex;gap:8px;flex-wrap:wrap}#cloudSaveConflict .row button{flex:1 1 190px}#cloudSaveHistoryList .cloud-history-item{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px;border:1px solid #3d4b52;border-radius:8px}#cloudSaveHistoryList .cloud-history-item span{font-size:12px;color:#aab6bb}
 @media(max-width:760px){
  .country-info-backdrop{padding:10px}
  .country-info-panel{width:100%;max-height:94vh;padding:16px}
@@ -121,7 +121,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <body>
 <header><div class="brand">DUNGEON BATTLE ROYALE</div><div class="small" id="topStatus">Turn 1 · Day 1</div></header><nav id="mainInterfaceNav" class="sectionnav hidden" aria-label="Main interfaces"><button type="button" data-main-view="world" aria-pressed="false">World</button><button type="button" data-main-view="dungeon" aria-pressed="false">Dungeon</button><button type="button" data-main-view="diplomacy" aria-pressed="false">Diplomacy</button><button type="button" id="gameMenu" class="menu-icon" aria-label="Open game menu" title="Menu">☰</button></nav>
 <main>
-<section id="home" class="screen active"><div class="menu stack"><div class="small">A text-based, turn-based world simulation</div><h1>World of<br>Three Factions</h1><p>A shattered fantasy world. Three factions. Ten years to decide its fate.</p><button id="newGame">Play</button><button id="loadMenu">Load Save</button><div class="notice">Mythic Continents & Elemental Isles · 20,000 land-qualified territories.</div></div></section>
+<section id="home" class="screen active"><div class="menu stack"><div class="small">A text-based, turn-based world simulation</div><h1>World of<br>Three Factions</h1><p>A shattered fantasy world. Three factions. Ten years to decide its fate.</p><button id="newGame">Play</button><button id="continueGame" disabled>Continue Game</button><button id="loadMenu">Load Save</button><p id="cloudSaveStatus" class="small" role="status" aria-live="polite">Checking cloud save configuration…</p><div class="notice">Mythic Continents & Elemental Isles · 20,000 land-qualified territories.</div></div></section>
 <section id="faction" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Choose your faction</h1><p>Your choice determines your starting position and the rules that govern you.</p><p class="small" id="atlasStatus" role="status">Loading the world atlas and preparing 20,000 territories…</p><div class="factions"><button class="faction chaos" id="chooseChaos" disabled><strong>Chaos</strong><span>Demon Lords · Playable</span></button><button class="faction" disabled><strong>Law / Order</strong><span>Not yet playable</span></button><button class="faction" disabled><strong>Neutral</strong><span>Not yet playable</span></button></div></section>
 <section id="character" class="screen"><button class="back" data-go="faction">← Back to Factions</button><div class="character-creation stack"><h1>Create your Demon Lord</h1><p>Choose your character identity and one starting active skill.</p><div class="panel stack"><div class="character-fields"><label class="character-field" for="characterName"><strong>Character name</strong><input id="characterName" type="text" maxlength="40" autocomplete="off" placeholder="Enter your character name"></label><div class="character-field"><strong>Gender</strong><div class="gender-options" role="radiogroup" aria-label="Character gender"><label class="gender-choice"><input type="radio" name="characterGender" value="Male"><span>Male</span></label><label class="gender-choice"><input type="radio" name="characterGender" value="Female"><span>Female</span></label></div></div></div></div><div class="panel stack"><h2>Choose one starting skill</h2><p class="small muted">Temporary choices from the S-rank Aura Knight active-skill list.</p><p id="startingSkillStatus" class="small" role="status" aria-live="polite">Loading Aura Knight skills…</p><div id="startingSkillChoices" class="skill-options"></div></div><button id="characterContinue" class="primary wide" disabled>Continue to starting territory</button></div></section>
 <section id="setup" class="screen"><button class="back" data-go="character">← Back to Character</button><h1>Choose your starting territory</h1><div class="mapwrap" id="setupWrap"><canvas id="worldMap" width="1672" height="941" aria-label="Mythic Continents and Elemental Isles world map"></canvas><div class="maphud"><span>MYTHIC CONTINENTS & ELEMENTAL ISLES</span><span id="setupZoom">Zoom 1.0×</span></div><div class="mapcontrols" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="setup" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="setup" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="setup">Reset</button></div><button type="button" id="claimTerritoryBtn" class="claim-marker" aria-label="Claim this territory and start the game" title="Claim territory" hidden><svg viewBox="0 0 68 76" aria-hidden="true"><path d="M34 3C16.9 3 3 16.2 3 32.6c0 15.8 12.7 28.6 28.5 29.3L27 73l16-11.7C55.8 57.8 65 46.3 65 32.6 65 16.2 51.1 3 34 3Z" fill="#c9a4ff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M19 30 15 18l13 7c4-2 8-2 12 0l13-7-4 13c2 4 2 9-1 13-3 5-8 7-14 7s-12-2-15-7c-3-4-3-9 0-14Z" fill="#57377e" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="m25 35 5 2m13-2-5 2" stroke="#f7efff" stroke-width="3.4" stroke-linecap="round"/><path d="M30 45q4 4 8 0" fill="none" stroke="#f7efff" stroke-width="2" stroke-linecap="round"/></svg></button></div></section>
@@ -135,7 +135,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
 <section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=dungeon-test-controls-20261227-1" title="Dungeon interfaces"></iframe></section>
-<section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this browser.</p><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
+<section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this device or the shared cloud save.</p><p id="cloudSaveStatusSaves" class="small" role="status" aria-live="polite"></p><div id="cloudSaveConflict" class="panel hidden" role="group" aria-label="Cloud save conflict"><strong>Cloud save conflict</strong><p id="cloudSaveConflictMessage" class="small">A newer cloud save exists. Your local save is safe.</p><div class="row"><button id="loadCloudSave" type="button">Load Cloud Save</button><button id="overwriteCloudSave" type="button">Replace Cloud Save With This Device</button></div></div><div id="cloudSaveHistory" class="panel hidden"><strong>Previous cloud saves</strong><p class="small">Restore one of the two previous cloud snapshots.</p><div id="cloudSaveHistoryList" class="stack"></div></div><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
 <div id="urbanAssaultModal" role="dialog" aria-modal="true" aria-labelledby="urbanAssaultTitle" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:20px">
@@ -163,6 +163,8 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="rival-runner.js?v=rival-battle-progression-20261226-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
+<script src="cloud-save-config.js?v=1"></script>
+<script src="cloud-save.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id),slots=3,MAP_W=1672,MAP_H=941,TILE_TARGET=20000,LAND_THRESHOLD=.75,MAP_ID='mythic-continents-v2';
 let mapReady=false,borderPath=null,countryBorderPath=null,hitGrid=null;
@@ -227,6 +229,233 @@ async function readSaveByKey(key){
  const raw=localStorage.getItem(key);
  return raw?JSON.parse(raw):null;
 }
+
+
+let cloudSaveClient=null,cloudSaveConflict=null,cloudSaveLocalState=null,cloudSaveInitializing=false;
+function setCloudSaveStatus(message){
+ const text=String(message||"");
+ for(const id of ["cloudSaveStatus","cloudSaveStatusSaves"]){const node=$(id);if(node)node.textContent=text;}
+}
+function showCloudSaveConflict(saveKey,currentRevision,reason,latest){
+ cloudSaveConflict={saveKey,currentRevision:Number(currentRevision)||0,reason:reason||"revision",latest:latest||null};
+ const panel=$("cloudSaveConflict"),message=$("cloudSaveConflictMessage");
+ if(panel)panel.classList.remove("hidden");
+ if(message)message.textContent=reason==="new-world"
+  ?"This device has a different world from the one currently stored in the cloud. Your local world is safe. Choose which world to keep."
+  :"A newer cloud save exists than the one this device last downloaded. Your local save is safe. Choose which copy to keep.";
+ setCloudSaveStatus("Cloud save conflict — local progress is preserved. Open Load Save to resolve it.");
+}
+function clearCloudSaveConflict(){cloudSaveConflict=null;$("cloudSaveConflict")?.classList.add("hidden");}
+function saveDbDelete(db,id){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(SAVE_DB_STORE,"readwrite");tx.objectStore(SAVE_DB_STORE).delete(id);
+  tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error||new Error("Could not clear a local cloud-save record."));
+  tx.onabort=()=>reject(tx.error||new Error("Local cloud-save cleanup was aborted."));
+ });
+}
+function saveDbGetAllByPrefix(db,prefix){
+ return new Promise((resolve,reject)=>{
+  const rows=[],tx=db.transaction(SAVE_DB_STORE,"readonly"),request=tx.objectStore(SAVE_DB_STORE).openCursor(IDBKeyRange.bound(prefix,prefix+"\uffff"));
+  request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;rows.push({id:String(cursor.key),value:cursor.value?.value});cursor.continue();};
+  request.onerror=()=>reject(request.error||new Error("Could not read linked cloud-save records."));
+  tx.oncomplete=()=>resolve(rows);tx.onerror=()=>reject(tx.error||new Error("Could not enumerate linked cloud-save records."));
+ });
+}
+async function collectCloudSaveRecords(saveKey){
+ const db=await openSaveDatabase(),mainSave=await saveDbGet(db,saveKey);
+ if(!mainSave)throw new Error("The local save record is missing.");
+ const linked=[];
+ for(const id of Object.values(mainSave.adventurerChunks||{})){
+  const key=window.CloudSave.CHUNK_PREFIX+String(id),value=await saveDbGet(db,key);
+  if(value===null)throw new Error("A saved Adventurer profile chunk is missing: "+key);
+  linked.push({id:key,value});
+ }
+ const cohort=mainSave.world?.demonLordCohorts,databaseId=cohort?.databaseId||cohort?.storageSetId;
+ if(cohort?.ready===true&&databaseId){
+  linked.push(...await saveDbGetAllByPrefix(db,window.CloudSave.COHORT_PREFIX+String(databaseId)+":"));
+ }
+ return window.CloudSave.buildSnapshotRecords(saveKey,mainSave,linked);
+}
+async function restoreCloudSaveRecords(latest){
+ const saveKey=window.CloudSave&&latest?.snapshot?.metadata?.saveKey;
+ if(!saveKey)throw new Error("The cloud snapshot is missing its save-slot metadata.");
+ const db=await openSaveDatabase(),existingChunkRefs=await saveDbGet(db,window.CloudSave.CHUNK_REFS_KEY)||{};let mainSave=null;
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
+  window.CloudSave.restoreSnapshotRecords(latest.records,saveKey,(key,value)=>store.put({id:key,value}))
+   .then(value=>{mainSave=value;}).catch(error=>{try{tx.abort();}catch{}reject(error);});
+  tx.oncomplete=()=>resolve(true);
+  tx.onerror=()=>reject(tx.error||new Error("Could not restore the cloud save to this device."));
+  tx.onabort=()=>reject(tx.error||new Error("Cloud save restoration was aborted."));
+ });
+ const cloudChunkRefs=latest.records.find(row=>row.record_key===window.CloudSave.CHUNK_REFS_KEY)?.payload||{};
+ await saveDbPut(db,window.CloudSave.CHUNK_REFS_KEY,{...existingChunkRefs,...cloudChunkRefs});
+ await saveDbPut(db,"cloud_save_state",{revision:Number(latest.head.revision)||0,saveKey,seed:mainSave?.seed??latest.snapshot.metadata?.seed??null,lastSyncedAt:new Date().toISOString(),snapshotId:latest.head.snapshot_id});
+ await saveDbDelete(db,"cloud_save_pending").catch(()=>{});
+ cloudSaveLocalState=await saveDbGet(db,"cloud_save_state");clearCloudSaveConflict();
+ setCloudSaveStatus("Cloud save connected · revision "+cloudSaveLocalState.revision+" · Day "+(mainSave?.day||1)+".");
+ await refreshContinueButton();return mainSave;
+}
+async function persistCloudSavePending(saveKey,reason){
+ await saveDbPut(await openSaveDatabase(),"cloud_save_pending",{saveKey,reason:reason||"offline",queuedAt:new Date().toISOString()});
+}
+async function syncLocalSaveToCloud(saveKey,options={}){
+ if(!cloudSaveClient)return {status:"disabled"};
+ if(saveStorageMode!=="IndexedDB")return {status:"unavailable"};
+ if(cloudSaveConflict&&!options.force)return {status:"conflict"};
+ const db=await openSaveDatabase(),save=await saveDbGet(db,saveKey);
+ if(!save)return {status:"missing"};
+ const localState=cloudSaveLocalState||await saveDbGet(db,"cloud_save_state")||{revision:0};
+ if(!options.force&&localState.seed!==null&&localState.seed!==undefined&&String(localState.seed)!==String(save.seed)){
+  const head=await cloudSaveClient.readHead();await persistCloudSavePending(saveKey,"new-world");
+  showCloudSaveConflict(saveKey,head.revision,"new-world",null);return {status:"conflict"};
+ }
+ setCloudSaveStatus("Uploading complete world save to the cloud…");
+ try{
+  const records=await collectCloudSaveRecords(saveKey);
+  const metadata={saveKey,seed:save.seed??null,day:Number(save.day)||1,turn:Number(save.turn)||1,globalTurn:Number(save.globalTurn)||0,faction:save.faction||"Chaos",autosave:saveKey.includes("autosave"),savedAt:new Date().toISOString()};
+  const expectedRevision=options.force?Number(options.expectedRevision):Number(localState.revision)||0;
+  const published=await cloudSaveClient.publish(records,metadata,expectedRevision);
+  cloudSaveLocalState={revision:published.revision,saveKey,seed:save.seed??null,lastSyncedAt:new Date().toISOString(),snapshotId:published.snapshotId};
+  await saveDbPut(db,"cloud_save_state",cloudSaveLocalState);await saveDbDelete(db,"cloud_save_pending").catch(()=>{});
+  clearCloudSaveConflict();setCloudSaveStatus("Cloud save synced · revision "+published.revision+" · Day "+(save.day||1)+".");
+  await refreshContinueButton();return {status:"published",revision:published.revision};
+ }catch(error){
+  await persistCloudSavePending(saveKey,error.name==="CloudSaveConflictError"?"conflict":"offline").catch(()=>{});
+  if(error instanceof window.CloudSave.CloudSaveConflictError){
+   const head=await cloudSaveClient.readHead().catch(()=>null);showCloudSaveConflict(saveKey,head?.revision??error.currentRevision,"revision",null);
+   return {status:"conflict",error};
+  }
+  console.warn("Cloud save upload deferred; local save is safe:",error);
+  setCloudSaveStatus("Saved on this device · cloud sync will retry when online.");return {status:"queued",error};
+ }
+}
+async function findMostRecentLocalSave(){
+ let best=null;
+ for(const prefix of ["threefactions_save_","threefactions_autosave_"])for(let slot=1;slot<=3;slot++){
+  const key=prefix+slot,save=await readSaveByKey(key);if(!save)continue;
+  const turn=Number(save.globalTurn)||0,stamp=Date.parse(save.autosaveAt||save.created||"")||0;
+  if(!best||turn>best.turn||(turn===best.turn&&stamp>best.stamp))best={key,save,turn,stamp};
+ }
+ return best;
+}
+async function refreshContinueButton(){
+ const button=$("continueGame");if(!button)return;
+ const key=cloudSaveLocalState?.saveKey,saved=key?await readSaveByKey(key):null;
+ button.disabled=!(saved||(await findMostRecentLocalSave())?.save);
+}
+async function initializeCloudSaves(){
+ if(cloudSaveInitializing)return;cloudSaveInitializing=true;
+ try{
+  const config=window.GAME_CLOUD_SAVE_CONFIG||{};
+  if(!config.supabaseUrl||!config.publishableKey){
+   setCloudSaveStatus("Cloud saves are ready to configure · local saves remain available on this device.");
+   await refreshContinueButton();return;
+  }
+  cloudSaveClient=window.CloudSave.createClient(config);setCloudSaveStatus("Connecting to your shared cloud save…");
+  const db=await openSaveDatabase();cloudSaveLocalState=await saveDbGet(db,"cloud_save_state");
+  const pending=await saveDbGet(db,"cloud_save_pending"),latest=await cloudSaveClient.readLatest();
+  if(latest.snapshot){
+   const remoteRevision=Number(latest.head.revision)||0;
+   if(pending){
+    if(remoteRevision>Number(cloudSaveLocalState?.revision||0))showCloudSaveConflict(pending.saveKey,remoteRevision,"revision",latest);
+    else{
+     const retry=await syncLocalSaveToCloud(pending.saveKey);
+     if(retry.status!=="published")setCloudSaveStatus("A local save is waiting to synchronize · open Load Save for details.");
+    }
+   }else{
+    const local=await findMostRecentLocalSave(),remoteTurn=Number(latest.snapshot.metadata?.globalTurn)||0;
+    if(local&&local.turn>remoteTurn&&String(local.save.seed)!==String(latest.snapshot.metadata?.seed)){
+     await persistCloudSavePending(local.key,"new-world");showCloudSaveConflict(local.key,remoteRevision,"new-world",latest);
+    }else await restoreCloudSaveRecords(latest);
+   }
+  }else{
+   const local=await findMostRecentLocalSave();cloudSaveLocalState=cloudSaveLocalState||{revision:0,seed:null,saveKey:null};
+   if(local)await syncLocalSaveToCloud(local.key);
+   else{await saveDbPut(db,"cloud_save_state",cloudSaveLocalState);setCloudSaveStatus("Cloud connected · no saved world yet. Your first save will sync automatically.");}
+  }
+  await refreshContinueButton();
+ }catch(error){
+  console.warn("Cloud save initialization failed; local saves remain available:",error);
+  setCloudSaveStatus("Cloud unavailable · local saves remain available and can sync when reconnected.");
+  await refreshContinueButton();
+ }finally{cloudSaveInitializing=false;}
+}
+async function continueMostRecentSave(){
+ const key=cloudSaveLocalState?.saveKey,saved=key?await readSaveByKey(key):null;
+ const local=saved?{key,save:saved}:await findMostRecentLocalSave();
+ if(local?.save)await loadSaveData(local.save);else{show("saves");await renderSaves();}
+}
+async function resolveLoadCloudConflict(){
+ if(!cloudSaveClient)return;
+ try{
+  setCloudSaveStatus("Downloading the current cloud save…");
+  const latest=await cloudSaveClient.readLatest();if(!latest.snapshot)throw new Error("There is no completed cloud save to load.");
+  const save=await restoreCloudSaveRecords(latest);await loadSaveData(save);
+ }catch(error){console.error("Could not load the cloud save:",error);alert("Could not load the cloud save: "+String(error.message||error));}
+}
+async function resolveOverwriteCloudConflict(){
+ if(!cloudSaveClient||!cloudSaveConflict)return;
+ const conflict=cloudSaveConflict;
+ if(!confirm("Replace the shared cloud save with this device's local save? The previous cloud snapshots remain available for recovery."))return;
+ try{
+  const head=await cloudSaveClient.readHead();
+  const result=await syncLocalSaveToCloud(conflict.saveKey,{force:true,expectedRevision:Number(head.revision)||0});
+  if(result.status==="published")alert("Your local game is now the shared cloud save.");
+  else if(result.status==="conflict")alert("Another device changed the cloud save during the upload. Nothing was overwritten; review the conflict again.");
+ }catch(error){console.error("Cloud overwrite failed:",error);setCloudSaveStatus("Cloud overwrite failed · your local save remains safe.");alert("Could not replace the cloud save: "+String(error.message||error));}
+}
+
+async function refreshCloudSaveHistory(){
+ const panel=$("cloudSaveHistory"),list=$("cloudSaveHistoryList");
+ if(!panel||!list)return;
+ if(!cloudSaveClient){panel.classList.add("hidden");return;}
+ try{
+  const [history,head]=await Promise.all([cloudSaveClient.readHistory(),cloudSaveClient.readHead()]);
+  const previous=history.filter(item=>item.snapshot_id!==head.snapshot_id).slice(0,2);
+  list.replaceChildren();
+  if(!previous.length){panel.classList.add("hidden");return;}
+  for(const item of previous){
+   const row=document.createElement("div");row.className="cloud-history-item";
+   const description=document.createElement("span"),button=document.createElement("button");
+   const meta=item.metadata||{};
+   description.textContent="Revision "+item.revision+" · Day "+(meta.day||"?")+" · Turn "+(meta.turn||"?")+" · "+(meta.seed!==undefined?"World "+meta.seed:"Saved "+(item.created_at||"date unavailable"));
+   button.type="button";button.textContent="Restore as current";button.onclick=()=>restoreCloudSaveHistoryRevision(item.snapshot_id,item.revision,meta);
+   row.append(description,button);list.appendChild(row);
+  }
+  panel.classList.remove("hidden");
+ }catch(error){console.warn("Cloud save history could not be loaded:",error);panel.classList.add("hidden");}
+}
+async function restoreCloudSaveHistoryRevision(snapshotId,revision,metadata){
+ if(!cloudSaveClient)return;
+ if(!confirm("Restore cloud revision "+revision+" from Day "+(metadata?.day||"?")+" as the current game? The current cloud save will remain in recovery history."))return;
+ try{
+  setCloudSaveStatus("Restoring previous cloud revision "+revision+"…");
+  const [head,loaded]=await Promise.all([cloudSaveClient.readHead(),cloudSaveClient.readSnapshot(snapshotId)]);
+  const mainSave=await restoreCloudSaveRecords({head:{revision:Number(head.revision)||0,snapshot_id:snapshotId},snapshot:loaded.snapshot,records:loaded.records});
+  const saveKey=loaded.snapshot.metadata?.saveKey;
+  if(!saveKey)throw new Error("The selected recovery snapshot is missing its save-slot metadata.");
+  const result=await syncLocalSaveToCloud(saveKey,{force:true,expectedRevision:Number(head.revision)||0});
+  if(result.status==="published"){
+   setCloudSaveStatus("Previous cloud revision restored as the new current save.");
+   await refreshCloudSaveHistory();await loadSaveData(mainSave);
+  }else if(result.status==="conflict"){
+   alert("Another device changed the cloud save during recovery. Your restored local copy is safe; resolve the cloud conflict from Load Save.");
+  }else{
+   alert("The previous revision is restored locally, but could not yet become the current cloud save. It will remain queued for synchronization.");
+  }
+ }catch(error){
+  console.error("Cloud save recovery failed:",error);
+  setCloudSaveStatus("Cloud recovery failed · existing local and cloud saves remain available.");
+  alert("Could not recover that cloud snapshot: "+String(error.message||error));
+ }
+}
+window.addEventListener("online",async()=>{
+ if(!cloudSaveClient||cloudSaveConflict)return;
+ const pending=await saveDbGet(await openSaveDatabase(),"cloud_save_pending").catch(()=>null);
+ if(pending?.saveKey)await syncLocalSaveToCloud(pending.saveKey);
+});
+
 
 function demonLordRecordKey(databaseId,lordId){return window.DemonLordSimulation.recordKey(databaseId,lordId);}
 function demonLordLegacyCohortKey(databaseId,cohortId){return window.DemonLordSimulation.legacyCohortKey(databaseId,cohortId);}
@@ -1859,7 +2088,7 @@ function setGameMapMode(mode){
  document.querySelectorAll('[data-map-mode]').forEach(b=>{const active=b.dataset.mapMode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
  drawMap('game');
 }
-$('newGame').onclick=()=>{pendingPlayerProfile=null;selectedStartingSkillId='';auraKnightStartingSkills=[];show('faction')};$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('chooseChaos').onclick=()=>beginCharacterCreation();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openRaidParties;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
+$('newGame').onclick=()=>{pendingPlayerProfile=null;selectedStartingSkillId='';auraKnightStartingSkills=[];show('faction')};$('continueGame').onclick=()=>continueMostRecentSave();$('loadCloudSave').onclick=()=>resolveLoadCloudConflict();$('overwriteCloudSave').onclick=()=>resolveOverwriteCloudConflict();$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('loadMenu').addEventListener('click',()=>refreshCloudSaveHistory());$('chooseChaos').onclick=()=>beginCharacterCreation();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openRaidParties;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
 $('characterName').addEventListener('input',refreshCharacterContinue);
 document.querySelectorAll('input[name="characterGender"]').forEach(input=>input.addEventListener('change',refreshCharacterContinue));
 $('startingSkillChoices').addEventListener('change',event=>{if(event.target?.name==='startingSkill'){selectedStartingSkillId=event.target.value;refreshCharacterContinue()}});
@@ -3145,7 +3374,9 @@ async function saveWorldAndDungeonToSlot(slot){
   const storage=await writeSaveByKey(key,save);pendingSaveSlot=null;
   const oldSetId=previous?.world?.demonLordCohorts?.storageSetId;
   if(oldSetId&&oldSetId!==sourceSetId&&oldSetId!==copiedSetId)await deleteDemonLordDatabase(oldSetId).catch(error=>console.warn("Old cohort snapshot cleanup failed.",error));
-  alert("Saved the complete game (world, dungeon, and rival Demon Lord cohorts) to Save Slot "+slot+"."+(storage==="IndexedDB"?"":" Using browser storage fallback."));
+  const cloudResult=await syncLocalSaveToCloud(key);
+  const cloudMessage=cloudResult.status==="published"?" Cloud synchronized.":cloudResult.status==="conflict"?" Saved locally; resolve the cloud conflict from Load Save.":cloudResult.status==="queued"?" Saved locally; cloud synchronization will retry when online.":"";
+  alert("Saved the complete game (world, dungeon, and rival Demon Lord cohorts) to Save Slot "+slot+"."+(storage==="IndexedDB"?"":" Using browser storage fallback.")+cloudMessage);
  }catch(error){
   if(copiedSetId)await deleteDemonLordDatabase(copiedSetId).catch(()=>{});
   pendingSaveSlot=null;console.error("Could not save complete game state:",error);alert("Save failed: "+error.message);
@@ -3170,9 +3401,11 @@ async function autoSaveGame(){
    await copyDemonLordDatabase(sourceSetId,copiedSetId,save.world.demonLordCohorts);
    save.world.demonLordCohorts.databaseId=copiedSetId;save.world.demonLordCohorts.storageSetId=copiedSetId;
   }
-  await writeSaveByKey("threefactions_autosave_"+target,save);
+  const autosaveKey="threefactions_autosave_"+target;
+  await writeSaveByKey(autosaveKey,save);
   const oldSetId=previous?.world?.demonLordCohorts?.storageSetId;
   if(oldSetId&&oldSetId!==sourceSetId&&oldSetId!==copiedSetId)await deleteDemonLordDatabase(oldSetId).catch(error=>console.warn("Old autosave cohort cleanup failed.",error));
+  await syncLocalSaveToCloud(autosaveKey);
   console.info("Autosaved world progress at global turn "+globalTurn+" ("+save.autosaveLabel+").");
  }catch(error){
   if(copiedSetId)await deleteDemonLordDatabase(copiedSetId).catch(()=>{});
@@ -3224,6 +3457,8 @@ async function boot(){
   if(!worldImage.complete)await new Promise((resolve,reject)=>{worldImage.onload=resolve;worldImage.onerror=()=>reject(new Error('Could not load world_map_game.jpg.'))});
   if(!worldImage.naturalWidth)throw new Error('world_map_game.jpg could not be read.');
   await ensureSaveStorage();
+  await initializeCloudSaves();
+  await refreshCloudSaveHistory();
   await loadCountryNameData();
   generateTerritories();mapReady=true;
   attachMapControls();document.querySelectorAll('[data-map-zoom]').forEach(btn=>btn.onclick=()=>changeMapZoom(btn.dataset.map,btn.dataset.mapZoom));$('chooseChaos').disabled=false;

@@ -1,6 +1,6 @@
 ## Current task — Login-free cross-device single-player cloud saves (2026-12-27)
 
-**Status:** Requirements recorded; exact source-code change set proposed; implementation is pending explicit approval of the change set below and Supabase project configuration.  
+**Status:** Approved by the user. The cloud-save source, SQL migration, UI integration, tests, and documentation have been implemented in the current change set; CI verification and Supabase project activation remain pending.  
 **Verified repository baseline:** `main` commit `c1c9b9b6e94855a513a8ec9a54d360da350a0425` (latest commit checked for this task). The root `README.md` does not exist; the project uses `README.txt`.  
 **Inspected current files:** `README.txt`, `index.html`, `engine.js`, `save-chunks.js`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`.  
 **Source baselines:** `index.html` blob `7d972b70e5760718a4ab71bfc5eab78863e7f135`; `engine.js` blob `4af38c2613f9f860068ab8d91b652a07bbad4078`; `save-chunks.js` blob `e9a5216b509580dd24c4877af0686f065772a3be`.
@@ -30,7 +30,7 @@
 
 Without any user login, device pairing, passkey, or secret supplied separately on each device, the game cannot prove which human is connecting. The approved simple model is one anonymous shared save endpoint with narrowly scoped policies for the single global save. Anyone who obtains the public game URL and inspects its client configuration could potentially read or overwrite that same save. This is an explicit single-player convenience trade-off, not private/authenticated storage. Do not claim that a public anonymous endpoint is private or protected from other visitors.
 
-### Proposed implementation change set — pending explicit approval
+### Approved implementation change set — implemented
 
 1. **New `supabase/migrations/...` SQL migration**
    - Create a single shared-save head/metadata record, snapshot records, and per-snapshot payload-record storage.
@@ -3095,3 +3095,15 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 - The Intelligence screen reports acquired dossier counts for countries/rulers, parties, and rival Demon Lords.
 - GitHub Actions run #1667 (run ID 52192494003), code/test head f1e8895014310d6f17e245e3c056acf7334ca06a: 505 tests passed, 0 failed. Engine JavaScript, inline index.html, and embedded dev.html syntax checks passed.
 - No save-format/version, engine state schema, or IndexedDB version migration was introduced.
+
+
+## Cloud-save implementation follow-up
+
+- User approved the complete login-free single-player cloud-save design, including the public shared-save access trade-off.
+- Source changes: `cloud-save.js`, `cloud-save-config.js`, `index.html`, and `supabase/migrations/20261227000100_shared_single_player_cloud_saves.sql`.
+- Tests: `tests/cloud-save.test.cjs`; CI now syntax-checks the cloud adapter/config and includes these tests.
+- The cloud snapshot record graph includes the main save, its Adventurer chunk references and chunk payloads, and all records for its saved rival Demon Lord database ID. Restore writes the complete graph into existing IndexedDB and retains the current engine loader/serialization format.
+- Revision CAS prevents a stale device from silently replacing a newer cloud head. Explicit conflict controls let the player load the current cloud save or deliberately replace it with the local copy. Previous two completed revisions are exposed as recovery actions and restore forward as a new revision.
+- Existing IndexedDB database version 1 and game save format are unchanged.
+- Supabase activation requires a project URL, publishable key, and running the committed migration. No secrets are stored in the repository.
+- **CI result:** pending; append the actual run number, total test count, and outcomes after GitHub Actions completes.

@@ -31,7 +31,13 @@ Diplomacy is deliberately not the war system. This release does not declare wars
 The combat screen is a test harness, not the finished combat system. It uses a fixed three-enemy encounter and simplified damage resolution. It is not yet connected to world-map raids, dungeon navigation, combat movement, the full four-action battle menu, skills, equipment, capture, or the final combat balance rules.
 
 ## Safety and persistence
-The deterministic engine validates and applies game-state changes. The browser prototype makes no network calls. Save slots use localStorage on the current browser/device; they do not sync across devices.
+The deterministic engine validates and applies game-state changes. Game saves keep their existing serialization and hydration path. The browser stores manual slots, rolling autosaves, Adventurer profile chunks, and Demon Lord cohort records in the existing IndexedDB database (`three-factions-saves`, version 1); local browser data remains the offline cache and recovery copy.
+
+The optional Supabase cloud-save adapter synchronizes one global single-player save across devices without a login or player-account system. Manual saves and the existing seven-turn autosave cycle publish a complete snapshot containing the main world/dungeon record, every referenced Adventurer chunk, and all records for the saved rival Demon Lord cohort database. A different device automatically downloads and restores the current snapshot into its local IndexedDB database before the player continues. Failed uploads remain queued locally and retry when connectivity returns.
+
+Cloud revisions use an atomic compare-and-swap publish operation. A device with a stale revision cannot silently overwrite a newer cloud save; the player can explicitly load the cloud copy or replace it with the local copy. The cloud retains the latest three completed snapshots, and the Load Save screen exposes the previous two for recovery. Restoring an older snapshot publishes it as a new current revision so the former current snapshot remains in history.
+
+Cloud saves are configured in `cloud-save-config.js` with a Supabase project URL and browser-safe publishable key. Run the SQL migration in `supabase/migrations/20261227000100_shared_single_player_cloud_saves.sql` first. No Supabase secret/service-role key belongs in browser code. The intentionally login-free endpoint is public: anyone who can access the deployed game and inspect its public configuration may read or replace the one shared save. It is for this single-player prototype, not private or multiplayer storage. This feature does not change the game save format or IndexedDB schema version.
 
 ## Dungeon tile catalog and terrain atlases
 

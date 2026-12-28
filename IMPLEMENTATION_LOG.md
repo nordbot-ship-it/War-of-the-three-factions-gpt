@@ -1553,3 +1553,33 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Cache refreshes: 540eb86de2d4fce81c7be3eca0fd5cb316a9e569, ec075a78da57a14333b09e7788c8baeed29ab06b.
 - CI test inclusion: f1e8895014310d6f17e245e3c056acf7334ca06a.
 - Final CI: run #1667 / 52192494003 — 505 passed, 0 failed.
+
+
+## 2026-12-27 — Login-free cross-device cloud saves
+
+**Status:** Source implementation and SQL migration prepared on `main`; automated CI verification and live Supabase activation are pending.
+
+### Implemented change set
+
+- Added `cloud-save.js`, a browser-safe Supabase REST adapter using only a public publishable key. It provides head/revision lookup, snapshot upload in batches, complete snapshot download, and the three-snapshot recovery history API.
+- Added `cloud-save-config.js` with empty project URL and publishable-key fields. The feature remains local-only until a Supabase project is configured; no credentials or service-role key are committed.
+- Added `supabase/migrations/20261227000100_shared_single_player_cloud_saves.sql`. It creates the single shared save head, staging/completed snapshots and payload records, anonymous read policies, and narrowly granted security-definer RPCs for snapshot start, batch append, and atomic revision-checked finalize. Only completed snapshots are readable; the anon role has no direct table write privileges.
+- Integrated automatic startup loading, manual-save and seven-turn autosave synchronization, IndexedDB offline queue/retry, conflict detection, explicit load-cloud/replace-cloud controls, Continue Game, and recovery of the previous two completed cloud snapshots.
+- Snapshot packaging includes the selected main save record, all referenced `savechunk:` Adventurer records, and all `demonlord_record:<databaseId>:` records. Restore merges the cloud Adventurer chunk references into the existing local reference map so other local save slots remain valid.
+- Added `tests/cloud-save.test.cjs` for complete snapshot packaging, missing linked-data rejection, cross-device record restoration, batched publishing, stale-writer rejection at both start and finalize, latest snapshot loading, and recovery-history listing.
+- Updated the CI workflow to syntax-check the cloud adapter/config and run the new cloud-save tests.
+
+### Compatibility and security
+
+- No game save serialization version change.
+- No IndexedDB schema/version bump; existing database remains version 1.
+- The project has no player login by design. The one shared save is publicly readable/writable through the public endpoint's permitted RPC surface; anyone with the public game/config can potentially replace it. This accepted trade-off is explicitly documented.
+- Only a Supabase publishable key is used in the browser; secret/service-role keys are prohibited.
+
+### External activation still required
+
+Create a Supabase project, execute the committed SQL migration, and set `supabaseUrl` plus `publishableKey` in `cloud-save-config.js`. Until those steps are completed, the game continues to work with local IndexedDB saves and displays that cloud sync has not been configured.
+
+### Validation
+
+Pending the GitHub Actions run for the cloud-save implementation commit. Do not report the full suite as passing until that run is complete.
