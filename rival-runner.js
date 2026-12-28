@@ -477,8 +477,10 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  return actor;
 }
 
-function syncRivalDemonLordRecordFromState(lord,sim){
+// live=true shares objects instead of copying them; onLordTurnEnd makes the real copy before saving.
+function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  const p=sim.player;
+ const copy=value=>live?value:JSON.parse(JSON.stringify(value));
  lord.assignedRace=String(p.assignedRace||lord.assignedRace||lord.race||"");
  lord.activeRace=String(p.race||"Demon Lord");
  lord.raceChosen=p.raceChosen===true;
@@ -492,28 +494,28 @@ function syncRivalDemonLordRecordFromState(lord,sim){
  lord.stamina=Math.max(0,Number(p.stamina)||0);lord.maxStamina=Math.max(1,Number(p.maxStamina)||1);
  lord.mana=Math.max(0,Number(p.mana)||0);lord.maxMana=Math.max(1,Number(p.maxMana)||1);
  lord.sp=Math.max(0,Number(p.sp)||0);
- lord.equipment=JSON.parse(JSON.stringify(p.equipment||{}));
- lord.injuries=JSON.parse(JSON.stringify(p.injuries||[]));
- lord.skills=JSON.parse(JSON.stringify(p.skills||[]));
- lord.relationships=JSON.parse(JSON.stringify(sim.relationships||{}));
- lord.intelligence=JSON.parse(JSON.stringify(sim.world?.intelligence?.demonLord||lord.intelligence||{knownTargets:[],reports:[]}));
+ lord.equipment=copy((p.equipment||{}));
+ lord.injuries=copy((p.injuries||[]));
+ lord.skills=copy((p.skills||[]));
+ lord.relationships=copy((sim.relationships||{}));
+ lord.intelligence=copy((sim.world?.intelligence?.demonLord||lord.intelligence||{knownTargets:[],reports:[]}));
  lord.resources={
   ...(lord.resources||{}),
   gold:Math.max(0,Number(sim.inventory?.gold)||0),
   silver:Math.max(0,Number(sim.inventory?.silver)||0),
   copper:Math.max(0,Number(sim.inventory?.copper)||0),
   food:Math.max(0,Math.floor(Number(sim.inventory?.rations)||0)),
-  materials:JSON.parse(JSON.stringify(sim.inventory?.materials||{})),
-  inventoryItems:JSON.parse(JSON.stringify(sim.inventory?.items||[]))
+  materials:copy((sim.inventory?.materials||{})),
+  inventoryItems:copy((sim.inventory?.items||[]))
  };
- lord.armies={stacks:JSON.parse(JSON.stringify(sim.units||[]))};
- lord.vassals=JSON.parse(JSON.stringify(sim.vassals||[]));
- lord.prisoners=JSON.parse(JSON.stringify(sim.prisoners||[]));
- lord.prisonerHistory=JSON.parse(JSON.stringify(sim.prisonerHistory||[]));
- lord.prisonerSystem=JSON.parse(JSON.stringify(sim.prisonerSystem||{}));
+ lord.armies={stacks:copy((sim.units||[]))};
+ lord.vassals=copy((sim.vassals||[]));
+ lord.prisoners=copy((sim.prisoners||[]));
+ lord.prisonerHistory=copy((sim.prisonerHistory||[]));
+ lord.prisonerSystem=copy((sim.prisonerSystem||{}));
  lord.territoryCount=Math.max(1,Math.floor(Number(p.territoryCount)||lord.territoryIds?.length||1));
- lord.territoryIds=Array.isArray(p.territoryIds)?JSON.parse(JSON.stringify(p.territoryIds)):(lord.territoryIds||[]);
- lord.territoryGroups=JSON.parse(JSON.stringify(p.territoryGroups||lord.territoryGroups||[{id:"main",territoryIds:lord.territoryIds,vassalIds:[],unsupervisedSinceDay:null}]));
+ lord.territoryIds=Array.isArray(p.territoryIds)?copy((p.territoryIds)):(lord.territoryIds||[]);
+ lord.territoryGroups=copy((p.territoryGroups||lord.territoryGroups||[{id:"main",territoryIds:lord.territoryIds,vassalIds:[],unsupervisedSinceDay:null}]));
  lord.territoryGroupsUnlocked=p.territoryGroupsUnlocked===true||Number(p.level)>=5;
  lord.divineWarCooldownUntilTurn=Math.max(0,Number(p.divineWarCooldownUntilTurn)||Number(lord.divineWarCooldownUntilTurn)||0);
  lord.divineWarAPLockStartTurn=Math.max(0,Number(p.divineWarAPLockStartTurn)||Number(lord.divineWarAPLockStartTurn)||0);
@@ -868,7 +870,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
     sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
     const result=engine.executeRivalDemonLordAction(sim,action);
-    syncRivalDemonLordRecordFromState(lord,sim);
+    syncRivalDemonLordRecordFromState(lord,sim,true);
     return result;
    },
    onTerritoryGroupCommand:(lord,command,context)=>{

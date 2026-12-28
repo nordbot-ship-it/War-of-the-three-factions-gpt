@@ -160,10 +160,11 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-expeditions.js?v=divine-war-redirect-20261227-2"></script>
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
 <script src="demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1"></script>
-<script src="rival-runner.js?v=rival-workers-20261228-3"></script>
+<script src="rival-runner.js?v=lord-gzip-20261229-2"></script>
 <script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
+<script src="lord-records.js?v=1"></script>
 <script src="cloud-save-config.js?v=1"></script>
 <script src="cloud-save.js?v=1"></script>
 <script>
@@ -275,15 +276,18 @@ async function collectCloudSaveRecords(saveKey){
  if(cohort?.ready===true&&databaseId){
   linked.push(...await saveDbGetAllByPrefix(db,window.CloudSave.COHORT_PREFIX+String(databaseId)+":"));
  }
+ for(const row of linked)if(row.id.startsWith(window.CloudSave.COHORT_PREFIX))row.value=await window.LordRecords.unpack(row.value);
  return window.CloudSave.buildSnapshotRecords(saveKey,mainSave,linked);
 }
 async function restoreCloudSaveRecords(latest){
  const saveKey=window.CloudSave&&latest?.snapshot?.metadata?.saveKey;
  if(!saveKey)throw new Error("The cloud snapshot is missing its save-slot metadata.");
  const db=await openSaveDatabase(),existingChunkRefs=await saveDbGet(db,window.CloudSave.CHUNK_REFS_KEY)||{};let mainSave=null;
+ const records=await Promise.all(latest.records.map(async row=>String(row?.record_key||"").startsWith(window.CloudSave.COHORT_PREFIX)
+  ?{...row,payload:await window.LordRecords.pack(row.payload)}:row));
  await new Promise((resolve,reject)=>{
   const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
-  window.CloudSave.restoreSnapshotRecords(latest.records,saveKey,(key,value)=>store.put({id:key,value}))
+  window.CloudSave.restoreSnapshotRecords(records,saveKey,(key,value)=>store.put({id:key,value}))
    .then(value=>{mainSave=value;}).catch(error=>{try{tx.abort();}catch{}reject(error);});
   tx.oncomplete=()=>resolve(true);
   tx.onerror=()=>reject(tx.error||new Error("Could not restore the cloud save to this device."));
@@ -464,12 +468,11 @@ function makeDemonLordDatabaseId(prefix){return String(prefix||"demons")+"_"+Dat
 async function writeDemonLordDatabase(databaseId,records){
  if(!databaseId||!Array.isArray(records))throw new Error("A unified Demon Lord database ID and record array are required.");
  const db=await openSaveDatabase();
+ if(records.some(record=>!record?.id))throw new Error("A Demon Lord database record is missing its ID.");
+ const values=await Promise.all(records.map(record=>window.LordRecords.pack(record)));
  await new Promise((resolve,reject)=>{
   const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
-  for(const record of records){
-   if(!record?.id)throw new Error("A Demon Lord database record is missing its ID.");
-   store.put({id:demonLordRecordKey(databaseId,record.id),value:record});
-  }
+  records.forEach((record,i)=>store.put({id:demonLordRecordKey(databaseId,record.id),value:values[i]}));
   tx.oncomplete=()=>resolve(true);
   tx.onerror=()=>reject(tx.error||new Error("Could not write the unified Demon Lord database."));
   tx.onabort=()=>reject(tx.error||new Error("Unified Demon Lord database write was aborted."));
@@ -480,7 +483,7 @@ async function loadDemonLordCohort(databaseId,index,cohortId){
  if(!Array.isArray(ids))throw new Error("The requested Demon Lord cohort assignment is missing.");
  const db=await openSaveDatabase(),records=[];
  for(let start=0;start<ids.length;start+=250){
-  const batch=await Promise.all(ids.slice(start,start+250).map(id=>saveDbGet(db,demonLordRecordKey(databaseId,id))));
+  const batch=await Promise.all(ids.slice(start,start+250).map(async id=>window.LordRecords.unpack(await saveDbGet(db,demonLordRecordKey(databaseId,id)))));
   for(let i=0;i<batch.length;i++){
    if(!batch[i])throw new Error("A Demon Lord record is missing from the unified database: "+ids[start+i]);
    records.push(batch[i]);
@@ -546,7 +549,7 @@ async function loadDemonLordRecordsByIds(databaseId,ids){
   });
   tx.oncomplete=()=>{
    if(missing)reject(new Error("A Demon Lord record is missing from the unified database: "+missing));
-   else resolve(values);
+   else Promise.all(values.map(value=>window.LordRecords.unpack(value))).then(resolve,reject);
   };
   tx.onerror=()=>reject(tx.error||new Error("Could not read a cohort batch from the unified Demon Lord database."));
   tx.onabort=()=>reject(tx.error||new Error("Demon Lord cohort batch read was aborted."));
@@ -690,6 +693,16 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
  };
 }
 
+let rivalSimulationTiming="";
+function reportRivalSimulationTiming(timing){
+ const workers=(timing||[]).filter(Boolean),sec=ms=>(ms/1000).toFixed(1)+"s";
+ rivalSimulationTiming=workers.length+" worker(s) · "+workers.map((w,i)=>"#"+(i+1)+": "+w.lords+" Lords, "+(w.lords/Math.max(.001,w.totalMs/1000)).toFixed(1)+"/s (load "+sec(w.loadMs)+", simulate "+sec(Math.max(0,w.totalMs-w.loadMs-w.saveMs))+", save "+sec(w.saveMs)+")").join(" · ");
+ console.info("Rival simulation timing: "+rivalSimulationTiming);
+ navigator.storage?.estimate?.().then(({usage,quota})=>{
+  rivalSimulationTiming+=" · storage "+Math.round(usage/1048576)+" of "+Math.round(quota/1048576)+" MB";
+  console.info("Rival simulation timing: "+rivalSimulationTiming);renderRivalDemonLordMenuProgress();
+ }).catch(()=>{});
+}
 // Runs the rival simulation in a background thread. Falls back to the page only if the worker cannot start.
 function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
  const applyResult=result=>{for(const delta of [result?.diplomacyDelta,...(result?.diplomacyDeltas||[])])if(delta)applyRivalDemonLordDiplomacyDelta(delta);return result;};
@@ -801,7 +814,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
    }
   };
   try{
-   worker=new Worker("rival-worker.js?v=rival-workers-20261228-3");
+   worker=new Worker("rival-worker.js?v=lord-gzip-20261229-2");
    onLifecycle?.({stage:"worker-created"});
    armStartupWatchdog("worker script readiness");
   }catch(error){
@@ -874,6 +887,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
      fail(data.message||"The rival simulation Worker reported an error.");return;
     }
     if(data?.type==="done"){
+     reportRivalSimulationTiming(data.timing);
      clearStartupWatchdog();completed=true;worker.terminate();
      Object.assign(job.index,data.indexMetadata||{});
      resolve(applyResult(data.result));return;
@@ -1294,7 +1308,7 @@ function renderRivalDemonLordMenuProgress(){
   const total=Math.max(0,Number(progress.total)||0),processed=Math.max(0,Number(progress.processed??total)||0);
   phase="Strategic simulation pass complete";
   details=generatedText+". Last completed pass: Turn "+Math.max(1,Number(progress.globalTurn)||Number(index.lastProcessedGlobalTurn)||1)+
-   " · Sub-cohort "+String(progress.subCohortId||index.lastProcessedSubCohort||"—")+" · "+processed.toLocaleString()+" / "+total.toLocaleString()+" Lords.";
+   " · Sub-cohort "+String(progress.subCohortId||index.lastProcessedSubCohort||"—")+" · "+processed.toLocaleString()+" / "+total.toLocaleString()+" Lords."+(rivalSimulationTiming?" "+rivalSimulationTiming:"");
  }else if(progress.phase==="failed"||index.processingFailed||index.status==="failed"){
   phase="Strategic simulation paused — error";
   details=String(progress.error||index.lastProcessingError||index.error||"An error stopped the rival simulation.").slice(0,700);
@@ -1439,20 +1453,41 @@ async function copyDemonLordDatabase(sourceId,targetId,index){
  const firstRecord=firstId?await saveDbGet(db,demonLordRecordKey(sourceId,firstId)):null;
  if(!firstRecord){await migrateLegacyDemonLordCohortSet(sourceId,targetId,index);return true;}
  const sourcePrefix="demonlord_record:"+String(sourceId)+":",targetPrefix="demonlord_record:"+String(targetId)+":";
- await new Promise((resolve,reject)=>{
-  const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
-  const request=store.openCursor(IDBKeyRange.bound(sourcePrefix,sourcePrefix+"\uffff"));
-  request.onsuccess=()=>{
-   const cursor=request.result;if(!cursor)return;
-   const suffix=String(cursor.key).slice(sourcePrefix.length);
-   store.put({id:targetPrefix+suffix,value:cursor.value.value});cursor.continue();
-  };
+ // Copy 50 at a time, compressing any records that were saved before compression.
+ const keys=await new Promise((resolve,reject)=>{
+  const request=db.transaction(SAVE_DB_STORE,"readonly").objectStore(SAVE_DB_STORE).getAllKeys(IDBKeyRange.bound(sourcePrefix,sourcePrefix+"\uffff"));
+  request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error||new Error("Could not read Demon Lord database records for copying."));
-  tx.oncomplete=()=>resolve(true);
-  tx.onerror=()=>reject(tx.error||new Error("Could not copy the unified Demon Lord database."));
-  tx.onabort=()=>reject(tx.error||new Error("Unified Demon Lord database copy was aborted."));
  });
+ for(let start=0;start<keys.length;start+=50){
+  const batch=keys.slice(start,start+50);
+  const values=await Promise.all(batch.map(async key=>window.LordRecords.pack(await saveDbGet(db,key))));
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(SAVE_DB_STORE,"readwrite"),store=tx.objectStore(SAVE_DB_STORE);
+   batch.forEach((key,i)=>store.put({id:targetPrefix+String(key).slice(sourcePrefix.length),value:values[i]}));
+   tx.oncomplete=resolve;
+   tx.onerror=tx.onabort=()=>reject(tx.error||new Error("Could not copy the unified Demon Lord database."));
+  });
+ }
  return true;
+}
+// Each load or new game makes a temporary "loaded_" or "runtime_" copy of the Lord database.
+// Delete the ones no open tab is using. Saved slots use "save_" and "autosave_" copies, which are kept.
+function holdDemonLordDatabase(databaseId){
+ navigator.locks?.request("wotf-lords:"+databaseId,{mode:"shared"},()=>new Promise(()=>{}));
+}
+async function deleteOrphanedDemonLordDatabases(){
+ const db=await openSaveDatabase(),root="demonlord_record:";
+ const keys=await new Promise((resolve,reject)=>{
+  const request=db.transaction(SAVE_DB_STORE,"readonly").objectStore(SAVE_DB_STORE).getAllKeys(IDBKeyRange.bound(root,root+"\uffff"));
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+ });
+ const held=new Set(((await navigator.locks?.query?.())?.held||[]).map(lock=>lock.name));
+ const current=state?.world?.demonLordCohorts?.databaseId;
+ const orphans=[...new Set(keys.map(key=>String(key).slice(root.length).split(":")[0]))]
+  .filter(id=>/^(loaded|runtime)_/.test(id)&&id!==current&&!held.has("wotf-lords:"+id));
+ for(const id of orphans)await deleteDemonLordDatabase(id);
+ if(orphans.length)console.info("Removed "+orphans.length+" unused Demon Lord database copies.");
 }
 async function deleteDemonLordDatabase(databaseId){
  if(!databaseId)return;
@@ -3166,7 +3201,7 @@ async function initializeRivalDemonLordCohorts(){
   if(!generator?.generateCohorts||typeof engine?.createDemonLordLeadershipProfile!=="function")
    throw new Error("The Demon Lord cohort generator or personality system is unavailable.");
   const territoryIds=tiles.filter(tile=>state.world.owners?.[tile.id]==="chaos").map(tile=>String(tile.id));
-  const setId=makeDemonLordDatabaseId("runtime_"+state.seed);
+  const setId=makeDemonLordDatabaseId("runtime_"+state.seed);holdDemonLordDatabase(setId);
   state.world.demonLordCohorts={schemaVersion:3,ready:false,status:"generating",databaseId:null,storageSetId:null,activeDemonLordCount:territoryIds.length,cohortCounts:{A:0,B:0,C:0},subCohortCounts:{A1:0,A2:0,A3:0,B1:0,B2:0,B3:0,C1:0,C2:0,C3:0}};
   updateRivalDemonLordMenuProgress({phase:"generating",processed:0,total:territoryIds.length});
   renderGame();
@@ -3995,7 +4030,11 @@ async function loadSaveData(saved){
   const sourceSetId=loaded.world?.demonLordCohorts?.databaseId||loaded.world?.demonLordCohorts?.storageSetId;
   if(loaded.world?.demonLordCohorts?.ready&&sourceSetId){
    const runtimeSetId=makeDemonLordDatabaseId("loaded_"+loaded.seed);
-   await copyDemonLordDatabase(sourceSetId,runtimeSetId,loaded.world.demonLordCohorts);
+   await deleteOrphanedDemonLordDatabases().catch(error=>console.warn("Unused Lord database cleanup failed.",error));
+   navigator.storage?.persist?.().catch(()=>{});
+   try{await copyDemonLordDatabase(sourceSetId,runtimeSetId,loaded.world.demonLordCohorts);}
+   catch(error){await deleteDemonLordDatabase(runtimeSetId).catch(()=>{});throw error;}
+   holdDemonLordDatabase(runtimeSetId);
    loaded.world.demonLordCohorts.databaseId=runtimeSetId;loaded.world.demonLordCohorts.storageSetId=runtimeSetId;
   }else if(loaded.world){
    loaded.world.demonLordCohorts={schemaVersion:1,ready:false,status:"initializing",storageSetId:null};

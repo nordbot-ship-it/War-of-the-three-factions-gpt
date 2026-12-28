@@ -60,7 +60,7 @@ class FileBackedDatabase {
         try {
           let data = {};
           try {
-            data = JSON.parse(await fs.promises.readFile(this.filename, "utf8"));
+            data = require("node:v8").deserialize(await fs.promises.readFile(this.filename));
           } catch (error) {
             if (error.code !== "ENOENT") throw error;
           }
@@ -75,7 +75,7 @@ class FileBackedDatabase {
           }
           if (mode === "readwrite") {
             await fs.promises.mkdir(path.dirname(this.filename), { recursive: true });
-            await fs.promises.writeFile(this.filename, JSON.stringify(data), "utf8");
+            await fs.promises.writeFile(this.filename, require("node:v8").serialize(data));
           }
           if (typeof transaction.oncomplete === "function") transaction.oncomplete();
         } catch (error) {

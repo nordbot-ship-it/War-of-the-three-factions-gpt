@@ -36,6 +36,7 @@ function openDatabase(){
   request.onerror=()=>reject(request.error||new Error('Could not open the save database.'));
  });
 }
+const lordRecords=()=>self.LordRecords||require('./lord-records.js');
 function databaseAdapter(database,databaseId,warContext={}){
  const key=id=>self.DemonLordSimulation.recordKey(databaseId,id);
  const run=(mode,work)=>new Promise((resolve,reject)=>{
@@ -46,8 +47,8 @@ function databaseAdapter(database,databaseId,warContext={}){
  return {
   async loadRecords(ids){
    const requests=await run('readonly',store=>ids.map(id=>store.get(key(id))));
-   return requests.map((request,i)=>{
-    const record=request.result?.value;
+   const stored=await Promise.all(requests.map(request=>lordRecords().unpack(request.result?.value)));
+   return stored.map((record,i)=>{
     if(!record)throw new Error('A Demon Lord record is missing from the unified database: '+ids[i]);
     const lock=warContext?.[String(ids[i])];
     if(lock){
@@ -59,21 +60,23 @@ function databaseAdapter(database,databaseId,warContext={}){
    });
   },
   async saveRecords(records){
-   await run('readwrite',store=>records.forEach(record=>store.put({id:key(record.id),value:record})));
+   const values=await Promise.all(records.map(record=>lordRecords().pack(record)));
+   await run('readwrite',store=>records.forEach((record,i)=>store.put({id:key(record.id),value:values[i]})));
   }
  };
 }
 async function loadDependencies(){
   if(runtimeItemsPresent)storedItems.set('wotf.runtimeItems.v1',runtimeItemParts.join(''));
   // Items registered during play must exist before items.js reads them.
+  importScripts('lord-records.js?v=1');
   importScripts('items.js?v=prisoner-management-20261225-1');
   importScripts('class-skill-profiles.js?v=class-skill-redesign-20261228-3','skill-system.js?v=class-skill-redesign-20261228-3',
    'character-names.js?v=named-adventurers-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
-   'engine.js?v=rival-workers-20261228-3',
+   'engine.js?v=lord-gzip-20261229-2',
    'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
-   'rival-runner.js?v=rival-workers-20261228-3');
+   'rival-runner.js?v=lord-gzip-20261229-2');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
@@ -125,7 +128,15 @@ async function startHelpers(count){
  }
 }
 // Runs the helpers and reports their combined progress to the page as if one Worker did the work.
+function timedIO(io){
+ const timing={lords:0,loadMs:0,saveMs:0,totalMs:0},started=Date.now();
+ return {timing,finish(){timing.totalMs=Date.now()-started;return timing;},io:{
+  async loadRecords(ids){const t=Date.now();try{return await io.loadRecords(ids);}finally{timing.loadMs+=Date.now()-t;}},
+  async saveRecords(records){const t=Date.now();await io.saveRecords(records);timing.saveMs+=Date.now()-t;timing.lords+=records.length;}
+ }};
+}
 function runHelpers(helpers,context,header){
+ const timings=[];
  const parts=splitRivalIndex(context.index,helpers.length);
  const turns=new Map(),deltas=[];
  const groupKey=turn=>self.DemonLordSimulation.getScheduledCohortForTurn(turn);
@@ -160,8 +171,9 @@ function runHelpers(helpers,context,header){
     }
     if(data.type==="done"){
      if(data.result.diplomacyDelta)deltas.push({...data.result.diplomacyDelta,id:data.result.diplomacyDelta.id+"|w"+slot});
+     timings[slot]=data.timing?.[0];
      final=data;helper.terminate();
-     if(--remaining===0)resolve({result:{...final.result,diplomacyDelta:null,diplomacyDeltas:deltas},indexMetadata:final.indexMetadata});
+     if(--remaining===0)resolve({result:{...final.result,diplomacyDelta:null,diplomacyDeltas:deltas},indexMetadata:final.indexMetadata,timing:timings});
     }
    };
    helper.postMessage({type:"helper-run",header,context:{...context,index:parts[slot]}});
@@ -187,16 +199,17 @@ async function runPreparedSimulation(){
    post("done",combined);
    return;
   }
+  const timed=timedIO(databaseAdapter(db,databaseId,warContext));
   const result=await runRivalTurns({
    engine:self.GameEngine,simulation:self.DemonLordSimulation,index,targetGlobalTurn,seed,intelligenceTargets,diplomacyContext,warContext,
-   io:databaseAdapter(db,databaseId,warContext),
+   io:timed.io,
    onRecordsSaved:actors=>post("actors-saved",{actors,day:Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)}),
    onLifecycle:status=>postLifecycle(status),
    onProgress:progress=>post("progress",{progress,completed:{
     lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
     lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort}})
   });
-  post("done",{result,indexMetadata:{
+  post("done",{result,timing:[timed.finish()],indexMetadata:{
    lastProcessedGlobalTurn:index.lastProcessedGlobalTurn,lastProcessedDay:index.lastProcessedDay,
    lastProcessedCohort:index.lastProcessedCohort,lastProcessedSubCohort:index.lastProcessedSubCohort,
    schemaVersion:index.schemaVersion

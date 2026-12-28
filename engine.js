@@ -1652,10 +1652,23 @@
   }
   function rivalFreeDungeonPositions(s,floorId="floor-1"){
     const f=floor(s,floorId);
-    return f.cells.filter(cell=>cell?.type==="empty"&&!cell.room&&
-      !s.dungeon.rooms.some(room=>room.floorId===floorId&&room.x===cell.x&&room.y===cell.y)&&
-      !(s.units||[]).some(unit=>unit.status==="active"&&unit.floorId===floorId&&unit.position?.x===cell.x&&unit.position?.y===cell.y))
+    const taken=new Set();
+    for(const room of s.dungeon.rooms)if(room.floorId===floorId)taken.add(room.x+","+room.y);
+    for(const unit of s.units||[])if(unit.status==="active"&&unit.floorId===floorId&&unit.position)taken.add(unit.position.x+","+unit.position.y);
+    return f.cells.filter(cell=>cell?.type==="empty"&&!cell.room&&!taken.has(cell.x+","+cell.y))
       .map(cell=>({x:cell.x,y:cell.y}));
+  }
+  // The summonable list is filtered and sorted once, not after every action.
+  let summonableList=null,summonableSize=0;
+  function summonableByCost(){
+    const size=Object.keys(UNIT_CATALOG).length;
+    if(!summonableList||summonableSize!==size){
+      summonableSize=size;
+      summonableList=Object.entries(UNIT_CATALOG)
+        .filter(([,def])=>def&&def.summonable!==false&&def.isBaseCharacterTemplate!==true&&!(Number(def.evolution||0)>0))
+        .sort((a,b)=>(Number(a[1].ap)||0)-(Number(b[1].ap)||0)||a[0].localeCompare(b[0]));
+    }
+    return summonableList;
   }
   function rivalRoomAction(roomKey){
     if(roomKey==="wall")return {id:"dungeon_misdirection",preferredFor:["trickster","mastermind"]};
@@ -1843,8 +1856,7 @@
     }
     const rankOrder=["F","E","D","C","B","A","S"],creationIndex=Math.max(0,rankOrder.indexOf(String(p.stats?.Creation||"E").toUpperCase()));
     const race=normalizeDemonLordRace(p.race);
-    const unitCandidates=Object.entries(UNIT_CATALOG).filter(([key,def])=>{
-      if(!def||def.summonable===false||def.isBaseCharacterTemplate===true||Number(def.evolution||0)>0)return false;
+    const unitCandidates=summonableByCost().filter(([key,def])=>{
       const cost=Number(def.ap)||0;if(cost<=0||cost>remaining)return false;
       if(rankOrder.indexOf(String(def.rank||"F").toUpperCase())>creationIndex)return false;
       const requirement=def.raceSummonRequirement??"always";
@@ -1853,7 +1865,7 @@
         if(!allowed.includes(race))return false;
       }
       return true;
-    }).sort((a,b)=>(Number(a[1].ap)||0)-(Number(b[1].ap)||0)||a[0].localeCompare(b[0])).slice(0,24);
+    }).slice(0,24);
     for(const [key,def] of unitCandidates){
       const size=clamp(Number(def.size)||1,SIZE_RULES.min,SIZE_RULES.max),limit=maxStackForSize(size),cost=Number(def.ap)||0;
       const stack=s.units.find(unit=>unit.status==="active"&&unit.unitKey===key&&unit.floorId===floorId&&Number(unit.count)<limit);
@@ -2667,7 +2679,8 @@
       }
     }
     character.unlockedActiveSkillIds=sourceIds;
-    character.skillPools={...(character.skillPools||{}),veteran:clone(veteranSkills)};
+    // Deferred rival stacks throw skillPools away right after this, so do not copy them.
+    character.skillPools={...(character.skillPools||{}),veteran:character.deferRaidProfile===true?veteranSkills:clone(veteranSkills)};
     character.veterancySkillState={
       equippedSkillIds:equipped.map(item=>item.skillId),
       tiers:definitions.map(tier=>({
@@ -4896,6 +4909,7 @@ function blockRatingFor(unit,category="melee") {
     d.rules.victoryOutcomes={...defaultRules.victoryOutcomes,...(d.rules?.victoryOutcomes||{})};
     return d;
   }
+  const filledFearTables=new WeakMap();
   function initializeDiplomacy(s,sourceCountries=[]){
     const registry=s?.world?.order?.namedAdventurers;if(!registry?.initialized)return {initialized:false,reason:"The country leader registry is not initialized."};
     const d=diplomacyState(s),sourceById=new Map((Array.isArray(sourceCountries)?sourceCountries:[]).map(source=>[String(source.id||source.name||""),source]));
@@ -4929,10 +4943,15 @@ function blockRatingFor(unit,category="melee") {
     }
     const leaders=Object.values(registry.countries||{}).filter(country=>country.leaderId&&(registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]));
     const actorId=diplomacyActorId(s),endpoints=[{id:actorId},...leaders.map(country=>({id:country.leaderId}))];
-    for(const from of endpoints)for(const to of endpoints){
-      if(from.id===to.id)continue;
-      const key=relationshipKey(from.id,to.id);
-      if(d.fearRelations[key]===undefined)d.fearRelations[key]=diplomacyFearDefault(s,from.id,to.id);
+    // The pair table only needs filling again when the set of leaders changes.
+    const signature=endpoints.map(endpoint=>endpoint.id).join("|");
+    if(filledFearTables.get(d.fearRelations)!==signature){
+      for(const from of endpoints)for(const to of endpoints){
+        if(from.id===to.id)continue;
+        const key=relationshipKey(from.id,to.id);
+        if(d.fearRelations[key]===undefined)d.fearRelations[key]=diplomacyFearDefault(s,from.id,to.id);
+      }
+      filledFearTables.set(d.fearRelations,signature);
     }
     d.initialized=true;d.initializedDay=d.initializedDay||Number(s.meta?.day)||1;
     return {initialized:true,countryCount:leaders.length,treatyCount:d.treaties.length};
