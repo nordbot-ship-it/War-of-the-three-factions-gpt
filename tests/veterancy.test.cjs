@@ -46,7 +46,7 @@ function makeHero(overrides = {}) {
   };
 }
 
-test("monster stacks invest into their strongest uncapped stat and keep SP when all stats reach S", () => {
+test("monster stacks continue investing in their strongest stat after all stats reach S", () => {
   const stack = {
     id: "strongest-stack", unitKey: "goblin", level: 20, rank: "A", sp: 1,
     statRanks: { Body: "S", Power: "A", Magic: "D", Mana: "F", Knowledge: "F" },
@@ -64,9 +64,11 @@ test("monster stacks invest into their strongest uncapped stat and keep SP when 
     statInvestment: { Body: 0, Power: 0, Magic: 0, Mana: 0, Knowledge: 0 }
   };
   const preserved = E.autoInvestCharacterSP(capped, 3, { stack: true });
-  assert.equal(preserved.spent, 0);
-  assert.equal(preserved.remainingSP, 3);
-  assert.equal(capped.sp, 3);
+  assert.equal(preserved.spent, 3);
+  assert.equal(preserved.remainingSP, 0);
+  assert.equal(capped.sp, 0);
+  assert.equal(Object.values(capped.statInvestment).reduce((sum, points) => sum + points, 0), 3);
+  assert.ok(Object.values(capped.statRanks).every(rank => rank === "S"));
 });
 
 test("combat contribution earns Veterancy XP and each star grants five separate stat points", () => {
