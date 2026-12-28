@@ -53,8 +53,41 @@ test("every class has ten unique active skills, ten unique passives, and five un
       assert.equal(new Set(pool.map(skill => skill.name)).size, pool.length, roster.className + " " + kind + " names must be unique");
       assert.ok(pool.every(skill => skill.classId === roster.classId && skill.className === roster.className && skill.kind === kind),
         roster.className + " " + kind + " definitions must belong to the class");
-      assert.ok(pool.every(skill => skill.name.startsWith(roster.className + ":") || roster.classId === "aura_knight"),
-        roster.className + " " + kind + " names must identify their owning class");
+      assert.ok(pool.every(skill => !skill.name.startsWith(roster.className + ":") && !skill.name.includes(" · ")),
+        roster.className + " " + kind + " names must be standalone titles without class/focus decoration");
+    }
+  }
+});
+
+test("every class skill has an individual description and every non-self active/ultimate states its exact tile range", () => {
+  const rangePattern = /Target range: up to (\\d+) tiles?\\./;
+  for (const roster of Object.values(catalogue.classes)) {
+    for (const [kind, pool] of [["active", roster.active], ["passive", roster.passive], ["ultimate", roster.ultimates]]) {
+      assert.equal(new Set(pool.map(skill => skill.description)).size, pool.length,
+        roster.className + " " + kind + " descriptions must be individually distinguishable");
+      for (const skill of pool) {
+        assert.ok(typeof skill.description === "string" && skill.description.startsWith(skill.name + ":"),
+          roster.className + " " + kind + " " + skill.name + " must have a skill-specific description");
+        assert.doesNotMatch(skill.description, /signature technique:|This skill follows the class's|profile\\.focus/,
+          roster.className + " " + kind + " " + skill.name + " must not use generic class boilerplate");
+        if (kind === "passive") {
+          assert.match(skill.description, /\\d+(?:\\.\\d+)?%|\\d+ percentage points|\\d+ points/,
+            roster.className + " passive " + skill.name + " must state its actual modifier value");
+          assert.doesNotMatch(skill.description, rangePattern,
+            roster.className + " passive " + skill.name + " is not a targetable action");
+          continue;
+        }
+        const selfTargeted = skill.targetMode === "self" || skill.ultimateEffect?.scope === "self";
+        if (selfTargeted) {
+          assert.doesNotMatch(skill.description, rangePattern,
+            roster.className + " self-targeted " + skill.name + " should not display a target range");
+        } else {
+          const match = skill.description.match(rangePattern);
+          assert.ok(match, roster.className + " " + kind + " " + skill.name + " must state its target range in tiles");
+          assert.equal(Number(match[1]), Number(skill.range),
+            roster.className + " " + kind + " " + skill.name + " range text must match its existing range field");
+        }
+      }
     }
   }
 });
@@ -75,6 +108,10 @@ test("Aura Knight has eight aura/longsword attacks, two self-buffs, mixed resour
   const aura = catalogue.classes.aura_knight;
   assert.ok(aura, "Aura Knight profile exists");
   assert.equal(aura.active.length, 10);
+  assert.deepEqual(aura.active.map(skill => skill.name), [
+    "Crescent Severance","Horizon Split","Armor-Splitting Draw","Thousandfold Cut","Flash Advance",
+    "Returning Edge","Severing Line","Sword Echo","Aura Mantle","Body of the Unbroken Star"
+  ]);
   assert.equal(aura.active.filter(skill => skill.targetMode === "self").length, 2);
   assert.equal(aura.active.filter(skill => ["physical", "ranged"].includes(skill.actionType)).length, 8);
   assert.ok(aura.active.every(skill => skill.actionType !== "support" || skill.targetMode === "self"));
