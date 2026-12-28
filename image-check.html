@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Image check</title>
+<style>body{font:14px system-ui;margin:12px;background:#111;color:#eee}.r{border-bottom:1px solid #333;padding:8px 0;word-break:break-all}b.ok{color:#6d6}b.no{color:#f66}img{width:40px;height:40px;object-fit:contain;background:#444}.t{width:48px;height:48px;background-size:1800% 800%;border:1px solid #888}</style></head><body>
+<h3>Image check</h3><div id="info"></div><div id="out"></div>
+<script>
+const CDN='https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@main/';
+const files=['assets/icons/tab_alchemy.png','assets/icons/tab_stats.png','assets/dungeon/forest_all_tiles.webp','assets/dungeon/cave_all_tiles.webp'];
+const out=document.getElementById('out');
+fetch('dev.html',{cache:'reload'}).then(r=>r.text()).then(t=>{document.getElementById('info').textContent='Game page on site: '+(t.includes('attempts<3')?'latest version':'OLD version')}).catch(e=>{document.getElementById('info').textContent='Could not read dev.html: '+e.message});
+for(const file of files)for(const [from,base] of [['your site',''],['CDN',CDN]]){
+ const url=base+file+'?check='+Date.now(),row=document.createElement('div');row.className='r';out.appendChild(row);
+ row.innerHTML='<div>'+file+' from '+from+'</div><div>image: <span>waiting</span></div><div>download: <span>waiting</span></div>';
+ const [img,dl]=row.querySelectorAll('span');
+ const i=new Image();i.onload=()=>{img.innerHTML='<b class="ok">OK</b> '+i.naturalWidth+'x'+i.naturalHeight+' ';if(file.endsWith('webp')){const d=document.createElement('div');d.className='t';d.style.backgroundImage="url('"+url+"')";row.appendChild(d)}else row.appendChild(i)};
+ i.onerror=()=>{img.innerHTML='<b class="no">FAILED</b>'};i.src=url;
+ fetch(url,{cache:'reload'}).then(async r=>{const s=(await r.blob()).size;dl.innerHTML='<b class="'+(r.ok?'ok':'no')+'">'+r.status+'</b> '+Math.round(s/1024)+' KB'}).catch(e=>{dl.innerHTML='<b class="no">'+e.message+'</b>'});
+}
+</script></body></html>
