@@ -1,3 +1,33 @@
+## 2026-12-28 — Diplomacy War tab and Overview territory groups
+
+**Status:** Implemented on the feature branch; initial PR validation passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Diplomacy War tab and Overview territory groups”.  
+**Base `main`:** `0fe223b00ebb2d93f66c959225d4b19c4ff7662b`.  
+**Branch:** `feature/diplomacy-war-tab`.  
+**PR:** [#45 — Move war management into a Diplomacy War tab](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/45).  
+**Validated source/test head:** `ddfdf62a38e7f867402637cdc716ef283801c84b`.  
+**PR CI:** [GitHub Actions run #52408453907](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408453907) — **593 tests passed, 0 failed**. Main-page JavaScript syntax and dungeon UI inline-script syntax checks passed.
+
+### Implemented
+
+- Added a new **War** tab to Diplomacy.
+- Moved the existing Divine War target selection/declaration, active-war status, urban-assault selection/launch, and pending conquest decisions into the War tab.
+- Kept territory groups on Overview, including group summaries, effective AP multiplier, Vassal stationing/overseer assignment, and separate-group creation.
+- Split the existing panel renderer to populate whichever tab mount is currently present. Tab changes rerender the correct mount; existing action methods and eligibility behavior are retained.
+- Added `tests/diplomacy-war-tab.test.cjs` to verify the real Diplomacy tab renderer, correct mount selection/refresh on tab switching, and the separation/binding of war versus territory-group controls.
+- Added the regression test to `.github/workflows/tactical-skill-ai.yml`.
+
+### Files changed
+
+- `IMPLEMENTATION_SPEC.md`
+- `IMPLEMENTATION_LOG.md`
+- `diplomacy-ui.js`
+- `index.html`
+- `tests/diplomacy-war-tab.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+
+**Mechanics and persistence impact:** None. No changes to `war-management.js`, war declaration rules, conquest rules, assault mechanics, territory-group mechanics, AP calculations, engine state, save fields/serialization, save schema, IndexedDB, cloud-save protocol, or migrations.
+
 ## 2026-12-28 — Intelligence-limited Diplomacy Known Parties roster
 
 **Status:** Merged into `main` through PR #44; post-merge CI passed all 591 tests (0 failures), and GitHub Pages build/deployment succeeded.  
