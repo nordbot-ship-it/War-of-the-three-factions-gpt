@@ -8871,10 +8871,12 @@ function blockRatingFor(unit,category="melee") {
     };
     const performCreatureSkill=(actor,defaultTarget,supportOnly=false)=>{
       const system=window.GameSkillSystem;
-      if(!actor?.creatureSkillPools||!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
+      const hasCreaturePools=actor?.creatureSkillPools===true;
+      const hasClassProgression=!!(actor?.classProgression?.currentClassId||actor?.classId);
+      if((!hasCreaturePools&&!hasClassProgression)||!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
       const unlockedSkills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{});
-      if(actor.personality==="uncaring"&&supportOnly)return 0;
-      const skills=unlockedSkills.filter(skill=>actor.personality==="uncaring"?skill.actionType!=="support":!supportOnly||skill.actionType==="support");
+      if(hasCreaturePools&&actor.personality==="uncaring"&&supportOnly)return 0;
+      const skills=unlockedSkills.filter(skill=>hasCreaturePools&&actor.personality==="uncaring"?skill.actionType!=="support":!supportOnly||skill.actionType==="support");
       if(!skills.length)return 0;
       const preferences=actor.playstyle?.skill_preferences||{},actionPreferences=actor.playstyle?.action_preferences||{};
       const useChance=clamp(Number(actionPreferences.use_skill??50),0,100);
@@ -8941,7 +8943,7 @@ function blockRatingFor(unit,category="melee") {
         }
       }
       if(!actions.length)return 0;
-      if(actor.personality==="uncaring"&&actions.some(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""))){const feedingActions=actions.filter(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""));actions.splice(0,actions.length,...feedingActions);}
+      if(hasCreaturePools&&actor.personality==="uncaring"&&actions.some(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""))){const feedingActions=actions.filter(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""));actions.splice(0,actions.length,...feedingActions);}
       const selected=system.chooseTacticalAction(actions,preferences,actor.playstyle?.party_leadership||{},.12,system.hashSeed(actor.id+":"+b.turn+":"+String(defaultTarget?.id||"")));
       if(!selected?.skill||!selected.target)return 0;
       const skill=selected.skill,target=selected.target,actionType=skill.actionType||"physical";
