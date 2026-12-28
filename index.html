@@ -2518,7 +2518,21 @@ window.addEventListener('message',async event=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
          return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
+        },
+       onDemonLordSurrenderOffer:offer=>{
+        const frame=$('dungeonFrame')?.contentWindow,combatState=frame?.getDungeonState?.()||state.dungeonState;
+        if(String(offer.receivingDemonLordId)==="player"&&combatState?.combat?.active){
+         frame?.postMessage({type:"dungeon-demon-lord-surrender-offer",offer},"*");
         }
+        if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();
+       },
+       onDemonLordSurrenderResolved:offer=>{
+        if(String(offer.receivingDemonLordId)==="player"){
+         $('dungeonFrame')?.contentWindow?.postMessage({
+          type:"dungeon-demon-lord-surrender-resolved",offerId:String(offer.id),accepted:offer.accepted===true
+         },"*");
+        }
+       }
        });
       }finally{await raidProfiles.finish();}
      }finally{delete state.world.rivalRaidProfileProcessing;}
@@ -2545,6 +2559,14 @@ window.addEventListener('message',async event=>{
  }else if(data.type==='urban-assault-error'){
   const panel=$('warManagementPanel');const feedback=panel?.querySelector('#wmFeedback');
   if(feedback)feedback.textContent=data.message||'The urban assault could not be started.';
+ }else if(data.type==='demon-lord-surrender-response'&&state?.started&&window.WorldRaidScheduler){
+  try{
+   window.FantasyWars.resolveDemonLordSurrenderOffer(String(data.offerId||""),data.accept===true);
+  }catch(error){
+   $('dungeonFrame')?.contentWindow?.postMessage({
+    type:"dungeon-demon-lord-surrender-resolved",offerId:String(data.offerId||""),accepted:false,ok:false,message:String(error?.message||error)
+   },"*");
+  }
  }else if(data.type==='diplomacy-action-result'){
   window.DiplomacyUI?.handleActionResult(data);
  }else if(data.type==='dungeon-init-failed'){
@@ -2985,6 +3007,48 @@ window.FantasyWars=Object.freeze({
  offerWhitePeace:(warId,side,offer)=>{
   const result=window.WarManagement.offerWhitePeace(state.world,warId,side,offer,state.globalTurn||1);
   syncWorldRaidStateToDungeon();return result;
+ },
+ getPendingDemonLordSurrenders:()=>{
+  if(!window.WorldRaidScheduler||!state?.world)return [];
+  return window.WorldRaidScheduler.getPendingDemonLordSurrenders(state.world,state.day||1);
+ },
+ offerDemonLordSurrender:(targetLordId)=>{
+  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+  const target=state.world?.expeditions?.scheduler?.rivalDemonLords?.find(item=>String(item.id)===String(targetLordId));
+  if(!target||target.status!=="active")throw new Error("That identified Demon Lord is no longer available to receive a surrender offer.");
+  const offer=window.WorldRaidScheduler.offerDemonLordSurrender(state.world,state.dungeonState,"player",String(target.id),{
+   source:"diplomacy",day:state.day||1
+  });
+  const accept=window.WorldRaidScheduler.rivalAcceptsDemonLordSurrender(target,state.dungeonState.player,{day:state.day||1});
+  let result;
+  try{
+   result=window.WorldRaidScheduler.resolveDemonLordSurrenderOffer(state.world,state.dungeonState,offer.id,accept,state.day||1);
+  }catch(error){
+   if(offer.status==="pending")throw error;
+   result={accepted:accept,offer,message:String(error?.message||error)};
+  }
+  syncWorldRaidStateToDungeon();renderGame();window.DiplomacyUI?.render();
+  return { ...result,message:result.accepted
+   ?target.name+" accepted your surrender. You became an A-rank Vassal."
+   :target.name+" declined your surrender and executed your Demon Lord." };
+ },
+ resolveDemonLordSurrenderOffer:(offerId,accept)=>{
+  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+  const frame=$('dungeonFrame')?.contentWindow;
+  if(frame?.getDungeonState)state.dungeonState=frame.getDungeonState()||state.dungeonState;
+  const result=window.WorldRaidScheduler.resolveDemonLordSurrenderOffer(
+   state.world,state.dungeonState,String(offerId),accept===true,state.day||1,{
+    onResolved:offer=>{
+     frame?.postMessage({
+      type:"dungeon-demon-lord-surrender-resolved",offerId:String(offer.id),accepted:offer.accepted===true
+     },"*");
+    }
+   }
+  );
+  syncWorldRaidStateToDungeon();renderWarManagementPanel();renderGame();
+  window.DiplomacyUI?.render();
+  if($("game")?.classList.contains("active"))drawMap("game");
+  return result;
  },
  respondWhitePeace:(warId,offerId,side,accept)=>{
   const registry=state.dungeonState?.world?.order?.namedAdventurers;
