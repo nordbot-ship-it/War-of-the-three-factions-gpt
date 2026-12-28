@@ -61,6 +61,19 @@ test("worker startup, dependencies, database readiness, simulation start, and fa
   assert.ok(html.includes("onLifecycle=>runRivalTurns("), "page simulation must receive lifecycle callback");
 });
 
+test("the live page passes the lifecycle handler as the worker bridge fourth argument", () => {
+  const start = html.indexOf("const result=await runRivalTurnsInBackground");
+  assert.notEqual(start, -1, "the world initialization path must invoke the Worker bridge");
+  const end = html.indexOf("index.processing=false", start);
+  assert.ok(end > start, "the Worker bridge call must close before processing is marked complete");
+  const call = html.slice(start, end);
+  assert.ok(call.includes("onLifecycle=>runRivalTurns("), "the page fallback must forward lifecycle callbacks into the shared runner");
+  assert.ok(call.includes("}),showLifecycle);"),
+    "the Worker bridge must receive showLifecycle as its fourth argument");
+  assert.ok(html.includes('if(data.type==="lifecycle"){onLifecycle?.(data.status);return;}'),
+    "the Worker message handler must forward worker lifecycle events");
+});
+
 test("per-Lord activity, elapsed time, heartbeat, and stale warning are exposed in the menu", () => {
   for (const marker of ["stage===\"subcohort-start\"", "stage===\"batch-start\"", "currentLordId",
     "currentLordStartedAt", "lastActivityAt", "inactiveSeconds>=30", "no activity update for"]) {
