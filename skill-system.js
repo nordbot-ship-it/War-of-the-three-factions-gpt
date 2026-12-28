@@ -465,7 +465,8 @@
         accuracy:100,affinity:null,bpCost:10+i,range:u.range||6,
         baseDamage:u.baseDamage||0,baseHealing:0,baseShield:0,
         staminaCost:u.costs.stamina,manaCost:u.costs.mana,hpCost:u.costs.hp||0,costs:u.costs,
-        resource:"mixed",tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate","personal_world",u.ultimateEffect.kind],...u
+        resource:"mixed",ultimateEffect:{...u.ultimateEffect,mechanicId:id+".ultimate."+String(i+1).padStart(2,"0"),classId:id},
+        tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate","personal_world",u.ultimateEffect.kind],...u
       }));
     }else{
       const scopeCode=String(plan.ultScopes||"HHHHH").padEnd(5,"H");
