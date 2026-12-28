@@ -1470,6 +1470,9 @@ test("a two-member source allocates a remaining reserve companion to the victim 
   game.destination.status = "inactive";
   game.source.reservePopulation = 1;
   game.registry.totalReserves = 1;
+  const activeBefore = game.source.activePopulation;
+  const adventurersBefore = game.source.activeAdventurerCount;
+  const totalActiveBefore = game.registry.totalActive;
 
   processReorganizationThroughDay(game, 11, 0xffffffff);
   const victimParty = game.registry.parties[game.third.partyId];
@@ -1481,9 +1484,9 @@ test("a two-member source allocates a remaining reserve companion to the victim 
   assert.ok(!game.registry.parties.p1);
   assert.equal(game.source.reservePopulation, 0);
   assert.equal(game.registry.totalReserves, 0);
-  assert.equal(game.source.activePopulation, 3);
-  assert.equal(game.source.activeAdventurerCount, 3);
-  assert.equal(game.registry.totalActive, 6);
+  assert.equal(game.source.activePopulation, activeBefore + 1);
+  assert.equal(game.source.activeAdventurerCount, adventurersBefore + 1);
+  assert.equal(game.registry.totalActive, totalActiveBefore + 1);
 });
 
 test("a two-member source dissolves cleanly when neither member nor the country has a reserve companion", () => {
