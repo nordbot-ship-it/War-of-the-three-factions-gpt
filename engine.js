@@ -8192,18 +8192,23 @@ function blockRatingFor(unit,category="melee") {
     if(kind==="horizon_blade_world"||effect.scope==="all_hostiles"){
       let total=0;
       const actionType=String(skill.actionType||"physical");
+      const radius=Math.max(1,Number(skill.range)||8);
       for(const foe of hostiles){
-        if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>Math.max(1,Number(skill.range)||8))continue;
-        total+=applyUltimateDamage(s,b,actor,foe,skill,actionType,{hostiles,enforceRange:false});
+        if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>radius)continue;
+        if(!effect.noDamage)total+=applyUltimateDamage(s,b,actor,foe,skill,actionType,{hostiles,enforceRange:false});
       }
-      const applied=kind==="horizon_blade_world"?["rended","marked"]:kind==="elemental_domain"?["burning"]:kind==="null_field"?["silenced"]:kind==="curse_domain"?["weakened","suppressed"]:kind==="illusion_domain"?["blinded","disoriented"]:kind==="gravity_domain"?["rooted","slowed"]:kind==="reality_rupture"?["suppressed","disoriented"]:[];
+      const applied=Array.isArray(effect.statusKeys)?effect.statusKeys:
+        (kind==="horizon_blade_world"?["rended","marked"]:kind==="elemental_domain"?["burning"]:kind==="null_field"?["silenced"]:kind==="curse_domain"?["weakened","suppressed"]:kind==="illusion_domain"?["blinded","disoriented"]:kind==="gravity_domain"?["rooted","slowed"]:kind==="reality_rupture"?["suppressed","disoriented"]:[]);
       for(const foe of hostiles){
-        if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>Math.max(1,Number(skill.range)||8)||foe.status!=="active")continue;
+        if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>radius||foe.status!=="active")continue;
         for(const key of applied)try{applyStatusEffect(foe,key,{duration:Math.max(1,Number(effect.duration)||2),source:skill.id,turn:b.turn});}catch(error){}
       }
-      if(["elemental_domain","null_field","curse_domain","illusion_domain","gravity_domain","reality_rupture","saturation_zone","ricochet_storm","multi_barrage","perfect_sight","piercing_mark","spell_cascade","summoning_rite"].includes(kind)){
+      if(effect.persistent===true){
         b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
-        b.classSkillDomains.push({kind,ownerId:actor.id,expiresAtTurn:b.turn+Math.max(1,Number(effect.duration)||2),source:skill.id,damage:Math.max(1,Math.round(total*.25)),statusKeys:applied});
+        b.classSkillDomains=b.classSkillDomains.filter(domain=>!(domain.ownerId===actor.id&&domain.kind===kind));
+        b.classSkillDomains.push({kind,ownerId:actor.id,scope:"all_hostiles",expiresAtTurn:b.turn+Math.max(1,Number(effect.duration)||2),
+          source:skill.id,damage:Math.max(0,Math.round(Number(effect.tickDamage)||total*(Number(effect.tickDamageScale)||.2))),
+          statusKeys:applied,noDamage:effect.noDamage===true,attackType:actionType});
       }
       log(actor.name+" unleashed "+skill.name+" across "+hostiles.length+" hostile positions.");
       updateBattleClearState(b);
@@ -8221,14 +8226,17 @@ function blockRatingFor(unit,category="melee") {
         if(amount>0){const before=Number(ally.hp)||0;ally.hp=Math.min(Number(ally.maxHp)||before,before+amount);healed+=ally.hp-before;}
         const barrier=Math.max(0,Math.round(Number(values.shield)||0));
         if(barrier>0){ally.skillShield=Math.max(0,Number(ally.skillShield)||0)+barrier;shielded+=barrier;}
-        const defaults=kind==="fortress_domain"||kind==="reflective_bastion"||kind==="guardian_intercept"||kind==="last_stand"?["fortified"]:
+        const defaults=Array.isArray(effect.statusKeys)?effect.statusKeys:
+          kind==="fortress_domain"||kind==="reflective_bastion"||kind==="guardian_intercept"||kind==="last_stand"?["fortified"]:
           kind==="command_domain"||kind==="formation_surge"||kind==="fate_domain"?["rallied","inspired"]:
           kind==="life_domain"||kind==="mass_restoration"||kind==="fatal_intercession"?["regenerating"]:[];
         applyUltimateStatuses(ally,skill,actor,b,defaults);
       }
-      if(["fortress_domain","reflective_bastion","guardian_intercept","last_stand","command_domain","fate_domain","life_domain"].includes(kind)){
+      if(effect.persistent===true||["fortress_domain","reflective_bastion","guardian_intercept","last_stand","command_domain","fate_domain","life_domain"].includes(kind)){
         b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
-        b.classSkillDomains.push({kind,ownerId:actor.id,expiresAtTurn:b.turn+Math.max(1,Number(effect.duration)||2),source:skill.id,damage:0});
+        b.classSkillDomains=b.classSkillDomains.filter(domain=>!(domain.ownerId===actor.id&&domain.kind===kind));
+        b.classSkillDomains.push({kind,ownerId:actor.id,scope:"all_allies",expiresAtTurn:b.turn+Math.max(1,Number(effect.duration)||2),
+          source:skill.id,damage:0,statusKeys:Array.isArray(effect.statusKeys)?effect.statusKeys:[]});
       }
       log(actor.name+" invoked "+skill.name+(healed?" and restored "+healed+" allied HP":"")+(shielded?" and granted "+shielded+" shield":"")+(revived?" and revived "+revived+" downed allies":"")+".");
       return {handled:true,damage:0,target:actor};
@@ -8251,18 +8259,32 @@ function blockRatingFor(unit,category="melee") {
   function tickClassSkillDomains(s,b){
     if(!Array.isArray(b.classSkillDomains)||!b.classSkillDomains.length)return;
     const remaining=[];
+    const ownerFor=id=>id===s.player?.id?s.player:
+      (s.units||[]).find(unit=>unit.id===id)||
+      (b.enemies||[]).find(unit=>unit.id===id)||null;
+    const playerSide=owner=>owner===s.player||(s.units||[]).some(unit=>unit.id===owner?.id);
+    const living=units=>(units||[]).filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0);
     for(const domain of b.classSkillDomains){
-      if(Number(b.turn)>Number(domain.expiresAtTurn)){continue;}
-      if(domain.kind==="flame_world"){
-        for(const foe of b.enemies||[]){
-          if(foe.status!=="active"||Number(foe.hp)<=0)continue;
-          const prior=foe.status;resolveHumanDamage(b,foe,Math.max(1,Number(domain.damage)||1),"Flame World","magic",100,null,s.player,s);
-          if(foe.status==="defeated"&&prior!=="defeated"){s.player.kills.players=(Number(s.player.kills.players)||0)+1;awardCombatKillXP(s,b,foe,s.player);}
-          applyStatusEffect(foe,"burning",{amount:Math.max(1,Math.round(Number(domain.damage)||1)*.1),duration:2,source:domain.source,turn:b.turn,element:"fire"});
-        }
-      }else if(["elemental_domain","null_field","curse_domain","illusion_domain","gravity_domain","reality_rupture"].includes(domain.kind)){
-        for(const foe of b.enemies||[]){
-          if(foe.status!=="active"||Number(foe.hp)<=0)continue;
+      if(Number(b.turn)>Number(domain.expiresAtTurn))continue;
+      const owner=ownerFor(domain.ownerId);
+      if(!owner){continue;}
+      const ownSide=playerSide(owner),friends=living(ownSide?[s.player,...(s.units||[])]:b.enemies||[]),
+        foes=living(ownSide?b.enemies||[]:[s.player,...(s.units||[])]);
+      if(domain.scope==="self"){
+        for(const key of domain.statusKeys||[])try{applyStatusEffect(owner,key,{duration:1,source:domain.source,turn:b.turn});}catch(error){}
+      }else if(domain.scope==="all_allies"){
+        for(const ally of friends)for(const key of domain.statusKeys||[])try{applyStatusEffect(ally,key,{duration:1,source:domain.source,turn:b.turn});}catch(error){}
+      }else if(domain.scope==="all_hostiles"){
+        for(const foe of foes){
+          if(Number(domain.damage)>0){
+            const prior=foe.status;
+            resolveHumanDamage(b,foe,Math.max(1,Number(domain.damage)||1),domain.kind||"class ultimate",domain.attackType==="spell"?"magic":domain.attackType==="ranged"?"ranged":"melee",100,null,owner,s);
+            if(foe.status==="defeated"&&prior!=="defeated"){
+              if(owner===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
+              awardCombatKillXP(s,b,foe,owner);
+            }
+            foe.lastDamagedTurn=b.turn;
+          }
           for(const key of domain.statusKeys||[])try{applyStatusEffect(foe,key,{duration:1,source:domain.source,turn:b.turn});}catch(error){}
         }
       }
