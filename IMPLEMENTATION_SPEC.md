@@ -7085,7 +7085,7 @@ Do not modify `engine.js`, class catalogue data, player UI, AI behavior, combat 
 
 ## Current task — Diplomacy War tab and Overview territory groups (2026-12-28)
 
-**Status:** Approved for implementation in the current conversation; implementation in progress.
+**Status:** Merged into `main` through PR #45 as commit `f2fe392596b175c81b2f52ad0afe8874dd737fe8`. Final PR-head CI run #52408640453 and post-merge `main` CI run #52408823228 each passed **593 tests, 0 failed**; JavaScript and both-page inline-script syntax checks passed.
 **Base `main`:** `0fe223b00ebb2d93f66c959225d4b19c4ff7662b`.
 **Implementation branch:** `feature/diplomacy-war-tab`.
 **Requirements source:** The user's explicit current-chat approval, with the clarification: “territory grouping should remain on overview for now. yes urban assaults”.
