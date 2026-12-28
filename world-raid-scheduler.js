@@ -2980,6 +2980,7 @@
     const countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
     const activeRival=(lord)=>lord&&
       !["dead","inactive","vassalized","surrendered"].includes(String(lord.status||"active").toLowerCase())&&
+      number(lord.hp,number(lord.maxHp,1))>0&&
       [...new Set(list(lord.territoryIds).map(String).concat(lord.tileId?[String(lord.tileId)]:[]))].length>0;
     const eligibleActors=decisionRivals.filter(lord=>activeRival(lord)&&Number(lord.level)>=10&&
       !warManagement.activeWarsForLord(world,lord.id,currentTurn).length&&
