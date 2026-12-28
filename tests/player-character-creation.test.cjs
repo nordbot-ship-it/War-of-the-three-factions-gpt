@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
+const vm = require("node:vm");
 
 global.window = {
   GameItemCatalog: {
@@ -35,6 +36,27 @@ assert.equal(auraKnightClasses.length, 1, "the shipped catalogue must contain on
 const auraKnight = auraKnightClasses[0];
 const startingSkills = auraKnight.active;
 
+const classCatalogueLoaderSource = fs.readFileSync(path.join(__dirname, "..", "class-catalogue.js"), "utf8");
+
+function runClassCatalogueLoader(fetchImpl) {
+  const browserWindow = {
+    GameClassSkillProfiles: window.GameClassSkillProfiles,
+    GameSkillSystem: window.GameSkillSystem
+  };
+  vm.runInNewContext(classCatalogueLoaderSource, {
+    window: browserWindow,
+    fetch: fetchImpl,
+    atob: value => Buffer.from(value, "base64").toString("binary"),
+    Uint8Array,
+    Blob,
+    DecompressionStream,
+    Response,
+    setTimeout,
+    console
+  }, { filename: "class-catalogue.js" });
+  return { browserWindow, ready: browserWindow.GameClassCatalogReady };
+}
+
 function createState(playerProfile) {
   return E.createInitialState({
     id: "player-creation-test-territory",
@@ -57,6 +79,45 @@ test("S-rank Aura Knight provides exactly ten unique active starting-skill choic
     assert.ok(skill.name);
     assert.ok(skill.description);
   }
+});
+
+
+test("class catalogue retries HTTP 503 and supplies all starting skills from its bundled fallback", async () => {
+  let requests = 0;
+  const { browserWindow, ready } = runClassCatalogueLoader(async () => {
+    requests += 1;
+    return { ok: false, status: 503 };
+  });
+
+  const catalogue = await ready;
+  assert.equal(requests, 3, "the remote catalogue request should use the bounded retry policy");
+  assert.equal(catalogue.classes.length, 185);
+  assert.equal(browserWindow.GameClassCatalogLoaded, true);
+  assert.equal(browserWindow.GameClassCatalogSource, "bundled-fallback");
+  assert.match(browserWindow.GameClassCatalogFallbackReason, /503/);
+
+  const matches = Object.values(browserWindow.GameSkillCatalogue.classes).filter(entry =>
+    String(entry.className || "").trim().toLowerCase() === "aura knight" &&
+    String(entry.rank || "").toUpperCase() === "S"
+  );
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].active.length, 10);
+  assert.ok(matches[0].active.every(skill => skill.kind === "active" && skill.classId === matches[0].classId));
+});
+
+test("class catalogue continues to prefer a valid remote response", async () => {
+  let requests = 0;
+  const { browserWindow, ready } = runClassCatalogueLoader(async () => {
+    requests += 1;
+    return { ok: true, status: 200, text: async () => encodedCatalogue };
+  });
+
+  const catalogue = await ready;
+  assert.equal(requests, 1);
+  assert.equal(catalogue.classes.length, 185);
+  assert.equal(browserWindow.GameClassCatalogLoaded, true);
+  assert.equal(browserWindow.GameClassCatalogSource, "remote");
+  assert.equal(browserWindow.GameClassCatalogFallbackReason, null);
 });
 
 test("new player initialization stores the trimmed name, gender, and one full starting active skill", () => {
@@ -275,6 +336,9 @@ test("Stats page uses compact ordered summary rows and places level requirements
   assert.match(dungeon, /\.stats-summary-primary\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\)\}/);
   assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
   assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
+
+  assert.match(parent, /dev\.html\?v=class-catalogue-fallback-20261228-1/);
+  assert.match(dungeon, /class-catalogue\.js\?v=class-catalogue-fallback-20261228-1/);
 });
 
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
