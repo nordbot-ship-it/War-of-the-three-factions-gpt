@@ -1,3 +1,45 @@
+## Current task — Diagnose stalled Rival Demon Lord startup with lifecycle and per-Lord progress (2026-12-27)
+
+**Status:** Approved; specification recorded before source edits.  
+**Verified `main` baseline:** `9175d0f4158eb04f171d2f3264bde41bda1d6045`. The current files were re-fetched from `main`, including `index.html`, `rival-worker.js`, `rival-runner.js`, `demon-lord-simulation.js`, the existing menu progress test, and configured CI workflow.  
+**User-observed issue:** After all 4,999 rival records were generated and stored, the menu remained at “Starting strategic simulation” for several minutes. This generation counter is not proof that the strategic pass has started or completed.
+
+### Confirmed requirements from this chat
+
+1. Make the hidden lifecycle stages observable in the existing three-line Game Menu: worker launch, script/catalogue initialization, IndexedDB open, simulation start, sub-cohort/batch loading, and per-Lord processing.
+2. Report sub-cohort start with a visible initial `0 / total` count before loading its first batch.
+3. Report each Lord as it starts and finishes, counting records consistently with the existing batch progress (including records skipped because they are already complete/dead/absorbed).
+4. While one Lord is being processed, display its identifier/position, elapsed processing time, and time since the last activity report. Show a stale/no-recent-update warning after a reasonable interval (30 seconds); this is diagnostic only and must not terminate, skip, restart, or unlock anything.
+5. Keep the current worker-first execution and page fallback. Both paths must report equivalent lifecycle and per-Lord events.
+6. Preserve all simulation scheduling, AI choices, action limits, game outcomes, persistence ordering, save format, IndexedDB schema/version, and save/turn gating. Do not refresh or reset the user's unsaved world.
+
+### Approved change set
+
+- `index.html`: receive lifecycle and detailed progress events; render startup/loading/batch/Lord states in the existing Game Menu; show elapsed time and a stale-activity warning; provide the same statuses for the page fallback. Do not add a persistent panel to the World/Dungeon screens.
+- `rival-worker.js`: send explicit messages after job receipt, dependencies/catalogues are ready, IndexedDB is open, and immediately before strategic processing. Forward sub-cohort/batch/per-Lord activity events.
+- `rival-runner.js`: bridge lifecycle callbacks into the shared simulation strategy so worker and page execution use the same events.
+- `demon-lord-simulation.js`: emit sub-cohort and batch start events, per-record start/completion events, and low-frequency heartbeats during lengthy individual Lord cycles. Callbacks are observational only and must not influence strategic behavior.
+- `tests/rival-simulation-menu-progress.test.cjs` and `tests/demon-lord-simulation.test.cjs` (or focused equivalent tests): cover event order, the initial zero-count event, per-record progress, long-Lord heartbeat, and unchanged menu/save/turn gating.
+- `.github/workflows/tactical-skill-ai.yml`: keep/add the focused test files in configured CI.
+- `IMPLEMENTATION_LOG.md`: record actual files, commits, test totals, and workflow results after verification.
+- `DESIGN_DECISIONS.md`: no change; these are diagnostic UI/progress additions, not a new gameplay rule.
+
+### Acceptance criteria
+
+- The Game Menu distinguishes worker creation, dependency loading, database readiness, simulation start, and active strategic processing.
+- Before the first database batch is loaded, the player sees the current turn/sub-cohort and `0 / total`.
+- The UI advances per Lord rather than waiting for five Lords, and shows current Lord plus elapsed/last-activity time while one is running.
+- A lack of a progress event for 30 seconds is labelled as no recent activity, without changing simulation execution or save/turn locks.
+- The page fallback exposes equivalent simulation lifecycle and Lord progress.
+- Tests verify lifecycle event forwarding, progress ordering/counts, heartbeat forwarding, and unchanged gameplay/save behavior.
+- No gameplay decisions, scheduling, persistence semantics, save serialization, IndexedDB schema/version, migrations, or save/turn gating changes.
+
+### Save compatibility and risk controls
+
+No save-format change, IndexedDB version/schema change, migration, local/cloud save behavior change, or persistent simulation-state field is planned. The new Lord identifiers and timing values are transient progress events/UI state only. The diagnostic stale warning never stops simulation or enables saving/passing turns.
+
+---
+
 ## Current task — Show Rival Demon Lord simulation progress in the three-line Game Menu (2026-12-27)
 
 **Status:** Complete. The menu-only progress panel, focused regression test, CI integration, and documentation are committed. GitHub Actions run #1729 (`52209866521`) passed **527/527 tests**, with both JavaScript and embedded dungeon UI syntax checks passing.
