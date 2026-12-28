@@ -1762,7 +1762,6 @@
     const day=Math.max(1,Math.floor(Number(s.meta?.day)||1)),actions=[];
     s.player.rivalIntelCooldowns=s.player.rivalIntelCooldowns&&typeof s.player.rivalIntelCooldowns==="object"?s.player.rivalIntelCooldowns:{};
     const cooldowns=s.player.rivalIntelCooldowns,maxTradeActionsPerContact=4;
-    const style=String(s.player?.playstyle?.id||"general");
     const preferred=(kind)=>kind==="aid"?["general","mastermind","intel_broker","crafter"]:
       kind==="embassy"?["general","mastermind","intel_broker"]:
       kind==="vassalage"?["zerger","head_on","fighter","general"]:
@@ -1846,6 +1845,7 @@
       const incoming=d.proposals.filter(p=>p.countryId===countryId&&p.status==="pending"&&p.toCountryId===actorId&&
         String(p.actorId||actorId)===actorId&&["request_protection","covert_trade"].includes(p.type));
       for(const proposal of incoming){
+        if(remainingAP<3)continue;
         const accept=proposal.type==="request_protection"
           ?(relation.trust>=35||relation.fear>=35||diplomacyLeadershipGoals(s.player).includes("seek_chaos_protection"))
           :(relation.trust>=45&&relation.fear<75&&(Number(playerTraits.pragmatism)||50)>=55);
@@ -1853,7 +1853,7 @@
           diplomacyWeight*(accept?1.15:.65),"response");
       }
       const revokeLastDay=Math.max(0,Number(countryCooldown.revokeDay)||0);
-      if(revokeLastDay===0||day-revokeLastDay>=30){
+      if(remainingAP>=5&&(revokeLastDay===0||day-revokeLastDay>=30)){
         for(const treaty of activeOwned){
           const vassalageUnstable=treaty.type==="vassalage"&&Number(dc.loyalty)<15&&relation.trust<18;
           const relationshipBroken=relation.trust<5&&relation.fear>=85&&
