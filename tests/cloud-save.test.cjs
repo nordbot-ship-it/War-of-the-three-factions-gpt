@@ -225,4 +225,12 @@ test("startup protects a newer local world even when it has the same seed as the
     { seed: 77, globalTurn: 20 },
     { seed: 77, globalTurn: 21 }
   ), false);
+  assert.equal(CloudSave.localSaveNeedsConflict(
+    { seed: 77, globalTurn: 45, cloudLocalSavedAt: "2026-12-27T16:31:00.000Z" },
+    { seed: 77, globalTurn: 45, savedAt: "2026-12-27T16:30:00.000Z" }
+  ), true);
+  assert.equal(CloudSave.localSaveNeedsConflict(
+    { seed: 77, globalTurn: 45, cloudLocalSavedAt: "2026-12-27T16:30:00.000Z" },
+    { seed: 77, globalTurn: 45, savedAt: "2026-12-27T16:30:00.000Z" }
+  ), false);
 });

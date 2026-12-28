@@ -30,7 +30,10 @@
     const metadata = remoteMetadata || {};
     if (metadata.seed !== undefined && metadata.seed !== null &&
         String(localSave.seed) !== String(metadata.seed)) return true;
-    return (Number(localSave.globalTurn) || 0) > (Number(metadata.globalTurn) || 0);
+    if ((Number(localSave.globalTurn) || 0) > (Number(metadata.globalTurn) || 0)) return true;
+    const localSavedAt = Date.parse(localSave.cloudLocalSavedAt || "");
+    const remoteSavedAt = Date.parse(metadata.savedAt || "");
+    return Number.isFinite(localSavedAt) && Number.isFinite(remoteSavedAt) && localSavedAt > remoteSavedAt;
   }
 
 

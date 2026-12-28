@@ -313,7 +313,7 @@ async function syncLocalSaveToCloud(saveKey,options={}){
  setCloudSaveStatus("Uploading complete world save to the cloud…");
  try{
   const records=await collectCloudSaveRecords(saveKey);
-  const metadata={saveKey,seed:save.seed??null,day:Number(save.day)||1,turn:Number(save.turn)||1,globalTurn:Number(save.globalTurn)||0,faction:save.faction||"Chaos",autosave:saveKey.includes("autosave"),savedAt:new Date().toISOString()};
+  const metadata={saveKey,seed:save.seed??null,day:Number(save.day)||1,turn:Number(save.turn)||1,globalTurn:Number(save.globalTurn)||0,faction:save.faction||"Chaos",autosave:saveKey.includes("autosave"),savedAt:save.cloudLocalSavedAt||new Date().toISOString()};
   const expectedRevision=options.force?Number(options.expectedRevision):Number(localState.revision)||0;
   const published=await cloudSaveClient.publish(records,metadata,expectedRevision);
   cloudSaveLocalState={revision:published.revision,saveKey,seed:save.seed??null,lastSyncedAt:new Date().toISOString(),snapshotId:published.snapshotId};
@@ -3364,6 +3364,7 @@ async function saveWorldAndDungeonToSlot(slot){
  let copiedSetId=null;
  try{
   const key="threefactions_save_"+slot,previous=await readSaveByKey(key),save=createSaveSnapshot();
+  save.cloudLocalSavedAt=new Date().toISOString();
   const sourceSetId=save.world?.demonLordCohorts?.databaseId||save.world?.demonLordCohorts?.storageSetId;
   if(save.world?.demonLordCohorts&&!save.world.demonLordCohorts.ready)throw new Error("Rival Demon Lord processing must finish before saving.");
   if(sourceSetId){
@@ -3392,7 +3393,7 @@ async function autoSaveGame(){
   const existing=[];
   for(let i=1;i<=3;i++){const save=await readSaveByKey("threefactions_autosave_"+i);if(save)existing.push({slot:i,save});}
   if(existing.some(item=>Number(item.save.globalTurn)===globalTurn&&item.save.seed===state.seed))return;
-  const save=createSaveSnapshot(),now=new Date();save.autosaveAt=now.toISOString();save.autosaveLabel=now.toLocaleString();save.autosaveTurn=globalTurn;
+  const save=createSaveSnapshot(),now=new Date();save.cloudLocalSavedAt=now.toISOString();save.autosaveAt=now.toISOString();save.autosaveLabel=now.toLocaleString();save.autosaveTurn=globalTurn;
   let target=1;for(let i=1;i<=3;i++)if(!existing.some(item=>item.slot===i)){target=i;break}
   if(existing.length>=3)target=existing.reduce((old,item)=>Number(item.save.autosaveAt?Date.parse(item.save.autosaveAt):0)<Number(old.save.autosaveAt?Date.parse(old.save.autosaveAt):0)?item:old).slot;
   const previous=existing.find(item=>item.slot===target)?.save,sourceSetId=save.world?.demonLordCohorts?.databaseId||save.world?.demonLordCohorts?.storageSetId;
