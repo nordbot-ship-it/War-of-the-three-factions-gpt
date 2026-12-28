@@ -2653,13 +2653,23 @@ async function pruneRivalDemonLordWorldActors(databaseId,keepIds,progressPrefix=
  const scheduler=window.WorldRaidScheduler?.ensure(state?.world,state?.day||1);
  if(!scheduler||!databaseId)return 0;
  const keep=new Set((keepIds||[]).map(String));
- const stale=(scheduler.rivalDemonLords||[]).filter(actor=>actor?.id&&!keep.has(String(actor.id)));
- if(!stale.length)return 0;
- updateRivalDemonLordMenuProgress({phase:"starting",stage:progressPrefix,processed:0,total:stale.length});
- const evicted=new Set();
- for(let start=0;start<stale.length;start+=50){
-  const batch=stale.slice(start,start+50),ids=batch.map(actor=>String(actor.id));
-  const records=await loadDemonLordRecordsByIds(databaseId,ids);
+ // Keep only stale IDs in memory. Actor payloads are looked up one batch at a time
+ // and removed immediately after their canonical state is committed to IndexedDB.
+ const staleIds=(scheduler.rivalDemonLords||[]).filter(actor=>actor?.id&&!keep.has(String(actor.id))).map(actor=>String(actor.id));
+ if(!staleIds.length)return 0;
+ updateRivalDemonLordMenuProgress({phase:"starting",stage:progressPrefix,processed:0,total:staleIds.length});
+ let evicted=0;
+ for(let start=0;start<staleIds.length;start+=50){
+  const batchIds=staleIds.slice(start,start+50),batchSet=new Set(batchIds);
+  const currentById=new Map();
+  for(const actor of scheduler.rivalDemonLords||[]){
+   const id=String(actor?.id||"");
+   if(batchSet.has(id)&&!currentById.has(id))currentById.set(id,actor);
+  }
+  const batch=batchIds.map(id=>currentById.get(id)).filter(Boolean);
+  if(batch.length!==batchIds.length)
+   throw new Error("The rival actor cache changed during eviction; refusing to discard an actor without persisting it.");
+  const records=await loadDemonLordRecordsByIds(databaseId,batchIds);
   const byId=new Map(records.map(record=>[String(record.id),record]));
   const updates=batch.map(actor=>{
    const record=byId.get(String(actor.id));
@@ -2668,12 +2678,13 @@ async function pruneRivalDemonLordWorldActors(databaseId,keepIds,progressPrefix=
    return record;
   });
   await saveDemonLordCohort(databaseId,updates);
-  for(const id of ids)evicted.add(id);
-  updateRivalDemonLordMenuProgress({phase:"starting",stage:progressPrefix,processed:Math.min(start+batch.length,stale.length),total:stale.length});
+  // Only remove actors after the matching records have been durably written.
+  scheduler.rivalDemonLords=(scheduler.rivalDemonLords||[]).filter(actor=>!batchSet.has(String(actor?.id||"")));
+  evicted+=batch.length;
+  updateRivalDemonLordMenuProgress({phase:"starting",stage:progressPrefix,processed:evicted,total:staleIds.length});
   await yieldRivalSchedulerToBrowser();
  }
- scheduler.rivalDemonLords=(scheduler.rivalDemonLords||[]).filter(actor=>!evicted.has(String(actor?.id||"")));
- return evicted.size;
+ return evicted;
 }
 async function pruneRivalDemonLordActorsForTurn(globalTurn){
  const index=state?.world?.demonLordCohorts,databaseId=index?.databaseId||index?.storageSetId;
