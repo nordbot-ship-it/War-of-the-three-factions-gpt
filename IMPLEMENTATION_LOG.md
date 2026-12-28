@@ -1,3 +1,33 @@
+## 2026-12-27 — Show Rival Demon Lord simulation progress in the three-line Game Menu
+
+**Status:** Complete. The progress display is inside the existing Game Menu opened by the three-line button; no persistent progress UI was added to the World screen.  
+**Requirements-first specification commits:** `a480f7650d09cf8135d85e53d8fc2841e01d51d3` and `16d35e75b020c89ec82dd4ca0fc1ed1a138b7286`.  
+**Implementation commits:** `11d2c40b44a91a3266e356850754f81aa28d6eae` (menu panel and live progress), `1e55c5a18b021fd08c0bc96004147da228606a4e` (accurate completed-sub-cohort state), `f4c9a8c49481cc25f307a412dfc78e649a9f65a4` (focused tests), and `596785623ade42b85c20589df4f28dba8eda7e5b` (CI integration).
+
+### Implemented behavior
+
+- Added a compact Rival Demon Lord Simulation panel only inside the existing Game Menu. Opening the three-line button refreshes it with the latest runtime state; progress callbacks continue updating it while the menu remains open.
+- Generation/storage progress is explicitly labelled as Lords generated and stored (up to 4,999 / 4,999).
+- Strategic simulation progress is a separate phase and reports the current global turn, sub-cohort (A1–C3), and that sub-cohort's processed / total Lord count. The panel explains that a sub-cohort pass is not all 4,999 Lords in one pass.
+- The panel distinguishes generation, record persistence, simulation starting, simulation running, completed pass, idle/ready, and failure states. Completion is based on the actual completed cycle and reports that sub-cohort's full count.
+- Existing hidden header status, save restrictions, end-turn restrictions, worker behavior, AI scheduling, and save serialization remain unchanged.
+
+### Files changed
+
+- `index.html` — menu-only progress panel and runtime progress rendering.
+- `tests/rival-simulation-menu-progress.test.cjs` — regressions for menu placement, separation of generation versus strategic progress, and existing save/turn locks.
+- `.github/workflows/tactical-skill-ai.yml` — added the focused regression to configured CI.
+- `IMPLEMENTATION_SPEC.md` — requirements-first task record and verification result.
+
+### Verification
+
+- GitHub Actions run #1729 (run ID `52209866521`) on the verified code/workflow head `596785623ade42b85c20589df4f28dba8eda7e5b`: **527 tests passed, 0 failed, 0 skipped**.
+- `Check JavaScript syntax`: passed, including the inline `index.html` script.
+- `Check dungeon UI script syntax`: passed.
+- No game save-format change, IndexedDB schema/version change, migration, or gameplay simulation change.
+
+---
+
 ## 2026-12-27/28 — Rival Demon Lord territory-group AI and delegated overseer command
 
 **Status:** Complete. Final full CI run #1715 succeeded on code head `61bf091cac98110e3c832b428bc38e16c13dbf04`: **524 tests passed, 0 failed, 0 skipped**. JavaScript engine syntax and embedded dungeon UI script syntax checks passed. GitHub Pages deployment run #2784 succeeded.  
