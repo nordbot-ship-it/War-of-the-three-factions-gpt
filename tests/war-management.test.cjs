@@ -533,7 +533,7 @@ test("rival conquest division weighs surviving troops, overseer suitability, per
     nationalLeadership:{traits:{ambition:50,caution:50,pragmatism:50}},
     vassals:[
       {id:"v-main",status:"loyal",hp:100,level:15,rank:"B",stationTerritoryId:"A",territoryGroupId:"main"},
-      {id:"v-weak",status:"loyal",hp:100,level:1,rank:"F",stationTerritoryId:"A",territoryGroupId:"main"}
+      {id:"v-weak",status:"loyal",hp:100,level:1,rank:"F",stationTerritoryId:"X"}
     ]
   };
   const weak=War.evaluateTerritoryDivision(lord,["B"],{survivingUnits:[]});
