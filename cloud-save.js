@@ -99,6 +99,17 @@
     return map.get(saveKey);
   }
 
+  async function compressRow(row) {
+    if (!String(row.record_key).startsWith(COHORT_PREFIX) || !globalThis.LordRecords) return row;
+    const packed = await globalThis.LordRecords.pack(row.payload);
+    if (!packed || !packed.lordGzip) return row;
+    let binary = "";
+    for (let i = 0; i < packed.lordGzip.length; i += 0x8000) {
+      binary += String.fromCharCode.apply(null, packed.lordGzip.subarray(i, i + 0x8000));
+    }
+    return { record_key: row.record_key, payload: { lordGzip64: btoa(binary) } };
+  }
+
   function createClient(config) {
     const baseUrl = String(config && config.supabaseUrl || "").replace(/\/+$/, "");
     const publishableKey = String(config && (config.publishableKey || config.anonKey) || "").trim();
@@ -150,7 +161,7 @@
 
     async function readSnapshotRecords(snapshotId) {
       const records = [];
-      const pageSize = 500;
+      const pageSize = 100;
       for (let offset = 0; ; offset += pageSize) {
         const query = "/rest/v1/game_save_records?select=record_key,payload&snapshot_id=eq." +
           encodeURIComponent(snapshotId) + "&order=record_key.asc&limit=" + pageSize + "&offset=" + offset;
@@ -213,18 +224,21 @@
         throw new Error("The cloud database refused to start a save snapshot.");
       }
 
-      for (let index = 0; index < records.length; index += batchSize) {
-        const batch = [];
-        for (const row of records.slice(index, index + batchSize)) {
-          batch.push(row.payload && row.payload.lordGzip
-            ? { record_key: row.record_key, payload: await globalThis.LordRecords.unpack(row.payload) }
-            : row);
-        }
-        await rpc("append_game_save_records", {
-          p_snapshot_id: snapshotId,
-          p_records: batch
-        });
+      // Lord records are sent gzipped, and each request is kept to a few MB.
+      const maxChars = 3 * 1024 * 1024;
+      let batch = [], chars = 0;
+      const flush = async () => {
+        if (!batch.length) return;
+        await rpc("append_game_save_records", { p_snapshot_id: snapshotId, p_records: batch });
+        batch = []; chars = 0;
+      };
+      for (const record of records) {
+        const row = await compressRow(record);
+        const size = JSON.stringify(row).length;
+        if (batch.length >= batchSize || chars + size > maxChars) await flush();
+        batch.push(row); chars += size;
       }
+      await flush();
 
       const finished = await rpc("finalize_game_save_snapshot", {
         p_snapshot_id: snapshotId,
