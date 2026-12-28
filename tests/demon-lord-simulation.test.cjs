@@ -242,3 +242,93 @@ test("rival Demon Lord divine-war AP lock suppresses only the overlapping world 
   const after=await run(91,2,90);
   assert.equal(after.observedBudget,900,"AP regeneration resumes after the 90-turn divine war");
 });
+
+
+test("territory overseer dungeon decisions spend only from the parent's group-adjusted AP pool",async()=>{
+  const lord={
+    id:"dl-shared-ap",level:5,territoryIds:["A","B"],territoryCount:2,worldSeed:71,
+    playstyle:{id:"trickster"},nationalLeadership:{traits:{ambition:50,pragmatism:50}},
+    territoryGroups:[
+      {id:"main",territoryIds:["A"],vassalIds:["v-main"]},
+      {id:"east",territoryIds:["B"],vassalIds:["v-east"],overseerVassalId:"v-east"}
+    ],
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-east",status:"loyal",hp:100,stationTerritoryId:"B",territoryGroupId:"east",
+        nationalLeadership:{traits:{independence:80,pragmatism:70}}}
+    ],
+    armies:{stacks:[{id:"east-stack",territoryId:"B",territoryGroupId:"east",count:4,hp:40}]},
+    scheduler:{}
+  };
+  let groupOffers=0,parentOffers=0,groupSpent=0,parentSpent=0,groupBudgetSeen=null,parentBudgetSeen=null;
+  const result=await Simulation.runLordStrategicCycle(lord,{
+    day:5,globalTurn:13,seed:71,maxActions:5,maxGroupActionsPerGroup:2,
+    getAvailableGroupActions:async(_lord,group,context)=>{
+      assert.equal(group.id,"east");
+      groupBudgetSeen=context.remainingAP;
+      return groupOffers++===0?[{id:"group-place-room",type:"place_room",apCost:50,weight:1}]:[];
+    },
+    executeGroupAction:async(_lord,group,overseer,action,context)=>{
+      assert.equal(overseer.id,"v-east");
+      assert.equal(action.type,"place_room");
+      groupSpent=action.apCost;
+      return {success:true,apCost:50,event:"managed satellite layout"};
+    },
+    getAvailableActions:async(_lord,context)=>{
+      parentBudgetSeen=context.remainingAP;
+      return parentOffers++===0?[{id:"parent-build-room",type:"place_room",apCost:75}]:[];
+    },
+    executeAction:async(_lord,action,context)=>{
+      parentSpent=action.apCost;
+      return {success:true,apCost:75,event:"parent dungeon action"};
+    }
+  });
+  const nominal=Simulation.getMaximumAP(5,2,2);
+  assert.equal(nominal,300,"the separate group halves the Lord's existing nominal AP pool");
+  assert.equal(groupBudgetSeen,nominal*9);
+  assert.equal(parentBudgetSeen,nominal*9-50,"the parent receives only the AP remaining after the overseer's action");
+  assert.equal(groupSpent,50);
+  assert.equal(parentSpent,75);
+  assert.equal(result.maximumAP,300);
+  assert.equal(result.groupActionsTaken,1);
+  assert.equal(result.parentActionsTaken,1);
+  assert.equal(result.actionsTaken,2);
+  assert.equal(result.remainingAPDiscarded,nominal*9-125);
+  assert.equal(lord.ap.maxPerTurn,300);
+  assert.equal(lord.ap.simulationBudgetPerCycle,2700);
+  assert.equal(result.troopCommand.commandedGroups,1);
+  assert.equal(lord.armies.stacks[0].assignedGroupCommanderId,"v-east");
+});
+
+test("territory-group retention review waits thirty days, survives save reload, then consolidates low-value groups",async()=>{
+  const lord={
+    id:"dl-group-review",level:5,territoryIds:["A","B"],territoryCount:2,
+    territoryGroups:[
+      {id:"main",territoryIds:["A"],vassalIds:["v-main"],dungeonLayouts:{}},
+      {id:"east",territoryIds:["B"],vassalIds:["v-east"],overseerVassalId:"v-east",dungeonLayouts:{}}
+    ],
+    vassals:[
+      {id:"v-main",status:"loyal",hp:100,stationTerritoryId:"A",territoryGroupId:"main"},
+      {id:"v-east",status:"loyal",hp:100,stationTerritoryId:"B",territoryGroupId:"east"}
+    ],
+    armies:{stacks:[{id:"east-unit",territoryId:"B",territoryGroupId:"east",count:2,hp:20,xp:19}]},
+    scheduler:{}
+  };
+  const first=await Simulation.runLordStrategicCycle(lord,{day:5,globalTurn:13,getAvailableActions:()=>[]});
+  assert.equal(first.groupReview.reviewed,false);
+  assert.equal(lord.scheduler.lastTerritoryGroupReviewDay,5);
+  const reloaded=JSON.parse(JSON.stringify(lord));
+  const beforeReview=await Simulation.runLordStrategicCycle(reloaded,{day:34,globalTurn:100,getAvailableActions:()=>[]});
+  assert.equal(beforeReview.groupReview.reviewed,false,"29 days is too early for the review");
+  assert.equal(reloaded.territoryGroups.length,2);
+  const due=await Simulation.runLordStrategicCycle(reloaded,{day:35,globalTurn:103,getAvailableActions:()=>[]});
+  assert.equal(due.groupReview.reviewed,true);
+  assert.deepEqual(due.groupReview.consolidated.map(item=>item.groupId),["east"]);
+  assert.equal(reloaded.territoryGroups.length,1);
+  assert.deepEqual(reloaded.territoryGroups[0].territoryIds.sort(),["A","B"]);
+  assert.equal(reloaded.armies.stacks[0].territoryGroupId,"main");
+  assert.equal(reloaded.armies.stacks[0].xp,19);
+  assert.equal(reloaded.territoryGroups[0].vassalIds.includes("v-east"),true);
+  assert.equal(reloaded.ap.maxPerTurn,600,"absorbing one division restores the group's AP efficiency");
+  assert.equal(reloaded.scheduler.lastTerritoryGroupReviewDay,35);
+});
