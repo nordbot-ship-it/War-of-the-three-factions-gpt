@@ -47,11 +47,14 @@ test("every class has ten unique active skills, ten unique passives, and five un
     assert.equal(roster.active.length, 10, roster.className + " active count");
     assert.equal(roster.passive.length, 10, roster.className + " passive count");
     assert.equal(roster.ultimates.length, 5, roster.className + " ultimate count");
+    assert.ok(roster.skillIdentity?.archetype, roster.className + " must have a class combat archetype");
     for (const [kind, pool] of [["active", roster.active], ["passive", roster.passive], ["ultimate", roster.ultimates]]) {
       assert.equal(new Set(pool.map(skill => skill.id)).size, pool.length, roster.className + " " + kind + " IDs must be unique");
       assert.equal(new Set(pool.map(skill => skill.name)).size, pool.length, roster.className + " " + kind + " names must be unique");
       assert.ok(pool.every(skill => skill.classId === roster.classId && skill.className === roster.className && skill.kind === kind),
         roster.className + " " + kind + " definitions must belong to the class");
+      assert.ok(pool.every(skill => skill.name.startsWith(roster.className + ":") || roster.classId === "aura_knight"),
+        roster.className + " " + kind + " names must identify their owning class");
     }
   }
 });
@@ -111,4 +114,59 @@ test("level 100 unlocks from that class's own ultimate pool while legacy categor
   assert.equal(unit.classProgression.unlockedUltimates.length, 1);
   assert.ok(roster.ultimates.some(skill => skill.id === unit.classProgression.unlockedUltimates[0]));
   assert.ok(window.GameSkillSystem.findSkill(catalogue, catalogue.legacyUltimates["Physical Fighter"][0].id));
+});
+
+test("class archetypes give signature skill vocabularies and effects instead of one category template", () => {
+  const byClass = id => catalogue.classes[id];
+  const footman = byClass("footman"), bulwark = byClass("bulwark"), juggernaut = byClass("juggernaut");
+  assert.notEqual(footman.skillIdentity.archetype, bulwark.skillIdentity.archetype);
+  assert.notEqual(bulwark.skillIdentity.archetype, juggernaut.skillIdentity.archetype);
+  assert.notEqual(footman.active[0].name, bulwark.active[0].name);
+  assert.ok(byClass("trapper").active.some(skill => skill.statusEffects?.some(effect => effect.key === "rooted")));
+  assert.ok(byClass("poisoner").active.some(skill => skill.statusEffects?.some(effect => effect.key === "poisoned")));
+  assert.ok(byClass("blood_mage").active.some(skill => Number(skill.costs?.hpPercent) > 0));
+  assert.ok(byClass("blood_healer").active.some(skill => Number(skill.costs?.hpPercent) > 0));
+  assert.ok(byClass("gravity_controller").ultimates.every(skill => skill.ultimateEffect.archetype === "gravity"));
+});
+
+test("every class ultimate has its own bounded scope and persistent-effect definition", () => {
+  for (const roster of Object.values(catalogue.classes)) {
+    const ids = new Set();
+    for (const ultimate of roster.ultimates) {
+      const effect = ultimate.ultimateEffect;
+      assert.ok(effect && effect.mechanicId === ultimate.id, roster.className + " ultimate mechanic ID");
+      assert.ok(!ids.has(effect.mechanicId), roster.className + " ultimate mechanic IDs must be unique");
+      ids.add(effect.mechanicId);
+      if (roster.classId !== "aura_knight") {
+        assert.ok(["all_allies", "all_hostiles", "self", "one_target"].includes(effect.scope),
+          roster.className + " ultimate must have an explicit target scope");
+        assert.ok(Array.isArray(effect.statusKeys) && effect.statusKeys.length > 0,
+          roster.className + " ultimate must define its signature statuses");
+      }
+    }
+  }
+});
+
+test("Aura Knight Worlds each have an explicit effect and the revenge World includes boss targets", () => {
+  const aura = catalogue.classes.aura_knight;
+  const worlds = aura.ultimates;
+  assert.equal(worlds.length, 5);
+  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "flame_world").ultimateEffect.persistent);
+  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "absolute_edge_world").ultimateEffect.persistent);
+  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "thousand_steps_world").ultimateEffect.persistent);
+  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "horizon_blade_world").ultimateEffect.persistent);
+  const revenge = worlds.find(skill => skill.ultimateEffect.kind === "revenge_execution");
+  assert.equal(revenge.ultimateEffect.guaranteedKill, true);
+  assert.equal(revenge.ultimateEffect.bossPolicy, "included");
+  assert.equal(revenge.ultimateEffect.validTarget, "any_active_enemy_character");
+});
+
+test("class-specific HP costs scale from max HP and leave one HP by default", () => {
+  const skill = catalogue.classes.blood_mage.active.find(entry => Number(entry.costs?.hpPercent) > 0);
+  assert.ok(skill, "Blood Mage has HP-priced blood magic");
+  const situation = { hp: 50, maxHp: 100, stamina: 100, mana: 100, bp: 10 };
+  const costs = window.GameSkillSystem.resolveSkillCosts(skill, situation);
+  assert.ok(costs.hp >= 4 && costs.hp <= 10);
+  assert.equal(window.GameSkillSystem.canAffordSkillCosts(skill, { ...situation, hp: costs.hp }, costs), false);
+  assert.equal(window.GameSkillSystem.canAffordSkillCosts(skill, { ...situation, hp: costs.hp + 1 }, costs), true);
 });
