@@ -6748,3 +6748,20 @@ Add the following controls to the existing **TEST** menu on the dungeon screen:
 - User confirmed the complete SQL migration ran successfully in Supabase SQL Editor (`Success. No rows returned`, expected for the migration).
 - Project URL and publishable key are present in `cloud-save-config.js`; CI and the GitHub Pages deployment for the current documented `main` head succeeded.
 - Remaining acceptance check: open the deployed game, verify the cloud head is read, create a save, and load it from a second device/browser. Cross-device runtime round-trip is not yet independently verified.
+
+## 2026-12-28 — Rival Demon Lord shared-world context copy-once correction
+
+### Confirmed requirements and acceptance criteria
+
+- During one strategic cycle, a given in-memory rival Demon Lord simulation receives the shared world context at most once for the same context object. Repeated calls to `attachRivalDemonLordDiplomacyContext` for that same simulation/context pair must not deep-clone the canonical shared context over the Lord's current in-progress simulation state.
+- This preserves that Lord's changes across its successive action-discovery and action-execution callbacks. In particular, wallet changes, acquired/sold intelligence, market transactions and delivery-ledger entries, treaties, proposals, history, and country diplomacy updates must survive until the Lord's end-of-cycle merge.
+- The completed Lord's shared-world deltas must still merge into the canonical shared context. A different Lord simulation must attach from that current canonical context and observe already-merged shared changes; its own simulation remains isolated from the first Lord's in-progress state.
+- Keep the existing private-save boundary: shared Adventurer registry, country intelligence, market ledger, and canonical diplomacy remain outside each Lord's private simulation save. Preserve per-Lord private relationships and diplomacy-private state.
+- Apply the targeted cache-key refresh consistently to the page's `rival-runner.js` import, the Worker constructor URL, and the Worker import of `rival-runner.js`.
+- Add regression coverage proving that a repeated attach on the same simulation does not replace its in-progress shared-world edits, that the existing end-of-cycle merge publishes those edits, and that a separate Lord sees the published canonical state.
+- Preserve all strategic decisions, action eligibility, AP costs, turn scheduling, battle/raid behavior, and all existing saved-game data. Do not change the save serialization format, IndexedDB database/schema/version, cloud-save protocol, or introduce a migration.
+
+### Implementation boundary
+
+- Apply Claude's supplied `lord-speed-fix.patch` to the latest `main` source rather than replacing current `rival-runner.js` with the separately supplied older full-file copy.
+- The expected runtime source changes are limited to `rival-runner.js`, `index.html`, and `rival-worker.js`; add the focused regression assertion in `tests/rival-diplomacy-ai.test.cjs`. Record actual verification results and commit references in `IMPLEMENTATION_LOG.md` after implementation.
