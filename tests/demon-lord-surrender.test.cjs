@@ -149,6 +149,7 @@ test("scheduler persists a surrender offer and player acceptance transfers the s
   const { victor, surrendered } = surrenderFixture("dragon");
   victor.id = "player";
   victor.name = "Player Demon Lord";
+  victor.apMax = 1200;
   const engineState = {
     player: victor,
     vassals: victor.vassals,
