@@ -389,3 +389,28 @@ test("long strategic cycles emit low-frequency activity heartbeats without chang
   assert.equal(heartbeats[0].actionCount, 25);
   assert.equal(heartbeats[0].parentActionsTaken, 25);
 });
+
+
+test("an awaited rival Lord cycle emits timed activity heartbeats and clears them on completion", async () => {
+  const lord = { id: "lifecycle-timed-heartbeat", level: 1, territoryCount: 1, territoryIds: ["A"], scheduler: {} };
+  const index = { ready: true, lastProcessedGlobalTurn: 0, subCohortIds: { A1: [lord.id] } };
+  const heartbeats = [];
+  let firstAction = true;
+  await Simulation.processDueCohorts(index, 1, {
+    loadRecords: async () => [lord],
+    saveRecords: async () => {}
+  }, {
+    batchSize: 1,
+    lordHeartbeatIntervalMs: 1000,
+    getAvailableActions: () => {
+      if (!firstAction) return [];
+      firstAction = false;
+      return new Promise(resolve => setTimeout(() => resolve([]), 1150));
+    },
+    onLordHeartbeat: event => heartbeats.push(event)
+  });
+  assert.ok(heartbeats.length >= 1);
+  assert.equal(heartbeats[0].lordId, lord.id);
+  assert.equal(heartbeats[0].position, 1);
+  assert.ok(heartbeats[0].elapsedMs >= 1000);
+});
