@@ -216,3 +216,76 @@ test("declining a diplomacy surrender offer executes the Lord through ordinary c
   assert.equal(world.territoryDemonLordOwners.C, "player");
   assert.equal(victor.surrenderAPBonus, undefined);
 });
+
+
+test("a surviving Demon Lord's severe divine-war defeat creates a persisted combat surrender offer and fires the popup callback", () => {
+  const Scheduler = require("../world-raid-scheduler.js");
+  const victorFixture = surrenderFixture("dragon");
+  const victor = victorFixture.victor;
+  const surrendered = victorFixture.surrendered;
+  victor.id = "player";
+  victor.name = "Player Demon Lord";
+  victor.apMax = 1200;
+  const engineState = {
+    player: victor, vassals: victor.vassals, units: [],
+    meta: { day: 12, turn: 34 }, world: {}
+  };
+  const world = {
+    owners: { C: "chaos", D: "chaos" },
+    territoryDemonLordOwners: { C: surrendered.id, D: surrendered.id },
+    expeditions: {
+      version: 1, nextId: 1,
+      parties: {
+        "war-expedition": {
+          id: "war-expedition", status: "in_transit",
+          destinationTileId: "C", memberIds: ["player"]
+        }
+      },
+      scheduler: {
+        rivalDemonLords: [surrendered],
+        pendingOperations: {}, pendingConquestChoices: {},
+        dungeonSites: [{
+          id: "surrendering-lair", tileId: "C",
+          ownerDemonLordId: surrendered.id, ownerCountryId: "chaos",
+          dungeon: { rooms: [] }
+        }]
+      }
+    }
+  };
+  const war = War.declareDemonLordWar(world, {
+    turn: 1, declaringLord: victor,
+    targetType: "demon_lord", target: { id: surrendered.id }
+  });
+  const scheduler = Scheduler.ensure(world, 12);
+  scheduler.pendingOperations["combat-surrender-operation"] = {
+    id: "combat-surrender-operation",
+    operationType: "rival_raid",
+    rivalId: "player",
+    warId: war.id,
+    warSide: "attacker",
+    mission: "war_attack",
+    targetDemonLordId: surrendered.id,
+    targetSiteId: "surrendering-lair",
+    destinationTileId: "C",
+    expeditionId: "war-expedition",
+    status: "awaiting_tactical_resolution"
+  };
+  let popupOffer = null;
+  const operation = Scheduler.resolveOperation(world, engineState, "combat-surrender-operation", {
+    day: 12,
+    success: true,
+    battleReport: { type: "world_autoresolve", defenderOutcome: "Defeat", attackerOutcome: "Decisive" },
+    attackerRoster: [{ id: "player", status: "active", hp: 1000, maxHp: 1000 }],
+    defenderRoster: [{ id: surrendered.id, status: "active", hp: 95, maxHp: 150 }],
+    onDemonLordSurrenderOffer: offer => { popupOffer = offer; }
+  });
+
+  assert.equal(operation.status, "awaiting_demon_lord_surrender");
+  assert.ok(operation.pendingDemonLordSurrenderId);
+  assert.equal(popupOffer.id, operation.pendingDemonLordSurrenderId);
+  assert.equal(popupOffer.source, "combat");
+  assert.equal(popupOffer.surrenderingDemonLordId, surrendered.id);
+  assert.equal(popupOffer.receivingDemonLordId, "player");
+  assert.equal(surrendered.status, "active", "the surviving Lord is not killed while the decision is pending");
+  assert.equal(Scheduler.getPendingDemonLordSurrenders(world, 12).length, 1);
+});
