@@ -48,6 +48,8 @@
     state.requests=list(state.requests);
     state.pendingOperations=object(state.pendingOperations);
     state.pendingConquestChoices=object(state.pendingConquestChoices);
+    state.pendingDemonLordSurrenders=object(state.pendingDemonLordSurrenders);
+    state.surrenderHistory=list(state.surrenderHistory);
     state.history=list(state.history);
     state.events=list(state.events);
     state.dungeonSites=list(state.dungeonSites);
@@ -2123,6 +2125,302 @@
     return result;
   }
 
+  function demonLordRecord(state,engineState,lordId) {
+    const key = String(lordId || "");
+    return key === "player" ? (engineState?.player || null) :
+      list(state?.rivalDemonLords).find(lord => String(lord?.id || "") === key) || null;
+  }
+  function demonLordIsAvailable(lord) {
+    const status = String(lord?.status || "active").toLowerCase();
+    return !!lord && !!lord.id &&
+      !["dead","defeated","captured","absorbed","retired","inactive","vassalized","surrendered"].includes(status) &&
+      number(lord.hp, lord.maxHp ?? 1) > 0;
+  }
+  function surrenderRoster(lord,engineState) {
+    if (!lord) return;
+    if (String(lord.id) === "player") {
+      lord.vassals = list(engineState?.vassals);
+      lord.units = list(engineState?.units);
+      lord.armies = { ...(lord.armies || {}), stacks: list(engineState?.units) };
+    } else {
+      lord.vassals = list(lord.vassals);
+      lord.armies = { ...(lord.armies || {}), stacks: list(lord.armies?.stacks || lord.units || []) };
+    }
+  }
+  function createDemonLordSurrenderOffer(world,engineState,surrenderingLordId,receivingDemonLordId,options={}) {
+    const day = Math.max(1,Math.floor(number(options.day,engineState?.meta?.day||1)));
+    const state = ensure(world,day);
+    const surrendering = demonLordRecord(state,engineState,surrenderingLordId);
+    const receiving = demonLordRecord(state,engineState,receivingDemonLordId);
+    if (!demonLordIsAvailable(surrendering) || !demonLordIsAvailable(receiving) ||
+        String(surrendering.id) === String(receiving.id)) {
+      throw new Error("Both Demon Lords must be alive, independent, and on opposing sides to create a surrender offer.");
+    }
+    const existing = Object.values(state.pendingDemonLordSurrenders).find(offer =>
+      offer && offer.status === "pending" &&
+      String(offer.surrenderingDemonLordId) === String(surrendering.id) &&
+      String(offer.receivingDemonLordId) === String(receiving.id));
+    if (existing) return clone(existing);
+    const id = nextId(state,"demon-lord-surrender");
+    const offer = {
+      id,
+      status: "pending",
+      source: options.source === "combat" ? "combat" : "diplomacy",
+      surrenderingDemonLordId: String(surrendering.id),
+      surrenderingDemonLordName: String(surrendering.name || "Demon Lord"),
+      receivingDemonLordId: String(receiving.id),
+      receivingDemonLordName: String(receiving.name || "Demon Lord"),
+      createdDay: day,
+      warId: options.warId ? String(options.warId) : null,
+      operationId: options.operationId ? String(options.operationId) : null,
+      losingSide: options.losingSide === "attacker" || options.losingSide === "defender" ? options.losingSide : null,
+      battleOutcome: options.battleOutcome ? clone(options.battleOutcome) : null,
+      resolvedDay: null,
+      accepted: null
+    };
+    state.pendingDemonLordSurrenders[id] = offer;
+    state.surrenderHistory.unshift({
+      id: nextId(state,"surrender-history"),offerId:id,day,type:"offered",
+      surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id),source:offer.source
+    });
+    appendHistory(state,{
+      day,type:"demon_lord_surrender_offered",offerId:id,
+      surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id),source:offer.source
+    });
+    logEvent(state,engineState,day,"demon_lord_surrender_offered",
+      offer.surrenderingDemonLordName+" has offered to surrender to "+offer.receivingDemonLordName+".",
+      {offerId:id,surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id),source:offer.source});
+    if (typeof options.onOffer === "function") options.onOffer(clone(offer));
+    return clone(offer);
+  }
+  function rivalAcceptsDemonLordSurrender(receiving,surrendering,options={}) {
+    if (!warManagement?.canAcceptDemonLordSurrender ||
+        !warManagement.canAcceptDemonLordSurrender(receiving,surrendering,{
+          day:options.day,groupId:"surrender-"+String(surrendering?.id||"")
+        })) return false;
+    const traits = object(receiving?.nationalLeadership?.traits || receiving?.personality?.traits || receiving?.personality);
+    const diplomacy = number(traits.diplomacy,50);
+    const pragmatism = number(traits.pragmatism,50);
+    const caution = number(traits.caution,50);
+    const greed = number(traits.greed,50);
+    const aggression = number(traits.aggression,50);
+    const ambition = number(traits.ambition,50);
+    const score = 50 + (diplomacy-50)*0.15 + (pragmatism-50)*0.3 +
+      (caution-50)*0.2 + (greed-50)*0.1 - (aggression-50)*0.25 - (ambition-50)*0.1;
+    return score >= 50;
+  }
+  function surrenderUnitsByTerritory(lord,territories) {
+    const selected = new Set(territories.map(String));
+    const result = Object.fromEntries(territories.map(tile => [String(tile),[]]));
+    const roster = [
+      ...list(lord?.vassals),
+      ...list(lord?.units),
+      ...list(lord?.members),
+      ...list(lord?.armies?.stacks)
+    ];
+    const seen = new Set();
+    for (const unit of roster) {
+      const id = String(unit?.id || "");
+      if (!id || id === String(lord?.id) || seen.has(id) ||
+          unit?.isDemonLord === true || unit?._raidMemberType === "demon_lord") continue;
+      seen.add(id);
+      const requested = String(unit.territoryId || unit.stationTerritoryId ||
+        unit.assignedTerritoryId || unit.homeTerritoryId || lord?.tileId || territories[0] || "");
+      const tile = selected.has(requested) ? requested : String(territories[0] || "");
+      if (tile && result[tile]) result[tile].push(unit);
+    }
+    return result;
+  }
+  function settleDiplomaticSurrenderExecution(world,engineState,state,offer,surrendering,receiving,day) {
+    surrenderRoster(surrendering,engineState);
+    surrenderRoster(receiving,engineState);
+    const territories = [...new Set(list(surrendering.territoryIds || [surrendering.homeTerritoryId]).map(String).filter(Boolean))];
+    if (!territories.length) throw new Error("The surrendering Demon Lord no longer has any holdings to settle.");
+    const unitsByTerritory = surrenderUnitsByTerritory(surrendering,territories);
+    const wasPlayerVictor = String(receiving.id) === "player";
+    const wasPlayerDefeated = String(surrendering.id) === "player";
+    const result = warManagement.resolveDemonLordDefeat(world,{
+      defeatedLord:surrendering,
+      victoriousDemonLord:receiving,
+      reason:"direct_kill",
+      killerType:"demon_lord_or_vassal",
+      victorCountryId:receiving.countryId||receiving.id,
+      remainingTerritories:territories,
+      unitsByTerritory,
+      territoryChoice:"absorb",
+      absorb:true,
+      registry:registryOf(engineState),
+      world,
+      day,
+      turn:day*3
+    });
+    if (wasPlayerDefeated) {
+      engineState.vassals = [];
+      engineState.units = [];
+    }
+    if (wasPlayerVictor) {
+      engineState.vassals = list(receiving.vassals);
+      engineState.units = list(receiving.armies?.stacks);
+      delete receiving.armies;
+    }
+    return result;
+  }
+  function resolveDemonLordSurrenderOffer(world,engineState,offerId,accept,day,options={}) {
+    const currentDay = Math.max(1,Math.floor(number(day,engineState?.meta?.day||1)));
+    const state = ensure(world,currentDay);
+    const offer = state.pendingDemonLordSurrenders[String(offerId)];
+    if (!offer || offer.status !== "pending") throw new Error("This Demon Lord surrender offer is no longer pending.");
+    const surrendering = demonLordRecord(state,engineState,offer.surrenderingDemonLordId);
+    const receiving = demonLordRecord(state,engineState,offer.receivingDemonLordId);
+    if (!demonLordIsAvailable(surrendering) || !demonLordIsAvailable(receiving)) {
+      offer.status = "invalidated";
+      offer.resolvedDay = currentDay;
+      throw new Error("The surrender offer is no longer valid because one of the Demon Lords is no longer alive and independent.");
+    }
+    if (accept === true) {
+      if (!warManagement?.resolveDemonLordSurrender ||
+          !warManagement.canAcceptDemonLordSurrender(receiving,surrendering,{
+            day:currentDay,groupId:"surrender-"+String(surrendering.id)
+          })) {
+        throw new Error("Accepting surrender requires level 5, an eligible new overseer, and a separate living Vassal remaining in the main group.");
+      }
+      surrenderRoster(surrendering,engineState);
+      surrenderRoster(receiving,engineState);
+      const wasPlayerVictor = String(receiving.id) === "player";
+      const wasPlayerDefeated = String(surrendering.id) === "player";
+      const territories = [...new Set(list(surrendering.territoryIds || [surrendering.homeTerritoryId]).map(String).filter(Boolean))];
+      const groupId = "surrender-"+String(surrendering.id);
+      const settlement = warManagement.resolveDemonLordSurrender(world,{
+        surrenderingLord:surrendering,
+        receivingDemonLord:receiving,
+        offerId:String(offer.id),
+        groupId,
+        victorCountryId:receiving.countryId||receiving.id,
+        registry:registryOf(engineState),
+        world,
+        day:currentDay,
+        dungeonSites:state.dungeonSites
+      });
+      if (wasPlayerDefeated) {
+        engineState.vassals = [];
+        engineState.units = [];
+        engineState.player.status = "vassalized";
+      }
+      if (wasPlayerVictor) {
+        engineState.vassals = list(receiving.vassals);
+        engineState.units = list(receiving.armies?.stacks);
+        delete receiving.armies;
+      }
+      if (offer.operationId) {
+        const operation = state.pendingOperations[String(offer.operationId)];
+        if (operation) {
+          operation.status = "resolved";
+          operation.resolvedDay = currentDay;
+          operation.success = true;
+          operation.result = "demon_lord_surrender_accepted";
+          delete operation.pendingDemonLordSurrenderId;
+          const expedition = world?.expeditions?.parties?.[String(operation.expeditionId)];
+          if (expedition) {
+            expedition.status = "arrived";
+            expedition.missionStatus = "surrendered";
+            expedition.returnedDay = currentDay;
+            expedition.resolvedDay = currentDay;
+          }
+        }
+      }
+      if (offer.warId && warManagement) {
+        const war = warManagement.getWar(world,offer.warId,currentDay*3);
+        if (war && war.status === "active") {
+          for (const territoryId of territories) {
+            if (war.territoryChanges.some(change => String(change.territoryId) === String(territoryId))) continue;
+            warManagement.recordTerritoryChange(world,war.id,{
+              territoryId,
+              fromOwnerId:null,
+              toOwnerId:receiving.countryId||receiving.id,
+              fromAlignment:"chaos",
+              toAlignment:"chaos"
+            },currentDay*3);
+          }
+          war.status = "settled";
+          war.settledTurn = currentDay*3;
+          war.result = "demon_lord_surrender";
+          war.events = list(war.events);
+          war.events.push({turn:currentDay*3,type:"demon_lord_surrender_accepted",offerId:String(offer.id)});
+        }
+      }
+      offer.status = "accepted";
+      offer.accepted = true;
+      offer.resolvedDay = currentDay;
+      offer.settlement = {
+        surrenderedDemonLordId:settlement.surrenderedLordId,
+        receivingDemonLordId:settlement.victorId,
+        territories:settlement.transferredTerritories,
+        vassalId:settlement.vassal.id,
+        groupId:settlement.group.id,
+        maximumAPBonus:settlement.maximumAPBonus
+      };
+      state.surrenderHistory.unshift({
+        id:nextId(state,"surrender-history"),offerId:String(offer.id),day:currentDay,type:"accepted",
+        surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id),
+        vassalId:settlement.vassal.id,groupId:settlement.group.id,maximumAPBonus:100
+      });
+      appendHistory(state,{day:currentDay,type:"demon_lord_surrender_accepted",offerId:String(offer.id),
+        surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id),
+        vassalId:settlement.vassal.id,groupId:settlement.group.id,territories:settlement.transferredTerritories});
+      logEvent(state,engineState,currentDay,"demon_lord_surrender_accepted",
+        surrendering.name+" surrendered and became an A-rank "+settlement.vassal.race+" Vassal of "+receiving.name+".",
+        {offerId:String(offer.id),surrenderingDemonLordId:String(surrendering.id),
+         receivingDemonLordId:String(receiving.id),vassalId:settlement.vassal.id,groupId:settlement.group.id,
+         territories:settlement.transferredTerritories,maximumAPBonus:100});
+      if (typeof options.onResolved === "function") options.onResolved(clone(offer));
+      return {accepted:true,offer:clone(offer),settlement};
+    }
+
+    const operation = offer.operationId ? state.pendingOperations[String(offer.operationId)] : null;
+    if (operation && offer.battleOutcome) {
+      const battleOutcome = clone(offer.battleOutcome);
+      battleOutcome.day = currentDay;
+      battleOutcome.warMetricsApplied = true;
+      battleOutcome.surrenderResolvedOfferId = String(offer.id);
+      if (offer.losingSide === "attacker") battleOutcome.attackerLordKilled = true;
+      else battleOutcome.defenderLordKilled = true;
+      operation.status = "awaiting_tactical_resolution";
+      operation.surrenderResolvedOfferId = String(offer.id);
+      delete operation.pendingDemonLordSurrenderId;
+      offer.status = "declined";
+      offer.accepted = false;
+      offer.resolvedDay = currentDay;
+      const result = resolveOperation(world,engineState,operation.id,battleOutcome);
+      state.surrenderHistory.unshift({
+        id:nextId(state,"surrender-history"),offerId:String(offer.id),day:currentDay,type:"declined",
+        surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id)
+      });
+      appendHistory(state,{day:currentDay,type:"demon_lord_surrender_declined",offerId:String(offer.id),
+        surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id)});
+      logEvent(state,engineState,currentDay,"demon_lord_surrender_declined",
+        receiving.name+" declined "+surrendering.name+"'s surrender and ordered his execution.",
+        {offerId:String(offer.id),surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id)});
+      if (typeof options.onResolved === "function") options.onResolved(clone(offer));
+      return {accepted:false,offer:clone(offer),result};
+    }
+
+    const execution = settleDiplomaticSurrenderExecution(world,engineState,state,offer,surrendering,receiving,currentDay);
+    offer.status = "declined";
+    offer.accepted = false;
+    offer.resolvedDay = currentDay;
+    offer.execution = { defeatedLordId:String(execution.defeatedLordId),victorId:String(execution.victorId) };
+    state.surrenderHistory.unshift({
+      id:nextId(state,"surrender-history"),offerId:String(offer.id),day:currentDay,type:"declined",
+      surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id)
+    });
+    appendHistory(state,{day:currentDay,type:"demon_lord_surrender_declined",offerId:String(offer.id),
+      surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id)});
+    logEvent(state,engineState,currentDay,"demon_lord_surrender_declined",
+      receiving.name+" declined "+surrendering.name+"'s surrender and executed him.",
+      {offerId:String(offer.id),surrenderingDemonLordId:String(surrendering.id),receivingDemonLordId:String(receiving.id)});
+    if (typeof options.onResolved === "function") options.onResolved(clone(offer));
+    return {accepted:false,offer:clone(offer),execution};
+  }
   function resolveOperation(world,engineState,operationIdOrExpeditionId,outcome={}){
     const day=Math.max(1,Math.floor(number(outcome.day,engineState?.meta?.day||1))),state=ensure(world,day),registry=registryOf(engineState);
     const operation=Object.values(state.pendingOperations).find(item=>item.id===String(operationIdOrExpeditionId)||item.expeditionId===String(operationIdOrExpeditionId));
