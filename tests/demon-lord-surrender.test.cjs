@@ -142,3 +142,76 @@ test("surrender acceptance fails without a separate living Vassal in the main gr
   assert.deepEqual(victor, beforeVictor);
   assert.deepEqual(surrendered, beforeSurrendered);
 });
+
+
+test("scheduler persists a surrender offer and player acceptance transfers the surrendered rival into the live Vassal roster", () => {
+  const Scheduler = require("../world-raid-scheduler.js");
+  const { victor, surrendered } = surrenderFixture("dragon");
+  victor.id = "player";
+  victor.name = "Player Demon Lord";
+  const engineState = {
+    player: victor,
+    vassals: victor.vassals,
+    units: [],
+    meta: { day: 12, turn: 34 },
+    world: {}
+  };
+  const world = {
+    owners: { C: "chaos", D: "chaos" },
+    territoryDemonLordOwners: { C: surrendered.id, D: surrendered.id },
+    expeditions: {
+      version: 1,
+      nextId: 1,
+      parties: {},
+      scheduler: {
+        rivalDemonLords: [surrendered],
+        pendingOperations: {},
+        pendingConquestChoices: {}
+      }
+    }
+  };
+
+  const offer = Scheduler.offerDemonLordSurrender(world, engineState, surrendered.id, "player", {
+    source: "combat", day: 12, warId: "war-test"
+  });
+  assert.equal(offer.status, "pending");
+  assert.equal(offer.source, "combat");
+  assert.equal(Scheduler.getPendingDemonLordSurrenders(world, 12).length, 1);
+
+  const result = Scheduler.resolveDemonLordSurrenderOffer(world, engineState, offer.id, true, 12);
+  assert.equal(result.accepted, true);
+  assert.equal(result.offer.status, "accepted");
+  assert.equal(result.settlement.maximumAPBonus, 100);
+  assert.equal(engineState.player.surrenderAPBonus, 100);
+  assert.equal(engineState.player.apMax, 1300);
+  assert.ok(engineState.vassals.some(item => item.id === surrendered.id && item.rank === "A" && item.race === "dragon"));
+  assert.equal(surrendered.status, "vassalized");
+  assert.deepEqual(surrendered.territoryIds, []);
+  assert.equal(Scheduler.getPendingDemonLordSurrenders(world, 12).length, 0);
+  assert.throws(() => Scheduler.resolveDemonLordSurrenderOffer(world, engineState, offer.id, true, 12), /no longer pending/);
+});
+
+test("declining a diplomacy surrender offer executes the Lord through ordinary conquest settlement", () => {
+  const Scheduler = require("../world-raid-scheduler.js");
+  const { victor, surrendered } = surrenderFixture("vampiric");
+  victor.id = "player";
+  const engineState = { player: victor, vassals: victor.vassals, units: [], meta: { day: 12, turn: 34 }, world: {} };
+  const world = {
+    owners: { C: "chaos", D: "chaos" },
+    territoryDemonLordOwners: { C: surrendered.id, D: surrendered.id },
+    expeditions: {
+      version: 1, nextId: 1, parties: {},
+      scheduler: { rivalDemonLords: [surrendered], pendingOperations: {}, pendingConquestChoices: {} }
+    }
+  };
+  const offer = Scheduler.offerDemonLordSurrender(world, engineState, surrendered.id, "player", {
+    source: "diplomacy", day: 12
+  });
+  const result = Scheduler.resolveDemonLordSurrenderOffer(world, engineState, offer.id, false, 12);
+  assert.equal(result.accepted, false);
+  assert.equal(result.offer.status, "declined");
+  assert.equal(surrendered.status, "dead");
+  assert.deepEqual(surrendered.territoryIds, []);
+  assert.equal(world.territoryDemonLordOwners.C, "player");
+  assert.equal(victor.surrenderAPBonus, undefined);
+});
