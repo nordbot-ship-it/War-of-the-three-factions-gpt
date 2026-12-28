@@ -1873,3 +1873,34 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 - No game save serialization format, IndexedDB schema/version, cloud-save protocol, persistent record layout, or migration changed.
 - Claude's supplied standalone `rival-runner.js` was not copied over the newer `main` file; the patch's small targeted change was applied to current source so unrelated newer code was retained.
 - The 566-test CI run verifies regression and syntax behavior. Claude's reported synthetic Lords-per-five-seconds benchmark was not independently reproduced by this CI run, and the user's live save has not yet been benchmarked in a browser. Verify actual in-game Lords-per-five-seconds after deployment.
+
+
+## 2026-12-28 — Resilient starting-skill catalogue loading after HTTP 503
+
+**Status:** Implemented on `main`, all automated checks passed, and the GitHub Pages deployment succeeded.  
+**Requirements-first specification commit:** `67d811060753551e44d68c9012bcb6a6a9347521`.  
+**Implementation commit:** `64b31d4e8076444fe21c5c8a5a8ce92187c33ee8`.  
+**CI:** [Tactical skill AI checks run #1845](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52231590911) — **568 passed, 0 failed**. Main JavaScript syntax checks and the embedded dungeon UI script syntax check passed.  
+**Pages deployment:** [Run #2906](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52231589093) — succeeded for the implementation commit. Published URL: https://nordbot-ship-it.github.io/War-of-the-three-factions-gpt/
+
+### Implemented
+
+- Kept `data/class_catalogue.json.gz.b64` as the preferred remote source and added a bounded three-attempt retry policy for transient/network/server errors, with short increasing delays.
+- Embedded the current compressed catalogue (the same current 185-class data asset) in `class-catalogue.js`. When the remote request repeatedly fails or the returned asset cannot be decoded/validated, the loader now uses the bundled data rather than leaving starting-skill selection unavailable.
+- Both remote and bundled paths use the same gzip decoder and 185-class validation. The loader builds `GameSkillCatalogue`, resolves `GameClassCatalogReady`, and sets `GameClassCatalogLoaded` for the successful source. It records `GameClassCatalogSource` and a fallback reason for diagnosis.
+- Refreshed the dungeon iframe and class-catalogue script cache keys to `class-catalogue-fallback-20261228-1`.
+- Added two browser-loader regressions: three consecutive HTTP 503 responses still produce the full catalogue and exactly ten S-rank Aura Knight active starting skills; a valid remote response remains the preferred path.
+
+### Files changed
+
+- Runtime loader and bundled data: `class-catalogue.js`.
+- Runtime cache keys: `index.html`, `dev.html`.
+- Regression coverage: `tests/player-character-creation.test.cjs`.
+- Requirements and acceptance criteria were recorded in `IMPLEMENTATION_SPEC.md` before source changes; this entry records completion and verification.
+
+### Compatibility and verification limits
+
+- No skill definitions, names, IDs, costs, progression, or character-creation validation rules were changed.
+- No save payload, save serialization, IndexedDB schema/version, cloud-save protocol, or migration was changed.
+- CI explicitly simulated the static asset returning HTTP 503 on all three remote attempts and verified that the bundled fallback still builds the 185-class catalogue and the ten valid starting-skill options. It also verified that a valid remote response is used without falling back.
+- GitHub Pages published the verified commit successfully. A separate manual browser session reproducing the user's original click path was not performed; the failure condition is covered by the automated loader integration test.
