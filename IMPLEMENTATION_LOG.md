@@ -1516,3 +1516,40 @@ If requirements cannot be recovered, the specification must mark the task **BLOC
 - Runtime bridge/cache refresh: `f5e03aeb18ab2f5aa1eab55312afb0fc9accd293`, `28674cef476f1f484e239d0f77f10f7af84226a9`.
 - Scheduler/engine regression tests: `54d3fd9f5aa9ebb4cc78fecdf8efd6df0404e2c5`, `70553799f278eeeb99981fcfc4c5738bdd088ca1`, `2e8675756ac8c2b3f5a2707c0a92245bdaaea36c`, `0e445be40204ad18526fcd1db184da9cfed765bf`.
 - Lasting system/design documentation: `717068554db653415e9be9fbbe7226dce4b62f32`, `0c977b992aaac2f14b238cf6dcd80e5346106ac3`.
+## 2026-12-27 — Dungeon TEST menu debug controls
+
+**Status:** Implemented and verified on main.
+**Requirements-first specification:** 4f9ec2a17aea0583bbd651d51e07e9310dfe3621.
+**Final code/test head:** f1e8895014310d6f17e245e3c056acf7334ca06a.
+**CI verification:** Tactical skill AI checks run #1667 (run ID 52192494003): **505 tests passed, 0 failed**. Engine JavaScript syntax and inline index.html / embedded dev.html syntax checks passed.
+
+### Behavior implemented
+
+- Added five development-only controls to the dungeon TEST tab: Set Level 10, Set Level 1, Reveal All World Intel, Wipe Player Intel, and Infinite AP ON/OFF.
+- The level shortcuts set exactly level 10 or level 1, bypass XP/kill gates, reset current XP, and recalculate the next XP threshold. They do not alter SP, AP capacity, DP capacity, skills, kills, race choice, or territory progress.
+- Infinite AP ON sets current player AP to 1,000,000. OFF restores current AP to the normal AP maximum. The existing AP spending logic remains in use.
+- Reveal All World Intel reads every rival Demon Lord from the active persistent cohort database, builds read-only fact summaries, and writes complete player-owned dossiers for every registered country/ruler, Adventurer party/member, and rival Demon Lord. Dossiers are marked level 5 / 100% confidence and receive a summary report.
+- The Intelligence screen now shows acquired dossier totals for countries/rulers, parties, and rival Demon Lords.
+- Wipe Player Intel clears player-owned reports, dossiers, bestiary discoveries, player hidden-signal discovery markers, and player-keyed market delivery ledger entries. It preserves ORDER/NPC intelligence, other owners' delivery state, active field operations, and Knowledge-derived lore/mechanics.
+- Refreshed the dungeon engine and iframe cache tokens so the latest TEST menu loads.
+
+### Files changed
+
+- Runtime/gameplay: engine.js, index.html, dev.html.
+- Tests/CI: tests/dungeon-test-menu.test.cjs, .github/workflows/tactical-skill-ai.yml.
+- Documentation: IMPLEMENTATION_SPEC.md and this log entry.
+
+### Save compatibility
+
+- No save-format/version, engine state schema, or IndexedDB schema/version migration was introduced. The AP value and player intelligence records continue to use the existing serialized game state.
+
+### Implementation commits
+
+- Requirements-first specification: 4f9ec2a17aea0583bbd651d51e07e9310dfe3621.
+- Engine actions and player dossier support: 46841c3644e0e062c795ac0652c6907ac9dde33a.
+- Persistent rival Lord cohort lookup and snapshots: 07f5c8970a09a07fca87e6feb9ba51cc87eeeae8.
+- TEST menu UI and wiring: 260f274d704913dffdc7f3d7fbcc99d07109ffec.
+- Regression tests: cffe84da739a30cae5a8ea8d021a795627680caa.
+- Cache refreshes: 540eb86de2d4fce81c7be3eca0fd5cb316a9e569, ec075a78da57a14333b09e7788c8baeed29ab06b.
+- CI test inclusion: f1e8895014310d6f17e245e3c056acf7334ca06a.
+- Final CI: run #1667 / 52192494003 — 505 passed, 0 failed.
