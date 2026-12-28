@@ -16,6 +16,7 @@ global.window = {
 
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
+require("../class-skill-profiles.js");
 require("../skill-system.js");
 
 const classDataPath = path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64");
