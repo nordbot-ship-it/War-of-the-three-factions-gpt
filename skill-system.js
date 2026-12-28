@@ -877,7 +877,7 @@
         const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S");
         if(!currentClass||currentClass.className!=="Swordsman"||String(currentClass.rank).toUpperCase()!=="E"||!target)
           throw new Error("Vlad Soara's guaranteed Swordsman-to-Aura Knight story specialization is unavailable in the current class catalogue.");
-        specialize(unit,target.classId,catalogue,50,{storyException:true,preserveStatRanks:true});
+        specialize(unit,target,catalogue,50,{storyException:true,preserveStatRanks:true});
       }else rollSpecialization(unit,catalogue);
       return advance(unit,level,catalogue);
     }
