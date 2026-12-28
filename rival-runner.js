@@ -91,7 +91,7 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
   actor.knownDungeonIds = [...new Set(actor.knownDungeonIds.map(String))];
  else if (Array.isArray(existing.knownDungeonIds))
   actor.knownDungeonIds = [...existing.knownDungeonIds];
- actor.currentExpeditionId = existing.currentExpeditionId || null;
+ actor.currentExpeditionId = existing.currentExpeditionId || actor.currentExpeditionId || null;
  actor.divineWarCooldownUntilTurn=Math.max(Number(actor.divineWarCooldownUntilTurn)||0,Number(existing.divineWarCooldownUntilTurn)||0);
  actor.divineWarAPLockStartTurn=Math.max(Number(actor.divineWarAPLockStartTurn)||0,Number(existing.divineWarAPLockStartTurn)||0);
  actor.divineWarAPLockUntilTurn=Math.max(Number(actor.divineWarAPLockUntilTurn)||0,Number(existing.divineWarAPLockUntilTurn)||0);
@@ -134,12 +134,14 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  }
  // Party-slot rosters are scheduler-owned deployment state. Cohort actor
  // refreshes must not reassign Vassals that are already deployed in another group.
- actor.raidPartyMemberIds = existing.raidPartyMemberIds
-  ? JSON.parse(JSON.stringify(existing.raidPartyMemberIds))
-  : (actor.raidPartyMemberIds ? JSON.parse(JSON.stringify(actor.raidPartyMemberIds)) : {});
- actor.warPartyMemberIds = existing.warPartyMemberIds
-  ? JSON.parse(JSON.stringify(existing.warPartyMemberIds))
-  : (actor.warPartyMemberIds ? JSON.parse(JSON.stringify(actor.warPartyMemberIds)) : {});
+ actor.raidPartyMemberIds = {
+  ...(actor.raidPartyMemberIds ? JSON.parse(JSON.stringify(actor.raidPartyMemberIds)) : {}),
+  ...(existing.raidPartyMemberIds ? JSON.parse(JSON.stringify(existing.raidPartyMemberIds)) : {})
+ };
+ actor.warPartyMemberIds = {
+  ...(actor.warPartyMemberIds ? JSON.parse(JSON.stringify(actor.warPartyMemberIds)) : {}),
+  ...(existing.warPartyMemberIds ? JSON.parse(JSON.stringify(existing.warPartyMemberIds)) : {})
+ };
  return actor;
 }
 function getMissingRivalDemonLordIds(index, registeredActors = []) {
