@@ -2915,33 +2915,103 @@
       goals.some(goal=>["contain_chaos","preserve_order","secure_borders"].includes(goal))||
       number(candidate.reputation,50)>=75;
   }
-  function processRivalDivineWarDeclarations(world,engineState,state,day,rivalDemonLordIds=null){
+  function rivalDemonLordMilitaryPower(lord){
+    const rankValue={F:1,E:2,D:3,C:5,B:8,A:13,S:21};
+    const units=list(lord?.members||lord?.army).filter(unit=>unit&&
+      !["dead","defeated","captured","inactive"].includes(String(unit.status||"active").toLowerCase()));
+    const memberPower=units.reduce((sum,unit)=>sum+
+      4+(rankValue[String(unit.overallRank||unit.rank||"F").toUpperCase()]||1)*3+
+      Math.max(1,number(unit.level,1))*.35,0);
+    const stacks=list(lord?.armies?.stacks||lord?.stacks).filter(stack=>stack&&
+      !["dead","defeated","captured","inactive"].includes(String(stack.status||"active").toLowerCase()));
+    const stackPower=stacks.reduce((sum,stack)=>{
+      const count=Math.max(0,number(stack.count,1));
+      return sum+count*(2+(rankValue[String(stack.overallRank||stack.rank||"F").toUpperCase()]||1)*1.5+
+        Math.max(1,number(stack.level,1))*.08);
+    },0);
+    const rank=rankValue[String(lord?.rank||"E").toUpperCase()]||2;
+    return Math.max(1,memberPower+stackPower+rank*4+Math.max(1,number(lord?.level,1))*.75);
+  }
+  function rivalDemonLordWarOpportunityScore(world,tiles,attacker,target){
+    const targetTerritories=[...new Set(list(target?.territoryIds).map(String).concat(target?.tileId?[String(target.tileId)]:[]))];
+    const origin=String(attacker?.tileId||list(attacker?.territoryIds)[0]||"");
+    const destination=String(target?.tileId||targetTerritories[0]||"");
+    const measuredDistance=estimateDistance(world,tiles,origin,destination,{});
+    const distance=Number.isFinite(measuredDistance)?Math.max(0,measuredDistance):1;
+    const attackerPower=rivalDemonLordMilitaryPower(attacker),targetPower=rivalDemonLordMilitaryPower(target);
+    const strengthRatio=attackerPower/Math.max(1,targetPower);
+    const vulnerability=clamp(.45+strengthRatio*.42,.25,2.4);
+    const criticalTiles=targetTerritories.filter(tileId=>
+      ["city","port","castle","capital"].includes(String(world?.tileSets?.[tileId]||"").toLowerCase())).length;
+    const holdingValue=1+Math.log2(1+targetTerritories.length)*.16+criticalTiles*.12+
+      Math.max(0,number(target?.level,1)-number(attacker?.level,1))*.012;
+    const relation=attacker?.relationships?.[String(target?.id)]||
+      attacker?.relationships?.[String(target?.name)]||
+      attacker?.diplomacy?.relationships?.[String(target?.id)]||{};
+    const trust=clamp(number(relation.trust??relation.Trust,50),0,100);
+    const fear=clamp(number(relation.fear??relation.Fear,0),0,100);
+    const hostility=clamp(1+(fear-trust)*.002,.72,1.28);
+    const style=String(attacker?.playstyle?.id||attacker?.playstyleId||"");
+    const preferred=list(attacker?.playstyle?.preferredActions).map(String);
+    const analysesOpportunity=style==="intel_broker"||preferred.includes("war_opportunity_analysis");
+    const seeksExpansion=style==="intel_broker"||preferred.includes("opportunistic_expansion");
+    const preference=(analysesOpportunity?1.12:1)*(seeksExpansion?1.12+.12*Math.min(1,strengthRatio/2):1);
+    const proximity=1/(1+distance*.055);
+    return Math.max(.01,vulnerability*holdingValue*hostility*preference*proximity);
+  }
+  function processRivalDivineWarDeclarations(world,engineState,state,day,rivalDemonLordIds=null,tiles=null){
     if(!warManagement)return [];
     const currentTurn=Math.max(1,Math.floor(number(day,1)*3));
     const dueRivalIds=Array.isArray(rivalDemonLordIds)?new Set(rivalDemonLordIds.map(String)):null;
-    const rivals=list(state.rivalDemonLords).filter(lord=>!dueRivalIds||dueRivalIds.has(String(lord?.id||""))),
-      countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
-    const eligibleRivals=rivals.filter(lord=>lord&&
+    const allRivals=list(state.rivalDemonLords).filter(Boolean);
+    const decisionRivals=dueRivalIds
+      ?allRivals.filter(lord=>dueRivalIds.has(String(lord.id||"")))
+      :allRivals;
+    const countries=Object.values(registryOf(engineState)?.countries||{}),declared=[];
+    const activeRival=(lord)=>lord&&
       !["dead","inactive","vassalized","surrendered"].includes(String(lord.status||"active").toLowerCase())&&
-      list(lord.territoryIds).length>0&&Number(lord.level)>=10&&
+      [...new Set(list(lord.territoryIds).map(String).concat(lord.tileId?[String(lord.tileId)]:[]))].length>0;
+    const eligibleActors=decisionRivals.filter(lord=>activeRival(lord)&&Number(lord.level)>=10&&
       !warManagement.activeWarsForLord(world,lord.id,currentTurn).length&&
       currentTurn>Math.max(Number(lord.divineWarCooldownUntilTurn)||0,Number(world?.wars?.declarationCooldowns?.[String(lord.id)])||0));
-    for(const lord of eligibleRivals){
+    for(const lord of eligibleActors){
+      if(warManagement.activeWarsForLord(world,lord.id,currentTurn).length)continue;
       const aggression=clamp(number(lord.nationalLeadership?.traits?.aggression,50),0,100);
       const ambition=clamp(number(lord.nationalLeadership?.traits?.ambition,50),0,100);
-      const chance=0.002+aggression*0.00016+ambition*0.00008;
+      const chance=.002+aggression*.00016+ambition*.00008;
       if(roll(world,String(lord.id)+"|divine-war-decision",day)>=chance)continue;
       const humanTargets=countries.filter(country=>country&&String(country.factionAlignment||"").toLowerCase()!=="chaos"&&
         list(country.territoryIds).length>0);
-      const rivalTargets=eligibleRivals.filter(other=>String(other.id)!==String(lord.id)&&
-        !warManagement.isProtectedFromOutside(world,{type:"demon_lord",id:String(other.id)},currentTurn));
-      const preferDemonLord=aggression>=82&&rivalTargets.length>0&&roll(world,String(lord.id)+"|war-target-kind",day)<0.35;
-      const selected=preferDemonLord
-        ?rivalTargets[Math.floor(roll(world,String(lord.id)+"|war-target",day)*rivalTargets.length)]
-        :humanTargets[Math.floor(roll(world,String(lord.id)+"|war-target",day)*Math.max(1,humanTargets.length))];
-      if(!selected)continue;
+      // The actor must be due for its own decision, but valid targets come from the
+      // complete registered world population, including other cohorts.
+      const rivalTargets=allRivals.filter(other=>activeRival(other)&&String(other.id)!==String(lord.id)&&
+        !warManagement.activeWarsForLord(world,other.id,currentTurn).length&&
+        !warManagement.isProtectedFromOutside(world,{type:"demon_lord",id:String(other.id)},currentTurn))
+        .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+      const style=String(lord.playstyle?.id||lord.playstyleId||"");
+      const preferred=list(lord.playstyle?.preferredActions).map(String);
+      const opportunityFocused=style==="intel_broker"||
+        preferred.includes("opportunistic_expansion")||preferred.includes("war_opportunity_analysis");
+      const rivalTargetChance=opportunityFocused?Math.max(.24,.2+ambition*.0015):
+        (aggression>=82?.35:ambition>=85?.12:.06);
+      const preferDemonLord=rivalTargets.length>0&&
+        (humanTargets.length===0||roll(world,String(lord.id)+"|war-target-kind",day)<rivalTargetChance);
+      let selected=null,targetType=null;
+      if(preferDemonLord){
+        const scored=rivalTargets.map(target=>({target,score:rivalDemonLordWarOpportunityScore(world,tiles,lord,target)}));
+        const total=scored.reduce((sum,item)=>sum+item.score,0);
+        let pick=roll(world,String(lord.id)+"|war-target",day)*total;
+        selected=scored.find(item=>(pick-=item.score)<=0)?.target||scored[scored.length-1]?.target||null;
+        targetType="demon_lord";
+      }else if(humanTargets.length){
+        selected=humanTargets[Math.floor(roll(world,String(lord.id)+"|war-target",day)*humanTargets.length)]||null;
+        targetType="human_country";
+      }else if(rivalTargets.length){
+        selected=rivalTargets[Math.floor(roll(world,String(lord.id)+"|war-target",day)*rivalTargets.length)]||null;
+        targetType="demon_lord";
+      }
+      if(!selected||!targetType)continue;
       try{
-        const targetType=preferDemonLord?"demon_lord":"human_country";
         const record=warManagement.declareDemonLordWar(world,{
           turn:currentTurn,declaringLord:lord,targetType,target:{id:selected.id}
         });
@@ -3660,7 +3730,7 @@
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
-      processRivalDivineWarDeclarations(world,engineState,state,current,runtimeOptions.rivalDemonLordIds);
+      processRivalDivineWarDeclarations(world,engineState,state,current,runtimeOptions.rivalDemonLordIds,tiles);
       processRivalDivineWarCampaigns(world,tiles,engineState,state,current,runtimeOptions);
       processHumanHumanWarDeclarations(world,engineState,state,current);
       processHumanHumanWars(world,tiles,engineState,state,current,runtimeOptions);
