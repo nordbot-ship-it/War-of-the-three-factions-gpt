@@ -250,7 +250,7 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   const copy = state.combat.enemies.find(enemy => enemy.id === vlad.id);
   assert.ok(copy);
   copy.className = "Aura Knight";
-  copy.classId = catalogue.classes["aura-knight"].classId;
+  copy.classId = auraKnightClass.classId;
   copy.classRank = "S";
   copy.storyProgression.postManaCycle = { nextStat: "Power", investedInBlock: 7 };
   for (const enemy of state.combat.enemies) enemy.status = "escaped";
@@ -333,6 +333,8 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assertPowerBodyGap(50);
   const earnedPowerAt50 = vlad.statInvestment.Power;
   const earnedBodyAt50 = vlad.statInvestment.Body;
+  const powerProgressAt50 = vlad.statProgress.Power;
+  const bodyProgressAt50 = vlad.statProgress.Body;
   assert.equal(earnedPowerAt50 + earnedBodyAt50, 49,
     "all pre-specialization SP remains recorded in Power/Body lifetime investments");
 
@@ -368,15 +370,19 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(vlad.statInvestment.Mana, 100);
   assert.equal(vlad.statProgress.Mana, 0);
   assert.equal(manaReachedSAt, 84, "Mana reaches S on the first SP awarded at character level 84");
-  assert.equal(vlad.statInvestment.Power, 55);
-  assert.equal(vlad.statInvestment.Body, 44);
+  assert.equal(vlad.statInvestment.Power, earnedPowerAt50 + 30,
+    "three full 10-point Power blocks are invested after Mana reaches S");
+  assert.equal(vlad.statInvestment.Body, earnedBodyAt50 + 20,
+    "two full 10-point Body blocks are invested after Mana reaches S");
   assert.equal(vlad.statInvestment.Power + vlad.statInvestment.Body, 99,
     "49 pre-specialization points and 50 post-Mana points remain cumulatively invested in Power/Body");
   assert.equal(lifetimeTotal(), 199, "49 ordinary SP plus 150 story SP are all recorded");
   assert.equal(vlad.statRanks.Power, "B");
   assert.equal(vlad.statRanks.Body, "B");
-  assert.equal(vlad.statProgress.Power, 37, "Power's pre-specialization partial progress is preserved and gains 30 post-Mana SP");
-  assert.equal(vlad.statProgress.Body, 26, "Body's pre-specialization partial progress is preserved and gains 20 post-Mana SP");
+  assert.equal(vlad.statProgress.Power, powerProgressAt50 + 30,
+    "Power's pre-specialization partial progress is preserved while its 30 post-Mana points are added");
+  assert.equal(vlad.statProgress.Body, bodyProgressAt50 + 20,
+    "Body's pre-specialization partial progress is preserved while its 20 post-Mana points are added");
   assert.ok(vlad.storyProgression.postManaCycle, "the post-Mana allocation cycle must be initialized");
   assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 },
     "50 post-Mana points complete Power/Body blocks of 10/10/10/10/10");
