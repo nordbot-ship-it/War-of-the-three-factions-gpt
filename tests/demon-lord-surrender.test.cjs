@@ -313,3 +313,25 @@ test("a surviving Demon Lord's severe divine-war defeat creates a persisted comb
   assert.equal(world.expeditions.parties["other-war-expedition"].status,"returned");
   assert.equal(world.expeditions.parties["other-war-expedition"].missionStatus,"surrendered");
 });
+
+
+test("a surrendered rival is no longer eligible to declare or receive independent Demon Lord wars", () => {
+  const Scheduler = require("../world-raid-scheduler.js");
+  const surrendered = {
+    id: "surrendered-rival", name: "Former Rival", status: "vassalized",
+    level: 80, hp: 100, maxHp: 100, territoryIds: [], territoryCount: 0,
+    nationalLeadership: { traits: { aggression: 100, ambition: 100 } },
+    vassals: [], armies: { stacks: [] }, members: []
+  };
+  const world = {
+    expeditions: {
+      version: 1, nextId: 1, parties: {},
+      scheduler: { rivalDemonLords: [surrendered], pendingOperations: {}, pendingConquestChoices: {} }
+    }
+  };
+  const engineState = { meta: { day: 1, turn: 1 }, world: {} };
+  const scheduler = Scheduler.ensure(world,1);
+  const declarations = Scheduler.processRivalDivineWarDeclarations(world,engineState,scheduler,1,[surrendered.id]);
+  assert.deepEqual(declarations,[]);
+  assert.deepEqual(Object.values(world.wars?.records||{}),[]);
+});
