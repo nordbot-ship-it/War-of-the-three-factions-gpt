@@ -285,7 +285,7 @@ This gate applies to every implementation task, including follow-up work in a lo
 
 - Vlad Soara is a guaranteed one-of-one male Human Adventurer placed in one randomly selected Russian-origin country. New generated worlds must ensure at least one Russian-origin country, and the story character is registered with a stable key in the existing named-Adventurer registry.
 - Vlad begins as an E-rank Swordsman and specializes deterministically into S-rank Aura Knight at character level 50. Only this named story character may bypass the normal maximum-three-rank class specialization restriction.
-- The promotion preserves Vlad's earned stat ranks and investment; it does not apply Aura Knight's ordinary class-derived stat floors. His automatic stat allocation is Power-first with Body catching up until specialization, Mana-first until Mana reaches S afterward, then alternating 10-point Power and Body blocks. The rotation state must be copied between persistent, tactical, and world-battle character representations.
+- The promotion preserves Vlad's earned Power/Body ranks and lifetime investment; it does not apply Aura Knight's generic stat floors. Mana is raised to A at promotion if lower, with no SP investment fabricated. His automatic stat allocation is Power-first with Body catching up until specialization, Mana-first until Mana reaches S afterward, then alternating 10-point Power and Body blocks. The rotation state must be copied between persistent, tactical, and world-battle character representations.
 - The exception does not alter generic class specialization, normal one-SP-per-level growth, or the future event/Veterancy SP-award model.
 
 ## Demon Lord surrender — permanent rules
