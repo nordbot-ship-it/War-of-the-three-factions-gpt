@@ -1,7 +1,7 @@
 ## Current task — Add the 31 approved S-rank Adventurer classes (2026-12-29)
 
-**Status:** Approved; implementation in progress on the recovery branch.
-**Baseline:** latest `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`; the working recovery branch is 45 commits ahead and 0 behind this baseline.
+**Status:** Source/profile/catalogue implementation complete; focused regression coverage and documentation added. Full configured CI must still be run against the final gameplay source head before this task can be marked validated. PR #54 remains draft and unmerged.
+**Baseline:** latest `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`; branch comparison is recorded in the final validation section below.
 **Working branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
 **Pull request:** #54 remains draft and unmerged.
 **Requirements source:** The user's explicit approval in this conversation of the 31 proposed S-rank identities, with the additional instruction to tailor each class's starting stat ranks, skills and skill names, weapon preference, and class personality to its theme.
@@ -50,9 +50,24 @@ The 31 class identities bring the recovery catalogue from 240 to 271 unique clas
 
 - `class-skill-profiles.js`: add the 31 authored identity profiles, stat baselines/priorities, named skill pools, skill action/status overrides, weapon preferences, personalities, and per-class AI/skill preferences; expose a single additive catalogue-extension definition for the class rows.
 - `class-catalogue.js`: apply the additive extension after either remote or bundled 240-class data is decoded; preserve existing fallback behaviour and validate the final 271-class catalogue.
-- `tests/class-skill-design.test.cjs` and a focused catalogue/playstyle regression test: validate the 31 classes, exact skill counts, per-class distinct identities, existing status/action restrictions, equipment preferences, AI playstyles, and both loading paths.
+- `tests/class-skill-design.test.cjs`: validate all 271 class identities, exact new class counts/IDs, individual profiles, skill counts/names/descriptions, existing status/action restrictions, existing weapon types, no SSR-exclusive effects and preservation of the prior 240 classes.
+- `tests/player-character-creation.test.cjs`: validate remote catalogue success and bundled fallback both extend 240 base rows to 271 and still provide starting skills.
+- `tests/named-adventurers.test.cjs`: validate actual Adventurer playstyle/personality attachment and preferred-weapon lookup for all 31 new classes.
+- `tests/ssr-class-mechanics.test.cjs`, `tests/story-character-vlad-soara.test.cjs`, `tests/diplomacy-party-roster.test.cjs`, `tests/world-autoresolve.test.cjs`, and `tests/veterancy.test.cjs`: apply the same additive extension when building catalogues directly, protecting prior test paths.
 - `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md`: record the approved class inventory and the lasting restrictions.
 - `IMPLEMENTATION_LOG.md`: record the changed files, exact tests and CI results after they run.
+
+
+
+### Final implementation and validation update — 2026-12-29
+
+- Added all 31 approved S-rank rows and individual profiles to `class-skill-profiles.js`; the additive `GameClassCatalogueExtension` appends them to the 240-row compressed source in both remote and bundled fallback paths. The compressed base asset itself remains at 240 rows; the live catalogue is 271.
+- Updated `class-catalogue.js` and the `dev.html` script cache key. No new source catalogue file or save schema was introduced.
+- Added/updated catalogue, character creation, named Adventurer playstyle, SSR, Vlad, diplomacy party roster, world autoresolve and Veterancy test setup paths to apply the same class extension before building a direct test catalogue.
+- Focused tests cover all 31 IDs, category/rank, five-stat profiles/priorities, 10/10/5 unique skill identities/descriptions, existing statuses and weapon types, standard Ultimates, class-category boundaries, Healer one-turn shields and downed-only recovery, and real AI playstyle/weapon-preference attachment.
+- Documentation updated in `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md`. `IMPLEMENTATION_LOG.md` is to receive exact validation results after the final configured CI attempt.
+- No save-format, IndexedDB, cloud protocol or migration change was introduced.
+- Validation remains pending until the current gameplay source head receives a successful configured CI run. The earlier 660/660 pass belongs to the preceding recovery source head and does not validate this new 31-class extension.
 
 ### Save and compatibility impact
 
@@ -7770,7 +7785,7 @@ The authoritative and bundled catalogues must contain **exactly 240 unique class
 
 The approved new S+/SS/SSR identities therefore add 54 entries, and Black Swordsman adds one, producing 240 total. Update the erroneous 241 acceptance criterion to 240 and validate the authoritative remote catalogue against its bundled fallback.
 
-The previously discussed target of seven S-rank classes in each of the six categories remains short by 31 identities. Do not invent those 31 identities or silently claim the target is met; preserve this as an explicitly unresolved catalogue-design item.
+At the time of the original 240-class recovery, the target of seven S-rank identities per category remained short by 31 identities. The subsequent approved S-rank class extension in the section at the start of this specification supplies those 31 identities; do not invent additional identities beyond that approved set.
 
 ### Confirmed gameplay rules to complete and verify
 
