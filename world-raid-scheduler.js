@@ -1593,6 +1593,7 @@
         continue;
       }
       if(operation.mission==="dungeon_sabotage"){
+        const party=registry?.parties?.[String(operation.partyId)]||attacker.party||null;
         operation.autoResolveAttemptDay=day;
         const rooms=list(site?.rooms||site?.dungeon?.rooms);
         const trapRooms=rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
