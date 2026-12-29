@@ -2363,7 +2363,10 @@ test("assassination only kills on a successful undetected stealth check and reco
   assert.equal(intel.reports.filter(report=>report.id==="guild-target-mission-"+operation.id).length,1,
     "repeated settlement must not duplicate the country intelligence report");
   assert.equal(game.party.worldRaidStatus,"idle");
-  assert.ok(game.party.rewardBalanceCopper>=operation.rewardAmount);
+  const rewardBalance=operation.rewardCurrency==="gold"?game.party.rewardBalanceZenny:
+    operation.rewardCurrency==="silver"?game.party.rewardBalanceSilver:game.party.rewardBalanceCopper;
+  assert.ok(rewardBalance>=operation.rewardAmount,
+    "the party receives the contract's reward in its selected denomination");
   assert.ok(game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper<initialGuildCopper);
 });
 
@@ -2382,8 +2385,10 @@ test("a detected assassination leaves the marked target alive and refunds the gu
   const settled=game.world.expeditions.scheduler.pendingOperations[operation.id];
   assert.equal(settled.success,false);
   assert.equal(settled.battleReport.detected,true);
-  assert.equal(game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper,initialGuildCopper,
-    "a failed stealth mission returns the guild-funded reward to the issuing guild");
+  const guild=game.engineState.world.intelligence.order.guilds["c1-guild-1"];
+  const copperEquivalent=guild.copper+guild.silver*1000+guild.treasury*100000;
+  assert.equal(copperEquivalent,initialGuildCopper,
+    "a failed stealth mission returns the full contract value; currency conversion may leave the refund in the paid denomination");
   assert.equal(game.party.worldRaidStatus,"idle");
 });
 
