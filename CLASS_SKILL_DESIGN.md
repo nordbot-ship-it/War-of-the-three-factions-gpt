@@ -208,3 +208,15 @@
 - Every active and ultimate description is written for that definition's mechanics, not copied from the class's general identity paragraph. State its attack, spell, healing, shield, control or domain behavior and the relevant status/chance/duration/value.
 - Every non-self-targeting active and ultimate explicitly states its existing maximum target range in tiles. Self-targeting skills and passive skills do not receive a tile-range sentence.
 - Passive descriptions state their actual recorded modifier and magnitude. Ultimate descriptions state their real target scope and signature mechanic. Descriptive improvements do not alter skill IDs or mechanics.
+
+
+## Individually authored Adventurer stat identities
+
+The canonical class profile catalogue contains **185 individually authored stat identities** in `class-skill-profiles.js`. Every profile defines all five individual stat ranks — Magic, Mana, Body, Power, and Knowledge — and a complete five-stat investment priority. These values are authored class by class from the class's actual Active, Passive, and Ultimate techniques, effect magnitudes, resource demands, tactical focus, and written identity. They are not generated from the six broad class categories or a shared category template.
+
+Aura Knight's confirmed profile is **Magic C, Mana A, Body S, Power S, Knowledge D**. The overall rank is not copied from class rank: it is derived from the second-highest of the five stat ranks, with the existing S+, SS, and SSR extensions retained. A single S and an A therefore produces overall A; two S stats produce overall S.
+
+When a new Adventurer is generated, it receives the selected class's five authored stat baselines. At level-50 specialization, the new class supplies its individually authored baselines while any higher earned stat rank, lifetime stat investment, partial progress, and remaining SP are retained. No unrelated stat is artificially promoted to class rank and no earned investment is erased. The non-catalogue F-rank population fallback remains five F stats; the special government-head role keeps its separately defined S/S/A/A/A profile.
+
+Stat roles are deliberately distinct: Power drives physical damage, attack speed, and cooldowns; Body drives movement, HP, stamina, stamina recovery, and AP; Magic drives magical damage/healing output and the intensity of control, buff, and debuff effects; Mana drives mana pool/recovery and applied effect duration; Knowledge drives information/reveal capability and stealth strength/detection. The class-specific investment priority is also the automatic Adventurer Veterancy SP allocation order.
+

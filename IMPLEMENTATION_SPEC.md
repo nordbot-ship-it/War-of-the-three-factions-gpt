@@ -172,6 +172,123 @@ The approved denomination mix for new monthly income is:
 
 ---
 
+## Current task — Individually authored Adventurer stats, stat-scaled effects, stealth, and Veterancy (2026-12-28)
+
+**Status:** Approved for implementation in the current conversation. Requirements recorded before gameplay-source changes.  
+**Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
+**Branch:** `feature/adventurer-class-stats-veterancy-20261228`.  
+**Implementation clarification:** The 185 authored profiles cover the canonical class catalogue. The population system's non-catalogue F-rank fallback remains five F stats because the canonical catalogue contains no F-rank class entry. Government heads retain their separate S/S/A/A/A profile. National rank-pool accounting moves each materialized or reserve Adventurer from the unmaterialized F estimate into that character's calculated overall-rank bucket.
+
+**Requirements source:** The user's confirmation that the revised inheritance rule and the rest of the implementation proposal are approved, with the following additional corrections: Magic controls magical damage/healing output and effect intensity; Mana controls effect duration; Knowledge affects stealth strength and detection; healer/support contribution is distributed relative to average per-DPS-member output; and all 185 class stat profiles must be individually authored using the existing class-specific skill names/effects/descriptions as identity evidence.  
+**Implementation order:** This section is the first commit on the task branch and must precede gameplay-source edits.
+
+### A. Individually authored profiles for all 185 classes
+
+1. Add explicit, individually authored five-stat baseline ranks for every one of the 185 live classes:
+   - `Magic`
+   - `Mana`
+   - `Body`
+   - `Power`
+   - `Knowledge`
+2. Do not derive the profiles from six broad skill categories, category templates, role buckets, or one generic rank-per-class-rank rule. Every profile must be authored for its own class identity.
+3. Use the existing class-specific skill names, active/passive/ultimate effects, skill descriptions, existing `CLASS_SKILL_DESIGN.md`, and each profile's authored focus/prohibited/ultimate identity as the evidence for the stat distribution. For example, classes whose actual kit emphasizes stealth, reconnaissance, and information should express that in Knowledge; classes whose techniques rely on magical output should express Magic; durable/mobile physical classes should express their particular Body/Power balance. A class's category alone is not sufficient evidence.
+4. Each class must also have individually authored stat-investment weights or a complete priority order for later automatic Veterancy SP allocation. Do not use the old broad `characterStatPriority()` category/name regex as the Adventurer fallback.
+5. Aura Knight's exact baseline is:
+   - Power S
+   - Body S
+   - Magic C
+   - Mana A
+   - Knowledge D
+6. Preserve the existing overall-rank algorithm: overall rank is based on the second-highest of the five individual stat ranks, with the current multi-S extensions retained. Class rank, each stat rank, and overall rank are separate concepts. Do not fill all five stats to class rank or overall rank.
+7. New Adventurers receive their selected class's five authored baseline ranks. At level-50 specialization, the new class supplies its own five individually authored baselines. Preserve any higher earned rank from the existing character (stat-wise maximum of prior earned rank and new class baseline); never lower a genuinely earned stat rank. Preserve lifetime `statInvestment`, `statProgress`, remaining SP, and all other character progression. Do not create hidden investment points or auto-invest merely to satisfy a new class baseline.
+8. Do not introduce a new save version, IndexedDB schema/version change, cloud-save protocol change, migration, or destructive save rewrite. Any profile or progression additions must be optional/additive and old saves must hydrate safely.
+9. Preserve the current separate S-rank government-head progression/rank-evolution boundaries and defer the future S+/SS/SSS class-rank expansion to its later pass. This task does not invent those future class tiers.
+
+### B. Stat meanings and live combat effects
+
+The five stats must affect gameplay according to these responsibilities:
+
+- **Power:** physical damage output, attack speed, and cooldowns.
+- **Body:** movement speed, HP, stamina, stamina recovery, and AP.
+- **Magic:** magical damage and healing output; for control, buff, and debuff effects, Magic changes effect intensity/magnitude, not duration. Example: a Rend whose base effect is +30% damage becomes +60% at S-rank Magic.
+- **Mana:** maximum mana, mana recovery per turn, AP, magical defence, and the duration in turns of buffs, debuffs, and control effects. Example: a spell whose base Rend duration is one turn at F-rank Mana lasts three turns at S-rank Mana.
+- **Knowledge:** information/world-system reveal and information-gathering speed, as well as stealth strength and the ability to detect opposing stealth.
+
+Implementation requirements:
+1. Make damage/healing resolution use the actor's actual Magic rank and partial stat investment for magical damage/healing output.
+2. Make effect application use Magic to scale the applied effect's intensity. This includes numeric status amounts, percentage modifiers, control strength, buff strength and debuff strength. Do not use Magic as a substitute for duration. Keep non-magical physical effects from receiving magical scaling unless the skill is explicitly marked magical.
+3. Make applied effect duration use the actor's Mana rank and partial stat investment. At minimum, the defined endpoints must preserve the user's examples: F-rank Mana has the spell's one-turn base duration; S-rank Mana makes that same base effect last three turns. Use one shared, documented rank/investment scaling path across tactical effects so individual skills do not implement inconsistent local multipliers.
+4. Apply Magic/Mana scaling at the actual tactical status-effect application pipeline, including refresh/stack logic, rather than only changing skill descriptions or the AI's estimated values. Preserve effect caps, status stacking policy, target restrictions, chance rolls, and base skill definitions unless necessary to correctly apply the stat scalars.
+5. When a status effect is refreshed, count only useful newly added duration for Veterancy: for each target compute `max(0, post-application remaining duration - pre-application remaining duration)`. Sum across targets. AoE affecting five targets for three effective turns contributes fifteen effect-turns. Refreshing a three-turn root into four remaining turns contributes one, not four; applying an effect that does not increase remaining useful duration contributes zero.
+6. Count effect-turns at application time using the actual effective duration delta; do not add another per-turn timer tracker or award the same effect again on every subsequent turn.
+7. Update Knowledge contribution in both stealth strength and stealth detection. The concealed actor's Knowledge must strengthen its stealth, while the observer's Knowledge must improve detection. Preserve existing line-of-sight, light, awareness, stealth-source, per-turn roll and encounter rules; combine Knowledge with the current conditions instead of bypassing them.
+8. Keep the existing overall-rank formula and all save hydration defaults. Ensure world battle power continues to consume individual actual stat ranks/investments without double-counting overall rank.
+
+### C. Adventurer Veterancy progression and rewards
+
+1. Use three interchangeable, independent contribution tracks:
+   - **Kills:** the next star's requirement is 30 × the next star number (30 kills for Star 1, 60 additional kills for Star 2, 90 additional kills for Star 3, etc.).
+   - **Effective healing:** use level- and rank-matched reference-attack damage. The same-level reference target takes approximately three attacks to kill, so Star 1 requires 90 reference attacks' worth of actual HP restored; later stars require 90 × the next star number. Convert actual effective HP restored into the reference-attack equivalents using the character's current level/rank-matched reference value.
+   - **Buff/control/debuff effect-turns:** Star 1 requires 90 useful target-effect-turns; later stars require 90 × the next star number. Count each target separately and use the actual applied duration delta.
+2. Any one category can independently satisfy the next star. Do not require partial completion across all three.
+3. When any one category earns a star, reset all three per-star progress meters to zero. Do not retain partial progress in either of the other tracks and do not carry excess contribution into the next star. Career/lifetime counters (for example, total kills) remain intact and are distinct from the resettable per-star meters.
+4. Retain strong-opponent kill weighting and repeated-target diminishing returns to reduce trivial farming. These affect eligible kill contribution credit, not lifetime kill history.
+5. Adventurers can earn real Veterancy stars before level 50. Each star immediately grants the established five Veterancy SP and the existing autobattle power modifier. Only skill replacements are held until the level-50 specialization gate is met.
+6. Preserve the existing world-autoresolve Veterancy power curve: `1 + min(1.4, log1p(stars) * 0.42)`. Preserve single-roll world autoresolves; do not simulate individual tactical turns, skills, passive triggers, buffs or healing in world battles.
+7. Adventurer Veterancy SP must be automatically invested according to the current class's individually authored stat-investment priorities/weights. No broad class-category fallback. If a valid class profile is missing, retain the SP unspent and surface a detectable diagnostic rather than guessing a category allocation. Demon Lord manual investment and existing monster auto-invest behavior remain unchanged.
+8. Do not add an Adventurer Veterancy personality/behavior-learning system. Adventurers must not accumulate `behaviorTotals`, `pendingBehaviorScores`, or Veterancy personality records. Preserve the existing Monster behavior-learning implementation exactly.
+9. Keep career history (lifetime kills, Vassal/Demon Lord kills, battles, wins, survival, objectives), save continuity, world-battle copy/proxy synchronization, and normal character XP/level progression separate from Veterancy star meters.
+
+### D. Class-skill replacement at Veterancy milestones
+
+Adventurers replace skills from their original class with unused skills from their current/specialized class; do not use the Monster Veterancy skill-upgrade pool.
+
+- **3 stars:** remove two original-class Active skills from the usable loadout and add two distinct unused current-class Active skills.
+- **6 stars:** remove the remaining two original-class Active skills and add two more distinct unused current-class Active skills.
+- **10 stars:** replace any remaining original-class Passives with unused current-class Passives and add one additional Ultimate from the current class's own five-Ultimate pool.
+- Keep the original unlocked skill records/history for career visibility, but replaced skills are no longer usable. Never duplicate an already unlocked current-class skill.
+- The level-50 specialization still grants its first new-class Active immediately. Star-based replacements are queued/recorded before level 50 but not applied until specialization; this prevents replacement from consuming Active slots before the four original class Active milestones exist.
+- If Veterancy reaches 10 stars before level 100, grant the additional current-class Ultimate at level 100 alongside the normal level-100 Ultimate. If it reaches 10 stars after level 100, grant the second distinct Ultimate immediately. If normal class progression already unlocked a new-class Passive, choose another unused Passive at the Veterancy replacement milestone.
+- Preserve the existing Monster skill replacement path and all of its behavior.
+- Keep the current S-rank government-head replacement/evolution exception on its separately documented boundary; do not add future higher class ranks in this task.
+
+### E. Strategic autobattle contribution estimation and Fame
+
+World autoresolve remains one aggregate power roll per side. Extend reward attribution with deterministic aggregate estimates; do not simulate tactical action sequences.
+
+1. Use actual party composition, class skill definitions, stat ranks/investments, rank/level and the calculated battle outcome to estimate total effective DPS output, effective healing restored, and useful buff/control/debuff effect-turns for each side.
+2. For role-normalized support attribution, divide the side's calculated damage output among its DPS contributors to establish average per-DPS-member output. Use that per-member reference as the healing contribution target for each eligible healer, then cap credited healing by plausible missing allied HP and the healer's class-specific healing capacity. Example only: a party with eight equal DPS members dealing 8,000 total damage averages 1,000 damage per DPS; each of two equally capable healers may therefore receive roughly 1,000 effective healing credit, subject to available missing HP and spell capacity. This is not a fixed 25%-of-party-damage ratio.
+3. Estimate support effect-turns from the actual support class's skills, useful targets, target counts, durations and battle scale. The user's illustrative 1,000 damage ≈ 10 effect-turns is not a hard-coded constant; calibrate the conversion from the actual skill/effect definitions and expected useful application opportunities. Count buffs on allies and useful controls/debuffs on enemies.
+4. Avoid giving every support character the same unearned credit. Attribute the aggregate estimate among eligible class members using their own class-specific skills, stat capacity and role contribution.
+5. Run the same aggregate calculation for both sides. Preserve actual kill/casualty credit and XP reward calculations.
+6. Keep Fame's existing witnessed-and-reported award gate and shared party Fame/renown/raid-achievement component. Add an individualized role-normalized performance component using the same damage/healing/effect-turn contribution metrics so Healers and Supports can earn appropriate Fame without needing DPS damage totals. Do not bypass the current witnessed/reported conditions.
+
+### F. File scope, tests, and boundaries
+
+Inspect the latest `main` versions of `README`/project docs, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, `CLASS_SKILL_DESIGN.md`, class profile/catalogue data, engine, skill system, battle resolution, stealth and save hydration before editing gameplay code.
+
+Expected runtime files:
+- `class-skill-profiles.js` — individually author 185 stat-rank baselines and class-specific stat-investment priorities/weights.
+- `skill-system.js` — expose profile fields on the built class roster; make the stat-scaled value/effect metadata available to actual combat resolution.
+- `engine.js` — initialize Adventurers from class baselines, specialize with max-preservation semantics, implement Magic/Mana/Knowledge live combat scaling, contribution-track Veterancy, Adventurer skill replacement gating, aggregate world-battle support/healing contributions, and role-normalized Fame.
+- Tests: extend `tests/class-skill-design.test.cjs`, `tests/named-adventurers.test.cjs`, `tests/veterancy.test.cjs`, and `tests/world-autoresolve.test.cjs`; add focused tests for effect-duration deltas, stat-scaled status intensity, stat-scaled duration, Knowledge stealth/detection, skill replacement gates and aggregate role attribution if existing files do not cover them.
+- `SYSTEMS.md`, `CLASS_SKILL_DESIGN.md`, and `DESIGN_DECISIONS.md` — update only after behavior is implemented and verified.
+- `IMPLEMENTATION_LOG.md` — record actual changed files, tests, CI results and commit IDs after implementation; do not preclaim success.
+
+Acceptance criteria:
+1. Exactly 185 explicit class stat profiles exist, each with all five valid stat ranks and a complete individually authored investment-priority/weight definition. No category-derived profile generation.
+2. Aura Knight exactly matches the five ranks above; tests check its top-two overall rank is S and a one-S/one-A character remains overall A.
+3. New Adventurers use class stat baselines. Specialization applies new-class baselines without lowering earned ranks, losing investment, progress, SP, or other progression.
+4. All magical damage/healing uses Magic rank plus partial investment; buff/control/debuff intensity uses Magic; effect duration uses Mana with F = one base turn and S = three base turns.
+5. Knowledge influences both stealth strength and detection while preserving existing visibility and line-of-sight conditions.
+6. Each of the three Adventurer Veterancy contribution categories independently earns stars using the specified per-star thresholds and resets all three progress meters on every earned star.
+7. Effect-turn awards use actual per-target duration increase at application time; no duplicate recurring tick credit.
+8. Stars and SP/autobattle bonuses work before level 50; replacement skills apply only after specialization and follow the 3/6/10-star rules.
+9. Adventurers do not collect Veterancy behavior/personality state; Monster Veterancy behavior/skills remain unchanged.
+10. Aggregate world battles produce healer/support Veterancy and Fame credit for both sides without tactical-turn simulation. The eight-DPS/two-Healer example is role-normalized from average DPS-member output, not a fixed party-damage percentage.
+11. Existing save payloads, IndexedDB version, cloud-save protocol, normal XP, battle result rolls, monster Veterancy, Demon Lord manual SP, and other out-of-scope systems remain compatible and regression-safe.
+12. Targeted tests, JavaScript syntax checks, embedded page-script checks, and the configured full test/CI suite pass. Record actual outcomes only after they run.
+
 ## Current task — Remove tactical reinforcement mechanics (2026-12-28)
 
 **Status:** Implemented and CI-verified on the feature branch; PR #47 is open and has not been merged.
@@ -7431,3 +7548,89 @@ None expected. No engine state, save fields, save serialization, save schema, In
 - Existing action IDs and action methods continue to work; targeted UI tests, configured Node test suite, and JavaScript / inline-script syntax checks pass.
 - No changes to game rules or persistence.
 
+
+
+## Current continuation — preserve stat progress through class baselines and revalidate Vlad progression (2026-12-28)
+
+**Status:** Implemented and fully CI-validated on PR #51; PR #51 remains open and unmerged.
+**Baseline:** Rebased Adventurer implementation branch at `0467ac4dfbd75d59fd9cd5e327d5c2d805645706`, based directly on current `main` at `32419ba940cde1da27e8af210226b54df3aae4de`.
+**Pull request:** #51 — Adventurer class stat identities and Veterancy.
+**Requirements source:** User approved continuing the outstanding corrections from the PR #51 audit in this conversation.
+**Scope boundary:** Correct the demonstrated stat-progress regression and update the Vlad story regression to the new authored Aura Knight baselines. Do not rework the class profiles, story progression design, unrelated mechanics, or save format.
+
+### Confirmed requirements
+
+1. Preserve a character's existing lifetime stat investment, remaining SP, and partial stat progress when class specialization applies an authored baseline. A class-granted higher stat rank must not silently erase previously earned investment or partial progress.
+2. Preserve the authored Aura Knight profile: Magic C, Mana A, Body S, Power S, Knowledge D. Its Power and Body ranks must remain S after specialization and at level 100; tests must not expect B ranks from the earlier pre-profile implementation.
+3. Preserve Vlad's named progression: one SP per level before level 50; Swordsman-to-Aura-Knight specialization at level 50; three SP per level afterward; prioritize Mana until S; then continue his established alternating 10-point Power/Body lifetime-investment blocks. Power/Body lifetime investment remains recorded even though their class-granted rank is already S.
+4. Do not fabricate SP investment for class-granted stat baselines. The level-50 class upgrade itself does not add lifetime investment.
+5. Preserve the existing post-S behavior: additional Power/Body SP contributes to lifetime stat investment, but does not create rank advancement beyond S or a rank-progress remainder for an already-maxed stat.
+6. Keep all 185 individually authored class stat profiles and five-stat investment priorities unchanged. Preserve the existing Magic output/intensity separation, Mana duration scaling, Knowledge stealth/detection scaling, Veterancy tracks, world-battle role attribution, and all unrelated systems.
+7. No save-format/version, IndexedDB schema/version, cloud-save protocol, or migration change is permitted.
+
+### Required changes and acceptance criteria
+
+- In `engine.js`, stop the general character-stat normalization path from zeroing a saved partial progress value merely because specialization has just raised that stat's rank to S. The value must survive the specialization boundary and ordinary normalization/save-load.
+- Keep stat investment at S from advancing the rank or accumulating an invalid next-rank progress bar. Existing post-S lifetime investment remains cumulative.
+- In `tests/story-character-vlad-soara.test.cjs`, retain explicit level-50 assertions that Power/Body are S and that their existing partial progress survives specialization (Power 5 and Body 7 in the seeded transition fixture).
+- Update the continuous level-1-to-100 test to assert Aura Knight Power S / Body S, retain the exact lifetime Power/Body investment totals and 10-point alternation, and assert no post-S rank progress remains after further investment. Keep Mana reaching S at level 84, all class-skill milestone assertions, and save/load coverage.
+- Run the complete configured test workflow, including both JavaScript syntax checks. Inspect any failures rather than weakening unrelated assertions.
+- Update `IMPLEMENTATION_LOG.md` with the corrective behavior, exact final branch head, exact CI run, full test totals, syntax results, and compatibility boundary only after the final run passes.
+- Keep PR #51 open and unmerged until the current diff has been reviewed and the final CI run is green. Do not merge to `main` as part of this corrective pass.
+
+### Expected change set
+
+- Runtime: `engine.js`, `skill-system.js`.
+- Regression coverage: `tests/story-character-vlad-soara.test.cjs`, `tests/named-adventurers.test.cjs`.
+- Requirements-first documentation: this section of `IMPLEMENTATION_SPEC.md` (committed before source changes).
+- Completion record: `IMPLEMENTATION_LOG.md`, updated after successful validation.
+- No other source files were needed.
+
+
+### Refinement from regression run — limit S-progress preservation to specialized Adventurers
+
+The first corrective validation showed that globally retaining nonzero progress on every S-rank stat changes the established wiped-party dungeon-danger regression. The preservation rule is therefore scoped to the actual specialization case:
+
+- Preserve nonzero partial progress at S only when the character has a recorded prior class in `classProgression.previousClasses`, which proves that the current class was reached through specialization.
+- Keep the established normalization for S-rank characters with no specialization history; they continue to have zero next-rank progress.
+- Keep `investCharacterStat` behavior unchanged: the first subsequent investment into an S-rank stat records lifetime SP, does not advance the rank, and leaves next-rank progress at zero.
+- Retain the level-50 specialization and save/load regression proving prior partial Power/Body progress survives the baseline upgrade.
+- Re-run the unrelated wiped-party danger regression and full configured workflow to confirm the narrower exception has no effect on ordinary newly generated parties.
+
+
+### Final scope refinement — preserve only a stat actually raised to S by the previous-to-current class change
+
+The recorded-history-only condition still changed the ordinary wiped-party regression, so history presence alone is too broad. Preserve S-rank partial progress only when the current class's authored profile has S for that stat and the recorded immediately previous class's authored profile was below S for that same stat. This identifies the exact class-baseline promotion that needs preservation without changing normalization for every other S-rank character. Resolve both class profiles using the existing `GameSkillCatalogue`; do not add a save field or schema change. All other acceptance criteria above remain in force.
+
+
+### Final preservation rule — use actual pre-specialization character ranks
+
+The current-class / previous-class profile comparison was still insufficient because an old class profile may list S for a stat even when the character's earned stat rank is lower. The preservation decision must use the character's actual stat ranks immediately before specialization:
+
+- Immediately before advancing the Adventurer class, snapshot the character's five actual stat ranks into the existing last `classProgression.previousClasses` entry created for the class being left.
+- For an actual post-specialization S-rank stat, preserve its pre-specialization partial progress only when that saved actual pre-specialization stat rank was below S.
+- Characters without such a snapshot retain the established behavior of zero progress at S. Subsequent SP investment into an S stat still records lifetime investment and leaves next-rank progress at zero.
+- This is an optional detail within the existing class-history save object; do not change save version, IndexedDB schema/version, cloud protocol, or migration behavior.
+- Regression acceptance includes Vlad's exact level-50 Power/Body partial progress and its save/load round-trip, plus the wiped-party danger test remaining at 15.
+
+
+### Implementation placement and deterministic rank-fixture correction
+
+The latest CI run showed two points to address before acceptance:
+
+1. Write the actual five-stat snapshot directly in `GameSkillSystem.specialize()` at the same moment it appends the previous-class history entry, before applying the new class baselines. This is the authoritative specialization boundary and ensures the snapshot exists for every specialization path. Remove the redundant post-`advance()` snapshot in `engine.js`.
+2. The wiped-party danger regression must explicitly set every member in its generated low-rank test party to rank/overallRank E before simulating the wipe. With individually-authored class profiles, random class selection no longer guarantees that every low class-rank member has a low overall stat rank. This test is intended to verify the low-rank party's +15 intelligence increase; a separate existing test explicitly covers important Adventurer deaths and their +10 increase. Make the fixture deterministic without changing runtime rank or intelligence rules.
+
+Keep all previously specified acceptance criteria. Run the whole configured CI workflow and verify both regressions before recording completion.
+
+
+### Final implementation and validation result
+
+- **Validated branch head:** `c1f39c5b31a1c719369fe09812a7717c3a56dcc7`.
+- **PR #51 run #2059:** [GitHub Actions run 52471355211](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471355211) — 632 tests passed, 0 failed, 0 skipped.
+- **Matching PR #51 run #2060:** [GitHub Actions run 52471374085](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471374085) — 632 tests passed, 0 failed, 0 skipped.
+- Both runs passed JavaScript syntax, `index.html` embedded script syntax, and `dev.html` dungeon UI script syntax.
+- The level-50 Vlad partial Power/Body progress (5/7) and save/load round-trip pass. At level 100 Aura Knight Power/Body remain S, Mana reaches S at level 84, and the lifetime investment / ten-point Power-Body rotation checks pass.
+- The low-rank party wipe regression is deterministic and passes at the expected 15 intelligence; the separate important-Adventurer death test still covers its +10 increase.
+- No save-format, IndexedDB schema/version, cloud protocol, or migration change was made. The new pre-specialization stat-rank snapshot is an optional field on the existing previous-class history record.
+- PR #51 remains open and unmerged. The temporary verification PR #50 was closed after its successful run was recorded. No merge into `main` is part of this task.
