@@ -5026,6 +5026,7 @@ function blockRatingFor(unit,category="melee") {
     if(damage<=0){if(durabilityDamageBase>0){const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso";resolveArmorDamage(target,0,weaponRating??100,attackCategory,part,null,durabilityDamageBase);}return target.status;}
     const hpBeforeDamage=Math.max(0,Number(target.hp)||0);
     const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part,null,durabilityDamageBase),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null,attackCategory)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);
+    if(target.hp<=0&&target.isShadow===true&&restoreShadowOnDeath(gameState,b,target))target.hp=Math.max(1,Number(target.hp)||1);
     if(target.hp<=0&&classIdOfUnit(target)==="tang_sect"&&!target.tangSectFreeRevivalUsed){
       target.tangSectFreeRevivalUsed=true;target.hp=Math.max(1,Math.round(Number(target.maxHp)||1)*.35);
       target.status="active";delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;
@@ -9536,6 +9537,29 @@ function blockRatingFor(unit,category="melee") {
     }
     if(summoned&&b?.log)b.log.unshift(owner.name+" summoned "+summoned+" Shadow(s) from the unsummoned pool for "+manaSpent+" Mana.");
     return {summoned,manaSpent};
+  }
+  function restoreShadowOnDeath(s,b,shadow){
+    if(!shadow||shadow.isShadow!==true)return false;
+    const owner=[s?.player,...(s?.units||[]),...(b?.enemies||[])].find(unit=>unit?.id===shadow.shadowOwnerId);
+    if(!owner||classIdOfUnit(owner)!=="shadow_monarch")return false;
+    owner.activeShadows=Array.isArray(owner.activeShadows)?owner.activeShadows:[];
+    owner.unsummonedShadows=Array.isArray(owner.unsummonedShadows)?owner.unsummonedShadows:[];
+    const key=String(shadow.shadowId||shadow.id);
+    const entry=owner.activeShadows.find(item=>String(item.shadowId||item.id)===key);
+    if(!entry)return false;
+    const cost=shadowRestorationCost(entry);
+    if(Number(owner.mana||0)>=cost){
+      owner.mana=Math.max(0,Number(owner.mana||0)-cost);
+      const hp=Math.max(1,Math.round(Number(entry.maxHp||entry.hp||1)*.35));
+      entry.status="active";entry.hp=hp;shadow.status="active";shadow.hp=hp;shadow.maxHp=Number(entry.maxHp||entry.hp||1);
+      if(b?.log)b.log.unshift(owner.name+" restored "+(entry.originalName||entry.name)+" as a Shadow for "+cost+" Mana.");
+      return true;
+    }
+    owner.activeShadows=owner.activeShadows.filter(item=>String(item.shadowId||item.id)!==key);
+    owner.unsummonedShadows.push({...clone(entry),status:"unsummoned"});
+    shadow.status="defeated";
+    if(b?.log)b.log.unshift(owner.name+" could not afford to restore "+(entry.originalName||entry.name)+"; it returned to the unsummoned pool.");
+    return false;
   }
   function settleShadowDeaths(s,b){
     const members=[...(b?.enemies||[]),...(s?.units||[])].filter(unit=>unit?.isShadow===true&&["dead","defeated"].includes(String(unit.status||"")));
