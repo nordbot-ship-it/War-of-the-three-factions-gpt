@@ -521,7 +521,8 @@ test("The Weakest Hunter is a weak F-rank story-only dual-dagger assassin", () =
   assert.equal(hunter.rank, "F");
   assert.equal(hunter.storyOnly, true);
   assert.deepEqual(hunter.statRanks, { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" });
-  assert.deepEqual(hunter.weaponTypes, ["Dagger"]);
+  assert.deepEqual(hunter.statInvestmentPriority, ["Power", "Body", "Knowledge", "Mana", "Magic"]);
+  assert.deepEqual(hunter.preferredWeaponTypes, ["Dagger"]);
   assert.deepEqual(hunter.dualWieldWeaponTypes, ["Dagger", "Dagger"]);
   assert.equal(hunter.active.length, 10);
   assert.ok(hunter.active.every(skill => skill.actionType === "physical" && Number(skill.damageMultiplier) <= 0.6),
