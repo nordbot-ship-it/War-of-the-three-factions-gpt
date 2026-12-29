@@ -2140,6 +2140,1164 @@
     profiles[id].passiveSkillNames = names.p;
     profiles[id].ultimateSkillNames = names.u;
   }
+  const classMechanicProfiles = {
+  "menace": {
+    "leftHandSkillSlots": [
+      5,
+      6
+    ],
+    "activeSkillTypes": [
+      "ranged",
+      "ranged",
+      "ranged",
+      "support",
+      "ranged",
+      "physical",
+      "ranged",
+      "control",
+      "support",
+      "ranged"
+    ],
+    "allStaminaOnly": true,
+    "activeHealingSlots": [
+      3
+    ],
+    "activeSkillOverrides": [
+      {
+        "statusEffects": [
+          {
+            "key": "marked",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "crippled",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "baseHealing": 55,
+        "statusEffects": [
+          {
+            "key": "regenerating",
+            "chance": 1,
+            "amount": 25,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 0,
+        "statusEffects": [
+          {
+            "key": "burning",
+            "chance": 1,
+            "amount": 25,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.5,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "blinded",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "statusEffects": [
+          {
+            "key": "hastened",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "marked",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      }
+    ]
+  },
+  "barren_fang": {
+    "leftHandSkillSlots": [
+      2,
+      4,
+      7
+    ],
+    "activeSkillTypes": [
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical"
+    ],
+    "activeSkillOverrides": [
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 14
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.55,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 12
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.35,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.65,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 22
+          }
+        ]
+      }
+    ]
+  },
+  "singularity_sovereign": {
+    "activeSkillTypes": [
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell"
+    ],
+    "ultimateScopes": "HHHHH",
+    "activeSkillOverrides": [
+      {
+        "baseDamage": 78,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 15
+          }
+        ]
+      },
+      {
+        "baseDamage": 64,
+        "statusEffects": [
+          {
+            "key": "slowed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 120,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 28
+          }
+        ]
+      },
+      {
+        "baseDamage": 66,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.35,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "baseDamage": 82,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "baseDamage": 72,
+        "statusEffects": [
+          {
+            "key": "slowed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 100,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "baseDamage": 58,
+        "statusEffects": [
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 90,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "baseDamage": 110,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.5,
+            "duration": 1
+          }
+        ]
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "singularity_limitless",
+        "scope": "all_hostiles",
+        "duration": 4,
+        "stunDuration": 3
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "harbinger_of_annihilation": {
+    "activeSkillTypes": [
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell"
+    ],
+    "activeSkillOverrides": [
+      {
+        "baseDamage": 90,
+        "statusEffects": [
+          {
+            "key": "cursed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 70,
+        "secondaryEffects": [
+          {
+            "type": "drain_mana",
+            "amount": 45
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "mana_sickness",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 70,
+        "secondaryEffects": [
+          {
+            "type": "drain_stamina",
+            "amount": 45
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "crippled",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 115,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 30
+          }
+        ]
+      },
+      {
+        "baseDamage": 85,
+        "statusEffects": [
+          {
+            "key": "blinded",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 105,
+        "secondaryEffects": [
+          {
+            "type": "armor_durability",
+            "amount": 50
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "baseDamage": 95,
+        "secondaryEffects": [
+          {
+            "type": "body_part_damage",
+            "amount": 45
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 25
+          }
+        ]
+      },
+      {
+        "baseDamage": 60,
+        "secondaryEffects": [
+          {
+            "type": "armor_durability",
+            "amount": 90
+          }
+        ]
+      },
+      {
+        "baseDamage": 115,
+        "secondaryEffects": [
+          {
+            "type": "drain_mana",
+            "amount": 35
+          },
+          {
+            "type": "drain_stamina",
+            "amount": 35
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "baseDamage": 135,
+        "statusEffects": [
+          {
+            "key": "cursed",
+            "chance": 1,
+            "duration": 3
+          }
+        ]
+      }
+    ]
+  },
+  "seal_knight_of_the_throne": {
+    "ultimateScopes": "AH1AH",
+    "uniqueUltimateEffects": [
+      {
+        "kind": "seal_throne_revival",
+        "scope": "all_allies",
+        "resurrectDead": false,
+        "downedHpRatio": 0.5
+      },
+      {
+        "kind": "seal_throne_fear",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "statusKeys": [
+          "fearful",
+          "weakened",
+          "rended"
+        ]
+      },
+      {
+        "kind": "seal_throne_execution",
+        "scope": "one_target",
+        "allowAnyTarget": true
+      },
+      {
+        "kind": "seal_throne_protection",
+        "scope": "all_allies",
+        "duration": 4,
+        "damageReduction": 0.7
+      },
+      {
+        "kind": "seal_moon_god_domain",
+        "scope": "all_hostiles",
+        "duration": 3
+      }
+    ]
+  },
+  "sword_god": {
+    "uniqueUltimateEffects": [
+      {},
+      {},
+      {},
+      {},
+      {
+        "kind": "sword_god_cleave",
+        "scope": "one_target",
+        "allowAnyTarget": false,
+        "guaranteedKill": true
+      }
+    ]
+  },
+  "tang_sect": {
+    "activeSkillTypes": [
+      "control",
+      "physical",
+      "physical",
+      "physical",
+      "control",
+      "control",
+      "control",
+      "physical",
+      "control",
+      "control"
+    ],
+    "activeSkillOverrides": [
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.4,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.55,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "poisoned",
+            "chance": 1,
+            "amount": 22,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "poisoned",
+            "chance": 1,
+            "amount": 30,
+            "duration": 3
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 3
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 25
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 3
+          },
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 15
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "poisoned",
+            "chance": 1,
+            "amount": 38,
+            "duration": 3
+          }
+        ]
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "tang_sect_time_freeze",
+        "scope": "all_hostiles",
+        "duration": 4,
+        "stunDuration": 4
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "divine_sacred_beast": {
+    "activeSkillTypes": [
+      "physical",
+      "physical",
+      "physical",
+      "support",
+      "support",
+      "support",
+      "support",
+      "control",
+      "support",
+      "physical"
+    ],
+    "activeHealingSlots": [
+      3,
+      4,
+      5,
+      6,
+      8
+    ],
+    "activeSkillOverrides": [
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.25,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.5,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "baseHealing": 60,
+        "statusEffects": [
+          {
+            "key": "regenerating",
+            "chance": 1,
+            "amount": 25,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseHealing": 45,
+        "baseShield": 55,
+        "shieldDuration": 1,
+        "targetLimit": 1
+      },
+      {
+        "baseHealing": 50,
+        "baseShield": 60,
+        "shieldDuration": 1,
+        "targetLimit": 3
+      },
+      {
+        "baseHealing": 65,
+        "statusEffects": [
+          {
+            "key": "cleansed",
+            "chance": 1,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "baseDamage": 0,
+        "banishUndead": true,
+        "statusEffects": [
+          {
+            "key": "fearful",
+            "chance": 1,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "baseHealing": 90,
+        "statusEffects": [
+          {
+            "key": "regenerating",
+            "chance": 1,
+            "amount": 40,
+            "duration": 3
+          }
+        ]
+      },
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 30
+          }
+        ]
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "divine_beast_resurrection",
+        "scope": "all_allies",
+        "resurrectDead": true
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "shadow_monarch": {
+    "activeSkillTypes": [
+      "control",
+      "physical",
+      "support",
+      "spell",
+      "support",
+      "control",
+      "physical",
+      "support",
+      "physical",
+      "support"
+    ],
+    "activeSkillOverrides": [
+      {
+        "shadowExtraction": true,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "bleeding",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "statusEffects": [
+          {
+            "key": "hastened",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 85,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "shadowSummon": true
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "statusEffects": [
+          {
+            "key": "inspired",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 22
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "shadowSummon": true
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "shadow_army_summon",
+        "scope": "self"
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "arbiter_of_the_covenant": {
+    "activeSkillTypes": [
+      "control",
+      "support",
+      "support",
+      "support",
+      "control",
+      "support",
+      "support",
+      "support",
+      "support",
+      "support"
+    ],
+    "activeSkillOverrides": [
+      {
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "slowed",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "disoriented",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "enraged",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "powered_up",
+            "chance": 1,
+            "duration": 3
+          },
+          {
+            "key": "hastened",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyRestriction": {
+          "staminaCostMultiplier": 2.5,
+          "bpCostMultiplier": 0.5,
+          "damageMultiplier": 1.6,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "fortified",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "evasionMultiplier": 0,
+          "damageReduction": 0.5,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "inspired",
+            "chance": 1,
+            "duration": 3
+          },
+          {
+            "key": "marked",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "targetLock": true,
+          "damageMultiplier": 1.5,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyDamagePenalty": 0.3
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rallied",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.4,
+          "staminaCostMultiplier": 1.8,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.7,
+          "duration": 2
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "crippled",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.6,
+          "staminaCostMultiplier": 2,
+          "duration": 2
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "inspired",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "accuracy": 20,
+          "dodgeChancePenalty": 15,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "powered_up",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.5,
+          "staminaCostMultiplier": 2,
+          "duration": 3
+        }
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "arbiter_domain",
+        "domainType": "certain_verdict",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "stillness",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "exposure",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "unbroken",
+        "scope": "all_allies",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "equal_sacrifice",
+        "scope": "all_allies",
+        "duration": 3,
+        "guaranteedHit": true
+      }
+    ]
+  }
+};
+  for (const [id, patch] of Object.entries(classMechanicProfiles)) {
+    profiles[id] = profiles[id] || {};
+    profiles[id].skillOverrides = patch;
+  }
   if (typeof window !== "undefined") window.GameClassSkillProfiles = profiles;
   if (typeof module !== "undefined" && module.exports) module.exports = profiles;
 })();
