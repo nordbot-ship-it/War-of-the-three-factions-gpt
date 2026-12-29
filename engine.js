@@ -10861,7 +10861,7 @@ function blockRatingFor(unit,category="melee") {
                         const controlKeys=["stunned","rooted","silenced","frozen","petrified","resting"];
                         const debuffKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","fracture","rended","wither","hexed","marked"];
                         const kind=effect.key==="taunted"||chosenSkill.actionType==="control"||controlKeys.includes(effect.key)?"control":chosenSkill.actionType==="debuff"||debuffKeys.includes(effect.key)?"debuff":"buff";
-                        if(effect.key!=="taunted"&&durationDelta<=0)recordCombatActionWitnessThreat(s,b,enemy,effectTarget,kind,Number(effect.amount)||10,0);
+                        if(effect.key!=="taunted")recordCombatActionWitnessThreat(s,b,enemy,effectTarget,kind,Number(effect.amount)||10,Number(durationDelta)||0);
                       }
                     }catch{}
                   }
