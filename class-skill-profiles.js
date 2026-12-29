@@ -5446,10 +5446,7 @@
     broad_category:"Physical Fighter",category:"Physical Fighter",
     rank:"F",class_rank:"F",storyOnly:true,
     skill_profile:JSON.parse(JSON.stringify(weakestHunterProfile)),
-    playstyle:classPlaystyleFromTheme({
-      ai:weakestHunterProfile.ai,
-      personalityType:"cautious"
-    }),
+    playstyle:classPlaystyleFromTheme({...weakestHunterProfile,id:"the_weakest_hunter"}),
     skill_preferences:{...weakestHunterProfile.prefs}
   };
   const extensionRows = [...approvedSRankRows,weakestHunterRow];
