@@ -6593,22 +6593,23 @@ function blockRatingFor(unit,category="melee") {
   }
   function registerIntelligenceGuild(s,options={}){
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers;
-    const id=String(options.id||"").trim(),partyId=String(options.partyId||"").trim(),party=partyId?registry.parties[partyId]:null;
+    const partyId=String(options.partyId||"").trim(),party=partyId?registry.parties[partyId]:null;
     const countryId=String(options.countryId||party?.countryId||"").trim(),country=registry.countries[countryId];
-    if(!id||!country)throw new Error("A guild identifier and a valid home country are required.");
-    const guild=root.order.guilds[id]||(root.order.guilds[id]={id,name:String(options.name||id),countryId,treasury:0,silver:0,copper:0,partyIds:[],createdTurn:s.meta?.turn||1});
-    guild.countryId=countryId;guild.name=String(options.name||guild.name||id);
+    if(!country)throw new Error("A valid home country is required.");
+    const homeGuilds=ensureCountryGuilds(s,country),requestedId=String(options.id||"").trim();
+    const guild=requestedId?root.order.guilds[requestedId]:homeGuilds[0];
+    if(!guild||!country.guildIds.includes(String(guild.id))||String(guild.countryId)!==countryId)
+      throw new Error("Choose one of the existing guilds belonging to this country.");
+    guild.name=String(options.name||guild.name||guild.id);
     guild.treasury=Math.max(0,Math.floor(Number(options.treasury??guild.treasury)||0));
     guild.silver=Math.max(0,Math.floor(Number(options.silver??guild.silver)||0));
     guild.copper=Math.max(0,Math.floor(Number(options.copper??guild.copper)||0));
     guild.partyIds=Array.isArray(guild.partyIds)?guild.partyIds:[];
-    country.guildIds=Array.isArray(country.guildIds)?country.guildIds:[];
-    if(!country.guildIds.includes(id))country.guildIds.push(id);
     if(party){
       if(String(party.countryId)!==countryId)throw new Error("A party can only join a guild in its own country.");
       const previous=party.guildId?root.order.guilds[String(party.guildId)]:null;
       if(previous?.partyIds)previous.partyIds=previous.partyIds.filter(partyKey=>String(partyKey)!==String(party.id));
-      party.guildId=id;party.guildName=guild.name;party.guildJoinedTurn=s.meta?.turn||1;
+      party.guildId=guild.id;party.guildName=guild.name;party.guildJoinedTurn=s.meta?.turn||1;
       if(!guild.partyIds.includes(party.id))guild.partyIds.push(party.id);
     }
     return clone(guild);
