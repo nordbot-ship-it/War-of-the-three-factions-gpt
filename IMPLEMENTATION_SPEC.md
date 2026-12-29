@@ -32,6 +32,7 @@
 - `dev.html` — remove UI recognition of reinforcement-arrival and reinforcement-blocked events; keep unrelated event recognition.
 - `skill-system.js` and `class-skill-profiles.js` — rephrase enhancement descriptions only where wording could be mistaken for troop arrivals; retain all actual skill effects.
 - `SYSTEMS.md` — describe no tactical troop arrivals and remove stale deferred-arrival/preference references; do not remove the Vengeance strategic campaign mechanics from system documentation.
+- `DESIGN_DECISIONS.md` — record the durable fixed tactical-roster rule and separation from strategic Vengeance replenishment.
 - `IMPLEMENTATION_LOG.md` — record actual changes and validation.
 - Tests: add focused regressions for normalized profiles, generated class preferences, General playstyle, and dungeon UI event mappings; retain campaign tests for Vengeance sustainability/travel thresholds.
 
