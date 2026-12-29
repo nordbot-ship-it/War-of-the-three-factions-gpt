@@ -9077,6 +9077,7 @@ function blockRatingFor(unit,category="melee") {
         const completed=b.turn-1;
     if(completed>0&&completed%8===0&&!b.worldTurnSimulation){advanceGlobalTurn(s);addEvent(s,"turn",`Global turn advanced after ${completed} completed combat turns. Battle Points refreshed from the Demon Lord size profile.`);}
     if(!b.infiniteBP){b.bpMax=battlePointsForSize(s.player.size);b.bp=b.movementLockedNextTurn?Math.floor(b.bpMax/2):b.bpMax;b.movementLocked=!!b.movementLockedNextTurn;b.movementLockedNextTurn=false;if(b.movementLocked)b.log.unshift("Movement recovery: half BP this turn; movement is unavailable.");}
+    tickSSRClassCombatEffects(s,b);
     for(const message of processStatusTurn(s.player))b.log.unshift("Demon Lord: "+message);applyExtremeLightEffects(s,b,s.player);
     if(s.player.hp<=0){s.player.status="dead";b.log.unshift("The Demon Lord died from a status effect.");}
     if(s.player.downedShock){s.player.downedShockTurns=(Number(s.player.downedShockTurns)||0)+1;if(s.player.downedShockTurns>=5&&s.player.pain>=80){s.player.downedShock=false;s.player.status="active";s.player.downedShockTurns=0;b.log.unshift("The Demon Lord recovered from down shock.");}}regenerateStamina(s.player,.05);applyLowHealthStaminaPenalty(s.player,b.turn);regenerateMana(s.player,.05);s.player.currentTurn=b.turn;
@@ -9469,8 +9470,8 @@ function blockRatingFor(unit,category="melee") {
     if(targetEnemy&&stealthTargetHidden(s.player,targetEnemy))throw new Error("You have not detected that hidden target.");
     if(targetEnemy&&isBehindFacing(b.playerPosition,b.playerFacing||"N",targetPosition))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
     if(skill.targetMode==="self"&&target!==s.player)throw new Error(skill.name+" can only target its user.");
-    if(support&&!targetAlly)throw new Error("Support skills must target the Demon Lord or a living allied unit.");
-    if(!support&&!targetEnemy)throw new Error("Offensive skills must target an active enemy.");
+    if(support&&!targetAlly&&!skill.allowAnyTarget)throw new Error("Support skills must target the Demon Lord or a living allied unit.");
+    if(!support&&!targetEnemy&&!skill.allowAnyTarget)throw new Error("Offensive skills must target an active enemy.");
     if(magical&&(hasStatus(s.player,"silenced")||hasStatus(s.player,"disrupted")||(hasStatus(s.player,"wither")&&Number(statusEffect(s.player,"wither")?.stage)>=3)))
       throw new Error("Your current status prevents magical attacks and skills.");
 
@@ -9488,10 +9489,12 @@ function blockRatingFor(unit,category="melee") {
     const passiveCosts=creaturePassiveModifiers(s.player);
     const legacyManaCost=(!skill.costs&&!skill.resourceCosts&&!skill.hpCost&&!skill.hpCostPercent&&!physical)
       ?manaCostForSpell(s.player,{strength:preDefenseBase||baseSpellDamage,duration:Math.max(0,...(skill.statusEffects||[]).map(effect=>Number(effect.duration)||0))}):0;
+    const playerRestrictionCosts=arbiterCombatModifiers(s.player,b.turn);
     const costSituation={hp:Number(s.player.hp)||0,maxHp:Number(s.player.maxHp)||Number(s.player.baseMaxHp)||100,
       stamina:Number(s.player.stamina)||0,mana:Number(s.player.mana)||0,bp:b.infiniteBP?Infinity:(Number(b.bp)||0),
-      staminaCostMultiplier:passiveCosts.staminaCostMultiplier,manaCostMultiplier:passiveCosts.manaCostMultiplier,
-      dynamicManaCost:legacyManaCost};
+      staminaCostMultiplier:passiveCosts.staminaCostMultiplier*playerRestrictionCosts.staminaCostMultiplier,
+      manaCostMultiplier:passiveCosts.manaCostMultiplier,bpCostMultiplier:playerRestrictionCosts.bpCostMultiplier,
+      infiniteResources:moonGodInfinite(s.player,b.turn),dynamicManaCost:legacyManaCost};
     const skillCosts=window.GameSkillSystem?.resolveSkillCosts
       ?window.GameSkillSystem.resolveSkillCosts(skill,costSituation)
       :{hp:Math.max(0,Number(skill.hpCost)||0),stamina:Math.max(0,Number(skill.staminaCost)||0),
@@ -9521,7 +9524,7 @@ function blockRatingFor(unit,category="melee") {
 
     if(skill.ultimateEffect){
       const ultimate=executeClassUltimate(s,b,s.player,target,skill,{
-        hostiles:b.enemies||[],friends:[s.player,...(s.units||[])].filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0)
+        hostiles:b.enemies||[],friends:[s.player,...(s.units||[])].filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0),allFriends:[s.player,...(s.units||[])]
       });
       if(ultimate.handled){
         updateBattleClearState(b);
@@ -9558,6 +9561,7 @@ function blockRatingFor(unit,category="melee") {
         (healing?" and restored "+healing+" HP":"")+(shielded?" and granted "+shielded+" total shield":"")+
         (applied.length?" ("+[...new Set(applied)].join(", ")+")":"")+".");
       if(healing>0)recordCombatActionWitnessThreat(s,b,s.player,target,"healing",healing,0,{excludeAffected:true});
+      applyArbiterSkillTerms(target,skill,s.player,b);
       if(shielded||applied.length)recordCombatActionWitnessThreat(s,b,s.player,target,"buff",Math.max(4,shielded),2,{excludeAffected:true});
       if(!b.infiniteBP&&physical)b.bp=0;
       return {damage:0,healing,shield:shielded,bpCost,target:clone(target),active:b.active};
@@ -9579,7 +9583,7 @@ function blockRatingFor(unit,category="melee") {
     const raw=preDefenseBase>0?rollDamage(preDefenseBase):0;
     const damage=formation.damage===0?0:Math.max(0,Math.round(raw*formation.damage*check.damageMultiplier*
       (physical?localized.meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*
-      (hasStatus(s.player,"inspired")?1.15:1)*(1+statusScale(s.player,"enraged",.5))*
+      (hasStatus(s.player,"inspired")?1.15:1)*combatOutgoingDamageMultiplier(s.player,target,b.turn)*(1+statusScale(s.player,"enraged",.5))*
       (1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*
       (magical?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*preparation));
     const priorStatus=target.status;
