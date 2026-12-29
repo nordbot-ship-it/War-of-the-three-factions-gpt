@@ -30,9 +30,9 @@ const E = window.GameEngine;
 const classes = Object.values(window.GameSkillCatalogue.classes || {});
 const auraKnightClasses = classes.filter(entry =>
   String(entry.className || "").trim().toLowerCase() === "aura knight" &&
-  String(entry.rank || "").toUpperCase() === "S"
+  String(entry.rank || "").toUpperCase() === "S+"
 );
-assert.equal(auraKnightClasses.length, 1, "the shipped catalogue must contain one S-rank Aura Knight");
+assert.equal(auraKnightClasses.length, 1, "the shipped catalogue must contain one S+-rank Aura Knight");
 const auraKnight = auraKnightClasses[0];
 const startingSkills = auraKnight.active;
 
@@ -68,7 +68,7 @@ function createState(playerProfile) {
   });
 }
 
-test("S-rank Aura Knight provides exactly ten unique active starting-skill choices", () => {
+test("S+-rank Aura Knight provides exactly ten unique active starting-skill choices", () => {
   assert.ok(Array.isArray(startingSkills));
   assert.equal(startingSkills.length, 10);
   assert.equal(new Set(startingSkills.map(skill => skill.id)).size, 10);
@@ -98,7 +98,7 @@ test("class catalogue retries HTTP 503 and supplies all starting skills from its
 
   const matches = Object.values(browserWindow.GameSkillCatalogue.classes).filter(entry =>
     String(entry.className || "").trim().toLowerCase() === "aura knight" &&
-    String(entry.rank || "").toUpperCase() === "S"
+    String(entry.rank || "").toUpperCase() === "S+"
   );
   assert.equal(matches.length, 1);
   assert.equal(matches[0].active.length, 10);
@@ -260,7 +260,7 @@ test("player initialization rejects blank names, invalid genders, and skills out
     name: "Valid Name",
     gender: "Male",
     startingSkillId: "not-an-aura-knight-active-skill"
-  }), /not in the S-rank Aura Knight active-skill pool/);
+  }), /not in the S\+-rank Aura Knight active-skill pool/);
 });
 
 test("legacy and direct engine initialization without a profile keeps its safe defaults", () => {

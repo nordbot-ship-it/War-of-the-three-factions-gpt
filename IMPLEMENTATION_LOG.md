@@ -1,3 +1,39 @@
+## 2026-12-29 — Vlad Soara S+ Aura Knight and immediate Power/Body rotation
+
+**Status:** Implemented and validated on the feature branch. PR #53 is open and unmerged.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Vlad Soara S+ Aura Knight and immediate Power/Body investment”.
+**Baseline code commit:** `91ef2296995fc6c0e761d8738836f792bdba67e1`.
+**Feature branch:** `feature/vlad-soara-splus-progression-20261229`.
+**Pull request:** [#53 — Promote Vlad Soara to S+ Aura Knight with S Mana](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/53).
+**Validated gameplay commit:** `2f6eefb524f51690c8ba46b9409616501828f66f`.
+**GitHub Actions PR-head run #2081:** [Run #52490824691](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52490824691) — **633 passed, 0 failed, 0 skipped**. JavaScript syntax and embedded `index.html` / `dev.html` script syntax checks passed.
+
+### Implemented
+
+- `skill-system.js`: S+ is in the class-rank ordering. The loaded class-catalogue build now exposes Aura Knight as S+. Vlad's level-50 story transition targets that S+-rank class. The bypass remains restricted to Vlad's exact E-rank Swordsman-to-S+-rank Aura Knight transition; generic one-to-three-rank specialization remains unchanged. Vlad receives S-rank Mana as a free named-character promotion baseline without fabricated SP; existing lifetime Mana investment is preserved and Mana progress is cleared.
+- `engine.js`: starting-character validation now uses the S+-rank Aura Knight active-skill pool.
+- `index.html`: the main-menu starting-skill picker filters the S+-rank Aura Knight and displays S+ terminology.
+- `tests/story-character-vlad-soara.test.cjs`: verifies level-50 S+ specialization, free S Mana, preserved stats/investment/progress, the complete level-1-to-100 path, all 150 post-specialization SP, save/load, tactical-copy and world-battle-copy synchronization.
+- `tests/class-skill-design.test.cjs`: asserts the built Aura Knight rank is S+ while its generic five-stat identity remains unchanged.
+- `tests/player-character-creation.test.cjs`: verifies S+-rank starting-skill selection from both the remote catalogue and bundled fallback, plus rejection of non-pool skills.
+- `tests/named-adventurers.test.cjs`: retains the existing country-pool convention that groups S+ overall rank into the S population bucket.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log: updated the durable story progression rule and its documentation.
+
+### Vlad's verified progression
+
+- Level 1: E-rank Swordsman; one SP per level.
+- Level 50: S+-rank Aura Knight; Mana becomes S without SP investment; existing Mana lifetime investment, Power/Body investment and earned partial progress are preserved.
+- Levels 51–100: three SP per level, 150 total; alternating 10-point blocks begin immediately with Power. By level 100, all 150 points are invested as **+80 Power and +70 Body**, with no Mana spending and no unspent SP.
+- The existing `storyProgression.postManaCycle` save field remains the rotation cursor and is copied through save/load, tactical combat and world battles.
+
+### Compatibility and scope
+
+No save-format/version, IndexedDB schema/version, Supabase/cloud-save protocol, migration or new save field was added. Generic Aura Knight stat ranks remain Magic C / Mana A / Body S / Power S / Knowledge D; only Vlad's named-story Mana baseline is S. Normal character SP growth and other Adventurers' specialization rules remain unchanged.
+
+The successful CI run validated gameplay commit `2f6eefb524f51690c8ba46b9409616501828f66f`. Subsequent commits in this PR update only the three project documentation files and do not change runtime code or tests. PR #53 remains unmerged.
+
+---
+
 ## 2026-12-29 — Complete Adventurer class stat identities and Veterancy validation
 
 **Status:** Implemented, fully validated, and merged into `main` through PR #51. Merge commit: `24cd0e745a5c5590491a81151b8860b2d77afe12`.  

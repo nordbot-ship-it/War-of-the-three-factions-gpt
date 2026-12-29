@@ -1,6 +1,6 @@
 ## Current task — Vlad Soara S+ Aura Knight and immediate Power/Body investment (2026-12-29)
 
-**Status:** Requirements recorded; gameplay implementation is awaiting explicit approval of the proposed change set below.
+**Status:** Implemented and CI-validated on the feature branch; PR #53 is open and unmerged.
 **Baseline:** `main` commit `91ef2296995fc6c0e761d8738836f792bdba67e1`.
 **Requirements source:** The user's explicit correction in the 2026-12-29 conversation.
 **Precedence:** This task supersedes earlier Vlad-specific descriptions that say Aura Knight is S rank, Mana begins at A and must be raised through SP investment, or the Power/Body rotation begins only after Mana reaches S. It does not authorize a general class-rank redesign.
@@ -28,13 +28,22 @@
 - No generic Adventurer receives Vlad's extra 2 SP per level or named-only S+ specialization bypass.
 - Focused named-character tests, relevant skill-system tests, JavaScript syntax checks, embedded page-script checks and the configured full CI suite pass. Record outcomes only after they run.
 
-### Proposed implementation scope — pending approval
+### Implemented scope
 
-- `skill-system.js`: point Vlad's level-50 story transition at the Aura Knight catalogue entry whose rank is S+; narrow the named-only specialization guard to this exact Swordsman-to-Aura-Knight transition; allow this exact exception to bypass the generic rank-distance check without broadening generic rank eligibility; set Vlad's Mana stat rank to S during that promotion while preserving lifetime Mana investment and clearing Mana rank progress.
-- `tests/story-character-vlad-soara.test.cjs`: update the real-catalogue lookup and expectations from S to S+; replace the Mana-to-S-at-level-84 scenario with immediate S Mana at level 50 and a full 150-SP Power/Body rotation through level 100; retain generic-specialization rejection and persistence/copy coverage.
-- Verify the authoritative Aura Knight catalogue record is S+. If the current main-branch catalogue still records it as S, update only that Aura Knight class-rank field in the authoritative bundled catalogue source(s); do not alter other classes.
-- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: revise the durable Vlad rule only after implementation and tests pass.
-- `IMPLEMENTATION_LOG.md`: record the actual files, checks, CI result and commit after validation.
+- `skill-system.js`: add S+ to the class-rank ordering and make the loaded class-catalogue build expose Aura Knight as S+; use S+ for Vlad's level-50 transition; narrow the exception to this exact Vlad E-rank Swordsman-to-S+-rank Aura Knight transition; continue to enforce ordinary one-to-three-rank specialization for everyone else; grant Vlad S-rank Mana at promotion without fabricating SP and preserve any existing lifetime Mana investment.
+- `engine.js`: validate the S+-rank Aura Knight active-skill pool during player initialization and label its failure messages consistently.
+- `index.html`: update the main-menu starting-skill screen to find the S+-rank Aura Knight and display S+ labels.
+- `tests/story-character-vlad-soara.test.cjs`: verify the S+ transition, free S-rank Mana, preserved investment/progress, 150-SP Power/Body rotation (+80 Power / +70 Body), save/load, tactical combat copying, and world-battle copying.
+- `tests/class-skill-design.test.cjs`, `tests/player-character-creation.test.cjs`, and `tests/named-adventurers.test.cjs`: cover S+ catalogue identity, remote/bundled starting-skill selection, and the existing S-bucket normalization for above-S Adventurer ranks.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: updated the durable player-starting-skill and Vlad progression descriptions. The generic Aura Knight five-stat profile remains unchanged.
+- `IMPLEMENTATION_LOG.md`: records the changed files, final test run, PR and compatibility result.
+
+### Validation result
+
+- GitHub Actions PR-head run #2081 ([run 52490824691](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52490824691)): **633 passed, 0 failed, 0 skipped**.
+- JavaScript syntax check and embedded `index.html` / `dev.html` script syntax checks passed.
+- The successful run validates branch head `2f6eefb524f51690c8ba46b9409616501828f66f`, including all runtime and test changes. Subsequent commits in this PR update documentation files only; no runtime code or tests changed after the successful run.
+- PR #53 remains open and unmerged.
 
 ### Save and compatibility impact
 

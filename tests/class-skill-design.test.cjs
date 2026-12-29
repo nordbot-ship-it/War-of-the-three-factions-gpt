@@ -59,8 +59,9 @@ test("all 185 classes have individually authored five-stat baselines and individ
   }
 });
 
-test("Aura Knight's authored stat identity is exact", () => {
+test("Aura Knight is S+ rank and keeps its individually authored stat identity", () => {
   const aura = catalogue.classes.aura_knight;
+  assert.equal(aura.rank, "S+", "the canonical catalogue build promotes Aura Knight to S+");
   assert.deepEqual(aura.statRanks, { Magic: "C", Mana: "A", Body: "S", Power: "S", Knowledge: "D" });
   assert.equal(EvaluateOverallRank(aura.statRanks), "S");
 });

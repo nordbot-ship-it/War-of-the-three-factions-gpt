@@ -451,7 +451,9 @@ test("forced departure creates a fresh victim-led party and converts one country
   assert.equal(registry.totalPopulation, totalPopulationBefore);
   const orderPoolAfter = state.world.order.countries[country.name].adventurers;
   assert.equal(orderPoolAfter.localTotal, orderPoolBefore.localTotal + 1);
-  assert.equal(orderPoolAfter.localByRank[companion.overallRank], (orderPoolBefore.localByRank?.[companion.overallRank] || 0) + 1);
+  const companionPoolRank = ["S", "S+", "SS", "SSR"].includes(String(companion.overallRank).toUpperCase())
+    ? "S" : companion.overallRank;
+  assert.equal(orderPoolAfter.localByRank[companionPoolRank], (orderPoolBefore.localByRank?.[companionPoolRank] || 0) + 1);
 
   const restored = E.load(E.save(state));
   const restoredRegistry = restored.world.order.namedAdventurers;
