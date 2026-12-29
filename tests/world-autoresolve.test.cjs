@@ -219,7 +219,7 @@ test("world autoresolve attributes DPS, healer, and support contribution for bot
   }
   const makeSide = prefix => [
     ...Array.from({ length: 8 }, (_, index) => roleMember(prefix + "-dps-" + index, "swordsman", "dps",
-      roster => roster.active.find(skill => ["physical", "ranged"].includes(skill.actionType)))),
+      roster => roster.active[0])),
     ...Array.from({ length: 2 }, (_, index) => roleMember(prefix + "-healer-" + index, "medic", "healer",
       roster => roster.active.find(skill => Number(skill.baseHealing) > 0))),
     ...Array.from({ length: 2 }, (_, index) => roleMember(prefix + "-support-" + index, "tactician", "support",
