@@ -390,3 +390,6 @@ This gate applies to every implementation task, including follow-up work in a lo
 **Decision:** Story-character level-50 class promotions and their stat-investment policies are identity-specific. Pre-promotion stat allocation advances the primary stat by one rank, then catches the secondary stat up. Post-promotion stat allocation uses the character's specified single-stat or repeating SP-block policy. The same policy governs normal and Veterancy SP. Event SP integration is deferred.
 
 **Compatibility:** Persist these decisions using the existing character identity/progression fields. Do not add a save schema version, migration or parallel story-character database.
+
+
+**Decision:** Do not downgrade or otherwise edit the generic C-rank `knight` class to meet Long Haochen's E-rank starting identity. Give him a separate story-only `story_knight` E-rank row using the existing Knight skill/stat archetype; keep it out of generic class rolls and random promotions. The canonical catalogue remains 271 classes plus the 31 approved S-rank additions; the two story-only classes are separate runtime entries.
