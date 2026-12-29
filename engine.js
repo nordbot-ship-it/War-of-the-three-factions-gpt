@@ -9190,6 +9190,11 @@ function blockRatingFor(unit,category="melee") {
     const friends=(context.friends||[actor]).filter(unit=>unit&&["active","downed"].includes(unit.status)&&Number(unit.hp)>0);
     const log=message=>b.log.unshift(message);
     const allFriends=(context.allFriends||context.friends||[actor]).filter(Boolean);
+    if(kind==="shadow_army_summon"){
+      const result=summonShadowFromPool(s,b,actor,skill);
+      log(actor.name+" invoked "+skill.name+" and deployed "+result.summoned+" Shadows from the unsummoned pool.");
+      return {handled:true,damage:0,target:actor,summoned:result.summoned};
+    }
     if(kind==="singularity_limitless"){
       const duration=Math.max(1,Number(effect.duration)||4),stun=Math.max(1,Number(effect.stunDuration)||3);
       actor.invulnerableUntilTurn=b.turn+duration;
@@ -9585,6 +9590,20 @@ function blockRatingFor(unit,category="melee") {
     if(b?.log)b.log.unshift(owner.name+" could not afford to restore "+(entry.originalName||entry.name)+"; it returned to the unsummoned pool.");
     return false;
   }
+  function syncActiveShadowBattleState(s,b){
+    const members=[...(b?.enemies||[]),...(s?.units||[])].filter(unit=>unit?.isShadow===true);
+    for(const shadow of members){
+      const owner=[s?.player,...(s?.units||[]),...(b?.enemies||[])].find(unit=>unit?.id===shadow.shadowOwnerId);
+      if(!owner||classIdOfUnit(owner)!=="shadow_monarch")continue;
+      owner.activeShadows=Array.isArray(owner.activeShadows)?owner.activeShadows:[];
+      const saved=owner.activeShadows.find(entry=>String(entry.shadowId||entry.id)===String(shadow.shadowId||shadow.id));
+      if(!saved)continue;
+      for(const key of ["hp","maxHp","mana","maxMana","stamina","maxStamina","wounds","bodyParts","statusEffects","equipment","rank","statRanks","abilities","creatureSkillPools","skillPools"]){
+        if(shadow[key]!==undefined)saved[key]=clone(shadow[key]);
+      }
+      if(shadow.status==="active")saved.status="active";
+    }
+  }
   function settleShadowDeaths(s,b){
     const members=[...(b?.enemies||[]),...(s?.units||[])].filter(unit=>unit?.isShadow===true&&["dead","defeated"].includes(String(unit.status||"")));
     for(const shadow of members){
@@ -9614,6 +9633,7 @@ function blockRatingFor(unit,category="melee") {
     return true;
   }
   function restoreSSRCombatForms(s,b){
+    syncActiveShadowBattleState(s,b);
     settleShadowDeaths(s,b);
     for(const unit of [...(b?.enemies||[]),...(s.units||[]),s.player].filter(Boolean)){
       if(unit.divineWolfForm&&unit.divineWolfStoredEquipment){
