@@ -8698,7 +8698,7 @@ function blockRatingFor(unit,category="melee") {
       return {handled:true,damage:total,target};
     }
     if(effect.scope==="all_allies"||["mass_restoration","mass_cleanse","battlefield_revive","life_domain","fatal_intercession","fortress_domain","guardian_intercept","reflective_bastion","formation_surge","last_stand","command_domain","fate_domain"].includes(kind)){
-      const values=window.GameSkillSystem?.resolveValues?window.GameSkillSystem.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier}):{};
+      const values=window.GameSkillSystem?.resolveValues?window.GameSkillSystem.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:magicStatMultiplier(actor)}):{};
       let healed=0,shielded=0,revived=0;
       for(const ally of friends){
         if(kind==="battlefield_revive"&&ally.status==="downed"&&Number(ally.hp)>0){
@@ -8850,7 +8850,7 @@ function blockRatingFor(unit,category="melee") {
     const baseSpellDamage=Math.max(0,Number(skill.baseDamage)||0);
     const staffRating=staffRatingFor(s.player);
     const resolved=window.GameSkillSystem?.resolveValues
-      ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:combatStatValue(s.player,"magic",10).multiplier})
+      ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:magicStatMultiplier(s.player)})
       :{damage:spellAttackPower(s.player,baseSpellDamage),healing:spellAttackPower(s.player,Number(skill.baseHealing)||0),shield:spellAttackPower(s.player,Number(skill.baseShield)||0)};
     const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1):
       magical?spellAttackPower(s.player,baseSpellDamage,1):0;
@@ -9436,7 +9436,7 @@ function blockRatingFor(unit,category="melee") {
               targetPriority:rolePriority+Math.max(-5,Math.min(12,combatThreatScore(actor,target.id,b.turn)/10)),targetRankScore:targetRank*1.5,
               weaponDamage:["physical","ranged"].includes(actionType)?physicalAttackPower(actor,1,actor.count):spellAttackPower(actor,Number(skill.baseDamage)||Number(actor.baseSpellDamage??actor.damage)||1,actor.count),
               baseDamage:Math.max(0,Number(actor.baseDamage??actor.damage??1))*Math.max(1,Number(actor.count)||1),
-              staffRating:staffRatingFor(actor),magicMultiplier:combatStatValue(actor,"magic",10).multiplier
+              staffRating:staffRatingFor(actor),magicMultiplier:magicStatMultiplier(actor)
             }});
           }
         }
@@ -9468,7 +9468,7 @@ function blockRatingFor(unit,category="melee") {
         const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends});
         if(ultimate.handled)return bpCost;
       }
-      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
+      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:magicStatMultiplier(actor)});
       const applyEffects=recipient=>{
         for(const effect of skill.statusEffects||[]){
           if(Math.random()>(Number(effect.chance??1)))continue;
@@ -10747,7 +10747,7 @@ function blockRatingFor(unit,category="melee") {
                  if(skill.targetMode==="self"&&friend.id!==enemy.id)continue;
                 const d=distance(enemy.position,friend.position);if(d>Math.max(0,Number(skill.range)||0))continue;
                 const friendStatuses=statusKeys(friend),missingHp=Math.max(0,Number(friend.maxHp)-Number(friend.hp));
-                const projected=skillSystem.resolveValues(skill,staffRatingFor(enemy),{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
+                const projected=skillSystem.resolveValues(skill,staffRatingFor(enemy),{magicMultiplier:magicStatMultiplier(enemy)});
                 const healValue=Math.max(0,Number(projected.healing)||0),shieldValue=Math.max(0,Number(projected.shield)||0);
                 const recent=Number(friend.lastDamagedTurn)>=b.turn-1,incoming=hostileThreat(friend);
                 const threatened=incoming>0||recent;
@@ -10791,7 +10791,7 @@ function blockRatingFor(unit,category="melee") {
                   hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||1,targetIsSelf:false,
                    staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier,mana:Number(enemy.mana??manaCap),stamina:Number(enemy.stamina??staminaCap),manaReserve,staminaReserve,
                   bp:Number(enemy.turnBP||0),bpReserve,weaponDamage:physicalAttackPower(enemy,1,1),
-                  staffRating:staffRatingFor(enemy),magicMultiplier:combatStatValue(enemy,"magic",10).multiplier,
+                  staffRating:staffRatingFor(enemy),magicMultiplier:magicStatMultiplier(enemy),
                   resourceConservation:resourceConservationScore(enemy),staminaReservePressure,manaReservePressure,
                   saveUltimate:party.leaderGoal==="exp_farm"||party.leaderGoal==="grinding"
                 };
@@ -10830,7 +10830,7 @@ function blockRatingFor(unit,category="melee") {
               }
               let skillHit=true,skillDamage=0;
               const rating=staffRatingFor(enemy);
-              const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
+              const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:magicStatMultiplier(enemy)});
               if(isSupport){
                 if(healing>0){
                   const amount=Math.max(0,Math.round(Number(values.healing)||0)),before=skillTarget.hp;
