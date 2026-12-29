@@ -8074,12 +8074,17 @@ function blockRatingFor(unit,category="melee") {
     const inv=s.inventory||(s.inventory={items:[],materials:{},gold:0,silver:0,copper:0});
     inv.gold=Math.max(0,Number(inv.gold)||0);inv.silver=Math.max(0,Number(inv.silver)||0);inv.copper=Math.max(0,Number(inv.copper)||0);
     const categoryRoll=Math.random();
-    let category=categoryRoll<.70?"gold":categoryRoll<.95?"junk":"item";
-    if(category==="gold"&&inv.gold>0){
-      const fraction=.01+.19*Math.pow(Math.random(),2.4);
-      const amount=Math.max(1,Math.min(inv.gold,Math.floor(inv.gold*fraction)));
-      inv.gold-=amount;
-      return {type:"gold",amount,label:amount.toLocaleString()+" Gold Zenny"};
+    let category=categoryRoll<.70?"currency":categoryRoll<.95?"junk":"item";
+    if(category==="currency"){
+      const available=["gold","silver","copper"].filter(currency=>inv[currency]>0);
+      if(available.length){
+        const currency=available[Math.min(available.length-1,Math.floor(Math.random()*available.length))];
+        const fraction=.01+.19*Math.pow(Math.random(),2.4);
+        const amount=Math.max(1,Math.min(inv[currency],Math.floor(inv[currency]*fraction)));
+        inv[currency]-=amount;
+        const labelCurrency=currency.charAt(0).toUpperCase()+currency.slice(1);
+        return {type:currency,amount,label:amount.toLocaleString()+" "+labelCurrency+" coins"};
+      }
     }
     if(category==="item"){
       const pool=Array.isArray(inv.offerPool)?inv.offerPool.filter(x=>(Number(x.count)||0)>0):[];
