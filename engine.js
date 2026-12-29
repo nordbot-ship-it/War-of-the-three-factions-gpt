@@ -4873,13 +4873,21 @@ function blockRatingFor(unit,category="melee") {
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);
     const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
-    if(!cls?.statRanks||!cls?.statInvestmentPriority){
-      const available=Object.values(window.GameSkillCatalogue?.classes||{}).reduce((out,item)=>{const key=String(item?.rank||"F").toUpperCase();out[key]=(out[key]||0)+1;return out;},{});
-      throw new Error("Selected Adventurer class is missing its individually authored stat profile: "+(cls?.className||classRank)+". Available class-rank counts: "+JSON.stringify(available)+".");
-    }
-    const statRanks={...cls.statRanks};
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
+    const validProfile=!!cls?.statRanks&&["Magic","Mana","Body","Power","Knowledge"].every(stat=>["F","E","D","C","B","A","S"].includes(String(cls.statRanks[stat]||"").toUpperCase()))&&
+      Array.isArray(cls?.statInvestmentPriority)&&cls.statInvestmentPriority.length===5&&new Set(cls.statInvestmentPriority).size===5;
+    const canonicalProfile=!!(cls&&window.GameClassSkillProfiles?.[String(cls.classId||"")]);
+    if(canonicalProfile&&!validProfile)throw new Error("Canonical Adventurer class is missing its individually authored stat profile: "+className+".");
+    const statRanks=options.governmentHead
+      // Preserve the existing national-leader S-rank profile as a separate role exception.
+      ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
+      :validProfile?{...cls.statRanks}
+      :String(classRank).toUpperCase()==="F"
+        ?{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"}
+        :String(classRank).toUpperCase()==="S"
+          ?{Magic:"A",Mana:"A",Body:"S",Power:"S",Knowledge:"A"}
+          :Object.fromEntries(["Magic","Mana","Body","Power","Knowledge"].map(stat=>[stat,String(classRank).toUpperCase()]));
     const character={
       id,creatureDefinitionId:HUMAN_BASE_DEFINITION.id,baseXP:Number(HUMAN_BASE_DEFINITION.baseXP),baseDamage:Number(HUMAN_BASE_DEFINITION.damage)||1,damage:Number(HUMAN_BASE_DEFINITION.damage)||1,
       hp:Number(HUMAN_BASE_DEFINITION.hp)||65,maxHp:Number(HUMAN_BASE_DEFINITION.hp)||65,baseMaxHp:Number(HUMAN_BASE_DEFINITION.hp)||65,
