@@ -1715,9 +1715,9 @@
       }catch(error){return false;}
     });
   }
-  function rivalIntelAffordableCurrency(s,owner,amount){
-    for(const currency of ["gold","silver","copper"]){
-      try{if(intelCurrencyBalance(s,owner,currency)>=amount)return currency;}catch(error){}
+  function rivalIntelAffordableCurrency(s,owner,amountCopperValue){
+    for(const currency of ["silver","gold","copper"]){
+      try{const amount=Math.max(1,Math.ceil(Number(amountCopperValue||0)/currencyValue(currency)));if(intelCurrencyCanAfford(s,owner,currency,amount))return currency;}catch(error){}
     }
     return null;
   }
@@ -1879,8 +1879,8 @@
             try{
               const bundle=intelBundleForOwner(s,direction.seller,target.targetType,target.targetId);
               if(intelOwnerAlreadyHasBundle(s,direction.buyer,target.targetType,target.targetId,bundle))continue;
-              const price=calculateIntelTradePrice(s,direction.seller,target.targetType,target.targetId,bundle.dossier,bundle.reports,"gold");
-              const currency=rivalIntelAffordableCurrency(s,direction.buyer,price.amount);
+              const price=calculateIntelTradePrice(s,direction.seller,target.targetType,target.targetId,bundle.dossier,bundle.reports,"silver");
+              const currency=rivalIntelAffordableCurrency(s,direction.buyer,price.valueCopper);
               if(!currency)continue;
               const targetProfile=intelTargetProfile(s,target.targetType,target.targetId);
               const kind=direction.kind;
@@ -5993,19 +5993,33 @@ function blockRatingFor(unit,category="melee") {
       const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
       if(!country)throw new Error("The country currency account no longer exists.");
       initializeCountryIntelTreasury(country);
-      return Math.max(0,Math.floor(Number(currency==="gold"?country.intelTreasury:country[currency==="silver"?"intelSilver":"intelCopper"])||0));
+      return walletBalance(country,currency,"country");
     }
     ensureIntelligenceSystems(s);return Math.max(0,Math.floor(Number(s.inventory[currency])||0));
   }
-  function changeIntelCurrency(s,owner,currency,delta){
-    const amount=Math.floor(Number(delta)||0),balance=intelCurrencyBalance(s,owner,currency);
-    if(amount<0&&balance<Math.abs(amount))throw new Error("Insufficient "+currency+" to complete the intelligence transaction.");
+  function intelCurrencyCanAfford(s,owner,currency,amount){
+    const required=Math.max(0,Math.floor(Number(amount)||0))*currencyValue(currency);
     if(owner?.type==="country"){
       const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
-      if(currency==="gold")country.intelTreasury=balance+amount;
-      else country[currency==="silver"?"intelSilver":"intelCopper"]=balance+amount;
-    }else s.inventory[currency]=balance+amount;
-    return balance+amount;
+      if(!country)return false;
+      initializeCountryIntelTreasury(country);
+      return walletValueCopper(country,"country")>=required;
+    }
+    ensureIntelligenceSystems(s);
+    return ["gold","silver","copper"].reduce((sum,key)=>sum+Math.max(0,Number(s.inventory[key])||0)*currencyValue(key),0)>=required;
+  }
+  function changeIntelCurrency(s,owner,currency,delta){
+    const amount=Math.floor(Number(delta)||0),balance=intelCurrencyBalance(s,owner,currency);
+    if(owner?.type==="country"){
+      const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
+      if(!country)throw new Error("The country currency account no longer exists.");
+      if(amount<0)spendWalletCurrency(country,currency,-amount,"country");
+      else creditWalletCurrency(country,currency,amount,"country");
+      return intelCurrencyBalance(s,owner,currency);
+    }
+    if(amount<0&&balance<Math.abs(amount))throw new Error("Insufficient "+currency+" to complete the intelligence transaction.");
+    s.inventory[currency]=balance+amount;
+    return s.inventory[currency];
   }
   function intelOwnerKnowledgeIndex(s,owner){
     if(owner?.type!=="country")return knowledgeRankIndex(s.player);
@@ -6049,8 +6063,10 @@ function blockRatingFor(unit,category="melee") {
       const moralityDistance=Math.abs(target.morality-50),moralityPremium=moralityDistance/25*INTELLIGENCE_MARKET_PRICING.countryMoralityPerTwentyFive;
       targetMultiplier=1+moralityPremium;targetAdjustment={morality:target.morality,moralityDistance,moralityPremium};
     }
-    const raw=INTELLIGENCE_MARKET_PRICING.oneOffBase*knowledgeMultiplier*levelMultiplier*confidenceMultiplier*factMultiplier*targetMultiplier;
-    return {amount:Math.max(1,Math.ceil(raw)),currency,base:INTELLIGENCE_MARKET_PRICING.oneOffBase,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",
+    const rawSilver=INTELLIGENCE_MARKET_PRICING.oneOffBase*knowledgeMultiplier*levelMultiplier*confidenceMultiplier*factMultiplier*targetMultiplier;
+    const rawCopperValue=rawSilver*currencyValue("silver");
+    const amount=Math.max(1,Math.ceil(rawCopperValue/currencyValue(currency)));
+    return {amount,currency,base:INTELLIGENCE_MARKET_PRICING.oneOffBase,baseCurrency:"silver",valueCopper:rawCopperValue,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",
       dossierLevel:quality.level,averageConfidence:quality.confidence,factCount:quality.factCount,knowledgeMultiplier,levelMultiplier,
       confidenceMultiplier,factMultiplier,targetMultiplier,targetAdjustment};
   }
@@ -6140,20 +6156,22 @@ function blockRatingFor(unit,category="melee") {
   function intelSupplierWeeklyRate(s,supplier){
     return INTELLIGENCE_MARKET_PRICING.supplierWeeklyBase+intelOwnerKnowledgeIndex(s,supplier)*INTELLIGENCE_MARKET_PRICING.supplierWeeklyKnowledgeStep;
   }
-  function intelSupplierCharge(rate,days){return Math.max(1,Math.ceil(Math.max(0,Number(rate)||0)*Math.max(0,Number(days)||0)/7));}
+  function intelSupplierCharge(valueCopper,days,currency){
+    return Math.max(1,Math.ceil(Math.max(0,Number(valueCopper)||0)*Math.max(0,Number(days)||0)/7/currencyValue(currency)));
+  }
   function intelSupplierTerms(s,countryId,action){
     const currency=String(action.currency||"gold");if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper for the supplier agreement.");
     const supplier=action.supplierOwnerType==="country"?intelOwnerRef("country",countryId):actingIntelOwnerRef(s);
     const buyer=supplier.type==="country"?actingIntelOwnerRef(s):intelOwnerRef("country",countryId);
-    const rank=intelOwnerKnowledgeIndex(s,supplier),rate=intelSupplierWeeklyRate(s,supplier),startDay=Number(s.meta?.day)||1,expiresDay=startDay+90;
-    const firstCharge=intelSupplierCharge(rate,Math.min(7,expiresDay-startDay));
-    if(intelCurrencyBalance(s,buyer,currency)<firstCharge)throw new Error("The buyer cannot afford the first supplier payment of "+firstCharge+" "+currency+".");
-    return {supplier,buyer,currency,weeklyRate:rate,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",startDay,expiresDay,
+    const rank=intelOwnerKnowledgeIndex(s,supplier),weeklyValueCopper=intelSupplierWeeklyRate(s,supplier)*currencyValue("silver"),weeklyRate=intelSupplierCharge(weeklyValueCopper,7,currency),startDay=Number(s.meta?.day)||1,expiresDay=startDay+90;
+    const firstCharge=intelSupplierCharge(weeklyValueCopper,Math.min(7,expiresDay-startDay),currency);
+    if(!intelCurrencyCanAfford(s,buyer,currency,firstCharge))throw new Error("The buyer cannot afford the first supplier payment of "+firstCharge+" "+currency+".");
+    return {supplier,buyer,currency,weeklyRate,weeklyValueCopper,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",startDay,expiresDay,
       nextPaymentDay:startDay+7,paidThroughDay:Math.min(expiresDay,startDay+7),lastPaymentDay:startDay,totalPaid:0,paymentHistory:[]};
   }
   function intelSupplierTakePayment(s,treaty,day,initial=false){
     const terms=treaty.terms||{},days=Math.min(7,Math.max(0,Number(terms.expiresDay)-day));if(days<=0)return true;
-    const amount=intelSupplierCharge(terms.weeklyRate,days);
+    const amount=intelSupplierCharge(Number(terms.weeklyValueCopper)||Number(terms.weeklyRate)*currencyValue("silver"),days,terms.currency||"gold");
     try{changeIntelCurrency(s,terms.buyer,terms.currency,-amount);}
     catch(error){
       treaty.status="payment_defaulted";treaty.endedDay=day;treaty.paymentFailureDay=day;
@@ -6190,7 +6208,7 @@ function blockRatingFor(unit,category="melee") {
       sourceDossierLastUpdatedTurn:Number(bundle.dossier.lastUpdatedTurn)||0,sourceDossierSignature:JSON.stringify(bundle.dossier),
       createdDay:day,expiresDay:day+INTELLIGENCE_MARKET_PRICING.quoteLifetimeDays};
     market.quotes[quoteId]=quote;
-    return {quote:clone(quote),buyerBalance:intelCurrencyBalance(s,buyer,currency),message:"The quoted price is "+quote.amount+" "+currency+" for "+quote.targetName+" intelligence."};
+    return {quote:clone(quote),buyerBalance:intelCurrencyBalance(s,buyer,currency),buyerCanAfford:intelCurrencyCanAfford(s,buyer,currency,quote.amount),message:"The quoted price is "+quote.amount+" "+currency+" for "+quote.targetName+" intelligence."};
   }
   function completeIntelTrade(s,action){
     const market=ensureIntelMarket(s),quote=market.quotes[String(action.quoteId||"")];
@@ -6207,7 +6225,7 @@ function blockRatingFor(unit,category="melee") {
       JSON.stringify(currentReportIds)!==JSON.stringify(quote.sourceReportIds||[])||
       JSON.stringify(current.dossier)!==String(quote.sourceDossierSignature||""))
       throw new Error("The seller's dossier, Knowledge rank, or report list changed after the quote. Request a fresh price.");
-    if(intelCurrencyBalance(s,quote.buyer,quote.currency)<quote.amount)throw new Error("The buyer does not have enough "+quote.currency+".");
+    if(!intelCurrencyCanAfford(s,quote.buyer,quote.currency,quote.amount))throw new Error("The buyer does not have enough currency value to complete this purchase.");
     const transactionOwner=[quote.seller,quote.buyer].find(owner=>owner?.type==="player"&&String(owner.id||"player")!=="player");
     const transactionId=(transactionOwner?"intel-transaction:"+String(transactionOwner.id)+":":"intel-transaction-")+market.nextTransaction++,day=Number(s.meta?.day)||1;
     changeIntelCurrency(s,quote.buyer,quote.currency,-quote.amount);changeIntelCurrency(s,quote.seller,quote.currency,quote.amount);
