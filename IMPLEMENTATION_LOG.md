@@ -2518,7 +2518,7 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 ## 2026-12-29 — Eight named story Adventurers implementation
 
-**Status:** Implemented on `feature/eight-story-adventurers-implementation-20261229`; CI validation pending.
+**Status:** Complete; PR #56 merged to `main` in `ae19e91a1ceee68a0654929a4027ca2a621541ec`.
 
 **Recovery findings**
 - Inspected `feature/named-story-adventurers-weakest-hunter-20261229`: seven commits ahead, 92 commits behind current main; it changes `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md` only and contains no gameplay changes.
@@ -2549,3 +2549,6 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 
 **Catalogue clarification:** the current main catalogue's generic `knight` class is C-rank, while Long Haochen must start at E rank. Added a separate `story_knight` runtime-only E-rank class using the existing Knight archetype; generic Knight remains C rank. The 31 approved S-rank extension rows are unchanged. There are now 271 canonical classes plus two story-only runtime rows (273 runtime total).
+
+
+**Final validation and merge:** PR #56 merged successfully to main as `ae19e91a1ceee68a0654929a4027ca2a621541ec` (validated head `4f38fc78050ddce21415483c03271dbf691619e0`). GitHub Actions run #2150 completed successfully: **676 passed, 0 failed, 0 skipped**. Both JavaScript syntax checks passed. Re-fetched the key implementation files and `tests/story-character-roster.test.cjs` from main after merge and confirmed the merged content is present. Protection logic and save schema remain unchanged.
