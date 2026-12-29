@@ -1,11 +1,11 @@
 ## 2026-12-28 — Complete remaining guild mission integrations
 
-**Status:** Implemented on PR #48's existing feature branch; validation rerun pending after two denomination-sensitive test expectation fixes. Not merged.
+**Status:** Implemented and validated on PR #48's existing feature branch; 622 tests passed, 0 failed, 0 skipped. JavaScript and embedded dungeon UI syntax checks passed. Not yet merged.
 **Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Finish the three remaining guild mission integrations”.
 **Baseline:** main commit 7d31df79c504f9c48f034f363104ad20a8a79ed1.
 **Branch:** feature/country-guild-economy-missions-20261228.
 **PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48).
-**Initial full-suite run:** [Run #52453363943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453363943) — 620 passed, 2 failed. Both failures were in the new assassination tests: the tests assumed rewards/refunds must remain in Copper even when the existing fixed-rate auto-conversion paid/refunded Silver. Runtime settlement already retained the full value; assertions were corrected to verify the denomination selected for party rewards and total Copper-equivalent value for guild refunds. Final CI validation is pending.
+**Initial full-suite run:** [Run #52453363943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453363943) — 620 passed, 2 failed. Both failures were denomination-sensitive test expectations, not runtime settlement defects: guild auto-conversion had correctly paid/refunded Silver, while tests incorrectly asserted raw Copper balances. The assertions were corrected to check the operation's reward denomination and total Copper-equivalent guild value. **Final PR-head run:** [Run #52453627706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453627706) — **622 passed, 0 failed, 0 skipped**, including JavaScript and embedded dungeon UI syntax checks. Validated code/docs head: bf31f2039b6acf7aae9a0bc086ad7556f8483420.
 
 ### Implemented
 
