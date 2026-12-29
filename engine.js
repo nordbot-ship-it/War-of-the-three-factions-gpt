@@ -1716,7 +1716,7 @@
     });
   }
   function rivalIntelAffordableCurrency(s,owner,amountCopperValue){
-    for(const currency of ["gold","silver","copper"]){
+    for(const currency of ["silver","copper","gold"]){
       try{
         const amount=Math.max(1,Math.ceil(Number(amountCopperValue||0)/currencyValue(currency)));
         const canAfford=owner?.type==="country"?intelCurrencyCanAfford(s,owner,currency,amount):intelCurrencyBalance(s,owner,currency)>=amount;
