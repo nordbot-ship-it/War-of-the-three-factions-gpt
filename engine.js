@@ -1819,6 +1819,8 @@
       const pendingOutgoing=d.proposals.filter(p=>p.countryId===countryId&&p.status==="pending"&&
         p.fromCountryId===actorId&&String(p.actorId||actorId)===actorId);
       const pendingTypes=new Set(pendingOutgoing.map(p=>p.type));
+      const activeGlobalTypes=new Set(d.treaties.filter(t=>t.countryId===countryId&&t.status==="active").map(t=>t.type));
+      const pendingGlobalTypes=new Set(d.proposals.filter(p=>p.countryId===countryId&&p.status==="pending").map(p=>p.type));
       const politicsLastDay=Math.max(0,Number(countryCooldown.politicsDay)||0);
       const politicsReady=politicsLastDay===0||day-politicsLastDay>=14;
       if(politicsReady&&remainingAP>=8){
@@ -1896,13 +1898,13 @@
       const lastDeal=Math.max(0,Number(countryCooldown.dealDay)||0);
       if(lastDeal>0&&day-lastDeal<RIVAL_INTEL_DEAL_COOLDOWN_DAYS)continue;
       const dealWeight=rivalIntelPlaystyleWeight(s,"deal",relation,playerTraits);
-      if(!activeTypes.has("intelligence_sharing")&&!pendingTypes.has("intelligence_sharing")&&
+      if(!activeGlobalTypes.has("intelligence_sharing")&&!pendingGlobalTypes.has("intelligence_sharing")&&
         intelSharingRelationshipEligible(s,countryId)&&remainingAP>=8){
         actions.push({id:"diplomatic_intel_deal",type:"rival_intel_treaty",countryId,
           treatyType:"intelligence_sharing",apCost:8,weight:dealWeight*1.25,
           preferredFor:["intel_broker","general","mastermind"]});
       }
-      if(!activeTypes.has("intelligence_supplier")&&!pendingTypes.has("intelligence_supplier")&&remainingAP>=8){
+      if(!activeGlobalTypes.has("intelligence_supplier")&&!pendingGlobalTypes.has("intelligence_supplier")&&remainingAP>=8){
         const directions=[
           {supplierOwnerType:"country",supplier:intelOwnerRef("country",countryId)},
           {supplierOwnerType:"player",supplier:playerOwner}
@@ -5177,8 +5179,10 @@ function blockRatingFor(unit,category="melee") {
     if(!country||!dc)throw new Error("The diplomatic country no longer exists.");
     if(!DIPLOMACY_TREATIES[type])throw new Error("Unknown diplomatic agreement.");
     const actorId=diplomacyActorId(s);
+    const globalContractTypes=["intelligence_sharing","intelligence_supplier"];
     if(d.treaties.some(treaty=>treaty.countryId===String(countryId)&&treaty.type===type&&treaty.status==="active"&&
-      String(treaty.actorId||treaty.fromCountryId||"player")===actorId))throw new Error("This agreement is already active.");
+      (globalContractTypes.includes(type)||String(treaty.actorId||treaty.fromCountryId||"player")===actorId)))
+      throw new Error("This agreement is already active.");
     const treaty={id:uid("treaty"),type,countryId:String(countryId),countryName:country.name,status:"active",actorId,fromCountryId:actorId,secret:!!options.secret,createdDay:Number(s.meta?.day)||1,
       expiresDay:options.expiresDay===null?null:(Number(options.durationDays)>0?(Number(s.meta?.day)||1)+Math.floor(Number(options.durationDays)):null),terms:clone(options.terms||{})};
     d.treaties.unshift(treaty);if(d.treaties.length>200)d.treaties.length=200;dc.treatyIds.push(treaty.id);
@@ -5375,8 +5379,10 @@ function blockRatingFor(unit,category="melee") {
       const treatyType=String(action.treatyType||"");
       if(!["trade_agreement","open_borders","cultural_exchange","mutual_assistance","protection_pact","intelligence_sharing","intelligence_supplier"].includes(treatyType))throw new Error("That agreement is not available in this release.");
       const actorId=diplomacyActorId(s);
+      const globalContractTypes=["intelligence_sharing","intelligence_supplier"];
       if(d.treaties.some(t=>t.countryId===countryId&&t.type===treatyType&&t.status==="active"&&
-        String(t.actorId||t.fromCountryId||"player")===actorId))throw new Error("This agreement is already active for this Demon Lord.");
+        (globalContractTypes.includes(treatyType)||String(t.actorId||t.fromCountryId||"player")===actorId)))
+        throw new Error("This agreement is already active for this Demon Lord.");
       const intelTerms=treatyType==="intelligence_supplier"?intelSupplierTerms(s,countryId,action):null;
       spendAP(s,8);
       const chance=diplomacyOfferChance(s,countryId,treatyType),roll=diplomacyResolutionRoll(s,countryId,treatyType),accepted=roll<chance;
