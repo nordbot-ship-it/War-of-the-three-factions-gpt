@@ -8516,7 +8516,7 @@ function blockRatingFor(unit,category="melee") {
   function settleGuildDungeonEarnings(s,b){
     const partyState=b?.partyState;
     if(!partyState?.orderRaid||partyState.guildShareSettled||!Array.isArray(partyState.lootCollected)||!partyState.lootCollected.length)return {settled:false};
-    const successful=partyState.lootStatus==="retained_by_party"||partyState.questCompleted===true||partyState.worldRaidSuccess===true||b.defeat===true;
+    const successful=partyState.lootStatus==="retained_by_party"||partyState.questCompleted===true||partyState.worldRaidSuccess===true;
     if(!successful)return {settled:false};
     const registry=s.world?.order?.namedAdventurers,partyIds=[...new Set((partyState.raidPartyIds||[partyState.primaryPartyId]).filter(Boolean).map(String))];
     const parties=partyIds.map(id=>registry?.parties?.[id]).filter(Boolean);
