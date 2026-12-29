@@ -3090,14 +3090,8 @@
     if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
     if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue?.classes?.[character.classProgression?.currentClassId]&&character.classProgression){
       const oldClassId=character.classProgression.currentClassId;
-      const statRanksBeforeClassAdvance={...(character.statRanks||{})};
       window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
       if(oldClassId!==character.classProgression.currentClassId){
-        const previousClasses=character.classProgression?.previousClasses;
-        const previousClass=Array.isArray(previousClasses)?previousClasses[previousClasses.length-1]:null;
-        if(previousClass&&String(previousClass.classId||"")===String(oldClassId||"")){
-          previousClass.statRanks=statRanksBeforeClassAdvance;
-        }
         if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
         assignPreferredWeaponLoadout(character,true);
         syncCharacterOverallRank(character);
