@@ -568,8 +568,12 @@
     ];
     const types=archetypeActiveTypes(plan,category);
     const theme=classTheme(profile,name);
-    const activeNames=id==="aura_knight"?activeSkillNamesFor(plan,category):themedSkillNames(theme,activeSkillNamesFor(plan,category));
-    const passiveNames=id==="aura_knight"?passiveSkillNamesFor(plan,category):themedSkillNames(theme,passiveSkillNamesFor(plan,category));
+    const activeNames=Array.isArray(profile.activeSkillNames)&&profile.activeSkillNames.length===10
+      ?profile.activeSkillNames.slice()
+      :id==="aura_knight"?activeSkillNamesFor(plan,category):themedSkillNames(theme,activeSkillNamesFor(plan,category));
+    const passiveNames=Array.isArray(profile.passiveSkillNames)&&profile.passiveSkillNames.length===10
+      ?profile.passiveSkillNames.slice()
+      :id==="aura_knight"?passiveSkillNamesFor(plan,category):themedSkillNames(theme,passiveSkillNamesFor(plan,category));
     const active=types.map((actionType,i)=>{
       const costs=authoredCosts(category,actionType,i,id),physical=actionType==="physical"||actionType==="ranged",
         spell=actionType==="spell"||actionType==="control"||actionType==="debuff";
@@ -660,7 +664,9 @@
     }else{
       const scopeCode=String(plan.ultScopes||"HHHHH").padEnd(5,"H");
       const rawUltimateKinds=plan.ults||ULTIMATE_SUFFIXES[category]||ULTIMATE_SUFFIXES["Physical Fighter"];
-      const ultimateKinds=themedSkillNames(theme,rawUltimateKinds);
+      const ultimateKinds=Array.isArray(profile.ultimateSkillNames)&&profile.ultimateSkillNames.length===5
+        ?profile.ultimateSkillNames.slice()
+        :themedSkillNames(theme,rawUltimateKinds);
       ultimates=Array.from({length:5},(_,i)=>{
         const suffix=ultimateKinds[i],scope=scopeCode[i]==="A"?"all_allies":scopeCode[i]==="S"?"self":scopeCode[i]==="1"?"one_target":"all_hostiles";
         const actionType=scope==="all_allies"||scope==="self"?"support":
