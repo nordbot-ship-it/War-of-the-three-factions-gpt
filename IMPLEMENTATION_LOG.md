@@ -1,3 +1,27 @@
+## 2026-12-29 — Clarify primary/secondary pre-level-50 stat progression
+
+**Status:** Requirements clarification recorded; no runtime implementation changed.
+**Specification:** `IMPLEMENTATION_SPEC.md`, “Clarification — pre-level-50 primary/secondary stat rank-step progression”.
+**Update commit:** `74f49922a35badf4b01e32895eee505018a092e6`.
+
+### Exact rule
+The primary stat is invested continuously until it advances one full rank. Only then does SP allocation move to the secondary stat, which is invested until it catches up to the primary's new rank. Allocation then returns to the primary and repeats. This is a rank-milestone phase rule, not a one-point alternation; the active phase must survive SP award batching, Veterancy SP, save/load and character copies.
+
+Primary / secondary pairs:
+- Vlad Soara, Sung Jin-Woo, Cellinia Texas and Tang San: Power / Body.
+- Long Haochen: Body / Power.
+- Ryomen Sukuna: Mana / Magic.
+- Lappland Saluzzo: Magic / Body.
+- Holo William remains Magic-only before level 50.
+
+### Implementation status
+- Updated all current top-of-spec character descriptions and added a centralized clarification.
+- No gameplay files/tests changed and no tests/syntax checks were run.
+- The runtime must implement and test rank advancement milestones, including partial stat progress at save/load. Generic Adventurer allocation remains unchanged.
+- No save-format/version, IndexedDB, cloud protocol or migration change was made.
+
+---
+
 ## 2026-12-29 — Extend named story Adventurers with Tang San, Ryomen Sukuna and Lappland
 
 **Status:** Approved requirements added to the story-character implementation specification; runtime implementation remains dependent on reconciliation/merge of PR #52.
