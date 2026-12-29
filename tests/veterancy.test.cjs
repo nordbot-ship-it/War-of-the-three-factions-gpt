@@ -175,6 +175,19 @@ test("Adventurer effect-turn progress counts only useful added duration per targ
   assert.equal(summary.currentProgress.effectTurns, 1);
 });
 
+test("an AoE effect credits each affected target for its actual added turns", () => {
+  const caster = makeHero({ statRanks: { Magic: "S", Mana: "F", Body: "A", Power: "A", Knowledge: "D" } });
+  const skill = { id: "party-root", actionType: "control", isMagical: true };
+  const targets = Array.from({ length: 5 }, (_, index) => ({ id: "aoe-target-" + index, statusEffects: [] }));
+  for (const target of targets) {
+    const applied = E.applySkillStatusEffect(target, { key: "rooted", duration: 3 }, skill, caster, { turn: 1 });
+    assert.equal(applied.durationDelta, 3);
+  }
+  const summary = E.getVeterancySummary(caster);
+  assert.equal(summary.currentProgress.effectTurns, 15,
+    "five targets affected for three turns contribute fifteen effect-turns");
+});
+
 test("Magic scales Rend intensity and damage vulnerability while Mana scales duration", () => {
   const fCaster = makeHero({ statRanks: { Magic: "F", Mana: "F", Body: "A", Power: "S", Knowledge: "D" } });
   const sCaster = makeHero({ statRanks: { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "D" } });
@@ -185,6 +198,8 @@ test("Magic scales Rend intensity and damage vulnerability while Mana scales dur
   const sApplied = E.applySkillStatusEffect(sTarget, { key: "rended", amount: 30, duration: 1 }, skill, sCaster, { turn: 1 });
   assert.equal(fApplied.amount, 30);
   assert.equal(sApplied.amount, 60);
+  assert.equal(E.spellAttackPower(fCaster, 50), 50);
+  assert.equal(E.spellAttackPower(sCaster, 50), 100);
   assert.equal(E.skillEffectDuration(skill, fCaster, 1), 1);
   assert.equal(E.skillEffectDuration(skill, sCaster, 1), 3);
   assert.equal(sTarget.statusEffects.find(effect => effect.key === "rended").remainingTurns, 3);
