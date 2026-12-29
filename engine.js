@@ -8865,7 +8865,8 @@ function blockRatingFor(unit,category="melee") {
       b.log.unshift(s.player.name+" used "+skill.name+" on "+(target.name||"the Demon Lord")+
         (healing?" and restored "+healing+" HP":"")+(shield?" and granted "+shield+" shield":"")+
         (applied.length?" ("+applied.join(", ")+")":"")+".");
-      if(healing>0||shield>0||applied.length)recordCombatActionWitnessThreat(s,b,s.player,target,healing?"healing":"buff",Math.max(4,healing+shield),2,{excludeAffected:true});
+      if(healing>0)recordCombatActionWitnessThreat(s,b,s.player,target,"healing",healing,0,{excludeAffected:true});
+      if(shield>0||applied.length)recordCombatActionWitnessThreat(s,b,s.player,target,"buff",Math.max(4,shield),2,{excludeAffected:true});
       if(!b.infiniteBP&&physical)b.bp=0;
       return {damage:0,healing,shield,bpCost,target:clone(target),active:b.active};
     }
