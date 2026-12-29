@@ -3734,15 +3734,29 @@
     // regardless of whether the source technique is tagged as magical or physical.
     return Math.max(1,Math.round(base*manaEffectDurationMultiplier(actor)));
   }
-  function applySkillStatusEffect(target,effect,skill,actor,b){
+  function applySkillStatusEffect(target,effect,skill,actor,b,gameState=null){
     if(!target||!effect?.key)return {applied:null,durationDelta:0};
     const action=String(skill?.actionType||"").toLowerCase();
     const magical=skill?.isMagical===true||["spell","control","debuff"].includes(action)||
       (action==="support"&&(Array.isArray(skill?.statusEffects)&&skill.statusEffects.length>0||Number(skill?.baseHealing)>0||Number(skill?.baseShield)>0))||
       effect?.isMagical===true;
+    let blueGrassMultiplier=1;
+    if(skill?.blueGrassControl===true&&(actor?.className==="Tang Sect"||actor?.classId==="tang_sect"||actor?.classProgression?.currentClassId==="tang_sect")){
+      const turn=Number(b?.turn)||1,ownerId=String(actor.id||"");
+      target.tangSectBlueGrassOwnerId=ownerId;target.tangSectBlueGrassUntilTurn=turn+3;
+      const candidates=[gameState?.player,...(gameState?.units||[]),...(b?.enemies||[]),...(b?.allies||[])].filter(Boolean);
+      const seen=new Set();let affected=0;
+      for(const unit of candidates){
+        if(!unit?.id||seen.has(unit.id))continue;seen.add(unit.id);
+        if(unit.status==="active"&&unit.tangSectBlueGrassOwnerId===ownerId&&Number(unit.tangSectBlueGrassUntilTurn)>=turn)affected++;
+      }
+      const bonus=affected>=7?.5:affected>=5?.3:affected>=3?.15:0;
+      blueGrassMultiplier=1+bonus;target.tangSectBlueGrassScale=blueGrassMultiplier;target.tangSectBlueGrassAffectedCount=affected;
+    }
     const rawAmount=effect.amount??effect.value??(effect.key==="rended"?30:undefined);
-    const amount=rawAmount===undefined?undefined:Math.max(0,Math.round((Number(rawAmount)||0)*(magical?magicStatMultiplier(actor):1)));
-    const duration=skillEffectDuration(skill,actor,effect.duration);
+    const amount=rawAmount===undefined?undefined:Math.max(0,Math.round((Number(rawAmount)||0)*(magical?magicStatMultiplier(actor):1)*blueGrassMultiplier));
+    const baseDuration=skillEffectDuration(skill,actor,effect.duration);
+    const duration=baseDuration?Math.max(1,Math.ceil(baseDuration*blueGrassMultiplier)):0;
     const before=Math.max(0,Number(statusEffect(target,effect.key)?.remainingTurns)||0);
     const applied=effect.key==="taunted"
       ?applyCombatTaunt(target,actor,Math.max(1,duration),Number(b?.turn)||1)
@@ -3750,7 +3764,33 @@
     const after=Math.max(0,Number(statusEffect(target,effect.key)?.remainingTurns)||0);
     const durationDelta=Math.max(0,after-before);
     if(durationDelta>0)recordAdventurerEffectTurns(actor,target,durationDelta,{turn:Number(b?.turn)||1,key:effect.key,skillId:skill.id||null});
-    return {applied,durationDelta,duration,amount};
+    return {applied,durationDelta,duration,amount,blueGrassMultiplier};
+  }
+  function applySkillSecondaryEffects(target,skill,actor,b){
+    if(!target||!Array.isArray(skill?.secondaryEffects))return [];
+    const applied=[];
+    for(const effect of skill.secondaryEffects){
+      const amount=Math.max(0,Math.round(Number(effect.amount)||0));if(!amount)continue;
+      if(effect.type==="drain_mana"){
+        const before=Number(target.mana)||0;drainMana(target,amount);applied.push("Mana "+Math.max(0,before-Number(target.mana||0)));
+      }else if(effect.type==="drain_stamina"){
+        const before=Number(target.stamina)||0;staminaDamage(target,amount);applied.push("Stamina "+Math.max(0,before-Number(target.stamina||0)));
+      }else if(effect.type==="armor_durability"){
+        const slots=["helmet","cuirass","greaves"].filter(slot=>target.equipment?.[slot]?.kind==="armor"&&Number(target.equipment[slot].durability)>0);
+        if(slots.length){
+          const slot=slots[Math.floor(Math.random()*slots.length)],armor=target.equipment[slot];
+          armor.durability=Math.max(0,Math.round(Number(armor.durability)||0)-amount);applied.push(armor.name+" durability "+amount);
+        }
+      }else if(effect.type==="body_part_damage"){
+        const bodyParts=initializeBodyParts(target),parts=Object.keys(bodyParts).filter(part=>!bodyParts[part].obliterated);
+        if(parts.length){
+          const part=effect.part&&bodyParts[effect.part]&&!bodyParts[effect.part].obliterated?effect.part:parts[Math.floor(Math.random()*parts.length)];
+          const wound=applyWound(target,amount,skill.name+" annihilation",part);applied.push((wound?.size||"severe")+" injury to "+part);
+        }
+      }
+    }
+    if(applied.length)b.log.unshift(actor.name+"'s "+skill.name+" also caused "+applied.join(", ")+".");
+    return applied;
   }
   function armorSlotForPart(part){for(const [slot,parts] of Object.entries(ARMOR_SLOTS))if(parts.includes(part))return slot;return null;}
   function armorRatingForPart(unit,part,category){const slot=armorSlotForPart(part),armor=slot?unit?.equipment?.[slot]:null;if(!armor||armor.kind!=="armor"||Number(armor.durability)<=0)return {armor:null,slot,rating:0};const raw=(category==="magic"||category==="debuff"||category==="control")?armor.magicRating:armor.physicalRating;return {armor,slot,rating:Math.round(Math.max(0,Number(raw)||0)*gearRankMultiplier(armor.rank))};}
@@ -9321,7 +9361,7 @@ function blockRatingFor(unit,category="melee") {
           if(Math.random()>Number(effect.chance??1))continue;
           if(Math.random()<creaturePassiveModifiers(recipient).statusResistance)continue;
           try{
-            const result=applySkillStatusEffect(recipient,effect,skill,s.player,b);
+            const result=applySkillStatusEffect(recipient,effect,skill,s.player,b,s);
             if(result.applied)applied.push(effect.key);
           }catch(error){}
         }
@@ -9362,12 +9402,13 @@ function blockRatingFor(unit,category="melee") {
     const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
     const applied=[];
     if(landed){
+      applySkillSecondaryEffects(target,skill,s.player,b);
       for(const effect of skill.statusEffects||[]){
         if(Math.random()>Number(effect.chance??1))continue;
         const duration=skillEffectDuration(skill,s.player,effect.duration);
         if(Math.random()<creaturePassiveModifiers(target).statusResistance)continue;
         try{
-          const result=applySkillStatusEffect(target,effect,skill,s.player,b);
+          const result=applySkillStatusEffect(target,effect,skill,s.player,b,s);
           if(result.applied)applied.push(effect.key);
         }catch(error){}
       }
@@ -9885,7 +9926,7 @@ function blockRatingFor(unit,category="melee") {
         for(const effect of skill.statusEffects||[]){
           if(Math.random()>(Number(effect.chance??1)))continue;
           if(Math.random()<creaturePassiveModifiers(recipient).statusResistance)continue;
-          try{applySkillStatusEffect(recipient,effect,skill,actor,b);}catch(error){}
+          try{applySkillStatusEffect(recipient,effect,skill,actor,b,s);}catch(error){}
         }
       };
       if(actionType==="support"){
@@ -9918,7 +9959,7 @@ function blockRatingFor(unit,category="melee") {
       const priorStatus=target.status;
       if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,actor,damage,b,false);}}
       const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
-      if(landed)applyEffects(target);
+      if(landed){applyEffects(target);applySkillSecondaryEffects(target,skill,actor,b);}
       if(damage>0&&Number(skill.lifestealPercent)>0){const restored=Math.min(Math.max(0,Number(actor.maxHp||0)-Number(actor.hp||0)),Math.ceil(damage*Number(skill.lifestealPercent)*passives.healingMultiplier));if(restored>0)actor.hp+=restored;}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+actor.name+"'s "+skill.name+".":check.outcome==="perfect_block"?target.name+" perfectly blocked "+actor.name+"'s "+skill.name+".":check.outcome==="critical_miss"?actor.name+"'s "+skill.name+" critically missed "+target.name+".":actor.name+" used "+skill.name+" on "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit)"+(landed&&(skill.statusEffects||[]).length?" and applied its status effects":"")+".");
       if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
@@ -11292,10 +11333,11 @@ function blockRatingFor(unit,category="melee") {
               }
               if(skillHit){
                 const effectTarget=skillTarget;
+                applySkillSecondaryEffects(effectTarget,chosenSkill,enemy,b);
                 for(const effect of chosenSkill.statusEffects||[]){
                   if(effectTarget&&Math.random()<=clamp(Number(effect.chance??1),0,1)){
                     try{
-                      const {applied,durationDelta}=applySkillStatusEffect(effectTarget,effect,chosenSkill,enemy,b);
+                      const {applied,durationDelta}=applySkillStatusEffect(effectTarget,effect,chosenSkill,enemy,b,s);
                       if(applied){
                         const controlKeys=["stunned","rooted","silenced","frozen","petrified","resting"];
                         const debuffKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","fracture","rended","wither","hexed","marked"];
