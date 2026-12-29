@@ -7548,3 +7548,40 @@ None expected. No engine state, save fields, save serialization, save schema, In
 - Existing action IDs and action methods continue to work; targeted UI tests, configured Node test suite, and JavaScript / inline-script syntax checks pass.
 - No changes to game rules or persistence.
 
+
+
+## Current continuation — preserve stat progress through class baselines and revalidate Vlad progression (2026-12-28)
+
+**Status:** Approved corrective work; do not merge until the final full CI run passes.
+**Baseline:** Rebased Adventurer implementation branch at `0467ac4dfbd75d59fd9cd5e327d5c2d805645706`, based directly on current `main` at `32419ba940cde1da27e8af210226b54df3aae4de`.
+**Pull request:** #51 — Adventurer class stat identities and Veterancy.
+**Requirements source:** User approved continuing the outstanding corrections from the PR #51 audit in this conversation.
+**Scope boundary:** Correct the demonstrated stat-progress regression and update the Vlad story regression to the new authored Aura Knight baselines. Do not rework the class profiles, story progression design, unrelated mechanics, or save format.
+
+### Confirmed requirements
+
+1. Preserve a character's existing lifetime stat investment, remaining SP, and partial stat progress when class specialization applies an authored baseline. A class-granted higher stat rank must not silently erase previously earned investment or partial progress.
+2. Preserve the authored Aura Knight profile: Magic C, Mana A, Body S, Power S, Knowledge D. Its Power and Body ranks must remain S after specialization and at level 100; tests must not expect B ranks from the earlier pre-profile implementation.
+3. Preserve Vlad's named progression: one SP per level before level 50; Swordsman-to-Aura-Knight specialization at level 50; three SP per level afterward; prioritize Mana until S; then continue his established alternating 10-point Power/Body lifetime-investment blocks. Power/Body lifetime investment remains recorded even though their class-granted rank is already S.
+4. Do not fabricate SP investment for class-granted stat baselines. The level-50 class upgrade itself does not add lifetime investment.
+5. Preserve the existing post-S behavior: additional Power/Body SP contributes to lifetime stat investment, but does not create rank advancement beyond S or a rank-progress remainder for an already-maxed stat.
+6. Keep all 185 individually authored class stat profiles and five-stat investment priorities unchanged. Preserve the existing Magic output/intensity separation, Mana duration scaling, Knowledge stealth/detection scaling, Veterancy tracks, world-battle role attribution, and all unrelated systems.
+7. No save-format/version, IndexedDB schema/version, cloud-save protocol, or migration change is permitted.
+
+### Required changes and acceptance criteria
+
+- In `engine.js`, stop the general character-stat normalization path from zeroing a saved partial progress value merely because specialization has just raised that stat's rank to S. The value must survive the specialization boundary and ordinary normalization/save-load.
+- Keep stat investment at S from advancing the rank or accumulating an invalid next-rank progress bar. Existing post-S lifetime investment remains cumulative.
+- In `tests/story-character-vlad-soara.test.cjs`, retain explicit level-50 assertions that Power/Body are S and that their existing partial progress survives specialization (Power 5 and Body 7 in the seeded transition fixture).
+- Update the continuous level-1-to-100 test to assert Aura Knight Power S / Body S, retain the exact lifetime Power/Body investment totals and 10-point alternation, and assert no post-S rank progress remains after further investment. Keep Mana reaching S at level 84, all class-skill milestone assertions, and save/load coverage.
+- Run the complete configured test workflow, including both JavaScript syntax checks. Inspect any failures rather than weakening unrelated assertions.
+- Update `IMPLEMENTATION_LOG.md` with the corrective behavior, exact final branch head, exact CI run, full test totals, syntax results, and compatibility boundary only after the final run passes.
+- Keep PR #51 open and unmerged until the current diff has been reviewed and the final CI run is green. Do not merge to `main` as part of this corrective pass.
+
+### Expected change set
+
+- Runtime: `engine.js`.
+- Regression coverage: `tests/story-character-vlad-soara.test.cjs`.
+- Requirements-first documentation: this section of `IMPLEMENTATION_SPEC.md` (committed before source changes).
+- Completion record: `IMPLEMENTATION_LOG.md` after successful validation.
+- No other source files unless CI exposes a directly related failure that is documented and corrected within the approved boundaries.
