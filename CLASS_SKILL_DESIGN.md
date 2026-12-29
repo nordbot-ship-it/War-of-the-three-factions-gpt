@@ -61,7 +61,7 @@ The following classes are the approved new S+, SS and SSR identities plus the ne
 | Tang Sect | Support | SSR | S / S / S / S / S | patient / cunning / strategic |
 | Arbiter of the Covenant | Support | SSR | S / S / S / S / S | authoritative / calculating / uncompromising |
 
-Non-SSR classes use the existing combat system: damage, healing, shields, buffs, debuffs, equipment and existing statuses only. SSR classes alone receive bespoke mechanics. The current 185-class source had only 11 S-rank classes; this approved change adds Black Swordsman as an S-rank Physical Fighter but does not invent the remaining 31 identities needed to reach seven S classes per category.
+Non-SSR classes use the existing combat system: damage, healing, shields, buffs, debuffs, equipment and existing statuses only. SSR classes alone receive bespoke mechanics. The existing S-rank pool is otherwise retained: Aura Knight moves to S+, and Black Swordsman fills the S-rank Physical Fighter replacement slot. No additional S identities are invented.
 
 
 ---
