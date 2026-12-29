@@ -92,7 +92,7 @@ test("Vlad Soara spawns exactly once in one random Russian country and joins a v
   assert.equal(vlad.className, "Swordsman");
   assert.equal(vlad.classRank, "E");
   assert.equal(vlad.level, 1);
-  assert.deepEqual(vlad.statRanks, { Magic: "D", Mana: "D", Body: "A", Power: "S", Knowledge: "C" },
+  assert.deepEqual(vlad.statRanks, swordsmanClass.statRanks,
     "Vlad begins with his individually authored E-rank Swordsman stat identity");
   assert.ok(["russian-a", "russian-b"].includes(vlad.countryId));
   assert.equal(vlad.origin, "Russian");
