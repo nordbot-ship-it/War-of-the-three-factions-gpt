@@ -1281,7 +1281,7 @@
     const intel=countryIntelRecord(engineState,country.id);
     const candidates=[];
     for(const mark of list(intel?.targetMarks)){
-      if(mark.status!=="active"||day-number(mark.lastAttemptDay)>-14&&number(mark.lastAttemptDay)>0&&day-number(mark.lastAttemptDay)<14)continue;
+      if(mark.status!=="active"||(number(mark.lastAttemptDay)>0&&day-number(mark.lastAttemptDay)<14))continue;
       const target=resolveCountryTargetRecord(world,engineState,state,mark.targetType,mark.targetId,day,{...options,hostCountryId:String(country.id)});
       if(!target||String(target.countryId||"")===String(country.id))continue;
       const distance=estimateDistance(world,tiles,origin,target.tileId,options);
@@ -1316,6 +1316,10 @@
       });
       if(target.actor===engineState?.player||String(target.id)==="player"){
         engineState.gameOver={reason:"The Demon Lord was assassinated or eliminated by a guild expedition.",day,turn:engineState.meta?.turn||day*3};
+      }else if(typeof options.onRivalRaidRosterUpdated==="function"){
+        options.onRivalRaidRosterUpdated(String(target.id),[{
+          ...clone(target.actor),id:String(target.id),status:"dead",hp:0,isDemonLord:true,_raidMemberType:"demon_lord"
+        }],"defender");
       }
       return String(target.actor.status||"").toLowerCase()==="dead";
     }
@@ -1328,7 +1332,7 @@
       target.actor.status="dead";target.actor.hp=0;target.actor.diedTurn=day;
       target.actor.deathReason=String(operation?.mission||"eliminated");
       const matching=[];
-      for(const bucket of [target.owner?.members,target.owner?.armies?.stacks]){
+      for(const bucket of [target.owner?.members,target.owner?.units,target.owner?.armies?.stacks]){
         for(const member of list(bucket)){
           if(String(member?.id||"")===target.id||String(member?.vassalId||"")===target.id){
             member.status="dead";member.hp=0;matching.push(member);
@@ -2282,7 +2286,7 @@
       }
       const attackerOutcome={
         ...settledBattleOutcome,day,combatRecordsApplied:settledBattleOutcome.combatRecordsApplied===true,
-        battleReport:outcome.battleReport||null,
+        battleReport:settledBattleOutcome.battleReport||null,
         positionTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId,
         onDemonLordSurrenderOffer:options.onDemonLordSurrenderOffer,
         onDemonLordSurrenderResolved:options.onDemonLordSurrenderResolved
