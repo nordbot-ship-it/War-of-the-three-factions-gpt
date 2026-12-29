@@ -7633,4 +7633,4 @@ Keep all previously specified acceptance criteria. Run the whole configured CI w
 - The level-50 Vlad partial Power/Body progress (5/7) and save/load round-trip pass. At level 100 Aura Knight Power/Body remain S, Mana reaches S at level 84, and the lifetime investment / ten-point Power-Body rotation checks pass.
 - The low-rank party wipe regression is deterministic and passes at the expected 15 intelligence; the separate important-Adventurer death test still covers its +10 increase.
 - No save-format, IndexedDB schema/version, cloud protocol, or migration change was made. The new pre-specialization stat-rank snapshot is an optional field on the existing previous-class history record.
-- PR #51 remains open and unmerged. The temporary verification PR #50 was closed after its successful run was recorded. No merge into `main` is part of this task.
+- PR #51 was merged into `main` after both full validation runs passed. Merge commit: `24cd0e745a5c5590491a81151b8860b2d77afe12`. The temporary verification PR #50 was closed after its successful run was recorded.
