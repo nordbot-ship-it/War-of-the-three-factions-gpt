@@ -5929,10 +5929,10 @@ function blockRatingFor(unit,category="melee") {
     }
     const countries=Object.values(registry.countries||{}).filter(country=>
       String(country.origin||"").trim().toLowerCase()===spec.origin.toLowerCase()&&
-      Number(country.reservePopulation||0)>=(storyCountryHasParty(registry,country,spec.key)?1:2)
+      Number(country.reservePopulation||0)>=(storyCountryHasPartyCapacity(registry,country,spec.key)?1:2)
     ).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
     if(!countries.length)return null;
-    const withParty=countries.filter(country=>storyCountryHasParty(registry,country,spec.key));
+    const withParty=countries.filter(country=>storyCountryHasPartyCapacity(registry,country,spec.key));
     const choices=withParty.length?withParty:countries;
     return choices[Math.floor(Math.random()*choices.length)];
   }
