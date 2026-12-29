@@ -365,6 +365,56 @@ test("Arbiter's five domains are distinct, guarantee allied hits, and apply thei
   }
 });
 
+test("Arbiter Absolute Focus locks the next attack to one target; Equal Sacrifice prevents attacking", () => {
+  const arbiterClass = C.classes.arbiter_of_the_covenant;
+  const focus = arbiterClass.active.find(skill => skill.name === "Absolute Focus");
+  assert.equal(focus?.allyRestriction?.targetLock, true, "Absolute Focus carries its authored target-lock restriction");
+
+  const actor = combatUnit("arbiter", "arbiter_of_the_covenant");
+  const ally = combatUnit("ally", "soldier");
+  const first = combatUnit("first-target", "soldier");
+  const second = combatUnit("second-target", "soldier");
+  const b = battle(actor);
+  const state = { player: actor, units: [ally], combat: b };
+
+  E.applyArbiterSkillTerms(ally, focus, actor, b);
+  assert.equal(ally.arbiterTargetLockUntilTurn, b.turn + 3);
+  assert.equal(E.arbiterAttackAllowed(ally, first, b.turn, true), true);
+  assert.equal(ally.arbiterTargetLockTargetId, first.id);
+  assert.equal(E.arbiterAttackAllowed(ally, first, b.turn + 1, false), true);
+  assert.equal(E.arbiterAttackAllowed(ally, second, b.turn + 1, true), false,
+    "the locked ally cannot switch to a different target");
+  assert.equal(E.arbiterAttackAllowed(ally, second, b.turn + 4, false), true,
+    "the lock expires after its authored duration");
+
+  const equalSacrifice = arbiterClass.ultimates.find(skill => skill.ultimateEffect?.domainType === "equal_sacrifice");
+  E.executeClassUltimate(state, b, actor, actor, equalSacrifice, {
+    hostiles: [first, second], friends: [actor, ally], allFriends: [actor, ally],
+  });
+  assert.equal(E.arbiterAttackAllowed(actor, first, b.turn + 1, false), false,
+    "Equal Sacrifice prevents the Arbiter from attacking throughout the domain");
+  assert.equal(E.arbiterAttackAllowed(actor, first, b.turn + 5, false), true,
+    "the attack restriction clears when the domain expires");
+});
+
+test("Seal Knight's Doom execution cannot execute an allied unit", () => {
+  const seal = combatUnit("seal", "seal_knight_of_the_throne");
+  const ally = combatUnit("ally", "soldier");
+  const foe = combatUnit("foe", "soldier");
+  const b = battle(seal);
+  const state = { player: seal, units: [ally], combat: b };
+  const execution = C.classes.seal_knight_of_the_throne.ultimates
+    .find(skill => skill.ultimateEffect?.kind === "seal_throne_execution");
+
+  assert.ok(execution);
+  const result = E.executeClassUltimate(state, b, seal, ally, execution, {
+    hostiles: [foe], friends: [seal, ally], allFriends: [seal, ally],
+  });
+  assert.equal(result.damage, 0);
+  assert.equal(ally.status, "active");
+  assert.equal(ally.hp, 100);
+});
+
 test("Sword God consecutive-hit bonuses build on one target and reset on target change or two idle turns", () => {
   const swordGod = combatUnit("sword-god", "sword_god", { stamina: 0 });
   const firstTarget = { id: "first-target", status: "active", hp: 100, maxHp: 100, size: 1, stamina: 0, maxStamina: 100 };
