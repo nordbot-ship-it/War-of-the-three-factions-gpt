@@ -404,10 +404,9 @@ test("ordinary Healers cannot resurrect dead characters and healer shields are l
     if (roster.className !== "Divine Sacred Beast") {
       for (const skill of [...roster.active, ...roster.ultimates]) {
         assert.notEqual(skill.ultimateEffect?.kind, "battlefield_revive", roster.className + " cannot resurrect the dead");
-        const escapedClassName = roster.className.replace(/[.*+?^${}()|[\]\\]/g, "\\        assert.ok(!/resurrect|resurrection|revive all fallen|return the dead/i.test(skill.name + " " + skill.description),
-          roster.className + " skill " + skill.name + " must not imply resurrection of dead characters");");
-        const classPrefix = new RegExp("^" + escapedClassName + "\\s+", "i");
-        const mechanicText = String(skill.description || "").replace(classPrefix, "");
+        const classPrefix = roster.className + " ";
+        const description = String(skill.description || "");
+        const mechanicText = description.startsWith(classPrefix) ? description.slice(classPrefix.length) : description;
         assert.ok(!/resurrect|resurrection|revive all fallen|return the dead/i.test(mechanicText),
           roster.className + " skill " + skill.name + " must not imply resurrection of dead characters");
       }
