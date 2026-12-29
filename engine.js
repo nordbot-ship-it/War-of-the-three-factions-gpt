@@ -4194,7 +4194,7 @@ function blockRatingFor(unit,category="melee") {
         candidates.push({type,defender,mitigation,utility:mitigation*preferenceFactor-reservePenalty,cost});
       };
       const canDodge=stamina>=costs.dodge,canBlock=stamina>=costs.block,canParry=stamina>=costs.parry;
-      const dodgeChance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05),0,85);
+      const dodgeChance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05)+(classIdOfUnit(target)==="menace"?15:0),0,85);
       if(canDodge)addCandidate("dodge",target,prefs.dodge,dodgeChance/100,costs.dodge,maxStamina,stamina);
       if(canBlock){
         const blockBase=blockScoreBase(target,category);
@@ -4202,7 +4202,7 @@ function blockRatingFor(unit,category="melee") {
         addCandidate("block",target,prefs.block,1-expected/35,costs.block,maxStamina,stamina);
       }
       if(canParry){
-        const chance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12,5,90);
+        const chance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12+(classIdOfUnit(target)==="menace"?15:0),5,90);
         addCandidate("parry",target,prefs.parry,1-(1-chance/100)*1.25,costs.parry,maxStamina,stamina);
       }
       for(const guardian of guardians){
@@ -4237,7 +4237,7 @@ function blockRatingFor(unit,category="melee") {
         return {reaction:"block",...blockResolutionForScore(score,options.incomingDamage),blockScore:score};
       }
       target.stamina=Math.max(0,stamina-selected.cost);
-      const parryChance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12,5,90);
+      const parryChance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12+(classIdOfUnit(target)==="menace"?15:0),5,90);
       if(Math.random()*100<parryChance){
         target.stamina=Math.max(0,Number(target.stamina)-Math.max(0,costs.dodge-costs.parry));
         const counterCategory=target.role==="mage"?"magic":category==="ranged"?"ranged":"melee";
@@ -4265,7 +4265,7 @@ function blockRatingFor(unit,category="melee") {
     const costs={dodge:Math.max(10,maxStamina*.1),block:Math.max(6,maxStamina*.06),parry:Math.max(3,maxStamina*.03)};
     target.stamina=Math.max(0,stamina-costs[reaction]);
     if(reaction==="dodge"){
-      const chance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05),0,85);
+      const chance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05)+(classIdOfUnit(target)==="menace"?15:0),0,85);
       if(Math.random()*100<chance)return {reaction,outcome:"dodged",damageMultiplier:0,dodgeChance:chance,durabilityDamageBase:0};
       return {reaction,outcome:"dodge_failed",damageMultiplier:1,dodgeChance:chance,durabilityDamageBase:null};
     }
@@ -4273,7 +4273,7 @@ function blockRatingFor(unit,category="melee") {
       const score=clamp(18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08+Math.random()*34,0,100);
       return {reaction,...blockResolutionForScore(score,options.incomingDamage),blockScore:score};
     }
-    const parryChance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12,5,90);
+    const parryChance=clamp(35+(stats.speed-tracking)*.6+weapon.agility+(hitChance-50)*.12+(classIdOfUnit(target)==="menace"?15:0),5,90);
     if(Math.random()*100<parryChance){
       target.stamina=Math.max(0,Number(target.stamina)-Math.max(0,costs.dodge-costs.parry));
       const counterCategory=target.role==="mage"?"magic":category==="ranged"?"ranged":"melee";
