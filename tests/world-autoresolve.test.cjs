@@ -1204,3 +1204,170 @@ test("rival creature evolution is deferred until its owning simulation turn", ()
   assert.equal(game.state.units[0].name, "Gelatinous Mass");
   assert.notEqual(game.state.units[0].deferRaidProfile, true);
 });
+
+
+function registerTestStoryAdventurer(game, damage = 0) {
+  const characterId = game.sourceParty.memberIds[0];
+  const character = game.registry.adventurers[characterId];
+  character.storyCharacterKey = "test_story_character";
+  character.status = "active";
+  character.availableForAdventure = true;
+  game.registry.storyCharacters = game.registry.storyCharacters || {};
+  game.registry.storyCharacters.test_story_character = characterId;
+  return simpleCombatant(characterId, {
+    name: "Test Story Character",
+    damage,
+    isAdventurer: true,
+    isNamedAdventurer: true,
+    storyCharacterKey: "test_story_character",
+    partyId: game.sourceParty.id,
+    countryId: "source"
+  });
+}
+
+function registerTestPartyCompanion(game, damage = 0) {
+  const characterId = game.sourceParty.memberIds[1];
+  const character = game.registry.adventurers[characterId];
+  character.status = "active";
+  character.availableForAdventure = true;
+  return simpleCombatant(characterId, {
+    name: "Ordinary Named Adventurer",
+    damage,
+    isAdventurer: true,
+    isNamedAdventurer: true,
+    partyId: game.sourceParty.id,
+    countryId: "source"
+  });
+}
+
+function resolveStoryAutobattle({ turn = 1, storySide = "defender", storyDamage = 0,
+  opponentDamage = 80, includeCompanion = false, randomRolls = null } = {}) {
+  const game = createWorldState();
+  game.state.meta.turn = turn;
+  const story = registerTestStoryAdventurer(game, storyDamage);
+  const companion = includeCompanion ? registerTestPartyCompanion(game, 0) : null;
+  const storySideMembers = companion ? [story, companion] : [story];
+  const opponent = simpleCombatant("story-protection-opponent", { damage: opponentDamage });
+  const attackerMembers = storySide === "attacker" ? storySideMembers : [opponent];
+  const defenderMembers = storySide === "defender" ? storySideMembers : [opponent];
+  let randomIndex = 0;
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "story-protection-" + turn + "-" + storySide + "-" + opponentDamage, mission: "demon_party_hunt" },
+    attackerMembers,
+    defenderMembers,
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => {
+      if (randomRolls && randomIndex < randomRolls.length) return randomRolls[randomIndex++];
+      randomIndex++;
+      return randomIndex <= 2 ? 0.5 : 0;
+    }
+  });
+  return { game, story, companion, result };
+}
+
+test("first-year autobattles protect registered story characters in victory, draw, and serious defeat without forcing escape", () => {
+  const victory = resolveStoryAutobattle({
+    storySide: "attacker", storyDamage: 15, opponentDamage: 10
+  });
+  assert.equal(victory.result.battleReport.winner, "attacker");
+  assert.equal(victory.result.attackerRoster[0].status, "active");
+  assert.ok(victory.result.attackerRoster[0].hp < victory.result.attackerRoster[0].maxHp,
+    "ordinary world-autobattle HP loss still applies");
+  assert.ok(!victory.result.attackerDeaths.includes(victory.story.id));
+
+  const draw = resolveStoryAutobattle({
+    storySide: "attacker", storyDamage: 10, opponentDamage: 10
+  });
+  assert.equal(draw.result.battleReport.outcome, "Draw");
+  assert.equal(draw.result.attackerRoster[0].status, "active");
+  assert.ok(draw.result.attackerRoster[0].hp < draw.result.attackerRoster[0].maxHp);
+  assert.ok(!draw.result.attackerDeaths.includes(draw.story.id));
+
+  const seriousDefeat = resolveStoryAutobattle({
+    storySide: "defender", storyDamage: 5, opponentDamage: 30, includeCompanion: true,
+    randomRolls: [0.5, 0.5, 0.5, 0.5, 0.99, 0, 0.5, 0, 0, 0]
+  });
+  assert.equal(seriousDefeat.result.battleReport.defenderOutcome, "Defeat");
+  const savedStory = seriousDefeat.result.defenderRoster.find(member => member.id === seriousDefeat.story.id);
+  const ordinary = seriousDefeat.result.defenderRoster.find(member => member.id === seriousDefeat.companion.id);
+  assert.equal(savedStory.status, "active", "serious defeat uses the ordinary damage calculation but cannot kill the story character");
+  assert.ok(savedStory.hp > savedStory.maxHp * 0.05, "serious defeat does not force the story character to flee at 5% HP");
+  assert.ok(savedStory.injuries.length > 0, "the ordinary injury chance remains active");
+  assert.ok(!seriousDefeat.result.defenderDeaths.includes(seriousDefeat.story.id));
+  assert.equal(ordinary.status, "dead", "a non-story named Adventurer still follows normal casualty calculations");
+  assert.ok(seriousDefeat.result.defenderDeaths.includes(seriousDefeat.companion.id));
+});
+
+test("Crushing Defeat and Wipe force registered story characters on either side to escape with severe injuries", () => {
+  for (const storySide of ["attacker", "defender"]) {
+    for (const severity of ["Crushing Defeat", "Wipe"]) {
+      const opponentDamage = severity === "Wipe" ? 80 : 40;
+      const battle = resolveStoryAutobattle({
+        storySide, storyDamage: 0, opponentDamage, includeCompanion: true
+      });
+      const sideRoster = storySide === "attacker" ? battle.result.attackerRoster : battle.result.defenderRoster;
+      const sideDeaths = storySide === "attacker" ? battle.result.attackerDeaths : battle.result.defenderDeaths;
+      const storyResult = sideRoster.find(member => member.id === battle.story.id);
+      const ordinaryResult = sideRoster.find(member => member.id === battle.companion.id);
+      const sideOutcome = storySide === "attacker"
+        ? battle.result.battleReport.attackerOutcome
+        : battle.result.battleReport.defenderOutcome;
+      assert.equal(sideOutcome, severity, storySide + " side should receive the expected defeat tier");
+      assert.equal(storyResult.status, "escaped");
+      assert.ok(storyResult.hp > 0 && storyResult.hp <= storyResult.maxHp * 0.05,
+        "the fleeing story character must have no more than 5% HP");
+      assert.ok(storyResult.injuries.some(injury => /severe/i.test(injury.description)));
+      assert.ok(storyResult.wounds.some(wound => wound.size === "severe"));
+      assert.ok(!sideDeaths.includes(battle.story.id));
+      assert.equal(ordinaryResult.status, "dead", "the ordinary party member still receives the wipe/defeat casualty");
+      assert.ok(sideDeaths.includes(battle.companion.id));
+      const canonicalStory = battle.game.registry.adventurers[battle.story.id];
+      assert.equal(canonicalStory.status, "active");
+      assert.equal(canonicalStory.availableForAdventure, true);
+    }
+  }
+});
+
+test("first-year protection ends after turn 1,095 and does not protect ordinary named Adventurers", () => {
+  const lastProtectedTurn = resolveStoryAutobattle({
+    turn: 1095, storySide: "defender", storyDamage: 0, opponentDamage: 80, includeCompanion: true
+  });
+  assert.equal(lastProtectedTurn.result.battleReport.defenderOutcome, "Wipe");
+  assert.equal(lastProtectedTurn.result.defenderRoster.find(member => member.id === lastProtectedTurn.story.id).status, "escaped");
+  assert.equal(lastProtectedTurn.result.defenderRoster.find(member => member.id === lastProtectedTurn.companion.id).status, "dead");
+
+  const firstUnprotectedTurn = resolveStoryAutobattle({
+    turn: 1096, storySide: "defender", storyDamage: 0, opponentDamage: 80, includeCompanion: true
+  });
+  assert.equal(firstUnprotectedTurn.result.battleReport.defenderOutcome, "Wipe");
+  assert.equal(firstUnprotectedTurn.result.defenderRoster.find(member => member.id === firstUnprotectedTurn.story.id).status, "dead");
+  assert.ok(firstUnprotectedTurn.result.defenderDeaths.includes(firstUnprotectedTurn.story.id));
+});
+
+test("a player-controlled dungeon combat can still kill a registered story character during the first year", () => {
+  const game = createWorldState();
+  game.state.meta.turn = 1095;
+  const storyCharacterId = game.sourceParty.memberIds[0];
+  const story = game.registry.adventurers[storyCharacterId];
+  story.storyCharacterKey = "test_story_character";
+  game.registry.storyCharacters = game.registry.storyCharacters || {};
+  game.registry.storyCharacters.test_story_character = storyCharacterId;
+
+  E.startCombat(game.state, "Player-controlled story character death test", {
+    adventurers: [story],
+    partySize: 1
+  });
+  const target = game.state.combat.enemies.find(member => member.id === storyCharacterId);
+  assert.ok(target, "the registered story character must be present as a tactical dungeon combatant");
+  for (const enemy of game.state.combat.enemies) {
+    enemy.status = "escaped";
+    enemy.hp = Math.max(1, enemy.hp);
+  }
+  target.status = "defeated";
+  target.hp = 0;
+  E.endBattle(game.state);
+
+  assert.equal(game.registry.adventurers[storyCharacterId].status, "dead",
+    "the first-year autobattle protection must not intercept player-controlled dungeon death settlement");
+});
