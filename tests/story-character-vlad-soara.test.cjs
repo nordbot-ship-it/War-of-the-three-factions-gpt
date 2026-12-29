@@ -92,7 +92,8 @@ test("Vlad Soara spawns exactly once in one random Russian country and joins a v
   assert.equal(vlad.className, "Swordsman");
   assert.equal(vlad.classRank, "E");
   assert.equal(vlad.level, 1);
-  assert.deepEqual(vlad.statRanks, { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" });
+  assert.deepEqual(vlad.statRanks, swordsmanClass.statRanks,
+    "Vlad begins with his individually authored E-rank Swordsman stat identity");
   assert.ok(["russian-a", "russian-b"].includes(vlad.countryId));
   assert.equal(vlad.origin, "Russian");
   assert.equal(registry.storyCharacters.vlad_soara, vlad.id);
@@ -136,6 +137,9 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   vlad.statRanks.Magic = "F";
   vlad.statRanks.Mana = "F";
   vlad.statRanks.Knowledge = "F";
+  // Isolate the class baseline in this test; no earned Magic investment is present.
+  vlad.statInvestment.Magic = 0;
+  vlad.statProgress.Magic = 0;
   vlad.statInvestment.Power = 33;
   vlad.statInvestment.Body = 19;
   vlad.statProgress.Power = 4;
@@ -149,13 +153,13 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   assert.equal(vlad.classRank, "S");
   assert.equal(vlad.classProgression.previousClasses.length, 1);
   assert.equal(vlad.classProgression.previousClasses[0].className, "Swordsman");
-  assert.equal(vlad.statRanks.Power, "C");
-  assert.equal(vlad.statRanks.Body, "B");
-  assert.equal(vlad.statRanks.Magic, "F");
+  assert.equal(vlad.statRanks.Power, "S", "Aura Knight supplies its S-rank Power baseline");
+  assert.equal(vlad.statRanks.Body, "S", "Aura Knight supplies its S-rank Body baseline");
+  assert.equal(vlad.statRanks.Magic, "C", "Aura Knight supplies its C-rank Magic baseline");
   assert.equal(vlad.statRanks.Mana, "A", "Aura Knight grants Vlad an A-rank Mana starting point");
   assert.equal(vlad.statInvestment.Mana, 0, "the class-granted Mana rank does not fabricate SP investment");
   assert.equal(vlad.statProgress.Mana, 0);
-  assert.equal(vlad.statRanks.Knowledge, "F");
+  assert.equal(vlad.statRanks.Knowledge, "D", "Aura Knight supplies its D-rank Knowledge baseline");
   assert.equal(vlad.statInvestment.Power, 34, "the normal level-50 SP goes to Power first");
   assert.equal(vlad.statInvestment.Body, 19);
   assert.equal(vlad.statProgress.Power, 5);
@@ -328,8 +332,8 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(vlad.statInvestment.Mana, 0, "the class-granted Mana rank does not fabricate SP investment");
   assert.equal(vlad.statRanks.Mana, "A");
   assert.equal(vlad.statProgress.Mana, 0);
-  assert.ok(["B", "C"].includes(vlad.statRanks.Power));
-  assert.ok(["B", "C"].includes(vlad.statRanks.Body));
+  assert.equal(vlad.statRanks.Power, "S", "Aura Knight's authored Power baseline is S");
+  assert.equal(vlad.statRanks.Body, "S", "Aura Knight's authored Body baseline is S");
   assertPowerBodyGap(50);
   const earnedPowerAt50 = vlad.statInvestment.Power;
   const earnedBodyAt50 = vlad.statInvestment.Body;
