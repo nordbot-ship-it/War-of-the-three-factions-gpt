@@ -7596,3 +7596,8 @@ The first corrective validation showed that globally retaining nonzero progress 
 - Keep `investCharacterStat` behavior unchanged: the first subsequent investment into an S-rank stat records lifetime SP, does not advance the rank, and leaves next-rank progress at zero.
 - Retain the level-50 specialization and save/load regression proving prior partial Power/Body progress survives the baseline upgrade.
 - Re-run the unrelated wiped-party danger regression and full configured workflow to confirm the narrower exception has no effect on ordinary newly generated parties.
+
+
+### Final scope refinement — preserve only a stat actually raised to S by the previous-to-current class change
+
+The recorded-history-only condition still changed the ordinary wiped-party regression, so history presence alone is too broad. Preserve S-rank partial progress only when the current class's authored profile has S for that stat and the recorded immediately previous class's authored profile was below S for that same stat. This identifies the exact class-baseline promotion that needs preservation without changing normalization for every other S-rank character. Resolve both class profiles using the existing `GameSkillCatalogue`; do not add a save field or schema change. All other acceptance criteria above remain in force.
