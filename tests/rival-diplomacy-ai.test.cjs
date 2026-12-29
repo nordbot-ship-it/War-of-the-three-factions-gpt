@@ -608,6 +608,10 @@ test("rival Open Borders uses its own home country rather than the player's home
 test("rival diplomatic country deltas preserve aid, actor-owned embassy/pacts, Open Borders and vassalage across Lord simulations", () => {
   const first = makeRival({ id: "rival-demon-lord:shared-country-one" });
   first.neighbor.factionAlignment = "neutral";
+  first.neighbor.nationalLeadership.traits.diplomacy = 100;
+  first.neighbor.nationalLeadership.traits.pragmatism = 100;
+  first.neighbor.nationalLeadership.traits.greed = 100;
+  first.neighbor.nationalLeadership.traits.independence = 0;
   first.sim.relationships[first.leaderId + "::" + first.sim.player.id] = { trust: 100, bond: 100 };
   first.sim.relationships[first.sim.player.id + "::" + first.leaderId] = { trust: 100, bond: 100 };
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -634,6 +638,8 @@ test("rival diplomatic country deltas preserve aid, actor-owned embassy/pacts, O
   E.applyDiplomacyAction(first.sim, {
     type: "establish_embassy", countryId: "neighbor"
   });
+  first.sim.world.diplomacy.countries.neighbor.protectionPactsByActor =
+    first.sim.world.diplomacy.countries.neighbor.protectionPactsByActor || {};
   first.sim.world.diplomacy.countries.neighbor.protectionPactsByActor[first.sim.player.id] = true;
   const openBorders = E.applyDiplomacyAction(first.sim, {
     type: "propose_treaty", countryId: "neighbor", treatyType: "open_borders"
