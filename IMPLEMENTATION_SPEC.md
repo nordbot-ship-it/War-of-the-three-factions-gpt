@@ -53,6 +53,8 @@ Add focused regressions for:
 
 - `engine.js` — actor-safe existing diplomacy helpers; non-intelligence rival diplomacy candidate construction and execution.
 - `world-raid-scheduler.js` — cross-cohort target eligibility and deterministic strategic war-opportunity selection.
+- `rival-runner.js` — merge actor-owned diplomacy, aid, named-country political state, and ORDER-country relationship/permission deltas back into the canonical world after each rival simulation.
+- `index.html` — include canonical ORDER-country records in the bounded rival context and apply the corresponding deltas to the correct world registry.
 - `tests/rival-diplomacy-ai.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/war-campaign-integration.test.cjs`, and/or `tests/strategic-lifecycle-integration.test.cjs` — focused and end-to-end regressions.
 - `SYSTEMS.md` — describe completed autonomous political diplomacy and rival-vs-rival war lifecycle.
 - `IMPLEMENTATION_LOG.md` — record actual changed files, test/CI results and commit identifiers after validation.
