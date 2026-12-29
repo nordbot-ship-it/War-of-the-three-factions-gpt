@@ -1717,7 +1717,11 @@
   }
   function rivalIntelAffordableCurrency(s,owner,amountCopperValue){
     for(const currency of ["silver","gold","copper"]){
-      try{const amount=Math.max(1,Math.ceil(Number(amountCopperValue||0)/currencyValue(currency)));if(intelCurrencyCanAfford(s,owner,currency,amount))return currency;}catch(error){}
+      try{
+        const amount=Math.max(1,Math.ceil(Number(amountCopperValue||0)/currencyValue(currency)));
+        const canAfford=owner?.type==="country"?intelCurrencyCanAfford(s,owner,currency,amount):intelCurrencyBalance(s,owner,currency)>=amount;
+        if(canAfford)return currency;
+      }catch(error){}
     }
     return null;
   }
@@ -6452,7 +6456,9 @@ function blockRatingFor(unit,category="melee") {
     let deficit=required-walletBalance(wallet,target,kind);
     if(target==="gold"){
       const silverNeeded=deficit*100;
-      if(!ensureWalletCurrency(wallet,"silver",walletBalance(wallet,"silver",kind)+silverNeeded,kind))return false;
+      const fromCopper=Math.min(Math.max(0,silverNeeded-walletBalance(wallet,"silver",kind)),Math.floor(walletBalance(wallet,"copper",kind)/1000));
+      if(fromCopper>0)convertWalletCurrency(wallet,"copper","silver",fromCopper*1000,kind);
+      if(walletBalance(wallet,"silver",kind)<silverNeeded)return false;
       convertWalletCurrency(wallet,"silver","gold",silverNeeded,kind);
     }else if(target==="silver"){
       const copperAvailable=walletBalance(wallet,"copper",kind);
