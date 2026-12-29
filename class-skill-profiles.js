@@ -5404,7 +5404,9 @@
     apply(catalogue) {
       if(!catalogue||!Array.isArray(catalogue.classes))
         throw new Error("A class catalogue with a classes array is required.");
-      const existing=new Set(catalogue.classes.map(row=>String(row?.id||"")));
+      const normalizedClassId=row=>String(row?.id||row?.class_name||row?.className||row?.name||"")
+        .trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
+      const existing=new Set(catalogue.classes.map(normalizedClassId));
       const already=approvedSRankRows.every(row=>existing.has(row.id));
       if(already&&catalogue.classes.length===271)return catalogue;
       if(catalogue.classes.length!==240)
@@ -5413,8 +5415,9 @@
       if(collisions.length)
         throw new Error("S-rank extension would duplicate class IDs: "+collisions.map(row=>row.id).join(", "));
       catalogue.classes.push(...approvedSRankRows.map(row=>JSON.parse(JSON.stringify(row))));
-      if(catalogue.classes.length!==271)
-        throw new Error("S-rank extension produced "+catalogue.classes.length+" classes instead of 271.");
+      const finalIds=catalogue.classes.map(normalizedClassId);
+      if(catalogue.classes.length!==271||finalIds.some(id=>!id)||new Set(finalIds).size!==finalIds.length)
+        throw new Error("S-rank extension did not produce 271 uniquely identified classes.");
       return catalogue;
     }
   };
