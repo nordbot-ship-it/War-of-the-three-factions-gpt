@@ -399,7 +399,7 @@
     return value;
   }
 
-  function transferPeaceParty(registry, partyId, fromCountryId, toCountryId) {
+  function transferPeaceParty(registry, partyId, fromCountryId, toCountryId, options = {}) {
     const party = registry?.parties?.[id(partyId)];
     const from = registry?.countries?.[id(fromCountryId)];
     const to = registry?.countries?.[id(toCountryId)];
