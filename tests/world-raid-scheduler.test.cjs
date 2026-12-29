@@ -2438,7 +2438,11 @@ test("autobattle scheduler restores an escaped registered story Adventurer as al
   game.registry.adventurers.m3 = game.members.m3;
   game.registry.adventurers.m4 = game.members.m4;
   game.registry.storyCharacters = { scheduler_story_character: "m3" };
-  const defendingParty = makeParty("p2", "c2", ["m3", "m4"], { worldTileId: "C" });
+  const defendingParty = makeParty("p2", "c2", ["m3", "m4"], {
+    worldTileId: "C",
+    worldRaidHistory: []
+  });
+  game.party.worldRaidHistory = [];
   game.registry.parties.p2 = defendingParty;
   game.target.partyIds = ["p2"];
   game.target.adventurerIds = ["m3", "m4"];
