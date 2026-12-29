@@ -22,6 +22,7 @@ const S = window.GameSkillSystem;
 const classDataPath = path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64");
 const encodedCatalogue = fs.readFileSync(classDataPath, "utf8").trim();
 const classDefinitions = JSON.parse(zlib.gunzipSync(Buffer.from(encodedCatalogue, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(classDefinitions);
 const catalogue = S.build(classDefinitions);
 window.GameClassCatalog = classDefinitions;
 window.GameSkillCatalogue = catalogue;
