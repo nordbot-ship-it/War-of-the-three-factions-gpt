@@ -220,7 +220,7 @@
     leech:{name:"Leech",description:"Restores mana based on damage dealt."}
   });
   function statusEffectTier(key,value){const def=STATUS_EFFECT_CATALOG[key];if(!def||def.kind!=="scaling")return null;const tiers=def.thresholds||STATUS_SCALING_TIERS.map(t=>({min:t.min,max:t.max}));for(let i=0;i<tiers.length;i++)if(value>=tiers[i].min&&value<=tiers[i].max)return def.tiers[i];return null;}
-  function applyStatusEffect(unit,key,options={}){const def=STATUS_EFFECT_CATALOG[key];if(!def)throw new Error("Unknown status effect: "+key);if(key==="fearful"&&unit?.personality==="uncaring")return {id:null,key,remainingTurns:0,ignored:true};unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const amount=clamp(Number(options.amount??options.value??(def.kind==="scaling"?1:0))||0,0,100),duration=Math.max(0,Math.floor(Number(options.duration)||0)),existing=unit.statusEffects.find(x=>x.key===key);if(def.kind==="scaling"){if(existing)existing.amount=clamp((Number(existing.amount)||0)+amount,0,100);else unit.statusEffects.push({id:uid("status"),key,amount,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});}else if(existing){existing.remainingTurns=duration||existing.remainingTurns||0;existing.source=options.source||existing.source||null;existing.stacks=Math.max(1,Number(existing.stacks)||1);}else unit.statusEffects.push({id:uid("status"),key,remainingTurns:duration,stage:0,turns:0,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});const applied=unit.statusEffects.find(x=>x.key===key);if(key==="stunned"&&unit.id==="player")unit.ap=0;if(key==="rallied"){unit.retreating=false;unit.stamina=Math.min(effectiveMaxStamina(unit),(Number(unit.stamina)||0)+Math.ceil(effectiveMaxStamina(unit)*.2));unit.mana=Math.min(effectiveMaxMana(unit),(Number(unit.mana)||0)+Math.ceil(effectiveMaxMana(unit)*.2));}if(key==="cleansed"){unit.statusEffects=unit.statusEffects.filter(x=>!["bleeding","poisoned","burning","fracture","disoriented","suppressed","weakened","crippled","mana_sickness","cursed","magic_fatigue","hexed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended"].includes(x.key));unit.statusEffects.push({id:uid("status"),key:"cleansed",remainingTurns:1,turns:0});}return applied;}
+  function applyStatusEffect(unit,key,options={}){const def=STATUS_EFFECT_CATALOG[key];if(!def)throw new Error("Unknown status effect: "+key);if(key==="fearful"&&unit?.personality==="uncaring")return {id:null,key,remainingTurns:0,ignored:true};unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const amount=clamp(Number(options.amount??options.value??(def.kind==="scaling"?1:0))||0,0,100),duration=Math.max(0,Math.floor(Number(options.duration)||0)),existing=unit.statusEffects.find(x=>x.key===key);if(def.kind==="scaling"){if(existing){existing.amount=clamp((Number(existing.amount)||0)+amount,0,100);if(duration>0)existing.remainingTurns=Math.max(Number(existing.remainingTurns)||0,duration);existing.source=options.source||existing.source||null;}else unit.statusEffects.push({id:uid("status"),key,amount,remainingTurns:duration,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});}else if(existing){if(duration>0)existing.remainingTurns=Math.max(Number(existing.remainingTurns)||0,duration);existing.source=options.source||existing.source||null;existing.stacks=Math.max(1,Number(existing.stacks)||1);}else unit.statusEffects.push({id:uid("status"),key,remainingTurns:duration,stage:0,turns:0,source:options.source||null,element:options.element||null,appliedTurn:Number(options.turn)||0});const applied=unit.statusEffects.find(x=>x.key===key);if(key==="stunned"&&unit.id==="player")unit.ap=0;if(key==="rallied"){unit.retreating=false;unit.stamina=Math.min(effectiveMaxStamina(unit),(Number(unit.stamina)||0)+Math.ceil(effectiveMaxStamina(unit)*.2));unit.mana=Math.min(effectiveMaxMana(unit),(Number(unit.mana)||0)+Math.ceil(effectiveMaxMana(unit)*.2));}if(key==="cleansed"){unit.statusEffects=unit.statusEffects.filter(x=>!["bleeding","poisoned","burning","fracture","disoriented","suppressed","weakened","crippled","mana_sickness","cursed","magic_fatigue","hexed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended"].includes(x.key));unit.statusEffects.push({id:uid("status"),key:"cleansed",remainingTurns:1,turns:0});}return applied;}
   function removeStatusEffect(unit,key){unit.statusEffects=(unit.statusEffects||[]).filter(x=>x.key!==key);return unit.statusEffects.length;}
   function tickStatusEffects(unit){unit.statusEffects=Array.isArray(unit.statusEffects)?unit.statusEffects:[];const expired=[];for(const effect of unit.statusEffects){if(Number.isFinite(effect.remainingTurns)&&effect.remainingTurns>0){effect.remainingTurns--;if(effect.remainingTurns<=0)expired.push(effect.key);}effect.turns=(Number(effect.turns)||0)+1;}unit.statusEffects=unit.statusEffects.filter(x=>!expired.includes(x.key));return expired;}
   function statusEffect(unit,key){return (unit?.statusEffects||[]).find(effect=>effect.key===key)||null;}
@@ -2136,7 +2136,7 @@
   function stealthTierIndex(unit){const raw=unit?.stealthTier??unit?.stealthSkillTier??0;if(typeof raw==="number")return clamp(Math.floor(raw),0,5);const key=String(raw).toLowerCase().replace(/[ -]/g,"_");const index=STEALTH_TIERS.indexOf(key);return index>=0?index:0;}
   function stealthTierName(unit){return STEALTH_TIERS[stealthTierIndex(unit)]||"none";}
   function stealthRankIndex(target){const effective=stealthEffectiveTier(target);if(effective<=0)return 0;if(effective===5&&stealthTierIndex(target)===5)return Math.max(RANK_INDEX.A,RANK_INDEX[String(target?.rank??target?.overallRank??"A").toUpperCase()]??RANK_INDEX.A);const tier=STEALTH_TIERS[effective];return RANK_INDEX[STEALTH_DETECTION_RANK[tier]]??RANK_INDEX.D;}
-  function stealthEffectiveTier(unit){const base=stealthTierIndex(unit);if(!unit?.stealthActive)return 0;const bonus=unit.stealthSource==="recon"||unit.orders==="recon"||unit.orders==="spy"?2:unit.stealthSource==="ambush"||unit.orders==="ambush"?1:0;return clamp(base+bonus,0,5);}
+  function stealthEffectiveTier(unit){const base=stealthTierIndex(unit);if(!unit?.stealthActive)return 0;const bonus=unit.stealthSource==="recon"||unit.orders==="recon"||unit.orders==="spy"?2:unit.stealthSource==="ambush"||unit.orders==="ambush"?1:0;const knowledgeRank=RANK_INDEX[combatStatRank(unit,"knowledge")]??0,knowledgePoints=combatStatPoints(unit,"knowledge");const knowledgeBonus=Math.min(2,Math.floor((knowledgeRank+knowledgePoints/100)/3));return clamp(base+bonus+knowledgeBonus,0,5);}
   function stealthAware(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");return Array.isArray(observer.stealthAwareIds)&&observer.stealthAwareIds.includes(id);}
   function revealStealthTo(observer,target){if(!observer||!target)return false;const id=String(target.id||"demon-lord");observer.stealthAwareIds=Array.isArray(observer.stealthAwareIds)?observer.stealthAwareIds:[];if(!observer.stealthAwareIds.includes(id))observer.stealthAwareIds.push(id);return true;}function announceCombatStealth(s,b,attacker,target=null){
     if(!s||!b||!attacker?.id)return 0;
@@ -2168,11 +2168,11 @@
     return true;
   }
   function stealthTargetHidden(observer,target){return stealthEffectiveTier(target)>0&&!stealthAware(observer,target);}
-  function stealthCanDetect(observer,target){if(stealthEffectiveTier(target)<=0)return true;const overallRank=RANK_INDEX[String(observer?.rank??observer?.overallRank??"F").toUpperCase()]??0;if(overallRank<RANK_INDEX.D)return false;const required=stealthRankIndex(target),manaRank=Math.max(RANK_INDEX[combatStatRank(observer,"mana")]??0,RANK_INDEX[combatStatRank(observer,"magic")]??0),bodyRank=RANK_INDEX[combatStatRank(observer,"body")]??0;return Math.max(manaRank,bodyRank)>=required;}
+  function stealthCanDetect(observer,target){if(stealthEffectiveTier(target)<=0)return true;const knowledgeRank=RANK_INDEX[combatStatRank(observer,"knowledge")]??0,knowledgePoints=combatStatPoints(observer,"knowledge");const effectiveKnowledge=Math.min(RANK_INDEX.S,knowledgeRank+Math.floor(knowledgePoints/100));return effectiveKnowledge>=stealthRankIndex(target);}
   function stealthLineOfSight(s,b,from,to,maxRange=5){if(!from||!to)return false;const dx=to.x-from.x,dy=to.y-from.y,dist=Math.max(Math.abs(dx),Math.abs(dy));if(dist>Math.min(maxRange,visibilityRangeAt(s,from,b.floorId)))return false;const rooms=(s.dungeon?.rooms||[]).filter(r=>r.floorId===b.floorId);for(let i=1;i<dist;i++){const x=Math.round(from.x+dx*i/dist),y=Math.round(from.y+dy*i/dist);if(rooms.some(r=>r.x===x&&r.y===y&&(r.blocking||r.template==="wall")))return false;}return true;}
-  function stealthDetectionChance(s,position){const level=lightLevelAt(s,position);return level<=2?1:level>=5?10:5;}
+  function stealthDetectionChance(s,position,observer=null,target=null){const level=lightLevelAt(s,position),base=level<=2?1:level>=5?10:5;if(!observer)return base;const observerKnowledge=(RANK_INDEX[combatStatRank(observer,"knowledge")]??0)+combatStatPoints(observer,"knowledge")/100;const targetKnowledge=target?(RANK_INDEX[combatStatRank(target,"knowledge")]??0)+combatStatPoints(target,"knowledge"):0;const difference=observerKnowledge-targetKnowledge;return clamp(base*(1+difference*.12),.5,35);}
   function stealthShareAwareness(observer,target,observers){revealStealthTo(observer,target);const role=String(observer.role||"").toLowerCase(),behaviors=observer.behaviors||[];if(["mage","healer","support","buffer","debuffer","control"].includes(role)||behaviors.some(v=>["healer","buffer","debuffer","control","detection","scout"].includes(v))){for(const ally of observers||[])if(ally.id!==observer.id)revealStealthTo(ally,target);}}
-  function detectStealthForObserver(s,b,observer,target,observers=[]){if(stealthEffectiveTier(target)<=0||stealthAware(observer,target)||!stealthCanDetect(observer,target))return false;if(!stealthLineOfSight(s,b,observer.position,target.position,5))return false;if(observer.stealthDetectionTurn!==b.turn){observer.stealthDetectionTurn=b.turn;observer.stealthDetectionRolls={};}observer.stealthDetectionRolls=observer.stealthDetectionRolls||{};const rollKey=String(target.id||"demon-lord");if(observer.stealthDetectionRolls[rollKey])return false;observer.stealthDetectionRolls[rollKey]=true;const chance=stealthDetectionChance(s,target.position),count=Math.max(1,Number(observer.count)||1),combined=100*(1-Math.pow(1-chance/100,count));if(Math.random()*100>=combined)return false;stealthShareAwareness(observer,target,observers);const revealThreat=combatActionThreat("stealth",stealthEffectiveTier(target),0);for(const known of [observer,...(observers||[]).filter(member=>stealthAware(member,target))])recordCombatThreat(known,target,revealThreat,"stealth_detected",Number(b.turn)||1);if(target.stealthSource==="ambush"||target.orders==="ambush"){target.orders="wait";target.stealthSource=null;target.stealthActive=stealthTierIndex(target)>0;target.ambushDetected=true;}b.log?.unshift(observer.name+" detected "+(target.name||"a hidden enemy")+".");return true;}
+  function detectStealthForObserver(s,b,observer,target,observers=[]){if(stealthEffectiveTier(target)<=0||stealthAware(observer,target)||!stealthCanDetect(observer,target))return false;if(!stealthLineOfSight(s,b,observer.position,target.position,5))return false;if(observer.stealthDetectionTurn!==b.turn){observer.stealthDetectionTurn=b.turn;observer.stealthDetectionRolls={};}observer.stealthDetectionRolls=observer.stealthDetectionRolls||{};const rollKey=String(target.id||"demon-lord");if(observer.stealthDetectionRolls[rollKey])return false;observer.stealthDetectionRolls[rollKey]=true;const chance=stealthDetectionChance(s,target.position,observer,target),count=Math.max(1,Number(observer.count)||1),combined=100*(1-Math.pow(1-chance/100,count));if(Math.random()*100>=combined)return false;stealthShareAwareness(observer,target,observers);const revealThreat=combatActionThreat("stealth",stealthEffectiveTier(target),0);for(const known of [observer,...(observers||[]).filter(member=>stealthAware(member,target))])recordCombatThreat(known,target,revealThreat,"stealth_detected",Number(b.turn)||1);if(target.stealthSource==="ambush"||target.orders==="ambush"){target.orders="wait";target.stealthSource=null;target.stealthActive=stealthTierIndex(target)>0;target.ambushDetected=true;}b.log?.unshift(observer.name+" detected "+(target.name||"a hidden enemy")+".");return true;}
   function setUnitOrder(s,id,order){
     const normalized=order,allowed=["wait","guard","chase","ambush","recon","spy"];
     if(!allowed.includes(normalized))throw new Error("Invalid unit order.");
@@ -3625,20 +3625,49 @@
     const power=combatStatValue(unit,"power",10).multiplier;
     return Math.max(0,Math.round((Math.max(0,base)+weapon)*power*Math.max(0,Number(skillCoefficient)||0)*Math.max(1,Number(count)||1)));
   }
+  const MAGIC_STAT_OUTPUT_SCALE=Object.freeze({F:1,E:1.12,D:1.25,C:1.4,B:1.6,A:1.8,S:2});
+  const MANA_EFFECT_DURATION_SCALE=Object.freeze({F:1,E:1.2,D:1.4,C:1.7,B:2,A:2.5,S:3});
+  function magicStatMultiplier(unit){
+    const rank=String(combatStatRank(unit,"magic")||"F").toUpperCase();
+    const base=MAGIC_STAT_OUTPUT_SCALE[rank]||MAGIC_STAT_OUTPUT_SCALE.F;
+    const points=combatStatPoints(unit,"magic");
+    return base*(1+Math.min(.5,points*.003));
+  }
+  function manaEffectDurationMultiplier(unit){
+    const rank=String(combatStatRank(unit,"mana")||"F").toUpperCase();
+    const base=MANA_EFFECT_DURATION_SCALE[rank]||MANA_EFFECT_DURATION_SCALE.F;
+    const points=combatStatPoints(unit,"mana");
+    return base*(1+Math.min(.5,points*.003));
+  }
   function spellAttackPower(unit,baseSpellDamage,count=1) {
-    const magic=combatStatValue(unit,"magic",10).multiplier;
+    const magic=magicStatMultiplier(unit);
     return Math.max(0,Math.round(Math.max(0,Number(baseSpellDamage)||0)*magic*staffEffectMultiplierFor(unit)*Math.max(1,Number(count)||1)));
   }
   function skillEffectDuration(skill,actor,baseDuration) {
     const base=Math.max(0,Number(baseDuration)||0);if(!base)return 0;
     const action=String(skill?.actionType||"").toLowerCase();
-    const utility=action==="support"&&!(Number(skill.baseHealing)>0||Number(skill.baseShield)>0)&&skill?.isMagical!==true;
-    const stat=String(skill?.durationScalingStat||skill?.utilityScalingStat||(utility?"knowledge":"mana")).toLowerCase();
-    const statValue=combatStatValue(actor,stat,10).value;
-    const statScale=Math.max(.1,1+(statValue-10)*.01);
-    const magical=!utility&&(action==="spell"||action==="control"||action==="debuff"||action==="support"||skill?.isMagical===true);
-    const staffScale=magical?staffEffectMultiplierFor(actor):1;
-    return Math.max(1,Math.round(base*statScale*staffScale));
+    const magical=skill?.isMagical===true||["spell","control","debuff"].includes(action)||
+      (action==="support"&&(Array.isArray(skill?.statusEffects)&&skill.statusEffects.length>0||Number(skill?.baseHealing)>0||Number(skill?.baseShield)>0));
+    if(!magical)return Math.max(1,Math.round(base));
+    return Math.max(1,Math.round(base*manaEffectDurationMultiplier(actor)));
+  }
+  function applySkillStatusEffect(target,effect,skill,actor,b){
+    if(!target||!effect?.key)return {applied:null,durationDelta:0};
+    const action=String(skill?.actionType||"").toLowerCase();
+    const magical=skill?.isMagical===true||["spell","control","debuff"].includes(action)||
+      (action==="support"&&(Array.isArray(skill?.statusEffects)&&skill.statusEffects.length>0||Number(skill?.baseHealing)>0||Number(skill?.baseShield)>0))||
+      effect?.isMagical===true;
+    const rawAmount=effect.amount??effect.value;
+    const amount=rawAmount===undefined?undefined:Math.max(0,Math.round((Number(rawAmount)||0)*(magical?magicStatMultiplier(actor):1)));
+    const duration=skillEffectDuration(skill,actor,effect.duration);
+    const before=Math.max(0,Number(statusEffect(target,effect.key)?.remainingTurns)||0);
+    const applied=effect.key==="taunted"
+      ?applyCombatTaunt(target,actor,Math.max(1,duration),Number(b?.turn)||1)
+      :applyStatusEffect(target,effect.key,{amount,duration,source:skill.id||actor?.id||null,turn:Number(b?.turn)||1,element:skill.affinity||actor.attackElement||null});
+    const after=Math.max(0,Number(statusEffect(target,effect.key)?.remainingTurns)||0);
+    const durationDelta=Math.max(0,after-before);
+    if(durationDelta>0)recordAdventurerEffectTurns(actor,target,durationDelta,{turn:Number(b?.turn)||1,key:effect.key,skillId:skill.id||null});
+    return {applied,durationDelta,duration,amount};
   }
   function armorSlotForPart(part){for(const [slot,parts] of Object.entries(ARMOR_SLOTS))if(parts.includes(part))return slot;return null;}
   function armorRatingForPart(unit,part,category){const slot=armorSlotForPart(part),armor=slot?unit?.equipment?.[slot]:null;if(!armor||armor.kind!=="armor"||Number(armor.durability)<=0)return {armor:null,slot,rating:0};const raw=(category==="magic"||category==="debuff"||category==="control")?armor.magicRating:armor.physicalRating;return {armor,slot,rating:Math.round(Math.max(0,Number(raw)||0)*gearRankMultiplier(armor.rank))};}
@@ -4827,14 +4856,8 @@ function blockRatingFor(unit,category="melee") {
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);
     const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
-    const category=String(cls?.category||"").toLowerCase();
-    const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
-    const classRankProfile=String(classRank).toUpperCase()==="S"
-      ?Object.fromEntries(["Magic","Mana","Body","Power","Knowledge"].map(stat=>[stat,sStats.includes(stat)?"S":"A"]))
-      :{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"};
-    const statRanks=options.governmentHead
-      ?{Magic:"S",Mana:"S",Body:"A",Power:"A",Knowledge:"A"}
-      :classRankProfile;
+    if(!cls?.statRanks||!cls?.statInvestmentPriority)throw new Error("Selected Adventurer class is missing its individually authored stat profile: "+(cls?.className||classRank)+".");
+    const statRanks={...cls.statRanks};
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
     const character={
@@ -4852,8 +4875,7 @@ function blockRatingFor(unit,category="melee") {
       records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,timesCaptured:0,memberLosses:0},
       classProgression:{currentClassId:classId,currentClassLevel:1,characterLevel:1,previousClasses:[],classUnlocks:[{classId,level:1}],unlockedSkills:[],unlockedPassives:[],unlockedUltimates:[],unlockedMilestones:[]}
     };
-    if(options.governmentHead){character.rank="S";character.overallRank="S";}
-    else {character.rank=adventurerRankFromStats(character);character.overallRank=character.rank;}
+    character.rank=adventurerRankFromStats(character);character.overallRank=character.rank;
     if(cls){character.preferredWeaponTypes=Array.isArray(cls.preferredWeaponTypes)?cls.preferredWeaponTypes.slice():[];}
     if(cls&&window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
     assignPreferredWeaponLoadout(character);
@@ -8370,7 +8392,7 @@ function blockRatingFor(unit,category="melee") {
     const effects=ultimateStatusTargets(skill,defaultKeys);
     for(const effect of effects){
       if(Math.random()>Number(effect.chance??1))continue;
-      try{applyStatusEffect(target,effect.key,{amount:effect.amount,duration:Math.max(1,skillEffectDuration(skill,actor,effect.duration)),source:skill.id,turn:b.turn,element:skill.affinity||actor.attackElement||null});}catch(error){}
+      try{applySkillStatusEffect(target,effect,skill,actor,b);}catch(error){}
     }
   }
   function applyUltimateDamage(s,b,actor,target,skill,actionType,options={}){
@@ -8440,9 +8462,7 @@ function blockRatingFor(unit,category="melee") {
     }
     if(kind==="thousand_steps_world"){
       const duration=Math.max(1,Number(effect.duration)||2);
-      applyStatusEffect(actor,"hastened",{duration,source:skill.id,turn:b.turn});
-      applyStatusEffect(actor,"inspired",{duration,source:skill.id,turn:b.turn});
-      applyStatusEffect(actor,"powered_up",{duration,source:skill.id,turn:b.turn});
+      for(const key of ["hastened","inspired","powered_up"])applySkillStatusEffect(actor,{key,chance:1,duration},skill,actor,b);
       const bonus=Math.max(0,Math.floor(Number(effect.bonusBP)||4));
       if(!b.infiniteBP)b.bp=Math.min(Number(b.bpMax)||battlePointsForSize(actor.size||1),(Number(b.bp)||0)+bonus);
       if(effect.persistent===true){
@@ -8470,7 +8490,7 @@ function blockRatingFor(unit,category="melee") {
           if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
           awardCombatKillXP(s,b,foe,actor);
         }
-        applyStatusEffect(foe,"burning",{amount:Math.max(12,Math.round(combined*.12)),duration,source:skill.id,turn:b.turn,element:"fire"});
+        applySkillStatusEffect(foe,{key:"burning",amount:Math.max(12,Math.round(combined*.12)),duration,chance:1},skill,actor,b);
         total+=amount;
       }
       log(actor.name+" manifested "+skill.name+"; a personal World of flame surrounds the battlefield for "+duration+" turns.");
@@ -8489,7 +8509,7 @@ function blockRatingFor(unit,category="melee") {
         (kind==="horizon_blade_world"?["rended","marked"]:kind==="elemental_domain"?["burning"]:kind==="null_field"?["silenced"]:kind==="curse_domain"?["weakened","suppressed"]:kind==="illusion_domain"?["blinded","disoriented"]:kind==="gravity_domain"?["rooted","slowed"]:kind==="reality_rupture"?["suppressed","disoriented"]:[]);
       for(const foe of hostiles){
         if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>radius||foe.status!=="active")continue;
-        for(const key of applied)try{applyStatusEffect(foe,key,{duration:Math.max(1,Number(effect.duration)||2),source:skill.id,turn:b.turn});}catch(error){}
+        for(const key of applied)try{applySkillStatusEffect(foe,{key,duration:Math.max(1,Number(effect.duration)||2),chance:1},skill,actor,b);}catch(error){}
       }
       if(effect.persistent===true){
         b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
@@ -8644,7 +8664,7 @@ function blockRatingFor(unit,category="melee") {
     const baseSpellDamage=Math.max(0,Number(skill.baseDamage)||0);
     const staffRating=staffRatingFor(s.player);
     const resolved=window.GameSkillSystem?.resolveValues
-      ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:combatStatValue(s.player,"magic",10).multiplier})
+      ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:magicStatMultiplier(s.player)})
       :{damage:spellAttackPower(s.player,baseSpellDamage),healing:spellAttackPower(s.player,Number(skill.baseHealing)||0),shield:spellAttackPower(s.player,Number(skill.baseShield)||0)};
     const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1):
       magical?spellAttackPower(s.player,baseSpellDamage,1):0;
@@ -9263,12 +9283,12 @@ function blockRatingFor(unit,category="melee") {
         const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends});
         if(ultimate.handled)return bpCost;
       }
-      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
+      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:magicStatMultiplier(actor)});
       const applyEffects=recipient=>{
         for(const effect of skill.statusEffects||[]){
           if(Math.random()>(Number(effect.chance??1)))continue;
           if(Math.random()<creaturePassiveModifiers(recipient).statusResistance)continue;
-          try{applyStatusEffect(recipient,effect.key,{amount:effect.amount,duration:skillEffectDuration(skill,actor,effect.duration),source:skill.id,turn:b.turn,element:skill.affinity||actor.attackElement||null});}catch(error){}
+          try{applySkillStatusEffect(recipient,effect,skill,actor,b);}catch(error){}
         }
       };
       if(actionType==="support"){
@@ -9280,6 +9300,7 @@ function blockRatingFor(unit,category="melee") {
         applyEffects(target);
         const effects=(skill.statusEffects||[]).map(effect=>effect.key).join(", ");
         b.log.unshift(actor.name+" used "+skill.name+" on "+target.name+(healing?" and restored "+healing+" HP":"")+(shield?" and granted "+shield+" shield":"")+(effects?" ("+effects+")":"")+".");
+        if(healing>0&&isAdventurerVeterancyCharacter(actor))recordCombatActionWitnessThreat(s,b,actor,target,"healing",healing,0,{excludeAffected:true});
         if(healing>0||shield>0||effects)recordCombatActionWitnessThreat(s,b,actor,target,"support",Math.max(4,healing+shield),2,{excludeAffected:true});
         return bpCost;
       }
@@ -10540,7 +10561,7 @@ function blockRatingFor(unit,category="melee") {
                  if(skill.targetMode==="self"&&friend.id!==enemy.id)continue;
                 const d=distance(enemy.position,friend.position);if(d>Math.max(0,Number(skill.range)||0))continue;
                 const friendStatuses=statusKeys(friend),missingHp=Math.max(0,Number(friend.maxHp)-Number(friend.hp));
-                const projected=skillSystem.resolveValues(skill,staffRatingFor(enemy),{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
+                const projected=skillSystem.resolveValues(skill,staffRatingFor(enemy),{magicMultiplier:magicStatMultiplier(enemy)});
                 const healValue=Math.max(0,Number(projected.healing)||0),shieldValue=Math.max(0,Number(projected.shield)||0);
                 const recent=Number(friend.lastDamagedTurn)>=b.turn-1,incoming=hostileThreat(friend);
                 const threatened=incoming>0||recent;
@@ -10623,7 +10644,7 @@ function blockRatingFor(unit,category="melee") {
               }
               let skillHit=true,skillDamage=0;
               const rating=staffRatingFor(enemy);
-              const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
+              const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:magicStatMultiplier(enemy)});
               if(isSupport){
                 if(healing>0){
                   const amount=Math.max(0,Math.round(Number(values.healing)||0)),before=skillTarget.hp;
@@ -10656,13 +10677,12 @@ function blockRatingFor(unit,category="melee") {
                 for(const effect of chosenSkill.statusEffects||[]){
                   if(effectTarget&&Math.random()<=clamp(Number(effect.chance??1),0,1)){
                     try{
-                      const scaledDuration=skillEffectDuration(chosenSkill,enemy,effect.duration);
-                      const applied=effect.key==="taunted"?applyCombatTaunt(effectTarget,enemy,scaledDuration,b.turn):applyStatusEffect(effectTarget,effect.key,{amount:effect.amount,duration:scaledDuration,source:enemy.id,element:chosenSkill.affinity,turn:b.turn});
+                      const {applied,durationDelta}=applySkillStatusEffect(effectTarget,effect,chosenSkill,enemy,b);
                       if(applied){
                         const controlKeys=["stunned","rooted","silenced","frozen","petrified","resting"];
                         const debuffKeys=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","cursed","slowed","fearful","fracture","rended","wither","hexed","marked"];
                         const kind=effect.key==="taunted"||chosenSkill.actionType==="control"||controlKeys.includes(effect.key)?"control":chosenSkill.actionType==="debuff"||debuffKeys.includes(effect.key)?"debuff":"buff";
-                        if(effect.key!=="taunted")recordCombatActionWitnessThreat(s,b,enemy,effectTarget,kind,Number(effect.amount)||10,Number(effect.duration)||1);
+                        if(effect.key!=="taunted"&&durationDelta<=0)recordCombatActionWitnessThreat(s,b,enemy,effectTarget,kind,Number(effect.amount)||10,0);
                       }
                     }catch{}
                   }
