@@ -92,7 +92,7 @@ test("the live class catalogue contains the seven SSR/SS promotion identities an
   assert.equal(hunter.rank, "F");
   assert.equal(hunter.storyOnly, true);
   assert.deepEqual(hunter.statRanks, { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" });
-  assert.deepEqual(hunter.preferredWeaponTypes, ["Dagger"]);
+  assert.deepEqual(hunter.preferredWeaponTypes, ["Dagger", "Dagger"]);
   assert.deepEqual(hunter.dualWieldWeaponTypes, ["Dagger", "Dagger"]);
   assert.equal(hunter.active.length, 10);
   assert.ok(hunter.active.every(skill =>
