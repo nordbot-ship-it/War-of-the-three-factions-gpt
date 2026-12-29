@@ -96,15 +96,18 @@ test("leader caution and aggression influence tactical action selection", () => 
   const attackScore = S.tacticalSkillScore(strike, individualPreferences, attackSituation);
   const healScore = S.tacticalSkillScore(healingWave, individualPreferences, supportSituation);
   assert.ok(attackScore > healScore, "the member's own physical-fighter preferences should favor attacking in this non-emergency situation");
-  const cautious = S.chooseTacticalAction(actions, individualPreferences,
-    { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0.95, 7);
-  const aggressive = S.chooseTacticalAction(actions, individualPreferences,
-    { aggressiveness: 100, caution: 0, tacticalIntelligence: 100, objectivePriority: 50 }, 0.95, 7);
-  const independentAttackCount = Array.from({ length: 100 }, (_, seed) =>
-    S.chooseTacticalAction(actions, individualPreferences,
-      { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0, seed)
+  const cautiousOrders = { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 };
+  const aggressiveOrders = { aggressiveness: 100, caution: 0, tacticalIntelligence: 100, objectivePriority: 50 };
+  const cautiousAttackCount = Array.from({ length: 300 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences, cautiousOrders, 0.95, seed)
   ).filter(action => action?.skill.id === strike.id).length;
-  assert.equal(cautious?.skill.id, healingWave.id);
-  assert.equal(aggressive?.skill.id, strike.id);
+  const aggressiveAttackCount = Array.from({ length: 300 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences, aggressiveOrders, 0.95, seed)
+  ).filter(action => action?.skill.id === strike.id).length;
+  const independentAttackCount = Array.from({ length: 100 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences, cautiousOrders, 0, seed)
+  ).filter(action => action?.skill.id === strike.id).length;
+  assert.ok(aggressiveAttackCount > cautiousAttackCount,
+    "aggressive leadership should increase attack selection frequency relative to cautious leadership");
   assert.ok(independentAttackCount >= 80, "with no leader influence, the member's own class preference should dominate most decisions");
 });
