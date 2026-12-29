@@ -355,7 +355,9 @@
     let deficit=required-countryCurrencyBalance(country,currency);
     if(currency==="gold"){
       const needSilver=deficit*100;
-      if(!ensureCountryCurrency(country,"silver",countryCurrencyBalance(country,"silver")+needSilver))return false;
+      const fromCopper=Math.min(Math.max(0,needSilver-countryCurrencyBalance(country,"silver")),Math.floor(countryCurrencyBalance(country,"copper")/1000));
+      if(fromCopper>0)convertCountryCurrency(country,"copper","silver",fromCopper*1000);
+      if(countryCurrencyBalance(country,"silver")<needSilver)return false;
       convertCountryCurrency(country,"silver","gold",needSilver);
     }else if(currency==="silver"){
       const fromCopper=Math.min(deficit,Math.floor(countryCurrencyBalance(country,"copper")/1000));
