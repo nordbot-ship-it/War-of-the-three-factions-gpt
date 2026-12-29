@@ -3772,6 +3772,7 @@
     if(isCombatInvulnerable(target,turn))return 0;
     const mods=arbiterCombatModifiers(target,turn);
     let multiplier=1-mods.damageReduction;
+    if(target?.divineWolfForm)multiplier*=1-Math.max(0,Math.min(.8,Number(target.divineWolfDamageReduction)||.6));
     if(Number(target?.moonGodFullMoonUntilTurn)>=Number(turn||0)&&target?.moonGodFullMoonOwner===target?.id){
       const frontal=attacker?.position&&target?.position&&!isBehindFacing(target.position,target.facing||"N",attacker.position);
       multiplier*=frontal?.1:.8;
@@ -3856,9 +3857,21 @@
     if(durationDelta>0)recordAdventurerEffectTurns(actor,target,durationDelta,{turn:Number(b?.turn)||1,key:effect.key,skillId:skill.id||null});
     return {applied,durationDelta,duration,amount,blueGrassMultiplier};
   }
-  function applySkillSecondaryEffects(target,skill,actor,b){
+  function isUndeadCombatant(target){
+    const text=[target?.species,target?.race,target?.raceFamily,target?.unitKey,target?.creatureDefinitionId,target?.name,target?.kind,
+      ...(Array.isArray(target?.tags)?target.tags:[])].filter(Boolean).join(" ").toLowerCase();
+    return /undead|skeleton|zombie|lich|wraith|ghost|revenant|vampire|ghoul|banshee|death knight/.test(text);
+  }
+  function applySkillSecondaryEffects(target,skill,actor,b,gameState=null){
     if(!target||!Array.isArray(skill?.secondaryEffects))return [];
     const applied=[];
+    if(skill.banishUndead===true&&isUndeadCombatant(target)){
+      target.hp=0;target.status="defeated";target.icon="💀";target.banishedBy=actor?.id||null;
+      applied.push("banished an undead target");
+      if(gameState)awardCombatKillXP(gameState,b,target,actor);
+      if(b?.log)b.log.unshift(actor.name+" used "+skill.name+" to banish "+target.name+".");
+      return applied;
+    }
     for(const effect of skill.secondaryEffects){
       const amount=Math.max(0,Math.round(Number(effect.amount)||0));if(!amount)continue;
       if(effect.type==="drain_mana"){
@@ -5012,7 +5025,12 @@ function blockRatingFor(unit,category="melee") {
     }
     if(damage<=0){if(durabilityDamageBase>0){const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso";resolveArmorDamage(target,0,weaponRating??100,attackCategory,part,null,durabilityDamageBase);}return target.status;}
     const hpBeforeDamage=Math.max(0,Number(target.hp)||0);
-    const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part,null,durabilityDamageBase),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null,attackCategory)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
+    const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part,null,durabilityDamageBase),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null,attackCategory)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);
+    if(target.hp<=0&&classIdOfUnit(target)==="tang_sect"&&!target.tangSectFreeRevivalUsed){
+      target.tangSectFreeRevivalUsed=true;target.hp=Math.max(1,Math.round(Number(target.maxHp)||1)*.35);
+      target.status="active";delete target.downedAtTurn;delete target.downedAtRound;delete target.downedHp;
+      if(b?.log)b.log.unshift(target.name+" triggered Tang Sect's free revival and returned to battle.");
+    }if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
     if(target.hp===0){
       if(target.deathCause==="pain shock"){
         target.status="defeated";target.icon="💀";b.log.unshift(target.name+" died from pain shock.");
@@ -9428,11 +9446,12 @@ function blockRatingFor(unit,category="melee") {
     const units=[...(b.enemies||[]),s.player,...(s.units||[])].filter(Boolean);
     for(const unit of units){
       const id=classIdOfUnit(unit);
+      if(id==="tang_sect")unit.tangSectFreeRevivalUsed=false;
       if(id==="divine_sacred_beast"&&!unit.divineWolfForm){
         unit.divineWolfStoredEquipment=clone(unit.equipment||{});
         unit.equipment={...(unit.equipment||{})};
         for(const slot of ["weapon","staff","mainHand","offHand","leftHand","helmet","cuirass","greaves"])unit.equipment[slot]=null;
-        unit.divineWolfForm=true;unit.divineWolfFormStarted=true;unit.isNaturalWeaponForm=true;
+        unit.divineWolfForm=true;unit.divineWolfFormStarted=true;unit.isNaturalWeaponForm=true;unit.divineWolfDamageReduction=.6;
         unit.divineWolfBaseDamage=Math.max(Number(unit.damage)||1,Number(unit.baseDamage)||1);
       }
       if(id==="seal_knight_of_the_throne"){
@@ -9468,7 +9487,7 @@ function blockRatingFor(unit,category="melee") {
       if(unit.divineWolfForm&&unit.divineWolfStoredEquipment){
         unit.equipment=clone(unit.divineWolfStoredEquipment);
         delete unit.divineWolfStoredEquipment;delete unit.divineWolfForm;delete unit.divineWolfFormStarted;
-        delete unit.isNaturalWeaponForm;delete unit.divineWolfBaseDamage;
+        delete unit.isNaturalWeaponForm;delete unit.divineWolfBaseDamage;delete unit.divineWolfDamageReduction;
       }
     }
   }
@@ -9697,7 +9716,7 @@ function blockRatingFor(unit,category="melee") {
     const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
     const applied=[];
     if(landed){
-      applySkillSecondaryEffects(target,skill,s.player,b);
+      applySkillSecondaryEffects(target,skill,s.player,b,s);
       applyArbiterSkillTerms(target,skill,s.player,b);
       for(const effect of skill.statusEffects||[]){
         if(Math.random()>Number(effect.chance??1))continue;
@@ -10255,7 +10274,7 @@ function blockRatingFor(unit,category="melee") {
       const priorStatus=target.status;
       if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,actor,damage,b,false);}}
       const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
-      if(landed){applyEffects(target);applySkillSecondaryEffects(target,skill,actor,b);applyArbiterSkillTerms(target,skill,actor,b);}
+      if(landed){applyEffects(target);applySkillSecondaryEffects(target,skill,actor,b,s);applyArbiterSkillTerms(target,skill,actor,b);}
       if(damage>0&&Number(skill.lifestealPercent)>0){const restored=Math.min(Math.max(0,Number(actor.maxHp||0)-Number(actor.hp||0)),Math.ceil(damage*Number(skill.lifestealPercent)*passives.healingMultiplier));if(restored>0)actor.hp+=restored;}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+actor.name+"'s "+skill.name+".":check.outcome==="perfect_block"?target.name+" perfectly blocked "+actor.name+"'s "+skill.name+".":check.outcome==="critical_miss"?actor.name+"'s "+skill.name+" critically missed "+target.name+".":actor.name+" used "+skill.name+" on "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit)"+(landed&&(skill.statusEffects||[]).length?" and applied its status effects":"")+".");
       if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
@@ -11635,7 +11654,7 @@ function blockRatingFor(unit,category="melee") {
               }
               if(skillHit){
                 const effectTarget=skillTarget;
-                applySkillSecondaryEffects(effectTarget,chosenSkill,enemy,b);
+                applySkillSecondaryEffects(effectTarget,chosenSkill,enemy,b,s);
                 applyArbiterSkillTerms(effectTarget,chosenSkill,enemy,b);
                 for(const effect of chosenSkill.statusEffects||[]){
                   if(effectTarget&&Math.random()<=clamp(Number(effect.chance??1),0,1)){
