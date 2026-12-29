@@ -1119,7 +1119,7 @@
     const veterancyReplacements=applyAdventurerVeterancyReplacements(unit,catalogue);
     return {progression:JSON.parse(JSON.stringify(p)),active:skill,veterancyReplacements,rank:unit.rank,statRanks:{...unit.statRanks}};
   }
-  function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||String(old.rank||"").toUpperCase()==="SSR")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
+  function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||String(old.rank||"").toUpperCase()==="SSR")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{if(c.storyOnly===true)return false;const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function staffEffectMultiplier(staffRating=0){return 1+Math.max(0,Number(staffRating)||0)/10000;}
   function scaledValue(base,multiplier=1){return Math.max(0,Number(base)||0)*Math.max(0,Number(multiplier)||0);}
