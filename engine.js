@@ -2777,7 +2777,8 @@
       for(const skill of unit.skillPools?.passive||[])if(ids.has(skill.id))apply(skill);
     }
     const progression=unit?.classProgression;
-    const unlockedClassPassives=new Set(progression?.unlockedPassives||[]);
+    const replacedClassSkills=new Set(progression?.replacedSkillIds||[]);
+    const unlockedClassPassives=new Set((progression?.unlockedPassives||[]).filter(id=>!replacedClassSkills.has(id)));
     if(unlockedClassPassives.size){
       for(const roster of Object.values(window.GameSkillCatalogue?.classes||{})){
         for(const skill of roster?.passive||[])if(unlockedClassPassives.has(skill.id))apply(skill);
@@ -4882,7 +4883,7 @@ function blockRatingFor(unit,category="melee") {
     applyVeterancyState(character);
     registry.adventurers[id]=character;
     if(options.governmentHead)registry.governmentHeads[id]=character;
-    if(options.storyCharacterKey&&window.GameSkillSystem&&window.GameSkillCatalogue)
+    if(window.GameSkillSystem&&window.GameSkillCatalogue)
       window.GameSkillSystem.advance(character,1,window.GameSkillCatalogue);
     return character;
   }
@@ -5801,7 +5802,22 @@ function blockRatingFor(unit,category="melee") {
       const credited=Array.isArray(result.participantIds)?result.participantIds:party.memberIds;
       for(const id of credited){
         const character=registry.adventurers[id]||registry.governmentHeads[id];if(!character)continue;
-        if(result.success){character.fame=clamp((Number(character.fame)||0)+fameGain,0,100);character.renown=clamp((Number(character.renown)||0)+renownGain,0,100);}
+        if(result.success){
+          const performance=character.adventurerRolePerformance&&typeof character.adventurerRolePerformance==="object"
+            ?character.adventurerRolePerformance:(result.roleContributions?.[id]||null);
+          let roleRatio=0;
+          if(performance){
+            const role=String(performance.role||"").toLowerCase();
+            const actual=role==="healer"?Number(performance.healing)||0:role==="support"?Number(performance.effectTurns)||0:Number(performance.damage)||0;
+            const expected=role==="healer"?Number(performance.expectedHealing)||0:role==="support"?Number(performance.expectedEffectTurns)||0:Number(performance.expectedDamage)||0;
+            roleRatio=expected>0?clamp(actual/expected,0,1.5):0;
+            character.lastRaidPerformance=clone(performance);
+            delete character.adventurerRolePerformance;
+          }
+          const individualizedFameBonus=fameGain*.25*roleRatio;
+          character.fame=clamp((Number(character.fame)||0)+fameGain+individualizedFameBonus,0,100);
+          character.renown=clamp((Number(character.renown)||0)+renownGain,0,100);
+        }
         if(infamyGain)character.infamy=clamp((Number(character.infamy)||0)+infamyGain,0,100);
       }
     }
