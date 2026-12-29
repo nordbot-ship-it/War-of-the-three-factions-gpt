@@ -160,7 +160,9 @@ test("active world pins are prepared before strategic context and actor state is
 
 test("rival diplomacy context carries canonical ORDER country state and applies returned deltas", () => {
   assert.match(html, /const orderCountries=rivalJsonClone\(world\.order\?\.countries\|\|\{\}\)/);
+  assert.match(html, /const worldOrder=world\.order\|\|\(world\.order=\{\}\)/);
   assert.match(html, /for\(const update of delta\.orderCountries\|\|\[\]\)/);
+  assert.match(html, /const orderCountries=worldOrder\.countries/);
   assert.match(html, /for\(const update of delta\.namedCountries\|\|\[\]\)/);
   assert.match(runner, /world\.order\.countries=cloneRivalData\(context\.orderCountries\|\|world\.order\.countries\|\|\{\}\)/);
   assert.match(runner, /mergeRivalOrderCountryStateIntoContext\(context,simWorld,baseline\)/);
