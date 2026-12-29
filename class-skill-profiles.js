@@ -4843,6 +4843,584 @@
   Object.assign(profiles["divine_sacred_beast"],{className:"Divine Sacred Beast",category:"Healer",focus:"divine wolf healer; natural paw attacks, high resistance, restorative magic, one-turn shields and SSR resurrection",prohibited:"No weapon-based wolf attacks or non-SSR style limitations",ultimate:"Resurrection of the Faithful: resurrect all allies",personality:"protective / serene / loyal"});
   Object.assign(profiles["tang_sect"],{className:"Tang Sect",category:"Support",focus:"plant/web control and poison specialist; War Hammer techniques, scaling control and one free revival",prohibited:"No stronger-enemy full-skill unlock; no non-SSR-style general weapon magic",ultimate:"Frozen Time: stun all visible enemies",personality:"patient / cunning / strategic"});
   Object.assign(profiles["arbiter_of_the_covenant"],{className:"Arbiter of the Covenant",category:"Support",focus:"restriction specialist; imposes costly conditions on allies or crippling restrictions on enemies in exchange for powerful benefits",prohibited:"No standalone unrestricted buffs; every covenant pairs benefit with a meaningful restriction",ultimate:"Domain Expansion - Certain Verdict: guarantee allied attacks hit while preserving ordinary block/armor",personality:"authoritative / calculating / uncompromising"});
+
+  // APPROVED_S_RANK_EXTENSION_20261229
+  // Additive, data-driven S-rank class identities. All skills use the existing
+  // standard skill/ultimate resolver, existing resources and registered statuses.
+  const approvedSRankClasses = [
+    {
+      id:"titan_bastion",name:"Titan Bastion",category:"Tank",rank:"S",archetype:"bastion",
+      focus:"colossal frontline bulwark inspired by giant-scale defenders; anchors the line, intercepts pressure, braces allies and answers assaults with heavy shield counters",
+      prohibited:"No healing, time manipulation, resurrection, or mage artillery; defence and physical retaliation only",
+      ultimate:"Atlas of the Last Wall: fortify the allied line, draw hostile pressure and punish attackers with a massive defensive counter",
+      personality:"stoic / protective / immovable / patient",weaponTypes:["War Hammer","Sword and Shield","Great Axe"],
+      stats:{Magic:"C",Mana:"B",Body:"S",Power:"S",Knowledge:"A"},priority:["Body","Power","Knowledge","Mana","Magic"],
+      archetype:"bastion",types:["physical","physical","control","physical","physical","physical","support","physical","support","physical"],
+      active:["Continental Brace","Colossus Challenge","Faultline Shield-Rim","Mountain-Square Counter","Worldweight Intercept","Titan's Heel Turn","Last-Rampart Reprisal","Unbroken Wall","Bastion's Resolve","Atlas Advance"],
+      passive:["Continental Stance","Weight-Bearing Frame","Rampart Timing","Pressure Reading","Shield-Root Discipline","Unmoved Guard","Colossus Endurance","Frontline Awareness","Retaliation Measure","Atlas Resolve"],
+      ultimateNames:["Atlas of the Last Wall","The Unmoved Continent","Colossus Reprisal","The Titan's Shelter","Weight of the Standing World"],
+      scopes:"AAHHA",effects:["fortified","taunted","stunned","rended","weakened","slowed","fortified","rended","encouraged","rended"],
+      personalityType:"brave",ai:["front",78,70,74,92,20,24,72,96,62,82,72],
+      prefs:{physical:94,control:82,support:90,spell:12,ranged:10}
+    },
+    {
+      id:"beskar_duelguard",name:"Beskar Duelguard",category:"Tank",rank:"S",archetype:"interceptor",
+      focus:"precision-armored guardian inspired by beskar-clad protectors; measured parries, weapon catches, close escort and exact counterstrikes",
+      prohibited:"No healing, offensive spellcasting, time manipulation or resurrection",
+      ultimate:"Beskar's Unbroken Answer: protect a chosen ally through disciplined interception and a decisive counter",
+      personality:"disciplined / watchful / loyal / understated",weaponTypes:["Sword and Shield","Long Sword","Spear"],
+      stats:{Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      archetype:"interceptor",types:["physical","support","physical","control","physical","physical","control","physical","support","physical"],
+      active:["Beskar Edge Check","Escorter's Guard","Vambrace Riposte","Whistling Feint","Steel-Line Intercept","Armored Crosscut","Countermand Step","Wrist-Lock Reversal","The Protected Charge","Measured Finisher"],
+      passive:["Beskar Guard Angle","Parry Calibration","Threat-Path Reading","Escort Distance","Impact Distribution","Counter Timing","Armor Endurance","Quiet Vigil","Ally-First Instinct","Unbroken Discipline"],
+      ultimateNames:["Beskar's Unbroken Answer","The Armored Promise","Perfect Counterguard","No Strike Reaches Them","Last Mandalorian Stand"],
+      scopes:"AAHHA",effects:["rended","fortified","weakened","disoriented","fortified","rended","stunned","weakened","rallied","rended"],
+      personalityType:"loyal",ai:["front",62,88,92,88,18,26,65,100,42,94,78],
+      prefs:{physical:88,control:78,support:96,spell:10,ranged:15}
+    },
+    {
+      id:"dragon_guard",name:"Dragon Guard",category:"Tank",rank:"S",archetype:"oath",
+      focus:"dragon-themed guardian who pairs scale-hard defence with spear reach, interception and forceful challenges; fiery imagery is expressed through existing Burning effects only",
+      prohibited:"No healer role, summoning, time manipulation or resurrection",
+      ultimate:"Wyrm King's Aegis: rally and fortify allies while a commanding counterattack punishes the hostile line",
+      personality:"proud / courageous / protective / direct",weaponTypes:["Spear","Sword and Shield","Long Sword"],
+      stats:{Magic:"B",Mana:"B",Body:"S",Power:"S",Knowledge:"A"},priority:["Body","Power","Magic","Knowledge","Mana"],
+      archetype:"oath",types:["physical","physical","support","control","physical","physical","physical","support","support","physical"],
+      active:["Scale-Breaker Thrust","Wyrmguard Stance","Dragon's Breath Rally","Drake-Tail Sweep","Flameward Intercept","Royal Spearfall","Clawline Counter","Scales of the Vanguard","Wyrm King's Challenge","Heaven-Piercing Reprisal"],
+      passive:["Dragonhide Conditioning","Spear-Line Mastery","Wyrm Threat Sense","Scale-Guard Timing","Proud Frontline","Flameproof Resolve","Intercepting Reach","Commanding Presence","Measured Ferocity","Guardian's Oath"],
+      ultimateNames:["Wyrm King's Aegis","Dragonwall Advance","Sovereign Spearfall","Scales Against the Storm","Last Wyrm's Challenge"],
+      scopes:"AAHHA",effects:["rended","fortified","burning","rooted","stunned","rended","weakened","fortified","taunted","rended"],
+      personalityType:"brave",ai:["front",82,58,72,88,12,26,86,94,78,84,80],
+      prefs:{physical:94,control:74,support:84,spell:25,ranged:30}
+    },
+    {
+      id:"spartan_centurion",name:"Spartan Centurion",category:"Tank",rank:"S",archetype:"infantry",
+      focus:"formation captain inspired by elite sci-fi infantry; shield-and-spear coordination, disciplined interception and tactical line control",
+      prohibited:"No healing, mage artillery, time manipulation or resurrection",
+      ultimate:"Centurion's Final Formation: rally the allied line, fortify its defenders and break an advancing hostile formation",
+      personality:"disciplined / decisive / dutiful / analytical",weaponTypes:["Sword and Shield","Spear","Rifle"],
+      stats:{Magic:"D",Mana:"D",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      archetype:"infantry",types:["support","physical","physical","physical","control","physical","support","physical","support","physical"],
+      active:["Centurion's Signal","Shieldline Advance","Spearpoint Rotation","Lockstep Countermarch","Formation Breaker","Shield-Rim Punisher","Rally the Third Rank","Line-Holder's Cut","Centurion's Guard","Commander's Thrust"],
+      passive:["Squadline Awareness","Centurion's Bearing","Shield Spacing","Spear Rotation Drill","Threat Assignment","Rank Integrity","Disciplined Advance","Ally Interposition","Battlefield Read","Last-Rank Resolve"],
+      ultimateNames:["Centurion's Final Formation","The Unbroken Cohort","Shieldwall Countermarch","Spear of the Last Rank","Command of the Iron Line"],
+      scopes:"AAHHA",effects:["rallied","fortified","rended","rooted","weakened","stunned","encouraged","fortified","rallied","rended"],
+      personalityType:"disciplined",ai:["front",72,76,100,96,12,18,92,92,45,100,96],
+      prefs:{physical:86,control:82,support:96,spell:8,ranged:24}
+    },
+    {
+      id:"oni_ironwall",name:"Oni Ironwall",category:"Tank",rank:"S",archetype:"momentum",
+      focus:"folkloric oni defender built around immense resilience, brutal guard breaks, heavy weapon counters and intimidating challenges",
+      prohibited:"No healing, spell artillery, time manipulation or resurrection",
+      ultimate:"Iron Oni's Rampart: withstand a concentrated assault, stun approaching enemies and answer with a crushing impact",
+      personality:"stubborn / intimidating / honourable / protective",weaponTypes:["War Hammer","Great Axe","Mace"],
+      stats:{Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"B"},priority:["Body","Power","Knowledge","Mana","Magic"],
+      archetype:"momentum",types:["physical","physical","control","physical","physical","physical","support","physical","support","physical"],
+      active:["Oni's Iron Stance","Demon-Yoke Smash","Gate-Cracking Blow","Ironwall Shoulder","Mountain-Cleaver","Crushing Pursuit","Unflinching Roar","Anvil Counter","Oni's Challenge","Last Ironfall"],
+      passive:["Iron Oni Hide","Impact Conditioning","Intimidating Presence","Heavy-Weapon Grip","Stagger Resistance","Pain-Enduring Frame","Guard-Crush Instinct","Unyielding Footwork","Frontline Appetite","Ironwall Resolve"],
+      ultimateNames:["Iron Oni's Rampart","Demon Gatefall","Mountain-Breaking Answer","Unmovable Ogre","Last Ironfall"],
+      scopes:"AAHHA",effects:["fortified","rended","stunned","weakened","rended","slowed","fearful","fortified","taunted","rended"],
+      personalityType:"stubborn",ai:["front",92,42,54,76,8,18,88,90,94,66,82],
+      prefs:{physical:98,control:82,support:66,spell:5,ranged:5}
+    },
+    {
+      id:"demon_breath_swordsman",name:"Demon-Breath Swordsman",category:"Physical Fighter",rank:"S",archetype:"blade",
+      focus:"fast katana specialist inspired by elemental sword-form anime; uses precise cuts, rhythmic combinations, burning-looking effects and disciplined counters without a separate breathing resource",
+      prohibited:"No healing, time manipulation, resurrection or new breathing meter",
+      ultimate:"Final Sunlit Form: a fast sword sequence that rends and burns exposed hostiles through existing effects",
+      personality:"focused / compassionate / courageous / relentless",weaponTypes:["Katana","Long Sword"],
+      stats:{Magic:"C",Mana:"B",Body:"A",Power:"S",Knowledge:"S"},priority:["Power","Knowledge","Body","Mana","Magic"],
+      archetype:"blade",types:["physical","physical","physical","physical","physical","physical","physical","physical","control","physical"],
+      active:["First Ember Draw","Waterline Crescent","Thunderclap Step","Flamewheel Severance","Serpent-Coil Cut","Mist Veil Parry","Sun-Breath Crosscut","Hinokami Horizon","Demon-Slaying Feint","Final Form: Dawn Severance"],
+      passive:["Breath Rhythm Discipline","Katana Edge Alignment","Form Transition Memory","Demon-Hunter Resolve","Opening Scent","Footwork Economy","Flame-Cut Precision","Parry Before Dawn","Composure Under Pressure","Final-Form Patience"],
+      ultimateNames:["Final Sunlit Form","Hinokami Horizon","Thousand-Form Crosscut","Demon-Slaying Dawn","The Last Breathing Form"],
+      scopes:"HHH1S",effects:["burning","bleeding","rended","burning","slowed","weakened","rended","burning","disoriented","rended"],
+      personalityType:"brave",ai:["front",88,58,84,54,10,26,80,55,92,72,86],
+      prefs:{physical:98,control:58,support:22,spell:5,ranged:10}
+    },
+    {
+      id:"dragon_fist_adept",name:"Dragon Fist Adept",category:"Physical Fighter",rank:"S",archetype:"martial",
+      focus:"unarmed martial prodigy inspired by high-energy martial-arts anime; chains body blows, pressure-point strikes, counters and powerful finishing combinations",
+      prohibited:"No ordinary weapon preference, healing, spellcasting, time manipulation or resurrection",
+      ultimate:"Dragon Ascendant Combination: a sustained unarmed sequence that stuns, weakens and rends its target",
+      personality:"competitive / honourable / energetic / courageous",weaponTypes:["Martial Gauntlet"],
+      stats:{Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"},priority:["Power","Body","Knowledge","Magic","Mana"],
+      archetype:"martial",types:["physical","physical","physical","physical","physical","physical","control","physical","support","physical"],
+      active:["Dragon's Gate Jab","Rising Meteor Fist","Five-Point Nerve Tap","Coiling Dragon Hook","Heavenward Knee","Iron Palm Reversal","Meridian Breaker","Eightfold Dragon Rush","Warrior's Breath","Azure Dragon Impact"],
+      passive:["Iron Palm Conditioning","Meridian Knowledge","Combination Rhythm","Bodyline Reading","Perfect Stance","Impact Transfer","Counterflow Instinct","Unbroken Focus","Martial Adaptation","Dragon Fist Mastery"],
+      ultimateNames:["Dragon Ascendant Combination","Eightfold Meteor Fist","Meridian Kingbreaker","The Unanswerable Dragon","Heaven-Shaking Palm"],
+      scopes:"HHH1S",effects:["stunned","rended","weakened","rended","stunned","weakened","crippled","rended","powered_up","stunned"],
+      personalityType:"brave",ai:["front",96,46,82,46,12,28,75,42,100,62,85],
+      prefs:{physical:100,control:72,support:28,spell:2,ranged:2}
+    },
+    {
+      id:"moonlit_ronin",name:"Moonlit Ronin",category:"Physical Fighter",rank:"S",archetype:"blade",
+      focus:"wandering katana duelist with an understated, watchful style; specialises in measured parries, single-target precision, pursuit and decisive counter-cuts",
+      prohibited:"No healing, time manipulation, resurrection or generic spellcasting",
+      ultimate:"Moon Without a Master: isolate a chosen foe with a perfect counter-sequence and a final rending cut",
+      personality:"quiet / honourable / observant / independent",weaponTypes:["Katana","Long Sword"],
+      stats:{Magic:"D",Mana:"C",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      archetype:"blade",types:["physical","physical","physical","control","physical","physical","physical","physical","support","physical"],
+      active:["Draw Beneath the Moon","Falling Petal Parry","Crescent Return","Silent Measure","Moon-Shadow Thrust","Lone Road Riposte","White-Robe Cut","Waning Crescent Arc","Wanderer's Focus","No-Master Finish"],
+      passive:["Moonlit Observation","Single-Edge Economy","Still-Hand Parry","Duelist's Patience","Footstep Listening","Quiet Resolve","Counter-Cut Geometry","Lone-Wolf Awareness","Wound-Reading","Ronin's Discipline"],
+      ultimateNames:["Moon Without a Master","Last Crescent Draw","A Thousand Quiet Petals","Waning Moon Execution","The Empty Road Duel"],
+      scopes:"HHH1S",effects:["bleeding","weakened","rended","disoriented","rended","stunned","bleeding","rended","inspired","rended"],
+      personalityType:"calm",ai:["flank",74,92,96,34,52,60,72,35,58,40,74],
+      prefs:{physical:98,control:56,support:28,spell:5,ranged:8}
+    },
+    {
+      id:"titan_breaker",name:"Titan Breaker",category:"Physical Fighter",rank:"S",archetype:"heavy_weapon",
+      focus:"heavy-weapon specialist inspired by giant-hunting action fiction; studies weak points, breaks armor, cripples limbs and brings down oversized opponents with committed strikes",
+      prohibited:"No healing, spellcasting, time manipulation or resurrection",
+      ultimate:"Colossus Fall: a focused weak-point assault that rends and stuns one large hostile",
+      personality:"fearless / stubborn / analytical / protective",weaponTypes:["Great Axe","War Hammer","Great Sword"],
+      stats:{Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"},priority:["Power","Body","Knowledge","Mana","Magic"],
+      archetype:"heavy_weapon",types:["physical","physical","physical","control","physical","physical","physical","physical","control","physical"],
+      active:["Nape-Point Hew","Armour-Splitting Windup","Tendon-Crushing Hook","Anchor Break","Colossus Kneebreaker","Wall-Cracking Cleave","Weakpoint Pursuit","Giantfall Reversal","Crippling Overhead","Final Titan Hew"],
+      passive:["Anatomical Weakpoint Study","Heavy Grip Mastery","Armor Fracture Sense","Large-Target Measure","Committed Footwork","Impact Followthrough","Tendon-Line Reading","Pain-Enduring Focus","Giant-Hunter Patience","Finisher Discipline"],
+      ultimateNames:["Colossus Fall","Nape of the World","Giantbreaker Cataclysm","The Last Anchor Cut","One Hew to Bring Them Down"],
+      scopes:"HHHH1",effects:["rended","rended","crippled","stunned","crippled","rended","marked","stunned","crippled","rended"],
+      personalityType:"brave",ai:["front",94,36,98,34,16,30,96,42,100,58,94],
+      prefs:{physical:100,control:84,support:10,spell:2,ranged:2}
+    },
+    {
+      id:"phantom_thief",name:"Phantom Thief",category:"Physical Fighter",rank:"S",archetype:"assassin",
+      focus:"agile close-range infiltrator inspired by stylish phantom-thief fiction; uses feints, distraction, stealthy approaches and precise knife work without mind-control or supernatural disguise subsystems",
+      prohibited:"No healing, summoning, time manipulation, resurrection or new disguise/steal systems",
+      ultimate:"Calling Card Finale: expose one marked foe, blind its guard and deliver a precise finishing assault",
+      personality:"clever / theatrical / daring / loyal",weaponTypes:["Dagger","Katana","Martial Gauntlet"],
+      stats:{Magic:"B",Mana:"C",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Magic","Mana"],
+      archetype:"assassin",types:["physical","physical","control","physical","physical","control","physical","support","physical","physical"],
+      active:["Calling Card Cut","Velvet-Room Feint","Phantom Step","Blindside Dagger","Mask of Misdirection","Red-Handed Disarm","Curtain-Call Slash","Ace Up the Sleeve","Grand Theft Opening","Final Encore"],
+      passive:["Infiltrator's Patience","Calling-Card Timing","Shadowed Footwork","Audience Reading","Escape-Route Memory","False-Opening Sense","Quiet Hands","Team Setup Instinct","Risk Calculation","Phantom's Composure"],
+      ultimateNames:["Calling Card Finale","The Grand Heist","Phantom's Last Encore","A Thief's Perfect Opening","Curtain Falls"],
+      scopes:"HHH1S",effects:["bleeding","disoriented","blinded","rended","blinded","weakened","bleeding","hastened","marked","rended"],
+      personalityType:"cunning",ai:["flank",78,86,92,78,96,94,72,64,52,94,88],
+      prefs:{physical:88,control:90,support:48,spell:10,ranged:10}
+    },
+    {
+      id:"deadeye_gunslinger",name:"Deadeye Gunslinger",category:"Ranged Fighter",rank:"S",archetype:"precision",
+      focus:"precision pistol-and-rifle marksman inspired by space-western gunfighters; holds aim, marks priority targets and lands measured shots on exposed weaknesses",
+      prohibited:"No healing, melee brawler rotation, time manipulation or resurrection",
+      ultimate:"One Breath, One Bullet: a perfectly measured shot against a marked single target",
+      personality:"quiet / confident / patient / exacting",weaponTypes:["Pistol","Rifle"],
+      stats:{Magic:"D",Mana:"D",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      archetype:"precision",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","ranged"],
+      active:["Quickdraw Mark","Dead-Still Sight","Ricochet Needle","Center-Mass Break","Long-Horizon Round","Caliber Feint","Second-Shot Correction","Crosswind Execution","Suppressive Pin","One Breath Release"],
+      passive:["Sight Picture Discipline","Trigger Control","Range Estimation","Recoil Recovery","Weakpoint Memory","Calm Under Fire","Ammunition Economy","Target Prioritisation","Steady Breathing","Deadeye Patience"],
+      ultimateNames:["One Breath, One Bullet","The Certain Draw","Deadeye's Last Word","Seven Steps to Silence","Perfect Sightline"],
+      scopes:"HHHH1",effects:["marked","rended","rended","weakened","marked","disoriented","rended","marked","slowed","rended"],
+      personalityType:"calm",ai:["rear",68,92,100,38,20,18,58,30,34,88,92],
+      prefs:{ranged:100,control:48,support:12,physical:4,spell:2}
+    },
+    {
+      id:"spirit_bow_sniper",name:"Spirit Bow Sniper",category:"Ranged Fighter",rank:"S",archetype:"precision",
+      focus:"long-range bow specialist inspired by spirit-archer action anime; tracks a single quarry, reads firing lanes and uses ordinary arrows and existing Marked/Rended effects",
+      prohibited:"No spirit meter, summoned arrows, healing, time manipulation or resurrection",
+      ultimate:"Spirit Arrow: Silent Horizon: a single marked-target shot with exceptional precision",
+      personality:"serene / observant / disciplined / compassionate",weaponTypes:["Great Bow","Recurve Bow"],
+      stats:{Magic:"B",Mana:"C",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      archetype:"precision",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","ranged"],
+      active:["Spirit-Line Nock","Horizon-Seeking Arrow","Quiet Meridian Shot","Piercing Spirit Arc","Marked Quarry Release","Wind-Thread Aim","Stillwater Draw","Seven-Point Volley","Pinned Wing Shot","Last Horizon Arrow"],
+      passive:["Spirit Archer's Focus","String-Tension Memory","Long-Range Patience","Wind Reading","Arrow-Line Geometry","Target Rhythm Study","Quiet Draw","Weakpoint Recognition","Breath Economy","Horizon Discipline"],
+      ultimateNames:["Spirit Arrow: Silent Horizon","One Arrow Beyond Sight","The Sevenfold Spirit Volley","Marked Soul's Final Flight","The Still Sky Shot"],
+      scopes:"HHHH1",effects:["marked","rended","slowed","rended","marked","weakened","marked","rended","crippled","rended"],
+      personalityType:"calm",ai:["rear",70,94,100,44,14,18,58,34,28,84,90],
+      prefs:{ranged:100,control:58,support:8,physical:3,spell:4}
+    },
+    {
+      id:"quickdraw_outlaw",name:"Quickdraw Outlaw",category:"Ranged Fighter",rank:"S",archetype:"firearm",
+      focus:"mobile pistol specialist inspired by frontier gunslingers; quick-draw volleys, interrupting shots, evasive repositioning and opportunistic target finishes",
+      prohibited:"No healing, melee brawler rotation, time manipulation or resurrection",
+      ultimate:"Last Chamber: draw and fire a rapid sequence at exposed hostiles, ending on a chosen marked target",
+      personality:"daring / irreverent / adaptable / opportunistic",weaponTypes:["Pistol","Rifle"],
+      stats:{Magic:"D",Mana:"D",Body:"B",Power:"S",Knowledge:"A"},priority:["Power","Knowledge","Body","Mana","Magic"],
+      archetype:"firearm",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","support","ranged"],
+      active:["Holster-Flash Draw","Dustline Doubletap","Outlaw's Ricochet","Knee-High Suppression","Last-Round Mark","Backstep Shot","Crossdraw Burst","Hand-Crank Interrupt","Gambler's Haste","Wanted Dead Shot"],
+      passive:["Quickdraw Reflex","Holster Familiarity","Recoil Instinct","Moving-Target Aim","Last-Round Awareness","Risky Opening Sense","Dust-Cover Footwork","Ammunition Counting","Pressure Shooting","Outlaw's Nerve"],
+      ultimateNames:["Last Chamber","Fastest Draw at Sundown","Outlaw's Crossfire","Wanted: Final Bullet","Noon at the Last Stop"],
+      scopes:"HHHH1",effects:["marked","rended","rended","slowed","marked","disoriented","stunned","suppressed","hastened","rended"],
+      personalityType:"cunning",ai:["flank",92,42,76,48,38,66,74,24,84,50,82],
+      prefs:{ranged:100,control:62,support:24,physical:5,spell:1}
+    },
+    {
+      id:"explosive_marksman",name:"Explosive Marksman",category:"Ranged Fighter",rank:"S",archetype:"ordnance",
+      focus:"technical ordnance shooter inspired by explosive-action heroes; calculates existing blast placement, stagger and area denial rather than inventing special ammunition or a resource meter",
+      prohibited:"No healing, bespoke ammunition resource, melee brawler kit, time manipulation or resurrection",
+      ultimate:"Saturation Sightline: place a coordinated existing explosive barrage across a defined hostile zone",
+      personality:"bold / inventive / calculating / relentless",weaponTypes:["Rifle","Pistol"],
+      stats:{Magic:"C",Mana:"B",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      archetype:"ordnance",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","ranged"],
+      active:["Blast-Radius Sight","Fragmenting Shot","Fuse-Point Volley","Breachline Round","Detonation Marker","Shatter-Screen Burst","Calculated Scatter","Concussive Pin","Safe-Lane Suppression","Saturation Sightline"],
+      passive:["Blast Geometry","Fuse Timing","Fragment Pattern Study","Backblast Awareness","Projectile Calibration","Safe-Lane Judgement","Recoil Conditioning","Area Denial Sense","Ordnance Patience","Demolitionist's Focus"],
+      ultimateNames:["Saturation Sightline","Grand Fragmentation","Breach the Iron Line","Concussive Horizon","The Perfect Blast Pattern"],
+      scopes:"HHHHH",effects:["marked","burning","stunned","rended","marked","burning","rended","slowed","stunned","burning"],
+      personalityType:"bold",ai:["rear",88,48,94,50,10,22,100,38,90,84,94],
+      prefs:{ranged:100,control:78,support:10,physical:5,spell:5}
+    },
+    {
+      id:"pirate_sharpshooter",name:"Pirate Sharpshooter",category:"Ranged Fighter",rank:"S",archetype:"bow",
+      focus:"versatile shipboard marksman inspired by swashbuckling pirate adventures; swaps between existing pistols and bows, tags dangerous enemies and fires through narrow lanes",
+      prohibited:"No sea-command subsystem, summoning, healing, time manipulation or resurrection",
+      ultimate:"Broadside of One: a precise multi-shot attack that punishes a marked hostile line",
+      personality:"cheerful / daring / loyal / adventurous",weaponTypes:["Pistol","Recurve Bow","Rifle"],
+      stats:{Magic:"C",Mana:"C",Body:"B",Power:"S",Knowledge:"S"},priority:["Power","Knowledge","Body","Mana","Magic"],
+      archetype:"bow",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","support"],
+      active:["Corsair's Opening Shot","Rigging-Line Ricochet","Jolly Roger Mark","Boarding-Lane Volley","Captain's Warning Round","Crossdeck Snipe","Grappleline Pin","Treasure-Island Barrage","Powder-Smoke Feint","Crew Rally Shot"],
+      passive:["Saltwind Aim","Deck-Balance Footwork","Powder Discipline","Rigging-Lane Reading","Crew-Aware Targeting","Broadside Patience","Quick-Reload Habit","Distant-Sail Tracking","Unshaken Sea Legs","Corsair's Nerve"],
+      ultimateNames:["Broadside of One","Jolly Roger Barrage","The Captain's Certain Shot","Across the Seven Seas","Last Shot Before the Tide"],
+      scopes:"HHHHA",effects:["rended","marked","marked","slowed","stunned","rended","rooted","rended","blinded","rallied"],
+      personalityType:"bold",ai:["mid",82,58,82,94,20,48,76,54,74,88,86],
+      prefs:{ranged:100,control:50,support:54,physical:4,spell:2}
+    },
+    {
+      id:"alchemy_savant",name:"Alchemy Savant",category:"Mage",rank:"S",archetype:"earth",
+      focus:"scholarly alchemical combat mage inspired by transmutation fiction; converts elemental theory into existing earth/fire attacks, roots and defensive fortification, without transmutation rules or materials-as-combat-resource",
+      prohibited:"No physical weapon attacks, healing, time manipulation, resurrection or transmutation subsystem",
+      ultimate:"Grand Formula: Elemental Convergence: an existing earth-and-fire magical assault that roots and burns hostile targets",
+      personality:"curious / exacting / analytical / composed",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"A",Body:"C",Power:"D",Knowledge:"S"},priority:["Magic","Knowledge","Mana","Body","Power"],
+      archetype:"earth",types:["spell","spell","spell","control","spell","spell","spell","spell","control","spell"],
+      active:["Calcination Lance","Stone-Salt Array","Cinder Reagent Burst","Binding Sigil","Crucible Shardstorm","Geode Reaction","Redox Fireline","Alkahest Rupture","Containment Formula","Grand Formula: Convergence"],
+      passive:["Reaction Sequencing","Reagent Theory","Elemental Proportion","Formula Memory","Crucible Geometry","Arcane Measurement","Catalytic Efficiency","Faultline Observation","Controlled Experiment","Savant's Precision"],
+      ultimateNames:["Grand Formula: Elemental Convergence","The Philosopher's Crucible","Transmutationless Cataclysm","Stone and Cinder Equation","Final Reagent"],
+      scopes:"HHHHA",effects:["burning","rooted","burning","rooted","rended","weakened","burning","stunned","slowed","burning"],
+      personalityType:"curious",ai:["rear",78,90,100,44,8,12,82,28,38,94,92],
+      prefs:{spell:100,control:82,support:10,physical:0,ranged:0},affinity:"earth"
+    },
+    {
+      id:"psychic_prodigy",name:"Psychic Prodigy",category:"Mage",rank:"S",archetype:"arcane",
+      focus:"high-output mental-force mage inspired by psychic anime; applies magical pressure, interruption, disorientation and immobilising control through existing spell and status systems only",
+      prohibited:"No physical weapon attacks, healing, direct mind control, time manipulation, resurrection or psychic resource meter",
+      ultimate:"Overwhelming Psychic Field: stun and disorient visible hostiles with a bounded existing control effect",
+      personality:"intense / empathetic / introspective / disciplined",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Magic","Mana","Knowledge","Body","Power"],
+      archetype:"arcane",types:["spell","spell","control","spell","control","spell","control","spell","control","spell"],
+      active:["Psychic Lance","Telekinetic Hammer","Thought-Pressure Wave","Neural Disruption","Focused Repulsion","Mind's Edge","Silent Compression","Kinetic Burst","Concentration Break","Limitless Focus"],
+      passive:["Psychic Output Control","Mental Fortitude","Thought-Pattern Reading","Focus Recovery","Kinetic Precision","Emotional Restraint","Concentration Under Fire","Target-Mind Awareness","Mana Discipline","Prodigy's Clarity"],
+      ultimateNames:["Overwhelming Psychic Field","Mindstorm Cataclysm","The Unspoken Pressure","Silent Neural Collapse","Psychic Prodigy's Zenith"],
+      scopes:"HHHHA",effects:["weakened","stunned","disoriented","rended","rooted","weakened","suppressed","stunned","blinded","stunned"],
+      personalityType:"calm",ai:["rear",72,82,100,54,10,12,90,44,46,94,94],
+      prefs:{spell:100,control:100,support:8,physical:0,ranged:0},affinity:"air"
+    },
+    {
+      id:"cursed_sorcerer",name:"Cursed Sorcerer",category:"Mage",rank:"S",archetype:"curse",
+      focus:"curse specialist inspired by modern exorcist anime; layers existing Cursed, Hexed, Weakened and Silenced effects through destructive magic and control",
+      prohibited:"No physical weapon attacks, healing, possession system, time manipulation or resurrection",
+      ultimate:"Cursed Technique: Malevolent Pressure: afflict the hostile group with existing curse and suppression effects",
+      personality:"sardonic / calculating / severe / fearless",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"},priority:["Magic","Knowledge","Mana","Body","Power"],
+      archetype:"curse",types:["spell","spell","control","spell","debuff","spell","control","spell","debuff","spell"],
+      active:["Cursed Energy Bolt","Malison Brand","Hex-Thread Snare","Grudge Spiral","Silencing Curse","Black Votive Lance","Weakness Incantation","Malevolent Burst","Dread Seal","Cursed Technique: Ruin"],
+      passive:["Curse Recognition","Malison Potency","Hex Persistence","Enemy Weakness Study","Incantation Timing","Suppression Control","Mana Economy","Grudge Resilience","Debilitating Precision","Sorcerer's Composure"],
+      ultimateNames:["Cursed Technique: Malevolent Pressure","Domain of Black Vows","Grudge Without End","The Final Malison","Hexed Execution Field"],
+      scopes:"HHHHA",effects:["cursed","hexed","rooted","weakened","silenced","cursed","weakened","hexed","suppressed","cursed"],
+      personalityType:"cunning",ai:["rear",82,78,94,32,8,12,100,28,70,92,96],
+      prefs:{spell:100,control:88,support:10,physical:0,ranged:0},affinity:"dark"
+    },
+    {
+      id:"solar_magus",name:"Solar Magus",category:"Mage",rank:"S",archetype:"fire",
+      focus:"radiant offensive mage inspired by magical-girl and solar fantasy; releases brilliant fire/light spells, blinds targets and marks exposed enemies using existing magical and status effects",
+      prohibited:"No physical weapon attacks, healing, time manipulation or resurrection",
+      ultimate:"Solar Zenith: unleash a radiant magical storm that burns and blinds the hostile line",
+      personality:"hopeful / bold / passionate / compassionate",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"},priority:["Magic","Mana","Knowledge","Body","Power"],
+      archetype:"fire",types:["spell","spell","spell","spell","spell","spell","spell","spell","control","spell"],
+      active:["Sunlance","Corona Burst","Solar Flare Sigil","Dawnfire Spiral","Radiant Spearfall","Halo of Cinders","Daystar Detonation","Blinding Dawn","Sunspot Lock","Zenith Ray"],
+      passive:["Solar Conduction","Radiant Focus","Flare Geometry","Daylight Control","Heat Shaping","Brilliance Timing","Mana Reservoir","Dazzling Precision","Luminous Resilience","Zenith Discipline"],
+      ultimateNames:["Solar Zenith","Crown of the Daystar","Heaven's Radiant Fire","Corona Cataclysm","Noon Without Shadow"],
+      scopes:"HHHHA",effects:["burning","blinded","burning","weakened","burning","marked","burning","blinded","slowed","burning"],
+      personalityType:"brave",ai:["rear",88,72,88,42,8,14,80,42,65,80,92],
+      prefs:{spell:100,control:60,support:10,physical:0,ranged:0},affinity:"light"
+    },
+    {
+      id:"blood_rune_witch",name:"Blood Rune Witch",category:"Mage",rank:"S",archetype:"blood_magic",
+      focus:"dark ritual mage inspired by blood-rune fantasy; trades carefully measured existing HP/Mana costs for bleeding, cursed and withering magical attacks without adding a blood meter or rune inventory",
+      prohibited:"No physical weapon attacks, healing, new blood/rune resource, time manipulation or resurrection",
+      ultimate:"Crimson Rune Cataclysm: a high-cost magical assault that bleeds, curses and weakens hostiles",
+      personality:"solemn / cunning / meticulous / ruthless",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Magic","Knowledge","Mana","Body","Power"],
+      archetype:"blood_magic",types:["spell","spell","spell","control","spell","spell","debuff","spell","control","spell"],
+      active:["Sanguine Glyph","Hemal Lance","Redline Sigil","Veinbinding Hex","Crimson Equation","Blood-Moon Bolt","Withering Rune","Sanguine Rupture","Forbidden Mark","Heart of the Grimoire"],
+      passive:["Rune-Pattern Memory","Blood-Price Restraint","Hemal Precision","Ritual Geometry","Vein-Flow Knowledge","Curse Timing","Pain Tolerance","Mana Conversion Discipline","Red Sigil Focus","Witch's Calculation"],
+      ultimateNames:["Crimson Rune Cataclysm","The Hemal Grimoire","Red Sigil Apocalypse","Blood-Moon Convergence","Last Sanguine Formula"],
+      scopes:"HHHHA",effects:["bleeding","cursed","weakened","rooted","wither","poisoned","hexed","rended","marked","cursed"],
+      personalityType:"cunning",ai:["rear",86,80,94,34,10,12,94,30,70,94,94],
+      prefs:{spell:100,control:78,support:6,physical:0,ranged:0},affinity:"dark"
+    },
+    {
+      id:"chakra_physician",name:"Chakra Physician",category:"Healer",rank:"S",archetype:"surgery",
+      focus:"precision healer inspired by medical-ninja anime; channels existing restorative Mana into triage, body-part repair, cleansing and downed recovery, with chakra as imagery only",
+      prohibited:"No physical attacks, offensive magic, dead-character resurrection, time manipulation or chakra resource meter",
+      ultimate:"Hundredfold Healing Seal: restore and stabilize the allied party using existing healing and one-turn shield rules",
+      personality:"calm / decisive / compassionate / disciplined",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"A",Body:"S",Power:"D",Knowledge:"S"},priority:["Body","Magic","Knowledge","Mana","Power"],
+      archetype:"surgery",types:["support","support","support","support","support","support","support","support","support","support"],
+      active:["Chakra Pulse","Mystic Palm Triage","Ten-Thousand-Hand Repair","Meridian Cleanse","Emergency Reanimation of the Downed","Cellular Renewal","Vital Point Stabilisation","Surgical Chakra Flow","Medical Barrier","Lasting Recovery Seal"],
+      passive:["Chakra Control","Anatomical Mastery","Triage Observation","Fine-Handed Healing","Meridian Diagnosis","Calm Under Pressure","Restorative Efficiency","Injury Memory","Patient Protection","Medical-Ninja Discipline"],
+      ultimateNames:["Hundredfold Healing Seal","Medical Nerve Restoration","Five-Point Triage","The Unbroken Allied Line","Supreme Palm of Recovery"],
+      scopes:"AAAAA",effects:["regenerating","cleansed","regenerating","cleansed","inspired","regenerating","cleansed","fortified","fortified","regenerating"],
+      personalityType:"calm",ai:["rear",48,100,100,100,0,0,48,100,12,100,100],
+      prefs:{support:100,control:12,spell:70,physical:0,ranged:0}
+    },
+    {
+      id:"white_mage",name:"White Mage",category:"Healer",rank:"S",archetype:"divine_heal",
+      focus:"versatile restorative mage inspired by classic fantasy white-magic traditions; specialises in healing, cleansing, protective blessings and one-turn shields",
+      prohibited:"No physical/ranged attacks, offensive mage artillery, dead-character resurrection or time manipulation",
+      ultimate:"Sanctuary of the White Star: restore the party, cleanse dangerous conditions and grant a one-turn protective shield",
+      personality:"gentle / hopeful / steadfast / selfless",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"},priority:["Magic","Mana","Knowledge","Body","Power"],
+      archetype:"divine_heal",types:["support","support","support","support","support","support","support","support","support","support"],
+      active:["Cure","Cura","Curaga","Esuna","Protect","Shell","Regen","Raise the Fallen (Downed Only)","Holy Ward","Benediction"],
+      passive:["White-Magic Affinity","Restoration Potency","Cleanse Discipline","Protective Instinct","Mana Conservation","Sanctuary Awareness","Healing Precision","Blessing Duration","Gentle Resolve","White Mage's Oath"],
+      ultimateNames:["Sanctuary of the White Star","Grand Curaga","Pure Light Benediction","Absolute Esuna","One Turn of Sanctuary"],
+      scopes:"AAAAA",effects:["regenerating","regenerating","regenerating","cleansed","fortified","fortified","regenerating","inspired","fortified","cleansed"],
+      personalityType:"kind",ai:["rear",42,100,92,100,0,0,44,100,8,100,98],
+      prefs:{support:100,control:8,spell:72,physical:0,ranged:0},affinity:"light"
+    },
+    {
+      id:"jade_physician",name:"Jade Physician",category:"Healer",rank:"S",archetype:"nature_heal",
+      focus:"cultivated restorative physician inspired by xianxia herbal masters; uses existing regeneration, poison cleansing, injury recovery and protective nature-themed magic",
+      prohibited:"No physical attacks, destructive spell artillery, dead-character resurrection, time manipulation or cultivation resource system",
+      ultimate:"Jade Lotus Sanctuary: renew and protect the allied party through existing regeneration, cleansing and one-turn shielding",
+      personality:"patient / wise / nurturing / observant",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"A",Mana:"S",Body:"A",Power:"D",Knowledge:"S"},priority:["Knowledge","Mana","Magic","Body","Power"],
+      archetype:"nature_heal",types:["support","support","support","support","support","support","support","support","support","support"],
+      active:["Jade Dew Recovery","Lotus-Petal Cleanse","Green Meridian Flow","Herbal Renewal","Bamboo-Reed Ward","Jade-Blood Circulation","Poison-Root Purge","Living Branch Repair","Spring Qi Blessing","Lotus Heart Restoration"],
+      passive:["Herbal Diagnosis","Jade Meridian Knowledge","Poison Recognition","Living-Root Practice","Restorative Patience","Gentle Mana Flow","Body-Part Expertise","Nature's Balance","Patient's Pulse","Jade Physician's Wisdom"],
+      ultimateNames:["Jade Lotus Sanctuary","Ten-Thousand Leaves Renewal","Green Spring Benediction","Purity of the Jade Heart","Worldtree's Gentle Hand"],
+      scopes:"AAAAA",effects:["regenerating","cleansed","regenerating","regenerating","fortified","regenerating","cleansed","regenerating","inspired","regenerating"],
+      personalityType:"calm",ai:["rear",38,100,96,100,0,0,34,100,6,100,100],
+      prefs:{support:100,control:8,spell:66,physical:0,ranged:0},affinity:"earth"
+    },
+    {
+      id:"shrine_purifier",name:"Shrine Purifier",category:"Healer",rank:"S",archetype:"divine_heal",
+      focus:"ritual purifier inspired by shrine guardians; removes existing curses, hexes, poison and hostile conditions, then protects the party with restorative wards",
+      prohibited:"No physical attack rotation, offensive magic, dead-character resurrection or time manipulation",
+      ultimate:"Sacred Boundary of Purification: cleanse the allied party and establish a one-turn protective shield",
+      personality:"serene / vigilant / principled / compassionate",weaponTypes:["Staff","Wand","Sword and Shield"],
+      stats:{Magic:"S",Mana:"A",Body:"C",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      archetype:"divine_heal",types:["support","support","support","support","support","support","support","support","support","support"],
+      active:["Ofuda Cleansing","Sacred Water Wash","Purity Bell","Boundary Restoration","Exorcist's Ward","Cursed-Thread Removal","Poison-Purging Prayer","Shrine Guardian's Blessing","Hallowed Barrier","Final Purification Rite"],
+      passive:["Curse Detection","Purification Knowledge","Sacred Boundary Awareness","Ritual Precision","Poison Diagnosis","Calm Exorcism","Protective Prayer","Mana Discipline","Shrine Vigilance","Purifier's Resolve"],
+      ultimateNames:["Sacred Boundary of Purification","Grand Exorcism of the Living","One-Turn Shrine Sanctuary","The Cleansed Allied Line","Final Hallowed Rite"],
+      scopes:"AAAAA",effects:["cleansed","cleansed","inspired","regenerating","fortified","cleansed","cleansed","inspired","fortified","cleansed"],
+      personalityType:"calm",ai:["rear",46,96,100,98,0,0,72,100,12,100,100],
+      prefs:{support:100,control:36,spell:72,physical:0,ranged:0},affinity:"light"
+    },
+    {
+      id:"combat_chirurgeon",name:"Combat Chirurgeon",category:"Healer",rank:"S",archetype:"surgery",
+      focus:"battlefield surgeon inspired by medical drama; triages critical allies, repairs injuries and stabilises downed patients while avoiding direct combat",
+      prohibited:"No physical/ranged attack skills, offensive spellcasting, dead-character resurrection or time manipulation",
+      ultimate:"Field Theatre: Grand Triage: restore critical allies, cleanse complications and shield them for one turn",
+      personality:"practical / calm / dutiful / courageous",weaponTypes:["Staff","Wand","Sword and Shield"],
+      stats:{Magic:"A",Mana:"B",Body:"S",Power:"D",Knowledge:"S"},priority:["Body","Knowledge","Mana","Magic","Power"],
+      archetype:"surgery",types:["support","support","support","support","support","support","support","support","support","support"],
+      active:["Rapid Triage","Arterial Stabilisation","Fracture Setting","Emergency Sutures","Blood Loss Control","Field Anaesthetic","Clean Dressing","Critical Patient Transfer","Surgical Ward","Final Patient Stabilisation"],
+      passive:["Anatomical Precision","Rapid Diagnosis","Triage Priority","Steady Surgical Hands","Wound Classification","Bleeding Control","Supply Discipline","Pain Recognition","Patient-First Reflex","Chirurgeon's Composure"],
+      ultimateNames:["Field Theatre: Grand Triage","Mass Trauma Stabilisation","Clean Surgical Line","The Last Emergency Ward","Surgeon's Final Benediction"],
+      scopes:"AAAAA",effects:["regenerating","cleansed","regenerating","cleansed","cleansed","inspired","cleansed","regenerating","fortified","regenerating"],
+      personalityType:"calm",ai:["rear",34,100,100,100,0,0,58,100,4,100,100],
+      prefs:{support:100,control:4,spell:50,physical:0,ranged:0}
+    },
+    {
+      id:"geass_strategist",name:"Geass Strategist",category:"Support",rank:"S",archetype:"command",
+      focus:"command-and-control specialist inspired by strategic supernatural anime; marks priority hostiles, suppresses dangerous actions and coordinates allies without mind control or compelled-action mechanics",
+      prohibited:"No true mind control, healing, resurrection, time manipulation or new geass resource",
+      ultimate:"Commander's Checkmate: mark and weaken hostile leaders while rallying the allied formation through existing effects",
+      personality:"brilliant / theatrical / calculating / commanding",weaponTypes:["Staff","Wand","Sword and Shield"],
+      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      archetype:"command",types:["support","control","support","debuff","support","control","support","debuff","support","control"],
+      active:["Absolute Command Signal","Zero's Target Mark","Checkmate Directive","Strategic Weakness Seal","Allied Opening","Royal Suppression","Calculated Rally","Enemy Formation Break","Commander's Reversal","Final Decree"],
+      passive:["Strategic Foresight","Enemy Intent Reading","Command Signal Efficiency","Threat Hierarchy","Ally Timing","Composure Under Pressure","Deception Recognition","Order Precision","Leader Protection","Checkmate Patience"],
+      ultimateNames:["Commander's Checkmate","Zero Requiem Formation","The Black King's Decree","Unavoidable Strategic Opening","Final Move of the Genius"],
+      scopes:"AAHHA",effects:["rallied","marked","inspired","weakened","encouraged","suppressed","rallied","disoriented","inspired","suppressed"],
+      personalityType:"calculating",ai:["mid",78,78,100,100,22,34,100,90,40,100,100],
+      prefs:{support:100,control:94,debuff:90,spell:45,physical:4,ranged:4}
+    },
+    {
+      id:"puppetmaster_tactician",name:"Puppetmaster Tactician",category:"Support",rank:"S",archetype:"illusion",
+      focus:"misdirection specialist inspired by puppet-and-illusion anime; creates decoy-like confusion through existing Blinded, Disoriented and Marked effects without summons, puppets or extra puppet resources",
+      prohibited:"No puppet summoning system, independent puppets, healing, time manipulation or resurrection",
+      ultimate:"Hundred False Strings: disorient and mark hostile targets while coordinating allied focus fire",
+      personality:"cunning / patient / theatrical / observant",weaponTypes:["Dagger","Staff","Wand"],
+      stats:{Magic:"A",Mana:"S",Body:"B",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      archetype:"illusion",types:["control","support","control","debuff","support","control","debuff","support","control","support"],
+      active:["False Master Image","String-Pull Feint","Mirror Body Decoy","Marionette's Misdirection","Crossed Perception","Hidden-Hand Order","Blindspot Projection","Unseen Command","Puppet-Stage Confusion","Final String Directive"],
+      passive:["False-Image Stability","Misdirection Timing","Perception Reading","Decoy Placement","Enemy Attention Study","Threadline Geometry","Patient Manipulation","Ally Setup Awareness","Quiet Handwork","Puppetmaster's Calculation"],
+      ultimateNames:["Hundred False Strings","The Unseen Puppeteer's Stage","Perception's Collapse","False Master, True Victory","Final Marionette"],
+      scopes:"AAHHA",effects:["disoriented","inspired","blinded","weakened","marked","disoriented","suppressed","rallied","blinded","inspired"],
+      personalityType:"cunning",ai:["flank",64,92,100,92,92,90,86,72,28,96,90],
+      prefs:{support:88,control:100,debuff:88,spell:38,physical:8,ranged:8}
+    },
+    {
+      id:"conqueror_marshal",name:"Conqueror Marshal",category:"Support",rank:"S",archetype:"morale",
+      focus:"commanding morale specialist inspired by conquering pirate captains; strengthens allied resolve, breaks hostile nerve and rallies the formation using existing morale statuses only",
+      prohibited:"No Haki-like resource, mind control, healing, time manipulation or resurrection",
+      ultimate:"King's Advance: rally and fortify allies while spreading fear and weakness through hostile ranks",
+      personality:"charismatic / fearless / loyal / ambitious",weaponTypes:["Sword and Shield","Long Sword","War Hammer"],
+      stats:{Magic:"B",Mana:"A",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      archetype:"morale",types:["support","support","debuff","support","control","support","debuff","support","control","support"],
+      active:["Conqueror's Haki-like Presence","King's Rally","Intimidating Challenge","Unbroken Crew","Overwhelming Roar","Resolve Anchor","Enemy Nerve Break","Captain's Encouragement","Fearsome Advance","Sovereign Rally"],
+      passive:["Supreme Confidence","Crew Loyalty","Morale Reading","Fear Resistance","Commanding Bearing","Rally Timing","Battlefield Presence","Unyielding Ambition","Ally Resolve","Conqueror's Will"],
+      ultimateNames:["King's Advance","Conqueror's Presence","The Unbroken Fleet","Fear of the True King","Sovereign Will"],
+      scopes:"AAHHA",effects:["rallied","encouraged","fearful","inspired","fearful","fortified","weakened","encouraged","suppressed","rallied"],
+      personalityType:"bold",ai:["front",84,58,86,100,8,34,100,96,82,92,100],
+      prefs:{support:100,control:80,debuff:82,physical:18,spell:24,ranged:5}
+    },
+    {
+      id:"hex_general",name:"Hex General",category:"Support",rank:"S",archetype:"hex",
+      focus:"battlefield curse commander inspired by dark sorcery fiction; distributes existing Hexed, Cursed, Weakened and Suppressed effects to disable hostile coordination",
+      prohibited:"No healing, physical weapon damage rotation, bespoke curse economy, time manipulation or resurrection",
+      ultimate:"Hex of the Forsaken Host: afflict hostile ranks with layered existing curses and weaknesses",
+      personality:"severe / calculating / methodical / uncompromising",weaponTypes:["Staff","Wand"],
+      stats:{Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      archetype:"hex",types:["debuff","control","debuff","control","support","debuff","control","debuff","support","control"],
+      active:["General's Misfortune Mark","Hexline Deployment","Weakness Command","Black Standard Curse","Suppression Edict","Compounding Malison","Hostile Linkage","Cursed Formation Break","Hexguard Rally","Final Hex Muster"],
+      passive:["Curse Persistence","Debuff Coverage","Hex Recognition","Hostile-Link Awareness","Misfortune Timing","Mana Efficiency","Suppression Geometry","Target Weakness Reading","Command Discipline","General's Patience"],
+      ultimateNames:["Hex of the Forsaken Host","The Black Standard","Compounding Misfortune","The General's Curse","World of the Unlucky"],
+      scopes:"AAHHA",effects:["hexed","cursed","weakened","suppressed","rallied","cursed","hexed","weakened","inspired","suppressed"],
+      personalityType:"calculating",ai:["rear",86,82,100,82,16,18,100,68,54,100,100],
+      prefs:{debuff:100,control:100,support:68,spell:70,physical:0,ranged:0},affinity:"dark"
+    },
+    {
+      id:"battlefield_oracle",name:"Battlefield Oracle",category:"Support",rank:"S",archetype:"command",
+      focus:"knowledge-led support inspired by tactical fantasy strategists; observes enemy patterns, marks vulnerabilities and coordinates allies with existing information and support mechanics, never predicts or alters time",
+      prohibited:"No future-sight subsystem, time manipulation, healing, resurrection or direct physical damage rotation",
+      ultimate:"Perfect Battle Read: reveal and mark the hostile line while rallying allies to exploit existing weaknesses",
+      personality:"wise / observant / measured / reassuring",weaponTypes:["Staff","Wand","Recurve Bow"],
+      stats:{Magic:"A",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Knowledge","Mana","Magic","Body","Power"],
+      archetype:"command",types:["support","control","support","debuff","support","control","support","debuff","support","control"],
+      active:["Threat-Pattern Survey","Vulnerability Mark","Calculated Formation","Oracle's Weakness Call","Allied Signal","Enemy Intent Disruption","Measured Rally","Exposed Flank Directive","Tactical Reassessment","Perfect Battle Read"],
+      passive:["Battlefield Observation","Threat Pattern Memory","Knowledge Discipline","Weakpoint Catalogue","Signal Clarity","Enemy Role Recognition","Calm Decision Making","Ally Coordination","Information Retention","Oracle's Composure"],
+      ultimateNames:["Perfect Battle Read","The Exposed Formation","Strategic Dawn","Allies of the Certain Path","The Oracle's Final Call"],
+      scopes:"AAHHA",effects:["marked","weakened","rallied","weakened","inspired","suppressed","encouraged","marked","rallied","marked"],
+      personalityType:"calm",ai:["mid",60,96,100,100,8,12,96,100,18,100,100],
+      prefs:{support:100,control:74,debuff:72,spell:32,physical:2,ranged:10}
+    },
+    {
+      id:"shadow_broker",name:"Shadow Broker",category:"Support",rank:"S",archetype:"illusion",
+      focus:"covert information specialist inspired by masked detectives and espionage fiction; reveals threats, marks vulnerabilities and disrupts enemy coordination through existing stealth, perception and suppression effects",
+      prohibited:"No separate intelligence currency, mind control, healing, time manipulation, resurrection or physical damage rotation",
+      ultimate:"Black Ledger Exposed: blind and disorient hostile ranks, mark key targets and rally allies around the revealed threat",
+      personality:"reserved / suspicious / resourceful / calculating",weaponTypes:["Dagger","Recurve Bow","Wand"],
+      stats:{Magic:"B",Mana:"A",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Magic","Body","Mana"],
+      archetype:"illusion",types:["control","debuff","support","control","debuff","support","control","debuff","support","control"],
+      active:["Unseen Informant","Black Ledger Mark","Shadowed Signal","False Lead","Threat Exposure","Rumour of Weakness","Hidden Route Call","Interference Pattern","Covert Coordination","Broker's Final Reveal"],
+      passive:["Information Discipline","Source Protection","Threat Catalogue","Quiet Observation","Pattern Recognition","Deception Detection","Network Patience","Target Exposure","Shadowed Movement","Broker's Composure"],
+      ultimateNames:["Black Ledger Exposed","The Unseen Network","Truth Behind the Mask","No Secret Remains","Broker's Final Reveal"],
+      scopes:"AAHHA",effects:["blinded","marked","rallied","disoriented","weakened","inspired","suppressed","marked","encouraged","blinded"],
+      personalityType:"cunning",ai:["back",60,96,100,82,100,92,96,78,16,100,100],
+      prefs:{support:92,control:100,debuff:92,spell:30,physical:8,ranged:12}
+    }
+  ];
+
+  const classPlaystyleFromTheme = spec => {
+    const [lane,aggression,caution,intelligence,teamwork,stealth,ambush,disruption,protection,risk,objective,resource] = spec.ai;
+    const front = lane==="front" ? 94 : lane==="mid" ? 58 : lane==="flank" ? 26 : 8;
+    const mid = lane==="mid" ? 92 : lane==="front" ? 62 : lane==="flank" ? 62 : 30;
+    const back = lane==="rear" || lane==="back" ? 94 : lane==="mid" ? 48 : 10;
+    const flank = lane==="flank" ? 96 : stealth>75 ? 74 : 22;
+    return {
+      formation:{frontline:front,midline:mid,backline:back,flanker:flank,backstab:Math.max(5,stealth)},
+      movement:{
+        close_distance:lane==="front"||lane==="flank"?90:35,
+        maintain_distance:lane==="rear"||lane==="back"?94:lane==="mid"?62:28,
+        create_distance:lane==="rear"||lane==="back"?78:40,
+        split_from_stack:stealth>75?66:25,flank,backstab:Math.max(5,stealth),
+        pursue:aggression,disengage:caution,return_to_formation:teamwork,protect_position:protection
+      },
+      action_preferences:{
+        attack:aggression,use_skill:Math.min(100,72+Math.floor(intelligence/4)),
+        use_spell:spec.category==="Mage"?98:spec.category==="Healer"||spec.category==="Support"?70:12,
+        dodge:Math.min(100,Math.floor((caution+aggression)/2)),block:spec.category==="Tank"?92:caution,
+        parry:spec.id==="beskar_duelguard"||spec.id==="moonlit_ronin"?96:spec.category==="Physical Fighter"?72:35,
+        counterattack:spec.category==="Tank"||spec.category==="Physical Fighter"?86:48,
+        shove:spec.category==="Tank"?75:42,charge:lane==="front"?82:aggression,
+        guard:protection,intercept:spec.category==="Tank"?protection:Math.floor(protection*.55),
+        retreat:caution,recover:Math.floor((caution+teamwork)/2)
+      },
+      target_preferences:{
+        nearest_enemy:lane==="front"?78:42,lowest_health:aggression,highest_threat:intelligence,
+        enemy_healer:Math.min(100,intelligence+10),enemy_mage:Math.min(100,intelligence+8),
+        enemy_ranged:lane==="flank"?90:intelligence,enemy_leader:objective,
+        enemy_support:intelligence,isolated_enemy:stealth>70?92:ambush,
+        attacking_ally:protection,vulnerable_enemy:Math.max(aggression,objective)
+      },
+      survival:{
+        risk_tolerance:risk,self_preservation:caution,ally_preservation:protection,
+        resource_conservation:resource,critical_health_retreat:caution,
+        fight_to_death:Math.max(0,100-caution),protect_leader:protection,protect_healer:protection
+      },
+      teamwork:{
+        stay_with_stack:teamwork,assist_ally:teamwork,protect_allies:protection,
+        heal_ally:spec.category==="Healer"?100:spec.category==="Tank"||spec.category==="Support"?50:10,
+        revive_ally:spec.category==="Healer"?100:spec.category==="Tank"||spec.category==="Support"?48:10,
+        follow_leader:teamwork,coordinate_attacks:teamwork,surround_enemy:ambush,
+        avoid_friendly_fire:100
+      },
+      tactical:{
+        stealth_preference:stealth,ambush_preference:ambush,
+        enemy_formation_disruption:disruption,prisoner_protection_no_capture:teamwork,
+        prisoner_rescue:protection,objective_priority:objective
+      },
+      skill_preferences:{...spec.prefs}
+    };
+  };
+
+  for (const spec of approvedSRankClasses) {
+    if (profiles[spec.id]) throw new Error("Approved S-rank class profile already exists: "+spec.id);
+    profiles[spec.id] = {
+      className:spec.name,category:spec.category,focus:spec.focus,prohibited:spec.prohibited,
+      ultimate:spec.ultimate,personality:spec.personality,personalityType:spec.personalityType,
+      archetype:spec.archetype,weaponTypes:spec.weaponTypes.slice(),
+      statRanks:{...spec.stats},statInvestmentPriority:spec.priority.slice(),
+      activeSkillTypes:spec.types.slice(),activeSkillNames:spec.active.slice(),
+      passiveSkillNames:spec.passive.slice(),ultimateSkillNames:spec.ultimateNames.slice(),
+      ultimateScopes:spec.scopes,skillPreferences:{...spec.prefs},
+      activeSkillOverrides:spec.effects.map((key,index)=>{
+        if(!key)return {statusEffects:[]};
+        const beneficial=["regenerating","cleansed","inspired","rallied","fortified","encouraged","powered_up","hastened"].includes(key);
+        const scaling=["bleeding","poisoned","burning","rended","weakened","wither","cursed","hexed"].includes(key);
+        return {statusEffects:[{key,chance:beneficial?1:(spec.category==="Mage"?.72:.46),
+          ...(scaling?{amount:14+index*2}:{}),
+          ...(["rooted","frozen","stunned","blinded","fearful","slowed","suppressed","disoriented","silenced","crippled","petrified"].includes(key)?{duration:1+index%2}:beneficial?{duration:2}:{})}]};
+      }),
+      playstyle:classPlaystyleFromTheme(spec)
+    };
+  }
+
+  const approvedSRankRows = approvedSRankClasses.map(spec=>({
+    id:spec.id,class_name:spec.name,broad_category:spec.category,category:spec.category,
+    rank:"S",class_rank:"S",personality:spec.personality,
+    playstyle:classPlaystyleFromTheme(spec),skill_preferences:{...spec.prefs}
+  }));
+  const approvedSRankIds = new Set(approvedSRankRows.map(row=>row.id));
+  if (approvedSRankRows.length!==31||approvedSRankIds.size!==31)
+    throw new Error("The approved S-rank extension must contain 31 unique class identities.");
+
+  const classCatalogueExtension = {
+    expectedBaseCount:240,expectedExtendedCount:271,rows:approvedSRankRows,
+    apply(catalogue) {
+      if(!catalogue||!Array.isArray(catalogue.classes))
+        throw new Error("A class catalogue with a classes array is required.");
+      const existing=new Set(catalogue.classes.map(row=>String(row?.id||"")));
+      const already=approvedSRankRows.every(row=>existing.has(row.id));
+      if(already&&catalogue.classes.length===271)return catalogue;
+      if(catalogue.classes.length!==240)
+        throw new Error("S-rank extension expected 240 base classes; received "+catalogue.classes.length+".");
+      const collisions=approvedSRankRows.filter(row=>existing.has(row.id));
+      if(collisions.length)
+        throw new Error("S-rank extension would duplicate class IDs: "+collisions.map(row=>row.id).join(", "));
+      catalogue.classes.push(...approvedSRankRows.map(row=>JSON.parse(JSON.stringify(row))));
+      if(catalogue.classes.length!==271)
+        throw new Error("S-rank extension produced "+catalogue.classes.length+" classes instead of 271.");
+      return catalogue;
+    }
+  };
+  if (typeof window !== "undefined") window.GameClassCatalogueExtension = classCatalogueExtension;
+  if (typeof module !== "undefined" && module.exports) module.exports.GameClassCatalogueExtension = classCatalogueExtension;
+
   if (typeof window !== "undefined") window.GameClassSkillProfiles = profiles;
   if (typeof module !== "undefined" && module.exports) module.exports = profiles;
 })();
