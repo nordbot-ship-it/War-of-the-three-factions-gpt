@@ -2438,3 +2438,38 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 ### Compatibility boundary
 
 No save-format version, IndexedDB schema/version, cloud-save protocol, destructive conversion, or migration was introduced. Existing `equipment.weapon` and `equipment.staff` remain the right-hand fallback; off-hand data is optional/additive. Current-main Vlad progression and the merged 185-class profiles/Veterancy implementation remain preserved.
+
+
+## 2026-12-29 — Add 31 themed S-rank Adventurer classes
+
+**Status:** Implemented in the recovery branch; full configured CI validation is pending for this addition.  
+**Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
+**Branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.  
+**Pull request:** #54 remains draft and unmerged.
+
+### Implemented
+
+- Added the 31 identities explicitly approved in this chat, all class rank S: five Tank, five Physical Fighter, five Ranged Fighter, five Mage, five Healer and six Support.
+- Added 31 individually authored class profiles in `class-skill-profiles.js`. Each has five starting stat ranks (Magic/Mana/Body/Power/Knowledge), a unique five-stat investment order, ten named Actives, ten named Passives, five named Ultimates, current weapon-type preferences, a written temperament and an individually derived AI playstyle/skill-preference profile.
+- Class skill effects use the current action types, standard skill/Ultimate builder, existing resources and existing status IDs. No new status, resource pool, class mechanic handler or bespoke Ultimate resolver was added.
+- Added `GameClassCatalogueExtension` as an additive data-owned extension. `class-catalogue.js` applies it after decoding either the 240-row remote catalogue or 240-row bundled fallback, checks the 271-row count and validates class-ID uniqueness. The compressed base catalogue remains unchanged at 240; the live and test catalogue is 271.
+- Updated the `dev.html` class profile/loader cache keys.
+- Updated direct catalogue consumers in player creation, named Adventurer, SSR, Vlad, diplomacy roster, world autoresolve and Veterancy test suites so each builds the same extended class catalogue.
+- Added the 31-class structural and mechanic-boundary audit to `tests/class-skill-design.test.cjs`, plus real playstyle/weapon preference attachment coverage in `tests/named-adventurers.test.cjs`.
+- Updated `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and the current task section in `IMPLEMENTATION_SPEC.md`.
+
+### Constraints preserved
+
+- All 31 remain class rank S; their individual starting stat ranks remain independently authored F–S values and are not automatically promoted to S.
+- Weapon preferences use existing catalogue types. Class AI uses existing playstyle preference fields.
+- Costs use only HP, Stamina, Mana and BP. Skills use already registered statuses and existing targeting/action/standard Ultimate behavior.
+- Mage skills do not heal. Healers can perform only the existing recovery actions, downed stabilization/recovery, cleansing, injury repair and one-turn shields; they do not resurrect truly dead/defeated characters.
+- No new class controls, stops, rewinds, reverses or otherwise manipulates time. True resurrection and time manipulation remain SSR-exclusive.
+- No save format/version, IndexedDB schema/version, cloud protocol or migration change.
+
+### Validation status
+
+- Source-level checks confirmed that all 31 selected skill archetypes already exist in `skill-system.js` and all preferred weapon types belong to the existing weapon-type catalogue.
+- The new focused tests assert the 31 IDs, category/rank, individualized stats/priorities, exact 10/10/5 skill pools, descriptions, known status IDs, existing weapon types, standard Ultimate effects, category restrictions and the SSR-only resurrection/time boundary. The named-Adventurer suite tests attachment through the engine's existing class-playstyle and weapon-preference functions.
+- The configured full GitHub Actions suite has **not yet been verified on the new gameplay source head**. The earlier 660-passed run validates only the preceding 240-class/dual-wield/SSR recovery head, not this addition. Do not mark this extension CI-passed until a new Actions run completes successfully.
+- No manual browser playthrough has been performed for this extension.
