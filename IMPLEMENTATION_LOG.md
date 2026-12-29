@@ -2512,3 +2512,40 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - The new focused tests assert the 31 IDs, category/rank, individualized stats/priorities, exact 10/10/5 skill pools, descriptions, known status IDs, existing weapon types, standard Ultimate effects, category restrictions and the SSR-only resurrection/time boundary. The named-Adventurer suite tests attachment through the engine's existing class-playstyle and weapon-preference functions.
 - **Final GitHub Actions validation passed:** run [#52625638070](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625638070) on gameplay source head `f7b7a58c9adf3f4b391dc3f6ba301cde53145c86`: **662 tests passed, 0 failed**. JavaScript source syntax and embedded dungeon UI syntax checks both passed. The run includes catalogue remote/fallback loading, all 31 authored-profile checks, AI playstyle/equipment attachment, the pre-existing 240-class profile/progression tests, dual wield and SSR coverage.
 - No manual browser playthrough has been performed for this extension. Automated CI is green; interactive browser gameplay still has not been manually exercised.
+
+
+---
+
+## 2026-12-29 — Eight named story Adventurers implementation
+
+**Status:** Implemented on `feature/eight-story-adventurers-implementation-20261229`; CI validation pending.
+
+**Recovery findings**
+- Inspected `feature/named-story-adventurers-weakest-hunter-20261229`: seven commits ahead, 92 commits behind current main; it changes `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md` only and contains no gameplay changes.
+- Reused the SSR/SS classes, class profiles, class progression, and dual-wield code already merged to main through PR #54. No duplicate class-system rebuild.
+- Current task is grounded in the prior-chat transcript `Pasted text(1).txt` and the user's 2026-12-29 instruction to finish the characters; user explicitly deferred new protection work.
+
+**Implementation on branch**
+- Added seven named Adventurer spawn definitions; preserved the existing Vlad Soara spawn. Every record uses canonical `registry.storyCharacters` and stable `storyCharacterKey`.
+- Added random persisted starting-class selection for Tang San (C-rank control) and Ryomen Sukuna (B-rank debuffer).
+- Added story-only F-rank `The Weakest Hunter` with F/F/F/F/F baseline, authored weak dagger attacks, dual-dagger identity and ambush/backstab profile. It is excluded from ordinary Adventurer generation and random class specialization. The existing 31 S-rank extension rows remain 31; runtime extension now includes 32 additional class definitions.
+- Added origin guarantees for Russian, Japanese, Korean and Italian countries. Assigned Cellinia Texas and Lappland Saluzzo to the same Italian country and the same persistent party; enforced a minimum 60 Bond in both relationship directions.
+- Added fixed level-50 promotions to Divine Sacred Beast, Shadow Monarch, Sword God, Seal Knight of the Throne, Tang Sect, Arbiter of the Covenant and Barren Fang.
+- Added story-only normal-SP and Veterancy-SP routing for pre-50 primary/secondary rank catch-up and each post-50 block rotation. Event SP routing remains intentionally out of scope.
+- Added character-specific equipment/dual-wield policies and copied their existing fields through world-battle progression.
+- Added `tests/story-character-roster.test.cjs` and included it in the tactical integration workflow.
+
+**Files changed**
+- `engine.js`, `skill-system.js`, `class-skill-profiles.js`, `class-catalogue.js`, `index.html`
+- `tests/class-skill-design.test.cjs`, new `tests/story-character-roster.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`
+
+**Save/data boundary**
+- No save schema version, serialization format, migration, IndexedDB or cloud-save protocol changes. Story progression uses the existing `storyCharacterKey`, `storyProgression` and `classProgression` fields.
+
+**Validation**
+- Pending GitHub Actions on the pull request. Record the final run, pass count, merge commit and main head here after CI is green.
+
+
+**Catalogue clarification:** the current main catalogue's generic `knight` class is C-rank, while Long Haochen must start at E rank. Added a separate `story_knight` runtime-only E-rank class using the existing Knight archetype; generic Knight remains C rank. The 31 approved S-rank extension rows are unchanged. There are now 271 canonical classes plus two story-only runtime rows (273 runtime total).

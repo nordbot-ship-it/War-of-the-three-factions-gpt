@@ -800,3 +800,23 @@ The class loader applies `GameClassCatalogueExtension` to the decoded catalogue 
 Every new S-rank identity has its own starting Magic/Mana/Body/Power/Knowledge ranks, five-stat investment order, ten named Active skills, ten named Passives, five named Ultimates, allowed weapon preferences, personality descriptor, and individualized tactical playstyle. The playstyle controls existing formation, movement, action, target, survival, teamwork and tactical preferences; it does not create a separate AI subsystem.
 
 All 31 kits use existing resources (HP, Stamina, Mana and BP), existing weapon types and existing status IDs. They do not register new statuses, custom mechanics, class-specific resources or bespoke Ultimate handlers. All new Ultimates use the standard Ultimate resolver. Mages do not heal; Healers use existing healing, cleansing, one-turn shield, injury repair and downed-recovery rules only; they cannot revive truly dead/defeated characters. Time manipulation and true resurrection remain exclusive to SSR classes.
+
+
+---
+
+## Named story Adventurers and identity progression (2026-12-29)
+
+The persistent Adventurer registry contains one canonical identity for each of eight story characters: Vlad Soara, Holo William, Sung Jin-Woo, Cellinia Texas, Long Haochen, Tang San, Ryomen Sukuna and Lappland Saluzzo. Each is registered through `registry.storyCharacters` and a stable `storyCharacterKey`; random starting classes for Tang San and Ryomen Sukuna are saved in `storyProgression.startingClassId` rather than rerolled on load. A recorded death does not create a replacement identity.
+
+Generated worlds guarantee Russian, Japanese, Korean and Italian origin countries for their story characters. Cellinia Texas and Lappland Saluzzo share the same Italian country and Adventurer party. Their directional Bond records each have a minimum value of 60.
+
+Sung Jin-Woo starts in the story-only F-rank class The Weakest Hunter, an intentionally weak dagger assassin profile. That class is available to the registered story character but excluded from ordinary Adventurer class rolls and random specialization. It does not add any new combat action, resource or status.
+
+Each additional character has an identity-locked level-50 promotion: Holo William to Divine Sacred Beast; Sung Jin-Woo to Shadow Monarch; Cellinia Texas to Sword God; Long Haochen to Seal Knight of the Throne; Tang San to Tang Sect; Ryomen Sukuna to Arbiter of the Covenant; and Lappland Saluzzo to Barren Fang. Class promotion preserves earned stat investment and partial stat progress and reapplies the character's weapon policy.
+
+Named-character normal SP and Veterancy SP use the same identity policy. Before level 50, the primary stat advances one complete rank, then the secondary catches up to that rank. After promotion, each character follows their specified stat-only or repeating SP block policy. Rotation cursors are saved in `storyProgression.post50SPCycle`. Event SP awards have not been routed through these policies.
+
+No save schema or migration change is required; existing story identity and progression fields carry the new state.
+
+
+The 271-class canonical catalogue remains unchanged. Two story-only runtime rows are added separately: The Weakest Hunter (F-rank) for Sung Jin-Woo and an E-rank Knight archetype (`story_knight`) for Long Haochen. The latter is required because the existing generic `knight` class is C-rank; generic Knight remains untouched. Thus the live runtime/test catalogue is 273 rows (271 canonical plus two story-only), while the approved S-rank extension remains exactly 31.

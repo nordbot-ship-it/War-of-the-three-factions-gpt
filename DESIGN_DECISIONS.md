@@ -377,3 +377,19 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Starting at global turn 1,096, registered story characters can die normally in world autobattles.
 - This protection does not apply to player-controlled Dungeon/tactical combat. The player can personally kill a story character during the first year.
 - The implementation reuses existing story identity and turn data and does not add save fields, schema/version changes, migrations, or cloud-save changes.
+
+
+---
+
+## Eight canonical story Adventurer identities (2026-12-29)
+
+**Decision:** Story characters are unique, persistent Adventurers registered through `registry.storyCharacters` and stable `storyCharacterKey` fields. The current story roster comprises Vlad Soara, Holo William, Sung Jin-Woo, Cellinia Texas, Long Haochen, Tang San, Ryomen Sukuna and Lappland Saluzzo. A recorded death does not trigger a replacement spawn. Random Tang San and Ryomen Sukuna starting class selections persist with the character.
+
+**Decision:** Generated worlds retain or guarantee at least one Russian, Japanese, Korean and Italian origin country for story character placement. Cellinia Texas and Lappland Saluzzo share one Italian country and one party; their mutual directional Bond values may not fall below 60.
+
+**Decision:** Story-character level-50 class promotions and their stat-investment policies are identity-specific. Pre-promotion stat allocation advances the primary stat by one rank, then catches the secondary stat up. Post-promotion stat allocation uses the character's specified single-stat or repeating SP-block policy. The same policy governs normal and Veterancy SP. Event SP integration is deferred.
+
+**Compatibility:** Persist these decisions using the existing character identity/progression fields. Do not add a save schema version, migration or parallel story-character database.
+
+
+**Decision:** Do not downgrade or otherwise edit the generic C-rank `knight` class to meet Long Haochen's E-rank starting identity. Give him a separate story-only `story_knight` E-rank row using the existing Knight skill/stat archetype; keep it out of generic class rolls and random promotions. The canonical catalogue remains 271 classes plus the 31 approved S-rank additions; the two story-only classes are separate runtime entries.

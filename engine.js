@@ -442,9 +442,35 @@
     }
     return s.relationships;
   }
-  function getRelationship(s,a,b){if(!a||!b||a===b)return {trust:100,bond:100};s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b);if(!s.relationships[key])s.relationships[key]=relationshipDefault(s,a,b);const relationship=s.relationships[key],actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;return clone(actor?.stackGroupId?{...relationship,trust:clamp(Number(actor.stackTrust??relationship.trust),0,100)}:relationship);}
+  function storyRelationshipBondFloor(s,a,b){
+    const from=findCharacter(s,a),to=findCharacter(s,b);
+    const pair=new Set([from?.storyCharacterKey,to?.storyCharacterKey]);
+    return pair.has("lappland_saluzzo")&&pair.has("cellinia_texas")?60:0;
+  }
+  function getRelationship(s,a,b){
+    if(!a||!b||a===b)return {trust:100,bond:100};
+    s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};
+    const key=relationshipKey(a,b);
+    if(!s.relationships[key])s.relationships[key]=relationshipDefault(s,a,b);
+    const relationship=s.relationships[key],minimum=storyRelationshipBondFloor(s,a,b);
+    if((Number(relationship.bond)||0)<minimum)relationship.bond=minimum;
+    const actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;
+    return clone(actor?.stackGroupId?{...relationship,trust:clamp(Number(actor.stackTrust??relationship.trust),0,100)}:relationship);
+  }
   function relationshipTier(value,type="trust"){const n=clamp(Number(value)||0,0,100),tiers=RELATIONSHIP_TIERS[type]||RELATIONSHIP_TIERS.trust;return tiers.find(v=>n>=v.min&&n<=v.max)?.name||tiers[tiers.length-1].name;}
-  function adjustRelationship(s,a,b,changes={},reason=""){if(!a||!b||a===b)throw new Error("Two different character IDs are required.");s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};const key=relationshipKey(a,b),r=s.relationships[key]||relationshipDefault(s,a,b),actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;if(actor?.stackGroupId)r.trust=clamp(Number(actor.stackTrust??r.trust),0,100);const before=clone(r);r.trust=clamp(Math.round(((Number(r.trust)||0)+(Number(changes.trust)||0))*100)/100,0,100);r.bond=clamp(Math.round(((Number(r.bond)||0)+(Number(changes.bond)||0))*100)/100,0,100);s.relationships[key]=r;if(actor?.stackGroupId&&changes.trust){for(const member of s.units||[])if(!member.vassal&&member.stackGroupId===actor.stackGroupId){member.stackTrust=r.trust;s.relationships[relationshipKey(member.id,"player")]={...(s.relationships[relationshipKey(member.id,"player")]||relationshipDefault(s,member.id,"player")),trust:r.trust};}}if(reason&&(changes.trust||changes.bond))addEvent(s,"relationship",reason,{fromId:a,toId:b,trust:r.trust,bond:r.bond});return {before,after:clone(r)};}
+  function adjustRelationship(s,a,b,changes={},reason=""){
+    if(!a||!b||a===b)throw new Error("Two different character IDs are required.");
+    s.relationships=s.relationships&&typeof s.relationships==="object"?s.relationships:{};
+    const key=relationshipKey(a,b),r=s.relationships[key]||relationshipDefault(s,a,b),actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;
+    if(actor?.stackGroupId)r.trust=clamp(Number(actor.stackTrust??r.trust),0,100);
+    const before=clone(r);
+    r.trust=clamp(Math.round(((Number(r.trust)||0)+(Number(changes.trust)||0))*100)/100,0,100);
+    r.bond=Math.max(storyRelationshipBondFloor(s,a,b),clamp(Math.round(((Number(r.bond)||0)+(Number(changes.bond)||0))*100)/100,0,100));
+    s.relationships[key]=r;
+    if(actor?.stackGroupId&&changes.trust){for(const member of s.units||[])if(!member.vassal&&member.stackGroupId===actor.stackGroupId){member.stackTrust=r.trust;s.relationships[relationshipKey(member.id,"player")]={...(s.relationships[relationshipKey(member.id,"player")]||relationshipDefault(s,member.id,"player")),trust:r.trust};}}
+    if(reason&&(changes.trust||changes.bond))addEvent(s,"relationship",reason,{fromId:a,toId:b,trust:r.trust,bond:r.bond});
+    return {before,after:clone(r)};
+  }
   function recordCharacterRallied(s,id){const c=findCharacter(s,id);return adjustRelationship(s,id,"player",{trust:3},(c?.name||"An ally")+" gained trust after being rallied by the Demon Lord.");}
   function recordCharacterRevived(s,reviver,target){adjustRelationship(s,target,reviver,{trust:8,bond:5},(findCharacter(s,target)?.name||"A character")+" gained trust and bond after being revived by "+(findCharacter(s,reviver)?.name||"an ally")+".");adjustRelationship(s,reviver,target,{trust:3,bond:3});recordVeterancyEvent(s,findCharacter(s,reviver),"ally_saved",{label:"Revived an ally"});return getRelationship(s,target,reviver);}
   function recordCharacterSavedFromCapture(s,rescuer,target,options={}){
@@ -2708,12 +2734,57 @@
     if(/rogue|assassin|ranger|archer|scout|fighter/.test(identity))return ["Power","Body","Knowledge","Mana","Magic"];
     return ["Power","Body","Knowledge","Magic","Mana"];
   }
+  const STORY_SP_POLICIES=Object.freeze({
+    holo_william:{primary:"Magic",post50:[{stat:"Mana",sp:1}]},
+    sung_jin_woo:{primary:"Power",secondary:"Body",post50:[{stat:"Mana",sp:1}]},
+    cellinia_texas:{primary:"Power",secondary:"Body",post50:[{stat:"Body",sp:20},{stat:"Power",sp:10}]},
+    long_haochen:{primary:"Body",secondary:"Power",post50:[{stat:"Body",sp:10},{stat:"Mana",sp:5},{stat:"Magic",sp:5}]},
+    tang_san:{primary:"Power",secondary:"Body",post50:[{stat:"Mana",sp:1}]},
+    ryomen_sukuna:{primary:"Mana",secondary:"Magic",post50:[{stat:"Magic",sp:10},{stat:"Mana",sp:10}]},
+    lappland_saluzzo:{primary:"Magic",secondary:"Body",post50:[{stat:"Magic",sp:10},{stat:"Body",sp:10},{stat:"Mana",sp:10}]}
+  });
+  function storyCharacterPromoted(character){
+    return (character?.classProgression?.previousClasses||[]).length>0;
+  }
+  function storyCharacterSPTarget(character,policy){
+    if(!storyCharacterPromoted(character)){
+      if(!policy.secondary)return {stat:policy.primary,cycle:null};
+      const primaryRank=CHARACTER_STAT_RANKS.indexOf(String(character.statRanks?.[policy.primary]||"F").toUpperCase());
+      const secondaryRank=CHARACTER_STAT_RANKS.indexOf(String(character.statRanks?.[policy.secondary]||"F").toUpperCase());
+      return {stat:primaryRank<=secondaryRank?policy.primary:policy.secondary,cycle:null};
+    }
+    const blocks=policy.post50||[];
+    if(!blocks.length)return {stat:policy.primary,cycle:null};
+    if(blocks.length===1)return {stat:blocks[0].stat,cycle:null};
+    character.storyProgression=character.storyProgression&&typeof character.storyProgression==="object"?character.storyProgression:{};
+    const cycle=character.storyProgression.post50SPCycle=character.storyProgression.post50SPCycle&&typeof character.storyProgression.post50SPCycle==="object"
+      ?character.storyProgression.post50SPCycle:{blockIndex:0,investedInBlock:0};
+    cycle.blockIndex=Math.max(0,Math.floor(Number(cycle.blockIndex)||0))%blocks.length;
+    cycle.investedInBlock=Math.max(0,Math.floor(Number(cycle.investedInBlock)||0));
+    const block=blocks[cycle.blockIndex];
+    if(cycle.investedInBlock>=block.sp){cycle.blockIndex=(cycle.blockIndex+1)%blocks.length;cycle.investedInBlock=0;}
+    return {stat:blocks[cycle.blockIndex].stat,cycle,block:blocks[cycle.blockIndex]};
+  }
+  function advanceStoryCharacterSPCycle(target){
+    if(!target?.cycle||!target.block)return;
+    target.cycle.investedInBlock++;
+    if(target.cycle.investedInBlock>=target.block.sp){
+      const blocks=STORY_SP_POLICIES[target.key]?.post50||[];
+      target.cycle.blockIndex=(target.cycle.blockIndex+1)%Math.max(1,blocks.length);
+      target.cycle.investedInBlock=0;
+    }
+  }
   function autoInvestCharacterSP(character,amount=1,{stack=false}={}){
     ensureCharacterStats(character);const points=Math.min(character.sp,Math.max(0,Math.floor(Number(amount)||0))),invested=[];
     const isVlad=character.storyCharacterKey==="vlad_soara";
+    const storyPolicy=STORY_SP_POLICIES[character.storyCharacterKey]||null;
     for(let i=0;i<points;i++){
-      let stat=null;
-      if(isVlad){
+      let stat=null,storyCycleTarget=null;
+      if(storyPolicy){
+        storyCycleTarget=storyCharacterSPTarget(character,storyPolicy);
+        storyCycleTarget.key=character.storyCharacterKey;
+        stat=storyCycleTarget.stat;
+      }else if(isVlad){
         const progression=character.classProgression||{},currentClass=window.GameSkillCatalogue?.classes?.[progression.currentClassId];
         const isAuraKnight=currentClass?.className==="Aura Knight"||
           ((progression.previousClasses||[]).some(item=>item?.className==="Swordsman")&&character.className==="Aura Knight");
@@ -2752,6 +2823,7 @@
       }
       if(!stat)break;
       const result=investCharacterStat(character,stat,1);invested.push({stat,advancements:result.advancements});
+      if(storyPolicy&&storyCycleTarget?.cycle)advanceStoryCharacterSPCycle(storyCycleTarget);
       if(isVlad&&String(character.statRanks.Mana||"F").toUpperCase()==="S"&&
         (character.className==="Aura Knight"||window.GameSkillCatalogue?.classes?.[character.classProgression?.currentClassId]?.className==="Aura Knight")&&stat!=="Mana"){
         const cycle=character.storyProgression?.postManaCycle;
@@ -3100,6 +3172,7 @@
       window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
       if(oldClassId!==character.classProgression.currentClassId){
         if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
+        applyStoryCharacterWeaponPolicy(character,true);
         assignPreferredWeaponLoadout(character,true);
         syncCharacterOverallRank(character);
       }
@@ -3628,7 +3701,9 @@
     if(!window.GameItemCatalog?.list)return null;
     const preferences=preferredWeaponTypesForUnit(unit);
     const roster=window.GameSkillCatalogue?.classes?.[unit?.classProgression?.currentClassId||unit?.classId];
-    const dualTypes=Array.isArray(roster?.dualWieldWeaponTypes)?roster.dualWieldWeaponTypes:[];
+    const dualTypes=Array.isArray(unit.storyDualWieldWeaponTypes)&&unit.storyDualWieldWeaponTypes.length>1
+      ?unit.storyDualWieldWeaponTypes
+      :(Array.isArray(roster?.dualWieldWeaponTypes)?roster.dualWieldWeaponTypes:[]);
     const main=rightHandItem(unit);
     if(main&&!force){
       if(dualTypes.length>1&&!leftHandItem(unit)){
@@ -5162,11 +5237,11 @@ function blockRatingFor(unit,category="melee") {
   }
   function adventurerClassRoster(rank){
     const classes=Object.values(window.GameSkillCatalogue?.classes||{}),requested=String(rank||"F").toUpperCase();
-    const valid=cls=>!!cls?.statRanks&&["Magic","Mana","Body","Power","Knowledge"].every(stat=>["F","E","D","C","B","A","S"].includes(String(cls.statRanks[stat]||"").toUpperCase()))&&
+    const valid=cls=>cls?.storyOnly!==true&&!!cls?.statRanks&&["Magic","Mana","Body","Power","Knowledge"].every(stat=>["F","E","D","C","B","A","S"].includes(String(cls.statRanks[stat]||"").toUpperCase()))&&
       Array.isArray(cls.statInvestmentPriority)&&cls.statInvestmentPriority.length===5&&new Set(cls.statInvestmentPriority).size===5;
-    const matching=classes.filter(c=>String(c.rank||"F").toUpperCase()===requested&&valid(c));
+    const matching=classes.filter(c=>c.storyOnly!==true&&String(c.rank||"F").toUpperCase()===requested&&valid(c));
     if(matching.length)return matching[Math.floor(Math.random()*matching.length)];
-    const unprofiled=classes.filter(c=>String(c.rank||"F").toUpperCase()===requested);
+    const unprofiled=classes.filter(c=>c.storyOnly!==true&&String(c.rank||"F").toUpperCase()===requested);
     if(unprofiled.length)return unprofiled[Math.floor(Math.random()*unprofiled.length)];
     return null;
   }
@@ -5182,13 +5257,18 @@ function blockRatingFor(unit,category="melee") {
     return {firstName:first,lastName:last,name:first+" "+last};
   }
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
-    const requestedClass=options.className
-      ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===String(options.className).toLowerCase())
-      :null;
-    if(options.className&&!requestedClass)throw new Error("Required story class is unavailable: "+options.className+".");
+    const requestedClass=options.classId
+      ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.classId||"")===String(options.classId))
+      :options.className
+        ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===String(options.className).toLowerCase())
+        :null;
+    if((options.className||options.classId)&&!requestedClass)
+      throw new Error("Required story class is unavailable: "+String(options.className||options.classId)+".");
+    if(options.className&&requestedClass&&String(requestedClass.className||"").toLowerCase()!==String(options.className).toLowerCase())
+      throw new Error("Story class ID and requested name do not match for "+options.className+".");
     const cls=requestedClass||adventurerClassRoster(classRank);
     if(requestedClass&&String(requestedClass.rank).toUpperCase()!==String(classRank).toUpperCase())
-      throw new Error("Story class rank does not match the requested rank for "+options.className+".");
+      throw new Error("Story class rank does not match the requested rank for "+String(options.className||options.classId)+".");
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);
     const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
@@ -5798,12 +5878,169 @@ function blockRatingFor(unit,category="melee") {
     throw new Error("Unknown diplomatic action.");
   }
 
+  const STORY_CHARACTER_SPAWNS=Object.freeze([
+    {key:"holo_william",id:"story-holo-william",name:"Holo William",firstName:"Holo",lastName:"William",origin:"Japanese",classRank:"C",className:"High Medic",morality:90,preWeaponTypes:["Staff"]},
+    {key:"sung_jin_woo",id:"story-sung-jin-woo",name:"Sung Jin-Woo",firstName:"Sung",lastName:"Jin-Woo",sex:"Male",origin:"Korean",classRank:"F",className:"The Weakest Hunter",morality:60,preWeaponTypes:["Dagger"],dualWeaponTypes:["Dagger","Dagger"]},
+    {key:"cellinia_texas",id:"story-cellinia-texas",name:"Cellinia Texas",firstName:"Cellinia",lastName:"Texas",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:50,preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],reservePartySlot:true},
+    {key:"long_haochen",id:"story-long-haochen",name:"Long Haochen",firstName:"Long",lastName:"Haochen",origin:"Japanese",classRank:"E",className:"Knight",classId:"story_knight",morality:90,preWeaponTypes:["Sword and Shield"],postWeaponTypes:["Long Sword"],postDualWeaponTypes:["Long Sword","Long Sword"]},
+    {key:"tang_san",id:"story-tang-san",name:"Tang San",firstName:"Tang",lastName:"San",sex:"Male",origin:"Korean",classRank:"C",randomStyle:"control",morality:90,preWeaponTypes:["War Hammer"]},
+    {key:"ryomen_sukuna",id:"story-ryomen-sukuna",name:"Ryomen Sukuna",firstName:"Ryomen",lastName:"Sukuna",sex:"Male",origin:"Japanese",classRank:"B",randomStyle:"debuffer",morality:10,preWeaponTypes:["Wand"]},
+    {key:"lappland_saluzzo",id:"story-lappland-saluzzo",name:"Lappland Saluzzo",firstName:"Lappland",lastName:"Saluzzo",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:40,sameCountryAs:"cellinia_texas",preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],samePartyAs:"cellinia_texas"}
+  ]);
+  function selectStoryStartingClass(rank,style){
+    const classes=Object.values(window.GameSkillCatalogue?.classes||{});
+    const candidates=classes.filter(cls=>{
+      if(!cls||cls.storyOnly===true||String(cls.rank||"").toUpperCase()!==String(rank).toUpperCase())return false;
+      const active=Array.isArray(cls.active)?cls.active:[];
+      const controls=active.filter(skill=>String(skill?.actionType||"").toLowerCase()==="control").length;
+      const debuffs=active.filter(skill=>String(skill?.actionType||"").toLowerCase()==="debuff").length;
+      const profile=window.GameClassSkillProfiles?.[cls.classId]||cls.skillIdentity||{};
+      const description=[cls.className,profile.focus,profile.ultimate,profile.prohibited].join(" ").toLowerCase();
+      if(style==="control")return controls>=2&&(String(cls.category||"")==="Support"||/control|contain|binding|snare|entangl|root|suppress|gravity|illusion|web/.test(description));
+      return debuffs>=2&&(String(cls.category||"")==="Support"||/debuff|curse|hex|plague|doom|poison|weaken|afflict|suppress|silence/.test(description));
+    });
+    const fallback=candidates.length?candidates:classes.filter(cls=>{
+      if(!cls||cls.storyOnly===true||String(cls.rank||"").toUpperCase()!==String(rank).toUpperCase()||String(cls.category||"")!=="Support")return false;
+      const active=Array.isArray(cls.active)?cls.active:[];
+      return active.filter(skill=>String(skill?.actionType||"").toLowerCase()===(style==="control"?"control":"debuff")).length>=2;
+    });
+    const ordered=fallback.slice().sort((a,b)=>String(a.classId).localeCompare(String(b.classId)));
+    if(!ordered.length)throw new Error("No eligible "+rank+"-rank "+style+" story starting class exists in the loaded class catalogue.");
+    return ordered[Math.floor(Math.random()*ordered.length)];
+  }
+  function storyCharacterSpec(key){return STORY_CHARACTER_SPAWNS.find(spec=>spec.key===key)||null;}
+  function applyStoryCharacterWeaponPolicy(character,force=false){
+    const spec=storyCharacterSpec(character?.storyCharacterKey);
+    if(!spec)return null;
+    const promoted=storyCharacterPromoted(character);
+    const preferred=promoted&&Array.isArray(spec.postWeaponTypes)?spec.postWeaponTypes:spec.preWeaponTypes;
+    const dual=promoted&&Array.isArray(spec.postDualWeaponTypes)?spec.postDualWeaponTypes:spec.dualWeaponTypes;
+    character.preferredWeaponTypes=Array.isArray(preferred)?preferred.slice():[];
+    if(Array.isArray(dual)&&dual.length>1)character.storyDualWieldWeaponTypes=dual.slice();
+    else delete character.storyDualWieldWeaponTypes;
+    return assignPreferredWeaponLoadout(character,force);
+  }
+  function storyCountryHasPartyCapacity(registry,country,characterKey){
+    const limit=characterKey==="cellinia_texas"?19:20;
+    return (country?.partyIds||[]).some(id=>{
+      const party=registry.parties?.[String(id)];
+      return party&&Array.isArray(party.memberIds)&&party.memberIds.length<limit;
+    });
+  }
+  function chooseStoryCountry(registry,spec){
+    if(spec.sameCountryAs){
+      const linked=registry.adventurers?.[registry.storyCharacters?.[spec.sameCountryAs]];
+      return linked?registry.countries?.[linked.countryId]||null:null;
+    }
+    const countries=Object.values(registry.countries||{}).filter(country=>
+      String(country.origin||"").trim().toLowerCase()===spec.origin.toLowerCase()&&
+      Number(country.reservePopulation||0)>=(storyCountryHasPartyCapacity(registry,country,spec.key)?1:2)
+    ).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    if(!countries.length)return null;
+    const withParty=countries.filter(country=>storyCountryHasPartyCapacity(registry,country,spec.key));
+    const choices=withParty.length?withParty:countries;
+    return choices[Math.floor(Math.random()*choices.length)];
+  }
+  function findStoryParty(registry,country,spec){
+    if(spec.samePartyAs){
+      const linked=registry.adventurers?.[registry.storyCharacters?.[spec.samePartyAs]];
+      return linked?.partyId?registry.parties?.[linked.partyId]||null:null;
+    }
+    const limit=spec.key==="cellinia_texas"?19:20;
+    const parties=(country.partyIds||[]).map(id=>registry.parties?.[String(id)]).filter(party=>
+      party&&Array.isArray(party.memberIds)&&party.memberIds.length<limit
+    ).sort((a,b)=>a.memberIds.length-b.memberIds.length||String(a.id).localeCompare(String(b.id)));
+    return parties[0]||null;
+  }
+  function removeStoryMemberFromParty(registry,member){
+    const old=member?.partyId?registry.parties?.[member.partyId]:null;
+    if(!old)return;
+    old.memberIds=(old.memberIds||[]).filter(id=>String(id)!==String(member.id));
+    if(String(old.leaderId||"")===String(member.id))old.leaderId=old.memberIds[0]||null;
+    member.partyId=null;
+  }
+  function ensureLapplandBond(s,lappland,cellinia){
+    if(!lappland||!cellinia)return;
+    getRelationship(s,lappland.id,cellinia.id);
+    getRelationship(s,cellinia.id,lappland.id);
+  }
+  function ensureRemainingStoryAdventurers(s,registry){
+    registry.storyCharacters=registry.storyCharacters&&typeof registry.storyCharacters==="object"?registry.storyCharacters:{};
+    const requiredOrigins=["Russian","Japanese","Korean","Italian"];
+    const availableOrigins=new Set(Object.values(registry.countries||{}).map(country=>String(country.origin||"").trim().toLowerCase()));
+    if(!requiredOrigins.every(origin=>availableOrigins.has(origin.toLowerCase())))return null;
+    for(const spec of STORY_CHARACTER_SPAWNS){
+      const mappedId=registry.storyCharacters[spec.key];
+      const mapped=mappedId?registry.adventurers?.[String(mappedId)]||null:null;
+      const found=mapped||Object.values(registry.adventurers||{}).find(member=>member?.storyCharacterKey===spec.key)||null;
+      if(mappedId&&!mapped)continue; // A dangling identity record means this character was already consumed; never respawn it.
+      if(found){
+        registry.storyCharacters[spec.key]=found.id;
+        found.morality=spec.morality;
+        found.storyProgression=found.storyProgression&&typeof found.storyProgression==="object"?found.storyProgression:{};
+        if(!found.storyProgression.startingClassId)found.storyProgression.startingClassId=String(found.classProgression?.previousClasses?.[0]?.classId||found.classProgression?.currentClassId||found.classId||"");
+        applyStoryCharacterWeaponPolicy(found,false);
+        if(spec.key==="lappland_saluzzo"){
+          const cellinia=registry.adventurers?.[registry.storyCharacters.cellinia_texas];
+          const target=cellinia?.partyId?registry.parties?.[cellinia.partyId]:null;
+          if(target&&found.partyId!==target.id){
+            removeStoryMemberFromParty(registry,found);
+            if(!assignAdventurerToParty(registry,found,target))throw new Error("Lappland Saluzzo could not rejoin Cellinia Texas's persistent party.");
+          }
+          ensureLapplandBond(s,found,cellinia);
+        }
+        continue;
+      }
+      const country=chooseStoryCountry(registry,spec);
+      if(!country)throw new Error("A "+spec.origin+" country with reserve Adventurers is required to spawn "+spec.name+".");
+      let party=findStoryParty(registry,country,spec);
+      if(spec.samePartyAs&&!party)throw new Error("Cellinia Texas must have a persistent party before Lappland Saluzzo spawns.");
+      let cls=spec.classId
+        ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.classId||"")===spec.classId)
+        :spec.className
+          ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===spec.className.toLowerCase())
+          :null;
+      if(spec.randomStyle)cls=selectStoryStartingClass(spec.classRank,spec.randomStyle);
+      if(!cls||String(cls.rank||"").toUpperCase()!==spec.classRank)
+        throw new Error("The required starting class for "+spec.name+" is missing or has the wrong rank.");
+      const member=makePersistentAdventurer(s,registry,country,spec.classRank,{
+        id:spec.id,classId:cls.classId,className:cls.className,name:spec.name,firstName:spec.firstName,lastName:spec.lastName,
+        ...(spec.sex?{sex:spec.sex}:{}),storyCharacterKey:spec.key
+      });
+      member.morality=spec.morality;
+      member.storyProgression=member.storyProgression&&typeof member.storyProgression==="object"?member.storyProgression:{};
+      member.storyProgression.startingClassId=cls.classId;
+      registry.storyCharacters[spec.key]=member.id;
+      applyStoryCharacterWeaponPolicy(member,true);
+      const companion=!party?makePersistentAdventurer(s,registry,country,rollAdventurerClassRank()):null;
+      const reserveCost=party?1:2;
+      if(Number(country.reservePopulation||0)<reserveCost)throw new Error("Insufficient reserve Adventurers to materialize "+spec.name+".");
+      country.reservePopulation=Math.max(0,Number(country.reservePopulation)-reserveCost);
+      registry.totalReserves=Math.max(0,Number(registry.totalReserves||0)-reserveCost);
+      materializeReserveAdventurerRank(s,country,member);
+      if(companion)materializeReserveAdventurerRank(s,country,companion);
+      country.activePopulation=Math.max(0,Number(country.activePopulation)||0)+reserveCost;
+      country.activeAdventurerCount=Math.max(0,Number(country.activeAdventurerCount)||0)+reserveCost;
+      registry.totalActive=Math.max(0,Number(registry.totalActive)||0)+reserveCost;
+      if(party){
+        if(!assignAdventurerToParty(registry,member,party))throw new Error("Could not add "+spec.name+" to a persistent Adventurer party.");
+      }else{
+        createPersistentParty(s,registry,country,[member,companion],country.partyIds.length);
+      }
+      syncCountryOrderAdventurers(s,country);
+      if(spec.key==="lappland_saluzzo"){
+        const cellinia=registry.adventurers?.[registry.storyCharacters.cellinia_texas];
+        ensureLapplandBond(s,member,cellinia);
+      }
+    }
+    return registry.storyCharacters;
+  }
   function ensureVladSoaraSpawned(s,registry){
     registry.storyCharacters=registry.storyCharacters&&typeof registry.storyCharacters==="object"?registry.storyCharacters:{};
     const existingId=registry.storyCharacters.vlad_soara;
     const existing=(existingId&&registry.adventurers[String(existingId)])||
       Object.values(registry.adventurers||{}).find(character=>character?.storyCharacterKey==="vlad_soara");
-    if(existing){registry.storyCharacters.vlad_soara=existing.id;return existing;}
+    if(existing){existing.morality=90;registry.storyCharacters.vlad_soara=existing.id;return existing;}
     const eligibleRussianCountries=Object.values(registry.countries||{}).filter(country=>{
       if(String(country.origin||"").trim().toLowerCase()!=="russian")return false;
       const hasParty=(country.partyIds||[]).some(id=>{
@@ -5820,6 +6057,7 @@ function blockRatingFor(unit,category="melee") {
       id:"story-vlad-soara",className:"Swordsman",name:"Vlad Soara",firstName:"Vlad",lastName:"Soara",sex:"Male",
       storyCharacterKey:"vlad_soara"
     });
+    vlad.morality=90;
     if(party){
       country.reservePopulation=Math.max(0,Number(country.reservePopulation)-1);
       materializeReserveAdventurerRank(s,country,vlad);
@@ -5847,6 +6085,7 @@ function blockRatingFor(unit,category="melee") {
     const o=ensureOrderSystems(s),registry=o.namedAdventurers;
     if(registry.initialized){
       ensureVladSoaraSpawned(s,registry);
+      ensureRemainingStoryAdventurers(s,registry);
       for(const country of Object.values(registry.countries||{}))ensureCountryGuilds(s,country);
       for(const party of Object.values(registry.parties||{}))assignPartyToCountryGuild(s,party);
       initializeDiplomacy(s,countries);
@@ -5902,6 +6141,7 @@ function blockRatingFor(unit,category="melee") {
       }
     }
     ensureVladSoaraSpawned(s,registry);
+    ensureRemainingStoryAdventurers(s,registry);
     registry.initialized=true;registry.initializedTurn=s.meta?.turn||1;registry.initializedDay=Number(s.meta?.day)||1;
     initializeDiplomacy(s,countries);
     const summary={countries:Object.keys(registry.countries).length,active:registry.totalActive,reserves:registry.totalReserves,parties:Object.keys(registry.parties).length};
@@ -5977,8 +6217,17 @@ function blockRatingFor(unit,category="melee") {
   }
   function partyForAdventurer(registry,character){return character?.partyId?registry.parties[character.partyId]||null:null;}
   function assignAdventurerToParty(registry,character,party){
-    if(!character||!party||party.memberIds.length>=20)return false;
-    if(!party.memberIds.includes(character.id))party.memberIds.push(character.id);
+    if(!character||!party)return false;
+    if(character.storyCharacterKey==="lappland_saluzzo"){
+      const cellinia=registry.adventurers?.[registry.storyCharacters?.cellinia_texas];
+      const celliniaParty=cellinia?.partyId?registry.parties?.[cellinia.partyId]:null;
+      if(celliniaParty)party=celliniaParty;
+    }
+    const limit=character.storyCharacterKey==="cellinia_texas"?19:20;
+    if(!Array.isArray(party.memberIds))party.memberIds=[];
+    const alreadyInParty=party.memberIds.some(id=>String(id)===String(character.id));
+    if(!alreadyInParty&&Number(party.memberIds.length||0)>=limit)return false;
+    if(!alreadyInParty)party.memberIds.push(character.id);
     character.partyId=party.id;character.status="active";
     const country=registry.countries[character.countryId];if(country&&!country.adventurerIds.includes(character.id))country.adventurerIds.push(character.id);
     if(!party.leaderId)party.leaderId=character.id;
@@ -7693,6 +7942,14 @@ function blockRatingFor(unit,category="melee") {
     const record=ensureVeterancyRecord(character),points=record.veterancySP;
     if(points<=0||character.id==="player"||character.isDemonLord===true)return {spent:0,remaining:points,invested:[]};
     if(isAdventurerVeterancyCharacter(character)){
+      if(character.storyCharacterKey==="vlad_soara"||STORY_SP_POLICIES[character.storyCharacterKey]){
+        ensureCharacterStats(character);
+        const normalSP=character.sp;character.sp=points;
+        const result=autoInvestCharacterSP(character,points);
+        const spent=result.spent;character.sp=normalSP;
+        record.veterancySP=Math.max(0,points-spent);character.veterancySP=record.veterancySP;
+        return {spent,remaining:record.veterancySP,invested:result.invested};
+      }
       const classId=String(character.classProgression?.currentClassId||character.classId||"");
       const roster=window.GameSkillCatalogue?.classes?.[classId],priority=roster?.statInvestmentPriority;
       const valid=Array.isArray(priority)&&priority.length===5&&new Set(priority).size===5&&priority.every(stat=>CHARACTER_STAT_NAMES.includes(stat));
@@ -12271,6 +12528,7 @@ function blockRatingFor(unit,category="melee") {
 const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     "level","characterLevel","rank","overallRank","classRank",
     "xp","totalXP","totalXp","xpNext","xpProgressionType","sp","storyCharacterKey","storyProgression",
+    "preferredWeaponTypes","storyDualWieldWeaponTypes",
     "stats","statRanks","statInvestment","statProgress","statPoints","allocatedStats","attributes",
     "evolution","evolutionMilestones","evolutionHistory","evolutionRootId","evolvesFrom","evolvesTo",
     "unitKey","creatureDefinitionId","baseXP","name","role","classId","className","classCategory",

@@ -4844,6 +4844,51 @@
   Object.assign(profiles["tang_sect"],{className:"Tang Sect",category:"Support",focus:"plant/web control and poison specialist; War Hammer techniques, scaling control and one free revival",prohibited:"No stronger-enemy full-skill unlock; no non-SSR-style general weapon magic",ultimate:"Frozen Time: stun all visible enemies",personality:"patient / cunning / strategic"});
   Object.assign(profiles["arbiter_of_the_covenant"],{className:"Arbiter of the Covenant",category:"Support",focus:"restriction specialist; imposes costly conditions on allies or crippling restrictions on enemies in exchange for powerful benefits",prohibited:"No standalone unrestricted buffs; every covenant pairs benefit with a meaningful restriction",ultimate:"Domain Expansion - Certain Verdict: guarantee allied attacks hit while preserving ordinary block/armor",personality:"authoritative / calculating / uncompromising"});
 
+
+  // STORY_ONLY_CLASS_THE_WEAKEST_HUNTER_20261229
+  // Intentionally underpowered F-rank assassin. Runtime-only so ordinary
+  // Adventurer generation and generic class rolls cannot select this class.
+  const weakestHunterProfile = {
+    className:"The Weakest Hunter",category:"Physical Fighter",
+    focus:"untrained dagger assassin; favors stealth, ambushes and backstabs but uses weak, hesitant strikes",
+    prohibited:"No healing, spell artillery, heavy weapons, or advanced combat techniques",
+    ultimate:"Desperate Backstab: a clumsy close-range dagger attempt with modest damage",
+    personality:"cautious / nervous / opportunistic / evasive",
+    archetype:"assassin",
+    statRanks:{Magic:"F",Mana:"F",Body:"F",Power:"F",Knowledge:"F"},
+    statInvestmentPriority:["Power","Body","Knowledge","Mana","Magic"],
+    weaponTypes:["Dagger"],dualWieldWeaponTypes:["Dagger","Dagger"],
+    activeSkillTypes:["physical","physical","physical","physical","physical","physical","physical","physical","physical","physical"],
+    activeSkillNames:[
+      "Unsteady Dagger Jab","Desperate Backstab","Poorly Timed Ambush","Shallow Side Cut","Hesitant Twin Stab",
+      "Clumsy Opening Strike","Panic Retreat Cut","Untrained Kidney Thrust","Last-Ditch Dagger Rush","Backstab from Cover"
+    ],
+    passiveSkillNames:[
+      "Uncertain Grip","Nervous Footwork","Basic Concealment","Poorly Learned Anatomy","Hesitant Approach",
+      "Unsteady Balance","Faint Presence","Survival Instinct","Inconsistent Aim","Untrained Opportunist"
+    ],
+    ultimateSkillNames:[
+      "Desperate Backstab","A Hunter's Last Chance","Unsteady Twin Strike","Panic-Fueled Ambush","The Weakest's Gamble"
+    ],
+    activeSkillOverrides:[
+      {damageMultiplier:0.46,accuracy:58,range:1},
+      {damageMultiplier:0.50,accuracy:62,range:1},
+      {damageMultiplier:0.42,accuracy:55,range:1},
+      {damageMultiplier:0.48,accuracy:60,range:1},
+      {damageMultiplier:0.52,accuracy:58,range:1},
+      {damageMultiplier:0.44,accuracy:56,range:1},
+      {damageMultiplier:0.40,accuracy:54,range:1},
+      {damageMultiplier:0.50,accuracy:61,range:1},
+      {damageMultiplier:0.54,accuracy:60,range:1},
+      {damageMultiplier:0.58,accuracy:64,range:1}
+    ],
+    skillPreferences:{physical:55,control:12,support:4,spell:0,ranged:5},
+    personalityType:"cautious",
+    ai:["flank",34,92,38,24,90,95,8,12,18,28,62],
+    prefs:{physical:55,control:12,support:4,spell:0,ranged:5}
+  };
+  profiles["the_weakest_hunter"] = weakestHunterProfile;
+
   // APPROVED_S_RANK_EXTENSION_20261229
   // Additive, data-driven S-rank class identities. All skills use the existing
   // standard skill/ultimate resolver, existing resources and registered statuses.
@@ -5395,29 +5440,64 @@
     rank:"S",class_rank:"S",personality:spec.personality,personalityType:spec.personalityType,
     playstyle:classPlaystyleFromTheme(spec),skill_preferences:{...spec.prefs}
   }));
+
+  const weakestHunterRow = {
+    id:"the_weakest_hunter",class_name:"The Weakest Hunter",
+    broad_category:"Physical Fighter",category:"Physical Fighter",
+    rank:"F",class_rank:"F",storyOnly:true,
+    skill_profile:JSON.parse(JSON.stringify(weakestHunterProfile)),
+    playstyle:classPlaystyleFromTheme({...weakestHunterProfile,id:"the_weakest_hunter"}),
+    skill_preferences:{...weakestHunterProfile.prefs}
+  };
+  // Main's generic Knight is C-rank. Long Haochen's specification is E-rank,
+  // so give him a separate story-only copy of the Knight archetype rather than
+  // changing the global class or altering generic Adventurer progression.
+  const storyKnightProfile = {
+    ...JSON.parse(JSON.stringify(profiles["knight"])),
+    className:"Knight",
+    category:"Tank",
+    focus:"E-rank longsword-and-shield Knight; basic charges, disciplined cuts and guard",
+    personality:"honourable / protective / earnest",
+    personalityType:"guardian",
+    archetype:"tank",
+    ai:["front",62,86,72,92,18,14,48,96,28,82,86],
+    prefs:{tank:88,physical_fighter:68,physical:72,support:72,defensive:94,control:58,shielding:92,buff:40}
+  };
+  profiles["story_knight"] = storyKnightProfile;
+  const storyKnightRow = {
+    id:"story_knight",class_name:"Knight",
+    broad_category:"Tank",category:"Tank",
+    rank:"E",class_rank:"E",storyOnly:true,
+    skill_profile:JSON.parse(JSON.stringify(storyKnightProfile)),
+    playstyle:classPlaystyleFromTheme({...storyKnightProfile,id:"story_knight"}),
+    skill_preferences:{...storyKnightProfile.prefs}
+  };
+  const storyOnlyRows = [weakestHunterRow,storyKnightRow];
+  const extensionRows = [...approvedSRankRows,...storyOnlyRows];
+
   const approvedSRankIds = new Set(approvedSRankRows.map(row=>row.id));
   if (approvedSRankRows.length!==31||approvedSRankIds.size!==31)
     throw new Error("The approved S-rank extension must contain 31 unique class identities.");
 
   const classCatalogueExtension = {
-    expectedBaseCount:240,expectedExtendedCount:271,rows:approvedSRankRows,
+    expectedBaseCount:240,expectedExtendedCount:273,rows:approvedSRankRows,storyOnlyRows,
     apply(catalogue) {
       if(!catalogue||!Array.isArray(catalogue.classes))
         throw new Error("A class catalogue with a classes array is required.");
       const normalizedClassId=row=>String(row?.id||row?.class_name||row?.className||row?.name||"")
         .trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
       const existing=new Set(catalogue.classes.map(normalizedClassId));
-      const already=approvedSRankRows.every(row=>existing.has(row.id));
-      if(already&&catalogue.classes.length===271)return catalogue;
+      const already=extensionRows.every(row=>existing.has(row.id));
+      if(already&&catalogue.classes.length===273)return catalogue;
       if(catalogue.classes.length!==240)
         throw new Error("S-rank extension expected 240 base classes; received "+catalogue.classes.length+".");
-      const collisions=approvedSRankRows.filter(row=>existing.has(row.id));
+      const collisions=extensionRows.filter(row=>existing.has(row.id));
       if(collisions.length)
         throw new Error("S-rank extension would duplicate class IDs: "+collisions.map(row=>row.id).join(", "));
-      catalogue.classes.push(...approvedSRankRows.map(row=>JSON.parse(JSON.stringify(row))));
+      catalogue.classes.push(...extensionRows.map(row=>JSON.parse(JSON.stringify(row))));
       const finalIds=catalogue.classes.map(normalizedClassId);
-      if(catalogue.classes.length!==271||finalIds.some(id=>!id)||new Set(finalIds).size!==finalIds.length)
-        throw new Error("S-rank extension did not produce 271 uniquely identified classes.");
+      if(catalogue.classes.length!==273||finalIds.some(id=>!id)||new Set(finalIds).size!==finalIds.length)
+        throw new Error("Class extension did not produce 273 uniquely identified classes.");
       return catalogue;
     }
   };

@@ -35,17 +35,17 @@ test("every live class has a matching authored identity profile", () => {
     }))));
     console.log("LIVE_CLASS_ROWS_END");
   }
-  assert.equal(classes.length, 271, "the shipped class catalogue contains the approved 271 classes");
-  assert.equal(Object.keys(profiles).length, 271, "the authored identity inventory has 271 rows");
+  assert.equal(classes.length, 273, "the runtime catalogue contains 271 canonical and two story-only classes");
+  assert.equal(Object.keys(profiles).length, 273, "the authored identity inventory has 273 rows");
   assert.deepEqual(missing.map(def => def.class_name || def.name), [], "every actual class ID must have an authored identity");
   assert.deepEqual(mismatched.map(def => def.class_name || def.name), [], "identity rows must refer to the exact shipped class name");
   assert.deepEqual(categoryMismatches.map(def => def.class_name || def.name), [], "every authored skill profile must match the live class category");
 });
 
-test("all 271 classes have individually authored five-stat baselines and individual investment priorities", () => {
+test("all 273 runtime class profiles (271 canonical plus two story-only) have individually authored five-stat baselines and individual investment priorities", () => {
   const expectedStats = ["Magic", "Mana", "Body", "Power", "Knowledge"];
-  assert.equal(Object.keys(profiles).length, 271);
-  assert.equal(Object.keys(catalogue.classes).length, 271);
+  assert.equal(Object.keys(profiles).length, 273);
+  assert.equal(Object.keys(catalogue.classes).length, 273);
   for (const [id, roster] of Object.entries(catalogue.classes)) {
     const profile = profiles[id];
     assert.ok(profile, id + " has a class identity profile");
@@ -151,7 +151,7 @@ test("specialization preserves earned stat progression and applies queued Vetera
 });
 
 test("every class has ten unique active skills, ten unique passives, and five unique class ultimates", () => {
-  assert.equal(Object.keys(catalogue.classes).length, 271);
+  assert.equal(Object.keys(catalogue.classes).length, 273);
   for (const roster of Object.values(catalogue.classes)) {
     assert.equal(roster.active.length, 10, roster.className + " active count");
     assert.equal(roster.passive.length, 10, roster.className + " passive count");
@@ -435,9 +435,9 @@ test("the 31 approved new S-rank identities have individually authored stats, sk
       }
     }
   }
-  assert.equal(source.classes.length,271);
-  assert.equal(Object.keys(profiles).length,271);
-  assert.equal(Object.keys(catalogue.classes).length,271);
+  assert.equal(source.classes.length,273);
+  assert.equal(Object.keys(profiles).length,273);
+  assert.equal(Object.keys(catalogue.classes).length,273);
 });
 
 test("approved dual-wield classes use the shared 65-percent hand model and explicit left-hand skills", () => {
@@ -511,4 +511,31 @@ test("ordinary Healers cannot resurrect dead characters and healer shields are l
   }
   assert.equal(catalogue.classes.divine_sacred_beast.rank, "SSR",
     "the only non-down-recovery resurrection exception is the SSR Divine Sacred Beast");
+});
+
+
+test("The Weakest Hunter is a weak F-rank story-only dual-dagger assassin", () => {
+  const hunter = catalogue.classes.the_weakest_hunter;
+  assert.ok(hunter, "The Weakest Hunter must be part of the runtime class catalogue");
+  assert.equal(hunter.className, "The Weakest Hunter");
+  assert.equal(hunter.rank, "F");
+  assert.equal(hunter.storyOnly, true);
+  assert.deepEqual(hunter.statRanks, { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" });
+  assert.deepEqual(hunter.statInvestmentPriority, ["Power", "Body", "Knowledge", "Mana", "Magic"]);
+  assert.deepEqual(hunter.preferredWeaponTypes, ["Dagger", "Dagger"]);
+  assert.deepEqual(hunter.dualWieldWeaponTypes, ["Dagger", "Dagger"]);
+  assert.equal(hunter.active.length, 10);
+  assert.ok(hunter.active.every(skill => skill.actionType === "physical" && Number(skill.damageMultiplier) <= 0.6),
+    "all active attacks should be deliberately weak physical dagger techniques");
+  assert.ok(hunter.skillIdentity?.focus?.toLowerCase().includes("backstab"));
+  assert.deepEqual(window.GameClassCatalogueExtension.storyOnlyRows?.map(row => row.id), ["the_weakest_hunter", "story_knight"]);
+  const knight = catalogue.classes.story_knight;
+  assert.ok(knight);
+  assert.equal(knight.className, "Knight");
+  assert.equal(knight.rank, "E");
+  assert.equal(knight.storyOnly, true);
+  assert.deepEqual(knight.statRanks, profiles.knight.statRanks,
+    "the story-only E-rank Knight reuses the existing Knight stat/skill archetype without changing generic Knight");
+  assert.equal(window.GameClassCatalogueExtension.rows.length, 31,
+    "only the 31 approved S-rank classes remain in the canonical S-rank extension");
 });

@@ -49,8 +49,8 @@
       throw new Error("The approved S-rank class extension is unavailable.");
     }
     extension.apply(catalogue);
-    if (catalogue.classes.length !== 271) {
-      throw new Error("The extended class catalogue must contain exactly 271 classes.");
+    if (catalogue.classes.length !== 273) {
+      throw new Error("The extended class catalogue must contain exactly 273 classes.");
     }
     const classIds = catalogue.classes.map(definition => String(
       definition?.id || definition?.class_name || definition?.className || definition?.name || ""
