@@ -587,6 +587,60 @@ test("a failed rewarded contract returns its reserved reward to the country", ()
   assert.equal(game.party.rewardBalanceCopper, 0);
 });
 
+
+test("a guild-funded country sabotage contract disables dungeon traps without starting a battle and reports to the country", () => {
+  const site = {
+    id: "sabotage-site", tileId: "C", name: "Trapped Catacombs",
+    ownerCountryId: "c2", rank: "E", resourceImpact: 0, xpZone: false,
+    lootPotential: 0, publicKnowledge: true, trapCount: 5,
+    rooms: Array.from({ length: 5 }, (_, i) => ({
+      id: "trap-room-" + i, template: "trap_spikes", kind: "trap",
+      name: "Spike Trap " + i, disabled: false, destroyed: false
+    }))
+  };
+  const game = fixture({
+    sourceReputation: 100,
+    sourceTreasury: 0,
+    sourceGuildCopper: 5000000,
+    sourceCountry: { nextRaidDecisionDay: 1 },
+    partyNextDecisionDay: 1,
+    partyOverrides: {
+      reputation: 100,
+      exploredDungeonIds: ["sabotage-site"],
+      worldTileId: "A"
+    },
+    memberOverrides: {
+      morality: 100,
+      playstyle: { tactical: { stealth_preference: 90 } }
+    },
+    dungeonSites: [site]
+  });
+  const seed = findSeed("world-operation-1|dungeon-sabotage", value => value < 0.5, 3);
+  const dispatch = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const request = game.world.expeditions.scheduler.requests[0];
+  assert.ok(request);
+  assert.equal(request.mission, "dungeon_sabotage");
+  assert.equal(request.guildId, "c1-guild-1");
+  assert.equal(request.status, "accepted");
+  assert.equal(dispatch.dispatches.length, 1);
+
+  const expeditionId = dispatch.dispatches[0].expeditionId;
+  const arrivalDay = game.world.expeditions.parties[expeditionId].arrivalDay;
+  game.setDay(arrivalDay);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, game.schedulerOptions(seed));
+
+  const operation = game.world.expeditions.scheduler.pendingOperations[request.operationId];
+  assert.equal(operation.status, "resolved");
+  assert.equal(operation.mission, "dungeon_sabotage");
+  assert.equal(operation.success, true);
+  assert.ok(operation.battleReport.trapsDestroyed > 0);
+  assert.ok(site.trapCount < 5);
+  const countryIntel = game.engineState.world.intelligence.order.countries.c1;
+  assert.ok(countryIntel.reports.some(report => report.type === "dungeon_sabotage" && report.targetId === "sabotage-site"));
+  assert.equal(game.engineState.world.intelligence.order.guilds["c1-guild-1"].reports, undefined);
+  assert.equal(game.party.worldRaidStatus, "idle");
+});
+
 test("an aggressive country can force a party to defend an important city and loses reputation", () => {
   const game = fixture({
     sourceReputation: 60,
