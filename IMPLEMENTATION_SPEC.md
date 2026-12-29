@@ -1,3 +1,48 @@
+## Current task — First-year named story-character autobattle protection (2026-12-29)
+
+**Status:** Approved; implementation in progress.
+**Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
+**Feature branch:** `feature/story-character-autobattle-protection-20261229`.
+**Requirements source:** User's explicit instruction and correction in the 2026-12-29 conversation.
+
+### Confirmed requirements
+
+1. Protect explicitly registered named story characters, identified by their stable `storyCharacterKey` / story-character registry identity. Do not protect every generated Adventurer merely because their names are persistent or `isNamedAdventurer` is true.
+2. Protection applies only during the first in-game year: global turns 1 through 1,095 inclusive (365 days × 3 turns/day). Normal death handling resumes from turn 1,096 onward. Use the existing global turn; do not add a timer or save field.
+3. Protection applies only to world/autobattle casualty calculations, for story characters on either side. It does not apply to player-controlled tactical dungeon combat, including raid combat the player personally fights through the Dungeon combat screen. The player may personally kill a story character during the first year.
+4. During victory, draw, or ordinary/serious defeat outcomes, preserve the normal autobattle casualty, HP-loss, and injury calculations, except that a protected story character cannot be killed. Do not force an escape for ordinary/serious defeat.
+5. During **Crushing Defeat** or **Wipe**, a protected story character always survives and flees, regardless of whether its side is wiped. Set its resulting HP to no more than 5% of its maximum HP (never heal it up to 5% if it already has less), retain its non-death progression/condition data, and add a severe battle injury. Its persistent Adventurer must be recorded alive, active/available after escape, and not included in death settlement.
+6. All other members of either side continue to use existing casualty calculations and settlement. After turn 1,095, story characters use the ordinary casualty and death calculations in every outcome.
+7. Do not change Demon Lord or Vassal protections, the player Demon Lord's death rules, or unrelated world-battle semantics.
+8. Do not change save formats, fields, schema/version, IndexedDB, cloud-save protocol, or migrations.
+
+### Acceptance criteria
+
+- A stable-key story character survives first-year autobattle with deterministic rolls that would otherwise kill them in a victory, draw, or serious-defeat result; non-protected party members still receive their ordinary casualty results.
+- A protected story character on either side of Crushing Defeat and Wipe is returned as escaped/alive, at no more than 5% max HP, with a severe injury; it is not listed as dead and is not passed to `recordAdventurerDeaths`.
+- In a first-year Crushing Defeat/Wipe with a protected story character, all other roster members retain the normal wipe/death results; a protected character does not prevent the party/operation outcome being a defeat or wipe.
+- At turn 1,095 protection remains active. At turn 1,096 the same character can die through normal autobattle calculations.
+- A generated named Adventurer without a story-character key receives no protection.
+- A player-controlled dungeon combat can still kill a protected story character during turn 1,095 and the normal persistent death settlement runs.
+- Scheduler sync of escaped story Adventurers leaves the canonical character alive and available, even when its other party members are dead.
+- Save/load remains compatible and no new persisted fields are required.
+- Focused tests, configured full Node test suite, JavaScript syntax checks, and embedded page-script syntax checks pass. Record actual results only after execution.
+
+### Approved implementation scope
+
+- `engine.js`: apply the protection only inside the existing world-autoresolve casualty resolver; distinguish Crushing Defeat/Wipe escape behavior from all other outcomes; preserve casualty accounting for everyone else; ensure escape/injury/HP and the report remain accurate.
+- `world-raid-scheduler.js`: ensure a protected escaped Adventurer is copied as living/available and excluded from persistent death synchronization; preserve normal party operation results.
+- `tests/world-autoresolve.test.cjs`: cover both sides, victory/draw/serious defeat death prevention, Crushing Defeat/Wipe forced escape, non-story controls, and the exact 1,095/1,096 boundary.
+- `tests/world-raid-scheduler.test.cjs` and/or `tests/named-adventurers.test.cjs`: cover scheduler persistence and ensure generated named Adventurers are not protected.
+- `tests/tactical-skill-ai.test.cjs` or the appropriate existing dungeon-raid regression: prove the player can still personally kill a protected story character in tactical dungeon combat during the protection period.
+- Update `SYSTEMS.md` and `DESIGN_DECISIONS.md` with the confirmed rule. Update this specification first, then `IMPLEMENTATION_LOG.md` with changed files and observed validation outcomes.
+
+### Save and compatibility impact
+
+No new save fields, format changes, migrations, IndexedDB changes, or cloud-save changes. Story identity already uses `storyCharacterKey` and the existing `storyCharacters` registry.
+
+---
+
 ## Current task — Vlad Soara S+ Aura Knight and immediate Power/Body investment (2026-12-29)
 
 **Status:** Implemented and CI-validated on the feature branch; PR #53 is open and unmerged.
