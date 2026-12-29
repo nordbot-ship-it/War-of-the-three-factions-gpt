@@ -6962,11 +6962,10 @@ function blockRatingFor(unit,category="melee") {
   }
   function adventurerReferenceAttackDamage(character){
     const hp=Math.max(1,Number(character?.maxHp)||Number(character?.hp)||45);
-    const level=Math.max(1,Number(character?.level)||1);
-    const levelScale=1+Math.max(0,level-1)*.015;
-    const rank=String(character?.rank||character?.overallRank||character?.classRank||"F").toUpperCase();
-    const rankScale=({F:1,E:1.08,D:1.16,C:1.28,B:1.42,A:1.58,S:1.75,"S+":1.85,SS:1.95,SSR:2})[rank]||1;
-    return Math.max(1,hp/3*levelScale*rankScale/Math.max(1,levelScale));
+    // A same-level, same-rank reference target is calibrated at three attacks to kill.
+    // Character max HP already reflects its current level/rank and is therefore the
+    // reference basis; do not re-apply rank or level multipliers a second time.
+    return Math.max(1,hp/3);
   }
   function awardAdventurerVeterancyContribution(character,track,amount,label="Adventurer contribution",metadata={}){
     if(!isAdventurerVeterancyCharacter(character))return {awarded:0,starsGained:0};
@@ -7008,7 +7007,7 @@ function blockRatingFor(unit,category="melee") {
     return true;
   }
   function addVeterancyXP(character,amount,label="Combat contribution",metadata={}){
-    if(!isVeterancyEligible(character))return {awarded:0,starsGained:0};
+    if(!isVeterancyEligible(character)||isAdventurerVeterancyCharacter(character))return {awarded:0,starsGained:0,reason:isAdventurerVeterancyCharacter(character)?"adventurer_uses_contribution_tracks":"not_eligible"};
     const record=ensureVeterancyRecord(character),gain=Math.max(0,Number(amount)||0);
     if(!gain)return {awarded:0,starsGained:0};
     const previousStars=record.stars;record.xp+=gain;
@@ -7123,7 +7122,7 @@ function blockRatingFor(unit,category="melee") {
     }else if(["control","debuff"].includes(kind)){
       scores.control+=score;scores.skillMagic+=(actionType==="spell"?score:0);scores.precision+=score;
     }
-    if(kind==="damage"&&isVeterancyEligible(affected)){
+    if(kind==="damage"&&isVeterancyEligible(affected)&&!isAdventurerVeterancyCharacter(affected)){
       const receivedXP=VETERANCY_CONTRIBUTION_XP.tanking*Math.log1p(amount/10);
       if(receivedXP>0)addVeterancyXP(affected,receivedXP,"damage absorbed",{turn});
       const defenderRecord=ensureVeterancyRecord(affected),defenderScores=defenderRecord.pendingBehaviorScores;
