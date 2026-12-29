@@ -268,6 +268,7 @@ test("hidden future world events remain hidden until an intelligence operation d
   assert.match(warning.summary, /magic may weaken/i);
 
   const country = initializeCountry(state, 30000);
+  country.intelCopper = 1000;
   const party = E.getAdventurerParties(state, country.id)[0];
   const humanMission = E.startAdventurerIntelOperation(state, {
     countryId: country.id, partyId: party.id, targetType: "world",
@@ -283,8 +284,9 @@ test("hidden future world events remain hidden until an intelligence operation d
 test("country scouting consumes country funds, ties up a real adventurer party, and returns an ORDER-only report", () => {
   const state = createState();
   const country = initializeCountry(state, 30000);
+  country.intelCopper = 1000;
   const party = E.getAdventurerParties(state, country.id)[0];
-  const originalTreasury = Math.max(500, Math.min(30000, Math.round(Math.sqrt(Number(country.currentPopulation)||0) * 10)));
+  const originalCopper = country.intelCopper;
   const mission = E.startAdventurerIntelOperation(state, {
     countryId: country.id,
     partyId: party.id,
@@ -295,10 +297,11 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
   });
 
   assert.equal(mission.status, "active");
-  assert.equal(mission.costZenny, 130);
+  assert.equal(mission.costCurrency, "copper");
+  assert.equal(mission.costAmount, 130);
   assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "intel_mission");
   assert.ok(party.memberIds.every(id => state.world.order.namedAdventurers.adventurers[id].availableForAdventure === false));
-  assert.equal(country.intelTreasury, originalTreasury - 130);
+  assert.equal(country.intelCopper, originalCopper - 130);
   assert.equal(E.getIntelligenceDashboard(state).reports.length, 0, "human reports must not leak into the Demon Lord dossier");
 
   state.meta.turn = mission.dueTurn;
@@ -315,6 +318,7 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
 test("a country party can investigate a witnessed missing adventurer and update only its country's prisoner dossier", () => {
   const state = createState();
   const country = initializeCountry(state, 30000);
+  country.intelCopper = 1000;
   const party = E.getAdventurerParties(state, country.id)[0];
   const captive = {
     id: "missing-lead-1",
@@ -353,15 +357,15 @@ test("a country party can investigate a witnessed missing adventurer and update 
   assert.equal(E.getMissingAdventurerIntelTargets(state, country.id).length, 0, "confirmed missing-adventurer leads disappear from the unresolved list");
 });
 
-test("guild guest Explore uses guild funds and delivers its report to the guild and its home country", () => {
+test("guild guest Explore spends its guild wallet and writes intelligence only to its home country", () => {
   const state = createState();
   const country = initializeCountry(state, 30000);
   const party = E.getAdventurerParties(state, country.id)[0];
   const guild = E.registerIntelligenceGuild(state, {
-    id: "test-guild",
+    id: country.guildIds[0],
     name: "Wayfarers Guild",
     partyId: party.id,
-    treasury: 1000
+    copper: 1000
   });
   const mission = E.startGuildGuestExplore(state, {
     countryId: country.id,
@@ -373,22 +377,24 @@ test("guild guest Explore uses guild funds and delivers its report to the guild 
     durationDays: 1
   });
   assert.equal(mission.objective, "exploration");
-  assert.equal(mission.costZenny, 105);
-  assert.equal(guild.treasury, 1000, "registration returns a copy; the persisted guild owns the debit");
-  assert.equal(state.world.intelligence.order.guilds[guild.id].treasury, 895);
+  assert.equal(mission.costCurrency, "copper");
+  assert.equal(mission.costAmount, 105);
+  assert.equal(guild.copper, 1000, "registration returns a copy; the persisted guild owns the debit");
+  assert.equal(state.world.intelligence.order.guilds[guild.id].copper, 895);
 
   state.meta.turn = mission.dueTurn;
   state.meta.day = 2;
   E.tickIntelOperations(state);
   assert.equal(state.world.intelligence.operations[mission.id].status, "returned");
-  assert.ok(state.world.intelligence.order.guilds[guild.id].reports.some(report => report.targetId === "old-crypt"));
-  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id));
+  assert.equal(state.world.intelligence.order.guilds[guild.id].reports, undefined, "Guilds must not own duplicate intelligence reports.");
+  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id && report.targetId === "old-crypt"));
   assert.equal(party.status, "active");
 });
 
 test("ORDER is blocked from dungeon raids during its opening disorganization, then exploration raids use combat and return reports", () => {
   const state = createState();
   const country = initializeCountry(state, 100000);
+  country.intelCopper = 100000;
   const parties = E.getAdventurerParties(state, country.id).filter(party => party.memberIds.length >= 4);
   assert.ok(parties.length > 0);
   const party = parties.sort((a, b) => b.memberIds.length - a.memberIds.length)[0];
@@ -438,36 +444,38 @@ test("Demon Lord knowledge can be shared as an unverified human rumor without au
 });
 
 
-test("guild guest Explore can pay for a real dungeon raid and receives only the returning party's observations", () => {
+test("guild guest Explore can pay for a real dungeon raid and writes one report to its country", () => {
   const state = createState();
   const country = initializeCountry(state, 100000);
   const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
   assert.ok(party);
   const guild = E.registerIntelligenceGuild(state, {
-    id: "exploration-guild", name: "Surveyors' Guild", partyId: party.id, treasury: 5000
+    id: country.guildIds[0], name: "Surveyors' Guild", partyId: party.id, copper: 5000
   });
   state.meta.day = 31;
-  const beforeFunds = state.world.intelligence.order.guilds[guild.id].treasury;
+  const beforeFunds = state.world.intelligence.order.guilds[guild.id].copper;
   E.startGuildGuestExplorationRaid(state, {
-    countryId: country.id, partyId: party.id, guildId: guild.id, dungeonRank: "F", distance: 0
+    countryId: country.id, partyId: party.id, guildId: guild.id, dungeonRank: "F", distance: 0,
+    costCurrency: "copper", costAmount: 100
   });
   assert.equal(state.combat.partyState.missionSource, "guild_guest");
   assert.equal(state.combat.partyState.guildId, guild.id);
-  assert.equal(state.world.intelligence.order.guilds[guild.id].treasury, beforeFunds - (40 + 3 * state.combat.enemies.filter(member => state.world.order.namedAdventurers.adventurers[member.id]).length));
+  assert.equal(state.world.intelligence.order.guilds[guild.id].copper, beforeFunds - 100);
   state.combat.partyState.visited.push("0,0", "1,0", "1,1");
   state.combat.playerPosition = { x: 9, y: 9 };
   state.player.position = { x: 9, y: 9 };
   for (const enemy of state.combat.enemies) enemy.position = { x: 0, y: 0 };
   const result = E.combatRetreat(state);
   assert.equal(result.success, true);
-  assert.ok(state.world.intelligence.order.guilds[guild.id].reports.some(report => report.objective === "exploration"));
-  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id));
+  assert.equal(state.world.intelligence.order.guilds[guild.id].reports, undefined, "The guild must not get a duplicate report copy.");
+  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id && report.objective === "exploration"));
   assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "active");
 });
 
 test("dungeon exploration reports do not reveal hidden rooms that the party did not find", () => {
   const state = createState();
   const country = initializeCountry(state, 100000);
+  country.intelCopper = 100000;
   const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
   assert.ok(party);
   state.meta.day = 31;
@@ -764,6 +772,8 @@ function setStrongDiplomaticAcceptance(state, country) {
 }
 
 function createCountryIntelReport(state, sourceCountryId, targetType, targetId, targetName) {
+  const sourceCountry = state.world.order.namedAdventurers.countries[sourceCountryId];
+  sourceCountry.intelCopper = Math.max(10000, Number(sourceCountry.intelCopper) || 0);
   const party = E.getAdventurerParties(state, sourceCountryId)[0];
   assert.ok(party, "The source country should have an adventurer party for field intelligence.");
   const ownerBefore = E.getOrderIntelligenceDashboard(state, sourceCountryId);
