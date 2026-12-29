@@ -332,7 +332,7 @@ test("approved rank expansion has the expected pools and excludes rejected class
   assert.equal(counts["SSR / Mage"], 1);
   assert.equal(counts["SSR / Healer"], 1);
   assert.equal(counts["SSR / Support"], 2);
-  assert.equal(source.classes.find(row => (row.id || row.class_id) === "aura_knight")?.rank, "S+");
+  assert.equal(catalogue.classes.aura_knight.rank, "S+");
   assert.equal(catalogue.classes.black_swordsman.rank, "S");
   assert.equal(catalogue.classes.black_swordsman.rank, "S");
   assert.equal(catalogue.classes.barren_fang.rank, "SS");
