@@ -9482,7 +9482,91 @@ function blockRatingFor(unit,category="melee") {
       }
     }
   }
+  const SHADOW_RANK_ORDER=["F","E","D","C","B","A","S","S+","SS","SSR"];
+  function shadowFullSummonCost(shadow){
+    const rank=String(shadow?.rank||shadow?.overallRank||"F").toUpperCase();
+    const index=Math.max(0,SHADOW_RANK_ORDER.indexOf(rank));
+    return 20+index*10;
+  }
+  function shadowRestorationCost(shadow){return Math.max(4,Math.ceil(shadowFullSummonCost(shadow)*.2));}
+  function captureShadowFromTarget(s,b,owner,target){
+    if(!owner||classIdOfUnit(owner)!=="shadow_monarch"||!target||target.isShadow||
+      target.isAdventurer===true||target.isNamedAdventurer===true||
+      !["defeated","dead"].includes(String(target.status||"")))return null;
+    const rank=String(target.rank||target.overallRank||"F").toUpperCase();
+    const rankIndex=SHADOW_RANK_ORDER.indexOf(rank);
+    const monarchIndex=SHADOW_RANK_ORDER.indexOf(String(owner.classRank||"SSR").toUpperCase());
+    if(rankIndex<0||rankIndex>=monarchIndex)return null;
+    owner.unsummonedShadows=Array.isArray(owner.unsummonedShadows)?owner.unsummonedShadows:[];
+    owner.activeShadows=Array.isArray(owner.activeShadows)?owner.activeShadows:[];
+    const sourceId=String(target.id||target.unitKey||target.creatureDefinitionId||target.name||"unknown");
+    if(owner.unsummonedShadows.some(shadow=>String(shadow.sourceId)===sourceId)||owner.activeShadows.some(shadow=>String(shadow.sourceId)===sourceId))return null;
+    const snapshot=clone(target);
+    for(const key of ["position","turnBP","battlePoints","currentTurn","downedAtTurn","downedAtRound","downedHp","lastDamagedById","lastHit"])
+      delete snapshot[key];
+    const entry={...snapshot,id:"shadow-"+owner.id+"-"+sourceId,shadowId:"shadow-"+owner.id+"-"+sourceId,
+      sourceId,originalName:target.name||target.species||target.unitKey||"Defeated Creature",
+      status:"unsummoned",rank,ownerId:owner.id,hp:Math.max(1,Number(target.maxHp)||Number(target.hp)||1),
+      maxHp:Math.max(1,Number(target.maxHp)||Number(target.hp)||1)};
+    owner.unsummonedShadows.push(entry);
+    if(b?.log)b.log.unshift(owner.name+" extracted "+entry.originalName+" as an eligible Shadow.");
+    return entry;
+  }
+  function shadowBattleRoster(owner,b,s){
+    return (b.enemies||[]).some(member=>member.id===owner.id)?b.enemies:(s.units||[]);
+  }
+  function summonShadowFromPool(s,b,owner,skill){
+    if(!owner||classIdOfUnit(owner)!=="shadow_monarch")return {summoned:0,manaSpent:0};
+    owner.unsummonedShadows=Array.isArray(owner.unsummonedShadows)?owner.unsummonedShadows:[];
+    owner.activeShadows=Array.isArray(owner.activeShadows)?owner.activeShadows:[];
+    const roster=shadowBattleRoster(owner,b,s);
+    let summoned=0,manaSpent=0;
+    const available=owner.unsummonedShadows.slice().sort((a,d)=>SHADOW_RANK_ORDER.indexOf(String(d.rank||"F").toUpperCase())-SHADOW_RANK_ORDER.indexOf(String(a.rank||"F").toUpperCase()));
+    for(const entry of available){
+      const cost=shadowFullSummonCost(entry);
+      if(Number(owner.mana||0)<cost)continue;
+      owner.mana=Math.max(0,Number(owner.mana||0)-cost);
+      owner.unsummonedShadows=owner.unsummonedShadows.filter(item=>item.shadowId!==entry.shadowId);
+      const shadow={...clone(entry),id:entry.shadowId||entry.id,isShadow:true,shadowOwnerId:owner.id,
+        status:"active",hp:Math.max(1,Number(entry.maxHp)||Number(entry.hp)||1),maxHp:Math.max(1,Number(entry.maxHp)||Number(entry.hp)||1),
+        mana:Number(entry.maxMana??entry.mana)||0,stamina:Number(entry.maxStamina??entry.stamina)||0,
+        partyId:owner.partyId||null,stackRootId:owner.stackRootId||owner.id,stackGroupId:owner.stackGroupId||owner.id,
+        position:{...(owner.position||b.playerPosition||{x:1,y:1})}};
+      owner.activeShadows.push(clone(shadow));roster.push(shadow);summoned++;manaSpent+=cost;
+    }
+    if(summoned&&b?.log)b.log.unshift(owner.name+" summoned "+summoned+" Shadow(s) from the unsummoned pool for "+manaSpent+" Mana.");
+    return {summoned,manaSpent};
+  }
+  function settleShadowDeaths(s,b){
+    const members=[...(b?.enemies||[]),...(s?.units||[])].filter(unit=>unit?.isShadow===true&&["dead","defeated"].includes(String(unit.status||"")));
+    for(const shadow of members){
+      const owner=[s.player,...(s.units||[]),...(b.enemies||[])].find(unit=>unit?.id===shadow.shadowOwnerId);
+      if(!owner||classIdOfUnit(owner)!=="shadow_monarch")continue;
+      owner.activeShadows=Array.isArray(owner.activeShadows)?owner.activeShadows:[];
+      owner.unsummonedShadows=Array.isArray(owner.unsummonedShadows)?owner.unsummonedShadows:[];
+      const stored=owner.activeShadows.find(entry=>String(entry.shadowId||entry.id)===String(shadow.id));
+      if(!stored)continue;
+      const cost=shadowRestorationCost(stored);
+      owner.activeShadows=owner.activeShadows.filter(entry=>String(entry.shadowId||entry.id)!==String(shadow.id));
+      if(Number(owner.mana||0)>=cost){
+        owner.mana=Math.max(0,Number(owner.mana||0)-cost);
+        const restored={...clone(stored),status:"active",hp:Math.max(1,Math.round(Number(stored.maxHp||stored.hp||1)*.35)),maxHp:Number(stored.maxHp||stored.hp||1)};
+        owner.activeShadows.push(restored);
+        if(b?.log)b.log.unshift(owner.name+" restored the fallen Shadow "+(stored.originalName||stored.name)+" for "+cost+" Mana.");
+      }else{
+        owner.unsummonedShadows.push({...clone(stored),status:"unsummoned"});
+        if(b?.log)b.log.unshift(owner.name+" could not afford to restore "+(stored.originalName||stored.name)+"; it returned to the unsummoned pool.");
+      }
+    }
+  }
+  function applyShadowMonarchActiveSkill(s,b,owner,skill){
+    if(!owner||classIdOfUnit(owner)!=="shadow_monarch"||skill?.shadowSummon!==true)return false;
+    const result=summonShadowFromPool(s,b,owner,skill);
+    if(!result.summoned&&b?.log)b.log.unshift(owner.name+" has no affordable Shadows in the unsummoned pool.");
+    return true;
+  }
   function restoreSSRCombatForms(s,b){
+    settleShadowDeaths(s,b);
     for(const unit of [...(b?.enemies||[]),...(s.units||[]),s.player].filter(Boolean)){
       if(unit.divineWolfForm&&unit.divineWolfStoredEquipment){
         unit.equipment=clone(unit.divineWolfStoredEquipment);
