@@ -343,6 +343,60 @@ test("approved rank expansion has the expected pools and excludes rejected class
   assert.ok(rejected.every(name => !source.classes.some(row => (row.class_name || row.name) === name)));
 });
 
+
+
+test("approved dual-wield classes use the shared 65-percent hand model and explicit left-hand skills", () => {
+  const dual = ["barren_fang","sword_god","menace"];
+  for (const id of dual) {
+    const roster = catalogue.classes[id];
+    assert.ok(roster, id + " exists");
+    assert.equal(roster.dualWieldWeaponTypes?.length, 2, id + " has a two-weapon class loadout");
+    assert.ok(roster.active.some(skill => skill.weaponHand === "left" && skill.requiredWeaponType),
+      id + " has at least one explicitly left-hand skill");
+    assert.ok(roster.active.filter(skill => skill.weaponHand !== "left").every(skill => skill.weaponHand === undefined || skill.weaponHand === "right"),
+      id + " defaults the remaining skills to the right hand");
+  }
+  assert.deepEqual(catalogue.classes.barren_fang.dualWieldWeaponTypes, ["Long Sword","Long Sword"]);
+  assert.deepEqual(catalogue.classes.sword_god.dualWieldWeaponTypes, ["Long Sword","Long Sword"]);
+  assert.deepEqual(catalogue.classes.menace.dualWieldWeaponTypes, ["Pistol","Axe"]);
+  assert.equal(catalogue.classes.menace.active.every(skill => Number(skill.costs?.mana || 0) === 0), true,
+    "Menace's ten active skills, including self-healing, use Stamina only");
+});
+
+test("non-SSR expansion classes use standard ultimate effects; Limitless uses existing effects", () => {
+  const ids = ["aura_knight","black_swordsman","barren_fang","singularity_sovereign","harbinger_of_annihilation",
+    "dragon_bastion","heaven_s_bastion","prism_arcanist","phoenix_chirurgeon","the_oppressor"];
+  for (const id of ids) {
+    const roster = catalogue.classes[id];
+    assert.ok(roster, id + " exists");
+    assert.notEqual(roster.rank, "SSR", id + " is not SSR");
+    assert.ok((roster.ultimates || []).every(skill => skill.ultimateEffect?.kind === "standard_ultimate"),
+      id + " does not use bespoke SSR-only ultimate handlers");
+  }
+  const limitless = catalogue.classes.singularity_sovereign.ultimates[0].ultimateEffect;
+  assert.equal(limitless.invulnerabilityDuration, 4);
+  assert.equal(limitless.stunDuration, 3);
+  assert.deepEqual(limitless.statusKeys, ["stunned"]);
+});
+
+test("all Healer shields last one turn and party-wide shields require S rank or above", () => {
+  for (const roster of Object.values(catalogue.classes)) {
+    if (roster.category !== "Healer") continue;
+    for (const skill of [...(roster.active||[]),...(roster.ultimates||[])]) {
+      if (Number(skill.baseShield) > 0) {
+        assert.equal(skill.shieldDuration, 1, roster.className + " shield " + skill.name);
+        if (skill.targetMode === "all_allies" || skill.ultimateEffect?.scope === "all_allies") {
+          assert.ok(["S","S+","SS","SSR"].includes(roster.rank),
+            roster.className + " cannot use party-wide shielding below S");
+        }
+      }
+    }
+  }
+  const beast = catalogue.classes.divine_sacred_beast;
+  assert.ok(beast.active.some(skill => skill.targetMode === "all_allies" && skill.shieldDuration === 1),
+    "Divine Sacred Beast has its one-turn party-wide Aegis");
+});
+
 test("ordinary Healers cannot resurrect dead characters and healer shields are limited to one turn", () => {
   for (const roster of Object.values(catalogue.classes)) {
     if (roster.category !== "Healer") continue;
