@@ -11829,11 +11829,6 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         const activeCount=[1,20,30,40].filter(milestone=>classLevel>=milestone).length;
         skills=(roster.active||[]).slice(0,Math.max(1,activeCount));
       }
-      if(system?.getUnlockedSkills){
-        const unlockedSkills=system.getUnlockedSkills(member,catalogue)||[];
-        const ids=new Set(unlockedSkills.map(skill=>skill.id));
-        skills=skills.filter(skill=>ids.has(skill.id));
-      }
       return skills;
     }
     function worldBattleHpLost(beforeRoster,afterRoster){
