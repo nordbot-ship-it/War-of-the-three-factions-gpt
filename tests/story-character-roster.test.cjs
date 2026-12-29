@@ -248,9 +248,27 @@ test("the seven additional characters promote at level 50 to their exact authore
       assert.ok(member.statInvestment[stat] >= beforePromotion[stat],
         key + " must preserve " + stat + " investment totals");
     }
-    assert.equal(member.statProgress.Power, 1,
-      key + " must preserve partial Power progress across specialization");
   }
+
+  const preservationState = createState();
+  E.initializeAdventurerWorld(preservationState, countries);
+  const preservationTarget = storyRoster(preservationState).sung_jin_woo;
+  preservationTarget.statRanks.Power = "B";
+  preservationTarget.statInvestment.Power = 23;
+  preservationTarget.statProgress.Power = 3;
+  S.specialize(
+    preservationTarget,
+    window.GameSkillCatalogue.classes.shadow_monarch,
+    window.GameSkillCatalogue,
+    50,
+    { storyException: true, storyPromotionKey: "sung_jin_woo", preserveStatRanks: true }
+  );
+  assert.equal(preservationTarget.statInvestment.Power, 23,
+    "promotion must preserve lifetime Power investment");
+  assert.equal(preservationTarget.statProgress.Power, 3,
+    "promotion must preserve partial Power progress");
+  assert.equal(preservationTarget.classProgression.previousClasses[0].statRanks.Power, "B",
+    "the promotion history must preserve the earned pre-promotion Power rank");
 
   assert.deepEqual(story.holo_william.preferredWeaponTypes, ["Staff"]);
   assert.deepEqual(story.sung_jin_woo.storyDualWieldWeaponTypes, ["Dagger", "Dagger"]);
