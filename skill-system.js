@@ -47,7 +47,7 @@
     "Physical Fighter":["Worldsplitter","Heaven-Cutting Blade","Hundredfold Ruin","Apex Execution","War God's Descent","Endless Assault","Crimson Judgment","Titan Breaker","Phantom Onslaught","Absolute Severance","Dragon's Verdict","Sovereign Edge","Final Convergence","Ruinous Tempest","Limitless Duel","Kingmaker's Strike","Void Rend","Eclipse Reaver","Unbound Arsenal","Last Word"],
     "Ranged Fighter":["Horizon Piercer","Rain of Ruin","Starfall Volley","Deadeye's End","Thousandfold Barrage","Worldline Shot","Silent Extinction","Heaven's Crosshair","Final Trajectory","Phantom Salvo","Sovereign Marksman","Eclipse Barrage","Dragonpiercer","Absolute Ricochet","Storm of Arrows","Last Horizon","Voidline Sniper","Unerring Cataclysm","Celestial Volley","Endless Pursuit"],
     "Mage":["Worldbreak","Genesis Nova","Eternal Cataclysm","Astral Collapse","Elemental Apocalypse","Singularity","Heaven's Rupture","Arcane Dominion","Primal Erasure","Starless Abyss","Sovereign Equation","Infinite Convergence","Void Genesis","Celestial Ruin","Reality Unbound","Dragonheart Nova","Absolute Invocation","Eclipse of Creation","Last Spell","Origin's End"],
-    "Healer":["Apotheosis of Life","World's Renewal","Dawn Eternal","Divine Rebirth","Sanctuary Absolute","Life Beyond Death","Mercy of the First Light","Heaven's Embrace","Everlasting Spring","Phoenix Covenant","Grace Unending","Soul Reclamation","Blessing of Origins","Eternal Benediction","Radiant Resurrection","Garden of Eternity","Heart of Creation","Final Miracle","Life's Sovereignty","All Things Restored"],
+    "Healer":["Apotheosis of Life","World's Renewal","Dawn Eternal","Divine Restoration","Sanctuary Absolute","Life Renewed","Mercy of the First Light","Heaven's Embrace","Everlasting Spring","Phoenix Renewal","Grace Unending","Soul Reclamation","Blessing of Origins","Eternal Benediction","Radiant Recovery","Garden of Eternity","Heart of Creation","Final Miracle","Life's Sovereignty","All Things Restored"],
     "Support":["Fate's Grand Design","Absolute Command","Crown of Providence","Worldweaver's Edict","Sovereign Symphony","Threads of Eternity","Grand Concord","Unwritten Future","Perfect Coordination","Domain of the Strategist","Destiny's Turning","Eternal Standard","Unbreakable Covenant","A Thousand Possibilities","Final Arrangement","Convergence of Will","Heaven's Mandate","Fate Unbound","Allies Ascendant","The Last Directive"]
   };
   const norm = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
@@ -177,7 +177,7 @@
     "Physical Fighter":["Masterstroke Unbound","The Final Form","Sovereign Cut","World of the Hunt","Last Perfect Exchange"],
     "Ranged Fighter":["Horizon of Ruin","The Unerring Volley","Sovereign Trajectory","Worldline Barrage","Last Sightline"],
     "Mage":["Primal Cataclysm","Sovereign Equation","World of the First Law","Absolute Invocation","Origin's Rupture"],
-    "Healer":["Miracle Beyond Death","Sanctuary of All","World of Renewal","The First Benediction","Life's Final Answer"],
+    "Healer":["Miraculous Recovery","Sanctuary of All","World of Renewal","The First Benediction","Life's Final Answer"],
     "Support":["Fate's Grand Design","Absolute Command","World of Control","The Last Directive","Sovereign Concord"]
   });
   const ULTIMATE_KINDS = Object.freeze({
@@ -185,7 +185,7 @@
     "Physical Fighter":["apex_assault","execution","speed_domain","armor_sever","duel_domain"],
     "Ranged Fighter":["multi_barrage","piercing_mark","saturation_zone","ricochet_storm","perfect_sight"],
     "Mage":["elemental_domain","spell_cascade","null_field","summoning_rite","reality_rupture"],
-    "Healer":["mass_restoration","mass_cleanse","battlefield_revive","life_domain","fatal_intercession"],
+    "Healer":["mass_restoration","mass_cleanse","mass_stabilization","life_domain","fatal_intercession"],
     "Support":["command_domain","curse_domain","illusion_domain","gravity_domain","fate_domain"]
   });
   const CLASS_SKILL_ARCHETYPES = Object.freeze({
