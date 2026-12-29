@@ -1,3 +1,89 @@
+## Current task — Four named story Adventurers and The Weakest Hunter class (2026-12-29)
+
+**Status:** Approved for implementation. Documentation-first branch created; gameplay implementation is gated on reconciling the upstream class-expansion PR #52 with current `main`.
+**Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916` (includes merged Vlad Soara S+ progression).
+**Working branch:** `feature/named-story-adventurers-weakest-hunter-20261229`.
+**Requirements source:** The user's approval in the 2026-12-29 conversation, including the initial four-character request and subsequent corrections.
+**Dependency:** PR #52, `Adventurer S+ / SS / SSR classes and generalized dual wield`, remains a draft at `d1f1f4b2a7bbffe4c72353009da4932d69f86aa5`, based on `91ef2296995fc6c0e761d8738836f792bdba67e1`; it is 74 commits ahead and 20 behind current `main`. It contains the SSR class identities and generalized dual-wield behavior required here. Do not edit its head or duplicate its class identities. Reconcile it onto current `main` and verify its SSR classes/dual-wield behavior before implementing dependent runtime changes.
+
+### Confirmed named-character requirements
+
+1. **Holo William**
+   - One unique named Adventurer per world, assigned to a Japanese-origin country.
+   - Starts as a C-rank Healer; choose an existing canonical C-rank Healer after verifying the reconciled catalogue.
+   - Starts with a good moral disposition consistent with Vlad's good disposition; initialize using the established morality/conduct model, not a permanent morality lock.
+   - Always prefers and equips a Staff.
+   - At character level 50, deterministically specializes to SSR **Divine Sacred Beast**.
+   - Before level 50, all normal and Veterancy SP awarded to Holo is invested in Magic. After promotion, all such SP is invested in Mana.
+   - Do not add a new event-SP award route or change future event-SP integration.
+
+2. **Sung Jin-Woo**
+   - One unique named Adventurer per world, assigned to a Korean-origin country.
+   - Starts as the new F-rank **The Weakest Hunter** class.
+   - Starts average-to-good in morality; this is a starting disposition and may change through ordinary conduct.
+   - Always prefers and equips dual Daggers, including after specialization.
+   - Favors backstab/ambush combat behavior.
+   - At character level 50, deterministically specializes to SSR **Shadow Monarch** (the upstream PR's stable class ID is `shadow_monarch`; preserve its authored category/display identity unless the reconciled catalogue explicitly resolves the naming).
+   - Before level 50, allocate SP using the same Power/Body rank-balancing rule as Vlad, with Power receiving the point when tied. After promotion, all normal and Veterancy SP is invested in Mana.
+
+3. **Cellinia Texas**
+   - One unique named Adventurer per world, assigned to an Italian-origin country.
+   - Female; starts as an E-rank Swordsman with neutral starting morality.
+   - Always prefers and equips dual Long Swords, including after specialization.
+   - At character level 50, deterministically specializes to SSR **Sword God**.
+   - Before level 50, allocate SP using Vlad's Power/Body rank-balancing rule (Power receives the point when tied). After promotion, allocate in repeating blocks of 20 Body SP followed by 10 Power SP. Persist the current position within this cycle.
+
+4. **Long Haochen**
+   - One unique named Adventurer per world, assigned to a Japanese-origin country.
+   - Starts as an E-rank Knight (use the canonical E-rank Knight class after verifying the reconciled catalogue).
+   - Starts with good morality; this is a starting disposition and may change through ordinary conduct.
+   - Before specialization, prefers a Sword and Shield loadout. At promotion, changes preference to dual Long Swords.
+   - At character level 50, deterministically specializes to SSR **Seal Knight of the Throne**.
+   - Before level 50, allocate SP by balancing Power and Body ranks, with Body receiving the point when tied. After promotion, allocate in a repeating 20-point cycle: 10 Body, 5 Mana, 5 Magic. Persist partial-cycle progress.
+
+### F-rank class — The Weakest Hunter
+
+- Add one canonical F-rank class with stable ID `the_weakest_hunter`, available to ordinary random F-rank Adventurer generation as well as Sung Jin-Woo.
+- All five character stat ranks (Magic, Mana, Body, Power, Knowledge) are F.
+- Author a deliberately weak skill kit using the canonical class-skill counts and format: weak active attacks/utility, modest passives and low-impact ultimates. Preserve the class's explicit backstab/ambush identity; do not give it high-tier effects or hidden stat advantages.
+- Its preferred loadout is dual Daggers. This is a class preference, while Sung's story preference remains enforced through his class promotion.
+- Add the class to both the authoritative catalogue asset and bundled fallback, and update catalogue count/identity tests to the actual new total after PR #52 is reconciled.
+
+### Shared progression, spawning and compatibility rules
+
+- All four level-50 promotions are guaranteed by their stable story-character identity, not gated by the character's current overall rank, class-rank distance, or promotion probability. Do not weaken ordinary specialization restrictions for generic characters.
+- Each promotion must preserve lifetime stat investments, earned stat ranks, partial rank progress, unspent SP, prior-class skills/history, and progression state. Do not reset a character's earned investment during class transition. SSR base stat profiles are expected to be S in all five stats and overall SSR is derived by the existing stat-rank rule, not by injecting stat guarantees into individual characters.
+- Story progression overrides apply only to the four named story keys (and must preserve Vlad's already-implemented named progression). They apply to the ordinary level-up SP and existing Veterancy SP routes. Generic Adventurers continue using their authored class investment priorities unchanged.
+- Keep the ordinary SP award rate for the four new characters; do not copy Vlad's named-only post-specialization 3-SP-per-level bonus.
+- Do not add, alter, or pre-empt a future event-SP route. Event SP integration remains open for later work.
+- Ensure generated new worlds contain at least one Japanese-, Korean-, and Italian-origin country while retaining the existing guaranteed Russian-origin country for Vlad. Holo and Long may share a Japanese-origin country. Place each named character only once in the existing story-character registry; a dead/defeated named character must not respawn.
+- Use the existing persistent Adventurer, party, country population/rank accounting, save/load and tactical/world-battle copy pipelines. Do not introduce a second character registry.
+- Preserve current save compatibility. No save format/version, IndexedDB schema/version, cloud protocol, or migration change.
+
+### Acceptance criteria
+
+- The new-world origin guarantees are deterministic and coexist with the existing Russian guarantee; exactly one registered instance of each named character exists per world, even after death and reload.
+- Each character has the required country origin, initial class/rank, morality disposition, and equipment preference; Cellinia is female. Spawn counts, party assignment, country totals and rank accounting remain correct.
+- All four promotions occur at level 50 regardless of pre-promotion overall rank, and select the exact canonical SSR target.
+- Each SSR target retains its upstream catalogue-authored five-S stat baseline; overall SSR comes from the stat ranks. Promotion preserves all earned investments, partial progress, SP remainder, former-class skill history and save state.
+- Normal SP and Veterancy SP each follow the correct named progression policy, including exact allocation order and partial 20/10 or 10/5/5 cycle position. Generic Adventurer SP priorities remain unchanged.
+- Staff, Sword+Shield, dual-Dagger, and dual-Long-Sword preferences are correct before/after promotion and survive character copying/save-load. General dual-wield penalties/hand selection remain owned by upstream PR #52 and are not reimplemented here.
+- The Weakest Hunter is a canonical F class with five F stat ranks, weak authored skills, backstab preference and dual-Dagger loadout; it is eligible for ordinary random F-rank generation.
+- Add regression coverage for spawn uniqueness and no-respawn, promotions, save/load, story progression, Veterancy SP, generic-adventurer isolation, equipment transitions, SSR stat baselines, and the new catalogue identity/count.
+- Run the configured full test suite, JavaScript syntax checks and embedded page-script syntax checks. Record only actually observed results.
+
+### Planned implementation files after dependency reconciliation
+
+- `IMPLEMENTATION_SPEC.md` — this approved task and acceptance criteria (updated first).
+- `engine.js` — named-character definitions/spawning, country-origin guarantees, story-only normal/Veterancy SP policy routing, equipment preference transitions and persistence/copy paths.
+- `class-skill-profiles.js`, `class-catalogue.js`, `data/class_catalogue.json.gz.b64` — The Weakest Hunter profile and canonical class entry, maintaining upstream SSR changes.
+- `skill-system.js` — named-character deterministic level-50 SSR transitions while preserving ordinary specialization rules.
+- Relevant tests under `tests/` — named Adventurer, specialization, class-skill design, Veterancy and save/copy regressions.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md` — durable confirmed behavior after implementation is complete.
+- `IMPLEMENTATION_LOG.md` — final changed-file, test, CI, PR and compatibility record after validation.
+
+---
+
 ## Current task — Vlad Soara S+ Aura Knight and immediate Power/Body investment (2026-12-29)
 
 **Status:** Implemented and CI-validated on the feature branch; PR #53 is open and unmerged.
