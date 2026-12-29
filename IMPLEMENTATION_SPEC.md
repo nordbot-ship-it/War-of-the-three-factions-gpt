@@ -7612,3 +7612,13 @@ The current-class / previous-class profile comparison was still insufficient bec
 - Characters without such a snapshot retain the established behavior of zero progress at S. Subsequent SP investment into an S stat still records lifetime investment and leaves next-rank progress at zero.
 - This is an optional detail within the existing class-history save object; do not change save version, IndexedDB schema/version, cloud protocol, or migration behavior.
 - Regression acceptance includes Vlad's exact level-50 Power/Body partial progress and its save/load round-trip, plus the wiped-party danger test remaining at 15.
+
+
+### Implementation placement and deterministic rank-fixture correction
+
+The latest CI run showed two points to address before acceptance:
+
+1. Write the actual five-stat snapshot directly in `GameSkillSystem.specialize()` at the same moment it appends the previous-class history entry, before applying the new class baselines. This is the authoritative specialization boundary and ensures the snapshot exists for every specialization path. Remove the redundant post-`advance()` snapshot in `engine.js`.
+2. The wiped-party danger regression must explicitly set every member in its generated low-rank test party to rank/overallRank E before simulating the wipe. With individually-authored class profiles, random class selection no longer guarantees that every low class-rank member has a low overall stat rank. This test is intended to verify the low-rank party's +15 intelligence increase; a separate existing test explicitly covers important Adventurer deaths and their +10 increase. Make the fixture deterministic without changing runtime rank or intelligence rules.
+
+Keep all previously specified acceptance criteria. Run the whole configured CI workflow and verify both regressions before recording completion.
