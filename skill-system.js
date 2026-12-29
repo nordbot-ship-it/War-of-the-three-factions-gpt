@@ -732,10 +732,11 @@
     const profileIndex=window.GameClassSkillProfiles||(window.GameClassSkillProfiles={});
     for(const definition of classes){
       const nested=definition?.skill_profile||definition?.skillProfile;
-      if(!nested)continue;
       const id=classId(definition);
       profileIndex[id]={...(profileIndex[id]||{}),className:className(definition),category:categoryOf(definition),
-        ...nested};
+        ...(nested||{})};
+      const overrides=profileIndex[id]?.skillOverrides;
+      if(overrides&&typeof overrides==="object")Object.assign(profileIndex[id],overrides);
     }
     const rosters=Object.fromEntries(classes.map(c=>[classId(c),makeClassRoster(c)]));
     const legacyUltimates=Object.fromEntries(CATEGORIES.map(category=>[category,ULTIMATE_FORMS[category].map((name,i)=>{
