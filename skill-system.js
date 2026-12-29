@@ -934,7 +934,15 @@
     }
     const p=character?.classProgression||{},replaced=new Set(p.replacedSkillIds||[]),
       ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])].filter(id=>!replaced.has(id));
-    return ids.map(id=>findSkill(catalogue,id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
+    return ids.map(id=>findSkill(catalogue,id)).filter(skill=>{
+      if(!skill||(skill.kind!=="active"&&skill.kind!=="ultimate"))return false;
+      if(skill.weaponHand==="left"){
+        const offHand=character?.equipment?.offHand||character?.equipment?.leftHand;
+        if(!offHand||!["weapon","staff"].includes(offHand.kind))return false;
+        if(skill.requiredWeaponType&&String(offHand.weaponType||"")!==String(skill.requiredWeaponType))return false;
+      }
+      return true;
+    });
   }
   function getUnlockedPassives(character,catalogue){
     const p=character?.classProgression||{},replaced=new Set(p.replacedSkillIds||[]);
