@@ -200,7 +200,7 @@
 | Grand Manipulator | Support | manipulate enemy intentions; feints, forced target shifts and confusion | No healing or weapon damage | Puppet Strings: seize control of hostile targeting and movement for a brief domain |
 | Fate Weaver | Support | fate manipulation; probability marks, outcome redirection and conditional triggers | No healing or physical weapon damage | Worldline of the Chosen: choose a favourable outcome branch for a decisive allied action |
 
-**Catalogue audit:** 185 classes. Category counts: Tank 31; Physical Fighter 32; Ranged Fighter 31; Mage 30; Healer 31; Support 30. The identity above is the source for per-class active/passive/ultimate authoring and theme/resource validation tests.
+**Original catalogue audit:** 185 classes (the approved extension and current canonical inventory are recorded below). Category counts: Tank 31; Physical Fighter 32; Ranged Fighter 31; Mage 30; Healer 31; Support 30. The identity above is the source for per-class active/passive/ultimate authoring and theme/resource validation tests.
 
 ## Skill naming, descriptions, and target-range display
 
@@ -212,11 +212,43 @@
 
 ## Individually authored Adventurer stat identities
 
-The canonical class profile catalogue contains **185 individually authored stat identities** in `class-skill-profiles.js`. Every profile defines all five individual stat ranks — Magic, Mana, Body, Power, and Knowledge — and a complete five-stat investment priority. These values are authored class by class from the class's actual Active, Passive, and Ultimate techniques, effect magnitudes, resource demands, tactical focus, and written identity. They are not generated from the six broad class categories or a shared category template.
+The original class profile catalogue contained **185 individually authored stat identities** in `class-skill-profiles.js`. Every profile defines all five individual stat ranks — Magic, Mana, Body, Power, and Knowledge — and a complete five-stat investment priority. These values are authored class by class from the class's actual Active, Passive, and Ultimate techniques, effect magnitudes, resource demands, tactical focus, and written identity. They are not generated from the six broad class categories or a shared category template.
 
-Aura Knight's confirmed profile is **Magic C, Mana A, Body S, Power S, Knowledge D**. The overall rank is not copied from class rank: it is derived from the second-highest of the five stat ranks, with the existing S+, SS, and SSR extensions retained. A single S and an A therefore produces overall A; two S stats produce overall S.
+Aura Knight's current approved upper-rank profile is **Magic C, Mana S, Body S, Power S, Knowledge D**, giving it three S-ranked stats and an overall S+ rank. The overall rank is not copied from class rank: it is derived from the second-highest of the five stat ranks, with the existing S+, SS, and SSR extensions retained. A single S and an A therefore produces overall A; two S stats produce overall S.
 
 When a new Adventurer is generated, it receives the selected class's five authored stat baselines. At level-50 specialization, the new class supplies its individually authored baselines while any higher earned stat rank, lifetime stat investment, partial progress, and remaining SP are retained. No unrelated stat is artificially promoted to class rank and no earned investment is erased. The non-catalogue F-rank population fallback remains five F stats; the special government-head role keeps its separately defined S/S/A/A/A profile.
 
 Stat roles are deliberately distinct: Power drives physical damage, attack speed, and cooldowns; Body drives movement, HP, stamina, stamina recovery, and AP; Magic drives magical damage/healing output and the intensity of control, buff, and debuff effects; Mana drives mana pool/recovery and applied effect duration; Knowledge drives information/reveal capability and stealth strength/detection. The class-specific investment priority is also the automatic Adventurer Veterancy SP allocation order.
 
+## Approved upper-rank class extension — 2026-12-29
+
+The current canonical class catalogue contains **240 unique classes**. It retains the original 185 and adds 29 new S+ identities, 18 SS identities, and seven SSR identities; the existing Aura Knight is promoted to S+ rather than counted as a new identity, and Black Swordsman is added as an S-rank Physical Fighter. The exact inventory is 185 + 29 + 18 + 7 + 1 = 240. The bundled catalogue must match the authoritative class list.
+
+Every one of the 240 classes has an individually authored five-stat profile and five-stat investment priority, plus ten Active skills, ten Passives, and five class Ultimates. The S+/SS/SSR ranks extend the class-rank ladder; individual stat ranks remain F through S. The character's overall rank is still calculated from its individual stats, not copied from the class rank. No class rank guarantees that all five stats share that rank.
+
+The proposed goal of seven S-rank identities in each of the six categories remains incomplete by 31 identities. Those identities are not specified in the approved catalogue and must not be fabricated as part of this extension.
+
+## General dual wielding
+
+- The right hand is the default/main hand. Existing `equipment.weapon` and `equipment.staff` values remain the legacy right-hand fallback; `mainHand` may be used as the explicit modern right-hand slot.
+- Ordinary attacks and skills use the right hand unless a skill explicitly declares `weaponHand: "left"` and a compatible `requiredWeaponType`. A missing or mismatched off-hand item makes that skill unavailable; it must not fall back to the right hand.
+- When both hands contain a weapon or staff, each item's own effective rating is reduced by 35% (65% remains). The ratings are never summed. A skill uses only the selected hand's rating.
+- Dual wield applies the existing -10 percentage-point accuracy and -20% tracking penalties to physical, ranged, and magical attacks. Healing and magical output are not exempt from the equipment penalty.
+- Staff-based magical damage, healing, and shields use one selected staff multiplier only. When both hands contain staffs, the selected staff is individually reduced to 65%; the second staff is not added to the result.
+- Single-hand equipment retains its full rating and incurs no dual-wield penalty. The optional off-hand field is additive and requires no save migration.
+
+## Healer recovery, resurrection, and shields
+
+Non-SSR Healers may restore HP, stabilize characters, recover downed allies, prevent an imminent death state, cleanse conditions, and repair injuries/body parts. Those recovery effects do not resurrect a character whose canonical state is truly dead or defeated. True resurrection of dead/defeated characters is restricted to the SSR Divine Sacred Beast's approved resurrection mechanic. A shield created by a Healer lasts exactly one turn. Before S rank, its target scope may be self, one ally, or up to three allies; party-wide shielding requires S rank or above.
+
+## SSR class mechanics
+
+SSR classes are the only classes authorized to use the following bespoke mechanics. They must resolve through canonical combat, status, resource, equipment, death, XP, save, and world-battle paths.
+
+- **Shadow Monarch:** extract eligible defeated creatures as Shadows; retain the unsummoned and active pools; pay the higher full-summon cost to deploy unsummoned Shadows; on Shadow defeat, pay the lower restoration cost to restore at 35% HP, or return it to the unsummoned pool when unaffordable. Active Shadows contribute to world-autoresolve power and their resulting state returns to the owning Monarch.
+- **Seal Knight of the Throne:** five distinct Throned effects, including downed-only revival, fear/retreat, hostile-only execution, party protection, and Moon God phase progression. Its temporary wider skill access is conditioned on an opposing active unit having more total invested stat points.
+- **Divine Sacred Beast:** temporary Divine Wolf form with stored/restored equipment, one-turn Aegis/Pack Aegis, Banish Undead, injury recovery, and SSR true resurrection.
+- **Tang Sect:** Blue Grass control scaling capped at 50%, a one-time 35%-HP free revival, and the four-turn Time Freeze.
+- **Arbiter of the Covenant:** five distinct guaranteed-hit domains and meaningful restrictions, including target-lock behavior and the Equal Sacrifice attack restriction.
+- **Sword God:** consecutive-hit pressure is tied to one target and resets on a target change or two idle turns; Cleave is the class's decisive finisher.
+- **Menace:** Pistol/Axe dual-wield loadout, defensive dodge/parry advantage, and Stamina-only class skills.
