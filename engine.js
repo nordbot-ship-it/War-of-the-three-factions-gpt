@@ -11798,15 +11798,139 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         }))
       };
     }
+    function worldBattleRoleSkills(member){
+      const system=window.GameSkillSystem,catalogue=window.GameSkillCatalogue,progression=member?.classProgression||{};
+      const classId=String(progression.currentClassId||member?.classId||"");
+      const roster=catalogue?.classes?.[classId];
+      if(!roster)return [];
+      const replaced=new Set(progression.replacedSkillIds||[]);
+      const unlocked=new Set(progression.unlockedSkills||[]);
+      let skills=(roster.active||[]).filter(skill=>unlocked.has(skill.id)&&!replaced.has(skill.id));
+      if(!skills.length){
+        const level=Math.max(1,Number(member?.level||member?.characterLevel)||1);
+        const specialized=(progression.previousClasses||[]).length>0;
+        const classLevel=Math.max(1,Number(progression.currentClassLevel)||(specialized?level-49:level));
+        const activeCount=[1,20,30,40].filter(milestone=>classLevel>=milestone).length;
+        skills=(roster.active||[]).slice(0,Math.max(1,activeCount));
+      }
+      if(system?.getUnlockedSkills){
+        const unlockedSkills=system.getUnlockedSkills(member,catalogue)||[];
+        const ids=new Set(unlockedSkills.map(skill=>skill.id));
+        skills=skills.filter(skill=>ids.has(skill.id));
+      }
+      return skills;
+    }
+    function worldBattleHpLost(beforeRoster,afterRoster){
+      const afterById=new Map((afterRoster||[]).map(member=>[String(member.id),member]));
+      return (beforeRoster||[]).reduce((total,member)=>{
+        const final=afterById.get(String(member.id));
+        const beforeHp=Math.max(0,Number(member.hp??member.maxHp)||0);
+        const afterHp=final?Math.max(0,Number(final.hp)||0):0;
+        return total+Math.max(0,beforeHp-afterHp);
+      },0);
+    }
+    function worldBattleRoleContribution(teamBefore,teamAfter,opponentBefore,opponentAfter,sidePowerProfile){
+      const originalById=new Map((teamBefore||[]).map(member=>[String(member.id),member]));
+      const finalById=new Map((teamAfter||[]).map(member=>[String(member.id),member]));
+      const participants=(teamBefore||[]).filter(member=>isAdventurerVeterancyCharacter(member)&&worldBattleSurvivor(member));
+      const damageDealt=worldBattleHpLost(opponentBefore,opponentAfter);
+      const dpsMembers=(teamBefore||[]).filter(member=>worldBattleSurvivor(member)&&!["healer","support"].includes(getRole(member)));
+      const dpsCount=dpsMembers.reduce((sum,member)=>sum+countOf(member),0);
+      const averageDpsOutput=dpsCount>0?damageDealt/dpsCount:0;
+      const breakdown=new Map((sidePowerProfile?.unitBreakdown||[]).map(item=>[String(item.id),item]));
+      const dpsWeights=dpsMembers.map(member=>{
+        const power=breakdown.get(String(member.id))?.effectiveAttackPower||unitPower(member).effectiveAttackPower||1;
+        return {member,weight:Math.max(.001,Number(power)||1)*countOf(member)};
+      });
+      const totalDpsWeight=dpsWeights.reduce((sum,item)=>sum+item.weight,0)||1;
+      const averageAttack=dpsCount>0?dpsWeights.reduce((sum,item)=>sum+item.weight,0)/dpsCount:1;
+      const estimatedRounds=Math.max(1,Math.min(120,Math.ceil(averageDpsOutput/Math.max(1,averageAttack))));
+      const missingHp=(teamAfter||[]).filter(worldBattleSurvivor).reduce((sum,member)=>sum+Math.max(0,(Number(member.maxHp)||0)-(Number(member.hp)||0)),0);
+      let remainingMissingHp=missingHp;
+      const output={damageDealt:round(damageDealt),dpsMemberCount:dpsCount,averageDpsOutput:round(averageDpsOutput),estimatedRounds,
+        healerHealing:0,supportEffectTurns:0,perAdventurer:{}};
+      for(const {member,weight} of dpsWeights){
+        if(!isAdventurerVeterancyCharacter(member))continue;
+        const final=finalById.get(String(member.id))||member;
+        const damageShare=dpsCount>0?damageDealt*weight/totalDpsWeight:0;
+        const targetDamage=averageDpsOutput;
+        final.adventurerRolePerformance=final.adventurerRolePerformance&&typeof final.adventurerRolePerformance==="object"
+          ?final.adventurerRolePerformance:{damage:0,healing:0,effectTurns:0,expectedDamage:0,expectedHealing:0,expectedEffectTurns:0,role:"dps"};
+        const perf=final.adventurerRolePerformance;perf.role="dps";
+        perf.damage+=damageShare;perf.expectedDamage+=targetDamage;
+        output.perAdventurer[String(member.id)]={role:"dps",damage:round(damageShare),expectedDamage:round(targetDamage)};
+      }
+      for(const member of participants){
+        const role=getRole(member),final=finalById.get(String(member.id))||member;
+        const skills=worldBattleRoleSkills(final);
+        if(role==="healer"){
+          const healSkills=skills.filter(skill=>String(skill.actionType||"").toLowerCase()==="support"&&Number(skill.baseHealing)>0);
+          const strongest=healSkills.sort((a,b)=>Number(b.baseHealing)-Number(a.baseHealing))[0];
+          const magicScale=magicStatMultiplier(final);
+          const healingCapacity=strongest?Math.max(0,Number(strongest.baseHealing)||0)*magicScale*
+            Math.max(1,estimatedRounds)*countOf(final):0;
+          const expectedHealing=averageDpsOutput;
+          const actualHealing=Math.max(0,Math.min(expectedHealing,healingCapacity,remainingMissingHp));
+          remainingMissingHp=Math.max(0,remainingMissingHp-actualHealing);
+          if(actualHealing>0)awardAdventurerVeterancyContribution(final,"healing",actualHealing,"World autoresolve effective healing",{turn:Number(s.meta?.turn)||1});
+          const perf=final.adventurerRolePerformance=final.adventurerRolePerformance&&typeof final.adventurerRolePerformance==="object"
+            ?final.adventurerRolePerformance:{damage:0,healing:0,effectTurns:0,expectedDamage:0,expectedHealing:0,expectedEffectTurns:0};
+          perf.role="healer";perf.healing+=actualHealing;perf.expectedHealing+=expectedHealing;
+          output.healerHealing+=actualHealing;
+          output.perAdventurer[String(member.id)]={role:"healer",healing:round(actualHealing),expectedHealing:round(expectedHealing),capacity:round(healingCapacity)};
+        }else if(role==="support"){
+          const effectTurnOutput=skill=>{
+            const targetMode=String(skill.targetMode||skill.targeting||"").toLowerCase();
+            let best=0;
+            const seen=new Set();
+            for(const effect of skill.statusEffects||[]){
+              const key=String(effect.key||"");if(!key||seen.has(key))continue;seen.add(key);
+              const duration=skillEffectDuration(skill,final,effect.duration);
+              if(duration<=0)continue;
+              const beneficial=["regenerating","inspired","rallied","cleansed","fortified","encouraged","powered_up","hastened"].includes(key);
+              let targets=Math.max(1,Math.floor(Number(effect.targetCount??skill.targetCount)||0));
+              if(!targets){
+                if(targetMode==="self"||targetMode==="self_only")targets=1;
+                else if(/all|party|area|domain/.test(targetMode))targets=beneficial
+                  ?(teamAfter||[]).filter(worldBattleSurvivor).length
+                  :(opponentAfter||[]).filter(worldBattleSurvivor).length;
+                else targets=1;
+              }
+              const chance=Math.max(0,Math.min(1,Number(effect.chance??1)));
+              best+=duration*targets*chance;
+            }
+            return best;
+          };
+          const strongest=skills.map(skill=>({skill,perCast:effectTurnOutput(skill)}))
+            .sort((a,b)=>b.perCast-a.perCast)[0];
+          const supportSkill=strongest?.skill,perCast=Math.max(0,Number(strongest?.perCast)||0);
+          const cooldown=Math.max(1,Number(supportSkill?.cooldownTurns??supportSkill?.cooldown)||3);
+          const expectedCasts=Math.max(1,Math.floor(estimatedRounds/cooldown));
+          const effectTurns=perCast*expectedCasts;
+          const expectedEffectTurns=estimatedRounds;
+          if(effectTurns>0)awardAdventurerVeterancyContribution(final,"effectTurns",effectTurns,"World autoresolve useful support effect-turns",{turn:Number(s.meta?.turn)||1});
+          const perf=final.adventurerRolePerformance=final.adventurerRolePerformance&&typeof final.adventurerRolePerformance==="object"
+            ?final.adventurerRolePerformance:{damage:0,healing:0,effectTurns:0,expectedDamage:0,expectedHealing:0,expectedEffectTurns:0};
+          perf.role="support";perf.effectTurns+=effectTurns;perf.expectedEffectTurns+=expectedEffectTurns;
+          output.supportEffectTurns+=effectTurns;
+          output.perAdventurer[String(member.id)]={role:"support",effectTurns:round(effectTurns),expectedEffectTurns:round(expectedEffectTurns),perCast:round(perCast),expectedCasts};
+        }else if(!output.perAdventurer[String(member.id)]){
+          output.perAdventurer[String(member.id)]={role,damage:0,expectedDamage:0};
+        }
+      }
+      return output;
+    }
     const attackerProgressionAwards=awardWorldBattleKillPool(attackerResult.roster,defenderResult,attacker,options,participatingDemonLordIds);
     const defenderProgressionAwards=awardWorldBattleKillPool(defenderResult.roster,attackerResult,defender,options,participatingDemonLordIds);
+    const attackerRoleContributions=worldBattleRoleContribution(attackerMembers,attackerResult.roster,defenderMembers,defenderResult.roster,attacker);
+    const defenderRoleContributions=worldBattleRoleContribution(defenderMembers,defenderResult.roster,attackerMembers,attackerResult.roster,defender);
     for(const member of attackerResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="attacker",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
     for(const member of defenderResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="defender",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
     if(winner==="attacker")for(const member of attackerResult.roster)if(!["dead","defeated"].includes(String(member.status||"").toLowerCase()))recordVeterancyEvent(s,member,"objective",{label:"World raid objective completed"});
     if(winner==="defender")for(const member of defenderResult.roster)if(!["dead","defeated"].includes(String(member.status||"").toLowerCase()))recordVeterancyEvent(s,member,"objective",{label:"Defended territory or party"});
     function copyCombatCondition(target,source,includeStatus=true){
       if(!target||!source)return;
-      for(const key of ["hp","maxHp","count","unitMaxHp","injuries","wounds","injuryCount","availableForAdventure","veterancy","veterancyLevel","veterancyStars","veterancyXP","veterancySP","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancySkillState","veterancyPerks","veterancyModifiers","veterancyBaseName","displayName","classPersonality","playstyle"]){
+      for(const key of ["hp","maxHp","count","unitMaxHp","injuries","wounds","injuryCount","availableForAdventure","veterancy","veterancyLevel","veterancyStars","veterancyXP","veterancySP","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancySkillState","veterancyPerks","veterancyModifiers","veterancyBaseName","displayName","classPersonality","playstyle","adventurerRolePerformance"]){
         if(source[key]!==undefined)target[key]=clone(source[key]);
       }
       copyWorldBattleProgression(target,source);
@@ -11896,6 +12020,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       powerBreakdown:{attacker,defender},
       territoryOwnerDemonLordId:String(options.targetSite?.ownerDemonLordId||options.territoryOwnerDemonLordId||""),
       progressionAwards:{attacker:attackerProgressionAwards,defender:defenderProgressionAwards},
+      roleContributions:{attacker:attackerRoleContributions,defender:defenderRoleContributions},
       objectiveProgress:{roomsVisited:0,discoveries:0,enemyKills:0,lootCollected:[],questCompleted:false,rescueCompleted:false},
       wipedSide:attackerLoss.wipe?"attacker":defenderLoss.wipe?"defender":null,
       log:[
