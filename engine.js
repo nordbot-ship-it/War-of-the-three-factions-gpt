@@ -5815,7 +5815,9 @@ function blockRatingFor(unit,category="melee") {
         const character=registry.adventurers[id]||registry.governmentHeads[id];if(!character)continue;
         if(result.success){
           const performance=character.adventurerRolePerformance&&typeof character.adventurerRolePerformance==="object"
-            ?character.adventurerRolePerformance:(result.roleContributions?.[id]||null);
+            ?character.adventurerRolePerformance:(result.roleContributions?.[id]||
+              result.roleContributions?.attacker?.perAdventurer?.[id]||
+              result.roleContributions?.defender?.perAdventurer?.[id]||null);
           let roleRatio=0;
           if(performance){
             const role=String(performance.role||"").toLowerCase();
