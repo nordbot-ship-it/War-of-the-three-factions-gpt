@@ -41,6 +41,40 @@ test("every live class has a matching authored identity profile", () => {
   assert.deepEqual(categoryMismatches.map(def => def.class_name || def.name), [], "every authored skill profile must match the live class category");
 });
 
+test("all 185 classes have individually authored five-stat baselines and individual investment priorities", () => {
+  const expectedStats = ["Magic", "Mana", "Body", "Power", "Knowledge"];
+  assert.equal(Object.keys(profiles).length, 185);
+  assert.equal(Object.keys(catalogue.classes).length, 185);
+  for (const [id, roster] of Object.entries(catalogue.classes)) {
+    const profile = profiles[id];
+    assert.ok(profile, id + " has a class identity profile");
+    assert.deepEqual(Object.keys(profile.statRanks).sort(), expectedStats.slice().sort(), id + " has all five stat ranks");
+    assert.ok(expectedStats.every(stat => ["F", "E", "D", "C", "B", "A", "S"].includes(profile.statRanks[stat])),
+      id + " uses valid individual stat ranks");
+    assert.equal(profile.statInvestmentPriority.length, 5, id + " has a complete stat investment priority");
+    assert.equal(new Set(profile.statInvestmentPriority).size, 5, id + " priority contains no duplicates");
+    assert.deepEqual(new Set(profile.statInvestmentPriority), new Set(expectedStats), id + " priority covers all five stats");
+    assert.deepEqual(roster.statRanks, profile.statRanks, id + " roster exposes the authored baseline");
+    assert.deepEqual(roster.statInvestmentPriority, profile.statInvestmentPriority, id + " roster exposes the authored priority");
+  }
+});
+
+test("Aura Knight's authored stat identity is exact", () => {
+  const aura = catalogue.classes.aura_knight;
+  assert.deepEqual(aura.statRanks, { Magic: "C", Mana: "A", Body: "S", Power: "S", Knowledge: "D" });
+  assert.equal(EvaluateOverallRank(aura.statRanks), "S");
+});
+
+function EvaluateOverallRank(statRanks) {
+  const ranks = ["F", "E", "D", "C", "B", "A", "S"];
+  const top = Object.values(statRanks).map(rank => ranks.indexOf(rank)).sort((a, b) => b - a);
+  const sCount = top.filter(index => index === 6).length;
+  if (sCount >= 5) return "SSR";
+  if (sCount >= 4) return "SS";
+  if (sCount >= 3) return "S+";
+  return ranks[top[1]];
+}
+
 test("every class has ten unique active skills, ten unique passives, and five unique class ultimates", () => {
   assert.equal(Object.keys(catalogue.classes).length, 185);
   for (const roster of Object.values(catalogue.classes)) {
