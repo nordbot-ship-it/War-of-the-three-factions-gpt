@@ -5257,13 +5257,18 @@ function blockRatingFor(unit,category="melee") {
     return {firstName:first,lastName:last,name:first+" "+last};
   }
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
-    const requestedClass=options.className
-      ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===String(options.className).toLowerCase())
-      :null;
-    if(options.className&&!requestedClass)throw new Error("Required story class is unavailable: "+options.className+".");
+    const requestedClass=options.classId
+      ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.classId||"")===String(options.classId))
+      :options.className
+        ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===String(options.className).toLowerCase())
+        :null;
+    if((options.className||options.classId)&&!requestedClass)
+      throw new Error("Required story class is unavailable: "+String(options.className||options.classId)+".");
+    if(options.className&&requestedClass&&String(requestedClass.className||"").toLowerCase()!==String(options.className).toLowerCase())
+      throw new Error("Story class ID and requested name do not match for "+options.className+".");
     const cls=requestedClass||adventurerClassRoster(classRank);
     if(requestedClass&&String(requestedClass.rank).toUpperCase()!==String(classRank).toUpperCase())
-      throw new Error("Story class rank does not match the requested rank for "+options.className+".");
+      throw new Error("Story class rank does not match the requested rank for "+String(options.className||options.classId)+".");
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);
     const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
@@ -5877,7 +5882,7 @@ function blockRatingFor(unit,category="melee") {
     {key:"holo_william",id:"story-holo-william",name:"Holo William",firstName:"Holo",lastName:"William",origin:"Japanese",classRank:"C",className:"High Medic",morality:90,preWeaponTypes:["Staff"]},
     {key:"sung_jin_woo",id:"story-sung-jin-woo",name:"Sung Jin-Woo",firstName:"Sung",lastName:"Jin-Woo",sex:"Male",origin:"Korean",classRank:"F",className:"The Weakest Hunter",morality:60,preWeaponTypes:["Dagger"],dualWeaponTypes:["Dagger","Dagger"]},
     {key:"cellinia_texas",id:"story-cellinia-texas",name:"Cellinia Texas",firstName:"Cellinia",lastName:"Texas",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:50,preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],reservePartySlot:true},
-    {key:"long_haochen",id:"story-long-haochen",name:"Long Haochen",firstName:"Long",lastName:"Haochen",origin:"Japanese",classRank:"E",className:"Knight",morality:90,preWeaponTypes:["Sword and Shield"],postWeaponTypes:["Long Sword"],postDualWeaponTypes:["Long Sword","Long Sword"]},
+    {key:"long_haochen",id:"story-long-haochen",name:"Long Haochen",firstName:"Long",lastName:"Haochen",origin:"Japanese",classRank:"E",className:"Knight",classId:"story_knight",morality:90,preWeaponTypes:["Sword and Shield"],postWeaponTypes:["Long Sword"],postDualWeaponTypes:["Long Sword","Long Sword"]},
     {key:"tang_san",id:"story-tang-san",name:"Tang San",firstName:"Tang",lastName:"San",sex:"Male",origin:"Korean",classRank:"C",randomStyle:"control",morality:90,preWeaponTypes:["War Hammer"]},
     {key:"ryomen_sukuna",id:"story-ryomen-sukuna",name:"Ryomen Sukuna",firstName:"Ryomen",lastName:"Sukuna",sex:"Male",origin:"Japanese",classRank:"B",randomStyle:"debuffer",morality:10,preWeaponTypes:["Wand"]},
     {key:"lappland_saluzzo",id:"story-lappland-saluzzo",name:"Lappland Saluzzo",firstName:"Lappland",lastName:"Saluzzo",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:40,sameCountryAs:"cellinia_texas",preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],samePartyAs:"cellinia_texas"}
@@ -5990,16 +5995,16 @@ function blockRatingFor(unit,category="melee") {
       if(!country)throw new Error("A "+spec.origin+" country with reserve Adventurers is required to spawn "+spec.name+".");
       let party=findStoryParty(registry,country,spec);
       if(spec.samePartyAs&&!party)throw new Error("Cellinia Texas must have a persistent party before Lappland Saluzzo spawns.");
-      let cls=spec.className
-        ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===spec.className.toLowerCase())
-        :null;
+      let cls=spec.classId
+        ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.classId||"")===spec.classId)
+        :spec.className
+          ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===spec.className.toLowerCase())
+          :null;
       if(spec.randomStyle)cls=selectStoryStartingClass(spec.classRank,spec.randomStyle);
-      if(!cls||String(cls.rank||"").toUpperCase()!==spec.classRank){
-        const similarlyNamed=Object.values(window.GameSkillCatalogue?.classes||{}).filter(item=>/knight/i.test(String(item.className||""))).map(item=>({classId:item.classId,className:item.className,rank:item.rank}));
-        throw new Error("The required starting class for "+spec.name+" is missing or has the wrong rank; Knight candidates: "+JSON.stringify(similarlyNamed));
-      }
+      if(!cls||String(cls.rank||"").toUpperCase()!==spec.classRank)
+        throw new Error("The required starting class for "+spec.name+" is missing or has the wrong rank.");
       const member=makePersistentAdventurer(s,registry,country,spec.classRank,{
-        id:spec.id,className:cls.className,name:spec.name,firstName:spec.firstName,lastName:spec.lastName,
+        id:spec.id,classId:cls.classId,className:cls.className,name:spec.name,firstName:spec.firstName,lastName:spec.lastName,
         ...(spec.sex?{sex:spec.sex}:{}),storyCharacterKey:spec.key
       });
       member.morality=spec.morality;
