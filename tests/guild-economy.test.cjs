@@ -173,6 +173,45 @@ test("successful dungeon loot settlement pays each guild five percent per denomi
   assert.equal(guild.copper, 4);
 });
 
+
+test("guilds can directly fund a captured-adventurer rescue using the existing dungeon combat objective", () => {
+  const state = createState();
+  const countries = initializeCountries(state, [{ id: "rescue-country", population: 100000 }]);
+  const country = countries["rescue-country"];
+  const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
+  assert.ok(party);
+  const guild = state.world.intelligence.order.guilds[country.guildIds[0]];
+  guild.copper = 1000;
+  state.prisoners = [{
+    id: "captured-adventurer-lead",
+    capturedFromId: "captured-adventurer",
+    name: "Captured Scout",
+    countryId: country.id,
+    status: "prisoner",
+    cellId: "guild-rescue-cell",
+    position: { x: 5, y: 5 },
+    character: { id: "captured-adventurer", name: "Captured Scout" }
+  }];
+  state.meta.day = 31;
+
+  E.startGuildGuestExplorationRaid(state, {
+    countryId: country.id,
+    partyId: party.id,
+    guildId: guild.id,
+    dungeonRank: "F",
+    distance: 0,
+    objective: "rescue_captive",
+    quest: { targetId: "captured-adventurer-lead" },
+    costCurrency: "copper",
+    costAmount: 100
+  });
+
+  assert.equal(state.combat.partyState.objective, "rescue_captive");
+  assert.equal(state.combat.partyState.rescueTargetId, "captured-adventurer-lead");
+  assert.equal(guild.copper, 900);
+  assert.equal(state.combat.partyState.missionSource, "guild_guest");
+});
+
 test("failed or abandoned dungeon expeditions do not pay the guild loot share", () => {
   const state = createState();
   const countries = initializeCountries(state, [{ id: "failed-loot-country", population: 100000 }]);
