@@ -350,3 +350,14 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Adventurers do not receive Veterancy personality/behavior learning. Monster Veterancy and its behavior/skill-upgrade paths remain unchanged.
 - World autoresolve remains aggregate and single-roll. Role-specific DPS/healer/Support contributions are estimates derived from the battle outcome and class skill data, not tactical action simulation. Healer expectation is average damage per DPS member, capped by available missing HP and actual class healing capacity. Support expectation derives from useful effect scope, target count, Mana duration, and battle opportunities. Individualized Fame uses these role-normalized contributions and retains the existing witnessed/reported award gate.
 
+
+
+## Adventurer upper-rank classes and general dual wielding (2026-12-29)
+
+- Keep the six existing class categories and their separate authored skill/stat identities. The per-category target is 7 S / 5 S+ / 3 SS / 1 SSR, with two SSR Support/Control identities. Only S+ / SS / SSR are specialization-only outcomes. S-ranked classes are eligible for specialization, and the current engine promotion probability distribution remains unchanged.
+- Character stat ranks remain F–S and are sourced from each class's five-stat catalogue profile. Preserve existing earned investments and stat-derived overall-rank calculations. Do not derive character stats from class rank or category.
+- Only SSR classes may introduce unique class mechanics. All other expanded classes must use existing resources, actions, statuses, equipment and effect handling.
+- General dual wield: right hand is default; only explicitly authored skills may select a compatible left-hand weapon. With both hands occupied, each weapon/staff is rated at 65% of its listed rating; do not add the two ratings. Dual wield imposes -10 percentage points accuracy and -20% physical/magical tracking. Select at most one staff multiplier (right by default, or left only if the skill requests it). These rules apply to SSR too.
+- Ordinary Healers may recover downed allies but cannot resurrect dead/defeated characters. Healer shields last exactly one turn and may target self, one ally or up to three allies. Party-wide shielding is restricted to S and above.
+- Blue Grass is a Tang Sect SSR mechanic and caps the scaling of control intensity and duration at +50%. The non-SSR class pool must not receive custom mechanics.
+
