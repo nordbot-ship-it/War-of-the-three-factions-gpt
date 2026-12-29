@@ -2427,3 +2427,88 @@ test("high-value elimination uses ordinary combat and settles only when the mark
   assert.equal(game.engineState.world.intelligence.order.countries.c1.reports
     .filter(report=>report.id==="guild-target-mission-"+operation.id).length,1);
 });
+
+test("autobattle scheduler restores an escaped registered story Adventurer as alive and available", () => {
+  const game = fixture({ partyNextDecisionDay: 999 });
+  game.members.m3 = makeMember("m3", "c2", "p2", {
+    storyCharacterKey: "scheduler_story_character"
+  });
+  game.members.m4 = makeMember("m4", "c2", "p2");
+  game.registry.adventurers.m3 = game.members.m3;
+  game.registry.adventurers.m4 = game.members.m4;
+  game.registry.storyCharacters = { scheduler_story_character: "m3" };
+  const defendingParty = makeParty("p2", "c2", ["m3", "m4"], {
+    worldTileId: "C",
+    worldRaidHistory: []
+  });
+  game.party.worldRaidHistory = [];
+  game.registry.parties.p2 = defendingParty;
+  game.target.partyIds = ["p2"];
+  game.target.adventurerIds = ["m3", "m4"];
+  game.target.activePopulation = 2;
+  game.target.activeAdventurerCount = 2;
+
+  const state = Scheduler.ensure(game.world, 1);
+  const encounterId = "story-escape-sync-encounter";
+  game.world.expeditions.parties = {
+    "story-escape-attacker": {
+      id: "story-escape-attacker", kind: "adventurer", partyId: "p1", countryId: "c1",
+      faction: "neutral", originTileId: "A", destinationTileId: "B",
+      currentTileId: "B", visibleTileId: "B", status: "encounter",
+      mission: "demon_party_hunt", encounterId
+    },
+    "story-escape-defender": {
+      id: "story-escape-defender", kind: "adventurer", partyId: "p2", countryId: "c2",
+      faction: "order", originTileId: "C", destinationTileId: "B",
+      currentTileId: "B", visibleTileId: "B", status: "encounter",
+      mission: "demon_party_hunt", encounterId
+    }
+  };
+  game.world.expeditions.encounters = [{
+    id: encounterId, day: 1, tileId: "B", kind: "shared-territory",
+    expeditionIds: ["story-escape-attacker", "story-escape-defender"],
+    status: "pending", createdDay: 1
+  }];
+  state.pendingOperations = {
+    "story-escape-op-a": {
+      id: "story-escape-op-a", expeditionId: "story-escape-attacker",
+      partyId: "p1", countryId: "c1", mission: "demon_party_hunt",
+      status: "awaiting_tactical_resolution", encounterId
+    },
+    "story-escape-op-b": {
+      id: "story-escape-op-b", expeditionId: "story-escape-defender",
+      partyId: "p2", countryId: "c2", mission: "demon_party_hunt",
+      status: "awaiting_tactical_resolution", encounterId
+    }
+  };
+
+  Scheduler.processAutoBattles(game.world, game.engineState, state, 1, {
+    tiles: game.tiles,
+    resolveBattle: context => ({
+      success: false,
+      outcome: "wipe",
+      day: 1,
+      attackerRoster: context.attackerMembers.map(member => ({ ...member, status: "active" })),
+      defenderRoster: context.defenderMembers.map(member => member.id === "m3"
+        ? { ...member, status: "escaped", hp: 5, maxHp: 100 }
+        : { ...member, status: "dead", hp: 0 }),
+      attackerDeaths: [],
+      defenderDeaths: ["m4"],
+      battleReport: {
+        type: "story-escape-sync",
+        winner: "attacker",
+        attackerOutcome: "Domination",
+        defenderOutcome: "Wipe",
+        attackerDeaths: 0,
+        defenderDeaths: 1
+      }
+    })
+  });
+
+  assert.equal(game.registry.adventurers.m3.status, "active");
+  assert.equal(game.registry.adventurers.m3.hp, 5);
+  assert.equal(game.registry.adventurers.m3.availableForAdventure, true);
+  assert.equal(game.registry.adventurers.m4.status, "dead");
+  assert.equal(state.pendingOperations["story-escape-op-a"].status, "resolved");
+  assert.equal(state.pendingOperations["story-escape-op-b"].status, "resolved");
+});

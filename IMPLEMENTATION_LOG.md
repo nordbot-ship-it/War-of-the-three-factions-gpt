@@ -1,3 +1,40 @@
+## 2026-12-29 — First-year named story-character autobattle protection
+
+**Status:** Re-integrated onto the PR #54 updated main; combined-main CI passed. GitHub Actions run [52632929321](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52632929321), attempt 2: **667 passed, 0 failed, 0 skipped**. PR #55 is ready to merge.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “First-year named story-character autobattle protection”.
+**Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
+**Feature branch:** `feature/story-character-autobattle-protection-20261229`.
+**Pull request:** [#55 — Protect registered story characters from first-year autobattle deaths](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/55).
+
+
+### Updated-main integration validation
+
+- PR #54 was merged into main at `718df1e8a8fc723cb19eb19645bb2510d8445b86`; #55 was integrated with a two-parent merge commit `8fc38c66013cbc39f1dda31d0cfb3a000b4ec27e` (first parent: updated main; second parent: previous #55 head).
+- The integrated branch is 0 commits behind main and GitHub reports the pull request mergeable. The comparison contains only the eight intended files.
+- GitHub Actions run [52632929321](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52632929321), attempt 2, passed **667 tests, 0 failed, 0 skipped**. JavaScript syntax and embedded dungeon UI script syntax checks also passed.
+- The first attempt had one failure in the existing Aura Knight boss-damage assertion in `tests/player-character-creation.test.cjs`; a rerun of the same source commit passed all tests without source changes.
+
+### Implemented
+
+- `engine.js`: applies first-year protection only to a story character whose stable `storyCharacterKey` matches an entry in the canonical `storyCharacters` registry. During turns 1–1,095, ordinary outcomes retain normal HP/injury calculations while lethal casualty rolls cannot kill that character. When that character's side suffers Crushing Defeat or Wipe, it escapes at no more than 5% HP with a severe battle wound; other roster members retain normal casualty results. The normal resolver death and returned-death ID lists exclude the escaping character. Protection expires on turn 1,096.
+- `world-raid-scheduler.js`: copies an escaped registered story Adventurer back to the canonical party as alive and available instead of overwriting the engine's escape sync with an unavailable status.
+- `tests/world-autoresolve.test.cjs`: adds first-year victory/draw/Defeat protection, Crushing Defeat/Wipe forced escape on both sides, ordinary named-Adventurer death, the 1,095/1,096 boundary, and player-controlled Dungeon death regression.
+- `tests/world-raid-scheduler.test.cjs`: adds a defender-party sync regression for an escaped registered story Adventurer.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: document the permanent first-year rule and its scope.
+
+### Compatibility
+
+No new save fields, save-format changes, IndexedDB changes, migrations, or cloud-save changes. Player-controlled Dungeon/tactical combat death settlement remains unchanged.
+
+### Validation
+
+- GitHub Actions PR-head run #2126 ([run 52625454421](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625454421)): **638 passed, 0 failed, 0 skipped**.
+- JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks passed.
+- The initial PR run #2124 had 637 passed and one failed scheduler-test fixture because `worldRaidHistory` was not initialized on the manually constructed test parties. The fixture was corrected; the runtime implementation was unchanged by that test-only correction.
+- The final green run validates branch head `7cbbc6d4d950cf8b4a5de25c1d5755759793e352`.
+
+---
+
 ## 2026-12-29 — Vlad Soara S+ Aura Knight and immediate Power/Body rotation
 
 **Status:** Implemented and validated on the feature branch. PR #53 is open and unmerged.
@@ -2415,7 +2452,7 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 
 **Status:** Implemented and full configured CI passed on the final gameplay source head.  
 **Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
-**Recovery PR:** [#54 — Recover upper-rank classes, SSR mechanics and dual-wield combat](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/54) (draft; not merged).  
+**Recovery PR:** [#54 — Recover upper-rank classes, SSR mechanics and dual-wield combat](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/54) (merged into main on 2026-12-29; merge commit `718df1e8a8fc723cb19eb19645bb2510d8445b86`).  
 **Recovery branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
 
 ### Implemented scope
@@ -2433,7 +2470,7 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 - Subsequent Actions runs isolated and corrected additional errors in upper-rank skill generation, dual-wield calculations/tests, Divine Sacred Beast skill-slot mapping, the standard Ultimate damage path, and Healer/natural-attack assertions.
 - Final gameplay source head `de3d8155d079d224c05cb9e5c921358cf7ca4c76` passed GitHub Actions run [#52610205292](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52610205292): **660 passed, 0 failed**. JavaScript syntax, embedded dungeon UI syntax, and the complete test step all passed.
 - The final comparison against `main` reports the recovery branch is 43 commits ahead and **0 behind**, with merge base at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`. The merged mainline 185-class profiles/Veterancy and Vlad progression remain preserved. The expanded rank ladder intentionally replaces the four earlier base-rank/S+ specialization lines.
-- PR #54 remains a draft and has not been merged. Do not merge until the diff is reviewed against this recovery specification.
+- PR #54 was merged into main on 2026-12-29 at merge commit `718df1e8a8fc723cb19eb19645bb2510d8445b86`.
 
 ### Compatibility boundary
 

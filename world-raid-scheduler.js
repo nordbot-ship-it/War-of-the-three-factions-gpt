@@ -2266,7 +2266,11 @@
             for(const key of ["status","hp","maxHp","count","unitMaxHp","level","rank","overallRank","morality","records","injuries","injuryCount","permanentlyInjured","wounds","bodyParts","equipment"]){
               if(result[key]!==undefined)member[key]=clone(result[key]);
             }
-            member.availableForAdventure=member.status==="active"&&number(member.hp,1)>0;
+            const storyKey=String(result.storyCharacterKey||"");
+            const registeredStoryEscape=result.status==="escaped"&&!!storyKey&&
+              String(registry?.storyCharacters?.[storyKey]||"")===String(id);
+            if(registeredStoryEscape)member.status="active";
+            member.availableForAdventure=(member.status==="active"||registeredStoryEscape)&&number(member.hp,1)>0;
           }
         }
       }
