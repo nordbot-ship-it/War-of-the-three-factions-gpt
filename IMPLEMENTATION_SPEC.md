@@ -25,7 +25,7 @@ These three characters extend the same approved story-character feature. They us
 - Starts in a randomly selected canonical **C-rank control-focused class**. Choose only from actual C-rank catalogue classes whose authored skills/playstyle make control a real focus; do not select a generic damage or pure-buff class. Persist the selected class ID for the lifetime of that world so reloads do not reroll his class.
 - Good moral disposition, consistent with the existing good story-character archetype.
 - Always prefers a **War Hammer** (use the exact weapon-family spelling from the item catalogue).
-- Follows Vlad's pre-level-50 Power/Body rank-balancing allocation, with Power receiving a point when the two ranks are tied.
+- Before level 50, uses the rank-step cycle **Power primary, Body secondary**: invest in Power until it advances one full stat rank, then invest in Body until it catches up to Power's new rank; repeat.
 - At character level 50, deterministically specializes to SSR **Tang Sect**.
 - After level 50, all normal and Veterancy SP is invested only in Mana. No extra SP-per-level bonus is added.
 
@@ -87,14 +87,14 @@ These three characters extend the same approved story-character feature. They us
    - Always prefers and equips dual Daggers, including after specialization.
    - Favors backstab/ambush combat behavior.
    - At character level 50, deterministically specializes to SSR **Shadow Monarch** (the upstream PR's stable class ID is `shadow_monarch`; preserve its authored category/display identity unless the reconciled catalogue explicitly resolves the naming).
-   - Before level 50, allocate SP using the same Power/Body rank-balancing rule as Vlad, with Power receiving the point when tied. After promotion, all normal and Veterancy SP is invested in Mana.
+   - Before level 50, use the rank-step cycle **Power primary, Body secondary**: raise Power by one full stat rank, then raise Body until it catches up to Power, then repeat. After promotion, all normal and Veterancy SP is invested in Mana.
 
 3. **Cellinia Texas**
    - One unique named Adventurer per world, assigned to an Italian-origin country.
    - Female; starts as an E-rank Swordsman with neutral starting morality.
    - Always prefers and equips dual Long Swords, including after specialization.
    - At character level 50, deterministically specializes to SSR **Sword God**.
-   - Before level 50, allocate SP using Vlad's Power/Body rank-balancing rule (Power receives the point when tied). After promotion, allocate in repeating blocks of 20 Body SP followed by 10 Power SP. Persist the current position within this cycle.
+   - Before level 50, use the rank-step cycle **Power primary, Body secondary**: raise Power by one full stat rank, then raise Body until it catches up to Power, then repeat. After promotion, allocate in repeating blocks of 20 Body SP followed by 10 Power SP. Persist the current position within this cycle.
 
 4. **Long Haochen**
    - One unique named Adventurer per world, assigned to a Japanese-origin country.
@@ -102,7 +102,7 @@ These three characters extend the same approved story-character feature. They us
    - Starts with good morality; this is a starting disposition and may change through ordinary conduct.
    - Before specialization, prefers a Sword and Shield loadout. At promotion, changes preference to dual Long Swords.
    - At character level 50, deterministically specializes to SSR **Seal Knight of the Throne**.
-   - Before level 50, allocate SP by balancing Power and Body ranks, with Body receiving the point when tied. After promotion, allocate in a repeating 20-point cycle: 10 Body, 5 Mana, 5 Magic. Persist partial-cycle progress.
+   - Before level 50, use the rank-step cycle **Body primary, Power secondary**: raise Body by one full stat rank, then raise Power until it catches up to Body, then repeat. After promotion, allocate in a repeating 20-point cycle: 10 Body, 5 Mana, 5 Magic. Persist partial-cycle progress.
 
 ### F-rank class — The Weakest Hunter
 
