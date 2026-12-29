@@ -4861,7 +4861,7 @@
     activeSkillTypes:["physical","physical","physical","physical","physical","physical","physical","physical","physical","physical"],
     activeSkillNames:[
       "Unsteady Dagger Jab","Desperate Backstab","Poorly Timed Ambush","Shallow Side Cut","Hesitant Twin Stab",
-      "Clumsy Opening Strike","Panic Retreat Cut","Untrained Kidney Thrust","Last-Ditch Dagger Rush","Desperate Backstab"
+      "Clumsy Opening Strike","Panic Retreat Cut","Untrained Kidney Thrust","Last-Ditch Dagger Rush","Backstab from Cover"
     ],
     passiveSkillNames:[
       "Uncertain Grip","Nervous Footwork","Basic Concealment","Poorly Learned Anatomy","Hesitant Approach",
