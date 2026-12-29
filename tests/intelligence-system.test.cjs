@@ -1018,7 +1018,7 @@ test("intel market prices increase with supplier Knowledge, dossier confidence, 
   const supplier = countries["market-supplier"];
   const target = countries["market-target"];
   const supplierLeader = state.world.order.namedAdventurers.governmentHeads[supplier.leaderId];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 5000;
 
   createCountryIntelReport(state, supplier.id, "country", target.id, target.name);
   supplierLeader.stats = { ...(supplierLeader.stats || {}), Knowledge: "E" };
@@ -1103,7 +1103,7 @@ test("intelligence agreements stop sharing at their 90-day expiry and do not aut
   supplierLeader.statRanks = { ...(supplierLeader.statRanks || {}), Knowledge: "B" };
   supplierState.player.ap = 100;
   supplierState.player.apMax = 100;
-  supplierState.inventory.gold = 1000;
+  supplierState.inventory.silver = 1000;
   const supplierResult = E.applyDiplomacyAction(supplierState, {
     type: "propose_treaty",
     countryId: supplier.id,
@@ -1125,7 +1125,7 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
   const state = createState();
   const countries = initializeMarketWorld(state);
   const supplier = countries["market-supplier"];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 5000;
   createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   const quote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
