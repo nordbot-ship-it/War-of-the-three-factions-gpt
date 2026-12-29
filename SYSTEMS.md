@@ -770,3 +770,17 @@ No diplomacy UI redesign, treaty-based military obligation, database/schema vers
 ### Canonical rival diplomacy world-state merge
 
 Rival simulations receive the current canonical ORDER country registry alongside the shared diplomacy contracts. On Lord completion, the runner merges only changed fields against that Lord's snapshot: rival-owned embassy/pact keys are merged by actor ID, aid received is accumulated by resource, vassalage political fields are merged only when the canonical field has not since diverged, and Open Borders' foreign-adventurer permission plus reciprocal country relationship entries are merged into `state.dungeonState.world.order.countries`. The final worker delta carries these changes to the main page, which applies them to the same canonical registries. These fields are additive to the existing world state and require no save migration.
+
+
+## Adventurer S / S+ / SS / SSR classes and dual wielding
+
+The class catalogue contains 240 entries after this approved expansion: 185 prior classes, 54 newly added S+ / SS / SSR identities (Aura Knight is moved to S+ rather than duplicated), and Black Swordsman as the replacement S-rank Physical Fighter. The pre-existing S pool had only 11 entries, so seven S classes per category remains an outstanding catalogue-design gap; no unapproved identities are fabricated.
+
+Every class owns its individual stat-rank profile (Magic, Mana, Body, Power, Knowledge, all F–S), SP investment priority, weapon preferences, personality/playstyle profile, ten named active skills, ten named passives, and five named ultimates. Class rank does not force character stat ranks. Existing catalogue-based stat baselines, earned stat investments, specialization rank probabilities and stat-derived character overall rank remain authoritative. S-ranked classes can specialize; S+ / SS / SSR remain specialization outcomes only.
+
+Only SSR classes use bespoke class mechanics. S, S+ and SS classes are authored from existing attack types, HP/Stamina/Mana/BP costs, equipment, healing, shields, buffs, debuffs and existing status effects. No non-SSR class receives a custom resource, summon subsystem, time/causality system or custom displacement mechanic.
+
+Dual wielding is a general equipment/combat rule. A character's right hand is the default hand for attacks and skills. An explicitly authored skill may select the left hand only if the equipped off-hand weapon matches its required weapon type. When both hands contain weapons or staffs, each item's effective rating is 65% of its listed rating. The two ratings are never summed, and a second staff never stacks its multiplier. Dual wielding also applies -10 percentage points to attack accuracy and -20% to physical and magical tracking. These penalties apply consistently across ordinary and SSR class ranks; magical/healing actions that use a staff resolve one selected-hand staff rating only.
+
+Healer skills may recover downed allies, stabilize critically injured units, heal and cleanse. Non-SSR Healers cannot resurrect dead/defeated characters. Any Healer shield has exactly one turn of duration and can target self, one ally or up to three allies. Party-wide shields are available only to S-rank classes and above.
+
