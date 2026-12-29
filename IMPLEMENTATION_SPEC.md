@@ -7552,7 +7552,7 @@ None expected. No engine state, save fields, save serialization, save schema, In
 
 ## Current continuation — preserve stat progress through class baselines and revalidate Vlad progression (2026-12-28)
 
-**Status:** Approved corrective work; do not merge until the final full CI run passes.
+**Status:** Implemented and fully CI-validated on PR #51; PR #51 remains open and unmerged.
 **Baseline:** Rebased Adventurer implementation branch at `0467ac4dfbd75d59fd9cd5e327d5c2d805645706`, based directly on current `main` at `32419ba940cde1da27e8af210226b54df3aae4de`.
 **Pull request:** #51 — Adventurer class stat identities and Veterancy.
 **Requirements source:** User approved continuing the outstanding corrections from the PR #51 audit in this conversation.
@@ -7580,11 +7580,11 @@ None expected. No engine state, save fields, save serialization, save schema, In
 
 ### Expected change set
 
-- Runtime: `engine.js`.
-- Regression coverage: `tests/story-character-vlad-soara.test.cjs`.
+- Runtime: `engine.js`, `skill-system.js`.
+- Regression coverage: `tests/story-character-vlad-soara.test.cjs`, `tests/named-adventurers.test.cjs`.
 - Requirements-first documentation: this section of `IMPLEMENTATION_SPEC.md` (committed before source changes).
-- Completion record: `IMPLEMENTATION_LOG.md` after successful validation.
-- No other source files unless CI exposes a directly related failure that is documented and corrected within the approved boundaries.
+- Completion record: `IMPLEMENTATION_LOG.md`, updated after successful validation.
+- No other source files were needed.
 
 
 ### Refinement from regression run — limit S-progress preservation to specialized Adventurers
@@ -7622,3 +7622,15 @@ The latest CI run showed two points to address before acceptance:
 2. The wiped-party danger regression must explicitly set every member in its generated low-rank test party to rank/overallRank E before simulating the wipe. With individually-authored class profiles, random class selection no longer guarantees that every low class-rank member has a low overall stat rank. This test is intended to verify the low-rank party's +15 intelligence increase; a separate existing test explicitly covers important Adventurer deaths and their +10 increase. Make the fixture deterministic without changing runtime rank or intelligence rules.
 
 Keep all previously specified acceptance criteria. Run the whole configured CI workflow and verify both regressions before recording completion.
+
+
+### Final implementation and validation result
+
+- **Validated branch head:** `c1f39c5b31a1c719369fe09812a7717c3a56dcc7`.
+- **PR #51 run #2059:** [GitHub Actions run 52471355211](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471355211) — 632 tests passed, 0 failed, 0 skipped.
+- **Matching PR #51 run #2060:** [GitHub Actions run 52471374085](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471374085) — 632 tests passed, 0 failed, 0 skipped.
+- Both runs passed JavaScript syntax, `index.html` embedded script syntax, and `dev.html` dungeon UI script syntax.
+- The level-50 Vlad partial Power/Body progress (5/7) and save/load round-trip pass. At level 100 Aura Knight Power/Body remain S, Mana reaches S at level 84, and the lifetime investment / ten-point Power-Body rotation checks pass.
+- The low-rank party wipe regression is deterministic and passes at the expected 15 intelligence; the separate important-Adventurer death test still covers its +10 increase.
+- No save-format, IndexedDB schema/version, cloud protocol, or migration change was made. The new pre-specialization stat-rank snapshot is an optional field on the existing previous-class history record.
+- PR #51 remains open and unmerged. The temporary verification PR #50 was closed after its successful run was recorded. No merge into `main` is part of this task.
