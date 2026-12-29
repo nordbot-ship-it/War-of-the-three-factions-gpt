@@ -52,9 +52,11 @@
     if (catalogue.classes.length !== 271) {
       throw new Error("The extended class catalogue must contain exactly 271 classes.");
     }
-    const classIds = catalogue.classes.map(definition => String(definition?.id || ""));
+    const classIds = catalogue.classes.map(definition => String(
+      definition?.id || definition?.class_name || definition?.className || definition?.name || ""
+    ).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
     if (classIds.some(id => !id) || new Set(classIds).size !== classIds.length) {
-      throw new Error("The extended class catalogue contains missing or duplicate class IDs.");
+      throw new Error("The extended class catalogue contains missing or duplicate normalized class IDs.");
     }
     return catalogue;
   }
