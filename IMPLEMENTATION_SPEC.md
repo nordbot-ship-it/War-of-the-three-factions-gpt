@@ -1,3 +1,13 @@
+### Current implementation clarification — 2026-12-29
+
+**Dual wield final correction from the user:** Each of the two equipped weapons has its individual rating reduced by 35%, so each contributes 65% of its own listed rating. This replaces the earlier 50%/50% concept. The -10 percentage-point accuracy and -20% tracking penalties remain on top of this rating reduction. They apply to dual-wielded physical, ranged, and magical attacks. Default attacks and normal weapon skills use the right hand. Only an explicitly authored skill that requires the compatible off-hand weapon type may use the left hand. This is a general equipment/combat rule, not a class-only mechanic, and applies to SSR classes too. A second staff cannot stack with the first: only the selected hand's staff multiplier applies, and both staff ratings are individually reduced to 65% while dual wielding. Magical/healing skills are not exempt from dual-wield penalties; always-hit healing remains always-hit, but any selected staff's healing/shield effectiveness uses its 65%-adjusted rating.
+  
+**S-rank pool accounting:** The approved additions currently produce 240 catalogue classes. The existing S pool was only 11 total; adding Black Swordsman and moving Aura Knight to S+ leaves the class expansion's approved identities at the listed S count, not seven per category. Thirty-one extra S identities remain a separate unfilled design requirement; do not invent them.
+
+**No bespoke mechanics for non-SSR classes:** All non-SSR S / S+ / SS classes use only the game's existing combat action types, resources, statuses, effects, and equipment. This includes the Gojo-inspired Singularity Sovereign (Red, Blue, Hollow Purple and Limitless implemented via ordinary damage, existing statuses and temporary invulnerability/stun), Harbinger's drain/body/armor effects implemented through existing resource, injury and durability functions, and Tang Sect's Blue Grass scaling through existing status intensity/duration. Only SSR class identities may have custom mechanics.
+
+**Healer limits:** Any healer shield action is capped at exactly one turn. Before S rank it may target self, one ally, or up to three allies; party-wide shielding is allowed only at S/S+/SS/SSR. Ordinary Healers may recover downed characters and prevent death but may not resurrect a character whose state is actually dead/defeated. Only SSR resurrection effects may do that.
+
 ## Current task — Adventurer S / S+ / SS / SSR class expansion, Healer restrictions, and general dual wielding (2026-12-29)
 
 **Status:** Approved implementation in progress. Requirements recorded before gameplay source edits.
