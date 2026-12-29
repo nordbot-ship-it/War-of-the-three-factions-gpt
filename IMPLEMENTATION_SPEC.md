@@ -1,3 +1,65 @@
+## Current task — Add the 31 approved S-rank Adventurer classes (2026-12-29)
+
+**Status:** Approved; implementation in progress on the recovery branch.
+**Baseline:** latest `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`; the working recovery branch is 45 commits ahead and 0 behind this baseline.
+**Working branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
+**Pull request:** #54 remains draft and unmerged.
+**Requirements source:** The user's explicit approval in this conversation of the 31 proposed S-rank identities, with the additional instruction to tailor each class's starting stat ranks, skills and skill names, weapon preference, and class personality to its theme.
+**Scope boundary:** Add only the 31 approved S-rank identities. Do not add new mechanics, resources, statuses, resurrection of truly dead characters, or time manipulation. True resurrection and time manipulation remain SSR-exclusive.
+
+### Approved class identities
+
+Add exactly these 31 classes, all with class rank `S`:
+
+- **Tank (5):** Titan Bastion; Beskar Duelguard; Dragon Guard; Spartan Centurion; Oni Ironwall.
+- **Physical Fighter (5):** Demon-Breath Swordsman; Dragon Fist Adept; Moonlit Ronin; Titan Breaker; Phantom Thief.
+- **Ranged Fighter (5):** Deadeye Gunslinger; Spirit Bow Sniper; Quickdraw Outlaw; Explosive Marksman; Pirate Sharpshooter.
+- **Mage (5):** Alchemy Savant; Psychic Prodigy; Cursed Sorcerer; Solar Magus; Blood Rune Witch.
+- **Healer (5):** Chakra Physician; White Mage; Jade Physician; Shrine Purifier; Combat Chirurgeon.
+- **Support (6):** Geass Strategist; Puppetmaster Tactician; Conqueror Marshal; Hex General; Battlefield Oracle; Shadow Broker.
+
+The 31 class identities bring the recovery catalogue from 240 to 271 unique classes. The six-category distribution above is the accepted distribution for this addition; do not substitute or silently rename identities.
+
+### Confirmed authoring requirements
+
+1. Each class receives its own five-stat starting baseline across Magic, Mana, Body, Power, and Knowledge, plus a complete class-specific five-stat investment priority. Use only individual stat ranks F through S. Class rank remains S and must not be used as a blanket guarantee that all five stats are S or that the character's calculated overall rank is S.
+2. Author ten distinct Active skill names, ten distinct Passive skill names, and five distinct Ultimate names per class. Skill names and effects must clearly express that class's individual anime/pop-culture-inspired or original theme, not merely generic category names with the class name attached.
+3. Author the actual skill kit using existing combat action types, targeting, damage/healing/shield fields, existing weapon handling, existing resources, and the existing canonical standard Ultimate path. Every skill must have an individual description with accurate effect, cost and target range.
+4. Every class must have its own explicit weapon preference using weapon types already present in the game. Weapon preference is a preference/loadout hint, not a new weapon type or a guarantee that an unavailable item is conjured.
+5. Every class must have a written personality and an individually authored AI playstyle profile that suits the theme: formation, movement, action preference, target priority, survival, teamwork, tactical behaviour and relevant skill preferences. Do not make all members of one category behave alike.
+6. Only use the existing resource economy: HP, Stamina, Mana and BP, with costs resolved by the current cost system. Do not add class-specific resource pools, meters, tokens, counters, or other progression currencies.
+7. Only use already registered statuses and effects. Do not append to or expand the status registry for these classes. Do not add bespoke engine handlers or unique mechanic IDs that require a new runtime subsystem.
+8. Tank skills remain defensive/frontline; Physical Fighters remain melee/martial specialists; Ranged Fighters remain projectile/ordnance specialists; Mages remain magical/control specialists and do not heal; Healers use existing healing, cleansing, shielding, injury repair and downed-recovery rules; Support classes use existing buffs, debuffs, information, control and coordination effects.
+9. Non-SSR Healers may recover downed characters, stabilize them, heal injuries, cleanse conditions, and prevent death where existing rules allow. No class in this S-rank addition may resurrect a truly dead/defeated character. No class in this addition may stop, rewind, reverse, accelerate, age, or otherwise manipulate time.
+10. Pop-culture references are thematic inspiration for naming, temperament, weapons and existing-mechanic skill expression only. Do not port franchise-exclusive power systems, resources, or rules into the game.
+
+### Acceptance criteria
+
+- The built live catalogue contains exactly 271 unique classes, including all 31 approved new IDs, with no duplicate IDs or names.
+- Every new class row has class rank S and the approved broad category; all existing 240 entries retain their names, category, class rank and existing profile.
+- All 31 profiles expose all five valid stat ranks and a complete, duplicate-free investment priority, and the catalogue roster exposes the same authored values.
+- All 31 classes expose exactly 10 distinct Active skills, 10 distinct Passives, and 5 distinct Ultimates, with unique IDs and individually authored names/descriptions. Every non-self-targeted Active/Ultimate description states its real target range.
+- Each class has explicit existing weapon preferences, written personality, individual AI playstyle, and skill preferences. Test that Adventurer playstyle attachment and preferred equipment assignment consume those definitions through existing code paths.
+- Skill action types respect category restrictions. Mage kits contain no physical/ranged weapon attacks or healing; Healer kits contain no physical/ranged weapon attacks; Tanks do not receive mage artillery; Physical/Ranged Fighters do not become healers; Support kits do not use direct physical damage as their defining role.
+- Every active/ultimate status key exists in the pre-existing status registry. Every Ultimate uses the existing standard Ultimate resolver and bounded existing scopes; no new bespoke mechanic kind is introduced.
+- Healer content cannot resurrect truly dead/defeated characters. No skill or profile introduces time manipulation. Resurrection and time manipulation remain exclusive to SSR.
+- Both the normal remote catalogue and its bundled offline fallback append the same 31 identities and expose 271 classes. Existing catalogue failure handling remains intact.
+- Add focused tests for catalogue extension, per-class authoring, weapon preference and playstyle attachment, forbidden effect boundaries, and regression of the existing 240 classes. Run syntax checks and the full configured CI suite before claiming validation.
+
+### Planned file scope
+
+- `class-skill-profiles.js`: add the 31 authored identity profiles, stat baselines/priorities, named skill pools, skill action/status overrides, weapon preferences, personalities, and per-class AI/skill preferences; expose a single additive catalogue-extension definition for the class rows.
+- `class-catalogue.js`: apply the additive extension after either remote or bundled 240-class data is decoded; preserve existing fallback behaviour and validate the final 271-class catalogue.
+- `tests/class-skill-design.test.cjs` and a focused catalogue/playstyle regression test: validate the 31 classes, exact skill counts, per-class distinct identities, existing status/action restrictions, equipment preferences, AI playstyles, and both loading paths.
+- `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md`: record the approved class inventory and the lasting restrictions.
+- `IMPLEMENTATION_LOG.md`: record the changed files, exact tests and CI results after they run.
+
+### Save and compatibility impact
+
+No save schema, save version, IndexedDB schema/version, cloud-save protocol, or migration change is authorized or required. The class catalogue/profile extension is additive. Existing saved classes, skill IDs, equipment and progression must remain unchanged. New Adventurers may use the new S-rank classes through existing class assignment/specialization and save paths.
+
+---
+
 ## Current task — Vlad Soara S+ Aura Knight and immediate Power/Body investment (2026-12-29)
 
 **Status:** Implemented and CI-validated on the feature branch; PR #53 is open and unmerged.
