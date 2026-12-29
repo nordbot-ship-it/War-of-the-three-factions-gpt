@@ -2648,20 +2648,17 @@
     const progression=character.classProgression||{};
     const previousClasses=Array.isArray(progression.previousClasses)?progression.previousClasses:[];
     const previousClassEntry=previousClasses[previousClasses.length-1]||null;
-    const currentClassId=String(progression.currentClassId||character.classId||"");
-    const currentClassProfile=window.GameSkillCatalogue?.classes?.[currentClassId]||null;
-    const previousClassProfile=previousClassEntry
-      ?window.GameSkillCatalogue?.classes?.[String(previousClassEntry.classId||"")]||null
+    const preSpecializationStatRanks=previousClassEntry?.statRanks&&typeof previousClassEntry.statRanks==="object"
+      ?previousClassEntry.statRanks
       :null;
     for(const stat of CHARACTER_STAT_NAMES){
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
       character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
-      const currentBaseline=String(currentClassProfile?.statRanks?.[stat]||"").toUpperCase();
-      const previousBaseline=String(previousClassProfile?.statRanks?.[stat]||"").toUpperCase();
-      const classRaisedBaselineToS=currentBaseline==="S"&&
-        CHARACTER_STAT_RANKS.includes(previousBaseline)&&previousBaseline!=="S";
-      character.statProgress[stat]=character.statRanks[stat]==="S"&&!classRaisedBaselineToS
+      const previousRank=String(preSpecializationStatRanks?.[stat]||"").toUpperCase();
+      const classRaisedStatToS=character.statRanks[stat]==="S"&&
+        CHARACTER_STAT_RANKS.includes(previousRank)&&previousRank!=="S";
+      character.statProgress[stat]=character.statRanks[stat]==="S"&&!classRaisedStatToS
         ?0:Math.max(0,Number(character.statProgress[stat])||0);
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
@@ -3093,8 +3090,14 @@
     if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
     if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue?.classes?.[character.classProgression?.currentClassId]&&character.classProgression){
       const oldClassId=character.classProgression.currentClassId;
+      const statRanksBeforeClassAdvance={...(character.statRanks||{})};
       window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
       if(oldClassId!==character.classProgression.currentClassId){
+        const previousClasses=character.classProgression?.previousClasses;
+        const previousClass=Array.isArray(previousClasses)?previousClasses[previousClasses.length-1]:null;
+        if(previousClass&&String(previousClass.classId||"")===String(oldClassId||"")){
+          previousClass.statRanks=statRanksBeforeClassAdvance;
+        }
         if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
         assignPreferredWeaponLoadout(character,true);
         syncCharacterOverallRank(character);
