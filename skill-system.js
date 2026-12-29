@@ -952,8 +952,13 @@
     }
     const p=character?.classProgression||{},replaced=new Set(p.replacedSkillIds||[]),
       ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])].filter(id=>!replaced.has(id));
-    return ids.map(id=>findSkill(catalogue,id)).filter(skill=>{
-      if(!skill||(skill.kind!=="active"&&skill.kind!=="ultimate"))return false;
+    const currentRoster=catalogue?.classes?.[p.currentClassId];
+    const candidates=character?.sealKnightTemporarySkillUnlock===true&&currentRoster
+      ?[...(currentRoster.active||[]),...(currentRoster.ultimates||[])]
+      :ids.map(id=>findSkill(catalogue,id));
+    const unique=[...new Map(candidates.filter(Boolean).map(skill=>[skill.id,skill])).values()];
+    return unique.filter(skill=>{
+      if(skill.kind!=="active"&&skill.kind!=="ultimate")return false;
       if(skill.weaponHand==="left"){
         const offHand=character?.equipment?.offHand||character?.equipment?.leftHand;
         if(!offHand||!["weapon","staff"].includes(offHand.kind))return false;
@@ -964,6 +969,10 @@
   }
   function getUnlockedPassives(character,catalogue){
     const p=character?.classProgression||{},replaced=new Set(p.replacedSkillIds||[]);
+    if(character?.sealKnightTemporarySkillUnlock===true){
+      const roster=catalogue?.classes?.[p.currentClassId];
+      if(roster)return (roster.passive||[]).slice();
+    }
     return [...new Set(p.unlockedPassives||[])].filter(id=>!replaced.has(id))
       .map(id=>findSkill(catalogue,id)).filter(skill=>skill&&skill.kind==="passive");
   }
