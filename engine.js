@@ -3670,7 +3670,7 @@
     const magical=skill?.isMagical===true||["spell","control","debuff"].includes(action)||
       (action==="support"&&(Array.isArray(skill?.statusEffects)&&skill.statusEffects.length>0||Number(skill?.baseHealing)>0||Number(skill?.baseShield)>0))||
       effect?.isMagical===true;
-    const rawAmount=effect.amount??effect.value;
+    const rawAmount=effect.amount??effect.value??(effect.key==="rended"?30:undefined);
     const amount=rawAmount===undefined?undefined:Math.max(0,Math.round((Number(rawAmount)||0)*(magical?magicStatMultiplier(actor):1)));
     const duration=skillEffectDuration(skill,actor,effect.duration);
     const before=Math.max(0,Number(statusEffect(target,effect.key)?.remainingTurns)||0);
@@ -8692,18 +8692,26 @@ function blockRatingFor(unit,category="melee") {
     const ownerFor=id=>id===s.player?.id?s.player:
       (s.units||[]).find(unit=>unit.id===id)||
       (b.enemies||[]).find(unit=>unit.id===id)||null;
+    const skillFor=source=>window.GameSkillSystem?.findSkill?.(window.GameSkillCatalogue||{},String(source||""))||null;
     const playerSide=owner=>owner===s.player||(s.units||[]).some(unit=>unit.id===owner?.id);
     const living=units=>(units||[]).filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0);
     for(const domain of b.classSkillDomains){
       if(Number(b.turn)>Number(domain.expiresAtTurn))continue;
       const owner=ownerFor(domain.ownerId);
       if(!owner){continue;}
+      const sourceSkill=skillFor(domain.source);
       const ownSide=playerSide(owner),friends=living(ownSide?[s.player,...(s.units||[])]:b.enemies||[]),
         foes=living(ownSide?b.enemies||[]:[s.player,...(s.units||[])]);
       if(domain.scope==="self"){
-        for(const key of domain.statusKeys||[])try{applyStatusEffect(owner,key,{duration:1,source:domain.source,turn:b.turn});}catch(error){}
+        for(const key of domain.statusKeys||[])try{
+          if(sourceSkill)applySkillStatusEffect(owner,{key,duration:1,chance:1},sourceSkill,owner,b);
+          else applyStatusEffect(owner,key,{duration:1,source:domain.source,turn:b.turn});
+        }catch(error){}
       }else if(domain.scope==="all_allies"){
-        for(const ally of friends)for(const key of domain.statusKeys||[])try{applyStatusEffect(ally,key,{duration:1,source:domain.source,turn:b.turn});}catch(error){}
+        for(const ally of friends)for(const key of domain.statusKeys||[])try{
+          if(sourceSkill)applySkillStatusEffect(ally,{key,duration:1,chance:1},sourceSkill,owner,b);
+          else applyStatusEffect(ally,key,{duration:1,source:domain.source,turn:b.turn});
+        }catch(error){}
       }else if(domain.scope==="all_hostiles"){
         for(const foe of foes){
           if(Number(domain.damage)>0){
@@ -8719,7 +8727,10 @@ function blockRatingFor(unit,category="melee") {
             }
             foe.lastDamagedTurn=b.turn;
           }
-          for(const key of domain.statusKeys||[])try{applyStatusEffect(foe,key,{duration:1,source:domain.source,turn:b.turn});}catch(error){}
+          for(const key of domain.statusKeys||[])try{
+            if(sourceSkill)applySkillStatusEffect(foe,{key,duration:1,chance:1},sourceSkill,owner,b);
+            else applyStatusEffect(foe,key,{duration:1,source:domain.source,turn:b.turn});
+          }catch(error){}
         }
       }
       remaining.push(domain);
@@ -8847,9 +8858,8 @@ function blockRatingFor(unit,category="melee") {
         const duration=skillEffectDuration(skill,s.player,effect.duration);
         if(Math.random()<creaturePassiveModifiers(target).statusResistance)continue;
         try{
-          const value=effect.key==="taunted"?applyCombatTaunt(target,s.player,duration,b.turn):
-            applyStatusEffect(target,effect.key,{amount:effect.amount,duration,source:skill.id,turn:b.turn,element:skill.affinity||s.player.attackElement||null});
-          if(value)applied.push(effect.key);
+          const result=applySkillStatusEffect(target,effect,skill,s.player,b);
+          if(result.applied)applied.push(effect.key);
         }catch(error){}
       }
       b.log.unshift(s.player.name+" used "+skill.name+" on "+(target.name||"the Demon Lord")+
@@ -8892,9 +8902,8 @@ function blockRatingFor(unit,category="melee") {
         const duration=skillEffectDuration(skill,s.player,effect.duration);
         if(Math.random()<creaturePassiveModifiers(target).statusResistance)continue;
         try{
-          const value=effect.key==="taunted"?applyCombatTaunt(target,s.player,duration,b.turn):
-            applyStatusEffect(target,effect.key,{amount:effect.amount,duration,source:skill.id,turn:b.turn,element:skill.affinity||s.player.attackElement||null});
-          if(value)applied.push(effect.key);
+          const result=applySkillStatusEffect(target,effect,skill,s.player,b);
+          if(result.applied)applied.push(effect.key);
         }catch(error){}
       }
     }
