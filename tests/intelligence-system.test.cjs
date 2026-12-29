@@ -898,7 +898,7 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
     countryId: supplier.id,
     treatyType: "intelligence_supplier",
     supplierOwnerType: "country",
-    currency: "gold"
+    currency: "silver"
   });
   assert.equal(result.accepted, true);
   const treaty = state.world.diplomacy.treaties.find(item => item.id === result.treaty.id);
@@ -941,7 +941,7 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   const countries = initializeMarketWorld(state);
   const supplier = countries["market-supplier"];
   const target = countries["market-target"];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 500000;
   state.player.ap = 100;
   state.player.apMax = 100;
 
@@ -952,7 +952,7 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
     direction: "buy",
     targetType: "country",
     targetId: target.id,
-    currency: "gold"
+    currency: "silver"
   });
   assert.ok(quoteResult.quote.amount > 0);
   assert.equal(quoteResult.quote.targetId, target.id);
@@ -979,7 +979,7 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
     direction: "buy",
     targetType: "country",
     targetId: target.id,
-    currency: "gold"
+    currency: "silver"
   }), /already has this intelligence/i);
   assert.equal(state.inventory.gold, playerGoldAfterPurchase, "Already-owned information cannot be purchased twice.");
 
@@ -1025,25 +1025,25 @@ test("intel market prices increase with supplier Knowledge, dossier confidence, 
   supplierLeader.statRanks = { ...(supplierLeader.statRanks || {}), Knowledge: "E" };
   const mediumMoralityQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   supplierLeader.stats.Knowledge = "S";
   const highKnowledgeQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   assert.ok(highKnowledgeQuote.quote.amount > mediumMoralityQuote.quote.amount);
 
   supplierLeader.stats.Knowledge = "E";
   const neutralMoralityQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   const targetLeader = state.world.order.namedAdventurers.governmentHeads[target.governmentHeadId];
   targetLeader.morality = 0;
   const extremeMoralityQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   assert.ok(extremeMoralityQuote.quote.amount > neutralMoralityQuote.quote.amount);
 
@@ -1052,13 +1052,13 @@ test("intel market prices increase with supplier Knowledge, dossier confidence, 
   const partyReport = createCountryIntelReport(state, supplier.id, "party", targetPartyRecord.id, targetPartyRecord.name);
   const obscureQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "party", targetId: targetParty.id, currency: "gold"
+    targetType: "party", targetId: targetParty.id, currency: "silver"
   });
   targetPartyRecord.renown = 2000;
   targetPartyRecord.infamy = -2000;
   const notoriousQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "party", targetId: targetParty.id, currency: "gold"
+    targetType: "party", targetId: targetParty.id, currency: "silver"
   });
   assert.ok(notoriousQuote.quote.amount > obscureQuote.quote.amount);
   assert.ok(partyReport.facts.some(fact => fact.key === "party_identity"));
@@ -1109,7 +1109,7 @@ test("intelligence agreements stop sharing at their 90-day expiry and do not aut
     countryId: supplier.id,
     treatyType: "intelligence_supplier",
     supplierOwnerType: "country",
-    currency: "gold"
+    currency: "silver"
   });
   assert.equal(supplierResult.accepted, true);
   const supplierTreaty = supplierState.world.diplomacy.treaties.find(item => item.id === supplierResult.treaty.id);
@@ -1133,7 +1133,7 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
     direction: "buy",
     targetType: "country",
     targetId: "market-target",
-    currency: "gold"
+    currency: "silver"
   });
   const beforeGold = state.inventory.gold;
   // Change the seller's dossier in-place without advancing the world day;
@@ -1163,7 +1163,7 @@ test("one-day intelligence quotes expire at the beginning of the next world day"
     direction: "buy",
     targetType: "country",
     targetId: "market-target",
-    currency: "gold"
+    currency: "silver"
   });
   const beforeGold = state.inventory.gold;
   state.meta.day = quote.quote.expiresDay;
