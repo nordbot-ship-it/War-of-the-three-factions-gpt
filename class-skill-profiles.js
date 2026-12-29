@@ -2134,6 +2134,1361 @@
     ]
   }
 };
+  Object.assign(customSkillNames, {
+  "dragon_bastion": {
+    "a": [
+      "Dragonhide Brace",
+      "Scale-Line Intercept",
+      "Wyrmward Bash",
+      "Flameward Guard",
+      "Dragon's Challenge",
+      "Scales of Shelter",
+      "Tail-Sweep Counter",
+      "Wyrmplate Advance",
+      "Ancient Guard",
+      "Dragon Bastion"
+    ],
+    "p": [
+      "Dragonhide Conditioning",
+      "Scale Alignment",
+      "Threat Instinct",
+      "Shield Discipline",
+      "Wyrmward Resolve",
+      "Guarded Advance",
+      "Impact Endurance",
+      "Flank Awareness",
+      "Defensive Rhythm",
+      "Ancient Stamina"
+    ],
+    "u": [
+      "Citadel of Scales",
+      "Wyrm King's Guard",
+      "Dragonfire Rampart",
+      "The Unbroken Scale",
+      "World of the Dragon Bastion"
+    ]
+  },
+  "valkyrie_marshal": {
+    "a": [
+      "Valkyrie Intercept",
+      "Winged Advance",
+      "Spear of the Chosen",
+      "Rescue Descent",
+      "Aerial Shield Bash",
+      "Valour's Challenge",
+      "Skyward Counter",
+      "Rallying Charge",
+      "Heavenward Guard",
+      "Valkyrie's Decree"
+    ],
+    "p": [
+      "Aerial Footwork",
+      "Guardian's Reflex",
+      "Battlefield Awareness",
+      "Spear Discipline",
+      "Rescue Instinct",
+      "Courageous Bearing",
+      "Formation Reading",
+      "Stamina Control",
+      "Protective Resolve",
+      "Valkyrie Training"
+    ],
+    "u": [
+      "Wings of the Battlefield",
+      "Valhalla's Shieldwall",
+      "Chosen's Last Stand",
+      "Valkyrie Descent",
+      "World of the Winged Host"
+    ]
+  },
+  "titan_warden": {
+    "a": [
+      "Titan's Brace",
+      "Grounding Blow",
+      "Stonewall Guard",
+      "Colossus Challenge",
+      "Warden's Bash",
+      "Unmoved Counter",
+      "Titanic Advance",
+      "Crushing Guard",
+      "Lasting Hold",
+      "Warden's Verdict"
+    ],
+    "p": [
+      "Titanic Constitution",
+      "Anchored Stance",
+      "Impact Resistance",
+      "Threat Patience",
+      "Guard Rotation",
+      "Stamina Reserve",
+      "Stonewall Training",
+      "Counterforce",
+      "Formation Discipline",
+      "Warden's Resolve"
+    ],
+    "u": [
+      "Titan's Bulwark",
+      "The Immovable Warden",
+      "Colossus Guard",
+      "Mountain of Defence",
+      "World of the Titan"
+    ]
+  },
+  "mirror_fortress": {
+    "a": [
+      "Mirror Guard",
+      "Reflected Bash",
+      "Twin-Surface Ward",
+      "Prism Intercept",
+      "Mirrorwall Advance",
+      "Reversal Strike",
+      "Glass Bastion",
+      "Reflective Challenge",
+      "Shattered Counter",
+      "Mirror Fortress"
+    ],
+    "p": [
+      "Reflective Guard",
+      "Angle Reading",
+      "Barrier Efficiency",
+      "Threat Observation",
+      "Defensive Geometry",
+      "Guarded Focus",
+      "Impact Awareness",
+      "Mana Circulation",
+      "Mirror Discipline",
+      "Fortress Resolve"
+    ],
+    "u": [
+      "Hall of Reflections",
+      "Mirror Bastion",
+      "Reflected Assault",
+      "The Unbroken Mirror",
+      "World of the Mirror Fortress"
+    ]
+  },
+  "sacred_oath_sovereign": {
+    "a": [
+      "Sovereign Oath",
+      "Vowbound Intercept",
+      "Sacred Challenge",
+      "Oath-Shield Bash",
+      "Consecrated Guard",
+      "Vow Reprisal",
+      "Guardian's Promise",
+      "Judgment Advance",
+      "Sacred Bulwark",
+      "Oath Fulfilled"
+    ],
+    "p": [
+      "Oath Discipline",
+      "Ally Protection",
+      "Sacred Focus",
+      "Guarded Resolve",
+      "Threat Reading",
+      "Formation Leadership",
+      "Shield Mastery",
+      "Mana Control",
+      "Vow Endurance",
+      "Sovereign Presence"
+    ],
+    "u": [
+      "Oath of the Last Guardian",
+      "Sanctuary of the Sovereign",
+      "Sacred Intercession",
+      "Judgment of the Faithful",
+      "World of the Sacred Oath"
+    ]
+  },
+  "oni_breaker": {
+    "a": [
+      "Oni Skullbreaker",
+      "Demon's Knuckle",
+      "Iron Jaw Strike",
+      "Oni Rush",
+      "Bone-Rattling Blow",
+      "Demonbreaker Hook",
+      "Crushing Uppercut",
+      "Feral Combination",
+      "Red Oni Finish",
+      "Oni's Ruin"
+    ],
+    "p": [
+      "Oni Constitution",
+      "Impact Conditioning",
+      "Fist Alignment",
+      "Pain Tolerance",
+      "Aggression Reading",
+      "Stamina Control",
+      "Close-Range Instinct",
+      "Guard Crushing",
+      "Relentless Rhythm",
+      "Oni Resolve"
+    ],
+    "u": [
+      "Demon King's Fist",
+      "Oni Rampage",
+      "Heaven-Shaking Impact",
+      "The Broken Titan",
+      "World of the Oni"
+    ]
+  },
+  "crimson_flash": {
+    "a": [
+      "Crimson Draw",
+      "Flashstep Cut",
+      "Redline Thrust",
+      "Afterimage Slash",
+      "Crimson Crosscut",
+      "Flicker Reversal",
+      "Scarlet Pursuit",
+      "Flashpoint Strike",
+      "Thousandfold Edge",
+      "Crimson Finish"
+    ],
+    "p": [
+      "Flashstep Footwork",
+      "Blade Timing",
+      "Speed Conditioning",
+      "Target Reading",
+      "Precision Measure",
+      "Evasive Rhythm",
+      "Stamina Economy",
+      "Duelist's Instinct",
+      "Cutting Accuracy",
+      "Crimson Composure"
+    ],
+    "u": [
+      "Crimson Flash: Final Light",
+      "Thousand-Step Severance",
+      "Scarlet Horizon",
+      "The Unseen Draw",
+      "World of the Crimson Flash"
+    ]
+  },
+  "dragonheart_lancer": {
+    "a": [
+      "Dragonheart Thrust",
+      "Wyrmline Charge",
+      "Scale-Piercing Lance",
+      "Dragonwing Sweep",
+      "Heavenward Impalement",
+      "Wyrm's Reversal",
+      "Lance of the Deep Flame",
+      "Dragon Rush",
+      "Heart-Seeking Thrust",
+      "Dragonheart Finish"
+    ],
+    "p": [
+      "Lance Alignment",
+      "Charge Timing",
+      "Dragonhide Conditioning",
+      "Reach Judgement",
+      "Impact Balance",
+      "Stamina Reserve",
+      "Target-Line Reading",
+      "Spearwall Instinct",
+      "Momentum Control",
+      "Dragonheart Resolve"
+    ],
+    "u": [
+      "Dragonheart Cataclysm",
+      "Wyrm King's Charge",
+      "Heaven-Piercing Lance",
+      "The Last Dragon Thrust",
+      "World of the Dragonheart"
+    ]
+  },
+  "eclipse_reaver": {
+    "a": [
+      "Eclipse Cut",
+      "Duskward Feint",
+      "Nightfall Crosscut",
+      "Shadowline Pursuit",
+      "Eclipse Reversal",
+      "Darkened Draw",
+      "Twilight Severance",
+      "Rending Crescent",
+      "Night's End",
+      "Eclipse Finish"
+    ],
+    "p": [
+      "Twin-Edge Balance",
+      "Darkness Reading",
+      "Feint Discipline",
+      "Target Patience",
+      "Cutting Rhythm",
+      "Evasive Footwork",
+      "Stamina Economy",
+      "Guard Awareness",
+      "Flanking Instinct",
+      "Eclipse Resolve"
+    ],
+    "u": [
+      "Eclipse Reaver's End",
+      "Duskfall Tempest",
+      "Night-Sundered Edge",
+      "The Vanishing Cut",
+      "World of the Eclipse"
+    ]
+  },
+  "phantom_gunslinger": {
+    "a": [
+      "Phantom Quickdraw",
+      "Ghost Chamber",
+      "Ricochet Feint",
+      "Spectral Headshot",
+      "Crossfire Step",
+      "Phantom Burst",
+      "Deadman's Reload",
+      "Trickshot Line",
+      "Ghostfire Volley",
+      "Last Chamber"
+    ],
+    "p": [
+      "Quickdraw Reflex",
+      "Recoil Control",
+      "Aim Discipline",
+      "Reload Rhythm",
+      "Target Acquisition",
+      "Range Judgement",
+      "Evasive Footwork",
+      "Stamina Economy",
+      "Trigger Control",
+      "Phantom Focus"
+    ],
+    "u": [
+      "Ghosts in the Crossfire",
+      "Phantom Salvo",
+      "One Draw, Ten Graves",
+      "The Last Chamber",
+      "World of the Phantom Gun"
+    ]
+  },
+  "dragonbane_ballistician": {
+    "a": [
+      "Dragonbane Bolt",
+      "Siegebreaker Shot",
+      "Scale-Piercing Bolt",
+      "Crankdraw Volley",
+      "Wyrm Hunter's Mark",
+      "Heavy Pinning Shot",
+      "Dragonfall Barrage",
+      "Piercing Reload",
+      "Ballistic Rupture",
+      "Dragonbane Finish"
+    ],
+    "p": [
+      "Crossbow Calibration",
+      "Penetration Reading",
+      "Reload Discipline",
+      "Stable Bracing",
+      "Target Anatomy",
+      "Bolthead Knowledge",
+      "Trigger Timing",
+      "Range Estimation",
+      "Stamina Economy",
+      "Dragonbane Focus"
+    ],
+    "u": [
+      "The Dragonbane Volley",
+      "Siege of the Wyrm",
+      "Piercing Horizon",
+      "Ten Thousand Bolts",
+      "World of the Dragonbane"
+    ]
+  },
+  "mirage_sharpshooter": {
+    "a": [
+      "Mirage Shot",
+      "False Trajectory",
+      "Distant Mark",
+      "Mirrored Release",
+      "Horizon Feint",
+      "Ghostline Bullet",
+      "Decoy Angle",
+      "Mirage Volley",
+      "Vanishing Target",
+      "Perfect Mirage"
+    ],
+    "p": [
+      "Sightline Memory",
+      "Trajectory Calculation",
+      "Aim Patience",
+      "Wind Reading",
+      "Target Recognition",
+      "Recoil Control",
+      "Position Discipline",
+      "Perception Training",
+      "Shot Economy",
+      "Mirage Focus"
+    ],
+    "u": [
+      "Mirage of a Thousand Shots",
+      "The Unseen Crosshair",
+      "Perfect False Angle",
+      "Horizon Without Escape",
+      "World of the Mirage"
+    ]
+  },
+  "skyfall_archer": {
+    "a": [
+      "Skyfall Arrow",
+      "Descending Volley",
+      "Cloudline Shot",
+      "Windbreak Release",
+      "Falling Star Arrow",
+      "Aerial Pin",
+      "Rain of Feathers",
+      "Skyward Pursuit",
+      "Piercing Downpour",
+      "Heavenfall Barrage"
+    ],
+    "p": [
+      "Aerial Aim",
+      "Draw Discipline",
+      "Wind Compensation",
+      "Range Estimation",
+      "Arrow Memory",
+      "Target Tracking",
+      "Stamina Control",
+      "High-Ground Awareness",
+      "Volley Rhythm",
+      "Skyfall Focus"
+    ],
+    "u": [
+      "Heavenfall Rain",
+      "Skybreak Volley",
+      "A Thousand Falling Arrows",
+      "The Last Skyshot",
+      "World of Skyfall"
+    ]
+  },
+  "starshot_sniper": {
+    "a": [
+      "Starshot",
+      "Far-Horizon Mark",
+      "Starlight Piercer",
+      "Silent Chamber",
+      "Patient Trigger",
+      "Starfall Round",
+      "Weakpoint Alignment",
+      "Distant Execution",
+      "Unerring Trajectory",
+      "Final Starshot"
+    ],
+    "p": [
+      "Long-Range Focus",
+      "Trigger Discipline",
+      "Breath Control",
+      "Range Calculation",
+      "Weakpoint Reading",
+      "Sight Picture",
+      "Patience",
+      "Recoil Management",
+      "Stamina Conservation",
+      "Starshot Precision"
+    ],
+    "u": [
+      "One Star, One Target",
+      "The Far Horizon",
+      "Starfall Execution",
+      "No Distance Safe",
+      "World of the Starshot"
+    ]
+  },
+  "prism_arcanist": {
+    "a": [
+      "Prism Bolt",
+      "Refracted Lance",
+      "Colourless Burst",
+      "Prismatic Ward",
+      "Spectrum Flare",
+      "Refraction Chain",
+      "Prism Collapse",
+      "Arcane Shard",
+      "Convergent Ray",
+      "Prism Nova"
+    ],
+    "p": [
+      "Prism Geometry",
+      "Spell Precision",
+      "Mana Circulation",
+      "Elemental Reading",
+      "Formula Memory",
+      "Arcane Focus",
+      "Casting Economy",
+      "Resonance Control",
+      "Ward Discipline",
+      "Prismatic Composure"
+    ],
+    "u": [
+      "Spectrum Cataclysm",
+      "Prism of the First Light",
+      "Convergent Spectrum",
+      "Grand Refraction",
+      "World of the Prism"
+    ]
+  },
+  "starcaller": {
+    "a": [
+      "Starfall Spark",
+      "Astral Lance",
+      "Meteor Fragment",
+      "Celestial Flare",
+      "Starlight Burst",
+      "Comet Chain",
+      "Nova Pulse",
+      "Falling Constellation",
+      "Astral Detonation",
+      "Starcaller Nova"
+    ],
+    "p": [
+      "Celestial Calculation",
+      "Mana Reservoir",
+      "Astral Focus",
+      "Spell Geometry",
+      "Meteor Reading",
+      "Conduit Stability",
+      "Arcane Efficiency",
+      "Starlight Attunement",
+      "Casting Rhythm",
+      "Starcaller Resolve"
+    ],
+    "u": [
+      "Meteor Sovereignty",
+      "The Falling Constellation",
+      "Astral Cataclysm",
+      "Heaven's Starfall",
+      "World of the Starcaller"
+    ]
+  },
+  "mirror_dimension_mage": {
+    "a": [
+      "Mirror Bolt",
+      "Reflected Lance",
+      "Prism Collapse",
+      "Glassfire Burst",
+      "Mirror Ward",
+      "Refraction Curse",
+      "Shattered Formula",
+      "Twin Reflection",
+      "Mirror Nova",
+      "Fractured Horizon"
+    ],
+    "p": [
+      "Mirror Geometry",
+      "Refraction Memory",
+      "Mana Circulation",
+      "Spell Accuracy",
+      "Arcane Focus",
+      "Defensive Formula",
+      "Perception Reading",
+      "Casting Economy",
+      "Resonance Control",
+      "Mirror Composure"
+    ],
+    "u": [
+      "The Shattered Reflection",
+      "Mirror Dimension",
+      "Ten Thousand Refractions",
+      "Glass Horizon",
+      "World of the Mirror"
+    ]
+  },
+  "abyssal_tidecaller": {
+    "a": [
+      "Abyssal Pressure",
+      "Undertow Lance",
+      "Crushing Current",
+      "Tidal Burst",
+      "Deepwater Bind",
+      "Maelstrom Bolt",
+      "Pressure Collapse",
+      "Abyssal Wave",
+      "Trench Surge",
+      "Tidecaller Ruin"
+    ],
+    "p": [
+      "Water Attunement",
+      "Pressure Control",
+      "Current Reading",
+      "Mana Circulation",
+      "Fluid Geometry",
+      "Tidal Memory",
+      "Casting Economy",
+      "Deepwater Focus",
+      "Spell Stability",
+      "Abyssal Composure"
+    ],
+    "u": [
+      "Abyssal Tide",
+      "The Crushing Current",
+      "World Ocean",
+      "Trench of Ruin",
+      "World of the Deep"
+    ]
+  },
+  "soulflame_magus": {
+    "a": [
+      "Soulflame Bolt",
+      "Dark Ember",
+      "Ashen Lance",
+      "Cinder Curse",
+      "Blackfire Burst",
+      "Soul Scorch",
+      "Umbral Detonation",
+      "Withering Flame",
+      "Ashfall Nova",
+      "Soulflame Ruin"
+    ],
+    "p": [
+      "Dark Affinity",
+      "Flame Control",
+      "Mana Reservoir",
+      "Spell Intensity",
+      "Soul Recognition",
+      "Curse Precision",
+      "Casting Economy",
+      "Ashen Focus",
+      "Damage Calculation",
+      "Soulflame Resolve"
+    ],
+    "u": [
+      "Black Soulfire",
+      "Ashen Dominion",
+      "The Burning Void",
+      "Soulflame Apocalypse",
+      "World of the Black Flame"
+    ]
+  },
+  "phoenix_chirurgeon": {
+    "a": [
+      "Phoenix Suture",
+      "Rekindling Touch",
+      "Ashen Restoration",
+      "Vital Flame",
+      "Emergency Revival of the Downed",
+      "Phoenix Ward",
+      "Burn Cleansing",
+      "Regrowth Incision",
+      "Critical Recovery",
+      "Phoenix Renewal"
+    ],
+    "p": [
+      "Surgical Precision",
+      "Phoenix Lore",
+      "Healing Focus",
+      "Mana Economy",
+      "Wound Recognition",
+      "Emergency Calm",
+      "Vitality Sense",
+      "Restoration Efficiency",
+      "Anatomical Memory",
+      "Chirurgeon's Resolve"
+    ],
+    "u": [
+      "Phoenix's Mercy",
+      "Ashen Renewal",
+      "Grand Phoenix Triage",
+      "Second Breath",
+      "World of the Rekindled"
+    ]
+  },
+  "dawn_seraph": {
+    "a": [
+      "Dawn Benediction",
+      "Radiant Mend",
+      "Seraphic Cleanse",
+      "Morning Ward",
+      "Light of Recovery",
+      "Dawn Renewal",
+      "Sacred Shield",
+      "Purifying Ray",
+      "Wings of Mercy",
+      "First Light Restoration"
+    ],
+    "p": [
+      "Divine Focus",
+      "Healing Efficiency",
+      "Mana Circulation",
+      "Cleansing Knowledge",
+      "Benevolent Instinct",
+      "Protective Prayer",
+      "Restoration Precision",
+      "Dawn Attunement",
+      "Ally Awareness",
+      "Seraphic Resolve"
+    ],
+    "u": [
+      "Dawn of Renewal",
+      "Seraphic Sanctuary",
+      "Mercy of the First Light",
+      "Heaven's Embrace",
+      "World of the Dawn"
+    ]
+  },
+  "worldtree_keeper": {
+    "a": [
+      "Worldroot Mend",
+      "Living Sap",
+      "Rootbound Recovery",
+      "Greenblood Restore",
+      "Verdant Cleanse",
+      "Barkskin Ward",
+      "Worldtree Blessing",
+      "Vital Root",
+      "Canopy Renewal",
+      "Heartwood Restoration"
+    ],
+    "p": [
+      "Herbal Knowledge",
+      "Nature Attunement",
+      "Living Growth",
+      "Mana Economy",
+      "Regeneration Control",
+      "Wound Care",
+      "Antidote Lore",
+      "Protective Roots",
+      "Vitality Sense",
+      "Worldtree Patience"
+    ],
+    "u": [
+      "Worldtree Sanctuary",
+      "Heartwood Renewal",
+      "Canopy of Mercy",
+      "The Living Green",
+      "World of the First Root"
+    ]
+  },
+  "soul_shepherd": {
+    "a": [
+      "Soul Stitch",
+      "Spirit Mend",
+      "Gentle Recollection",
+      "Ancestral Ward",
+      "Essence Rebalance",
+      "Soul Cleanse",
+      "Returning Breath",
+      "Spirit Shelter",
+      "Memory of Life",
+      "Shepherd's Grace"
+    ],
+    "p": [
+      "Soul Boundary",
+      "Spirit Listening",
+      "Essence Memory",
+      "Mana Circulation",
+      "Ancestral Lore",
+      "Restoration Focus",
+      "Cleansing Precision",
+      "Protective Instinct",
+      "Calm Presence",
+      "Shepherd's Resolve"
+    ],
+    "u": [
+      "Choir of the Living",
+      "Soul's Refuge",
+      "The Returning Chorus",
+      "Mercy of the Ancestors",
+      "World of the Reclaimed"
+    ]
+  },
+  "seal_scribe": {
+    "a": [
+      "Binding Seal",
+      "Mute Sigil",
+      "Rooting Script",
+      "Weakness Inscription",
+      "Silence Glyph",
+      "Seal of Stillness",
+      "Suppression Mark",
+      "Enfeebling Seal",
+      "Written Prohibition",
+      "Final Seal"
+    ],
+    "p": [
+      "Seal Precision",
+      "Inscription Memory",
+      "Mana Economy",
+      "Status Timing",
+      "Arcane Literacy",
+      "Debuff Duration",
+      "Target Reading",
+      "Formula Stability",
+      "Casting Efficiency",
+      "Scribe's Resolve"
+    ],
+    "u": [
+      "Hundredfold Seal",
+      "The Unspoken Script",
+      "Prison of Runes",
+      "Seal of the Last Word",
+      "World of the Written Seal"
+    ]
+  },
+  "banner_marshal": {
+    "a": [
+      "Marshal's Signal",
+      "Banner Advance",
+      "Rallying Standard",
+      "Guard Formation",
+      "Call to Arms",
+      "Marked Target",
+      "Courage March",
+      "Protective Standard",
+      "Spearpoint Command",
+      "Final Muster"
+    ],
+    "p": [
+      "Command Presence",
+      "Signal Discipline",
+      "Formation Memory",
+      "Morale Reading",
+      "Battlefield Awareness",
+      "Ally Coordination",
+      "Timing Instinct",
+      "Leadership Focus",
+      "Defensive Planning",
+      "Marshal's Resolve"
+    ],
+    "u": [
+      "Banner of the Last Advance",
+      "Grand Muster",
+      "Standard of the Iron Host",
+      "Rally of a Thousand",
+      "World of the Marshal"
+    ]
+  },
+  "resonance_conductor": {
+    "a": [
+      "Resonant Pulse",
+      "Harmonic Guard",
+      "Battle Chord",
+      "Dissonant Mark",
+      "Resonance Surge",
+      "Harmonised Strike",
+      "Concordant Ward",
+      "Discordant Note",
+      "Sustaining Rhythm",
+      "Final Chord"
+    ],
+    "p": [
+      "Harmonic Memory",
+      "Mana Control",
+      "Ally Awareness",
+      "Buff Timing",
+      "Resonance Reading",
+      "Battle Rhythm",
+      "Support Efficiency",
+      "Dissonance Control",
+      "Formation Listening",
+      "Conductor's Resolve"
+    ],
+    "u": [
+      "Symphony of Strength",
+      "Discordant Battlefield",
+      "Grand Concord",
+      "The Last Chord",
+      "World of Resonance"
+    ]
+  },
+  "dreamweaver": {
+    "a": [
+      "Drowsing Mark",
+      "False Image",
+      "Nightmare Whisper",
+      "Blinding Dream",
+      "Confusing Vision",
+      "Dreambound Root",
+      "Phantom Target",
+      "Sleepwalker's Curse",
+      "Nightmare Pulse",
+      "Dream Collapse"
+    ],
+    "p": [
+      "Illusion Precision",
+      "Perception Reading",
+      "Mana Control",
+      "Dream Memory",
+      "Debuff Timing",
+      "Target Confusion",
+      "Concealment Sense",
+      "Mental Discipline",
+      "Control Efficiency",
+      "Dreamweaver's Composure"
+    ],
+    "u": [
+      "Nightmare Procession",
+      "The Untrue World",
+      "Dreams Without Dawn",
+      "Hall of False Faces",
+      "World of the Dream"
+    ]
+  },
+  "hex_marshal": {
+    "a": [
+      "Marshal's Hex",
+      "Withering Order",
+      "Curse of Weakness",
+      "Suppression Seal",
+      "Marked Misfortune",
+      "Hexed Command",
+      "Painful Decree",
+      "Dooming Brand",
+      "Affliction Muster",
+      "Final Hex"
+    ],
+    "p": [
+      "Hex Persistence",
+      "Curse Recognition",
+      "Affliction Timing",
+      "Mana Economy",
+      "Debuff Precision",
+      "Enemy Reading",
+      "Mark Discipline",
+      "Status Duration",
+      "Command Presence",
+      "Hex Marshal's Resolve"
+    ],
+    "u": [
+      "Hex of the Forsaken",
+      "Curse of the Empty Crown",
+      "The Compounding Hex",
+      "March of Misfortune",
+      "World of the Hex Marshal"
+    ]
+  },
+  "atlas_colossus": {
+    "a": [
+      "Atlas Brace",
+      "Worldweight Bash",
+      "Colossus Intercept",
+      "Titanic Guard",
+      "Atlas Challenge",
+      "Mountain Reversal",
+      "Sovereign Shelter",
+      "Crushing Counter",
+      "Last Colossus Advance",
+      "Atlas's Judgment"
+    ],
+    "p": [
+      "Atlas Constitution",
+      "Mass Endurance",
+      "Damage Absorption",
+      "Guard Discipline",
+      "Ally Protection",
+      "Impact Conditioning",
+      "Threat Reading",
+      "Stamina Reserve",
+      "Formation Stability",
+      "Colossus Resolve"
+    ],
+    "u": [
+      "Atlas's Burden",
+      "The World Holds",
+      "Colossus Bastion",
+      "Unbroken Atlas",
+      "World of the Titan"
+    ]
+  },
+  "crown_bastion": {
+    "a": [
+      "Crown Guard",
+      "Royal Barrier",
+      "Sovereign Challenge",
+      "Crowned Intercept",
+      "Bastion Command",
+      "King's Reprisal",
+      "Throneward Shield",
+      "Royal Bulwark",
+      "Crown's Last Stand",
+      "Bastion Verdict"
+    ],
+    "p": [
+      "Royal Discipline",
+      "Barrier Strength",
+      "Threat Command",
+      "Ally Protection",
+      "Shield Mastery",
+      "Stamina Efficiency",
+      "Defensive Awareness",
+      "Formation Control",
+      "Crowned Resolve",
+      "Bastion Mastery"
+    ],
+    "u": [
+      "Crown of the Last Wall",
+      "Royal Sanctuary",
+      "The Sovereign Shield",
+      "Kingdom Unbroken",
+      "World of the Crown"
+    ]
+  },
+  "sword_saint_ascendant": {
+    "a": [
+      "Saint's First Draw",
+      "Perfect Measure",
+      "Ascendant Crosscut",
+      "Heavenward Severance",
+      "Saint's Reversal",
+      "Thousand-Cut Path",
+      "Edge of Conviction",
+      "Unerring Thrust",
+      "Sacred Finish",
+      "Ascendant Blade"
+    ],
+    "p": [
+      "Perfect Measure",
+      "Sword Saint's Rhythm",
+      "Precision Footwork",
+      "Edge Alignment",
+      "Counter Reading",
+      "Stamina Efficiency",
+      "Blade Memory",
+      "Duelist's Focus",
+      "Target Timing",
+      "Saint's Resolve"
+    ],
+    "u": [
+      "Sword Saint's Arc",
+      "The Perfect Exchange",
+      "Thousand-Cut Horizon",
+      "Blade Without Equal",
+      "World of the Sword Saint"
+    ]
+  },
+  "ashura_fist": {
+    "a": [
+      "Ashura's First Fist",
+      "Sixfold Combination",
+      "Demon Palm",
+      "Heaven-Shaking Hook",
+      "Pressure Point Rupture",
+      "Ashura Rush",
+      "Iron Body Strike",
+      "Eightfold Punishment",
+      "Falling Godfist",
+      "Ashura's End"
+    ],
+    "p": [
+      "Combat Breathing",
+      "Pressure Point Knowledge",
+      "Fist Alignment",
+      "Impact Control",
+      "Pain Resistance",
+      "Stamina Economy",
+      "Close-Range Reading",
+      "Counter Timing",
+      "Martial Discipline",
+      "Ashura Resolve"
+    ],
+    "u": [
+      "Six-Armed Ruin",
+      "Ashura's Descent",
+      "Eightfold Impact",
+      "The Final Fist",
+      "World of the Ashura"
+    ]
+  },
+  "deadeye_sovereign": {
+    "a": [
+      "Sovereign Mark",
+      "Deadeye Release",
+      "Heartline Shot",
+      "Perfect Crosshair",
+      "Deadeye Volley",
+      "Armour Gap Round",
+      "Final Chamber",
+      "True Aim",
+      "Horizon Execution",
+      "Sovereign Shot"
+    ],
+    "p": [
+      "Deadeye Focus",
+      "Weakpoint Memory",
+      "Recoil Mastery",
+      "Range Judgment",
+      "Trigger Discipline",
+      "Target Priority",
+      "Breath Control",
+      "Sight Picture",
+      "Ammunition Economy",
+      "Sovereign Precision"
+    ],
+    "u": [
+      "The Certain Shot",
+      "Sovereign Marksman",
+      "Horizon Piercer",
+      "The Last Crosshair",
+      "World of the Deadeye"
+    ]
+  },
+  "horizon_breaker": {
+    "a": [
+      "Horizon Piercer",
+      "Linebreaker Shot",
+      "Longshot Volley",
+      "Armourline Rupture",
+      "Piercing Horizon",
+      "Heavy Trajectory",
+      "Farline Barrage",
+      "Penetrating Round",
+      "Skyline Splitter",
+      "Horizon Cataclysm"
+    ],
+    "p": [
+      "Long-Range Strength",
+      "Trajectory Memory",
+      "Recoil Recovery",
+      "Penetration Judgment",
+      "Stable Bracing",
+      "Range Calculation",
+      "Reload Discipline",
+      "Target Alignment",
+      "Stamina Economy",
+      "Horizon Focus"
+    ],
+    "u": [
+      "Beyond the Horizon",
+      "Worldline Piercer",
+      "Rain of Ruin",
+      "Last Horizon",
+      "World of the Horizon Breaker"
+    ]
+  },
+  "astral_artillerist": {
+    "a": [
+      "Astral Barrage",
+      "Starfall Shell",
+      "Arcane Volley",
+      "Comet Salvo",
+      "Celestial Saturation",
+      "Meteor Sequence",
+      "Astral Rupture",
+      "Starstorm",
+      "Falling Convergence",
+      "Final Bombardment"
+    ],
+    "p": [
+      "Projectile Calculation",
+      "Area Judgement",
+      "Reload Discipline",
+      "Trajectory Memory",
+      "Mana Stability",
+      "Target Grouping",
+      "Blast Timing",
+      "Resource Economy",
+      "Battlefield Reading",
+      "Artillerist's Focus"
+    ],
+    "u": [
+      "Celestial Barrage",
+      "Starfall Volley",
+      "Astral Cataclysm",
+      "Heaven's Saturation",
+      "World of the Artillerist"
+    ]
+  },
+  "eclipse_archmage": {
+    "a": [
+      "Eclipse Bolt",
+      "Umbral Radiance",
+      "Darklight Lance",
+      "Twilight Collapse",
+      "Solar Veil",
+      "Lunar Rupture",
+      "Eclipse Nova",
+      "Blackened Dawn",
+      "Radiant Night",
+      "Total Eclipse"
+    ],
+    "p": [
+      "Light-Dark Attunement",
+      "Mana Reservoir",
+      "Arcane Focus",
+      "Spell Geometry",
+      "Elemental Reading",
+      "Conduit Stability",
+      "Casting Economy",
+      "Status Precision",
+      "Domain Knowledge",
+      "Eclipse Composure"
+    ],
+    "u": [
+      "Eclipse of Creation",
+      "World of Two Lights",
+      "Darkness and Dawn",
+      "Sovereign Eclipse",
+      "World of the Eclipse"
+    ]
+  },
+  "lifebound_sovereign": {
+    "a": [
+      "Lifebound Mend",
+      "Vitality Transfer",
+      "Shared Renewal",
+      "Life's Bulwark",
+      "Critical Restoration",
+      "Boundless Regeneration",
+      "Lifeline Ward",
+      "Vitality Reversal",
+      "Mass Recovery",
+      "Sovereign Benediction"
+    ],
+    "p": [
+      "Vitality Sense",
+      "Healing Precision",
+      "Mana Economy",
+      "Life-Flow Control",
+      "Emergency Timing",
+      "Ally Awareness",
+      "Restoration Efficiency",
+      "Protective Instinct",
+      "Regeneration Mastery",
+      "Lifebound Resolve"
+    ],
+    "u": [
+      "Tapestry of Life",
+      "The Unbroken Lifeline",
+      "World of Renewal",
+      "Sovereign Restoration",
+      "World of the Lifebound"
+    ]
+  },
+  "divine_oracle": {
+    "a": [
+      "Oracle's Benediction",
+      "Foreseen Injury",
+      "Fateful Ward",
+      "Protective Premonition",
+      "Restorative Vision",
+      "Cleansing Revelation",
+      "Guardian Prophecy",
+      "Vital Forecast",
+      "Divine Intercession",
+      "Oracle's Grace"
+    ],
+    "p": [
+      "Threat Foresight",
+      "Healing Insight",
+      "Mana Circulation",
+      "Ally Awareness",
+      "Cleansing Knowledge",
+      "Protective Prayer",
+      "Triage Priority",
+      "Divine Focus",
+      "Status Recognition",
+      "Oracle's Composure"
+    ],
+    "u": [
+      "Heaven's Mercy",
+      "The Foreseen Dawn",
+      "Divine Intercession",
+      "World of the Blessed Light",
+      "Oracle's Last Answer"
+    ]
+  },
+  "sanctuary_paragon": {
+    "a": [
+      "Sanctuary Mend",
+      "Paragon Ward",
+      "Radiant Shelter",
+      "Grand Restoration",
+      "Sanctuary Cleanse",
+      "Protective Wave",
+      "Sacred Reprieve",
+      "Healing Circle",
+      "Fortified Grace",
+      "Paragon's Mercy"
+    ],
+    "p": [
+      "Sanctuary Discipline",
+      "Healing Output",
+      "Mana Efficiency",
+      "Shield Timing",
+      "Ally Protection",
+      "Restoration Precision",
+      "Status Cleansing",
+      "Emergency Awareness",
+      "Divine Focus",
+      "Paragon Resolve"
+    ],
+    "u": [
+      "Sanctuary Absolute",
+      "Heaven's Embrace",
+      "The Unbroken Sanctuary",
+      "World of Renewal",
+      "Paragon's Benediction"
+    ]
+  },
+  "thread_sovereign": {
+    "a": [
+      "Threaded Mark",
+      "Binding Thread",
+      "Weakened Thread",
+      "Threaded Silence",
+      "Entangling Decree",
+      "Marked Web",
+      "Thread of Ruin",
+      "Suppression Weave",
+      "Fatebound Snare",
+      "Sovereign Thread"
+    ],
+    "p": [
+      "Thread Precision",
+      "Control Duration",
+      "Mana Circulation",
+      "Status Recognition",
+      "Affliction Timing",
+      "Target Linking",
+      "Debuff Efficiency",
+      "Battlefield Reading",
+      "Control Focus",
+      "Thread Sovereign Resolve"
+    ],
+    "u": [
+      "Threads of Eternity",
+      "The Unwritten Web",
+      "World of Control",
+      "The Final Thread",
+      "World of the Thread Sovereign"
+    ]
+  },
+  "battlefield_cantor": {
+    "a": [
+      "Cantor's Rally",
+      "Battle Hymn",
+      "Discordant Cry",
+      "Harmonising Ward",
+      "Courageous Cadence",
+      "Weakening Chorus",
+      "Marching Rhythm",
+      "Protective Anthem",
+      "Commanding Refrain",
+      "Final Chorus"
+    ],
+    "p": [
+      "Morale Reading",
+      "Vocal Discipline",
+      "Buff Timing",
+      "Ally Coordination",
+      "Debuff Precision",
+      "Battle Rhythm",
+      "Mana Economy",
+      "Fear Resistance",
+      "Command Presence",
+      "Cantor's Resolve"
+    ],
+    "u": [
+      "Drumbeat of the End",
+      "Litany of the Unbroken",
+      "Grand Concord",
+      "Courage Without End",
+      "World of the Battlefield Cantor"
+    ]
+  }
+});
   for (const [id, names] of Object.entries(customSkillNames)) {
     profiles[id] = profiles[id] || {};
     profiles[id].activeSkillNames = names.a;
