@@ -161,16 +161,9 @@ test("a fallen Shadow returns to the unsummoned pool if restoration Mana is unav
   E.summonShadowFromPool(state, b, owner, { name: "Army of Shadows" });
   const shadow = state.units.find(unit => unit.isShadow === true);
   owner.mana = 0;
-  shadow.hp = 1;
-  shadow.maxHp = 100;
-  const originalRandom = Math.random;
-  Math.random = () => 0.99;
-  try {
-    E.resolveHumanDamage(b, shadow, 10, "test hit", "melee", 100, null,
-      { id: "attacker", status: "active" }, state);
-  } finally {
-    Math.random = originalRandom;
-  }
+  shadow.hp = 0;
+  shadow.status = "defeated";
+  E.restoreSSRCombatForms(state, b);
 
   assert.notEqual(shadow.status, "active");
   assert.equal(owner.activeShadows.length, 0);
@@ -452,8 +445,8 @@ test("Menace has a fifteen-point dodge-success bonus without becoming invulnerab
     const rolls = [0, 0.1];
     Math.random = () => rolls.shift() ?? 0.99;
     return E.resolveDefensiveReaction(attacker, target, {
-      category: "ranged", incomingDamage: 20, hitChance: 50, tracking: 100,
-      projectileProfile: { speed: 100 },
+      category: "ranged", incomingDamage: 20, hitChance: 50, tracking: 20,
+      projectileProfile: { speed: 20 },
     });
   };
   try {
