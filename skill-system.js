@@ -705,7 +705,7 @@
           affinity:profile.affinity||elementFor(i,hashSeed(id)%6),costs,hpCost:costs.hp||0,hpCostPercent:costs.hpPercent||0,
           staminaCost:costs.stamina||0,manaCost:costs.mana||0,resource:costs.stamina&&costs.mana?"mixed":costs.stamina?"stamina":costs.hpPercent?"hp":"mana",
           bpCost:10+i,range:actionType==="physical"?Math.max(1,Number(plan.range)||1):actionType==="ranged"?Math.max(6,Number(plan.range)||8):actionType==="spell"?Math.max(6,Number(plan.range)||7):5,
-          targetMode:healerScope==="self"?"self":undefined,targetLimit:category==="Healer"&&baseShield>0?3:undefined,
+          targetMode:healerScope==="self"?"self":undefined,targetLimit:category==="Healer"&&baseShield>0&&healerScope!=="all_allies"?3:undefined,
           shieldDuration:category==="Healer"&&baseShield>0?1:undefined,
           statusEffects:healerScope==="all_hostiles"&&statusKey?[{key:statusKey,chance:1,duration:3}]:[],
           ultimateEffect:{...effect,scope:healerScope},allowAnyTarget:effect.allowAnyTarget===true,tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate",id,archetype,healerScope]};
