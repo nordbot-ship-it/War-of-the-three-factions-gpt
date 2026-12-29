@@ -10,11 +10,11 @@ const path = require("node:path");
 test("Vengeance retains strategic reserve replacement and travel-sustainability rules", () => {
   const engine = fs.readFileSync(path.join(__dirname, "..", "engine.js"), "utf8");
   const scheduler = fs.readFileSync(path.join(__dirname, "..", "world-raid-scheduler.js"), "utf8");
-  assert.match(engine, /p\\.reinforcementDelay=local<o\\.vengeance\\.thresholds\\.minimumLocalAdventurers/);
-  assert.match(engine, /participant\\.reinforcementDelay>=v\\.thresholds\\.localReplacementDelay/);
-  assert.match(engine, /function setVengeanceReinforcementDelay\\(/);
-  assert.match(scheduler, /reinforcementDistance>30/);
-  assert.match(scheduler, /reinforcement_impractical/);
+  assert.ok(engine.includes("p.reinforcementDelay=local<o.vengeance.thresholds.minimumLocalAdventurers"));
+  assert.ok(engine.includes("participant.reinforcementDelay>=v.thresholds.localReplacementDelay"));
+  assert.ok(engine.includes("function setVengeanceReinforcementDelay("));
+  assert.ok(scheduler.includes("reinforcementDistance>30"));
+  assert.ok(scheduler.includes("reinforcement_impractical"));
 });
 
 const tiles = [
