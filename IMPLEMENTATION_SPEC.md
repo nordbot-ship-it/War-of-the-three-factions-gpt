@@ -7897,7 +7897,7 @@ At the time of the original 240-class recovery, the target of seven S-rank ident
 
 ## Current task — Complete the eight named story Adventurers (2026-12-29)
 
-**Status:** Gameplay implementation and targeted integration test authored on `feature/eight-story-adventurers-implementation-20261229`; full regression/CI validation pending. Requirements are grounded in the prior-chat transcript supplied by the user and the user's current instruction to recover and finish the character work. This task is separate from expanding or changing autobattle protection.
+**Status:** Complete and merged to `main` in PR #56 (merge commit `ae19e91a1ceee68a0654929a4027ca2a621541ec`). Requirements are grounded in the prior-chat transcript supplied by the user and the user's current instruction to recover and finish the character work. This task is separate from expanding or changing autobattle protection.
 
 ### Source and recovery boundary
 
@@ -7980,3 +7980,13 @@ There are **eight story characters total**: Vlad Soara and the following seven c
 ### Catalogue clarification for Long Haochen's E-rank Knight
 
 The live canonical catalogue's existing generic `knight` class is C-rank, not E-rank. Do not change that global class because that would silently alter generic Adventurers. Add a separate runtime story-only row `story_knight`, displayed as Knight and copied from the existing Knight skill/stat archetype, at E rank. Long Haochen uses this exact class ID and promotes from it to Seal Knight of the Throne. The two story-only rows (`the_weakest_hunter` and `story_knight`) extend the live/test runtime class inventory to 273, while the canonical 271 classes and 31 approved S-rank rows remain unchanged.
+
+
+### Final validation and merge record
+
+- Pull request: [#56 — Implement the complete eight-character story Adventurer roster](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/56).
+- Merged to `main`: `ae19e91a1ceee68a0654929a4027ca2a621541ec`.
+- Validated PR head: `4f38fc78050ddce21415483c03271dbf691619e0`.
+- GitHub Actions run #2150: **676 passed, 0 failed, 0 skipped**; JavaScript syntax and embedded dungeon UI syntax checks passed.
+- The merged source and new roster integration test were fetched successfully from `main`.
+- This task does not alter autobattle protection rules; protection behavior is deliberately left for a separate discussion.
