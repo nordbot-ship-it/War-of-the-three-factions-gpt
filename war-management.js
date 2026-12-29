@@ -324,10 +324,7 @@
   const CURRENCY_VALUE_COPPER={gold:100000,silver:1000,copper:1};
   function countryCurrencyKey(country,currency){
     const primary=currency==="gold"?"intelTreasury":currency==="silver"?"intelSilver":"intelCopper";
-    if(Object.prototype.hasOwnProperty.call(country,primary))return {container:country,key:primary};
-    if(currency==="gold"&&Number.isFinite(Number(country.gold)))return {container:country,key:"gold"};
-    if(country.resources&&Object.prototype.hasOwnProperty.call(country.resources,currency))return {container:country.resources,key:currency};
-    if(currency==="gold"&&Number.isFinite(Number(country.raidTreasury)))return {container:country,key:"raidTreasury"};
+    if(!Number.isFinite(Number(country[primary])))country[primary]=0;
     return {container:country,key:primary};
   }
   function countryCurrencyBalance(country,currency){
