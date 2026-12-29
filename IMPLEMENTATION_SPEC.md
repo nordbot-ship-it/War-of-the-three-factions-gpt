@@ -7692,7 +7692,7 @@ Keep all previously specified acceptance criteria. Run the whole configured CI w
 
 ## 2026-12-29 — Recovery: Adventurer upper-rank classes, SSR mechanics, Healer limits, and general dual wielding
 
-**Status:** Recovery branch prepared from current `main`; gameplay changes await approval of the exact recovery change set.
+**Status:** Approved and implemented on recovery branch; full final-head CI verification remains pending. Draft PR #54 is open for review.
 **Current `main` baseline:** `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
 **Prior implementation:** PR #52, branch `feature/adventurer-s-plus-classes-dual-wield-20261229`, head `d1f1f4b2a7bbffe4c72353009da4932d69f86aa5`. Treat this branch as implementation input, not as a current-main baseline.
 **Current mainline preservation:** Keep the merged Vlad S+ progression from PR #53, including the S+ Aura Knight starting-skill selection, named-only specialization exception, free S Mana, and Power/Body rotation. Keep the merged 185-class stat-profile/Veterancy implementation. Reconcile overlapping edits; do not roll either back.
@@ -7756,10 +7756,10 @@ The previously discussed target of seven S-rank classes in each of the six categ
 
 ### Planned recovery change set
 
-- Runtime/data: `class-catalogue.js`, `data/class_catalogue.json.gz.b64`, `class-skill-profiles.js`, `skill-system.js`, and `engine.js`.
-- Tests: strengthen `tests/class-skill-design.test.cjs`; add focused `tests/dual-wield-integration.test.cjs` and `tests/ssr-class-mechanics.test.cjs`; retain and run the current-main Vlad, class-stat, AI and world-autoresolve regressions.
-- CI: add the new focused test files to `.github/workflows/tactical-skill-ai.yml`.
-- Documentation: this specification, `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`; update `DESIGN_DECISIONS.md` only for the confirmed lasting rules above.
+- Runtime/data changed: `class-catalogue.js`, `data/class_catalogue.json.gz.b64`, `class-skill-profiles.js`, `skill-system.js`, and `engine.js`.
+- Tests changed: `tests/class-skill-design.test.cjs`, `tests/dual-wield-integration.test.cjs`, and `tests/ssr-class-mechanics.test.cjs`; retain and run the current-main Vlad, class-stat, AI and world-autoresolve regressions.
+- CI changed: `.github/workflows/tactical-skill-ai.yml` includes the focused dual-wield and SSR test files and checks the catalogue script syntax.
+- Documentation changed: this specification, `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`.
 - Preserve current-main `index.html` and all Vlad-specific changes unless a regression proves a narrowly scoped correction is required.
 - No save-format version, IndexedDB schema/version, cloud-save protocol, or migration change is authorized. The off-hand field is optional/additive; no destructive save conversion is allowed.
 - Do not merge to `main` until the final PR head has passed CI and its diff has been reviewed against this specification.
