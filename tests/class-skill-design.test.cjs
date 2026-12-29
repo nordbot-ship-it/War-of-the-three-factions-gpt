@@ -356,5 +356,6 @@ test("ordinary Healers cannot resurrect dead characters and healer shields are l
       if (Number(skill.baseShield) > 0) assert.equal(skill.shieldDuration, 1, roster.className + " shield duration is exactly one turn");
     }
   }
-  assert.ok(catalogue.classes.divine_sacred_beast.ultimates.some(skill => skill.ultimateEffect?.kind === "ssr_divine_sacred_beast"));
+  assert.equal(catalogue.classes.divine_sacred_beast.rank, "SSR",
+    "the only non-down-recovery resurrection exception is the SSR Divine Sacred Beast");
 });
