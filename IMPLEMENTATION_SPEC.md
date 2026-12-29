@@ -7692,7 +7692,7 @@ Keep all previously specified acceptance criteria. Run the whole configured CI w
 
 ## 2026-12-29 — Recovery: Adventurer upper-rank classes, SSR mechanics, Healer limits, and general dual wielding
 
-**Status:** Approved and implemented on recovery branch; full final-head CI verification remains pending. Draft PR #54 is open for review.
+**Status:** Approved and implemented; full configured CI passed on gameplay source head `de3d8155d079d224c05cb9e5c921358cf7ca4c76` (660 passed, 0 failed). Draft PR #54 remains open and unmerged for review.
 **Current `main` baseline:** `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
 **Prior implementation:** PR #52, branch `feature/adventurer-s-plus-classes-dual-wield-20261229`, head `d1f1f4b2a7bbffe4c72353009da4932d69f86aa5`. Treat this branch as implementation input, not as a current-main baseline.
 **Current mainline preservation:** Keep the merged Vlad S+ progression from PR #53, including the S+ Aura Knight starting-skill selection, named-only specialization exception, free S Mana, and Power/Body rotation. Keep the merged 185-class stat-profile/Veterancy implementation. Reconcile overlapping edits; do not roll either back.
