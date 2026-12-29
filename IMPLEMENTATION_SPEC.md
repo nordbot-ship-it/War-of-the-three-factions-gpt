@@ -6,6 +6,10 @@
 **Requirements source:** Explicit instructions in the 2026-12-29 conversation plus the earlier approved SSR class handoff.
 **Scope:** Add the approved S, S+, SS and SSR class identities, their authored stat/skill/personality profiles, implement SSR-only bespoke mechanics, enforce ordinary Healer limits, and implement generalized right-hand / left-hand dual wielding. Do not redo the already-implemented class-stat investment/specialization model or change its save representation.
 
+### Catalogue-count discovery (before gameplay implementation)
+
+The 185-class main catalogue currently contains S-rank counts: Tank 2, Physical Fighter 3, Ranged Fighter 2, Mage 1, Healer 2, Support 1. Moving Aura Knight from S to S+ and adding Black Swordsman to S preserves the Physical Fighter S count at 3. The user's previously stated target of 7 S classes per category is therefore not met by the explicitly approved current identity set; filling every category to seven would require 31 additional S class identities that have not been specified. Do not invent those 31 identities or claim the seven-per-category S pool is complete. Implement the approved one-class S addition and the 55 S+/SS/SSR class identities; record the remaining S-pool shortfall as an outstanding design scope item. The catalogue total for these approved additions is 241 (185 + 55 + Black Swordsman), before any later user-approved S-pool additions.
+
 ### 1. Global class-design rules
 
 - Existing six categories remain Tank, Physical Fighter, Ranged Fighter, Mage, Healer, and unified Support / Control.
