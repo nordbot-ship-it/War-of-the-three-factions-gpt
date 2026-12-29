@@ -320,7 +320,7 @@
     {name:"Horizon Split",description:"Horizon Split: Unleashes a powerful projected Aura Blade slash. Has a 30% chance to Weaken the target.",actionType:"ranged",damageMultiplier:1.58,range:6,costs:{hp:0,stamina:18,mana:24},isMagical:true,statusEffects:[{key:"weakened",chance:.3,amount:12}]},
     {name:"Armor-Splitting Draw",description:"Armor-Splitting Draw: Draws the longsword through a nearby enemy with an aura-coated cut. Has a 65% chance to Rend the target.",actionType:"physical",damageMultiplier:1.78,range:1,costs:{hp:0,stamina:26,mana:22},isMagical:true,statusEffects:[{key:"rended",chance:.65,amount:18}]},
     {name:"Thousandfold Cut",description:"Thousandfold Cut: Delivers a rapid succession of close-range sword cuts. Has a 40% chance to cause Bleeding.",actionType:"physical",damageMultiplier:1.48,range:1,costs:{hp:0,stamina:24,mana:8},isMagical:false,statusEffects:[{key:"bleeding",chance:.4,amount:12}]},
-    {name:"Flash Advance",description:"Flash Advance: Surges forward with an aura-reinforced step and strikes a nearby enemy. Has a 25% chance to Disorient the target.",actionType:"physical",damageMultiplier:1.34,range:2,costs:{hp:0,stamina:16,mana:14},isMagical:true,statusEffects:[{key:"disoriented",chance:.25,duration:1}]},
+    {name:"Flash Advance",description:"Flash Advance: Surges forward with an aura-empowered step and strikes a nearby enemy. Has a 25% chance to Disorient the target.",actionType:"physical",damageMultiplier:1.34,range:2,costs:{hp:0,stamina:16,mana:14},isMagical:true,statusEffects:[{key:"disoriented",chance:.25,duration:1}]},
     {name:"Returning Edge",description:"Returning Edge: Sends a curved Aura Blade slash toward a distant enemy. Has a 50% chance to Mark the target for 2 turns.",actionType:"ranged",damageMultiplier:1.38,range:5,costs:{hp:0,stamina:12,mana:16},isMagical:true,statusEffects:[{key:"marked",chance:.5,duration:2}]},
     {name:"Severing Line",description:"Severing Line: Channels aura through the longsword to deliver a focused straight-line cut. Has a 35% chance to Weaken the target.",actionType:"physical",damageMultiplier:1.62,range:1,costs:{hp:0,stamina:22,mana:12},isMagical:true,statusEffects:[{key:"weakened",chance:.35,amount:14}]},
     {name:"Sword Echo",description:"Sword Echo: Releases a projected sword echo that travels outward toward a distant enemy. Has a 30% chance to Rend the target.",actionType:"ranged",damageMultiplier:1.42,range:4,costs:{hp:0,stamina:14,mana:18},isMagical:true,statusEffects:[{key:"rended",chance:.3,amount:10}]},
@@ -515,7 +515,7 @@
     flame_world:"Creates a flame domain that burns all hostiles for 3 turns.",
     revenge_execution:"Selects one active enemy character and guarantees that character's death; bosses are valid targets.",
     absolute_edge_world:"Creates a 2-turn sword domain that ignores armour and repeatedly rends hostiles.",
-    thousand_steps_world:"Reinforces the user for 2 turns with Haste, Inspired, and Powered Up, and grants 4 additional BP.",
+    thousand_steps_world:"Empowers the user for 2 turns with Haste, Inspired, and Powered Up, and grants 4 additional BP.",
     horizon_blade_world:"Projects an Aura Blade across all hostiles, dealing continuing damage and applying Rend and Mark for 2 turns."
   });
   function describeUltimateSkill(skill){
