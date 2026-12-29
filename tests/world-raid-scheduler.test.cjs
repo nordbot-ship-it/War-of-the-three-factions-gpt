@@ -615,7 +615,11 @@ test("a guild-funded country sabotage contract disables dungeon traps without st
     },
     dungeonSites: [site]
   });
-  const seed = findSeed("world-operation-1|dungeon-sabotage", value => value < 0.5, 3);
+  const seed = Array.from({ length: 5000 }, (_, index) => index + 1).find(candidate =>
+    seededRoll(candidate, "p1|request|country-request-1", 1) < 0.6 &&
+    seededRoll(candidate, "world-operation-1|dungeon-sabotage", 3) < 0.5
+  );
+  assert.ok(seed, "A deterministic seed should satisfy both contract acceptance and sabotage success.");
   const dispatch = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
   const request = game.world.expeditions.scheduler.requests[0];
   assert.ok(request);
