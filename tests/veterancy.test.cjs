@@ -159,23 +159,23 @@ test("Adventurers can earn Veterancy through effective healing equivalents alone
 
 test("Adventurer effect-turn progress counts only useful added duration per target", () => {
   const caster = makeHero({
-    statRanks: { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "D" }
+    statRanks: { Magic: "S", Mana: "F", Body: "A", Power: "A", Knowledge: "D" }
   });
   const skill = { id: "test-rend", actionType: "debuff", isMagical: true };
   const target = { id: "rend-target", statusEffects: [{ id: "existing-root", key: "rooted", remainingTurns: 3 }] };
   const refreshed = E.applySkillStatusEffect(target, { key: "rooted", amount: 30, duration: 4 }, skill, caster, { turn: 1 });
-  assert.equal(refreshed.duration, 12);
-  assert.equal(refreshed.durationDelta, 9);
-  assert.equal(target.statusEffects.find(effect => effect.key === "rooted").remainingTurns, 12);
+  assert.equal(refreshed.duration, 4);
+  assert.equal(refreshed.durationDelta, 1);
+  assert.equal(target.statusEffects.find(effect => effect.key === "rooted").remainingTurns, 4);
   let summary = E.getVeterancySummary(caster);
-  assert.equal(summary.currentProgress.effectTurns, 9);
+  assert.equal(summary.currentProgress.effectTurns, 1);
   const weakerRefresh = E.applySkillStatusEffect(target, { key: "rooted", amount: 30, duration: 3 }, skill, caster, { turn: 1 });
   assert.equal(weakerRefresh.durationDelta, 0);
   summary = E.getVeterancySummary(caster);
-  assert.equal(summary.currentProgress.effectTurns, 9);
+  assert.equal(summary.currentProgress.effectTurns, 1);
 });
 
-test("Magic scales magical status intensity while Mana scales duration", () => {
+test("Magic scales Rend intensity and damage vulnerability while Mana scales duration", () => {
   const fCaster = makeHero({ statRanks: { Magic: "F", Mana: "F", Body: "A", Power: "S", Knowledge: "D" } });
   const sCaster = makeHero({ statRanks: { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "D" } });
   const skill = { id: "rend-spell", actionType: "debuff", isMagical: true };
@@ -188,6 +188,10 @@ test("Magic scales magical status intensity while Mana scales duration", () => {
   assert.equal(E.skillEffectDuration(skill, fCaster, 1), 1);
   assert.equal(E.skillEffectDuration(skill, sCaster, 1), 3);
   assert.equal(sTarget.statusEffects.find(effect => effect.key === "rended").remainingTurns, 3);
+  assert.equal(E.statusIncomingDamageMultiplier(fTarget, null, "melee"), 1.3,
+    "a 30% Rend increases incoming damage by 30% at F Magic");
+  assert.equal(E.statusIncomingDamageMultiplier(sTarget, null, "melee"), 1.6,
+    "the same 30% Rend becomes 60% vulnerability at S Magic");
 });
 
 test("Knowledge improves stealth strength and observer detection without bypassing stealth rules", () => {
@@ -204,8 +208,9 @@ test("Knowledge improves stealth strength and observer detection without bypassi
     statRanks: { ...weakObserver.statRanks, Knowledge: "S" } };
   assert.equal(E.stealthCanDetect(weakObserver, hiddenTarget), false);
   assert.equal(E.stealthCanDetect(strongObserver, hiddenTarget), true);
-  assert.ok(E.stealthDetectionChance(null, { x: 0, y: 0 }, strongObserver, hiddenTarget) >
-    E.stealthDetectionChance(null, { x: 0, y: 0 }, weakObserver, hiddenTarget));
+  const state = createState();
+  assert.ok(E.stealthDetectionChance(state, { x: 0, y: 0 }, strongObserver, hiddenTarget) >
+    E.stealthDetectionChance(state, { x: 0, y: 0 }, weakObserver, hiddenTarget));
 });
 
 test("Demon Lord keeps Veterancy stat points available for manual investment", () => {
