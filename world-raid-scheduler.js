@@ -2921,7 +2921,7 @@
     // Score each canonical member once so an actor does not appear stronger merely
     // because its scheduler snapshot contains both representations.
     const roster=new Map();
-    for(const unit of [...list(lord?.members||lord?.army),...list(lord?.armies?.stacks||lord?.stacks)]){
+    for(const unit of [...list(lord?.members||lord?.army),...list(lord?.vassals),...list(lord?.armies?.stacks||lord?.stacks)]){
       if(!unit)continue;
       const id=String(unit.id||"");
       if(id)roster.set(id,unit);
