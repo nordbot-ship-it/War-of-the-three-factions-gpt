@@ -175,6 +175,34 @@ test("successful dungeon loot settlement pays each guild five percent per denomi
 });
 
 
+
+test("guilds can fund dungeon sabotage as a distinct trap-focused raid objective", () => {
+  const state = createState();
+  const countries = initializeCountries(state, [{ id: "sabotage-country", population: 100000 }]);
+  const country = countries["sabotage-country"];
+  const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
+  assert.ok(party);
+  const guild = state.world.intelligence.order.guilds[country.guildIds[0]];
+  guild.copper = 5000;
+  state.meta.day = 31;
+
+  E.startGuildGuestExplorationRaid(state, {
+    countryId: country.id,
+    partyId: party.id,
+    guildId: guild.id,
+    dungeonRank: "F",
+    distance: 0,
+    objective: "dungeon_sabotage",
+    costCurrency: "copper",
+    costAmount: 250
+  });
+
+  assert.equal(state.combat.partyState.objective, "dungeon_sabotage");
+  assert.equal(state.combat.partyState.guildId, guild.id);
+  assert.equal(guild.copper, 4750);
+  assert.ok(Array.isArray(state.combat.partyState.trapsSabotagedIds));
+});
+
 test("guilds can directly fund a captured-adventurer rescue using the existing dungeon combat objective", () => {
   const state = createState();
   const countries = initializeCountries(state, [{ id: "rescue-country", population: 100000 }]);
