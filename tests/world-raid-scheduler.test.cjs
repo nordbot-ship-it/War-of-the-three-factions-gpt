@@ -631,6 +631,7 @@ test("a guild-funded country sabotage contract disables dungeon traps without st
   const expeditionId = dispatch.dispatches[0].expeditionId;
   const arrivalDay = game.world.expeditions.parties[expeditionId].arrivalDay;
   game.setDay(arrivalDay);
+  Expeditions.processDay(game.world, game.tiles, arrivalDay, {});
   Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, game.schedulerOptions(seed));
 
   const operation = game.world.expeditions.scheduler.pendingOperations[request.operationId];
