@@ -141,7 +141,9 @@
     let deficit=required-guildCurrencyBalance(guild,currency);
     if(currency==="gold"){
       const silverNeeded=deficit*100;
-      if(!ensureGuildCurrency(guild,"silver",guildCurrencyBalance(guild,"silver")+silverNeeded))return false;
+      const fromCopper=Math.min(Math.max(0,silverNeeded-guildCurrencyBalance(guild,"silver")),Math.floor(guildCurrencyBalance(guild,"copper")/1000));
+      if(fromCopper>0)convertGuildWallet(guild,"copper","silver",fromCopper*1000);
+      if(guildCurrencyBalance(guild,"silver")<silverNeeded)return false;
       convertGuildWallet(guild,"silver","gold",silverNeeded);
     }else if(currency==="silver"){
       const fromCopper=Math.min(deficit,Math.floor(guildCurrencyBalance(guild,"copper")/1000));
