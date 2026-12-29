@@ -5549,9 +5549,25 @@ function blockRatingFor(unit,category="melee") {
       const orderCountryRecord=orderCountry(s,country.name);
       if(orderCountryRecord){
         orderCountryRecord.adventurers.total=population;
-        orderCountryRecord.adventurers.byRank={F:Math.max(0,population-1),E:0,D:0,C:0,B:0,A:0,S:1};
+        // The not-yet-materialized reserve population retains the legacy F estimate.
+        // Materialized field members are moved from that baseline into their actual overall-rank buckets.
+        const byRank={F:Math.max(0,population-1),E:0,D:0,C:0,B:0,A:0,S:1};
+        for(const id of record.adventurerIds){
+          const member=registry.adventurers[id];
+          const rank=normalizedAdventurerRank(member?.overallRank||member?.rank);
+          if(rank!=="F"){
+            byRank.F=Math.max(0,byRank.F-1);
+            byRank[rank]=(Number(byRank[rank])||0)+1;
+          }
+        }
+        orderCountryRecord.adventurers.byRank=byRank;
         orderCountryRecord.adventurers.localTotal=fieldCount;
-        orderCountryRecord.adventurers.localByRank={F:fieldCount,E:0,D:0,C:0,B:0,A:0,S:0};
+        orderCountryRecord.adventurers.localByRank={F:0,E:0,D:0,C:0,B:0,A:0,S:0};
+        for(const id of record.adventurerIds){
+          const member=registry.adventurers[id];
+          const rank=normalizedAdventurerRank(member?.overallRank||member?.rank);
+          orderCountryRecord.adventurers.localByRank[rank]++;
+        }
       }
     }
     ensureVladSoaraSpawned(s,registry);
