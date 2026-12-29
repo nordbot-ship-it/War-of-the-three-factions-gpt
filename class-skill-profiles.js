@@ -4889,7 +4889,7 @@
       active:["Scale-Breaker Thrust","Wyrmguard Stance","Dragon's Breath Rally","Drake-Tail Sweep","Flameward Intercept","Royal Spearfall","Clawline Counter","Scales of the Vanguard","Wyrm King's Challenge","Heaven-Piercing Reprisal"],
       passive:["Dragonhide Conditioning","Spear-Line Mastery","Wyrm Threat Sense","Scale-Guard Timing","Proud Frontline","Flameproof Resolve","Intercepting Reach","Commanding Presence","Measured Ferocity","Guardian's Oath"],
       ultimateNames:["Wyrm King's Aegis","Dragonwall Advance","Sovereign Spearfall","Scales Against the Storm","Last Wyrm's Challenge"],
-      scopes:"AAHHA",effects:["rended","fortified","burning","rooted","stunned","rended","weakened","fortified","taunted","rended"],
+      scopes:"AAHHA",effects:["rended","fortified","rallied","rooted","stunned","rended","weakened","fortified","encouraged","rended"],
       personalityType:"brave",ai:["front",82,58,72,88,12,26,86,94,78,84,80],
       prefs:{physical:94,control:74,support:84,spell:25,ranged:30}
     },
@@ -4919,7 +4919,7 @@
       active:["Oni's Iron Stance","Demon-Yoke Smash","Gate-Cracking Blow","Ironwall Shoulder","Mountain-Cleaver","Crushing Pursuit","Unflinching Roar","Anvil Counter","Oni's Challenge","Last Ironfall"],
       passive:["Iron Oni Hide","Impact Conditioning","Intimidating Presence","Heavy-Weapon Grip","Stagger Resistance","Pain-Enduring Frame","Guard-Crush Instinct","Unyielding Footwork","Frontline Appetite","Ironwall Resolve"],
       ultimateNames:["Iron Oni's Rampart","Demon Gatefall","Mountain-Breaking Answer","Unmovable Ogre","Last Ironfall"],
-      scopes:"AAHHA",effects:["fortified","rended","stunned","weakened","rended","slowed","fearful","fortified","taunted","rended"],
+      scopes:"AAHHA",effects:["fortified","rended","stunned","weakened","rended","slowed","fortified","fortified","encouraged","rended"],
       personalityType:"stubborn",ai:["front",92,42,54,76,8,18,88,90,94,66,82],
       prefs:{physical:98,control:82,support:66,spell:5,ranged:5}
     },
@@ -5249,7 +5249,7 @@
       active:["False Master Image","String-Pull Feint","Mirror Body Decoy","Marionette's Misdirection","Crossed Perception","Hidden-Hand Order","Blindspot Projection","Unseen Command","Puppet-Stage Confusion","Final String Directive"],
       passive:["False-Image Stability","Misdirection Timing","Perception Reading","Decoy Placement","Enemy Attention Study","Threadline Geometry","Patient Manipulation","Ally Setup Awareness","Quiet Handwork","Puppetmaster's Calculation"],
       ultimateNames:["Hundred False Strings","The Unseen Puppeteer's Stage","Perception's Collapse","False Master, True Victory","Final Marionette"],
-      scopes:"AAHHA",effects:["disoriented","inspired","blinded","weakened","marked","disoriented","suppressed","rallied","blinded","inspired"],
+      scopes:"AAHHA",effects:["disoriented","inspired","blinded","weakened","inspired","disoriented","suppressed","rallied","blinded","inspired"],
       personalityType:"cunning",ai:["flank",64,92,100,92,92,90,86,72,28,96,90],
       prefs:{support:88,control:100,debuff:88,spell:38,physical:8,ranged:8}
     },
@@ -5294,7 +5294,7 @@
       active:["Threat-Pattern Survey","Vulnerability Mark","Calculated Formation","Oracle's Weakness Call","Allied Signal","Enemy Intent Disruption","Measured Rally","Exposed Flank Directive","Tactical Reassessment","Perfect Battle Read"],
       passive:["Battlefield Observation","Threat Pattern Memory","Knowledge Discipline","Weakpoint Catalogue","Signal Clarity","Enemy Role Recognition","Calm Decision Making","Ally Coordination","Information Retention","Oracle's Composure"],
       ultimateNames:["Perfect Battle Read","The Exposed Formation","Strategic Dawn","Allies of the Certain Path","The Oracle's Final Call"],
-      scopes:"AAHHA",effects:["marked","weakened","rallied","weakened","inspired","suppressed","encouraged","marked","rallied","marked"],
+      scopes:"AAHHA",effects:["inspired","weakened","rallied","weakened","inspired","suppressed","encouraged","marked","rallied","marked"],
       personalityType:"calm",ai:["mid",60,96,100,100,8,12,96,100,18,100,100],
       prefs:{support:100,control:74,debuff:72,spell:32,physical:2,ranged:10}
     },
@@ -5392,7 +5392,7 @@
 
   const approvedSRankRows = approvedSRankClasses.map(spec=>({
     id:spec.id,class_name:spec.name,broad_category:spec.category,category:spec.category,
-    rank:"S",class_rank:"S",personality:spec.personality,
+    rank:"S",class_rank:"S",personality:spec.personality,personalityType:spec.personalityType,
     playstyle:classPlaystyleFromTheme(spec),skill_preferences:{...spec.prefs}
   }));
   const approvedSRankIds = new Set(approvedSRankRows.map(row=>row.id));
