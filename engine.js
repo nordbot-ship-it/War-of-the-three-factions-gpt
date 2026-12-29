@@ -9292,25 +9292,34 @@ function blockRatingFor(unit,category="melee") {
       const healing=Math.min(Math.max(0,Number(target.maxHp||0)-Number(target.hp||0)),
         Math.max(0,Math.round((Number(resolved.healing)||0)*targetPassives.healingReceivedMultiplier)));
       const shield=Math.max(0,Math.round(Number(resolved.shield)||0));
+      const shieldTargets=skill.targetMode==="self"?[s.player]:shield>0&&Number(skill.targetLimit)>1
+        ?[target,...(s.units||[]).filter(unit=>unit&&unit.id!==target.id&&unit.status==="active"&&
+          distance(b.playerPosition,unit.position)<=Math.max(1,Number(skill.range)||3))
+          .sort((a,d)=>((Number(a.skillShield)||0)-(Number(d.skillShield)||0))||
+            ((Number(a.hp)||0)/Math.max(1,Number(a.maxHp)||1)-(Number(d.hp)||0)/Math.max(1,Number(d.maxHp)||1)))]
+          .slice(0,Math.max(1,Math.min(3,Math.floor(Number(skill.targetLimit)||1))))
+        :[target];
       if(healing>0){target.hp=Math.min(Number(target.maxHp)||target.hp+healing,(Number(target.hp)||0)+healing);target.lastHealedTurn=b.turn;}
-      if(shield>0)applyCombatSkillShield(target,shield,skill,b);
+      let shielded=0;
+      if(shield>0)for(const ally of shieldTargets)shielded+=applyCombatSkillShield(ally,shield,skill,b);
       const applied=[];
-      for(const effect of skill.statusEffects||[]){
-        if(Math.random()>Number(effect.chance??1))continue;
-        const duration=skillEffectDuration(skill,s.player,effect.duration);
-        if(Math.random()<creaturePassiveModifiers(target).statusResistance)continue;
-        try{
-          const result=applySkillStatusEffect(target,effect,skill,s.player,b);
-          if(result.applied)applied.push(effect.key);
-        }catch(error){}
+      for(const recipient of (shield>0?shieldTargets:[target])){
+        for(const effect of skill.statusEffects||[]){
+          if(Math.random()>Number(effect.chance??1))continue;
+          if(Math.random()<creaturePassiveModifiers(recipient).statusResistance)continue;
+          try{
+            const result=applySkillStatusEffect(recipient,effect,skill,s.player,b);
+            if(result.applied)applied.push(effect.key);
+          }catch(error){}
+        }
       }
-      b.log.unshift(s.player.name+" used "+skill.name+" on "+(target.name||"the Demon Lord")+
-        (healing?" and restored "+healing+" HP":"")+(shield?" and granted "+shield+" shield":"")+
-        (applied.length?" ("+applied.join(", ")+")":"")+".");
+      b.log.unshift(s.player.name+" used "+skill.name+" on "+(shieldTargets.length>1?shieldTargets.map(unit=>unit.name).join(", "):(target.name||"the Demon Lord"))+
+        (healing?" and restored "+healing+" HP":"")+(shielded?" and granted "+shielded+" total shield":"")+
+        (applied.length?" ("+[...new Set(applied)].join(", ")+")":"")+".");
       if(healing>0)recordCombatActionWitnessThreat(s,b,s.player,target,"healing",healing,0,{excludeAffected:true});
-      if(shield>0||applied.length)recordCombatActionWitnessThreat(s,b,s.player,target,"buff",Math.max(4,shield),2,{excludeAffected:true});
+      if(shielded||applied.length)recordCombatActionWitnessThreat(s,b,s.player,target,"buff",Math.max(4,shielded),2,{excludeAffected:true});
       if(!b.infiniteBP&&physical)b.bp=0;
-      return {damage:0,healing,shield,bpCost,target:clone(target),active:b.active};
+      return {damage:0,healing,shield:shielded,bpCost,target:clone(target),active:b.active};
     }
 
     if(!targetEnemy)throw new Error("An offensive skill needs a hostile target.");
