@@ -1083,7 +1083,9 @@ function applyRivalDemonLordDiplomacyDelta(delta){
  }
  const orderIntelRoot=world.intelligence||(world.intelligence={}),order=orderIntelRoot.order||(orderIntelRoot.order={countries:{},guilds:{}});
  order.countries=order.countries||{};
- const orderCountries=order.countries||(order.countries={});
+ const worldOrder=world.order||(world.order={});
+ worldOrder.countries=worldOrder.countries&&typeof worldOrder.countries==="object"?worldOrder.countries:{};
+ const orderCountries=worldOrder.countries;
  for(const update of delta.orderCountries||[]){
   const id=String(update.countryId||"");if(!id||!update.changes)continue;
   const target=orderCountries[id]||(orderCountries[id]={name:id,relationship:"neutral",permitsForeignAdventurers:false,relationships:{}});
