@@ -177,6 +177,98 @@ function worldPowerFor(member) {
   return result.battleReport.powerBreakdown.attacker.unitBreakdown[0];
 }
 
+test("world autoresolve attributes DPS, healer, and support contribution for both 12-member sides", () => {
+  const game = createWorldState();
+  const catalogue = window.GameSkillCatalogue;
+  function roleMember(id, classId, role, selectSkill) {
+    const roster = catalogue.classes[classId];
+    assert.ok(roster, classId + " class is available in the live catalogue");
+    const skill = selectSkill(roster);
+    assert.ok(skill, classId + " has an appropriate first contribution skill");
+    return simpleCombatant(id, {
+      name: id,
+      isAdventurer: true,
+      isNamedAdventurer: true,
+      role,
+      className: roster.className,
+      classCategory: roster.category,
+      category: roster.category,
+      status: "active",
+      level: 30,
+      rank: "A",
+      overallRank: "A",
+      hp: 500,
+      maxHp: 1000,
+      baseDamage: role === "dps" ? 40 : 8,
+      statRanks: { ...roster.statRanks },
+      statInvestment: { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 },
+      statProgress: { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 },
+      activeSkills: [skill],
+      classProgression: {
+        currentClassId: classId,
+        currentClassLevel: 30,
+        characterLevel: 30,
+        previousClasses: [],
+        unlockedSkills: [skill.id],
+        unlockedPassives: [],
+        unlockedUltimates: [],
+        replacedSkillIds: [],
+        unlockedMilestones: [{ key: classId + ":1:active", classId, kind: "active", skillId: skill.id }]
+      }
+    });
+  }
+  const makeSide = prefix => [
+    ...Array.from({ length: 8 }, (_, index) => roleMember(prefix + "-dps-" + index, "swordsman", "dps",
+      roster => roster.active.find(skill => ["physical", "ranged"].includes(skill.actionType)))),
+    ...Array.from({ length: 2 }, (_, index) => roleMember(prefix + "-healer-" + index, "medic", "healer",
+      roster => roster.active.find(skill => Number(skill.baseHealing) > 0))),
+    ...Array.from({ length: 2 }, (_, index) => roleMember(prefix + "-support-" + index, "tactician", "support",
+      roster => roster.active.find(skill => Array.isArray(skill.statusEffects) && skill.statusEffects.length > 0)))
+  ];
+  const attackerMembers = makeSide("attacker");
+  const defenderMembers = makeSide("defender");
+  const result = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "role-contribution-12-v-12", mission: "demon_party_hunt" },
+    attackerMembers,
+    defenderMembers,
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+  const report = result.battleReport.roleContributions;
+  assert.ok(report?.attacker && report?.defender, "both sides receive aggregate role attribution");
+  for (const [sideName, side] of [["attacker", attackerMembers], ["defender", defenderMembers]]) {
+    const contribution = report[sideName];
+    assert.equal(contribution.dpsMemberCount, 8);
+    assert.ok(contribution.damageDealt > 0);
+    assert.ok(contribution.averageDpsOutput > 0);
+    assert.ok(contribution.healerHealing > 0, sideName + " healers receive effective healing credit");
+    assert.ok(contribution.supportEffectTurns > 0, sideName + " supports receive useful effect-turn credit");
+    const healers = side.filter(member => member.role === "healer");
+    const supports = side.filter(member => member.role === "support");
+    for (const healer of healers) {
+      const item = contribution.perAdventurer[healer.id];
+      assert.equal(item.role, "healer");
+      assert.equal(item.expectedHealing, contribution.averageDpsOutput,
+        "each healer's expected contribution is the average damage of one DPS member");
+      assert.ok(item.healing <= item.expectedHealing);
+    }
+    for (const support of supports) {
+      const item = contribution.perAdventurer[support.id];
+      assert.equal(item.role, "support");
+      assert.ok(item.effectTurns > 0);
+      assert.ok(item.perCast > 0);
+    }
+    for (const member of side.filter(member => member.role === "dps")) {
+      const item = contribution.perAdventurer[member.id];
+      assert.equal(item.role, "dps");
+      assert.ok(item.expectedDamage > 0);
+    }
+  }
+  assert.equal(result.battleReport.tacticalTurnsSimulated || 0, 0,
+    "world autoresolve remains an aggregate result and does not simulate tactical turns");
+});
+
 test("equal power and a neutral roll produce a draw", () => {
   const game = createWorldState();
   const result = E.resolveWorldRaidBattle(game.state, {
