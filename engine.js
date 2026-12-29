@@ -3459,7 +3459,8 @@
     const wounds=woundTotals(unit),localized=localizedInjuryEffects(unit),pain=clamp(Number(unit.pain)||0,0,100),painFactor=1-pain*.003,perceptionFactor=1-localized.perceptionPenalty/100;
     const disorientation=statusScale(unit,"disoriented",.5),cripple=statusScale(unit,"crippled",.6),fear=statusScale(unit,"fearful",.35),fracture=statusScale(unit,"fracture",.5),petrify=statusScale(unit,"petrified",.9),witherStage=Number(statusEffect(unit,"wither")?.stage)||0;
     const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct)*localized.speedMultiplier*painFactor*(1-disorientation)*(1-cripple)*(1-fracture)*(1-petrify)*(witherStage>=0&&hasStatus(unit,"wither")?.5:1)*(hasStatus(unit,"slowed")?.5:1)*(hasStatus(unit,"hastened")?1.25:1),1,100);
-    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*(1-localized.dodgePenalty/100)*perceptionFactor*painFactor*(1-disorientation)*(1-cripple)*(1-fear)*(1-fracture)*(1-petrify)*(hasStatus(unit,"wither")?.5:1),1,100);
+    const arbiterStats=arbiterCombatModifiers(unit,unit.currentTurn);
+    const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*(1-localized.dodgePenalty/100)*perceptionFactor*painFactor*(1-disorientation)*(1-cripple)*(1-fear)*(1-fracture)*(1-petrify)*(hasStatus(unit,"wither")?.5:1)*arbiterStats.evasionMultiplier,1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
     const trackingPhysical=clamp((PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5)*perceptionFactor*(1-disorientation)*(isDualWielding(unit)?.8:1),1,100);
     const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1)*perceptionFactor*(1-disorientation)*(isDualWielding(unit)?.8:1),1,100);
@@ -3525,6 +3526,7 @@
     const attackerCreaturePassives=creaturePassiveModifiers(attacker),targetCreaturePassives=creaturePassiveModifiers(target);
     const modifiers={skillAccuracy:clamp(Number(accuracyModifier)||0,-55,20),creaturePassiveAccuracy:attackerCreaturePassives.accuracy,creaturePassiveEvasion:-targetCreaturePassives.evasion};
     modifiers.dualWield=isDualWielding(attacker)?-10:0;
+    modifiers.arbiterRestrictionAccuracy=arbiterCombatModifiers(attacker,turn).accuracyBonus;
     modifiers.targetSize=clamp((unitSize(target)-unitSize(attacker))*2.5,-20,20);
     const attackerWounds=woundTotals(attacker||{}),localized=localizedInjuryEffects(attacker||{});
     modifiers.wounds=-Math.min(25,Math.max(0,attackerWounds.speedPct*100*.5));
@@ -3757,11 +3759,14 @@
   }
   function combatOutgoingDamageMultiplier(attacker,target,turn){
     const own=arbiterCombatModifiers(attacker,turn);
+    const comboTarget=String(attacker?.swordGodTargetId||"");
+    const comboCount=classIdOfUnit(attacker)==="sword_god"&&comboTarget===String(target?.id||"")?Math.max(0,Number(attacker.swordGodHitCount)||0):0;
+    const swordGodCombo=1+comboCount*.03;
     const incomingPenalty=Number(target?.arbiterIncomingDamageMultiplierUntilTurn)>=Number(turn||0)
       ?Math.max(0,Number(target.arbiterIncomingDamageMultiplier)||1):1;
     const moon=moonGodInfinite(attacker,turn)?2:1;
     const sacrifice=Number(attacker?.arbiterEqualSacrificeUntilTurn)>=Number(turn||0)?1.5:1;
-    return own.damageMultiplier*incomingPenalty*moon*sacrifice;
+    return own.damageMultiplier*incomingPenalty*moon*sacrifice*swordGodCombo;
   }
   function combatIncomingDamageMultiplier(target,attacker,turn){
     if(isCombatInvulnerable(target,turn))return 0;
@@ -4301,6 +4306,12 @@ function blockRatingFor(unit,category="melee") {
     if(reaction.guardianBlock){
       const guardian=(options.guardians||[]).find(candidate=>candidate?.id===reaction.guardianId);
       if(guardian)recordCombatThreat(attacker,guardian,Math.max(6,incoming*1.2),"guardian_intercept",Number(options.turn??attacker.currentTurn)||1);
+    }
+    if(reaction.outcome!=="dodged"&&reaction.outcome!=="perfect_block"&&reaction.outcome!=="parried"&&classIdOfUnit(attacker)==="sword_god"){
+      const sameTarget=String(attacker.swordGodTargetId||"")===String(target?.id||"");
+      const withinWindow=Number.isFinite(Number(attacker.swordGodLastAttackTurn))&&Number(options.turn||0)-Number(attacker.swordGodLastAttackTurn)<2;
+      attacker.swordGodHitCount=sameTarget&&withinWindow?Math.max(0,Number(attacker.swordGodHitCount)||0)+1:1;
+      attacker.swordGodTargetId=String(target?.id||"");attacker.swordGodLastAttackTurn=Number(options.turn)||1;
     }
     const base={hitChance:adjusted,dodgeChance:reaction.dodgeChance||0,modifiers:hit.modifiers,projectile:{...profile,tracking},...reaction};
     if(reaction.outcome==="dodged"||reaction.outcome==="perfect_block"||reaction.outcome==="parried")return {...base,damageMultiplier:0};
