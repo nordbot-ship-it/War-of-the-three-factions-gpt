@@ -1,6 +1,6 @@
 ## Current task — Country-funded guilds, shared country intelligence, and adventurer contracts (2026-12-28)
 
-**Status:** Requirements recorded first. Gameplay implementation has not started; exact source change set awaits user approval.  
+**Status:** Approved by the user; implementation is in progress on the feature branch. Validation and remaining mission-type integration are pending.  
 **Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
 **Working branch:** `feature/country-guild-economy-missions-20261228`.  
 **Requirements source:** User instructions in the 2026-12-28 conversation.  
@@ -74,22 +74,22 @@
 
 ### APPROVED IMPLEMENTATION DEFAULTS
 
-The user specified the total monthly value, but not the mix of denominations minted as country income. Proposed default for new monthly income only:
+The approved denomination mix for new monthly income is:
 - Allocate 20% of income value to whole Gold coins, 30% to whole Silver coins, and the exact remaining value to Copper coins.
-- Use integer copper-value arithmetic and deterministic largest-remainder handling so the total always equals the monthly formula exactly.
+- Use integer copper-value arithmetic; whole Gold and Silver amounts are floored and the exact remainder is carried as Copper, so the total always equals the monthly formula.
 - Pay the 5% guild allocation from the current month's new Copper income as Copper, split evenly among guilds. This does not convert or rewrite any pre-existing balance; it simply defines the denomination in which the monthly guild grant is paid.
 - Currency conversion is supported at the fixed exchange rates, without fees or value creation: 1 Gold = 100 Silver = 100,000 Copper. Wallet balances remain denomination-specific; conversion explicitly decreases the source denomination and increases the target denomination. Countries and guilds must be able to break larger coins or consolidate lower denominations as needed so they cannot become stuck with unusable piles of Copper.
 - Country/guild AI spending may automatically perform only the minimum necessary conversion immediately before a legitimate payment when the wallet has sufficient total value. Prefer spending the requested denomination first, then use the smallest necessary conversion; preserve any remainder as real coins in its resulting denomination. Never allow a payment to exceed the wallet's total value or silently write off conversion remainder.
 - New country wallets start at zero and begin accruing on the first 30-day boundary; existing saved balances are preserved. Retire the old daily `raidTreasury` generation as a source of new money.
 
-### Proposed files and acceptance coverage — Pending approval
+### Approved implementation files and acceptance coverage
 
 - `engine.js`: country/guild treasury helpers, monthly income/funding, deterministic country guild creation and party assignment, migration/transfer reassignment, guild-funded direct operations, single-country intelligence writes, and 5% dungeon-loot settlement.
 - `world-raid-scheduler.js`: reuse the existing bounded request/accept/dispatch/resolve pipeline for guild-issued country contracts; pay rewards from the issuing guild wallet; remove the old daily country `raidTreasury` growth path; support the listed target/mission types and country-only eligibility.
 - `war-management.js` and its existing caller in `index.html` only where required to make human-country peace concessions use the same three-denomination country wallet and value rules; no guild screen or new guild UI.
 - `tests/intelligence-system.test.cjs`: change existing guild exploration assertions so reports/dossiers are written once to the country, not copied to guilds.
 - New focused guild-economy/contract tests and relevant existing party/war integration tests: 30-day/90-turn income cadence, population formula, guild-count thresholds, 5% guild allocation, three-currency value math and denomination preservation, party-to-home-country guild assignment including migration, guild-funded direct and country-wide quests, mission success/failure settlement, 5% per-denomination dungeon share, and absence of guild intelligence copies.
-- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document the implemented boundary and verified outcomes after code approval and tests.
+- `SYSTEMS.md` and `IMPLEMENTATION_LOG.md`: document the implemented boundary and verified outcomes. Update `DESIGN_DECISIONS.md` only if a lasting project decision beyond the user-approved feature scope is confirmed.
 
 **Save impact:** Additive guild wallet/assignment and monthly-processing state only; no save-version, IndexedDB schema, cloud protocol, or destructive migration change. Existing country currency balances and legacy guild records are preserved. Legacy `raidTreasury` is no longer a source of new funds after the feature is enabled.
 
