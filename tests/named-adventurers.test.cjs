@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
 
 global.window = {
   GameItemCatalog: {
@@ -9,18 +12,14 @@ global.window = {
     createInstance: () => null,
     recipes: {}
   },
-  GameSkillCatalogue: {
-    classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
-      classId: "test-" + rank,
-      className: "Test " + rank + " Class",
-      rank,
-      category: "Physical Fighter"
-    }]))
-  }
 };
 
 require("../data/monster_catalogue.js");
+require("../class-skill-profiles.js");
 require("../skill-system.js");
+const encodedClasses = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
+const classSource = JSON.parse(zlib.gunzipSync(Buffer.from(encodedClasses, "base64")).toString("utf8"));
+window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 require("../engine.js");
 const E = window.GameEngine;
 
@@ -44,29 +43,46 @@ test("country rosters use the 0.05% field-population test setting and one year-o
   assert.equal(registry.totalPopulation, 22000);
   const orderPool = state.world.order.countries["Test Country"].adventurers;
   assert.equal(orderPool.total, 20000);
-  assert.equal(orderPool.byRank.F, 19999);
-  assert.equal(orderPool.byRank.S, 1);
   assert.equal(orderPool.localTotal, 10);
-  assert.equal(orderPool.localByRank.F, 10);
 
   const fieldMembers = country.adventurerIds.map(id => registry.adventurers[id]);
+  const rankBucket = rank => ["S", "S+", "SS", "SSR"].includes(String(rank).toUpperCase()) ? "S" : String(rank).toUpperCase();
+  const expectedRankCounts = { F: 19999, E: 0, D: 0, C: 0, B: 0, A: 0, S: 1 };
+  for (const member of fieldMembers) {
+    const bucket = rankBucket(member.overallRank);
+    if (bucket !== "F") {
+      expectedRankCounts.F--;
+      expectedRankCounts[bucket]++;
+    }
+  }
+  assert.deepEqual(orderPool.byRank, expectedRankCounts,
+    "national rank estimates move materialized field members from the F reserve baseline into their calculated overall-rank buckets");
+  const expectedLocalCounts = { F: 0, E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 };
+  for (const member of fieldMembers) expectedLocalCounts[rankBucket(member.overallRank)]++;
+  assert.deepEqual(orderPool.localByRank, expectedLocalCounts);
   assert.equal(fieldMembers.length, 10);
   assert.ok(fieldMembers.every(member => member.level === 1));
   assert.ok(fieldMembers.every(member => member.classRank !== "S"));
-  assert.ok(fieldMembers.every(member => member.overallRank === "F"));
+  assert.ok(fieldMembers.every(member => member.overallRank === E.calculateCharacterOverallRank(member)));
+  assert.ok(fieldMembers.every(member => {
+    const roster = window.GameSkillCatalogue.classes[member.classProgression.currentClassId];
+    const expected = roster?.statRanks || { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" };
+    return JSON.stringify(member.statRanks) === JSON.stringify(expected);
+  }), "canonical classes use their authored stats and the non-catalogue F fallback uses all F stats");
   assert.ok(fieldMembers.every(member => !("personality" in member)));
   assert.ok(fieldMembers.every(member => !("disloyalty" in member)));
 
   const head = registry.governmentHeads[country.governmentHeadId];
   assert.ok(head, "each populated country should have one designated head of government");
   assert.equal(head.classRank, "S");
-  assert.equal(head.overallRank, "S");
-  assert.equal(head.rank, "S");
+  assert.equal(head.overallRank, E.calculateCharacterOverallRank(head));
+  assert.equal(head.rank, head.overallRank);
+  assert.deepEqual(head.statRanks, { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "A" },
+    "the government-head role keeps its separately defined S/S/A/A/A baseline");
   assert.equal(head.level, 1);
   assert.equal(head.status, "government");
   assert.equal(head.partyId, null);
-  assert.equal(Object.values(head.statRanks).filter(rank => rank === "S").length, 2);
-  assert.equal(E.calculateCharacterOverallRank(head), "S");
+  assert.equal(E.calculateCharacterOverallRank(head), head.overallRank);
 
   const small = registry.countries["small-country"];
   assert.equal(small.activeAdventurerCount, 0, "the roster must not exceed 0.05% just to force a party");
@@ -151,6 +167,9 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   const populationBefore = registry.totalPopulation;
   const activeBefore = registry.totalActive;
   const reservesBefore = registry.totalReserves;
+  const rankCountsBefore = { ...state.world.order.countries[country.name].adventurers.byRank };
+  const rankBucket = rank => ["S", "S+", "SS", "SSR"].includes(String(rank).toUpperCase()) ? "S" : String(rank).toUpperCase();
+  const deadRankBucket = rankBucket(registry.adventurers[leaderId].overallRank);
 
   const result = E.recordAdventurerDeath(state, leaderId);
   const updated = registry.parties[party.id];
@@ -160,17 +179,28 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   assert.equal(registry.totalActive, activeBefore);
   assert.equal(registry.totalReserves, reservesBefore - 1);
   assert.equal(state.world.order.countries[country.name].adventurers.total, populationBefore - 1);
-  assert.equal(state.world.order.countries[country.name].adventurers.byRank.F, 19998);
+  const replacement = updated.memberIds.map(id => registry.adventurers[id]).find(member => !originalMemberIds.has(member.id));
+  const expectedRankCountsAfterDeath = { ...rankCountsBefore };
+  expectedRankCountsAfterDeath[deadRankBucket]--;
+  const replacementRankBucket = rankBucket(replacement.overallRank);
+  if (replacementRankBucket !== "F") {
+    expectedRankCountsAfterDeath.F--;
+    expectedRankCountsAfterDeath[replacementRankBucket]++;
+  }
+  assert.deepEqual(state.world.order.countries[country.name].adventurers.byRank, expectedRankCountsAfterDeath,
+    "death removes the dead adventurer's overall-rank bucket and reserve promotion materializes the replacement's authored overall rank");
   assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 10);
   assert.equal(new Set(country.adventurerIds).size, country.adventurerIds.length);
   assert.deepEqual(new Set(country.adventurerIds), new Set(Object.values(registry.parties).flatMap(item => item.memberIds)));
   assert.equal(country.activeAdventurerCount, country.adventurerIds.length);
   assert.equal(updated.memberIds.length, party.memberIds.length);
   assert.notEqual(updated.leaderId, leaderId, "the next living member should assume leadership");
-  const replacement = updated.memberIds.map(id => registry.adventurers[id]).find(member => !originalMemberIds.has(member.id));
   assert.ok(replacement);
   assert.ok(["F", "E", "D", "C", "B", "A"].includes(replacement.classRank));
-  assert.equal(replacement.overallRank, "F");
+  assert.equal(replacement.overallRank, E.calculateCharacterOverallRank(replacement));
+  const replacementRoster = window.GameSkillCatalogue.classes[replacement.classProgression.currentClassId];
+  assert.deepEqual(replacement.statRanks, replacementRoster?.statRanks ||
+    { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" });
   assert.ok(!("personality" in replacement));
   assert.ok(!("disloyalty" in replacement));
   assert.equal(result.replacements, 1);
@@ -232,8 +262,12 @@ test("government S-rank heads join a field party only on day 366", () => {
   assert.equal(registry.governmentHeads[headId], undefined);
   assert.equal(country.activeAdventurerCount, 3);
   assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 3);
-  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.S, 1);
-  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.F, 2);
+  const activeMembers = country.adventurerIds.map(id => registry.adventurers[id]);
+  const localByRank = state.world.order.countries[country.name].adventurers.localByRank;
+  for (const rank of E.ADVENTURER_OVERALL_RANKS || ["F", "E", "D", "C", "B", "A", "S", "S+", "SS", "SSR"]) {
+    assert.equal(Number(localByRank[rank] || 0), activeMembers.filter(member => member.overallRank === rank).length,
+      "local population rank counts use each member's calculated overall rank (" + rank + ")");
+  }
   assert.equal(E.partyOverallRank(state, head.partyId), "S");
 });
 
