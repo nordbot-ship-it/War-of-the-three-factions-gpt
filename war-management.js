@@ -349,6 +349,8 @@
   function ensureCountryCurrency(country,currency,amount){
     const required=Math.max(0,Math.floor(Number(amount)||0));
     if(countryCurrencyBalance(country,currency)>=required)return true;
+    const walletValue=Object.keys(CURRENCY_VALUE_COPPER).reduce((sum,key)=>sum+countryCurrencyBalance(country,key)*CURRENCY_VALUE_COPPER[key],0);
+    if(walletValue<required*CURRENCY_VALUE_COPPER[currency])return false;
     let deficit=required-countryCurrencyBalance(country,currency);
     if(currency==="gold"){
       const needSilver=deficit*100;
