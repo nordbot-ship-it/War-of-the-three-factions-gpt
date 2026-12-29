@@ -2955,11 +2955,18 @@
       ["city","port","castle","capital"].includes(String(world?.tileSets?.[tileId]||"").toLowerCase())).length;
     const holdingValue=1+Math.log2(1+targetTerritories.length)*.16+criticalTiles*.12+
       Math.max(0,number(target?.level,1)-number(attacker?.level,1))*.012;
-    const relation=attacker?.relationships?.[String(target?.id)]||
+    const actorTargetKey=String(attacker?.id||"")+"::"+String(target?.id||"");
+    const targetActorKey=String(target?.id||"")+"::"+String(attacker?.id||"");
+    const relation=attacker?.relationships?.[actorTargetKey]||
+      attacker?.relationships?.[targetActorKey]||
+      attacker?.relationships?.[String(target?.id)]||
       attacker?.relationships?.[String(target?.name)]||
+      attacker?.diplomacy?.relationships?.[actorTargetKey]||
       attacker?.diplomacy?.relationships?.[String(target?.id)]||{};
+    const fearMap=world?.diplomacy?.fearRelations||world?.dungeonState?.world?.diplomacy?.fearRelations||{};
     const trust=clamp(number(relation.trust??relation.Trust,50),0,100);
-    const fear=clamp(number(relation.fear??relation.Fear,0),0,100);
+    const fear=clamp(number(relation.fear??relation.Fear??
+      attacker?.fearRelations?.[actorTargetKey]??fearMap[actorTargetKey]??fearMap[targetActorKey],0),0,100);
     const hostility=clamp(1+(fear-trust)*.002,.72,1.28);
     const style=String(attacker?.playstyle?.id||attacker?.playstyleId||"");
     const preferred=list(attacker?.playstyle?.preferredActions).map(String);
