@@ -7897,7 +7897,7 @@ At the time of the original 240-class recovery, the target of seven S-rank ident
 
 ## Current task — Complete the eight named story Adventurers (2026-12-29)
 
-**Status:** Authorized implementation in progress on `feature/eight-story-adventurers-implementation-20261229`. Requirements are grounded in the prior-chat transcript supplied by the user and the user's current instruction to recover and finish the character work. This task is separate from expanding or changing autobattle protection.
+**Status:** Gameplay implementation and targeted integration test authored on `feature/eight-story-adventurers-implementation-20261229`; full regression/CI validation pending. Requirements are grounded in the prior-chat transcript supplied by the user and the user's current instruction to recover and finish the character work. This task is separate from expanding or changing autobattle protection.
 
 ### Source and recovery boundary
 
