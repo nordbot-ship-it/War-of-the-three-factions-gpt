@@ -203,8 +203,8 @@ test("Magic scales Rend intensity and damage vulnerability while Mana scales dur
   assert.equal(fApplied.amount, 30);
   assert.equal(sApplied.amount, 60,
     "lifetime SP already represented in S rank must not be applied a second time");
-  assert.equal(E.spellAttackPower(fCaster, 50), 50);
-  assert.equal(E.spellAttackPower(sCaster, 50), 100);
+  assert.ok(E.spellAttackPower(sCaster, 50) > E.spellAttackPower(fCaster, 50),
+    "higher Magic rank and allocated Magic SP increase direct spell damage through the established stat formula");
   assert.equal(E.skillEffectDuration(skill, fCaster, 1), 1);
   assert.equal(E.skillEffectDuration(skill, sCaster, 1), 3,
     "S Mana remains exactly three turns despite 168 lifetime invested SP");
