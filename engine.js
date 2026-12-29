@@ -6588,9 +6588,10 @@ function blockRatingFor(unit,category="melee") {
     if(!country.guildIds.includes(id))country.guildIds.push(id);
     if(party){
       if(String(party.countryId)!==countryId)throw new Error("A party can only join a guild in its own country.");
-      reassignPartyGuild(s,party,countryId);
-      if(guildsContainOnlyCountryGuilds(s,countryId)&&!guild.partyIds.includes(party.id))guild.partyIds.push(party.id);
-      else {party.guildId=id;party.guildName=guild.name;if(!guild.partyIds.includes(party.id))guild.partyIds.push(party.id);}
+      const previous=party.guildId?root.order.guilds[String(party.guildId)]:null;
+      if(previous?.partyIds)previous.partyIds=previous.partyIds.filter(partyKey=>String(partyKey)!==String(party.id));
+      party.guildId=id;party.guildName=guild.name;party.guildJoinedTurn=s.meta?.turn||1;
+      if(!guild.partyIds.includes(party.id))guild.partyIds.push(party.id);
     }
     return clone(guild);
   }
