@@ -6009,7 +6009,7 @@ function blockRatingFor(unit,category="melee") {
   function intelOwnerKey(owner){return owner?.type==="country"?"country:"+String(owner.id):owner?.id&&String(owner.id)!=="player"?"demonlord:"+String(owner.id):"player";}
   function sameIntelOwner(a,b){return !!a&&!!b&&a.type===b.type&&String(a.id)===String(b.id);}
   function intelOwnerReports(s,owner){const root=ensureIntelligenceSystems(s);return owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).reports:root.demonLord.reports;}
-  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="demon_lord"?"demonLords":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
+  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="demon_lord"?"demonLords":type==="vassal"?"vassals":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
   function intelOwnerDossier(s,owner,type,id){
     const bucket=intelDossierBucket(type);if(!bucket)return null;
     const root=ensureIntelligenceSystems(s),dossiers=owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).dossiers:root.demonLord.dossiers;
