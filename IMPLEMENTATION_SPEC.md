@@ -1,3 +1,21 @@
+### Clarification — pre-level-50 primary/secondary stat rank-step progression
+
+For every character described as following Vlad's pre-level-50 rank-balancing rule, the policy is a discrete rank-step cycle, not a one-SP-at-a-time alternation:
+1. Invest in the designated **primary** stat until it advances by one full stat rank.
+2. Then invest in the designated **secondary** stat until it reaches the primary stat's new rank.
+3. Return to the primary stat and repeat the same sequence until level 50.
+
+The phase does not change just because an individual SP point was spent. The current phase must persist through level-up batching, Veterancy SP awards, save/load and character copies. Primary/secondary assignments are:
+- Vlad Soara: Power / Body.
+- Sung Jin-Woo: Power / Body.
+- Cellinia Texas: Power / Body.
+- Long Haochen: Body / Power.
+- Tang San: Power / Body.
+- Ryomen Sukuna: Mana / Magic.
+- Lappland Saluzzo: Magic / Body.
+
+Holo William does not use this pair rule: his pre-50 allocation remains Magic-only. Post-50 block/only-stat progressions remain as separately specified.
+
 ## Additional named story Adventurers — Tang San, Ryomen Sukuna and Lappland Saluzzo (2026-12-29)
 
 These three characters extend the same approved story-character feature. They use the existing named Adventurer registry and the story-only normal/Veterancy SP allocator described above. They do not change generic Adventurer progression.
@@ -16,7 +34,7 @@ These three characters extend the same approved story-character feature. They us
 - Starts in a randomly selected canonical **B-rank debuffer class**. Only classes whose actual authored skill kit is primarily debuffs/control are eligible. Persist the selected class ID per world.
 - Has a persistent bad/evil moral disposition; initialize his numeric morality at the evil end of the existing scale (target starting value 10). Ordinary random morality assignment must not turn him into a good-disposition character.
 - Always prefers a **Wand**, including after promotion.
-- Before level 50, rank-balance Mana and Magic, with Mana receiving the point when tied (the first stat in the pair wins ties).
+- Before level 50, use the rank-step cycle **Mana primary, Magic secondary**: raise Mana by one full stat rank, then raise Magic until it catches up to Mana, then repeat.
 - At level 50, deterministically specializes to SSR **Arbiter of the Covenant**.
 - After level 50, allocate SP in repeating blocks of **10 Magic, then 10 Mana**. Persist the current stat and partial-block progress across save/load and character copies.
 - No extra SP-per-level bonus is added.
@@ -27,7 +45,7 @@ These three characters extend the same approved story-character feature. They us
 - Starts as an **E-rank Swordsman** and always prefers dual-wielded **Long Swords** before and after specialization.
 - Always joins Cellinia Texas's existing Adventurer party. Ensure Cellinia is spawned/registered first; do not create a separate Lappland party. If no valid Cellinia party or sufficient reserve exists, fail safely rather than place Lappland in another party.
 - Maintain a minimum **60 Bond** between Lappland and Cellinia in the existing relationship records. Since relationships may be directional, ensure the stored bond is at least 60 in both directions unless the relationship model exposes one canonical mutual record.
-- Before level 50, rank-balance Magic and Body, with Magic receiving the point when tied.
+- Before level 50, use the rank-step cycle **Magic primary, Body secondary**: raise Magic by one full stat rank, then raise Body until it catches up to Magic, then repeat.
 - At level 50, deterministically specializes to SS **Barren Fang**.
 - After level 50, allocate SP in a repeating cycle of **10 Magic, 10 Body, 10 Mana**. Persist the cycle's current stat and partial block progress across save/load and character copies.
 - No extra SP-per-level bonus is added.
@@ -141,7 +159,7 @@ These three characters extend the same approved story-character feature. They us
 1. Vlad remains a guaranteed unique male Human Adventurer who starts as an E-rank Swordsman.
 2. At character level 50, Vlad deterministically specializes into the **S+-rank Aura Knight** class. This remains a one-character exception to the ordinary maximum-three-class-rank specialization rule. Generic characters must not inherit this exception.
 3. At that promotion, Vlad's **Mana stat is set to S rank** as a named-character progression baseline. No SP is spent or fabricated to obtain that rank. Preserve any existing lifetime Mana investment; Mana's rank progress is zero once its stat rank is S.
-4. Vlad keeps his existing pre-specialization progression: one SP per level and automatic Power-first / Body-catches-up allocation.
+4. Vlad keeps his existing pre-specialization progression: one SP per level and the primary/secondary rank-step cycle with **Power primary, Body secondary**. Invest SP into Power until Power advances by one full stat rank; then invest into Body until Body reaches Power's new rank; then return to Power and repeat. Do not switch to Body merely because each individual SP was spent; remain on the current phase until the required rank milestone is reached.
 5. Vlad keeps his existing post-specialization award of **3 SP per level** (the normal one plus Vlad's named-only two-SP bonus). Since Mana is already S at promotion, all post-specialization SP is invested into Power and Body in alternating **10-point blocks**, beginning with Power and then Body. Do not route post-specialization SP into Mana.
 6. Preserve earned Power/Body ranks, lifetime investments, partial progress, class history, skill unlocks and the existing Aura Knight level-50 skill grant.
 7. Reuse the existing saved `storyProgression.postManaCycle` state as the 10-point Power/Body rotation for compatibility; it now begins immediately after specialization. Keep its synchronization through persistent, tactical and world-battle character copies.
