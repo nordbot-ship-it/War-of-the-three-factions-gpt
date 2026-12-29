@@ -212,6 +212,16 @@ test("fully wiped parties are deleted and not kept as legacy entities", () => {
   const registry = state.world.order.namedAdventurers;
   const party = E.getAdventurerParties(state, "test-country")[0];
   const partyId = party.id;
+  // This regression covers the ordinary low-rank wipe rule. Authored individual
+  // class stat profiles can make overall ranks vary even within the same class rank,
+  // so set the fixture explicitly instead of relying on random roster composition.
+  for (const memberId of party.memberIds) {
+    const member = registry.adventurers[memberId] || registry.governmentHeads[memberId];
+    if (member) {
+      member.rank = "E";
+      member.overallRank = "E";
+    }
+  }
 
   const result = E.recordAdventurerDeaths(state, [...party.memberIds], { dungeonId: "test-dungeon" });
   assert.deepEqual(result.wipedParties, [partyId]);
