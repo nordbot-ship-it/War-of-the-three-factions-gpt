@@ -969,18 +969,31 @@
     unit.classId=next.classId;unit.className=next.className;unit.classCategory=next.category;unit.classRank=next.rank;
     unit.preferredWeaponTypes=Array.isArray(next.preferredWeaponTypes)?next.preferredWeaponTypes.slice():[];
     const rankOrder=["F","E","D","C","B","A","S"];
-    if(!next.statRanks||!next.statInvestmentPriority)throw new Error("Specialization class is missing its individually authored stat profile.");
     unit.statRanks=unit.statRanks&&typeof unit.statRanks==="object"?unit.statRanks:{};
-    // A new class supplies its authored baselines, while earned ranks and all
-    // lifetime investments remain intact. Stat investments/progress are not reset.
-    for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
-      const baseline=String(next.statRanks[stat]||"").toUpperCase();
-      if(!rankOrder.includes(baseline))throw new Error("Invalid authored "+stat+" baseline for "+next.className+".");
-      const current=String(unit.statRanks[stat]||"F").toUpperCase();
-      unit.statRanks[stat]=rankOrder.indexOf(current)>=rankOrder.indexOf(baseline)?current:baseline;
+    if(next.statRanks&&next.statInvestmentPriority){
+      // Adventurer specializations use the class-authored baselines and preserve
+      // higher earned ranks as well as all lifetime investments and progress.
+      for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
+        const baseline=String(next.statRanks[stat]||"").toUpperCase();
+        if(!rankOrder.includes(baseline))throw new Error("Invalid authored "+stat+" baseline for "+next.className+".");
+        const current=String(unit.statRanks[stat]||"F").toUpperCase();
+        unit.statRanks[stat]=rankOrder.indexOf(current)>=rankOrder.indexOf(baseline)?current:baseline;
+      }
+      unit.rank=calculateOverallRankFromStatRanks(unit.statRanks);
+      unit.overallRank=unit.rank;
+    }else{
+      // Non-Adventurer/custom class catalogues retain the legacy rank progression.
+      const target=String(next.rank||"F").toUpperCase();
+      const category=String(next.category||"").toLowerCase();
+      const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
+      for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
+        const baseline=target==="S"?(sStats.includes(stat)?"S":"A"):target;
+        const current=String(unit.statRanks[stat]||"F").toUpperCase();
+        if(rankOrder.indexOf(current)<rankOrder.indexOf(baseline))unit.statRanks[stat]=baseline;
+      }
+      unit.rank=calculateOverallRankFromStatRanks(unit.statRanks);
+      unit.overallRank=unit.rank;
     }
-    unit.rank=calculateOverallRankFromStatRanks(unit.statRanks);
-    unit.overallRank=unit.rank;
     const skill=grant(unit,"active",next,50,hashSeed(unit.id+":specialize:"+next.classId));
     if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":1:active";
     const veterancyReplacements=applyAdventurerVeterancyReplacements(unit,catalogue);
