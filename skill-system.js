@@ -925,7 +925,7 @@
     const milestones=isTopRank&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const firstUnlock=(at===1&&kind==="active")||(at===10&&kind==="passive");const priorSkills=kind==="active"?p.unlockedSkills:p.unlockedPassives;const alreadyHasKind=firstUnlock&&priorSkills.some(id=>findSkill(catalogue,id)?.classId===roster.classId);if(alreadyHasKind)continue;const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
-    if(!isTopRank&&level>=50&&p.previousClasses.length===0){
+    if(roster.rank==="S"&&level>=50&&p.previousClasses.length===0){
       if(unit.storyCharacterKey==="vlad_soara"){
         const currentClass=catalogue.classes[p.currentClassId];
         const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S+");
