@@ -538,6 +538,4 @@ test("The Weakest Hunter is a weak F-rank story-only dual-dagger assassin", () =
     "the story-only E-rank Knight reuses the existing Knight stat/skill archetype without changing generic Knight");
   assert.equal(window.GameClassCatalogueExtension.rows.length, 31,
     "only the 31 approved S-rank classes remain in the canonical S-rank extension");
-  assert.equal(window.GameClassCatalogueExtension.rows.length, 31,
-    "the existing 31-class S-rank extension remains unchanged");
 });
