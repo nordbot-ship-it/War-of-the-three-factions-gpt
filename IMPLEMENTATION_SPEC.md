@@ -7585,3 +7585,14 @@ None expected. No engine state, save fields, save serialization, save schema, In
 - Requirements-first documentation: this section of `IMPLEMENTATION_SPEC.md` (committed before source changes).
 - Completion record: `IMPLEMENTATION_LOG.md` after successful validation.
 - No other source files unless CI exposes a directly related failure that is documented and corrected within the approved boundaries.
+
+
+### Refinement from regression run — limit S-progress preservation to specialized Adventurers
+
+The first corrective validation showed that globally retaining nonzero progress on every S-rank stat changes the established wiped-party dungeon-danger regression. The preservation rule is therefore scoped to the actual specialization case:
+
+- Preserve nonzero partial progress at S only when the character has a recorded prior class in `classProgression.previousClasses`, which proves that the current class was reached through specialization.
+- Keep the established normalization for S-rank characters with no specialization history; they continue to have zero next-rank progress.
+- Keep `investCharacterStat` behavior unchanged: the first subsequent investment into an S-rank stat records lifetime SP, does not advance the rank, and leaves next-rank progress at zero.
+- Retain the level-50 specialization and save/load regression proving prior partial Power/Body progress survives the baseline upgrade.
+- Re-run the unrelated wiped-party danger regression and full configured workflow to confirm the narrower exception has no effect on ordinary newly generated parties.
