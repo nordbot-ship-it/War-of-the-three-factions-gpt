@@ -4277,16 +4277,6 @@
         "invulnerableDuration": 1
       },
       {
-        "baseHealing": 65,
-        "statusEffects": [
-          {
-            "key": "cleansed",
-            "chance": 1,
-            "duration": 1
-          }
-        ]
-      },
-      {
         "baseDamage": 0,
         "banishUndead": true,
         "statusEffects": [
