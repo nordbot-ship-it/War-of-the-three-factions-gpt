@@ -4260,13 +4260,15 @@
         "baseHealing": 45,
         "baseShield": 55,
         "shieldDuration": 1,
-        "targetLimit": 1
+        "targetLimit": 1,
+        "invulnerableDuration": 1
       },
       {
         "baseHealing": 50,
         "baseShield": 60,
         "shieldDuration": 1,
-        "targetLimit": 3
+        "targetLimit": 3,
+        "invulnerableDuration": 1
       },
       {
         "baseHealing": 65,
