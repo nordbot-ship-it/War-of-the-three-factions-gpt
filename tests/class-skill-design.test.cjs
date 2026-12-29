@@ -35,17 +35,17 @@ test("every live class has a matching authored identity profile", () => {
     }))));
     console.log("LIVE_CLASS_ROWS_END");
   }
-  assert.equal(classes.length, 271, "the shipped class catalogue contains the approved 271 classes");
-  assert.equal(Object.keys(profiles).length, 271, "the authored identity inventory has 271 rows");
+  assert.equal(classes.length, 272, "the shipped class catalogue contains the approved 272 classes");
+  assert.equal(Object.keys(profiles).length, 272, "the authored identity inventory has 271 rows");
   assert.deepEqual(missing.map(def => def.class_name || def.name), [], "every actual class ID must have an authored identity");
   assert.deepEqual(mismatched.map(def => def.class_name || def.name), [], "identity rows must refer to the exact shipped class name");
   assert.deepEqual(categoryMismatches.map(def => def.class_name || def.name), [], "every authored skill profile must match the live class category");
 });
 
-test("all 271 classes have individually authored five-stat baselines and individual investment priorities", () => {
+test("all 272 classes have individually authored five-stat baselines and individual investment priorities", () => {
   const expectedStats = ["Magic", "Mana", "Body", "Power", "Knowledge"];
-  assert.equal(Object.keys(profiles).length, 271);
-  assert.equal(Object.keys(catalogue.classes).length, 271);
+  assert.equal(Object.keys(profiles).length, 272);
+  assert.equal(Object.keys(catalogue.classes).length, 272);
   for (const [id, roster] of Object.entries(catalogue.classes)) {
     const profile = profiles[id];
     assert.ok(profile, id + " has a class identity profile");
@@ -151,7 +151,7 @@ test("specialization preserves earned stat progression and applies queued Vetera
 });
 
 test("every class has ten unique active skills, ten unique passives, and five unique class ultimates", () => {
-  assert.equal(Object.keys(catalogue.classes).length, 271);
+  assert.equal(Object.keys(catalogue.classes).length, 272);
   for (const roster of Object.values(catalogue.classes)) {
     assert.equal(roster.active.length, 10, roster.className + " active count");
     assert.equal(roster.passive.length, 10, roster.className + " passive count");
@@ -435,9 +435,9 @@ test("the 31 approved new S-rank identities have individually authored stats, sk
       }
     }
   }
-  assert.equal(source.classes.length,271);
-  assert.equal(Object.keys(profiles).length,271);
-  assert.equal(Object.keys(catalogue.classes).length,271);
+  assert.equal(source.classes.length,272);
+  assert.equal(Object.keys(profiles).length,272);
+  assert.equal(Object.keys(catalogue.classes).length,272);
 });
 
 test("approved dual-wield classes use the shared 65-percent hand model and explicit left-hand skills", () => {
