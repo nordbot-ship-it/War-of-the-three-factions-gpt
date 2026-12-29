@@ -3623,11 +3623,20 @@
     if(main&&!force){
       if(dualTypes.length>1&&!leftHandItem(unit)){
         const offDef=findPreferredWeapon(dualTypes[1]);
-        if(offDef)unit.equipment.offHand=window.GameItemCatalog.createInstance(offDef.id);
+        if(offDef){
+          unit.equipment.offHand=window.GameItemCatalog.createInstance(offDef.id);
+          unit.equipment.autoOffHandClassId=String(unit.classProgression?.currentClassId||unit.classId||unit.className||"");
+        }
       }
       return main;
     }
-    if(force){unit.equipment.weapon=null;unit.equipment.staff=null;unit.equipment.mainHand=null;}
+    if(force){
+      unit.equipment.weapon=null;unit.equipment.staff=null;unit.equipment.mainHand=null;
+      const currentClassId=String(unit.classProgression?.currentClassId||unit.classId||unit.className||"");
+      if(unit.equipment.autoOffHandClassId&&unit.equipment.autoOffHandClassId!==currentClassId){
+        unit.equipment.offHand=null;delete unit.equipment.autoOffHandClassId;
+      }
+    }
     const mainType=dualTypes[0]||preferences[0];
     const mainDef=findPreferredWeapon(mainType);
     if(!mainDef)return null;
@@ -3636,10 +3645,12 @@
     else{unit.equipment.weapon=mainInstance;unit.equipment.staff=null;}
     if(dualTypes.length>1){
       const offDef=findPreferredWeapon(dualTypes[1]);
-      if(offDef)unit.equipment.offHand=window.GameItemCatalog.createInstance(offDef.id);
-    }else if(force&&!dualTypes.length){
-      // A class change does not automatically grant an off-hand weapon.
-      if(unit.equipment.offHand&&unit.equipment.classDualWieldLoadout===true)unit.equipment.offHand=null;
+      if(offDef){
+        unit.equipment.offHand=window.GameItemCatalog.createInstance(offDef.id);
+        unit.equipment.autoOffHandClassId=String(unit.classProgression?.currentClassId||unit.classId||unit.className||"");
+      }
+    }else if(force&&unit.equipment.autoOffHandClassId){
+      unit.equipment.offHand=null;delete unit.equipment.autoOffHandClassId;
     }
     return mainInstance;
     function findPreferredWeapon(type){
