@@ -715,7 +715,7 @@
     const hasAuthoredStats=!!(profile.statRanks&&Array.isArray(profile.statInvestmentPriority));
     return {classId:id,className:name,category,rank,active,passive:passives,ultimates,
       ...(hasAuthoredStats?{statRanks:{...profile.statRanks},statInvestmentPriority:profile.statInvestmentPriority.slice()}:{}),
-      preferredWeaponTypes:preferredWeaponTypesForClass({...c,category}),
+      preferredWeaponTypes:preferredWeaponTypesForClass({...c,category,skill_profile:profile}),
       dualWieldWeaponTypes:Array.isArray(profile.dualWieldWeaponTypes)?profile.dualWieldWeaponTypes.slice():undefined,
       leftHandSkillSlots:Array.isArray(profile.leftHandSkillSlots)?profile.leftHandSkillSlots.slice():undefined,
       skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{}),...(c.playstyle?.skill_preferences||c.playstyle?.skillPreferences||{}),...(profile.skillPreferences||{})},
