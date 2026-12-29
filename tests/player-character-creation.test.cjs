@@ -341,7 +341,7 @@ test("Stats page uses compact ordered summary rows and places level requirements
   assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
 
   assert.match(parent, /dev\.html\?v=demon-lord-surrender-20261228-1/);
-  assert.match(dungeon, /class-catalogue\.js\?v=class-catalogue-fallback-20261228-1/);
+  assert.match(dungeon, /class-catalogue\.js\?v=approved-s-classes-20261229-1/);
 });
 
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
