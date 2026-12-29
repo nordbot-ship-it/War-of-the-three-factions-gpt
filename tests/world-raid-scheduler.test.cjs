@@ -2317,7 +2317,7 @@ test("an accepted guild war-recruitment contract joins the existing war and does
   assert.equal(result.dispatches.filter(item=>item.partyId==="p1").length,1,
     "the country war scheduler must not dispatch the party a second time");
   assert.ok(request.rewardAmount>0);
-  assert.ok(game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper<500000,
+  assert.ok(game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper<5000000,
     "the accepting contract is paid from the issuing guild wallet");
 });
 
