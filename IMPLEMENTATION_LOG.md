@@ -1,6 +1,6 @@
 ## 2026-12-29 — Complete Adventurer class stat identities and Veterancy validation
 
-**Status:** Implemented and fully validated on PR #51. PR #51 remains open and unmerged; no source changes were placed on `main`.  
+**Status:** Implemented, fully validated, and merged into `main` through PR #51. Merge commit: `24cd0e745a5c5590491a81151b8860b2d77afe12`.  
 **Baseline:** `main` commit `32419ba940cde1da27e8af210226b54df3aae4de`.  
 **Branch:** `feature/adventurer-class-stats-veterancy-20261228-rebased`.  
 **Pull request:** [#51 — Adventurer class stat identities and Veterancy](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/51).  
@@ -28,7 +28,7 @@
 
 No save-format/version, IndexedDB schema/version, cloud-save protocol, or migration change was made. The pre-specialization rank snapshot is an optional property inside the existing `classProgression.previousClasses` history item. No legacy save rewrite or destructive conversion is required. Monster Veterancy and Demon Lord manual Veterancy SP remain separate.
 
-Automated validation is complete. The work has **not** been merged into `main`; PR #51 remains open for review. The temporary CI-verification PR #50 is closed after recording its successful validation result.
+Automated validation is complete and PR #51 has been **merged into `main`**. Merge commit: `24cd0e745a5c5590491a81151b8860b2d77afe12`. The temporary CI-verification PR #50 was closed after its successful validation result was recorded.
  
 ---
 
