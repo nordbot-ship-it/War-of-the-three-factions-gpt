@@ -639,7 +639,10 @@ test("a guild-funded country sabotage contract disables dungeon traps without st
   assert.equal(operation.mission, "dungeon_sabotage");
   assert.equal(operation.success, true);
   assert.ok(operation.battleReport.trapsDestroyed > 0);
-  assert.ok(site.trapCount < 5);
+  const storedSite = game.world.expeditions.scheduler.dungeonSites.find(item => item.id === "sabotage-site");
+  assert.ok(storedSite, "The scheduler should update its authoritative dungeon site record.");
+  assert.ok(storedSite.trapCount < 5);
+  assert.ok(storedSite.sabotagedTrapCount > 0);
   const countryIntel = game.engineState.world.intelligence.order.countries.c1;
   assert.ok(countryIntel.reports.some(report => report.type === "dungeon_sabotage" && report.targetId === "sabotage-site"));
   assert.equal(game.engineState.world.intelligence.order.guilds["c1-guild-1"].reports, undefined);
