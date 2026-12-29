@@ -817,3 +817,6 @@ Each additional character has an identity-locked level-50 promotion: Holo Willia
 Named-character normal SP and Veterancy SP use the same identity policy. Before level 50, the primary stat advances one complete rank, then the secondary catches up to that rank. After promotion, each character follows their specified stat-only or repeating SP block policy. Rotation cursors are saved in `storyProgression.post50SPCycle`. Event SP awards have not been routed through these policies.
 
 No save schema or migration change is required; existing story identity and progression fields carry the new state.
+
+
+The 271-class canonical catalogue remains unchanged. Two story-only runtime rows are added separately: The Weakest Hunter (F-rank) for Sung Jin-Woo and an E-rank Knight archetype (`story_knight`) for Long Haochen. The latter is required because the existing generic `knight` class is C-rank; generic Knight remains untouched. Thus the live runtime/test catalogue is 273 rows (271 canonical plus two story-only), while the approved S-rank extension remains exactly 31.
