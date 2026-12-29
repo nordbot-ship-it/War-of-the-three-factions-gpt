@@ -72,13 +72,14 @@
 - Existing `finishAdventurerIntelOperation` and `recordDungeonExplorationIntel` add reports to the country and additionally copy them into `guild.reports`. New behavior must write only once to the country store.
 - Preserve any legacy guild-report data already present in older saves without generating new guild-level duplicates or destructively rewriting existing saved records.
 
-### PROPOSED IMPLEMENTATION DEFAULT — Requires approval
+### APPROVED IMPLEMENTATION DEFAULTS
 
 The user specified the total monthly value, but not the mix of denominations minted as country income. Proposed default for new monthly income only:
 - Allocate 20% of income value to whole Gold coins, 30% to whole Silver coins, and the exact remaining value to Copper coins.
 - Use integer copper-value arithmetic and deterministic largest-remainder handling so the total always equals the monthly formula exactly.
 - Pay the 5% guild allocation from the current month's new Copper income as Copper, split evenly among guilds. This does not convert or rewrite any pre-existing balance; it simply defines the denomination in which the monthly guild grant is paid.
-- Do not auto-convert balances for quest/diplomacy affordability. A payment is recorded and deducted in its actual selected denomination; value comparison is used only where an action explicitly accepts equivalent denominations.
+- Currency conversion is supported at the fixed exchange rates, without fees or value creation: 1 Gold = 100 Silver = 100,000 Copper. Wallet balances remain denomination-specific; conversion explicitly decreases the source denomination and increases the target denomination. Countries and guilds must be able to break larger coins or consolidate lower denominations as needed so they cannot become stuck with unusable piles of Copper.
+- Country/guild AI spending may automatically perform only the minimum necessary conversion immediately before a legitimate payment when the wallet has sufficient total value. Prefer spending the requested denomination first, then use the smallest necessary conversion; preserve any remainder as real coins in its resulting denomination. Never allow a payment to exceed the wallet's total value or silently write off conversion remainder.
 - New country wallets start at zero and begin accruing on the first 30-day boundary; existing saved balances are preserved. Retire the old daily `raidTreasury` generation as a source of new money.
 
 ### Proposed files and acceptance coverage — Pending approval
