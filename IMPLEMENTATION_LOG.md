@@ -1,3 +1,30 @@
+## 2026-12-29 — Four named story Adventurers and The Weakest Hunter
+
+**Status:** Approved scope recorded; runtime implementation is blocked pending reconciliation of upstream PR #52.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Four named story Adventurers and The Weakest Hunter class”.
+**Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
+**Working branch:** `feature/named-story-adventurers-weakest-hunter-20261229`.
+**Spec commit:** `04223a6eafaed671f85e843c9503810ba07f99c7`.
+
+### Repository/dependency inspection
+- Re-read the current `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md` and `DESIGN_DECISIONS.md`; the repository root does not expose a `README.md`.
+- Confirmed Vlad's S+ Aura Knight / S Mana change is merged into `main` as commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916` (PR #53).
+- Confirmed PR #52 (“Adventurer S+ / SS / SSR classes and generalized dual wield”) is still open and draft. Its head is `d1f1f4b2a7bbffe4c72353009da4932d69f86aa5`, based on `91ef2296995fc6c0e761d8738836f792bdba67e1`; compared with current main it is 74 commits ahead and 20 behind, and GitHub currently reports it as not mergeable.
+- PR #52 changes the same runtime/catalogue files this task needs to extend: `engine.js`, `skill-system.js`, `class-skill-profiles.js`, `class-catalogue.js`, and `data/class_catalogue.json.gz.b64`. Its branch contains the four target SSR class profiles with five S stat ranks, but those definitions are not yet on current `main`.
+- No Actions workflow runs were returned for PR #52 head `d1f1f4b2a7bbffe4c72353009da4932d69f86aa5` at inspection time.
+
+### Changes made
+- Added the complete approved character/class requirements and acceptance criteria at the top of `IMPLEMENTATION_SPEC.md`.
+- Created the task branch from the latest verified main commit.
+- No gameplay source, class catalogue, bundled data, or test files were changed. The other agent's PR #52 branch was not modified.
+
+### Validation / remaining work
+- No gameplay tests or syntax checks were run because no runtime files were changed.
+- Do not treat the story-character implementation as complete. Reconcile PR #52 with current main and obtain a successful full CI run before continuing dependent runtime/catalogue changes.
+- No save format/version, IndexedDB schema/version, cloud protocol, or migration changes were made.
+
+---
+
 ## 2026-12-29 — Vlad Soara S+ Aura Knight and immediate Power/Body rotation
 
 **Status:** Implemented and validated on the feature branch. PR #53 is open and unmerged.
