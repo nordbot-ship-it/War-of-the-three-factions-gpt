@@ -3753,8 +3753,7 @@
   }
   function moonGodInfinite(unit,turn){return Number(unit?.moonGodFullMoonUntilTurn)>=Number(turn||0)&&unit?.moonGodFullMoonOwner===unit?.id;}
   function isCombatInvulnerable(unit,turn){
-    return Number(unit?.invulnerableUntilTurn)>=Number(turn||0)||
-      Number(unit?.moonGodFullMoonUntilTurn)>=Number(turn||0)&&unit?.moonGodFullMoonOwner===unit?.id;
+    return Number(unit?.invulnerableUntilTurn)>=Number(turn||0);
   }
   function combatOutgoingDamageMultiplier(attacker,target,turn){
     const own=arbiterCombatModifiers(attacker,turn);
@@ -3820,6 +3819,8 @@
   }
   function applySkillStatusEffect(target,effect,skill,actor,b,gameState=null){
     if(!target||!effect?.key)return {applied:null,durationDelta:0};
+    if(isCombatInvulnerable(target,b?.turn))return {applied:null,durationDelta:0,immune:true};
+    if(Number(target.arbiterControlImmuneUntilTurn)>=Number(b?.turn||0)&&["stunned","rooted","silenced","frozen","petrified","fearful","suppressed"].includes(String(effect.key)))return {applied:null,durationDelta:0,immune:true};
     const action=String(skill?.actionType||"").toLowerCase();
     const magical=skill?.isMagical===true||["spell","control","debuff"].includes(action)||
       (action==="support"&&(Array.isArray(skill?.statusEffects)&&skill.statusEffects.length>0||Number(skill?.baseHealing)>0||Number(skill?.baseShield)>0))||
