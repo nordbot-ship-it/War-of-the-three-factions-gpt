@@ -2411,3 +2411,28 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 - Earlier Actions runs confirmed JavaScript syntax checks and embedded HTML-script checks, but their full test runs reported failures. Fixes were made for the F-rank non-catalogue fallback, special government-head profile, class-specific population rank accounting, custom class compatibility, and the revised Vlad/Aura Knight expectations.
 - **The final branch head has not yet received a verified successful full CI run.** GitHub Actions did not start a new run for subsequent connector-authored commits, even after reopening the pull request. Do not interpret the older CI result as acceptance of the final commit. Final merge remains pending a successful full test run and review.
 
+## 2026-12-29 — Recover upper-rank classes, SSR mechanics and dual wielding
+
+**Status:** Implemented on the recovery branch; full final-head validation is pending.  
+**Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
+**Recovery PR:** [#54 — Recover upper-rank classes, SSR mechanics and dual-wield combat](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/54) (draft; not merged).  
+**Recovery branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
+
+### Implemented scope
+
+- Ported the 240-class catalogue, per-class skill profiles, upper-rank class progression, and Black Swordsman identity from the unfinished PR #52 branch onto current `main`, preserving the merged mainline 185-class profile/Veterancy work and Vlad Soara S+ story progression.
+- Implemented and integrated right-hand-default / explicitly selected left-hand dual wielding, 65% per-hand equipment rating, accuracy and tracking penalties, compatible off-hand validation, and selected-staff scaling for magical damage, healing, and shields.
+- Reconciled Healer downed recovery with the true-death resurrection boundary, one-turn shields, and S-rank-or-higher party-wide shielding.
+- Repaired SSR runtime paths for Shadow Monarch lifecycle/world autoresolve, Seal Knight revival/protection/execution behavior, Divine Sacred Beast Aegis/Banish/resurrection/form handling, Tang Sect free revival and Blue Grass/time-freeze, Arbiter domains/target locks, Sword God hit tracking/finisher, and Menace dual-wield/dodge behavior.
+- Added `tests/dual-wield-integration.test.cjs` and `tests/ssr-class-mechanics.test.cjs`, strengthened `tests/class-skill-design.test.cjs`, and included the focused suites in `.github/workflows/tactical-skill-ai.yml`.
+- Updated `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` with the confirmed catalogue and combat rules. No save migration, schema version, IndexedDB version, or cloud protocol change was made.
+
+### Validation and corrective work
+
+- The first PR Actions run (#2089, tested head `993a398a2d3aa1c1fc0fef77272247b1369da988`) passed both JavaScript syntax checks and the embedded dungeon UI script syntax check, but its test step reported **515 passed / 16 failed**. The failures exposed a missing Black Swordsman mechanic-profile initialization, a legacy class-roster profile reference, an S-rank promotion edge case for isolated catalogues with no higher-rank candidate, and brittle tactical-AI tests coupled to old display skill names.
+- Those source/test issues were corrected in subsequent commits. A fresh Actions run was triggered on the corrected source head; its result must be recorded before this recovery is treated as verified.
+- Do not merge PR #54 until the complete configured workflow passes on the final code-and-documentation head and its diff is reviewed against the recovery specification.
+
+### Compatibility boundary
+
+No save-format version, IndexedDB schema/version, cloud-save protocol, destructive conversion, or migration was introduced. Existing `equipment.weapon` and `equipment.staff` remain the right-hand fallback; off-hand data is optional/additive. Current-main Vlad progression and the merged 185-class profiles/Veterancy implementation remain preserved.
