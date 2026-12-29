@@ -53,8 +53,11 @@ test("country rosters use the 0.05% field-population test setting and one year-o
   assert.ok(fieldMembers.every(member => member.level === 1));
   assert.ok(fieldMembers.every(member => member.classRank !== "S"));
   assert.ok(fieldMembers.every(member => member.overallRank === E.calculateCharacterOverallRank(member)));
-  assert.ok(fieldMembers.every(member =>
-    JSON.stringify(member.statRanks) === JSON.stringify(window.GameSkillCatalogue.classes[member.classProgression.currentClassId].statRanks)));
+  assert.ok(fieldMembers.every(member => {
+    const roster = window.GameSkillCatalogue.classes[member.classProgression.currentClassId];
+    const expected = roster?.statRanks || { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" };
+    return JSON.stringify(member.statRanks) === JSON.stringify(expected);
+  }), "canonical classes use their authored stats and the non-catalogue F fallback uses all F stats");
   assert.ok(fieldMembers.every(member => !("personality" in member)));
   assert.ok(fieldMembers.every(member => !("disloyalty" in member)));
 
@@ -63,7 +66,8 @@ test("country rosters use the 0.05% field-population test setting and one year-o
   assert.equal(head.classRank, "S");
   assert.equal(head.overallRank, E.calculateCharacterOverallRank(head));
   assert.equal(head.rank, head.overallRank);
-  assert.deepEqual(head.statRanks, window.GameSkillCatalogue.classes[head.classProgression.currentClassId].statRanks);
+  assert.deepEqual(head.statRanks, { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "A" },
+    "the government-head role keeps its separately defined S/S/A/A/A baseline");
   assert.equal(head.level, 1);
   assert.equal(head.status, "government");
   assert.equal(head.partyId, null);
@@ -172,7 +176,9 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   assert.ok(replacement);
   assert.ok(["F", "E", "D", "C", "B", "A"].includes(replacement.classRank));
   assert.equal(replacement.overallRank, E.calculateCharacterOverallRank(replacement));
-  assert.deepEqual(replacement.statRanks, window.GameSkillCatalogue.classes[replacement.classProgression.currentClassId].statRanks);
+  const replacementRoster = window.GameSkillCatalogue.classes[replacement.classProgression.currentClassId];
+  assert.deepEqual(replacement.statRanks, replacementRoster?.statRanks ||
+    { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" });
   assert.ok(!("personality" in replacement));
   assert.ok(!("disloyalty" in replacement));
   assert.equal(result.replacements, 1);
@@ -234,8 +240,12 @@ test("government S-rank heads join a field party only on day 366", () => {
   assert.equal(registry.governmentHeads[headId], undefined);
   assert.equal(country.activeAdventurerCount, 3);
   assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 3);
-  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.S, 1);
-  assert.equal(state.world.order.countries[country.name].adventurers.localByRank.F, 2);
+  const activeMembers = country.adventurerIds.map(id => registry.adventurers[id]);
+  const localByRank = state.world.order.countries[country.name].adventurers.localByRank;
+  for (const rank of E.ADVENTURER_OVERALL_RANKS || ["F", "E", "D", "C", "B", "A", "S", "S+", "SS", "SSR"]) {
+    assert.equal(Number(localByRank[rank] || 0), activeMembers.filter(member => member.overallRank === rank).length,
+      "local population rank counts use each member's calculated overall rank (" + rank + ")");
+  }
   assert.equal(E.partyOverallRank(state, head.partyId), "S");
 });
 
