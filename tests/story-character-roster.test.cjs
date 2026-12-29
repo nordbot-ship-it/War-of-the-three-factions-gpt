@@ -83,9 +83,14 @@ function makePolicyCharacter(key, promoted = false) {
 }
 
 test("the live class catalogue contains the seven SSR/SS promotion identities and story-only F-rank Hunter", () => {
-  assert.equal(classDefinitions.classes.length, 272);
+  assert.equal(classDefinitions.classes.length, 273);
   assert.equal(window.GameClassCatalogueExtension.rows.length, 31);
-  assert.equal(window.GameClassCatalogueExtension.storyOnlyRows.length, 1);
+  assert.equal(window.GameClassCatalogueExtension.storyOnlyRows.length, 2);
+  const storyKnight = window.GameSkillCatalogue.classes.story_knight;
+  assert.ok(storyKnight);
+  assert.equal(storyKnight.rank, "E");
+  assert.equal(storyKnight.storyOnly, true);
+  assert.deepEqual(storyKnight.statRanks, window.GameSkillCatalogue.classes.knight.statRanks);
 
   const hunter = window.GameSkillCatalogue.classes.the_weakest_hunter;
   assert.ok(hunter);
@@ -134,6 +139,8 @@ test("a fresh world registers exactly eight unique story characters with the req
     sung_jin_woo: ["Sung Jin-Woo", "Korean", "The Weakest Hunter", "F", 60],
     cellinia_texas: ["Cellinia Texas", "Italian", "Swordsman", "E", 50],
     long_haochen: ["Long Haochen", "Japanese", "Knight", "E", 90],
+  assert.equal(story.long_haochen.classId, "story_knight");
+  assert.equal(story.long_haochen.classRank, "E");
     tang_san: ["Tang San", "Korean", null, "C", 90],
     ryomen_sukuna: ["Ryomen Sukuna", "Japanese", null, "B", 10],
     lappland_saluzzo: ["Lappland Saluzzo", "Italian", "Swordsman", "E", 40]
