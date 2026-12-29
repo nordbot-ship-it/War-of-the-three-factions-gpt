@@ -124,7 +124,7 @@ test("Vlad Soara spawns exactly once in one random Russian country and joins a v
   assert.equal(restoredRegistry.storyCharacters.vlad_soara, vlad.id);
 });
 
-test("Vlad specializes to Aura Knight at level 50 without changing earned stat ranks", () => {
+test("Vlad specializes to S+ Aura Knight at level 50, preserving earned stats and granting S Mana", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, countries);
   const registry = state.world.order.namedAdventurers;
@@ -239,7 +239,7 @@ test("Vlad invests immediately in alternating ten-point Power/Body blocks after 
   assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 3 });
   const restored = E.load(E.save(state));
   const restoredVlad = restored.world.order.namedAdventurers.adventurers["story-vlad-soara"];
-  assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 3 });
+  assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 3 });
   assert.equal(restoredVlad.statInvestment.Power, vlad.statInvestment.Power);
   assert.equal(restoredVlad.statInvestment.Body, vlad.statInvestment.Body);
 });
@@ -255,7 +255,9 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
 
   vlad.className = "Aura Knight";
   vlad.classId = auraKnightClass.classId;
-  vlad.classRank = "S";
+  vlad.classRank = "S+";
+  vlad.statRanks.Mana = "S";
+  vlad.statProgress.Mana = 0;
   vlad.classProgression.currentClassId = auraKnightClass.classId;
   vlad.classProgression.previousClasses = [
     { classId: swordsmanClass.classId, className: "Swordsman", rank: "E", level: 50 }
@@ -270,7 +272,7 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   assert.ok(copy);
   copy.className = "Aura Knight";
   copy.classId = auraKnightClass.classId;
-  copy.classRank = "S";
+  copy.classRank = "S+";
   copy.storyProgression.postManaCycle = { nextStat: "Power", investedInBlock: 7 };
   for (const enemy of state.combat.enemies) enemy.status = "escaped";
 
@@ -377,7 +379,7 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(postSpecializationAwards.reduce((sum, award) => sum + award, 0), 150);
   assert.equal(vlad.level, 100);
   assert.equal(vlad.className, "Aura Knight");
-  assert.equal(vlad.classRank, "S");
+  assert.equal(vlad.classRank, "S+");
   assert.equal(vlad.sp, 0);
   assert.equal(vlad.statRanks.Mana, "S");
   assert.equal(vlad.statInvestment.Mana, 0);
@@ -452,7 +454,7 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(restoredVlad.classRank, "S+");
   assert.equal(restoredVlad.statRanks.Mana, "S");
   assert.equal(restoredVlad.statInvestment.Mana, 0);
-  assert.equal(restoredVlad.statInvestment.Power + restoredVlad.statInvestment.Body, 99);
+  assert.equal(restoredVlad.statInvestment.Power + restoredVlad.statInvestment.Body, 199);
   assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 });
   assert.deepEqual(restoredVlad.classProgression.unlockedSkills, vlad.classProgression.unlockedSkills);
   assert.deepEqual(restoredVlad.classProgression.unlockedPassives, vlad.classProgression.unlockedPassives);
