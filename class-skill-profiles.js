@@ -432,7 +432,7 @@
   "aura_knight": {
     "className": "Aura Knight",
     "category": "Physical Fighter",
-    "focus": "mana-aura longsword; projected Aura Blade slashes, body/speed reinforcement and absolute sword edge; 8+ martial actives and only 1–2 self-buffs",
+    "focus": "mana-aura longsword; projected Aura Blade slashes, body/speed enhancement and absolute sword edge; 8+ martial actives and only 1–2 self-buffs",
     "prohibited": "No healing, generic support actions, physical skills powered only by mana-free defaults, or unrelated elemental spells",
     "ultimate": "Five personal Worlds: a passion-born flaming storm; a revenge World with a guaranteed one-target kill; an absolute-edge World; a thousand-step speed World; and a horizon-spanning Aura Blade World"
   },
@@ -782,7 +782,7 @@
   "battle_mage": {
     "className": "Battle Mage",
     "category": "Mage",
-    "focus": "combat spellcraft; rapid offensive spells and self-directed arcane reinforcement",
+    "focus": "combat spellcraft; rapid offensive spells and self-directed arcane enhancement",
     "prohibited": "No physical weapon damage and no healing",
     "ultimate": "War-Sorcery Engine: cast a chained sequence of battle spells without a gap"
   },
