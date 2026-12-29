@@ -96,6 +96,7 @@
   }
   function makeLegacyClassRoster(c) {
     const name=className(c),id=classId(c),category=categoryOf(c),rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
+    const profile=window.GameClassSkillProfiles?.[id]||{};
     const active=ACTIVE_FORMS.map((form,i)=>{
       const actionType=category==="Tank"?(i===2?"control":[3,6,7,8,9].includes(i)?"support":"physical"):category==="Mage"?"spell":category==="Healer"?(i<3?"spell":"support"):category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
       const physical=actionType==="physical"||actionType==="ranged",spell=actionType==="spell",support=actionType==="support";
@@ -928,7 +929,7 @@
     const milestones=isTopRank&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const firstUnlock=(at===1&&kind==="active")||(at===10&&kind==="passive");const priorSkills=kind==="active"?p.unlockedSkills:p.unlockedPassives;const alreadyHasKind=firstUnlock&&priorSkills.some(id=>findSkill(catalogue,id)?.classId===roster.classId);if(alreadyHasKind)continue;const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
-    if(RANKS.indexOf(String(roster.rank||"").toUpperCase())>=0&&RANKS.indexOf(String(roster.rank||"").toUpperCase())<=RANKS.indexOf("S")&&level>=50&&p.previousClasses.length===0){
+    if(RANKS.indexOf(String(roster.rank||"").toUpperCase())>=0&&RANKS.indexOf(String(roster.rank||"").toUpperCase())<=RANKS.indexOf("S")&&level>=50&&p.previousClasses.length===0&&eligibleSpecializations(unit,catalogue).length>0){
       if(unit.storyCharacterKey==="vlad_soara"){
         const currentClass=catalogue.classes[p.currentClassId];
         const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S+");
