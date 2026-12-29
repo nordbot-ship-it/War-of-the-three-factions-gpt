@@ -5456,7 +5456,7 @@
     throw new Error("The approved S-rank extension must contain 31 unique class identities.");
 
   const classCatalogueExtension = {
-    expectedBaseCount:240,expectedExtendedCount:272,rows:extensionRows,
+    expectedBaseCount:240,expectedExtendedCount:272,rows:approvedSRankRows,storyOnlyRows:[weakestHunterRow],
     apply(catalogue) {
       if(!catalogue||!Array.isArray(catalogue.classes))
         throw new Error("A class catalogue with a classes array is required.");
