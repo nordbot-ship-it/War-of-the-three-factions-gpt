@@ -580,7 +580,7 @@ test("rival diplomacy proposes political treaties, handles incoming proposals, a
 });
 
 test("rival Open Borders uses its own home country rather than the player's home country", () => {
-  const { sim, neighbor } = makeRival({ id: "rival-demon-lord:open-borders-home" });
+  const { sim, neighbor, leaderId } = makeRival({ id: "rival-demon-lord:open-borders-home" });
   sim.player.territory = { country: "Player's March" };
   sim.world.rivalDemonLordHomeCountry = {
     id: "rival-home", name: "Rival Marches", factionAlignment: "chaos", neighborIds: ["neighbor"]
