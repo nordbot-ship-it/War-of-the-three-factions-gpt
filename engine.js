@@ -6500,6 +6500,7 @@ function blockRatingFor(unit,category="melee") {
   function guildMissionCostAmount(valueCopper,currency){
     return Math.max(1,Math.ceil(Math.max(0,Number(valueCopper)||0)/currencyValue(currency)));
   }
+  const GUILD_INTEL_MISSION_RANK_COST_COPPER=Object.freeze({F:0,E:0,D:100,C:500,B:2000,A:10000,S:100000});
   const GUILD_DUNGEON_MISSION_COST_COPPER=Object.freeze({F:50,E:100,D:250,C:1500,B:7500,A:30000,S:150000});
   function initializeCountryIntelTreasury(country){
     if(country&&country.intelTreasury===undefined)country.intelTreasury=0;
@@ -6688,7 +6689,7 @@ function blockRatingFor(unit,category="melee") {
     const targetType=["dungeon","country","world","party","guild","prisoner","missing_adventurer"].includes(String(options.targetType||"dungeon"))?String(options.targetType||"dungeon"):"dungeon",targetId=String(options.targetId||"unknown-dungeon").trim()||"unknown-dungeon",targetName=String(options.targetName||targetId).trim()||targetId;
     const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14);
     const targetRank=String(options.targetRank||options.dungeonRank||"F").toUpperCase();
-    const defaultCostValue=80+durationDays*25+Math.max(0,GUILD_DUNGEON_MISSION_COST_COPPER[targetRank]||0);
+    const defaultCostValue=80+durationDays*25+Math.max(0,GUILD_INTEL_MISSION_RANK_COST_COPPER[targetRank]||0);
     const defaultCurrency=guildMissionCostCurrency(defaultCostValue);
     const costCurrency=String(options.costCurrency||(options.costZenny!==undefined?"gold":defaultCurrency)).toLowerCase();
     const cost=Math.max(1,Math.floor(Number(options.costAmount??options.cost??options.costZenny??guildMissionCostAmount(defaultCostValue,costCurrency))||0)),wallet=source==="guild_guest"?guild:country;
