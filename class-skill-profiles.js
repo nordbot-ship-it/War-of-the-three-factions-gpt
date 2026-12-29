@@ -2359,7 +2359,7 @@
       "Crimson Composure"
     ],
     "u": [
-      "Crimson Flash: Final Light",
+      "Final Light",
       "Thousand-Step Severance",
       "Scarlet Horizon",
       "The Unseen Draw",
@@ -3850,10 +3850,13 @@
     ],
     "uniqueUltimateEffects": [
       {
-        "kind": "singularity_limitless",
+        "kind": "standard_ultimate",
         "scope": "all_hostiles",
-        "duration": 4,
-        "stunDuration": 3
+        "duration": 3,
+        "stunDuration": 3,
+        "statusKeys": ["stunned"],
+        "invulnerabilityDuration": 4,
+        "persistent": false
       },
       {},
       {},
@@ -4257,6 +4260,9 @@
         ]
       },
       {
+        "baseHealing": 45
+      },
+      {
         "baseHealing": 45,
         "baseShield": 55,
         "shieldDuration": 1,
@@ -4267,7 +4273,7 @@
         "baseHealing": 50,
         "baseShield": 60,
         "shieldDuration": 1,
-        "targetLimit": 3,
+        "targetMode": "all_allies",
         "invulnerableDuration": 1
       },
       {
