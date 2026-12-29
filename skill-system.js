@@ -566,7 +566,9 @@
     const plan=CLASS_SKILL_ARCHETYPES[archetype]||CLASS_SKILL_ARCHETYPES[
       category==="Tank"?"infantry":category==="Physical Fighter"?"martial":category==="Ranged Fighter"?"bow":category==="Mage"?"arcane":category==="Healer"?"triage":"command"
     ];
-    const types=archetypeActiveTypes(plan,category);
+    const types=Array.isArray(profile.activeSkillTypes)&&profile.activeSkillTypes.length===10
+      ?profile.activeSkillTypes.slice()
+      :archetypeActiveTypes(plan,category);
     const theme=classTheme(profile,name);
     const activeNames=Array.isArray(profile.activeSkillNames)&&profile.activeSkillNames.length===10
       ?profile.activeSkillNames.slice()
@@ -575,7 +577,9 @@
       ?profile.passiveSkillNames.slice()
       :id==="aura_knight"?passiveSkillNamesFor(plan,category):themedSkillNames(theme,passiveSkillNamesFor(plan,category));
     const active=types.map((actionType,i)=>{
-      const costs=authoredCosts(category,actionType,i,id),physical=actionType==="physical"||actionType==="ranged",
+      const costs=profile.allStaminaOnly
+        ?{hp:0,stamina:12+i*3,mana:0}
+        :authoredCosts(category,actionType,i,id),physical=actionType==="physical"||actionType==="ranged",
         spell=actionType==="spell"||actionType==="control"||actionType==="debuff";
       let statusKey=plan.statuses[i%plan.statuses.length];
       let statusEffects=[];
@@ -595,7 +599,8 @@
       }
       const healSlots=category==="Healer"?[0,1,3,5,7,9]:[];
       const shieldSlots=category==="Tank"?[4,6,8]:category==="Healer"?[4,6,8]:category==="Support"?[0,6]:[];
-      const baseHealing=healSlots.includes(i)?12+i*4:0;
+      const baseHealing=healSlots.includes(i)?12+i*4:
+        Array.isArray(profile.activeHealingSlots)&&profile.activeHealingSlots.includes(i)?44+i*6:0;
       const baseShield=shieldSlots.includes(i)?24+i*5:0;
       const selfBuff=actionType==="support"&&(category==="Physical Fighter"||category==="Ranged Fighter")||category==="Healer"&&i===8&&baseShield>0;
       const skill={
@@ -616,6 +621,9 @@
       if(leftSlots.includes(i)&&Array.isArray(profile.dualWieldWeaponTypes)&&profile.dualWieldWeaponTypes[1]){
         skill.weaponHand="left";skill.requiredWeaponType=profile.dualWieldWeaponTypes[1];
       }
+      const override=Array.isArray(profile.activeSkillOverrides)?profile.activeSkillOverrides[i]:null;
+      if(override&&typeof override==="object")Object.assign(skill,override);
+      if(profile.allStaminaOnly){skill.costs={hp:0,stamina:12+i*3,mana:0};skill.hpCost=0;skill.hpCostPercent=0;skill.staminaCost=skill.costs.stamina;skill.manaCost=0;skill.resource="stamina";}
       skill.description=describeActiveSkill(skill);
       return skill;
     });
@@ -662,7 +670,7 @@
           ultimateEffect:effect,tags:["physical_fighter","ultimate",id,"blade",u.scope]};
       });
     }else{
-      const scopeCode=String(plan.ultScopes||"HHHHH").padEnd(5,"H");
+      const scopeCode=String(profile.ultimateScopes||plan.ultScopes||"HHHHH").padEnd(5,"H");
       const rawUltimateKinds=plan.ults||ULTIMATE_SUFFIXES[category]||ULTIMATE_SUFFIXES["Physical Fighter"];
       const ultimateKinds=Array.isArray(profile.ultimateSkillNames)&&profile.ultimateSkillNames.length===5
         ?profile.ultimateSkillNames.slice()
@@ -678,10 +686,12 @@
         if(id==="oathbearer"&&i===2){costs.hpPercent=.06;costs.stamina+=18;}
         const statusKey=plan.ultStatuses[i%plan.ultStatuses.length];
         const mechanicId=id+".ultimate."+String(i+1).padStart(2,"0");
+        const uniqueEffect=Array.isArray(profile.uniqueUltimateEffects)?profile.uniqueUltimateEffects[i]:null;
         const effect={kind:"standard_ultimate",scope,statusKeys:[statusKey],duration:3,
           persistent:scope==="all_hostiles"||scope==="all_allies",noDamage,
           damageScale:scope==="all_hostiles"&&!noDamage?1.0+i*.12:0,
-          mechanicId,signature:profile.ultimate,classId:id,archetype};
+          ...(uniqueEffect&&typeof uniqueEffect==="object"?uniqueEffect:{}),mechanicId,
+          signature:profile.ultimate,classId:id,archetype};
         const healerGroupAllowed=category==="Healer"&&["S","S+","SS","SSR"].includes(rank);
         const healerScope=category==="Healer"&&scope==="all_allies"&&!healerGroupAllowed?"one_target":scope;
         const baseHealing=category==="Healer"?75+i*12:0;
