@@ -6538,7 +6538,7 @@ function blockRatingFor(unit,category="melee") {
     if(!country)return null;
     const guilds=ensureCountryGuilds(s,country);
     const root=ensureIntelligenceSystems(s),previous=party.guildId?root.order.guilds[String(party.guildId)]:null;
-    if(previous&&String(previous.countryId)===String(country.id)){
+    if(previous&&String(previous.countryId)===String(country.id)&&country.guildIds.includes(String(previous.id))){
       previous.partyIds=Array.isArray(previous.partyIds)?previous.partyIds:[];
       if(!previous.partyIds.includes(String(party.id)))previous.partyIds.push(String(party.id));
       party.guildName=previous.name;
