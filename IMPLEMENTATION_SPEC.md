@@ -1,6 +1,6 @@
 ## Current task — Finish the three remaining guild mission integrations (2026-12-28)
 
-**Status:** Requirements recorded before gameplay changes. Implementation and validation pending.  
+**Status:** Implementation and focused regression tests committed on the feature branch; full CI is being rerun after correcting two denomination-sensitive assertions. PR #48 remains unmerged pending a clean run.  
 **Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
 **Working branch:** `feature/country-guild-economy-missions-20261228`.  
 **PR:** #48 — Country-funded guild economy and adventurer contracts.  
@@ -48,7 +48,7 @@
 - Update `world-raid-scheduler.js` for request eligibility, mission selection, war-linked dispatch, marked-target lookup, stealth party qualification, and idempotent mission settlement.
 - Update `engine.js` only where a small canonical mark/death helper or exposed API is required; keep all target records in existing world and country-intelligence registries.
 - Update the relevant existing scheduler / guild-economy / war integration tests, adding focused cases for each mission and their failure/duplicate paths.
-- Update `SYSTEMS.md` after behavior is implemented. Update `IMPLEMENTATION_LOG.md` with actual changed files, CI run, test totals, and commit SHA after validation. Update `DESIGN_DECISIONS.md` only if implementation confirms a genuinely new lasting design rule.
+- Updated `SYSTEMS.md` with all three mission integrations. `IMPLEMENTATION_LOG.md` will record the final changed files, CI run, test totals, and validated commit after the rerun. `DESIGN_DECISIONS.md` is unchanged because these missions reuse confirmed country/guild ownership and existing dispatch/settlement rules.
 - Keep PR #48 unmerged until all required checks pass and the completed diff has been reviewed against this specification. Merge into `main` only after that validation.
 
 ## Current task — Country-funded guilds, shared country intelligence, and adventurer contracts (2026-12-28)
