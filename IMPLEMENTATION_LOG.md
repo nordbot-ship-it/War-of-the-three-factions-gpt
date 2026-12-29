@@ -1,10 +1,18 @@
 ## 2026-12-29 — First-year named story-character autobattle protection
 
-**Status:** Re-integrated onto the PR #54 updated main. Combined-main CI validation pending; PR #55 remains open and unmerged.
+**Status:** Re-integrated onto the PR #54 updated main; combined-main CI passed. GitHub Actions run [52632929321](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52632929321), attempt 2: **667 passed, 0 failed, 0 skipped**. PR #55 is ready to merge.
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “First-year named story-character autobattle protection”.
 **Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
 **Feature branch:** `feature/story-character-autobattle-protection-20261229`.
 **Pull request:** [#55 — Protect registered story characters from first-year autobattle deaths](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/55).
+
+
+### Updated-main integration validation
+
+- PR #54 was merged into main at `718df1e8a8fc723cb19eb19645bb2510d8445b86`; #55 was integrated with a two-parent merge commit `8fc38c66013cbc39f1dda31d0cfb3a000b4ec27e` (first parent: updated main; second parent: previous #55 head).
+- The integrated branch is 0 commits behind main and GitHub reports the pull request mergeable. The comparison contains only the eight intended files.
+- GitHub Actions run [52632929321](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52632929321), attempt 2, passed **667 tests, 0 failed, 0 skipped**. JavaScript syntax and embedded dungeon UI script syntax checks also passed.
+- The first attempt had one failure in the existing Aura Knight boss-damage assertion in `tests/player-character-creation.test.cjs`; a rerun of the same source commit passed all tests without source changes.
 
 ### Implemented
 
