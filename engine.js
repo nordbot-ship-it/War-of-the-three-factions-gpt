@@ -33,6 +33,12 @@
   const STAT_COST = {F:1,E:2,D:5,C:10,B:50,A:100};
   const DL_STAT_COST = {E:2,D:5,C:10,B:50,A:100};
   const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
+  // Combat tile distance is Chebyshev distance: diagonal and cardinal neighbours
+  // are both one tile away, matching the existing local combat calculation.
+  function distance(a,c){
+    const ax=Number(a?.x)||0,ay=Number(a?.y)||0,cx=Number(c?.x)||0,cy=Number(c?.y)||0;
+    return Math.max(Math.abs(ax-cx),Math.abs(ay-cy));
+  }
   const uid = (prefix="id") => `${prefix}-${Math.random().toString(36).slice(2,9)}-${Date.now().toString(36)}`;
   const clone = value => JSON.parse(JSON.stringify(value));
 
