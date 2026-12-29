@@ -9106,7 +9106,7 @@ function blockRatingFor(unit,category="melee") {
     }
   }
   function applyUltimateDamage(s,b,actor,target,skill,actionType,options={}){
-    if(!target||target.status!=="active"||Number(target.hp)<=0||!skillWeaponAvailable(actor,skill))return 0;
+    if(!target||target.status!=="active"||Number(target.hp)<=0||!skillWeaponAvailable(actor,skill)||isCombatInvulnerable(target,b.turn))return 0;
     const origin=actor===s.player?b.playerPosition:(actor.position||b.playerPosition);
     const position=target===s.player?b.playerPosition:target.position;
     const d=distance(origin,position);
@@ -9137,6 +9137,100 @@ function blockRatingFor(unit,category="melee") {
     const hostiles=(context.hostiles||[]).filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0);
     const friends=(context.friends||[actor]).filter(unit=>unit&&["active","downed"].includes(unit.status)&&Number(unit.hp)>0);
     const log=message=>b.log.unshift(message);
+    const allFriends=(context.allFriends||context.friends||[actor]).filter(Boolean);
+    if(kind==="singularity_limitless"){
+      const duration=Math.max(1,Number(effect.duration)||4),stun=Math.max(1,Number(effect.stunDuration)||3);
+      actor.invulnerableUntilTurn=b.turn+duration;
+      for(const foe of hostiles)applySkillStatusEffect(foe,{key:"stunned",chance:1,duration:stun},skill,actor,b,s);
+      log(actor.name+" invoked Limitless; attacks cannot harm the caster and all visible enemies are stunned.");
+      return {handled:true,damage:0,target:actor};
+    }
+    if(kind==="seal_throne_revival"||kind==="divine_beast_resurrection"){
+      let revived=0,totalDamage=0;
+      for(const ally of allFriends){
+        if(!ally||!["active","downed","dead","defeated","injured"].includes(String(ally.status||"active")))continue;
+        ally.status="active";ally.hp=Math.max(1,Math.round(Number(ally.maxHp)||Number(ally.hp)||1)*(kind==="seal_throne_revival"?.5:1));
+        ally.downedShock=false;ally.manaDowned=false;delete ally.downedAtTurn;delete ally.downedAtRound;delete ally.downedHp;
+        ally.icon=ally===s.player?"👑":"👤";revived++;
+      }
+      if(kind==="seal_throne_revival"){
+        const manaMax=Math.max(1,Number(actor.maxMana)||Number(actor.baseMaxMana)||100);
+        actor.hp=Math.max(1,Number(actor.maxHp)||Number(actor.hp)||1);actor.mana=manaMax;
+        for(const foe of hostiles){
+          const amount=Math.max(1,Math.round(spellAttackPower(actor,Math.max(85,Number(skill.baseDamage)||110),1)));
+          const prior=foe.status;resolveHumanDamage(b,foe,amount,skill.name,"magic",attackRatingFor(actor,"magic",amount),null,actor,s);
+          if(foe.status==="defeated"&&prior!=="defeated")awardCombatKillXP(s,b,foe,actor);
+          if(foe.status==="active")applySkillStatusEffect(foe,{key:"rended",amount:18,duration:2,chance:1},skill,actor,b,s);
+          totalDamage+=amount;
+        }
+        for(const ally of allFriends.filter(unit=>unit.status==="active"))applySkillStatusEffect(ally,{key:"inspired",duration:3,chance:1},skill,actor,b,s);
+        log(actor.name+" invoked Eternal Stars: star-mana struck every enemy, all allies were revived, and the Seal Knight's HP and Mana were restored.");
+      }else{
+        log(actor.name+" invoked the Divine Sacred Beast's resurrection and returned "+revived+" allies to life.");
+      }
+      updateBattleClearState(b);
+      return {handled:true,damage:totalDamage,target:actor,revived};
+    }
+    if(kind==="seal_throne_fear"){
+      for(const foe of hostiles){
+        for(const key of ["fearful","weakened","rended"])applySkillStatusEffect(foe,{key,duration:Math.max(1,Number(effect.duration)||3),chance:1,amount:key==="rended"?20:15},skill,actor,b,s);
+        foe.status="escaped";foe.retreating=false;foe.retreatResolved=true;
+        if(b.partyState){b.partyState.escapedIds=Array.isArray(b.partyState.escapedIds)?b.partyState.escapedIds:[];if(!b.partyState.escapedIds.includes(foe.id))b.partyState.escapedIds.push(foe.id);}
+      }
+      log(actor.name+" invoked the Throne of Fear and Sorrow; every hostile immediately fled.");
+      updateBattleClearState(b);return {handled:true,damage:0,target:actor};
+    }
+    if(kind==="seal_throne_execution"||kind==="sword_god_cleave"){
+      if(!target||target.status!=="active"||Number(target.hp)<=0)return {handled:true,damage:0};
+      if(kind==="sword_god_cleave"&&!hostiles.some(unit=>unit.id===target.id))return {handled:true,damage:0};
+      const hostile=hostiles.some(unit=>unit.id===target.id);
+      target.hp=0;target.status=hostile?"defeated":"dead";target.icon="💀";target.executed=true;
+      if(hostile){if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;awardCombatKillXP(s,b,target,actor);}
+      log(actor.name+" invoked "+skill.name+" and executed "+target.name+".");
+      updateBattleClearState(b);return {handled:true,damage:Math.max(1,Number(target.maxHp)||1),target};
+    }
+    if(kind==="seal_throne_protection"){
+      const duration=Math.max(3,Number(effect.duration)||4);
+      actor.invulnerableUntilTurn=b.turn+duration;
+      for(const ally of friends)for(const key of ["fortified","inspired"])applySkillStatusEffect(ally,{key,duration,chance:1},skill,actor,b,s);
+      log(actor.name+" invoked the Throne of Protection and Compassion; the Seal Knight became invulnerable and the party was fortified.");
+      return {handled:true,damage:0,target:actor};
+    }
+    if(kind==="seal_moon_god_domain"){
+      b.moonGodDomain={ownerId:actor.id,phase:0,fullMoonTurnsRemaining:0,startedTurn:b.turn};
+      actor.moonGodDomainActive=true;
+      log(actor.name+" invoked Moon God Domain at Waxing Crescent; its phase will roll forward, hold, or regress each turn.");
+      return {handled:true,damage:0,target:actor};
+    }
+    if(kind==="tang_sect_time_freeze"){
+      const duration=Math.max(3,Number(effect.stunDuration)||4);
+      for(const foe of hostiles)applySkillStatusEffect(foe,{key:"stunned",chance:1,duration},skill,actor,b,s);
+      log(actor.name+" invoked Tang Sect's time-freeze ultimate; all visible enemies were stunned for "+duration+" turns.");
+      return {handled:true,damage:0,target:actor};
+    }
+    if(kind==="arbiter_domain"){
+      const duration=Math.max(1,Number(effect.duration)||3),domain=String(effect.domainType||"certain_verdict");
+      for(const ally of allFriends.filter(unit=>["active","downed"].includes(unit.status))){
+        ally.arbiterGuaranteedHitUntilTurn=b.turn+duration;
+        if(domain==="unbroken"){
+          ally.arbiterControlImmuneUntilTurn=b.turn+duration;
+          applySkillStatusEffect(ally,{key:"fortified",chance:1,duration},skill,actor,b,s);
+          applySkillStatusEffect(ally,{key:"inspired",chance:1,duration},skill,actor,b,s);
+        }else if(domain==="equal_sacrifice"){
+          ally.arbiterEqualSacrificeUntilTurn=b.turn+duration;
+          applySkillStatusEffect(ally,{key:"powered_up",chance:1,duration},skill,actor,b,s);
+        }
+      }
+      if(domain==="stillness")for(const foe of hostiles)applySkillStatusEffect(foe,{key:"rooted",chance:1,duration},skill,actor,b,s);
+      if(domain==="exposure")for(const foe of hostiles)for(const key of ["marked","rended","weakened"])applySkillStatusEffect(foe,{key,chance:1,duration,amount:key==="rended"?20:15},skill,actor,b,s);
+      if(domain==="equal_sacrifice"){
+        actor.arbiterCannotAttackUntilTurn=b.turn+duration;
+        actor.arbiterEqualSacrificeUntilTurn=b.turn+duration;
+      }
+      b.arbiterDomain={ownerId:actor.id,domainType:domain,expiresAtTurn:b.turn+duration};
+      log(actor.name+" invoked "+skill.name+"; allied attacks are guaranteed to hit under the "+domain+" domain.");
+      return {handled:true,damage:0,target:actor};
+    }
     if(kind==="revenge_execution"){
       if(!target||target.status!=="active"||Number(target.hp)<=0)return {handled:true,damage:0};
       const damage=Math.max(1,Number(target.hp)||1);
