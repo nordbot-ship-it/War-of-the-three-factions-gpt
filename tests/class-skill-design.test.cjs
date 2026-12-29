@@ -512,3 +512,22 @@ test("ordinary Healers cannot resurrect dead characters and healer shields are l
   assert.equal(catalogue.classes.divine_sacred_beast.rank, "SSR",
     "the only non-down-recovery resurrection exception is the SSR Divine Sacred Beast");
 });
+
+
+test("The Weakest Hunter is a weak F-rank story-only dual-dagger assassin", () => {
+  const hunter = catalogue.classes.the_weakest_hunter;
+  assert.ok(hunter, "The Weakest Hunter must be part of the runtime class catalogue");
+  assert.equal(hunter.className, "The Weakest Hunter");
+  assert.equal(hunter.rank, "F");
+  assert.equal(hunter.storyOnly, true);
+  assert.deepEqual(hunter.statRanks, { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" });
+  assert.deepEqual(hunter.weaponTypes, ["Dagger"]);
+  assert.deepEqual(hunter.dualWieldWeaponTypes, ["Dagger", "Dagger"]);
+  assert.equal(hunter.active.length, 10);
+  assert.ok(hunter.active.every(skill => skill.actionType === "physical" && Number(skill.damageMultiplier) <= 0.6),
+    "all active attacks should be deliberately weak physical dagger techniques");
+  assert.ok(hunter.skillIdentity?.focus?.toLowerCase().includes("backstab"));
+  assert.equal(window.GameClassCatalogueExtension.storyOnlyRows?.[0]?.id, "the_weakest_hunter");
+  assert.equal(window.GameClassCatalogueExtension.rows.length, 31,
+    "the existing 31-class S-rank extension remains unchanged");
+});
