@@ -453,7 +453,7 @@
     const key=relationshipKey(a,b);
     if(!s.relationships[key])s.relationships[key]=relationshipDefault(s,a,b);
     const relationship=s.relationships[key],minimum=storyRelationshipBondFloor(s,a,b);
-    if(Number(relationship.bond)||0<minimum)relationship.bond=minimum;
+    if((Number(relationship.bond)||0)<minimum)relationship.bond=minimum;
     const actor=b==="player"?(s.units||[]).find(u=>u.id===a&&!u.vassal):null;
     return clone(actor?.stackGroupId?{...relationship,trust:clamp(Number(actor.stackTrust??relationship.trust),0,100)}:relationship);
   }
@@ -5873,6 +5873,161 @@ function blockRatingFor(unit,category="melee") {
     throw new Error("Unknown diplomatic action.");
   }
 
+  const STORY_CHARACTER_SPAWNS=Object.freeze([
+    {key:"holo_william",id:"story-holo-william",name:"Holo William",firstName:"Holo",lastName:"William",origin:"Japanese",classRank:"C",className:"High Medic",morality:90,preWeaponTypes:["Staff"]},
+    {key:"sung_jin_woo",id:"story-sung-jin-woo",name:"Sung Jin-Woo",firstName:"Sung",lastName:"Jin-Woo",sex:"Male",origin:"Korean",classRank:"F",className:"The Weakest Hunter",morality:60,preWeaponTypes:["Dagger"],dualWeaponTypes:["Dagger","Dagger"]},
+    {key:"cellinia_texas",id:"story-cellinia-texas",name:"Cellinia Texas",firstName:"Cellinia",lastName:"Texas",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:50,preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],reservePartySlot:true},
+    {key:"long_haochen",id:"story-long-haochen",name:"Long Haochen",firstName:"Long",lastName:"Haochen",origin:"Japanese",classRank:"E",className:"Knight",morality:90,preWeaponTypes:["Sword and Shield"],postWeaponTypes:["Long Sword"],postDualWeaponTypes:["Long Sword","Long Sword"]},
+    {key:"tang_san",id:"story-tang-san",name:"Tang San",firstName:"Tang",lastName:"San",sex:"Male",origin:"Korean",classRank:"C",randomStyle:"control",morality:90,preWeaponTypes:["War Hammer"]},
+    {key:"ryomen_sukuna",id:"story-ryomen-sukuna",name:"Ryomen Sukuna",firstName:"Ryomen",lastName:"Sukuna",sex:"Male",origin:"Japanese",classRank:"B",randomStyle:"debuffer",morality:10,preWeaponTypes:["Wand"]},
+    {key:"lappland_saluzzo",id:"story-lappland-saluzzo",name:"Lappland Saluzzo",firstName:"Lappland",lastName:"Saluzzo",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:40,sameCountryAs:"cellinia_texas",preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],samePartyAs:"cellinia_texas"}
+  ]);
+  function selectStoryStartingClass(rank,style){
+    const classes=Object.values(window.GameSkillCatalogue?.classes||{});
+    const candidates=classes.filter(cls=>{
+      if(!cls||cls.storyOnly===true||String(cls.rank||"").toUpperCase()!==String(rank).toUpperCase())return false;
+      const active=Array.isArray(cls.active)?cls.active:[];
+      const controls=active.filter(skill=>String(skill?.actionType||"").toLowerCase()==="control").length;
+      const debuffs=active.filter(skill=>String(skill?.actionType||"").toLowerCase()==="debuff").length;
+      const profile=window.GameClassSkillProfiles?.[cls.classId]||cls.skillIdentity||{};
+      const description=[cls.className,profile.focus,profile.ultimate,profile.prohibited].join(" ").toLowerCase();
+      if(style==="control")return controls>=2&&(String(cls.category||"")==="Support"||/control|contain|binding|snare|entangl|root|suppress|gravity|illusion|web/.test(description));
+      return debuffs>=2&&(String(cls.category||"")==="Support"||/debuff|curse|hex|plague|doom|poison|weaken|afflict|suppress|silence/.test(description));
+    });
+    const fallback=candidates.length?candidates:classes.filter(cls=>{
+      if(!cls||cls.storyOnly===true||String(cls.rank||"").toUpperCase()!==String(rank).toUpperCase()||String(cls.category||"")!=="Support")return false;
+      const active=Array.isArray(cls.active)?cls.active:[];
+      return active.filter(skill=>String(skill?.actionType||"").toLowerCase()===(style==="control"?"control":"debuff")).length>=2;
+    });
+    const ordered=fallback.slice().sort((a,b)=>String(a.classId).localeCompare(String(b.classId)));
+    if(!ordered.length)throw new Error("No eligible "+rank+"-rank "+style+" story starting class exists in the loaded class catalogue.");
+    return ordered[Math.floor(Math.random()*ordered.length)];
+  }
+  function storyCharacterSpec(key){return STORY_CHARACTER_SPAWNS.find(spec=>spec.key===key)||null;}
+  function applyStoryCharacterWeaponPolicy(character,force=false){
+    const spec=storyCharacterSpec(character?.storyCharacterKey);
+    if(!spec)return null;
+    const promoted=storyCharacterPromoted(character);
+    const preferred=promoted&&Array.isArray(spec.postWeaponTypes)?spec.postWeaponTypes:spec.preWeaponTypes;
+    const dual=promoted&&Array.isArray(spec.postDualWeaponTypes)?spec.postDualWeaponTypes:spec.dualWeaponTypes;
+    character.preferredWeaponTypes=Array.isArray(preferred)?preferred.slice():[];
+    if(Array.isArray(dual)&&dual.length>1)character.storyDualWieldWeaponTypes=dual.slice();
+    else delete character.storyDualWieldWeaponTypes;
+    return assignPreferredWeaponLoadout(character,force);
+  }
+  function storyCountryHasPartyCapacity(registry,country,characterKey){
+    const limit=characterKey==="cellinia_texas"?19:20;
+    return (country?.partyIds||[]).some(id=>{
+      const party=registry.parties?.[String(id)];
+      return party&&Array.isArray(party.memberIds)&&party.memberIds.length<limit;
+    });
+  }
+  function chooseStoryCountry(registry,spec){
+    if(spec.sameCountryAs){
+      const linked=registry.adventurers?.[registry.storyCharacters?.[spec.sameCountryAs]];
+      return linked?registry.countries?.[linked.countryId]||null:null;
+    }
+    const countries=Object.values(registry.countries||{}).filter(country=>
+      String(country.origin||"").trim().toLowerCase()===spec.origin.toLowerCase()&&
+      Number(country.reservePopulation||0)>=(storyCountryHasParty(registry,country,spec.key)?1:2)
+    ).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    if(!countries.length)return null;
+    const withParty=countries.filter(country=>storyCountryHasParty(registry,country,spec.key));
+    const choices=withParty.length?withParty:countries;
+    return choices[Math.floor(Math.random()*choices.length)];
+  }
+  function findStoryParty(registry,country,spec){
+    if(spec.samePartyAs){
+      const linked=registry.adventurers?.[registry.storyCharacters?.[spec.samePartyAs]];
+      return linked?.partyId?registry.parties?.[linked.partyId]||null:null;
+    }
+    const limit=spec.key==="cellinia_texas"?19:20;
+    const parties=(country.partyIds||[]).map(id=>registry.parties?.[String(id)]).filter(party=>
+      party&&Array.isArray(party.memberIds)&&party.memberIds.length<limit
+    ).sort((a,b)=>a.memberIds.length-b.memberIds.length||String(a.id).localeCompare(String(b.id)));
+    return parties[0]||null;
+  }
+  function removeStoryMemberFromParty(registry,member){
+    const old=member?.partyId?registry.parties?.[member.partyId]:null;
+    if(!old)return;
+    old.memberIds=(old.memberIds||[]).filter(id=>String(id)!==String(member.id));
+    if(String(old.leaderId||"")===String(member.id))old.leaderId=old.memberIds[0]||null;
+    member.partyId=null;
+  }
+  function ensureLapplandBond(s,lappland,cellinia){
+    if(!lappland||!cellinia)return;
+    getRelationship(s,lappland.id,cellinia.id);
+    getRelationship(s,cellinia.id,lappland.id);
+  }
+  function ensureRemainingStoryAdventurers(s,registry){
+    registry.storyCharacters=registry.storyCharacters&&typeof registry.storyCharacters==="object"?registry.storyCharacters:{};
+    const requiredOrigins=["Russian","Japanese","Korean","Italian"];
+    const availableOrigins=new Set(Object.values(registry.countries||{}).map(country=>String(country.origin||"").trim().toLowerCase()));
+    if(!requiredOrigins.every(origin=>availableOrigins.has(origin.toLowerCase())))return null;
+    for(const spec of STORY_CHARACTER_SPAWNS){
+      const mappedId=registry.storyCharacters[spec.key];
+      const mapped=mappedId?registry.adventurers?.[String(mappedId)]||null:null;
+      const found=mapped||Object.values(registry.adventurers||{}).find(member=>member?.storyCharacterKey===spec.key)||null;
+      if(mappedId&&!mapped)continue; // A dangling identity record means this character was already consumed; never respawn it.
+      if(found){
+        registry.storyCharacters[spec.key]=found.id;
+        found.morality=spec.morality;
+        found.storyProgression=found.storyProgression&&typeof found.storyProgression==="object"?found.storyProgression:{};
+        if(!found.storyProgression.startingClassId)found.storyProgression.startingClassId=String(found.classProgression?.previousClasses?.[0]?.classId||found.classProgression?.currentClassId||found.classId||"");
+        applyStoryCharacterWeaponPolicy(found,false);
+        if(spec.key==="lappland_saluzzo"){
+          const cellinia=registry.adventurers?.[registry.storyCharacters.cellinia_texas];
+          const target=cellinia?.partyId?registry.parties?.[cellinia.partyId]:null;
+          if(target&&found.partyId!==target.id){
+            removeStoryMemberFromParty(registry,found);
+            if(!assignAdventurerToParty(registry,found,target))throw new Error("Lappland Saluzzo could not rejoin Cellinia Texas's persistent party.");
+          }
+          ensureLapplandBond(s,found,cellinia);
+        }
+        continue;
+      }
+      const country=chooseStoryCountry(registry,spec);
+      if(!country)throw new Error("A "+spec.origin+" country with reserve Adventurers is required to spawn "+spec.name+".");
+      let party=findStoryParty(registry,country,spec);
+      if(spec.samePartyAs&&!party)throw new Error("Cellinia Texas must have a persistent party before Lappland Saluzzo spawns.");
+      let cls=spec.className
+        ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===spec.className.toLowerCase())
+        :null;
+      if(spec.randomStyle)cls=selectStoryStartingClass(spec.classRank,spec.randomStyle);
+      if(!cls||String(cls.rank||"").toUpperCase()!==spec.classRank)
+        throw new Error("The required starting class for "+spec.name+" is missing or has the wrong rank.");
+      const member=makePersistentAdventurer(s,registry,country,spec.classRank,{
+        id:spec.id,className:cls.className,name:spec.name,firstName:spec.firstName,lastName:spec.lastName,
+        ...(spec.sex?{sex:spec.sex}:{}),storyCharacterKey:spec.key
+      });
+      member.morality=spec.morality;
+      member.storyProgression=member.storyProgression&&typeof member.storyProgression==="object"?member.storyProgression:{};
+      member.storyProgression.startingClassId=cls.classId;
+      registry.storyCharacters[spec.key]=member.id;
+      applyStoryCharacterWeaponPolicy(member,true);
+      const companion=!party?makePersistentAdventurer(s,registry,country,rollAdventurerClassRank()):null;
+      const reserveCost=party?1:2;
+      if(Number(country.reservePopulation||0)<reserveCost)throw new Error("Insufficient reserve Adventurers to materialize "+spec.name+".");
+      country.reservePopulation=Math.max(0,Number(country.reservePopulation)-reserveCost);
+      registry.totalReserves=Math.max(0,Number(registry.totalReserves||0)-reserveCost);
+      materializeReserveAdventurerRank(s,country,member);
+      if(companion)materializeReserveAdventurerRank(s,country,companion);
+      country.activePopulation=Math.max(0,Number(country.activePopulation)||0)+reserveCost;
+      country.activeAdventurerCount=Math.max(0,Number(country.activeAdventurerCount)||0)+reserveCost;
+      registry.totalActive=Math.max(0,Number(registry.totalActive)||0)+reserveCost;
+      if(party){
+        if(!assignAdventurerToParty(registry,member,party))throw new Error("Could not add "+spec.name+" to a persistent Adventurer party.");
+      }else{
+        createPersistentParty(s,registry,country,[member,companion],country.partyIds.length);
+      }
+      syncCountryOrderAdventurers(s,country);
+      if(spec.key==="lappland_saluzzo"){
+        const cellinia=registry.adventurers?.[registry.storyCharacters.cellinia_texas];
+        ensureLapplandBond(s,member,cellinia);
+      }
+    }
+    return registry.storyCharacters;
+  }
   function ensureVladSoaraSpawned(s,registry){
     registry.storyCharacters=registry.storyCharacters&&typeof registry.storyCharacters==="object"?registry.storyCharacters:{};
     const existingId=registry.storyCharacters.vlad_soara;
@@ -6062,9 +6217,10 @@ function blockRatingFor(unit,category="melee") {
       if(celliniaParty)party=celliniaParty;
     }
     const limit=character.storyCharacterKey==="cellinia_texas"?19:20;
-    if(Number(party.memberIds?.length||0)>=limit)return false;
     if(!Array.isArray(party.memberIds))party.memberIds=[];
-    if(!party.memberIds.includes(character.id))party.memberIds.push(character.id);
+    const alreadyInParty=party.memberIds.some(id=>String(id)===String(character.id));
+    if(!alreadyInParty&&Number(party.memberIds.length||0)>=limit)return false;
+    if(!alreadyInParty)party.memberIds.push(character.id);
     character.partyId=party.id;character.status="active";
     const country=registry.countries[character.countryId];if(country&&!country.adventurerIds.includes(character.id))country.adventurerIds.push(character.id);
     if(!party.leaderId)party.leaderId=character.id;
