@@ -643,7 +643,7 @@
       modifiers:PASSIVE_MODIFIERS["Physical Fighter"][i],tags:["physical_fighter","passive","aura_knight"]
     })) : passiveNames.map((suffix,i)=>({
       id:id+".passive."+String(i+1).padStart(2,"0"),name:suffix,description:"",
-      classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),
+      classId:id,className:name,category,kind:"passive",affinity:profile.affinity||elementFor(i,hashSeed(id)%6),
       modifiers:PASSIVE_MODIFIERS[category][i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",id,archetype]
     }));
     for(const passive of passives)passive.description=describePassiveSkill(passive);
@@ -716,6 +716,7 @@
     return {classId:id,className:name,category,rank,active,passive:passives,ultimates,
       ...(hasAuthoredStats?{statRanks:{...profile.statRanks},statInvestmentPriority:profile.statInvestmentPriority.slice()}:{}),
       preferredWeaponTypes:preferredWeaponTypesForClass({...c,category,skill_profile:profile}),
+      dualWieldWeaponTypes:Array.isArray(profile.dualWieldWeaponTypes)?profile.dualWieldWeaponTypes.slice():undefined,
       dualWieldWeaponTypes:Array.isArray(profile.dualWieldWeaponTypes)?profile.dualWieldWeaponTypes.slice():undefined,
       leftHandSkillSlots:Array.isArray(profile.leftHandSkillSlots)?profile.leftHandSkillSlots.slice():undefined,
       skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{}),...(c.playstyle?.skill_preferences||c.playstyle?.skillPreferences||{}),...(profile.skillPreferences||{})},
