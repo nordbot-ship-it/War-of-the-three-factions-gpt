@@ -1,3 +1,60 @@
+## Current task — Remove tactical reinforcement mechanics (2026-12-28)
+
+**Status:** Implemented and CI-verified on the feature branch; PR #47 is open and has not been merged.
+**Baseline:** `main` commit `690048de6b96920cd9ebf77c5ae1d01a7996a7c6`.
+**Validated source/test commit:** `b65f1ffa34b3ea150d0b4e91615ca73cedb3d061` (PR CI run #52418103779: 605 passed, 0 failed, 0 skipped).
+**Branch:** `feature/remove-tactical-reinforcements-20261228`.
+**Requirements source:** User approval on 2026-12-28 to remove all tactical dungeon-battle reinforcement mechanics, personality/playstyle preferences, and related references, with the explicit clarification that Vengeance strategic campaign-sustainability systems must remain.
+**Implementation order:** This requirements section is recorded before gameplay-source changes.
+
+### USER-SPECIFIED — Remove
+
+- Remove `reinforcement_preference` from individual tactical playstyle profiles, normalization, generated class profiles, leadership profiles, and raid-party doctrine.
+- Remove the General rival Demon Lord playstyle's `tactical_reinforcement` preference/action identifier.
+- Remove dungeon UI event recognition/categorization for enemy reinforcement arrivals or blocked/stopped reinforcement arrivals.
+- Do not implement any mechanism that adds arriving forces to an already active tactical dungeon battle. Tactical battles continue using the units already participating in that engagement; no later troop arrivals are supported.
+- Remove tactical reinforcement/deferred-arrival statements from current system documentation.
+- Remove or rephrase descriptive uses of “reinforcement” where they refer to a tactical buff/enhancement rather than an arriving force, without removing the underlying buff/skill effect.
+- Legacy saved `reinforcement_preference` values are ignored by profile normalization; do not migrate or destructively rewrite old save data.
+
+### USER-SPECIFIED — Explicitly preserve
+
+- **ORDER Vengeance strategic campaign sustainability remains unchanged.** Preserve local Adventurer reserve monitoring, replacement-delay counters, local replacement thresholds, withdrawal when participating-country reserves cannot be replenished, and the associated sustainability logic.
+- Preserve Vengeance scheduler distance assessment and its existing reinforcement-travel-impractical termination condition (currently the distance-based cutoff). This represents strategic travel of allied forces to a campaign front, not arrivals inside an active tactical dungeon battle.
+- Preserve allied-country coalition participation, continuous strategic war deployments, war party limits, campaign casualty thresholds, and other current campaign termination/reprioritization rules.
+- Preserve world battle single-roll strategic autoresolves; do not add tactical individual-skill combat or tactical reinforcements to world battles.
+- Preserve ordinary march/travel duration calculations, expedition arrival and resolution, and forces assigned before an engagement begins.
+- Preserve tactical healing, healing skills, shielding, buffs, support behavior, Aura Knight self-enhancements, and other non-arrival combat effects.
+
+### Files expected
+
+- `engine.js` — remove tactical preference fields/mapping/doctrine exposure; retain Vengeance strategic reserve/delay API and mechanics. Reword any buff log that ambiguously says a unit “reinforced” another.
+- `demon-lord-simulation.js` — remove `tactical_reinforcement` from General's preferred action identifiers.
+- `dev.html` — remove UI recognition of reinforcement-arrival and reinforcement-blocked events; keep unrelated event recognition.
+- `skill-system.js` and `class-skill-profiles.js` — rephrase enhancement descriptions only where wording could be mistaken for troop arrivals; retain all actual skill effects.
+- `SYSTEMS.md` — describe no tactical troop arrivals and remove stale deferred-arrival/preference references; do not remove the Vengeance strategic campaign mechanics from system documentation.
+- `DESIGN_DECISIONS.md` — record the durable fixed tactical-roster rule and separation from strategic Vengeance replenishment.
+- `IMPLEMENTATION_LOG.md` — record actual changes and validation.
+- Tests: add focused regressions for normalized profiles, generated class preferences, General playstyle, and dungeon UI event mappings; retain campaign tests for Vengeance sustainability/travel thresholds.
+
+### Acceptance criteria
+
+1. No tactical playstyle or leadership profile contains or generates `reinforcement_preference`.
+2. Profile hydration safely ignores a legacy `reinforcement_preference` value; no save-schema/version change or migration is introduced.
+3. The General playstyle no longer names `tactical_reinforcement`.
+4. Dungeon UI no longer classifies reinforcement arrivals or prevented arrivals as events.
+5. No active tactical dungeon battle can receive new troop arrivals; do not add a new arrival mechanism.
+6. Vengeance local reserve monitoring, replacement-delay counters, withdrawals, scheduler distance checks, and campaign continuity remain byte-for-byte or behaviorally unchanged and are covered by existing regressions.
+7. World strategic single-roll autoresolve, march-time calculations, ordinary expedition arrivals, healing, buffs, shielding, support skills, and Aura Knight enhancements remain intact.
+8. Existing saves remain loadable; no schema/version change, migration, or destructive rewrite.
+9. Targeted tests, JavaScript syntax checks, embedded `index.html` / `dev.html` syntax checks, and the configured full CI suite pass.
+
+### Scope clarification
+
+The word “reinforcement” can describe unrelated mechanics. Only tactical arrival of additional troops and AI preferences for such arrivals are removed. Strategic Vengeance campaign replenishment/travel and individual defensive/skill enhancements are expressly retained.
+
+---
+
 ## Current task — Complete autonomous rival diplomacy and rival-vs-rival warfare (2026-12-28)
 
 **Status:** Approved for implementation in the current conversation; implementation in progress.

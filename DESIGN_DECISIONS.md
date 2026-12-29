@@ -71,6 +71,13 @@ This document contains durable, confirmed project-wide decisions. Feature-specif
 - Update the records as work happens, not retrospectively from memory after a conversation is lost.
 - Clearly mark information as **USER-SPECIFIED**, **REPOSITORY-VERIFIED**, **HISTORICAL CONTEXT**, or **UNVERIFIED / ASSUMPTION** where provenance matters.
 
+## Tactical dungeon engagement roster and strategic Vengeance separation
+
+- A tactical dungeon engagement uses the participating roster established for that engagement. Additional troops do not arrive after the tactical battle has begun; tactical AI has no late-arrival/reinforcement preference or doctrine.
+- World-map battles remain strategic single-roll autoresolves. They do not run a tactical battle with individual skills, healing, buffs, debuffs, or turn-by-turn combat.
+- ORDER Vengeance is a separate strategic campaign system. Its local Adventurer reserve monitoring, replacement-delay tracking, allied-force travel-distance assessment, and sustainability-based campaign withdrawal remain valid strategic mechanics. These do not permit troops to join an already active tactical dungeon battle.
+- Ordinary marching/travel timing, expedition arrivals before battle resolution, initial battle deployment, and existing tactical healing, shielding, buffs, and support effects are separate mechanics and remain unchanged.
+
 ## World autoresolve: aggregate Veterancy and actual stat progression
 
 - Veterancy stars do **not** provide a flat attribute bonus or automatically grant passive perks. Preserve this distinction between star progression and the stat points that the stars award.

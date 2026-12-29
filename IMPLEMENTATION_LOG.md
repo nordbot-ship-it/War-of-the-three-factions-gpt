@@ -1,3 +1,39 @@
+## 2026-12-28 — Remove tactical dungeon-battle reinforcement mechanics
+
+**Status:** Implemented on feature branch; PR #47 is open and has not been merged.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Remove tactical reinforcement mechanics”.  
+**Base `main`:** `690048de6b96920cd9ebf77c5ae1d01a7996a7c6`.  
+**Branch:** `feature/remove-tactical-reinforcements-20261228`.  
+**PR:** [#47 — Remove tactical dungeon-battle reinforcement mechanics](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/47).  
+**Validated source/test commit:** `b65f1ffa34b3ea150d0b4e91615ca73cedb3d061`.  
+**GitHub Actions:** [Tactical skill AI run #1982](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52418103779) — **605 passed, 0 failed, 0 skipped**. JavaScript syntax checks and the embedded dungeon UI script syntax check passed.
+
+### Implemented
+
+- Removed `reinforcement_preference` from individual tactical playstyle schema, leadership preference keys, veterancy-derived preference generation, and raid-party doctrine output. Legacy values are ignored when profiles are normalized.
+- Removed `tactical_reinforcement` from the General rival Demon Lord playstyle.
+- Removed dungeon UI event categories for enemy troop arrivals during combat and blocked/prevented arrivals.
+- Reworded descriptive Aura Knight / Battle Mage enhancements and the tactical defensive-buff log. The underlying Haste/Inspired/Powered Up, Aura Knight, healing, shielding, and buff effects are unchanged.
+- Updated `SYSTEMS.md` and `DESIGN_DECISIONS.md` to document the fixed participating roster for tactical dungeon engagements and the boundary between tactical combat and strategic campaign logistics.
+
+### Explicitly preserved
+
+- ORDER Vengeance local Adventurer reserve monitoring, `reinforcementDelay` counters, local replacement thresholds, the Vengeance delay setter, reserve-based withdrawal, and its strategic travel-distance termination rule.
+- The world scheduler's existing Vengeance distance assessment and `reinforcement_impractical` outcome. `world-raid-scheduler.js` was not modified.
+- Allied-country coalition behavior and continuous strategic war deployments.
+- Strategic single-roll world autoresolves, march/travel calculations, ordinary expedition arrivals, and initial battle deployment.
+- Tactical healing, shielding, defensive buffs, support actions, and Aura Knight enhancements.
+
+### Files changed
+
+- Runtime/data: `engine.js`, `demon-lord-simulation.js`, `dev.html`, `skill-system.js`, `class-skill-profiles.js`.
+- Tests: `tests/tactical-coordination.test.cjs`, `tests/demon-lord-simulation.test.cjs`, `tests/war-campaign-integration.test.cjs`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`.
+
+**Persistence impact:** No save-schema/version change, migration, serialization rewrite, or destructive conversion. The removed preference is ignored during profile normalization; Vengeance strategic fields remain intact.
+
+---
+
 ## 2026-12-28 — Diplomacy War tab and Overview territory groups
 
 **Status:** Merged into `main` through PR #45. Post-merge CI passed.  

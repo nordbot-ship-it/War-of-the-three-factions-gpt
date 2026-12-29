@@ -62,6 +62,7 @@ test("all ten playstyles exist, including Intel Broker's intelligence and opport
   assert.ok(styles.trickster.preferredActions.includes("trap_construction"));
   assert.ok(styles.mastermind.preferredActions.includes("deep_dungeon_elites"));
   assert.ok(styles.fighter.preferredActions.includes("personal_combat"));
+  assert.equal(styles.general.preferredActions.includes("tactical_reinforcement"), false);
 });
 test("Demon Lord AP maximum excludes the starting territory and nine-turn budget is aggregated",()=>{
   assert.equal(Simulation.getMaximumAP(3,1),300);

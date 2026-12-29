@@ -3,6 +3,19 @@ const assert = require("node:assert/strict");
 const War = require("../war-management.js");
 const Expeditions = require("../world-expeditions.js");
 const Scheduler = require("../world-raid-scheduler.js");
+const fs = require("node:fs");
+const path = require("node:path");
+
+
+test("Vengeance retains strategic reserve replacement and travel-sustainability rules", () => {
+  const engine = fs.readFileSync(path.join(__dirname, "..", "engine.js"), "utf8");
+  const scheduler = fs.readFileSync(path.join(__dirname, "..", "world-raid-scheduler.js"), "utf8");
+  assert.ok(engine.includes("p.reinforcementDelay=local<o.vengeance.thresholds.minimumLocalAdventurers"));
+  assert.ok(engine.includes("participant.reinforcementDelay>=v.thresholds.localReplacementDelay"));
+  assert.ok(engine.includes("function setVengeanceReinforcementDelay("));
+  assert.ok(scheduler.includes("reinforcementDistance>30"));
+  assert.ok(scheduler.includes("reinforcement_impractical"));
+});
 
 const tiles = [
   { id: "A", neighbors: ["B"], terrain: "plains" },
