@@ -7975,3 +7975,8 @@ There are **eight story characters total**: Vlad Soara and the following seven c
 6. The primary/secondary rank-step sequence and every post-50 SP block are verified for ordinary SP and Veterancy SP; batching and save/load preserve their current rotation.
 7. Story weapon preferences and dual wield loadouts remain correct after promotion and world-battle progression copies.
 8. Existing Vlad behavior and generic Adventurer investment/specialization behavior remain unchanged; all current regression tests continue to pass.
+
+
+### Catalogue clarification for Long Haochen's E-rank Knight
+
+The live canonical catalogue's existing generic `knight` class is C-rank, not E-rank. Do not change that global class because that would silently alter generic Adventurers. Add a separate runtime story-only row `story_knight`, displayed as Knight and copied from the existing Knight skill/stat archetype, at E rank. Long Haochen uses this exact class ID and promotes from it to Seal Knight of the Throne. The two story-only rows (`the_weakest_hunter` and `story_knight`) extend the live/test runtime class inventory to 273, while the canonical 271 classes and 31 approved S-rank rows remain unchanged.
