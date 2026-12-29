@@ -139,8 +139,6 @@ test("a fresh world registers exactly eight unique story characters with the req
     sung_jin_woo: ["Sung Jin-Woo", "Korean", "The Weakest Hunter", "F", 60],
     cellinia_texas: ["Cellinia Texas", "Italian", "Swordsman", "E", 50],
     long_haochen: ["Long Haochen", "Japanese", "Knight", "E", 90],
-  assert.equal(story.long_haochen.classId, "story_knight");
-  assert.equal(story.long_haochen.classRank, "E");
     tang_san: ["Tang San", "Korean", null, "C", 90],
     ryomen_sukuna: ["Ryomen Sukuna", "Japanese", null, "B", 10],
     lappland_saluzzo: ["Lappland Saluzzo", "Italian", "Swordsman", "E", 40]
@@ -156,6 +154,8 @@ test("a fresh world registers exactly eight unique story characters with the req
     assert.equal(member.storyCharacterKey, key);
     assert.equal(registry.storyCharacters[key], member.id);
   }
+  assert.equal(story.long_haochen.classId, "story_knight");
+  assert.equal(story.long_haochen.classRank, "E");
 
   assert.equal(story.sung_jin_woo.sex, "Male");
   assert.equal(story.tang_san.sex, "Male");
