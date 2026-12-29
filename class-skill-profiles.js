@@ -2135,7 +2135,7 @@
   }
 };
   for (const [id, names] of Object.entries(customSkillNames)) {
-    if (!profiles[id]) continue;
+    profiles[id] = profiles[id] || {};
     profiles[id].activeSkillNames = names.a;
     profiles[id].passiveSkillNames = names.p;
     profiles[id].ultimateSkillNames = names.u;
