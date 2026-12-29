@@ -274,9 +274,10 @@ test("government S-rank heads join a field party only on day 366", () => {
   assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 3);
   const activeMembers = country.adventurerIds.map(id => registry.adventurers[id]);
   const localByRank = state.world.order.countries[country.name].adventurers.localByRank;
-  for (const rank of E.ADVENTURER_OVERALL_RANKS || ["F", "E", "D", "C", "B", "A", "S", "S+", "SS", "SSR"]) {
-    assert.equal(Number(localByRank[rank] || 0), activeMembers.filter(member => member.overallRank === rank).length,
-      "local population rank counts use each member's calculated overall rank (" + rank + ")");
+  const rankBucket = rank => ["S", "S+", "SS", "SSR"].includes(String(rank).toUpperCase()) ? "S" : String(rank).toUpperCase();
+  for (const rank of E.ADVENTURER_OVERALL_RANKS || ["F", "E", "D", "C", "B", "A", "S"]) {
+    assert.equal(Number(localByRank[rank] || 0), activeMembers.filter(member => rankBucket(member.overallRank) === rank).length,
+      "local population rank counts use the current F-through-S rank buckets (" + rank + ")");
   }
   assert.equal(E.partyOverallRank(state, head.partyId), "S");
 });
