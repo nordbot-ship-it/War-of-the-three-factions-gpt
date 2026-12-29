@@ -5502,6 +5502,7 @@ function blockRatingFor(unit,category="melee") {
     });
     if(party){
       country.reservePopulation=Math.max(0,Number(country.reservePopulation)-1);
+      materializeReserveAdventurerRank(s,country,vlad);
       registry.totalReserves=Math.max(0,Number(registry.totalReserves||0)-1);
       country.activePopulation=Math.max(0,Number(country.activePopulation)||0)+1;
       country.activeAdventurerCount=Math.max(0,Number(country.activeAdventurerCount)||0)+1;
@@ -5510,6 +5511,8 @@ function blockRatingFor(unit,category="melee") {
     }else{
       const companion=makePersistentAdventurer(s,registry,country,rollAdventurerClassRank());
       country.reservePopulation=Math.max(0,Number(country.reservePopulation)-2);
+      materializeReserveAdventurerRank(s,country,vlad);
+      materializeReserveAdventurerRank(s,country,companion);
       registry.totalReserves=Math.max(0,Number(registry.totalReserves||0)-2);
       country.activePopulation=Math.max(0,Number(country.activePopulation)||0)+2;
       country.activeAdventurerCount=Math.max(0,Number(country.activeAdventurerCount)||0)+2;
@@ -5592,6 +5595,15 @@ function blockRatingFor(unit,category="melee") {
     pool.total=Math.max(0,Number(country.currentPopulation)||0);
     return pool;
   }
+  function materializeReserveAdventurerRank(s,country,character){
+    if(!country||!character)return null;
+    const rank=normalizedAdventurerRank(character.overallRank||character.rank);
+    if(rank!=="F"){
+      adjustCountryOrderRank(s,country,"F",-1);
+      adjustCountryOrderRank(s,country,rank,1);
+    }
+    return rank;
+  }
   function syncCountryOrderAdventurers(s,country){
     if(!country)return null;
     const orderCountry=s.world?.order?.countries?.[country.name];
@@ -5646,6 +5658,7 @@ function blockRatingFor(unit,category="melee") {
     if(!country||country.reservePopulation<=0||!party||party.memberIds.length>=20)return null;
     country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
     const character=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
+    materializeReserveAdventurerRank(s,country,character);
     registry.totalActive++;country.activeAdventurerCount++;country.activePopulation++;
     assignAdventurerToParty(registry,character,party);
     syncCountryOrderAdventurers(s,country);
@@ -5681,6 +5694,7 @@ function blockRatingFor(unit,category="melee") {
     country.reservePopulation=Math.max(0,Math.floor(Number(country.reservePopulation)||0)-1);
     registry.totalReserves=Math.max(0,Math.floor(Number(registry.totalReserves)||0)-1);
     const companion=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
+    materializeReserveAdventurerRank(s,country,companion);
     companion.level=1;companion.characterLevel=1;
     if(companion.classProgression){
       companion.classProgression.currentClassLevel=1;
@@ -5783,6 +5797,7 @@ function blockRatingFor(unit,category="melee") {
           for(let i=0;i<count;i++){
             country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
             const replacement=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
+            materializeReserveAdventurerRank(s,country,replacement);
             country.activeAdventurerCount++;country.activePopulation++;registry.totalActive++;
             newMembers.push(replacement);result.replacements++;
           }
@@ -5813,6 +5828,7 @@ function blockRatingFor(unit,category="melee") {
       }else if(country.reservePopulation>0){
         country.reservePopulation--;registry.totalReserves=Math.max(0,registry.totalReserves-1);
         const newMember=makePersistentAdventurer(s,registry,{id:country.id,name:country.name,origin:country.origin},rollAdventurerClassRank());
+        materializeReserveAdventurerRank(s,country,newMember);
         country.activeAdventurerCount+=2;country.activePopulation++;registry.totalActive++;
         createPersistentParty(s,registry,country,[head,newMember],country.partyIds.length);
         head.governmentHead=false;head.status="active";country.governmentHeadId=null;delete registry.governmentHeads[head.id];
