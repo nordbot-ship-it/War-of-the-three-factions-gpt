@@ -2413,7 +2413,7 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 
 ## 2026-12-29 — Recover upper-rank classes, SSR mechanics and dual wielding
 
-**Status:** Implemented on the recovery branch; full final-head validation is pending.  
+**Status:** Implemented and full configured CI passed on the final gameplay source head.  
 **Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
 **Recovery PR:** [#54 — Recover upper-rank classes, SSR mechanics and dual-wield combat](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/54) (draft; not merged).  
 **Recovery branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
@@ -2430,8 +2430,10 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 ### Validation and corrective work
 
 - The first PR Actions run (#2089, tested head `993a398a2d3aa1c1fc0fef77272247b1369da988`) passed both JavaScript syntax checks and the embedded dungeon UI script syntax check, but its test step reported **515 passed / 16 failed**. The failures exposed a missing Black Swordsman mechanic-profile initialization, a legacy class-roster profile reference, an S-rank promotion edge case for isolated catalogues with no higher-rank candidate, and brittle tactical-AI tests coupled to old display skill names.
-- Those source/test issues were corrected in subsequent commits. A fresh Actions run was triggered on the corrected source head; its result must be recorded before this recovery is treated as verified.
-- Do not merge PR #54 until the complete configured workflow passes on the final code-and-documentation head and its diff is reviewed against the recovery specification.
+- Subsequent Actions runs isolated and corrected additional errors in upper-rank skill generation, dual-wield calculations/tests, Divine Sacred Beast skill-slot mapping, the standard Ultimate damage path, and Healer/natural-attack assertions.
+- Final gameplay source head `de3d8155d079d224c05cb9e5c921358cf7ca4c76` passed GitHub Actions run [#52610205292](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52610205292): **660 passed, 0 failed**. JavaScript syntax, embedded dungeon UI syntax, and the complete test step all passed.
+- The final comparison against `main` reports the recovery branch is 43 commits ahead and **0 behind**, with merge base at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`. The merged mainline 185-class profiles/Veterancy and Vlad progression remain preserved. The expanded rank ladder intentionally replaces the four earlier base-rank/S+ specialization lines.
+- PR #54 remains a draft and has not been merged. Do not merge until the diff is reviewed against this recovery specification.
 
 ### Compatibility boundary
 
