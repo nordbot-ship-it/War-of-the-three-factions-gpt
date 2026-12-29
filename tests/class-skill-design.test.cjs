@@ -10,6 +10,7 @@ require("../skill-system.js");
 
 const encoded = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
 const source = JSON.parse(zlib.gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(source);
 const profiles = window.GameClassSkillProfiles;
 const classes = source.classes || [];
 const catalogue = window.GameSkillSystem.build(source);
@@ -34,17 +35,17 @@ test("every live class has a matching authored identity profile", () => {
     }))));
     console.log("LIVE_CLASS_ROWS_END");
   }
-  assert.equal(classes.length, 185, "the shipped class catalogue remains 185 entries");
-  assert.equal(Object.keys(profiles).length, 185, "the authored identity inventory has 185 rows");
+  assert.equal(classes.length, 271, "the shipped class catalogue contains the approved 271 classes");
+  assert.equal(Object.keys(profiles).length, 271, "the authored identity inventory has 271 rows");
   assert.deepEqual(missing.map(def => def.class_name || def.name), [], "every actual class ID must have an authored identity");
   assert.deepEqual(mismatched.map(def => def.class_name || def.name), [], "identity rows must refer to the exact shipped class name");
   assert.deepEqual(categoryMismatches.map(def => def.class_name || def.name), [], "every authored skill profile must match the live class category");
 });
 
-test("all 185 classes have individually authored five-stat baselines and individual investment priorities", () => {
+test("all 271 classes have individually authored five-stat baselines and individual investment priorities", () => {
   const expectedStats = ["Magic", "Mana", "Body", "Power", "Knowledge"];
-  assert.equal(Object.keys(profiles).length, 185);
-  assert.equal(Object.keys(catalogue.classes).length, 185);
+  assert.equal(Object.keys(profiles).length, 271);
+  assert.equal(Object.keys(catalogue.classes).length, 271);
   for (const [id, roster] of Object.entries(catalogue.classes)) {
     const profile = profiles[id];
     assert.ok(profile, id + " has a class identity profile");
@@ -62,8 +63,8 @@ test("all 185 classes have individually authored five-stat baselines and individ
 test("Aura Knight is S+ rank and keeps its individually authored stat identity", () => {
   const aura = catalogue.classes.aura_knight;
   assert.equal(aura.rank, "S+", "the canonical catalogue build promotes Aura Knight to S+");
-  assert.deepEqual(aura.statRanks, { Magic: "C", Mana: "A", Body: "S", Power: "S", Knowledge: "D" });
-  assert.equal(EvaluateOverallRank(aura.statRanks), "S");
+  assert.deepEqual(aura.statRanks, { Magic: "C", Mana: "S", Body: "S", Power: "S", Knowledge: "D" });
+  assert.equal(EvaluateOverallRank(aura.statRanks), "S+");
 });
 
 function EvaluateOverallRank(statRanks) {
@@ -150,7 +151,7 @@ test("specialization preserves earned stat progression and applies queued Vetera
 });
 
 test("every class has ten unique active skills, ten unique passives, and five unique class ultimates", () => {
-  assert.equal(Object.keys(catalogue.classes).length, 185);
+  assert.equal(Object.keys(catalogue.classes).length, 271);
   for (const roster of Object.values(catalogue.classes)) {
     assert.equal(roster.active.length, 10, roster.className + " active count");
     assert.equal(roster.passive.length, 10, roster.className + " passive count");
@@ -205,11 +206,16 @@ test("every class skill has an individual description and every non-self active/
 test("Mages have no physical or healing skills and Healers have no physical weapon skills", () => {
   for (const roster of Object.values(catalogue.classes)) {
     if (roster.category === "Mage") {
-      assert.ok(roster.active.every(skill => !["physical", "ranged"].includes(skill.actionType)), roster.className + " must remain a magical class");
+      if (roster.classId !== "shadow_monarch") {
+        assert.ok(roster.active.every(skill => !["physical", "ranged"].includes(skill.actionType)), roster.className + " must remain a magical class");
+      }
       assert.ok(roster.active.every(skill => !(Number(skill.baseHealing) > 0)), roster.className + " must not be a healer");
     }
     if (roster.category === "Healer") {
-      assert.ok(roster.active.every(skill => !["physical", "ranged"].includes(skill.actionType)), roster.className + " must not receive physical weapon skills");
+      assert.ok(roster.active.every(skill =>
+        !["physical", "ranged"].includes(skill.actionType) ||
+        (roster.classId === "divine_sacred_beast" && skill.isNaturalAttack === true)),
+        roster.className + " must not receive conventional physical weapon skills");
     }
   }
 });
@@ -229,10 +235,9 @@ test("Aura Knight has eight aura/longsword attacks, two self-buffs, mixed resour
     .every(skill => Number(skill.staminaCost) > 0 && Number(skill.manaCost) > 0),
   "Aura Knight's sword/aura attacks deliberately spend both stamina and mana");
   assert.equal(aura.ultimates.length, 5);
-  assert.deepEqual(aura.ultimates.map(skill => skill.ultimateEffect.kind), [
-    "flame_world", "revenge_execution", "absolute_edge_world", "thousand_steps_world", "horizon_blade_world"
-  ]);
-  assert.equal(aura.ultimates.find(skill => skill.ultimateEffect.kind === "revenge_execution").ultimateEffect.guaranteedKill, true);
+  assert.ok(aura.ultimates.every(skill => skill.ultimateEffect.kind === "standard_ultimate"),
+    "S+ Aura Knight Worlds must use standard combat mechanics rather than SSR-only bespoke mechanics");
+  assert.ok(aura.ultimates.every(skill => Array.isArray(skill.ultimateEffect.statusKeys) && skill.ultimateEffect.statusKeys.length > 0));
 });
 
 test("mixed HP, stamina, mana and BP costs are evaluated atomically and HP costs are nonlethal by default", () => {
@@ -300,14 +305,10 @@ test("Aura Knight Worlds each have an explicit effect and the revenge World incl
   const aura = catalogue.classes.aura_knight;
   const worlds = aura.ultimates;
   assert.equal(worlds.length, 5);
-  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "flame_world").ultimateEffect.persistent);
-  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "absolute_edge_world").ultimateEffect.persistent);
-  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "thousand_steps_world").ultimateEffect.persistent);
-  assert.ok(worlds.find(skill => skill.ultimateEffect.kind === "horizon_blade_world").ultimateEffect.persistent);
-  const revenge = worlds.find(skill => skill.ultimateEffect.kind === "revenge_execution");
-  assert.equal(revenge.ultimateEffect.guaranteedKill, true);
-  assert.equal(revenge.ultimateEffect.bossPolicy, "included");
-  assert.equal(revenge.ultimateEffect.validTarget, "any_active_enemy_character");
+  assert.ok(worlds.every(skill => skill.ultimateEffect.kind === "standard_ultimate"),
+    "non-SSR class Worlds must use only existing standard effects");
+  assert.ok(worlds.some(skill => skill.ultimateEffect.scope === "all_hostiles"));
+  assert.ok(worlds.some(skill => skill.ultimateEffect.scope === "self"));
 });
 
 test("class-specific HP costs scale from max HP and leave one HP by default", () => {
@@ -318,4 +319,196 @@ test("class-specific HP costs scale from max HP and leave one HP by default", ()
   assert.ok(costs.hp >= 4 && costs.hp <= 10);
   assert.equal(window.GameSkillSystem.canAffordSkillCosts(skill, { ...situation, hp: costs.hp }, costs), false);
   assert.equal(window.GameSkillSystem.canAffordSkillCosts(skill, { ...situation, hp: costs.hp + 1 }, costs), true);
+});
+
+
+test("approved rank expansion has the expected pools and excludes rejected class identities", () => {
+  const counts = {};
+  for (const row of source.classes) {
+    const key = row.rank + " / " + (row.broad_category || row.category);
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  for (const category of ["Tank","Physical Fighter","Ranged Fighter","Mage","Healer","Support"]) {
+    assert.equal(counts["S+ / " + category], 5, category + " S+ pool");
+    assert.equal(counts["SS / " + category], 3, category + " SS pool");
+  }
+  assert.equal(counts["SSR / Tank"], 1);
+  assert.equal(counts["SSR / Physical Fighter"], 1);
+  assert.equal(counts["SSR / Ranged Fighter"], 1);
+  assert.equal(counts["SSR / Mage"], 1);
+  assert.equal(counts["SSR / Healer"], 1);
+  assert.equal(counts["SSR / Support"], 2);
+  assert.equal(catalogue.classes.aura_knight.rank, "S+");
+  assert.equal(catalogue.classes.black_swordsman.rank, "S");
+  assert.equal(catalogue.classes.barren_fang.rank, "SS");
+  assert.equal(catalogue.classes.har_binger_of_annihilation?.rank, undefined);
+  assert.equal(catalogue.classes.harbinger_of_annihilation.rank, "SS");
+  const rejected = ["Chrono Sorcerer","Timekeeper","Causality Broker","Titan of the Last Wall","Rift Cutter",
+    "Astral Lawweaver","Eternal Phoenix","Chronarch","World Edictor"];
+  assert.ok(rejected.every(name => !source.classes.some(row => (row.class_name || row.name) === name)));
+});
+
+
+
+
+test("the 31 approved new S-rank identities have individually authored stats, skills, weapons and AI personalities", () => {
+  const expected = {
+    Tank:["titan_bastion","beskar_duelguard","dragon_guard","spartan_centurion","oni_ironwall"],
+    "Physical Fighter":["demon_breath_swordsman","dragon_fist_adept","moonlit_ronin","titan_breaker","phantom_thief"],
+    "Ranged Fighter":["deadeye_gunslinger","spirit_bow_sniper","quickdraw_outlaw","explosive_marksman","pirate_sharpshooter"],
+    Mage:["alchemy_savant","psychic_prodigy","cursed_sorcerer","solar_magus","blood_rune_witch"],
+    Healer:["chakra_physician","white_mage","jade_physician","shrine_purifier","combat_chirurgeon"],
+    Support:["geass_strategist","puppetmaster_tactician","conqueror_marshal","hex_general","battlefield_oracle","shadow_broker"]
+  };
+  const allowedStatuses = new Set([
+    "bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened",
+    "disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted",
+    "silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning",
+    "hexed","marked","inspired","rallied","cleansed","taunted","fortified","encouraged",
+    "powered_up","hastened"
+  ]);
+  const weaponTypes = new Set([
+    "Dagger","Sword and Shield","Long Sword","Great Sword","Spear","Javelin","Short Bow",
+    "Recurve Bow","Great Bow","Halberd","Katana","Axe","Great Axe","Mace","War Hammer",
+    "Martial Gauntlet","Wand","Staff","Pistol","Rifle"
+  ]);
+  const ids = Object.values(expected).flat();
+  assert.equal(ids.length,31);
+  assert.equal(new Set(ids).size,31);
+  const rows = new Map(source.classes.map(row=>[row.id,row]));
+  for (const [category, classIds] of Object.entries(expected)) {
+    assert.equal(classIds.length,category==="Support"?6:5,category+" new S-rank class count");
+    for (const id of classIds) {
+      const row=rows.get(id),profile=profiles[id],roster=catalogue.classes[id];
+      assert.ok(row,id+" exists in the extended catalogue");
+      assert.ok(profile,id+" has an authored class profile");
+      assert.ok(roster,id+" has a built skill roster");
+      assert.equal(row.rank,"S",id+" class rank remains S");
+      assert.equal(row.broad_category,category,id+" has its approved category");
+      assert.equal(roster.rank,"S",id+" built roster is S rank");
+      assert.ok(row.personality&&profile.personality,id+" has an explicit class personality");
+      assert.ok(row.playstyle&&Object.keys(row.playstyle).length>=6,id+" has individual AI playstyle data");
+      assert.ok(row.skill_preferences&&Object.keys(row.skill_preferences).length>=3,id+" has AI skill preferences");
+      assert.ok(Array.isArray(roster.preferredWeaponTypes)&&roster.preferredWeaponTypes.length>0,id+" has weapon preferences");
+      assert.ok(roster.preferredWeaponTypes.every(type=>weaponTypes.has(type)),id+" uses only existing weapon types");
+      assert.deepEqual(Object.keys(roster.statRanks).sort(),["Body","Knowledge","Magic","Mana","Power"],id+" has five authored starting stats");
+      assert.ok(Object.values(roster.statRanks).every(rank=>["F","E","D","C","B","A","S"].includes(rank)),id+" uses existing stat ranks");
+      assert.equal(roster.statInvestmentPriority.length,5,id+" has a full investment priority");
+      assert.equal(new Set(roster.statInvestmentPriority).size,5,id+" priority has no duplicates");
+      assert.equal(roster.active.length,10,id+" has ten Active skills");
+      assert.equal(roster.passive.length,10,id+" has ten Passive skills");
+      assert.equal(roster.ultimates.length,5,id+" has five Ultimates");
+      for (const [kind,pool] of [["Active",roster.active],["Passive",roster.passive],["Ultimate",roster.ultimates]]) {
+        assert.equal(new Set(pool.map(skill=>skill.name)).size,pool.length,id+" "+kind+" names are unique");
+        assert.ok(pool.every(skill=>skill.description&&skill.description.startsWith(skill.name+":")),id+" "+kind+" descriptions are authored");
+      }
+      const skills=[...roster.active,...roster.ultimates];
+      assert.ok(skills.every(skill=>(skill.statusEffects||[]).every(effect=>allowedStatuses.has(effect.key))),id+" uses only existing active statuses");
+      assert.ok(roster.ultimates.every(skill=>skill.ultimateEffect?.kind==="standard_ultimate"),id+" uses only standard existing Ultimate mechanics");
+      assert.ok(roster.ultimates.every(skill=>Array.isArray(skill.ultimateEffect.statusKeys)&&skill.ultimateEffect.statusKeys.every(key=>allowedStatuses.has(key))),id+" Ultimate statuses are existing statuses");
+      assert.ok(!roster.ultimates.some(skill=>/time.?stop|time.?freeze|rewind|resurrect|resurrection/i.test(skill.name+" "+skill.description)),id+" has no SSR-exclusive time or dead-resurrection effects");
+      if(category==="Mage"){
+        assert.ok(roster.active.every(skill=>!["physical","ranged"].includes(skill.actionType)),id+" Mage has no physical/ranged attacks");
+        assert.ok(roster.active.every(skill=>!(Number(skill.baseHealing)>0)),id+" Mage has no healing");
+      }
+      if(category==="Healer"){
+        assert.ok(roster.active.every(skill=>!["physical","ranged"].includes(skill.actionType)),id+" Healer has no physical/ranged weapon skills");
+        assert.ok([...roster.active,...roster.ultimates].every(skill=>!(Number(skill.baseShield)>0)||skill.shieldDuration===1),id+" Healer shields last one turn");
+        assert.ok([...roster.active,...roster.ultimates].every(skill=>!/resurrect|resurrection|revive all fallen|return the dead/i.test(skill.description)),id+" cannot resurrect truly dead characters");
+        assert.ok(roster.ultimates.every(skill=>["all_allies","one_target","self"].includes(skill.ultimateEffect.scope)),id+" Healer Ultimates target allies/self only");
+      }
+      if(category==="Physical Fighter"){
+        assert.ok(roster.active.some(skill=>skill.actionType==="physical"),id+" retains melee identity");
+        assert.ok(roster.active.every(skill=>!(Number(skill.baseHealing)>0)),id+" is not a healer");
+      }
+      if(category==="Ranged Fighter"){
+        assert.ok(roster.active.some(skill=>skill.actionType==="ranged"),id+" retains ranged identity");
+        assert.ok(roster.active.every(skill=>!(Number(skill.baseHealing)>0)),id+" is not a healer");
+      }
+      if(category==="Tank"){
+        assert.ok(roster.active.some(skill=>skill.actionType==="physical"),id+" retains frontline physical identity");
+        assert.ok(roster.active.every(skill=>!(Number(skill.baseHealing)>0)),id+" is not a healer");
+      }
+      if(category==="Support"){
+        assert.ok(roster.active.every(skill=>!["physical","ranged"].includes(skill.actionType)),id+" has no direct physical/ranged damage rotation");
+        assert.ok(roster.active.every(skill=>!(Number(skill.baseHealing)>0)),id+" is not a healer");
+      }
+    }
+  }
+  assert.equal(source.classes.length,271);
+  assert.equal(Object.keys(profiles).length,271);
+  assert.equal(Object.keys(catalogue.classes).length,271);
+});
+
+test("approved dual-wield classes use the shared 65-percent hand model and explicit left-hand skills", () => {
+  const dual = ["barren_fang","sword_god","menace"];
+  for (const id of dual) {
+    const roster = catalogue.classes[id];
+    assert.ok(roster, id + " exists");
+    assert.equal(roster.dualWieldWeaponTypes?.length, 2, id + " has a two-weapon class loadout");
+    assert.ok(roster.active.some(skill => skill.weaponHand === "left" && skill.requiredWeaponType),
+      id + " has at least one explicitly left-hand skill");
+    assert.ok(roster.active.filter(skill => skill.weaponHand !== "left").every(skill => skill.weaponHand === undefined || skill.weaponHand === "right"),
+      id + " defaults the remaining skills to the right hand");
+  }
+  assert.deepEqual(catalogue.classes.barren_fang.dualWieldWeaponTypes, ["Long Sword","Long Sword"]);
+  assert.deepEqual(catalogue.classes.sword_god.dualWieldWeaponTypes, ["Long Sword","Long Sword"]);
+  assert.deepEqual(catalogue.classes.menace.dualWieldWeaponTypes, ["Pistol","Axe"]);
+  assert.equal(catalogue.classes.menace.active.every(skill => Number(skill.costs?.mana || 0) === 0), true,
+    "Menace's ten active skills, including self-healing, use Stamina only");
+});
+
+test("non-SSR expansion classes use standard ultimate effects; Limitless uses existing effects", () => {
+  const ids = ["aura_knight","black_swordsman","barren_fang","singularity_sovereign","harbinger_of_annihilation",
+    "dragon_bastion","heaven_s_bastion","prism_arcanist","phoenix_chirurgeon","the_oppressor"];
+  for (const id of ids) {
+    const roster = catalogue.classes[id];
+    assert.ok(roster, id + " exists");
+    assert.notEqual(roster.rank, "SSR", id + " is not SSR");
+    assert.ok((roster.ultimates || []).every(skill => skill.ultimateEffect?.kind === "standard_ultimate"),
+      id + " does not use bespoke SSR-only ultimate handlers");
+  }
+  const limitless = catalogue.classes.singularity_sovereign.ultimates[0].ultimateEffect;
+  assert.equal(limitless.invulnerabilityDuration, 4);
+  assert.equal(limitless.stunDuration, 3);
+  assert.deepEqual(limitless.statusKeys, ["stunned"]);
+});
+
+test("all Healer shields last one turn and party-wide shields require S rank or above", () => {
+  for (const roster of Object.values(catalogue.classes)) {
+    if (roster.category !== "Healer") continue;
+    for (const skill of [...(roster.active||[]),...(roster.ultimates||[])]) {
+      if (Number(skill.baseShield) > 0) {
+        assert.equal(skill.shieldDuration, 1, roster.className + " shield " + skill.name);
+        if (skill.targetMode === "all_allies" || skill.ultimateEffect?.scope === "all_allies") {
+          assert.ok(["S","S+","SS","SSR"].includes(roster.rank),
+            roster.className + " cannot use party-wide shielding below S");
+        }
+      }
+    }
+  }
+  const beast = catalogue.classes.divine_sacred_beast;
+  assert.ok(beast.active.some(skill => skill.targetMode === "all_allies" && skill.shieldDuration === 1),
+    "Divine Sacred Beast has its one-turn party-wide Aegis");
+});
+
+test("ordinary Healers cannot resurrect dead characters and healer shields are limited to one turn", () => {
+  for (const roster of Object.values(catalogue.classes)) {
+    if (roster.category !== "Healer") continue;
+    if (roster.className !== "Divine Sacred Beast") {
+      for (const skill of [...roster.active, ...roster.ultimates]) {
+        assert.notEqual(skill.ultimateEffect?.kind, "battlefield_revive", roster.className + " cannot resurrect the dead");
+        const classPrefix = roster.className + " ";
+        const description = String(skill.description || "");
+        const mechanicText = description.startsWith(classPrefix) ? description.slice(classPrefix.length) : description;
+        assert.ok(!/resurrect|resurrection|revive all fallen|return the dead/i.test(mechanicText),
+          roster.className + " skill " + skill.name + " must not imply resurrection of dead characters");
+      }
+    }
+    for (const skill of [...roster.active, ...roster.ultimates]) {
+      if (Number(skill.baseShield) > 0) assert.equal(skill.shieldDuration, 1, roster.className + " shield duration is exactly one turn");
+    }
+  }
+  assert.equal(catalogue.classes.divine_sacred_beast.rank, "SSR",
+    "the only non-down-recovery resurrection exception is the SSR Divine Sacred Beast");
 });

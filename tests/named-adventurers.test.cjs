@@ -19,6 +19,8 @@ require("../class-skill-profiles.js");
 require("../skill-system.js");
 const encodedClasses = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
 const classSource = JSON.parse(zlib.gunzipSync(Buffer.from(encodedClasses, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(classSource);
+window.GameClassCatalog = classSource;
 window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 require("../engine.js");
 const E = window.GameEngine;
@@ -26,6 +28,38 @@ const E = window.GameEngine;
 function createState() {
   return E.createInitialState({ id: "named-adventurer-test", country: "Test", countryId: "test-country", lat: 0, lng: 0 });
 }
+
+
+test("the 31 S-rank classes attach their authored personality playstyle and weapon preferences to Adventurer AI", () => {
+  const ids = [
+    "titan_bastion","beskar_duelguard","dragon_guard","spartan_centurion","oni_ironwall",
+    "demon_breath_swordsman","dragon_fist_adept","moonlit_ronin","titan_breaker","phantom_thief",
+    "deadeye_gunslinger","spirit_bow_sniper","quickdraw_outlaw","explosive_marksman","pirate_sharpshooter",
+    "alchemy_savant","psychic_prodigy","cursed_sorcerer","solar_magus","blood_rune_witch",
+    "chakra_physician","white_mage","jade_physician","shrine_purifier","combat_chirurgeon",
+    "geass_strategist","puppetmaster_tactician","conqueror_marshal","hex_general","battlefield_oracle","shadow_broker"
+  ];
+  const rows = new Map(classSource.classes.map(row => [row.id,row]));
+  for (const id of ids) {
+    const row = rows.get(id);
+    assert.ok(row,id+" has a source class row");
+    const unit = {
+      id:"playstyle-"+id,classId:id,className:row.class_name,
+      classProgression:{currentClassId:id},role:"support"
+    };
+    E.attachClassPlaystyles([unit],classSource);
+    const roster = window.GameSkillCatalogue.classes[id];
+    assert.ok(unit.classPersonality?.formation,id+" attaches a class personality profile");
+    assert.ok(unit.playstyle?.action_preferences,id+" contributes to the active AI playstyle");
+    assert.equal(unit.classPersonality.formation.frontline,row.playstyle.formation.frontline,id+" preserves authored formation preference");
+    assert.equal(unit.classPersonality.action_preferences.use_spell,row.playstyle.action_preferences.use_spell,id+" preserves authored action preferences");
+    assert.deepEqual(E.preferredWeaponTypesForUnit(unit),roster.preferredWeaponTypes,id+" exposes the class's preferred existing weapons");
+    assert.equal(row.personalityType,profilesPersonalityType(row),"the catalogue preserves the authored class temperament");
+  }
+  function profilesPersonalityType(row) {
+    return window.GameClassSkillProfiles[row.id]?.personalityType;
+  }
+});
 
 test("country rosters use the 0.05% field-population test setting and one year-one government head", () => {
   const state = createState();
@@ -274,9 +308,10 @@ test("government S-rank heads join a field party only on day 366", () => {
   assert.equal(state.world.order.countries[country.name].adventurers.localTotal, 3);
   const activeMembers = country.adventurerIds.map(id => registry.adventurers[id]);
   const localByRank = state.world.order.countries[country.name].adventurers.localByRank;
-  for (const rank of E.ADVENTURER_OVERALL_RANKS || ["F", "E", "D", "C", "B", "A", "S", "S+", "SS", "SSR"]) {
-    assert.equal(Number(localByRank[rank] || 0), activeMembers.filter(member => member.overallRank === rank).length,
-      "local population rank counts use each member's calculated overall rank (" + rank + ")");
+  const rankBucket = rank => ["S", "S+", "SS", "SSR"].includes(String(rank).toUpperCase()) ? "S" : String(rank).toUpperCase();
+  for (const rank of E.ADVENTURER_OVERALL_RANKS || ["F", "E", "D", "C", "B", "A", "S"]) {
+    assert.equal(Number(localByRank[rank] || 0), activeMembers.filter(member => rankBucket(member.overallRank) === rank).length,
+      "local population rank counts use the current F-through-S rank buckets (" + rank + ")");
   }
   assert.equal(E.partyOverallRank(state, head.partyId), "S");
 });

@@ -770,3 +770,31 @@ No diplomacy UI redesign, treaty-based military obligation, database/schema vers
 ### Canonical rival diplomacy world-state merge
 
 Rival simulations receive the current canonical ORDER country registry alongside the shared diplomacy contracts. On Lord completion, the runner merges only changed fields against that Lord's snapshot: rival-owned embassy/pact keys are merged by actor ID, aid received is accumulated by resource, vassalage political fields are merged only when the canonical field has not since diverged, and Open Borders' foreign-adventurer permission plus reciprocal country relationship entries are merged into `state.dungeonState.world.order.countries`. The final worker delta carries these changes to the main page, which applies them to the same canonical registries. These fields are additive to the existing world state and require no save migration.
+
+## Upper-rank classes, dual wield, and SSR class mechanics
+
+The canonical Adventurer catalogue now has **271 unique class identities**: the prior 240-class upper-rank catalogue plus 31 approved S-rank identities. The prior 240 contains 185 original classes, 29 new S+ identities, 18 new SS identities, seven SSR identities, and Black Swordsman as one new S-rank identity; Aura Knight is an existing identity promoted to S+, not a new catalogue row. The 31 additions are five Tank, five Physical Fighter, five Ranged Fighter, five Mage, five Healer, and six Support classes: Titan Bastion, Beskar Duelguard, Dragon Guard, Spartan Centurion, Oni Ironwall; Demon-Breath Swordsman, Dragon Fist Adept, Moonlit Ronin, Titan Breaker, Phantom Thief; Deadeye Gunslinger, Spirit Bow Sniper, Quickdraw Outlaw, Explosive Marksman, Pirate Sharpshooter; Alchemy Savant, Psychic Prodigy, Cursed Sorcerer, Solar Magus, Blood Rune Witch; Chakra Physician, White Mage, Jade Physician, Shrine Purifier, Combat Chirurgeon; Geass Strategist, Puppetmaster Tactician, Conqueror Marshal, Hex General, Battlefield Oracle, and Shadow Broker. All 271 classes have individually authored five-stat baselines and investment priorities, ten Active skills, ten Passives, and five class Ultimates. The new S-rank profiles also specify preferred existing weapon types, temperament, individual AI playstyle and tactical skill preferences. Class rank and character stat/overall rank remain separate.
+
+Weapon assignment is right-hand-first. Legacy `equipment.weapon` and `equipment.staff` are read as right-hand fallbacks. An ordinary attack uses the right hand. Only a skill explicitly declaring the left hand and a compatible item type may use the off-hand; if the item is absent or incompatible, that skill is unavailable. With a weapon or staff in both hands, each item's rating is independently reduced to 65%, not added to the other hand. Dual wield applies -10 percentage points of accuracy and -20% physical and magical tracking. Staff-based attack, healing, and shield output uses one selected staff multiplier and receives the same 65% per-item reduction; single-hand equipment is unaffected. The off-hand field is optional/additive and introduces no save migration.
+
+Non-SSR Healers can recover living and downed characters, stabilize, cleanse, prevent death, and treat injuries, but cannot resurrect true-dead/defeated characters. True resurrection is reserved for the SSR Divine Sacred Beast. Healer shields last exactly one turn. Before S rank, shield targets are self, one ally, or up to three allies; party-wide Healer shields require S rank or higher.
+
+The SSR-only mechanics use existing combat and world-state pipelines:
+- Shadow Monarch captures eligible defeated creatures as Shadows, tracks active/unsummoned pools, uses a higher summon cost and a cheaper 35%-HP restoration after defeat, falls back to unsummoned when restoration is unaffordable, and contributes active Shadows to world autoresolve.
+- Seal Knight of the Throne has five distinct Throned effects, including downed-only revival, fear/retreat, hostile-only execution, party protection, and Moon God phase changes. Temporary access to its wider skill pool is conditional on the enemy's total stat investment being higher.
+- Divine Sacred Beast has reversible Divine Wolf equipment/form state, one-turn Aegis effects, Banish Undead, injury recovery, and true resurrection.
+- Tang Sect has Blue Grass scaling capped at 50%, one 35%-HP free revival, and a four-turn Time Freeze.
+- Arbiter has five distinct guaranteed-hit domains with actual restrictions, including target lock and Equal Sacrifice's attack prohibition.
+- Sword God maintains consecutive-hit pressure against one target, resetting on target change or two idle turns, and has its Cleave finisher.
+- Menace uses a Pistol/Axe dual-wield loadout, dodge/parry advantage, and Stamina-only skills.
+
+No schema version, IndexedDB version, cloud-save format, or migration change accompanies this extension.
+
+
+### Approved S-rank class extension
+
+The class loader applies `GameClassCatalogueExtension` to the decoded catalogue after either the remote 240-row compressed source or the bundled offline fallback is loaded. The base compressed asset remains a 240-class source; the resulting live catalogue and direct test catalogues are extended to exactly 271 unique IDs. The extension is idempotent for an already extended 271-row catalogue and rejects unexpected source counts or duplicate IDs.
+
+Every new S-rank identity has its own starting Magic/Mana/Body/Power/Knowledge ranks, five-stat investment order, ten named Active skills, ten named Passives, five named Ultimates, allowed weapon preferences, personality descriptor, and individualized tactical playstyle. The playstyle controls existing formation, movement, action, target, survival, teamwork and tactical preferences; it does not create a separate AI subsystem.
+
+All 31 kits use existing resources (HP, Stamina, Mana and BP), existing weapon types and existing status IDs. They do not register new statuses, custom mechanics, class-specific resources or bespoke Ultimate handlers. All new Ultimates use the standard Ultimate resolver. Mages do not heal; Healers use existing healing, cleansing, one-turn shield, injury repair and downed-recovery rules only; they cannot revive truly dead/defeated characters. Time manipulation and true resurrection remain exclusive to SSR classes.

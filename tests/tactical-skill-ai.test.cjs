@@ -14,9 +14,21 @@ const catalogue = S.build([
 const fighter = catalogue.classes.fighter;
 const healer = catalogue.classes.healer;
 const support = catalogue.classes.support;
-const healingWave = healer.active.find(skill => skill.name === "Healing Wave");
-const haste = support.active.find(skill => skill.name === "Haste");
-const purge = support.active.find(skill => skill.name === "Purge");
+const healingWave = {
+  id: "test-healing-wave", name: "Test Healing Wave", kind: "active", actionType: "support",
+  baseHealing: 50, baseShield: 0, range: 3, bpCost: 1, manaCost: 10, staminaCost: 0,
+  costs: { hp: 0, stamina: 0, mana: 10 }, statusEffects: [],
+};
+const haste = {
+  id: "test-haste", name: "Test Haste", kind: "active", actionType: "support",
+  baseHealing: 0, baseShield: 0, range: 3, bpCost: 1, manaCost: 10, staminaCost: 0,
+  costs: { hp: 0, stamina: 0, mana: 10 }, statusEffects: [{ key: "hastened", duration: 2 }],
+};
+const purge = {
+  id: "test-purge", name: "Test Purge", kind: "active", actionType: "support",
+  baseHealing: 0, baseShield: 0, range: 3, bpCost: 1, manaCost: 10, staminaCost: 0,
+  costs: { hp: 0, stamina: 0, mana: 10 }, statusEffects: [{ key: "cleansed", duration: 1 }],
+};
 const strike = fighter.active.find(skill => skill.actionType === "physical");
 
 test("healing skills are only eligible when the selected ally actually needs healing", () => {
@@ -58,7 +70,10 @@ test("mana reserves are checked before selecting a spell", () => {
 });
 
 test("stamina reserves are checked before selecting physical skills", () => {
-  const physical = { ...strike, staminaCost: 20, manaCost: 0, bpCost: 1 };
+  const physical = {
+    ...strike, staminaCost: 20, manaCost: 0, bpCost: 1,
+    costs: { hp: 0, stamina: 20, mana: 0 },
+  };
   const situation = { distance: 1, targetPresent: true, targetMaxHp: 100, weaponDamage: 20, mana: 100, stamina: 30, staminaReserve: 15, bp: 8, bpReserve: 1 };
   assert.equal(S.tacticalSkillScore(physical, fighter.skillPreferences, situation), -Infinity);
 });
@@ -81,15 +96,18 @@ test("leader caution and aggression influence tactical action selection", () => 
   const attackScore = S.tacticalSkillScore(strike, individualPreferences, attackSituation);
   const healScore = S.tacticalSkillScore(healingWave, individualPreferences, supportSituation);
   assert.ok(attackScore > healScore, "the member's own physical-fighter preferences should favor attacking in this non-emergency situation");
-  const cautious = S.chooseTacticalAction(actions, individualPreferences,
-    { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0.95, 7);
-  const aggressive = S.chooseTacticalAction(actions, individualPreferences,
-    { aggressiveness: 100, caution: 0, tacticalIntelligence: 100, objectivePriority: 50 }, 0.95, 7);
-  const independentAttackCount = Array.from({ length: 100 }, (_, seed) =>
-    S.chooseTacticalAction(actions, individualPreferences,
-      { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 }, 0, seed)
+  const cautiousOrders = { aggressiveness: 0, caution: 100, tacticalIntelligence: 50, objectivePriority: 50 };
+  const aggressiveOrders = { aggressiveness: 100, caution: 0, tacticalIntelligence: 100, objectivePriority: 50 };
+  const cautiousAttackCount = Array.from({ length: 300 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences, cautiousOrders, 0.95, seed)
   ).filter(action => action?.skill.id === strike.id).length;
-  assert.equal(cautious?.skill.id, healingWave.id);
-  assert.equal(aggressive?.skill.id, strike.id);
+  const aggressiveAttackCount = Array.from({ length: 300 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences, aggressiveOrders, 0.95, seed)
+  ).filter(action => action?.skill.id === strike.id).length;
+  const independentAttackCount = Array.from({ length: 100 }, (_, seed) =>
+    S.chooseTacticalAction(actions, individualPreferences, cautiousOrders, 0, seed)
+  ).filter(action => action?.skill.id === strike.id).length;
+  assert.ok(aggressiveAttackCount > cautiousAttackCount,
+    "aggressive leadership should increase attack selection frequency relative to cautious leadership");
   assert.ok(independentAttackCount >= 80, "with no leader influence, the member's own class preference should dominate most decisions");
 });

@@ -2411,3 +2411,65 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 - Earlier Actions runs confirmed JavaScript syntax checks and embedded HTML-script checks, but their full test runs reported failures. Fixes were made for the F-rank non-catalogue fallback, special government-head profile, class-specific population rank accounting, custom class compatibility, and the revised Vlad/Aura Knight expectations.
 - **The final branch head has not yet received a verified successful full CI run.** GitHub Actions did not start a new run for subsequent connector-authored commits, even after reopening the pull request. Do not interpret the older CI result as acceptance of the final commit. Final merge remains pending a successful full test run and review.
 
+## 2026-12-29 — Recover upper-rank classes, SSR mechanics and dual wielding
+
+**Status:** Implemented and full configured CI passed on the final gameplay source head.  
+**Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
+**Recovery PR:** [#54 — Recover upper-rank classes, SSR mechanics and dual-wield combat](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/54) (draft; not merged).  
+**Recovery branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
+
+### Implemented scope
+
+- Ported the 240-class catalogue, per-class skill profiles, upper-rank class progression, and Black Swordsman identity from the unfinished PR #52 branch onto current `main`, preserving the merged mainline 185-class profile/Veterancy work and Vlad Soara S+ story progression.
+- Implemented and integrated right-hand-default / explicitly selected left-hand dual wielding, 65% per-hand equipment rating, accuracy and tracking penalties, compatible off-hand validation, and selected-staff scaling for magical damage, healing, and shields.
+- Reconciled Healer downed recovery with the true-death resurrection boundary, one-turn shields, and S-rank-or-higher party-wide shielding.
+- Repaired SSR runtime paths for Shadow Monarch lifecycle/world autoresolve, Seal Knight revival/protection/execution behavior, Divine Sacred Beast Aegis/Banish/resurrection/form handling, Tang Sect free revival and Blue Grass/time-freeze, Arbiter domains/target locks, Sword God hit tracking/finisher, and Menace dual-wield/dodge behavior.
+- Added `tests/dual-wield-integration.test.cjs` and `tests/ssr-class-mechanics.test.cjs`, strengthened `tests/class-skill-design.test.cjs`, and included the focused suites in `.github/workflows/tactical-skill-ai.yml`.
+- Updated `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` with the confirmed catalogue and combat rules. No save migration, schema version, IndexedDB version, or cloud protocol change was made.
+
+### Validation and corrective work
+
+- The first PR Actions run (#2089, tested head `993a398a2d3aa1c1fc0fef77272247b1369da988`) passed both JavaScript syntax checks and the embedded dungeon UI script syntax check, but its test step reported **515 passed / 16 failed**. The failures exposed a missing Black Swordsman mechanic-profile initialization, a legacy class-roster profile reference, an S-rank promotion edge case for isolated catalogues with no higher-rank candidate, and brittle tactical-AI tests coupled to old display skill names.
+- Subsequent Actions runs isolated and corrected additional errors in upper-rank skill generation, dual-wield calculations/tests, Divine Sacred Beast skill-slot mapping, the standard Ultimate damage path, and Healer/natural-attack assertions.
+- Final gameplay source head `de3d8155d079d224c05cb9e5c921358cf7ca4c76` passed GitHub Actions run [#52610205292](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52610205292): **660 passed, 0 failed**. JavaScript syntax, embedded dungeon UI syntax, and the complete test step all passed.
+- The final comparison against `main` reports the recovery branch is 43 commits ahead and **0 behind**, with merge base at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`. The merged mainline 185-class profiles/Veterancy and Vlad progression remain preserved. The expanded rank ladder intentionally replaces the four earlier base-rank/S+ specialization lines.
+- PR #54 remains a draft and has not been merged. Do not merge until the diff is reviewed against this recovery specification.
+
+### Compatibility boundary
+
+No save-format version, IndexedDB schema/version, cloud-save protocol, destructive conversion, or migration was introduced. Existing `equipment.weapon` and `equipment.staff` remain the right-hand fallback; off-hand data is optional/additive. Current-main Vlad progression and the merged 185-class profiles/Veterancy implementation remain preserved.
+
+
+## 2026-12-29 — Add 31 themed S-rank Adventurer classes
+
+**Status:** Implemented and validated on the recovery branch; configured full CI passed.  
+**Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
+**Branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.  
+**Pull request:** #54 remains draft and unmerged.
+
+### Implemented
+
+- Added the 31 identities explicitly approved in this chat, all class rank S: five Tank, five Physical Fighter, five Ranged Fighter, five Mage, five Healer and six Support.
+- Added 31 individually authored class profiles in `class-skill-profiles.js`. Each has five starting stat ranks (Magic/Mana/Body/Power/Knowledge), a unique five-stat investment order, ten named Actives, ten named Passives, five named Ultimates, current weapon-type preferences, a written temperament and an individually derived AI playstyle/skill-preference profile.
+- Class skill effects use the current action types, standard skill/Ultimate builder, existing resources and existing status IDs. No new status, resource pool, class mechanic handler or bespoke Ultimate resolver was added.
+- Added `GameClassCatalogueExtension` as an additive data-owned extension. `class-catalogue.js` applies it after decoding either the 240-row remote catalogue or 240-row bundled fallback, checks the 271-row count and validates class-ID uniqueness. The compressed base catalogue remains unchanged at 240; the live and test catalogue is 271.
+- Updated the `dev.html` class profile/loader cache keys.
+- Updated direct catalogue consumers in player creation, named Adventurer, SSR, Vlad, diplomacy roster, world autoresolve and Veterancy test suites so each builds the same extended class catalogue.
+- Added the 31-class structural and mechanic-boundary audit to `tests/class-skill-design.test.cjs`, plus real playstyle/weapon preference attachment coverage in `tests/named-adventurers.test.cjs`.
+- Updated `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and the current task section in `IMPLEMENTATION_SPEC.md`.
+
+### Constraints preserved
+
+- All 31 remain class rank S; their individual starting stat ranks remain independently authored F–S values and are not automatically promoted to S.
+- Weapon preferences use existing catalogue types. Class AI uses existing playstyle preference fields.
+- Costs use only HP, Stamina, Mana and BP. Skills use already registered statuses and existing targeting/action/standard Ultimate behavior.
+- Mage skills do not heal. Healers can perform only the existing recovery actions, downed stabilization/recovery, cleansing, injury repair and one-turn shields; they do not resurrect truly dead/defeated characters.
+- No new class controls, stops, rewinds, reverses or otherwise manipulates time. True resurrection and time manipulation remain SSR-exclusive.
+- No save format/version, IndexedDB schema/version, cloud protocol or migration change.
+
+### Validation status
+
+- Source-level checks confirmed that all 31 selected skill archetypes already exist in `skill-system.js` and all preferred weapon types belong to the existing weapon-type catalogue.
+- The new focused tests assert the 31 IDs, category/rank, individualized stats/priorities, exact 10/10/5 skill pools, descriptions, known status IDs, existing weapon types, standard Ultimate effects, category restrictions and the SSR-only resurrection/time boundary. The named-Adventurer suite tests attachment through the engine's existing class-playstyle and weapon-preference functions.
+- **Final GitHub Actions validation passed:** run [#52625638070](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625638070) on gameplay source head `f7b7a58c9adf3f4b391dc3f6ba301cde53145c86`: **662 tests passed, 0 failed**. JavaScript source syntax and embedded dungeon UI syntax checks both passed. The run includes catalogue remote/fallback loading, all 31 authored-profile checks, AI playstyle/equipment attachment, the pre-existing 240-class profile/progression tests, dual wield and SSR coverage.
+- No manual browser playthrough has been performed for this extension. Automated CI is green; interactive browser gameplay still has not been manually exercised.
