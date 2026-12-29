@@ -8125,8 +8125,11 @@ function blockRatingFor(unit,category="melee") {
   function updateBattleClearState(b) {
     const cleared=b.enemies.every(e=>["defeated","captured","escaped","dead"].includes(e.status));
     if(cleared&&b.partyState&&Array.isArray(b.partyState.lootCollected)&&b.partyState.lootCollected.length&&!b.partyState.lootStatus){
-      b.partyState.lootStatus=(b.partyState.escapedIds||[]).length?"retained_by_party":"lost_on_party_wipe";
-      b.log.unshift(b.partyState.lootStatus==="retained_by_party"?"The surviving party escaped with its collected loot.":"The party was wiped out; its collected loot was lost.");
+      const partySurvived=(b.enemies||[]).some(member=>
+        ["active","escaped"].includes(String(member.status||""))&&Number(member.hp)>0
+      );
+      b.partyState.lootStatus=partySurvived?"retained_by_party":"lost_on_party_wipe";
+      b.log.unshift(partySurvived?"The surviving party retained its collected dungeon loot.":"The party was wiped out; its collected loot was lost.");
     }
     if(cleared&&!b.infiniteBP){b.infiniteBP=true;b.bp=Number.MAX_SAFE_INTEGER;b.bpMax=Number.MAX_SAFE_INTEGER;b.log.unshift("All enemies have fled, died, or been captured. Battle Points are now unlimited. Choose End Battle when ready.");}
     return cleared;
