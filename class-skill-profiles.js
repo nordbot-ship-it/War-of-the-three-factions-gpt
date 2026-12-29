@@ -4660,6 +4660,7 @@
   Object.assign(classMechanicProfiles.tang_sect,{weaponTypes:["War Hammer"]});
   Object.assign(classMechanicProfiles.harbinger_of_annihilation,{weaponTypes:["Staff"],affinity:"dark"});
   Object.assign(classMechanicProfiles.singularity_sovereign,{weaponTypes:["Staff"]});
+  classMechanicProfiles.black_swordsman=classMechanicProfiles.black_swordsman||{};
   Object.assign(classMechanicProfiles.black_swordsman,{weaponTypes:["Great Sword"]});
   Object.assign(classMechanicProfiles.arbiter_of_the_covenant,{weaponTypes:["Staff"],ultimateScopes:"SSSSS"});
   classMechanicProfiles.barren_fang = {...(classMechanicProfiles.barren_fang||{}),dualWieldWeaponTypes:["Long Sword","Long Sword"],leftHandSkillSlots:[2,4,7],weaponTypes:["Long Sword"]};
