@@ -904,6 +904,11 @@
       ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])].filter(id=>!replaced.has(id));
     return ids.map(id=>findSkill(catalogue,id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
   }
+  function getUnlockedPassives(character,catalogue){
+    const p=character?.classProgression||{},replaced=new Set(p.replacedSkillIds||[]);
+    return [...new Set(p.unlockedPassives||[])].filter(id=>!replaced.has(id))
+      .map(id=>findSkill(catalogue,id)).filter(skill=>skill&&skill.kind==="passive");
+  }
   function calculateOverallRankFromStatRanks(statRanks={}){
     const order=["F","E","D","C","B","A","S"];
     const values=["Magic","Mana","Body","Power","Knowledge"].map(stat=>order.indexOf(String(statRanks[stat]||"F").toUpperCase())).sort((a,b)=>b-a);
@@ -1000,5 +1005,5 @@
       staffMultiplier,magicMultiplier
     };
   }
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,CLASS_SKILL_ARCHETYPES,skillArchetypeFor,build,makeClassRoster,categoryOf,preferredWeaponTypesForClass,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,applyAdventurerVeterancyReplacements,resolveValues,resolveSkillCosts,canAffordSkillCosts,staffEffectMultiplier,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,CLASS_SKILL_ARCHETYPES,skillArchetypeFor,build,makeClassRoster,categoryOf,preferredWeaponTypesForClass,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,getUnlockedPassives,applyAdventurerVeterancyReplacements,resolveValues,resolveSkillCosts,canAffordSkillCosts,staffEffectMultiplier,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
 })();
