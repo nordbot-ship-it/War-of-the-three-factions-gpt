@@ -1670,6 +1670,476 @@
   profiles["grand_manipulator"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
   profiles["fate_weaver"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"S"};
   profiles["fate_weaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
+  const customSkillNames = {
+  "black_swordsman": {
+    "a": [
+      "Black Iron Cleave",
+      "Grim Edge",
+      "Berserker's Advance",
+      "Dragonslayer Swing",
+      "Armour Splitter",
+      "Guts' Guard Break",
+      "Heavy Pursuit",
+      "Battering Arc",
+      "Crushing Finish",
+      "Black Sword Tempest"
+    ],
+    "p": [
+      "Greatsword Weight Control",
+      "Iron Grip",
+      "Pain-Enduring Resolve",
+      "Heavy-Step Balance",
+      "Armour Reading",
+      "Counterweight Training",
+      "Cleave Efficiency",
+      "Impact Conditioning",
+      "Battlefield Awareness",
+      "Unyielding Pursuit"
+    ],
+    "u": [
+      "Black Blade Cataclysm",
+      "Armour-Breaking World",
+      "Berserker's Last Stand",
+      "Dragonfall Cleave",
+      "Black Swordsman's Judgement"
+    ]
+  },
+  "barren_fang": {
+    "a": [
+      "Barren Fang Draw",
+      "Silencing Crosscut",
+      "Spellbreaker Lunge",
+      "Fang's Double Strike",
+      "Disrupting Edge",
+      "Mute the Caster",
+      "Stunning Reversal",
+      "Twin Fang Flurry",
+      "Skillbreaker Slash",
+      "Barren Execution"
+    ],
+    "p": [
+      "Twin-Sword Rhythm",
+      "Dual-Edge Alignment",
+      "Disruption Timing",
+      "Silence Recognition",
+      "Spellcaster Reading",
+      "Weapon Transition",
+      "Stamina Discipline",
+      "Evasive Footwork",
+      "Target Interrupt Sense",
+      "Barren Resolve"
+    ],
+    "u": [
+      "Twin Fang Tempest",
+      "Silence of the Blade",
+      "The Spellbreaker",
+      "Fangstorm Execution",
+      "World of the Barren Edge"
+    ]
+  },
+  "singularity_sovereign": {
+    "a": [
+      "Red: Reversal",
+      "Blue: Attraction",
+      "Hollow Purple",
+      "Limitless Pulse",
+      "Cursed Technique Red",
+      "Blue Compression",
+      "Violet Rupture",
+      "Infinity Lance",
+      "Crushing Blue",
+      "Hollow Break"
+    ],
+    "p": [
+      "Limitless Calculus",
+      "Cursed Energy Control",
+      "Spatial Awareness",
+      "Mana Circulation",
+      "Technique Precision",
+      "Barrier Focus",
+      "High-Speed Casting",
+      "Perception Mastery",
+      "Arcane Efficiency",
+      "Limitless Composure"
+    ],
+    "u": [
+      "Limitless",
+      "Hollow Purple: Maximum",
+      "Infinity",
+      "Cursed Technique: Reversal",
+      "Domain of the Limitless"
+    ]
+  },
+  "harbinger_of_annihilation": {
+    "a": [
+      "Annihilation Bolt",
+      "Mana Erasure",
+      "Stamina Devour",
+      "Obliteration Lance",
+      "Blackout Curse",
+      "Ruinous Detonation",
+      "Bodypart Rend",
+      "Durability Ruin",
+      "Abyssal Consumption",
+      "Total Erasure"
+    ],
+    "p": [
+      "Annihilation Focus",
+      "Dark Affinity",
+      "Mana Siphoning",
+      "Stamina Drain Control",
+      "Body-Part Precision",
+      "Durability Reading",
+      "Spell Intensity",
+      "Ruinous Efficiency",
+      "Enemy Weakness Reading",
+      "Harbinger's Resolve"
+    ],
+    "u": [
+      "Total Annihilation",
+      "Darkness Beyond Form",
+      "Obliteration of the Host",
+      "Black Sun Erasure",
+      "World of Utter Ruin"
+    ]
+  },
+  "heaven_s_bastion": {
+    "a": [
+      "Heavenly Shield",
+      "Celestial Ward",
+      "Seraphic Barrier",
+      "Sanctuary Pulse",
+      "Heaven's Aegis",
+      "Radiant Bulwark",
+      "Protective Benediction",
+      "Guardian Light",
+      "Sacred Intercession",
+      "Bastion of Heaven"
+    ],
+    "p": [
+      "Magical Shielding",
+      "Barrier Efficiency",
+      "Mana Circulation",
+      "Ally Protection",
+      "Divine Focus",
+      "Shield Timing",
+      "Ward Strength",
+      "Threat Awareness",
+      "Sacred Resolve",
+      "Bastion Discipline"
+    ],
+    "u": [
+      "Heaven's Bastion",
+      "Sanctuary of Ten Thousand",
+      "Aegis of the Heavens",
+      "Celestial Shelter",
+      "World of the Protected Host"
+    ]
+  },
+  "chrono_medic": {
+    "a": [
+      "Emergency Stabilisation",
+      "Critical Dressing",
+      "Precision Suture",
+      "Deep-Wound Repair",
+      "Trauma Relief",
+      "Fracture Setting",
+      "Vital Organ Support",
+      "Pain Management",
+      "Rapid Triage",
+      "Complete Recovery"
+    ],
+    "p": [
+      "Medical Timing",
+      "Anatomical Precision",
+      "Steady Hands",
+      "Wound Recognition",
+      "Triage Discipline",
+      "Restoration Efficiency",
+      "Emergency Calm",
+      "Surgical Knowledge",
+      "Mana Economy",
+      "Medic's Resolve"
+    ],
+    "u": [
+      "Grand Triage",
+      "The Perfect Operation",
+      "Life-Saving Procedure",
+      "Field Hospital",
+      "The Final Necessary Stitch"
+    ]
+  },
+  "the_oppressor": {
+    "a": [
+      "Ability Seal",
+      "Casting Interruption",
+      "Silence Brand",
+      "Action Suppression",
+      "Crippling Edict",
+      "Skill Lock",
+      "Suppression Pulse",
+      "Weakness Decree",
+      "Mute the Host",
+      "Absolute Oppression"
+    ],
+    "p": [
+      "Suppression Stability",
+      "Interruption Timing",
+      "Casting Pattern Recognition",
+      "Debuff Precision",
+      "Mana Economy",
+      "Enemy Skill Reading",
+      "Silence Duration",
+      "Control Focus",
+      "Action Denial",
+      "Oppressor's Resolve"
+    ],
+    "u": [
+      "Silence of the Battlefield",
+      "The Sealed Arsenal",
+      "No Second Action",
+      "Suppression Field",
+      "World Without Skills"
+    ]
+  },
+  "seal_knight_of_the_throne": {
+    "a": [
+      "Royal Challenge",
+      "Throneward Slash",
+      "Radiant Taunt",
+      "Crowned Guard",
+      "Sovereign Intercept",
+      "Divine Reprisal",
+      "Seal of Protection",
+      "Royal Aegis",
+      "Throne's Command",
+      "Judgment of the Crown"
+    ],
+    "p": [
+      "Royal Command",
+      "Party Leadership",
+      "Inspired Presence",
+      "Divine Defence",
+      "Shield Discipline",
+      "Threat Assessment",
+      "Oathbound Endurance",
+      "Interception Timing",
+      "Sovereign Resolve",
+      "Throne Mastery"
+    ],
+    "u": [
+      "Throne of Eternity and Creation",
+      "Throne of Fear and Sorrow",
+      "Throne of Doom and Slaughter",
+      "Throne of Protection and Compassion",
+      "Throne of Law and Order"
+    ]
+  },
+  "sword_god": {
+    "a": [
+      "Sword Rain",
+      "Blade Cyclone",
+      "Heaven-Cutting Draw",
+      "Apex Severance",
+      "Godspeed Crosscut",
+      "Longsword Tempest",
+      "Crescent Reversal",
+      "Dragon's Verdict",
+      "Sword Aura",
+      "Cleave"
+    ],
+    "p": [
+      "Sword God Rhythm",
+      "Consecutive Edge",
+      "Target Focus",
+      "Dual Longsword Mastery",
+      "Aura Control",
+      "Perfect Measure",
+      "Stamina Efficiency",
+      "Flanking Instinct",
+      "Precision Footwork",
+      "Sword Saint's Resolve"
+    ],
+    "u": [
+      "Sword Rain: Heavenfall",
+      "Blade Cyclone: Godstorm",
+      "World of the Burning Edge",
+      "Sword God's Judgment",
+      "Cleave of the Sword God"
+    ]
+  },
+  "menace": {
+    "a": [
+      "Headshot",
+      "Critical Shot",
+      "Crippling Shot",
+      "Second Wind",
+      "Grenade Toss",
+      "Hatchet Strike",
+      "Hatchet Throw",
+      "Flashbang",
+      "Combat Dash",
+      "Final Revolver"
+    ],
+    "p": [
+      "Quickdraw Reflex",
+      "Pistol Mastery",
+      "Hatchet Flow",
+      "Evasive Reflex",
+      "Parry Timing",
+      "Target Acquisition",
+      "Recoil Control",
+      "Body Conditioning",
+      "Stamina Economy",
+      "Flanker Instinct"
+    ],
+    "u": [
+      "Final Revolver",
+      "Menace's Barrage",
+      "Deadly Crossfire",
+      "Hatchet Execution",
+      "World of the Last Shot"
+    ]
+  },
+  "shadow_monarch": {
+    "a": [
+      "Shadow Extraction",
+      "Dagger Severance",
+      "Shadow Step",
+      "Umbral Lance",
+      "Raise the Fallen",
+      "Shadow Bind",
+      "Darkened Backstab",
+      "Monarch's Command",
+      "Shadow Assault",
+      "Arise"
+    ],
+    "p": [
+      "Shadow Command",
+      "Dark Affinity",
+      "Dagger Precision",
+      "Mana Reservoir",
+      "Shadow Cohort Control",
+      "Predator's Instinct",
+      "Monarch's Presence",
+      "Umbral Focus",
+      "Kill Memory",
+      "Army Discipline"
+    ],
+    "u": [
+      "Army of Shadows",
+      "Arise: Shadow Host",
+      "Monarch's Shadow",
+      "Nightfall Army",
+      "World of the Shadow Throne"
+    ]
+  },
+  "divine_sacred_beast": {
+    "a": [
+      "Divine Wolf Transformation",
+      "Sacred Paw",
+      "Lunar Pounce",
+      "Healing Howl",
+      "Radiant Mend",
+      "One-Turn Aegis",
+      "Packwide Aegis",
+      "Banish Undead",
+      "Severed Limb Restoration",
+      "Divine Bite"
+    ],
+    "p": [
+      "Wolfhide Resistance",
+      "Divine Healing",
+      "Mana Mastery",
+      "Natural Weapon Training",
+      "Protective Instinct",
+      "Injury Restoration",
+      "Sacred Beast's Senses",
+      "Blessed Endurance",
+      "Pack Guardian",
+      "Holy Resolve"
+    ],
+    "u": [
+      "Divine Wolf Ascendance",
+      "Resurrection of the Faithful",
+      "Sanctuary of the Sacred Beast",
+      "Heavenly Banishment",
+      "World of Divine Life"
+    ]
+  },
+  "tang_sect": {
+    "a": [
+      "Blue Grass Bind",
+      "Ten Thousand Strikes",
+      "Hammer to the Anvil",
+      "Reverberating Smash",
+      "Venomous Web",
+      "Poison Bloom",
+      "Thousand Vines",
+      "Crushing Hammer",
+      "Blue Grass Prison",
+      "Toxic Rupture"
+    ],
+    "p": [
+      "Blue Grass Control",
+      "Poison Potency",
+      "War Hammer Mastery",
+      "Control Duration",
+      "Plant Resonance",
+      "Fast Footwork",
+      "Vulnerability Reading",
+      "Venom Efficiency",
+      "Free Revival",
+      "Tang Sect Discipline"
+    ],
+    "u": [
+      "Frozen Time",
+      "Blue Grass Domain",
+      "Poisoned Thousand Webs",
+      "Heaven-Shaking Hammer",
+      "World of Tang Sect"
+    ]
+  },
+  "arbiter_of_the_covenant": {
+    "a": [
+      "Kneel",
+      "Overclock Edict",
+      "Unbroken Clause",
+      "Absolute Focus",
+      "Silent Judgment",
+      "Shared Burden",
+      "Restricted Advance",
+      "Oath of Exhaustion",
+      "Covenant of Precision",
+      "Equal Sacrifice"
+    ],
+    "p": [
+      "Covenant Arithmetic",
+      "Restriction Efficiency",
+      "Mana Economy",
+      "Ally Cost Management",
+      "Debuff Precision",
+      "Command Authority",
+      "Risk Assessment",
+      "Condition Timing",
+      "Battlefield Judgment",
+      "Arbiter's Resolve"
+    ],
+    "u": [
+      "Domain Expansion - Certain Verdict",
+      "Domain Expansion - Stillness",
+      "Domain Expansion - Exposure",
+      "Domain Expansion - Unbroken",
+      "Domain Expansion - Equal Sacrifice"
+    ]
+  }
+};
+  for (const [id, names] of Object.entries(customSkillNames)) {
+    if (!profiles[id]) continue;
+    profiles[id].activeSkillNames = names.a;
+    profiles[id].passiveSkillNames = names.p;
+    profiles[id].ultimateSkillNames = names.u;
+  }
   if (typeof window !== "undefined") window.GameClassSkillProfiles = profiles;
   if (typeof module !== "undefined" && module.exports) module.exports = profiles;
 })();
