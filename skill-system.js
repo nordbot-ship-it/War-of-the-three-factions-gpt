@@ -963,7 +963,8 @@
       next.className==="Aura Knight"&&String(old.rank).toUpperCase()==="E"&&String(next.rank).toUpperCase()==="S";
     const oldIndex=RANKS.indexOf(old.rank),newIndex=RANKS.indexOf(next.rank);
     if(newIndex<=oldIndex||newIndex>oldIndex+3&&!namedVladException)throw new Error("Specialization must advance one to three class ranks.");
-    p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50});
+    p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50,
+      statRanks:{...(unit.statRanks||{})}});
     p.classUnlocks.push({classId:next.classId,level:1,specializedAt:50});
     p.currentClassId=next.classId;p.currentClassLevel=1;p.characterLevel=Math.max(50,Number(totalLevel)||50);
     unit.classId=next.classId;unit.className=next.className;unit.classCategory=next.category;unit.classRank=next.rank;
