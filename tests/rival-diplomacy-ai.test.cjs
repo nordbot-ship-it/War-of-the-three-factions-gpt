@@ -603,3 +603,72 @@ test("rival Open Borders uses its own home country rather than the player's home
   assert.equal(countries["Neighbor Realm"].relationships["Player's March"], undefined,
     "Open Borders must not rewrite the player's diplomatic home-country relationship");
 });
+
+
+test("rival diplomatic country deltas preserve aid, actor-owned embassy/pacts, Open Borders and vassalage across Lord simulations", () => {
+  const first = makeRival({ id: "rival-demon-lord:shared-country-one" });
+  first.neighbor.factionAlignment = "neutral";
+  first.sim.relationships[first.leaderId + "::" + first.sim.player.id] = { trust: 100, bond: 100 };
+  first.sim.relationships[first.sim.player.id + "::" + first.leaderId] = { trust: 100, bond: 100 };
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const context = {
+    namedAdventurers: clone(first.sim.world.order.namedAdventurers),
+    orderCountries: clone(first.sim.world.order.countries || {}),
+    orderIntelCountries: clone(first.sim.world.intelligence.order.countries),
+    market: clone(first.sim.world.intelligence.market),
+    diplomacy: clone(first.sim.world.diplomacy),
+    homeCountriesByTerritory: {
+      "T-17": { id: "rival-home", name: "Rival Marches", neighborIds: ["neighbor"], territoryCount: 1 }
+    }
+  };
+  const firstLord = {
+    id: first.sim.player.id, homeTerritoryId: "T-17", territoryIds: ["T-17"],
+    nationalLeadership: first.sim.player.nationalLeadership,
+    personality: first.sim.player.personality, playstyle: first.sim.player.playstyle
+  };
+  RivalRunner.attachRivalDemonLordDiplomacyContext(first.sim, firstLord, context);
+  const aidBefore = Number(context.diplomacy.countries.neighbor.aidReceived?.gold) || 0;
+  E.applyDiplomacyAction(first.sim, {
+    type: "send_resource", countryId: "neighbor", resource: "gold", amount: 100
+  });
+  E.applyDiplomacyAction(first.sim, {
+    type: "establish_embassy", countryId: "neighbor"
+  });
+  first.sim.world.diplomacy.countries.neighbor.protectionPactsByActor[first.sim.player.id] = true;
+  const openBorders = E.applyDiplomacyAction(first.sim, {
+    type: "propose_treaty", countryId: "neighbor", treatyType: "open_borders"
+  });
+  assert.equal(openBorders.accepted, true);
+  E.applyDiplomacyAction(first.sim, {
+    type: "offer_vassalage", countryId: "neighbor"
+  });
+
+  RivalRunner.mergeRivalDemonLordSimulationWorldIntoContext(context, first.sim.world, first.sim.player.id);
+  const canonical = context.diplomacy.countries.neighbor;
+  assert.equal(canonical.aidReceived.gold, aidBefore + 100);
+  assert.equal(canonical.embassyActors[first.sim.player.id], true);
+  assert.equal(canonical.protectionPactsByActor[first.sim.player.id], true);
+  assert.equal(context.orderCountries["Neighbor Realm"].permitsForeignAdventurers, true);
+  assert.equal(context.orderCountries["Neighbor Realm"].relationships["Rival Marches"], "friendly");
+  assert.equal(context.orderCountries["Rival Marches"].relationships["Neighbor Realm"], "friendly");
+  assert.equal(context.namedAdventurers.countries.neighbor.subjectStatus, "vassal");
+  assert.equal(context.namedAdventurers.countries.neighbor.factionAlignment, "chaos");
+
+  const second = makeRival({ id: "rival-demon-lord:shared-country-two" });
+  const secondLord = {
+    id: second.sim.player.id, homeTerritoryId: "T-17", territoryIds: ["T-17"],
+    nationalLeadership: second.sim.player.nationalLeadership,
+    personality: second.sim.player.personality, playstyle: second.sim.player.playstyle
+  };
+  RivalRunner.attachRivalDemonLordDiplomacyContext(second.sim, secondLord, context);
+  second.sim.world.diplomacy.countries.neighbor.embassyActors[second.sim.player.id] = true;
+  second.sim.world.diplomacy.countries.neighbor.protectionPactsByActor[second.sim.player.id] = true;
+  second.sim.world.diplomacy.countries.neighbor.aidReceived.gold += 50;
+  RivalRunner.mergeRivalDemonLordSimulationWorldIntoContext(context, second.sim.world, second.sim.player.id);
+  assert.equal(context.diplomacy.countries.neighbor.aidReceived.gold, aidBefore + 150,
+    "aid received must accumulate rather than being copied only from the first Lord");
+  assert.equal(context.diplomacy.countries.neighbor.embassyActors[first.sim.player.id], true);
+  assert.equal(context.diplomacy.countries.neighbor.embassyActors[second.sim.player.id], true);
+  assert.equal(context.diplomacy.countries.neighbor.protectionPactsByActor[first.sim.player.id], true);
+  assert.equal(context.diplomacy.countries.neighbor.protectionPactsByActor[second.sim.player.id], true);
+});
