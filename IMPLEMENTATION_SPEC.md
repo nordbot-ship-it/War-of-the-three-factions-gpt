@@ -1,3 +1,48 @@
+## Additional named story Adventurers — Tang San, Ryomen Sukuna and Lappland Saluzzo (2026-12-29)
+
+These three characters extend the same approved story-character feature. They use the existing named Adventurer registry and the story-only normal/Veterancy SP allocator described above. They do not change generic Adventurer progression.
+
+### Tang San
+- One unique male named Adventurer per world, assigned to a Korean-origin country.
+- Starts in a randomly selected canonical **C-rank control-focused class**. Choose only from actual C-rank catalogue classes whose authored skills/playstyle make control a real focus; do not select a generic damage or pure-buff class. Persist the selected class ID for the lifetime of that world so reloads do not reroll his class.
+- Good moral disposition, consistent with the existing good story-character archetype.
+- Always prefers a **War Hammer** (use the exact weapon-family spelling from the item catalogue).
+- Follows Vlad's pre-level-50 Power/Body rank-balancing allocation, with Power receiving a point when the two ranks are tied.
+- At character level 50, deterministically specializes to SSR **Tang Sect**.
+- After level 50, all normal and Veterancy SP is invested only in Mana. No extra SP-per-level bonus is added.
+
+### Ryomen Sukuna
+- One unique male named Adventurer per world, assigned to a Japanese-origin country.
+- Starts in a randomly selected canonical **B-rank debuffer class**. Only classes whose actual authored skill kit is primarily debuffs/control are eligible. Persist the selected class ID per world.
+- Has a persistent bad/evil moral disposition; initialize his numeric morality at the evil end of the existing scale (target starting value 10). Ordinary random morality assignment must not turn him into a good-disposition character.
+- Always prefers a **Wand**, including after promotion.
+- Before level 50, rank-balance Mana and Magic, with Mana receiving the point when tied (the first stat in the pair wins ties).
+- At level 50, deterministically specializes to SSR **Arbiter of the Covenant**.
+- After level 50, allocate SP in repeating blocks of **10 Magic, then 10 Mana**. Persist the current stat and partial-block progress across save/load and character copies.
+- No extra SP-per-level bonus is added.
+
+### Lappland Saluzzo
+- One unique female named Adventurer per world. She must spawn in the **same Italian-origin country as Cellinia Texas**, not merely another Italian country.
+- Has a persistent neutral, slightly evil-leaning moral disposition; initialize numeric morality at 40 on the existing scale. Preserve the neutral/evil-leaning disposition through ordinary character initialization.
+- Starts as an **E-rank Swordsman** and always prefers dual-wielded **Long Swords** before and after specialization.
+- Always joins Cellinia Texas's existing Adventurer party. Ensure Cellinia is spawned/registered first; do not create a separate Lappland party. If no valid Cellinia party or sufficient reserve exists, fail safely rather than place Lappland in another party.
+- Maintain a minimum **60 Bond** between Lappland and Cellinia in the existing relationship records. Since relationships may be directional, ensure the stored bond is at least 60 in both directions unless the relationship model exposes one canonical mutual record.
+- Before level 50, rank-balance Magic and Body, with Magic receiving the point when tied.
+- At level 50, deterministically specializes to SS **Barren Fang**.
+- After level 50, allocate SP in a repeating cycle of **10 Magic, 10 Body, 10 Mana**. Persist the cycle's current stat and partial block progress across save/load and character copies.
+- No extra SP-per-level bonus is added.
+
+### Shared acceptance criteria for these additions
+- Each character spawns exactly once per world and remains registered after death; no respawn or duplicate on save/load.
+- Tang San's initial class is drawn only from verified C-rank control-focused canonical classes; Sukuna's is drawn only from verified B-rank debuffer canonical classes. Both selected IDs persist.
+- Character sex, country origin, weapon preference, morality disposition, class rank, and level-50 target class are correct.
+- Tang San, Sukuna and Lappland promotions are guaranteed by story identity at level 50 and do not depend on overall rank, probability or class-rank distance. Generic characters retain ordinary promotion restrictions.
+- SSR Tang Sect and Arbiter of the Covenant and SS Barren Fang retain upstream-authored five-stat profiles and rank identity. Barren Fang is SS; its profile supplies the intended dual-long-sword specialization.
+- Normal SP and Veterancy SP both follow each character's specified pre-/post-promotion rules. All three use ordinary SP award rates. Generic Adventurers continue using class-authored priorities.
+- Lappland joins Cellinia's party, the party's unique membership and country population counts remain correct, and the minimum Bond survives save/load and character/relationship copying.
+- Add tests for random class eligibility and per-world persistence, spawn uniqueness/no-respawn, country/party constraints, relationship Bond, guaranteed promotions, exact SP orders including partial cycles, weapon loadouts, save/load, and generic-adventurer isolation.
+- No save-format/version, IndexedDB schema/version, cloud protocol, or migration change is introduced.
+
 ## Current task — Four named story Adventurers and The Weakest Hunter class (2026-12-29)
 
 **Status:** Approved for implementation. Documentation-first branch created; gameplay implementation is gated on reconciling the upstream class-expansion PR #52 with current `main`.
