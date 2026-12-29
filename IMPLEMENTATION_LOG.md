@@ -1,3 +1,42 @@
+## 2026-12-28 — Complete remaining guild mission integrations
+
+**Status:** Implemented on PR #48's existing feature branch; validation rerun pending after two denomination-sensitive test expectation fixes. Not merged.
+**Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Finish the three remaining guild mission integrations”.
+**Baseline:** main commit 7d31df79c504f9c48f034f363104ad20a8a79ed1.
+**Branch:** feature/country-guild-economy-missions-20261228.
+**PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48).
+**Initial full-suite run:** [Run #52453363943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453363943) — 620 passed, 2 failed. Both failures were in the new assassination tests: the tests assumed rewards/refunds must remain in Copper even when the existing fixed-rate auto-conversion paid/refunded Silver. Runtime settlement already retained the full value; assertions were corrected to verify the denomination selected for party rewards and total Copper-equivalent value for guild refunds. Final CI validation is pending.
+
+### Implemented
+
+- Added guild-funded War Recruitment offers for existing active wars only. Generation/acceptance validates host-country participation, correct war side and opposing seat, expired declaration grace, a real enemy territory, and the canonical ten-outgoing-party-per-side limit. It dispatches through the existing guild request, party, expedition, war, and settlement records.
+- Existing country deployments, urgent territorial defence, Vengeance campaigns, and rival divine-war deployments remain intact. Open guild-recruitment reservations are excluded from their automatic dispatch loops to avoid double-booking. Accepted parties join the existing war participation record and apply existing volunteer infamy/reputation consequences. A war that ends during travel resolves/refunds through the ordinary operation settlement path.
+- Added marked-target records to each country's existing ORDER intelligence record. Marks are derived from confirmed identity facts in the country's existing Demon Lord, Vassal, and Adventurer dossiers; there is no guild-level mark, report, or dossier store.
+- Added stealth Assassination offers against living, located, marked Demon Lords, Adventurers, and Vassals. Candidate selection requires actual stealth-capable party members and prefers a qualifying stealth party across the host-country roster. An undetected success is required before canonical death handling; detection/failure leaves the target alive.
+- Added separate non-stealth High-Value Elimination offers for the same marked target classes. The mission uses ordinary combat against the named target and succeeds only when that target's death is confirmed, even if the wider battle is lost. Its reward multiplier is lower than the corresponding assassination multiplier.
+- Added canonical Vassal death handling without deleting the Vassal record, extended the existing country intelligence dossier buckets for Vassals, and connected the scheduler to canonical Adventurer/Vassal death callbacks. Demon Lord defeat routes through existing war/conquest handling.
+- Target mission settlement writes one idempotent country intelligence report, marks successful targets eliminated, releases the party through existing expedition settlement, and uses existing denomination-aware guild payment/refund and party reward balance paths.
+
+### Regression coverage added
+
+- War-recruitment grace period, outgoing-party cap, correct war ID/side, guild funding, and no duplicate ordinary war deployment.
+- Marked-target creation/ownership, stealth party preference, reward ordering, successful/detected assassination, denomination-aware payout/refund, target-only high-value elimination, and idempotent country report handling.
+- Existing scheduler/war tests remain part of the same GitHub Actions job.
+
+### Files changed for this follow-up
+
+- engine.js
+- world-raid-scheduler.js
+- index.html
+- tests/world-raid-scheduler.test.cjs
+- IMPLEMENTATION_SPEC.md
+- SYSTEMS.md
+- IMPLEMENTATION_LOG.md (this entry)
+
+**Persistence impact:** Target marks and mission records live in existing world/country-intelligence/request/operation state. No save version, IndexedDB schema, cloud protocol, or migration change. Guild and country wallets remain separate; denomination conversion preserves value.
+
+---
+
 ## 2026-12-29 — Country-funded guild economy and country-owned intelligence
 
 **Status:** Core implementation and regression suite validated on the feature branch; PR #48 remains draft and unmerged.  
