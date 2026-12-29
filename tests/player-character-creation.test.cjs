@@ -93,7 +93,7 @@ test("class catalogue retries HTTP 503 and supplies all starting skills from its
 
   const catalogue = await ready;
   assert.equal(requests, 3, "the remote catalogue request should use the bounded retry policy");
-  assert.equal(catalogue.classes.length, 272);
+  assert.equal(catalogue.classes.length, 273);
   assert.equal(browserWindow.GameClassCatalogLoaded, true);
   assert.equal(browserWindow.GameClassCatalogSource, "bundled-fallback");
   assert.match(browserWindow.GameClassCatalogFallbackReason, /503/);
@@ -116,7 +116,7 @@ test("class catalogue continues to prefer a valid remote response", async () => 
 
   const catalogue = await ready;
   assert.equal(requests, 1);
-  assert.equal(catalogue.classes.length, 272);
+  assert.equal(catalogue.classes.length, 273);
   assert.equal(browserWindow.GameClassCatalogLoaded, true);
   assert.equal(browserWindow.GameClassCatalogSource, "remote");
   assert.equal(browserWindow.GameClassCatalogFallbackReason, null);
