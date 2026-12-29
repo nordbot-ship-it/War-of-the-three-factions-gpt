@@ -4910,7 +4910,7 @@ function blockRatingFor(unit,category="melee") {
     applyVeterancyState(character);
     registry.adventurers[id]=character;
     if(options.governmentHead)registry.governmentHeads[id]=character;
-    if(window.GameSkillSystem&&window.GameSkillCatalogue)
+    if(window.GameSkillSystem&&window.GameSkillCatalogue?.classes?.[classId])
       window.GameSkillSystem.advance(character,1,window.GameSkillCatalogue);
     return character;
   }
