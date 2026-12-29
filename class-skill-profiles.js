@@ -4898,7 +4898,7 @@
       focus:"formation captain inspired by elite sci-fi infantry; shield-and-spear coordination, disciplined interception and tactical line control",
       prohibited:"No healing, mage artillery, time manipulation or resurrection",
       ultimate:"Centurion's Final Formation: rally the allied line, fortify its defenders and break an advancing hostile formation",
-      personality:"disciplined / decisive / dutiful / analytical",weaponTypes:["Sword and Shield","Spear","Rifle"],
+      personality:"disciplined / decisive / dutiful / analytical",weaponTypes:["Sword and Shield","Spear","War Hammer"],
       stats:{Magic:"D",Mana:"D",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"infantry",types:["support","physical","physical","physical","control","physical","support","physical","support","physical"],
       active:["Centurion's Signal","Shieldline Advance","Spearpoint Rotation","Lockstep Countermarch","Formation Breaker","Shield-Rim Punisher","Rally the Third Rank","Line-Holder's Cut","Centurion's Guard","Commander's Thrust"],
@@ -5135,7 +5135,7 @@
     },
     {
       id:"blood_rune_witch",name:"Blood Rune Witch",category:"Mage",rank:"S",archetype:"blood_magic",
-      focus:"dark ritual mage inspired by blood-rune fantasy; trades carefully measured existing HP/Mana costs for bleeding, cursed and withering magical attacks without adding a blood meter or rune inventory",
+      focus:"dark ritual mage inspired by blood-rune fantasy; uses existing Mana costs for bleeding, cursed and withering magical attacks without adding a blood meter or rune inventory",
       prohibited:"No physical weapon attacks, healing, new blood/rune resource, time manipulation or resurrection",
       ultimate:"Crimson Rune Cataclysm: a high-cost magical assault that bleeds, curses and weakens hostiles",
       personality:"solemn / cunning / meticulous / ruthless",weaponTypes:["Staff","Wand"],
