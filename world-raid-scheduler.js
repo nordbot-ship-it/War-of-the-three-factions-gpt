@@ -1160,14 +1160,18 @@
     const target=request.targetSiteId?(state.dungeonSites.find(item=>item.id===request.targetSiteId)||request.targetSiteSnapshot||null):null;
     const guild=request.guildId?engineState?.world?.intelligence?.order?.guilds?.[String(request.guildId)]:null;
     if(!forced&&(!guild||String(guild.countryId)!==String(country.id)||guildValueCopper(guild)<number(request.rewardValueCopper)))return null;
+    const paid=!forced&&request.rewardAmount>0?spendGuildCurrency(guild,request.rewardCurrency,request.rewardAmount):true;
+    if(!paid)return null;
     const expedition=dispatchParty(world,engineState,state,country,party,{
       mission:request.mission,targetSite:target,destinationTileId:request.destinationTileId,
       targetExpeditionId:request.targetExpeditionId,targetCountryId:request.targetCountryId,
       targetDemonLordId:request.targetDemonLordId,requestId:request.id,forced,rewardZenny:request.rewardZenny,
       rewardCurrency:request.rewardCurrency,rewardAmount:request.rewardAmount,rewardValueCopper:request.rewardValueCopper,guildId:request.guildId
     },day,options);
-    if(!expedition)return null;
-    if(!forced&&request.rewardAmount>0&&!spendGuildCurrency(guild,request.rewardCurrency,request.rewardAmount))return null;
+    if(!expedition){
+      if(!forced&&request.rewardAmount>0)refundGuildCurrency(guild,request.rewardCurrency,request.rewardAmount);
+      return null;
+    }
     request.status="accepted";request.acceptedPartyId=party.id;request.acceptedDay=day;
     request.expeditionId=expedition.id;
     party.worldRequestsAccepted++;
@@ -1278,7 +1282,10 @@
         const partyRequest=requestForCountry(state,country.id,party.id,day);
         schedulePartyDecision(state,party,partyRequest?.urgent?day:Math.max(day,number(party.nextWorldDecisionDay,day)));
       }
-      for(const party of Object.values(registry?.parties||{}))if(String(party.countryId)===String(country.id))assignPartyGuild(engineState,party,country);
+      for(const partyId of list(country.partyIds)){
+        const party=registry?.parties?.[String(partyId)];
+        if(party&&String(party.countryId)===String(country.id))assignPartyGuild(engineState,party,country);
+      }
       if(activeRequest||!parties.length){country.nextRaidDecisionDay=day+3;continue;}
       const leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
       const local=countryThreatState(state,country.id);
