@@ -1,6 +1,6 @@
 ## 2026-12-29 — First-year named story-character autobattle protection
 
-**Status:** Re-integrated onto the PR #54 updated main; combined-main CI passed. GitHub Actions run [52632929321](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52632929321), attempt 2: **667 passed, 0 failed, 0 skipped**. PR #55 is ready to merge.
+**Status:** Merged into main as PR #55 on 2026-12-29; merge commit `3265a6de963921c568557ff14ec97b6ce4e7b7fc`. Final PR-head GitHub Actions run [52633467086](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52633467086), attempt 2: **667 passed, 0 failed, 0 skipped**.
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “First-year named story-character autobattle protection”.
 **Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
 **Feature branch:** `feature/story-character-autobattle-protection-20261229`.
@@ -13,6 +13,8 @@
 - The integrated branch is 0 commits behind main and GitHub reports the pull request mergeable. The comparison contains only the eight intended files.
 - GitHub Actions run [52632929321](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52632929321), attempt 2, passed **667 tests, 0 failed, 0 skipped**. JavaScript syntax and embedded dungeon UI script syntax checks also passed.
 - The first attempt had one failure in the existing Aura Knight boss-damage assertion in `tests/player-character-creation.test.cjs`; a rerun of the same source commit passed all tests without source changes.
+- After recording the integration result in the spec/log, the final PR head `abdc27f67c53ef4290d54104da2c2538912d544f` passed run [52633467086](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52633467086), attempt 2: **667 passed, 0 failed, 0 skipped**. Its first attempt had one unrelated stochastic Uncaring Slime AI assertion failure in `tests/creature-evolution.test.cjs`; the retry passed with no source changes.
+- PR #55 was merged into main at `3265a6de963921c568557ff14ec97b6ce4e7b7fc`.
 
 ### Implemented
 

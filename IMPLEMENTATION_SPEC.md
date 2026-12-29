@@ -1,8 +1,10 @@
 ## Current task — First-year named story-character autobattle protection (2026-12-29)
 
-**Status:** Re-integrated onto the PR #54 updated main; GitHub Actions run 52632929321 (attempt 2) passed 667 tests, 0 failed, 0 skipped. PR #55 is ready to merge.
+**Status:** Merged into main as PR #55 on 2026-12-29 at commit `3265a6de963921c568557ff14ec97b6ce4e7b7fc`. Final PR-head run 52633467086 (attempt 2) passed 667 tests, 0 failed, 0 skipped.
 **Pull request:** [#55 — Protect registered story characters from first-year autobattle deaths](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/55).
-**Validated commit:** `7cbbc6d4d950cf8b4a5de25c1d5755759793e352`.
+**Original feature-branch validation commit:** `7cbbc6d4d950cf8b4a5de25c1d5755759793e352`.
+**Final integrated PR head:** `abdc27f67c53ef4290d54104da2c2538912d544f`.
+**Merged main commit:** `3265a6de963921c568557ff14ec97b6ce4e7b7fc`.
 **GitHub Actions PR-head run #2126:** [Run 52625454421](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625454421) — **638 passed, 0 failed, 0 skipped**. JavaScript syntax and embedded `index.html` / `dev.html` script syntax checks passed.
 **Original baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
 **Integration base:** `main` merge commit `718df1e8a8fc723cb19eb19645bb2510d8445b86` (PR #54).
