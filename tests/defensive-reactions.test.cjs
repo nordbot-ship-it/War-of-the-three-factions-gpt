@@ -271,7 +271,7 @@ test("flat weapons and staff bonuses use separate damage conversions", () => {
   E.equipGear(unit, "staff", staff);
   assert.equal(E.staffEffectMultiplierFor(unit), 1.1);
   assert.equal(E.spellAttackPower(unit, 40), 44,
-    "a 1000-rated staff raises a 40 point spell by ten percent");
+    "E-rank Magic uses the existing stat-rank output formula and a 1000-rated staff adds ten percent");
   assert.equal(E.weaponDamageMultiplier(unit, "magic"), 1.1);
 });
 
@@ -315,7 +315,7 @@ test("Demon Lord Body and Magic investment increase physical and spell damage", 
 });
 
 
-test("magical control durations use Mana and staff; non-magical utility durations do not use staff", () => {
+test("Mana controls the duration of applied buffs, debuffs, and control effects without staff duration bonuses", () => {
   const unit = {
     id: "duration-test", rank: "E", overallRank: "E",
     statRanks: { Magic: "E", Mana: "E", Knowledge: "E", Body: "E", Power: "E" },
@@ -323,10 +323,11 @@ test("magical control durations use Mana and staff; non-magical utility duration
   };
   const magicControl = { actionType: "control", durationScalingStat: "mana" };
   const utilityShout = { actionType: "support" };
-  assert.equal(E.skillEffectDuration(magicControl, unit, 10), 11,
-    "a 1000-rated staff adds ten percent to magical Mana-scaled duration");
-  assert.equal(E.skillEffectDuration(utilityShout, unit, 10), 10,
-    "non-magical utility uses Knowledge by default and receives no staff multiplier");
+  assert.equal(E.skillEffectDuration(magicControl, unit, 10), 12,
+    "E-rank Mana gives a 1.2 duration multiplier, independently of staff rating");
+  assert.equal(E.skillEffectDuration(utilityShout, unit, 10), 12,
+    "buff duration is governed by Mana even for a non-magical support technique");
   const declaredUtility = { actionType: "support", utilityScalingStat: "knowledge" };
-  assert.equal(E.skillEffectDuration(declaredUtility, unit, 10), 10);
+  assert.equal(E.skillEffectDuration(declaredUtility, unit, 10), 12,
+    "legacy per-skill Knowledge duration overrides no longer bypass Mana");
 });
