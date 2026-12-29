@@ -6453,6 +6453,7 @@ function blockRatingFor(unit,category="melee") {
     const target=String(currency||"").toLowerCase(),required=Math.max(0,Math.floor(Number(amount)||0));
     currencyValue(target);
     if(walletBalance(wallet,target,kind)>=required)return true;
+    if(walletValueCopper(wallet,kind)<required*currencyValue(target))return false;
     let deficit=required-walletBalance(wallet,target,kind);
     if(target==="gold"){
       const silverNeeded=deficit*100;
