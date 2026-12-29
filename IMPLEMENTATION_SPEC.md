@@ -1,7 +1,8 @@
 ## Current task — Remove tactical reinforcement mechanics (2026-12-28)
 
-**Status:** Approved for implementation in the current conversation.
+**Status:** Implemented and CI-verified on the feature branch; PR #47 is open and has not been merged.
 **Baseline:** `main` commit `690048de6b96920cd9ebf77c5ae1d01a7996a7c6`.
+**Validated source/test commit:** `b65f1ffa34b3ea150d0b4e91615ca73cedb3d061` (PR CI run #52418103779: 605 passed, 0 failed, 0 skipped).
 **Branch:** `feature/remove-tactical-reinforcements-20261228`.
 **Requirements source:** User approval on 2026-12-28 to remove all tactical dungeon-battle reinforcement mechanics, personality/playstyle preferences, and related references, with the explicit clarification that Vengeance strategic campaign-sustainability systems must remain.
 **Implementation order:** This requirements section is recorded before gameplay-source changes.
@@ -39,7 +40,7 @@
 ### Acceptance criteria
 
 1. No tactical playstyle or leadership profile contains or generates `reinforcement_preference`.
-2. Profile hydration safely ignores a legacy `reinforcement_preference` value without changing the save payload.
+2. Profile hydration safely ignores a legacy `reinforcement_preference` value; no save-schema/version change or migration is introduced.
 3. The General playstyle no longer names `tactical_reinforcement`.
 4. Dungeon UI no longer classifies reinforcement arrivals or prevented arrivals as events.
 5. No active tactical dungeon battle can receive new troop arrivals; do not add a new arrival mechanism.
