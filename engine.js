@@ -3890,7 +3890,6 @@
     if(skill.banishUndead===true&&isUndeadCombatant(target)){
       target.hp=0;target.status="defeated";target.icon="💀";target.banishedBy=actor?.id||null;
       applied.push("banished an undead target");
-      if(gameState)awardCombatKillXP(gameState,b,target,actor);
       if(b?.log)b.log.unshift(actor.name+" used "+skill.name+" to banish "+target.name+".");
       return applied;
     }
@@ -9272,10 +9271,11 @@ function blockRatingFor(unit,category="melee") {
     }
     if(kind==="seal_throne_execution"||kind==="sword_god_cleave"){
       if(!target||target.status!=="active"||Number(target.hp)<=0)return {handled:true,damage:0};
-      if(kind==="sword_god_cleave"&&!hostiles.some(unit=>unit.id===target.id))return {handled:true,damage:0};
       const hostile=hostiles.some(unit=>unit.id===target.id);
-      target.hp=0;target.status=hostile?"defeated":"dead";target.icon="💀";target.executed=true;
-      if(hostile){if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;awardCombatKillXP(s,b,target,actor);}
+      if(!hostile)return {handled:true,damage:0};
+      target.hp=0;target.status="defeated";target.icon="💀";target.executed=true;
+      if(actor===s.player)s.player.kills.players=(Number(s.player.kills.players)||0)+1;
+      awardCombatKillXP(s,b,target,actor);
       log(actor.name+" invoked "+skill.name+" and executed "+target.name+".");
       updateBattleClearState(b);return {handled:true,damage:Math.max(1,Number(target.maxHp)||1),target};
     }
@@ -9763,7 +9763,6 @@ function blockRatingFor(unit,category="melee") {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);
     if(s.player.downedShock)throw new Error("You are in down shock and cannot act until you recover.");
-    if(Number(s.player.arbiterCannotAttackUntilTurn)>=Number(b.turn))throw new Error("Equal Sacrifice forbids the Arbiter from making an attack during this domain.");
     if(s.player.cannotAttackUntilStanceEnds)throw new Error("You cannot attack while in Recon stance. Leave the stance first.");
     if(hasStatus(s.player,"stunned"))throw new Error("You are stunned and cannot act.");
     if(hasStatus(s.player,"resting"))throw new Error("You are resting and cannot act.");
@@ -9791,6 +9790,7 @@ function blockRatingFor(unit,category="melee") {
     if(skill.targetMode==="self"&&target!==s.player)throw new Error(skill.name+" can only target its user.");
     if(support&&!targetAlly&&!skill.allowAnyTarget)throw new Error("Support skills must target the Demon Lord or a living allied unit.");
     if(!support&&!targetEnemy&&!skill.allowAnyTarget)throw new Error("Offensive skills must target an active enemy.");
+    if(!support&&Number(s.player.arbiterCannotAttackUntilTurn)>=Number(b.turn))throw new Error("Equal Sacrifice forbids the Arbiter from making an attack during this domain.");
     if(!support&&targetEnemy&&!arbiterAttackAllowed(s.player,target,b.turn,true))throw new Error("The Arbiter's active covenant locks this attack to another target or forbids attacking.");
     if(magical&&(hasStatus(s.player,"silenced")||hasStatus(s.player,"disrupted")||(hasStatus(s.player,"wither")&&Number(statusEffect(s.player,"wither")?.stage)>=3)))
       throw new Error("Your current status prevents magical attacks and skills.");
