@@ -2141,9 +2141,7 @@
     profiles[id].ultimateSkillNames = names.u;
   }
   const classMechanicProfiles = {
-  "barren_fang": {"dualWieldWeaponTypes":["Long Sword","Long Sword"],"leftHandSkillSlots":[2,4,7]},
-  "sword_god": {"dualWieldWeaponTypes":["Long Sword","Long Sword"],"leftHandSkillSlots":[1,3,5]},
-  "menace": {
+"menace": {
     "leftHandSkillSlots": [
       5,
       6
