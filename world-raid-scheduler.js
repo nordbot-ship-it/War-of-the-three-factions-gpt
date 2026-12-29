@@ -1353,7 +1353,13 @@
     const registry=registryOf(engineState),traits=leaderTraits(registry,country);
     const knownSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)).length;
     const growthSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)&&site.xpZone).length;
-    const treasury=countryGuilds(engineState,country).reduce((sum,guild)=>sum+guildValueCopper(guild)/100000,0);
+    const countryWalletValue=(Math.max(0,number(country.intelTreasury))*CURRENCY_VALUE_COPPER.gold+
+      Math.max(0,number(country.intelSilver))*CURRENCY_VALUE_COPPER.silver+
+      Math.max(0,number(country.intelCopper)))/100000;
+    // A legacy raidTreasury is retained as an attractiveness hint only; it no
+    // longer generates income, funds offers, or participates in spending.
+    const treasury=Math.max(0,number(country.raidTreasury))+countryWalletValue+
+      countryGuilds(engineState,country).reduce((sum,guild)=>sum+guildValueCopper(guild)/100000,0);
     return number(country.reputation,50)*0.55+(100-traits.aggression)*0.18+traits.diplomacy*0.07+
       Math.min(20,treasury)*0.6+knownSites*3+growthSites*2;
   }
