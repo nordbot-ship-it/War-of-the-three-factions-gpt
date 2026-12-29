@@ -3517,8 +3517,9 @@
     }
     return true;
   }
-  function combatHitChance(attacker,target,{category="melee",distance=1,range=1,clearShot=true,light=1,accuracyModifier=0}={}) {
+  function combatHitChance(attacker,target,{category="melee",distance=1,range=1,clearShot=true,light=1,accuracyModifier=0,turn=0}={}) {
     if(["heal","buff"].includes(category))return {chance:100,base:100,modifiers:{},alwaysHit:true};
+    if(Number(attacker?.arbiterGuaranteedHitUntilTurn)>=Number(turn||0))return {chance:100,base:100,modifiers:{arbiterGuaranteedHit:true},alwaysHit:true,arbiterGuaranteedHit:true};
     const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
     const attackerCreaturePassives=creaturePassiveModifiers(attacker),targetCreaturePassives=creaturePassiveModifiers(target);
     const modifiers={skillAccuracy:clamp(Number(accuracyModifier)||0,-55,20),creaturePassiveAccuracy:attackerCreaturePassives.accuracy,creaturePassiveEvasion:-targetCreaturePassives.evasion};
@@ -4165,6 +4166,15 @@ function blockRatingFor(unit,category="melee") {
     if(!Number.isFinite(target.stamina))target.stamina=maxStamina;
     const stamina=Number(target.stamina),stats=combatAttributes(target),prefs=defensiveReactionPreferences(target),weapon=defensiveWeaponProfile(target);
     const shielded=Number(target.skillShield)>0||hasStatus(target,"fortified");
+    if(options.guaranteedHit===true){
+      const cost=Math.max(6,maxStamina*.06);
+      if(stamina>=cost){
+        target.stamina=Math.max(0,stamina-cost);
+        const score=clamp(18+weapon.blockValue*.52+stats.speed*.12+stats.evasion*.08+(shielded?22:0)+Math.random()*34,0,100);
+        return {reaction:"block",...blockResolutionForScore(score,options.incomingDamage),blockScore:score};
+      }
+      return {reaction:"none",damageMultiplier:1,durabilityDamageBase:null};
+    }
     const guardians=(options.guardians||[]).filter(guardian=>guardian&&guardian.id!==target.id&&guardian.status==="active"&&Number(guardian.hp??1)>0&&
       guardian.position&&target.position&&guardian.position.x===target.position.x&&guardian.position.y===target.position.y&&isDedicatedGuardian(guardian));
     if(guardians.length){
@@ -4272,12 +4282,12 @@ function blockRatingFor(unit,category="melee") {
   }
   function resolveCombatAttackCheck(attacker,target,options={}) {
     const {category="melee",distance=1,range=1,clearShot=true,light=1,accuracyModifier=0}=options;
-    const hit=combatHitChance(attacker,target,{category,distance,range,clearShot,light,accuracyModifier});
+    const hit=combatHitChance(attacker,target,{category,distance,range,clearShot,light,accuracyModifier,turn:options.turn});
     const forcedHit=!!hit.alwaysHit;
     const physicalMissPenalty=options.physicalMissPenalty??(category==="melee"||category==="ranged");
     const adjusted=forcedHit?100:clamp(hit.chance+(Math.random()*10-5)-(physicalMissPenalty?10:0),0,100);
     const roll=Math.random()*100;
-    if(roll>=95)return {outcome:"critical_miss",hitChance:adjusted,dodgeChance:0,damageMultiplier:0,modifiers:hit.modifiers};
+    if(roll>=95&&!forcedHit)return {outcome:"critical_miss",hitChance:adjusted,dodgeChance:0,damageMultiplier:0,modifiers:hit.modifiers};
     const glancing=roll>adjusted;
     const profile=PROJECTILE_PROFILES[category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee"];
     const attackerStats=combatAttributes(attacker),attackKind=category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee";
@@ -4285,7 +4295,7 @@ function blockRatingFor(unit,category="melee") {
       attackKind==="ranged"?attackerStats.trackingPhysical:
       profile.tracking*(isDualWielding(attacker)?.8:1);
     const incoming=Number(options.incomingDamage)||Math.max(1,Number(attacker?.damage)||1);
-    const reaction=resolveDefensiveReaction(attacker,target,{category,tracking,hitChance:adjusted,projectileProfile:profile,incomingDamage:incoming,guardians:options.guardians||[]});
+    const reaction=resolveDefensiveReaction(attacker,target,{category,tracking,hitChance:adjusted,projectileProfile:profile,incomingDamage:incoming,guardians:options.guardians||[],guaranteedHit:hit.arbiterGuaranteedHit===true});
     if(reaction.guardianBlock){
       const guardian=(options.guardians||[]).find(candidate=>candidate?.id===reaction.guardianId);
       if(guardian)recordCombatThreat(attacker,guardian,Math.max(6,incoming*1.2),"guardian_intercept",Number(options.turn??attacker.currentTurn)||1);
@@ -4977,7 +4987,8 @@ function blockRatingFor(unit,category="melee") {
   function resolveHumanDamage(b,target,damage,source="blunt",attackCategory="melee",weaponRating=null,durabilityDamageBase=null,attacker=null,gameState=null) {
     if(attacker?.id)target.lastDamagedById=attacker.id;
     expireCombatSkillShield(target,b?.turn);
-    const incoming=Math.max(0,Math.round(Number(damage)||0)),shield=Math.max(0,Math.round(Number(target.skillShield)||0)),absorbed=Math.min(incoming,shield);
+    if(isCombatInvulnerable(target,b?.turn))return target.status;
+    const incoming=Math.max(0,Math.round((Number(damage)||0)*combatIncomingDamageMultiplier(target,attacker,b?.turn))),shield=Math.max(0,Math.round(Number(target.skillShield)||0)),absorbed=Math.min(incoming,shield);
     if(absorbed>0){
       const timedBefore=Math.min(shield,Math.max(0,Number(target.skillShieldTimedAmount)||0));
       const absorbedTimed=Math.min(timedBefore,absorbed),absorbedPermanent=absorbed-absorbedTimed;
@@ -8475,6 +8486,7 @@ function blockRatingFor(unit,category="melee") {
     s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:s.player?.position&&(!s.player.currentFloorId||s.player.currentFloorId===f.id)?{x:s.player.position.x,y:s.player.position.y}:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],dungeonOwnerDemonLordId:String(options.dungeonOwnerDemonLordId||options.trapOwner?.id||s.player?.id||"player"),territoryId:String(options.territoryId||options.battleTileId||s.player?.territory?.id||""),targetSite:options.targetSite?clone(options.targetSite):null,trapOwner:options.trapOwner||null,
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
         playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,orderRaid:!!options.orderRaid,missionSource:options.missionSource||null,countryId:options.countryId||enemies.find(member=>member.countryId)?.countryId||null,guildId:options.guildId||null,initialLivingVassalIds:(s.vassals||[]).filter(v=>!["dead","defeated","captured"].includes(v.status)).map(v=>v.id),dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},primaryPartyId,partyLeaderStates,leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",find_missing_adventurer:"investigate",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],trapsSabotagedIds:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},rescueCellId:rescuePrisoner?.cellId||rescuePrisoner?.reservedCellId||null,rescueProgressTurns:0,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+      applySSRCombatStart(s,s.combat);
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
     s.player.position={...s.combat.playerPosition};seedCombatThreatLedgers(s.combat,s.player,s.units.filter(u=>u.status==="active"&&u.floorId===f.id));for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
@@ -8991,6 +9003,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function finishCombat(s,b) {
     if(b.globalTurnFinalized)return;
+    restoreSSRCombatForms(s,b);
     if(b.playerPosition){s.player.position={x:b.playerPosition.x,y:b.playerPosition.y};s.player.currentFloorId=b.floorId||s.player.currentFloorId||"floor-1";s.player.currentLightLevel=lightLevelAt(s,s.player.position,s.player.currentFloorId);}
     const completed=Math.max(0,(b.turn||1)-1);
     if(completed%8!==0&&!b.worldTurnSimulation)advanceGlobalTurn(s);
@@ -9368,6 +9381,83 @@ function blockRatingFor(unit,category="melee") {
       return {handled:true,damage,target};
     }
     return {handled:false};
+  }
+  function classIdOfUnit(unit){
+    return String(unit?.classProgression?.currentClassId||unit?.classId||unit?.className||"")
+      .toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
+  }
+  function tickSSRClassCombatEffects(s,b){
+    if(!b)return;
+    tickMoonGodDomain(s,b);
+    const units=[s.player,...(s.units||[]),...(b.enemies||[])].filter(Boolean);
+    for(const unit of units){
+      const turn=Number(b.turn)||1;
+      unit.arbiterRestrictions=activeArbiterRestrictions(unit,turn);
+      if(Number(unit.arbiterIncomingDamageMultiplierUntilTurn)<turn){delete unit.arbiterIncomingDamageMultiplier;delete unit.arbiterIncomingDamageMultiplierUntilTurn;}
+      if(Number(unit.arbiterGuaranteedHitUntilTurn)<turn)delete unit.arbiterGuaranteedHitUntilTurn;
+      if(Number(unit.arbiterControlImmuneUntilTurn)<turn)delete unit.arbiterControlImmuneUntilTurn;
+      if(Number(unit.arbiterCannotAttackUntilTurn)<turn)delete unit.arbiterCannotAttackUntilTurn;
+      if(Number(unit.arbiterEqualSacrificeUntilTurn)<turn)delete unit.arbiterEqualSacrificeUntilTurn;
+      if(unit.swordGodLastAttackTurn!==undefined&&turn-Number(unit.swordGodLastAttackTurn)>=2){unit.swordGodHitCount=0;unit.swordGodTargetId=null;}
+    }
+    if(b.arbiterDomain&&Number(b.arbiterDomain.expiresAtTurn)<Number(b.turn))b.arbiterDomain=null;
+    for(const owner of units.filter(unit=>classIdOfUnit(unit)==="seal_knight_of_the_throne"&&["active","downed"].includes(unit.status))){
+      const allies=(b.enemies||[]).some(member=>member.id===owner.id)?(b.enemies||[]):[s.player,...(s.units||[])];
+      for(const ally of allies)if(ally&&["active","downed"].includes(ally.status)&&Number(ally.hp)>0)
+        applyStatusEffect(ally,"inspired",{duration:2,source:"seal_knight_of_the_throne",turn});
+    }
+    for(const unit of units.filter(unit=>moonGodInfinite(unit,b.turn))){
+      unit.stamina=effectiveMaxStamina(unit);unit.mana=effectiveMaxMana(unit);
+    }
+  }
+  function applySSRCombatStart(s,b){
+    if(!b)return;
+    const units=[...(b.enemies||[]),s.player,...(s.units||[])].filter(Boolean);
+    for(const unit of units){
+      const id=classIdOfUnit(unit);
+      if(id==="divine_sacred_beast"&&!unit.divineWolfForm){
+        unit.divineWolfStoredEquipment=clone(unit.equipment||{});
+        unit.equipment={...(unit.equipment||{})};
+        for(const slot of ["weapon","staff","mainHand","offHand","leftHand","helmet","cuirass","greaves"])unit.equipment[slot]=null;
+        unit.divineWolfForm=true;unit.divineWolfFormStarted=true;unit.isNaturalWeaponForm=true;
+        unit.divineWolfBaseDamage=Math.max(Number(unit.damage)||1,Number(unit.baseDamage)||1);
+      }
+      if(id==="seal_knight_of_the_throne"){
+        unit.sealKnightPartyLeader=true;
+        const partyId=unit.partyId;
+        if(partyId&&b.partyState?.partyLeaderStates?.[partyId]){
+          b.partyState.partyLeaderStates[partyId].leaderId=unit.id;
+        }
+        if(b.partyState?.primaryPartyId&&(!partyId||partyId===b.partyState.primaryPartyId)){
+          b.partyState.leaderId=unit.id;
+          const state=b.partyState.partyLeaderStates?.[b.partyState.primaryPartyId];
+          if(state)state.leaderId=unit.id;
+        }
+      }
+    }
+    for(const monarch of units.filter(unit=>classIdOfUnit(unit)==="shadow_monarch")){
+      monarch.activeShadows=Array.isArray(monarch.activeShadows)?monarch.activeShadows:[];
+      monarch.unsummonedShadows=Array.isArray(monarch.unsummonedShadows)?monarch.unsummonedShadows:[];
+      for(const entry of monarch.activeShadows){
+        if(!entry||["dead","defeated","unsummoned"].includes(entry.status))continue;
+        const shadow={...clone(entry),id:String(entry.shadowId||entry.id||("shadow-"+monarch.id+"-"+monarch.activeShadows.indexOf(entry))),
+          isShadow:true,shadowOwnerId:monarch.id,partyId:monarch.partyId,rank:entry.rank||"F",status:"active",
+          hp:Math.max(1,Number(entry.hp)||Number(entry.maxHp)||1),maxHp:Math.max(1,Number(entry.maxHp)||Number(entry.hp)||1)};
+        shadow.position={...(monarch.position||{x:1,y:1})};
+        shadow.equipment=clone(entry.equipment||{});
+        if((b.enemies||[]).some(member=>member.id===monarch.id))b.enemies.push(shadow);
+        else (s.units||[]).push(shadow);
+      }
+    }
+  }
+  function restoreSSRCombatForms(s,b){
+    for(const unit of [...(b?.enemies||[]),...(s.units||[]),s.player].filter(Boolean)){
+      if(unit.divineWolfForm&&unit.divineWolfStoredEquipment){
+        unit.equipment=clone(unit.divineWolfStoredEquipment);
+        delete unit.divineWolfStoredEquipment;delete unit.divineWolfForm;delete unit.divineWolfFormStarted;
+        delete unit.isNaturalWeaponForm;delete unit.divineWolfBaseDamage;
+      }
+    }
   }
   function tickClassSkillDomains(s,b){
     if(!Array.isArray(b.classSkillDomains)||!b.classSkillDomains.length)return;
