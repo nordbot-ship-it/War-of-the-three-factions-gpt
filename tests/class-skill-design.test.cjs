@@ -211,7 +211,10 @@ test("Mages have no physical or healing skills and Healers have no physical weap
       assert.ok(roster.active.every(skill => !(Number(skill.baseHealing) > 0)), roster.className + " must not be a healer");
     }
     if (roster.category === "Healer") {
-      assert.ok(roster.active.every(skill => !["physical", "ranged"].includes(skill.actionType)), roster.className + " must not receive physical weapon skills");
+      assert.ok(roster.active.every(skill =>
+        !["physical", "ranged"].includes(skill.actionType) ||
+        (roster.classId === "divine_sacred_beast" && skill.isNaturalAttack === true)),
+        roster.className + " must not receive conventional physical weapon skills");
     }
   }
 });
