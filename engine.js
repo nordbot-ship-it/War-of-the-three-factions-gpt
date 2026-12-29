@@ -5994,8 +5994,10 @@ function blockRatingFor(unit,category="melee") {
         ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===spec.className.toLowerCase())
         :null;
       if(spec.randomStyle)cls=selectStoryStartingClass(spec.classRank,spec.randomStyle);
-      if(!cls||String(cls.rank||"").toUpperCase()!==spec.classRank)
-        throw new Error("The required starting class for "+spec.name+" is missing or has the wrong rank.");
+      if(!cls||String(cls.rank||"").toUpperCase()!==spec.classRank){
+        const similarlyNamed=Object.values(window.GameSkillCatalogue?.classes||{}).filter(item=>/knight/i.test(String(item.className||""))).map(item=>({classId:item.classId,className:item.className,rank:item.rank}));
+        throw new Error("The required starting class for "+spec.name+" is missing or has the wrong rank; Knight candidates: "+JSON.stringify(similarlyNamed));
+      }
       const member=makePersistentAdventurer(s,registry,country,spec.classRank,{
         id:spec.id,className:cls.className,name:spec.name,firstName:spec.firstName,lastName:spec.lastName,
         ...(spec.sex?{sex:spec.sex}:{}),storyCharacterKey:spec.key
