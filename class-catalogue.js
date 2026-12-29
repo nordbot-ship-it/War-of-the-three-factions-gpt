@@ -42,7 +42,19 @@
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
     const catalogue = JSON.parse(await new Response(stream).text());
     if (!Array.isArray(catalogue.classes) || catalogue.classes.length !== 240) {
-      throw new Error("The class catalogue is incomplete or has an unexpected class count.");
+      throw new Error("The base class catalogue is incomplete or has an unexpected class count.");
+    }
+    const extension = window.GameClassCatalogueExtension;
+    if (!extension || typeof extension.apply !== "function") {
+      throw new Error("The approved S-rank class extension is unavailable.");
+    }
+    extension.apply(catalogue);
+    if (catalogue.classes.length !== 271) {
+      throw new Error("The extended class catalogue must contain exactly 271 classes.");
+    }
+    const classIds = catalogue.classes.map(definition => String(definition?.id || ""));
+    if (classIds.some(id => !id) || new Set(classIds).size !== classIds.length) {
+      throw new Error("The extended class catalogue contains missing or duplicate class IDs.");
     }
     return catalogue;
   }
