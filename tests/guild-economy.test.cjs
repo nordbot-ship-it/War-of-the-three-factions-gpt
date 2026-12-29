@@ -213,6 +213,29 @@ test("guilds can directly fund a captured-adventurer rescue using the existing d
   assert.equal(state.combat.partyState.missionSource, "guild_guest");
 });
 
+
+test("dungeon chest loot preserves the actual Gold, Silver, or Copper denomination", () => {
+  const state = createState();
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0.5;
+    for (const currency of ["gold", "silver", "copper"]) {
+      state.inventory.gold = 0;
+      state.inventory.silver = 0;
+      state.inventory.copper = 0;
+      state.inventory[currency] = 10000;
+      const before = state.inventory[currency];
+      const reward = E.rollDungeonChestLoot(state);
+      assert.equal(reward.type, currency);
+      assert.ok(reward.amount > 0);
+      assert.ok(reward.amount < before);
+      assert.equal(state.inventory[currency], before - reward.amount);
+    }
+  } finally {
+    Math.random = originalRandom;
+  }
+});
+
 test("failed or abandoned dungeon expeditions do not pay the guild loot share", () => {
   const state = createState();
   const countries = initializeCountries(state, [{ id: "failed-loot-country", population: 100000 }]);
