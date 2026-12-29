@@ -7343,7 +7343,7 @@ function blockRatingFor(unit,category="melee") {
       currentProgress:next.currentProgress,requirements:next.requirements,remaining:next.remaining,
       independentTracks:next.independentTracks===true,resetAllTracksOnStar:next.resetAllTracksOnStar===true,lastStarSource:record.lastStarSource||null,
       veterancySP:record.veterancySP,statPointsPerStar:VETERANCY_SP_PER_STAR,veterancySPAwardedTotal:record.veterancySPAwardedTotal||0,career:clone(record.career),
-      behaviorTotals:clone(record.behaviorTotals),pendingBehaviorScores:clone(record.pendingBehaviorScores),skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
+      behaviorTotals:record.behaviorTotals?clone(record.behaviorTotals):null,pendingBehaviorScores:record.pendingBehaviorScores?clone(record.pendingBehaviorScores):null,skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
   }
 
   function refreshRivalDemonLordUnitVeterancy(s,globalTurn=0){
