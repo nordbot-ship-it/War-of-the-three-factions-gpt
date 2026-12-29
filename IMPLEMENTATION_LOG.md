@@ -2233,3 +2233,29 @@ The full configured workflow passed **577/577 tests** at the final tested source
 - No diplomacy UI redesign or unrelated skill/passive work was included.
 - The separate three-day occupation of undefended empty human tiles remains outside this task because the existing specification does not yet define its qualifying-army threshold.
 - The implementation is committed to PR #46 for review. It has **not** been merged into `main`.
+
+
+## Adventurer class stat identities, status scaling, and Veterancy — 2026-12-28
+
+**Branch:** `feature/adventurer-class-stats-veterancy-20261228`  
+**Pull request:** #49 (open; not merged)  
+**Baseline:** `main` at `7d31df79c504f9c48f034f363104ad20a8a79ed1`.
+
+### Changes made
+
+- `class-skill-profiles.js`: added five individually authored stat ranks and a five-stat investment priority for each of the 185 canonical Adventurer classes. Aura Knight is Magic C / Mana A / Body S / Power S / Knowledge D. The profile audit returned 185/185, with five valid stat ranks, unique complete priorities, and no missing profile IDs.
+- `skill-system.js`: exposes authored stat data to class rosters, max-preserves earned stat ranks during specialization, preserves stat investment/progress/SP, filters replaced Actives/Passives from usable skills, and applies queued 3/6/10-star replacements after specialization.
+- `engine.js`: uses authored baselines at Adventurer creation and specialization; preserves the separate F-population fallback and government-head S/S/A/A/A profile; keeps country rank pools synchronized when reserve Adventurers are materialized; allocates Adventurer SP using the current class's five-stat priority; applies Magic intensity and Mana duration at the tactical status-effect pipeline; makes Rend increase incoming damage; adds Knowledge to stealth strength/detection; implements independent kill/healing/effect-turn tracks, reset behavior, pre-level-50 star rewards, and no-personality Adventurer handling; adds aggregate DPS/healing/Support attribution and role-normalized Fame for both sides of world autoresolves.
+- Tests updated: `tests/class-skill-design.test.cjs`, `tests/named-adventurers.test.cjs`, `tests/veterancy.test.cjs`, `tests/world-autoresolve.test.cjs`, `tests/defensive-reactions.test.cjs`, `tests/spy-reconnaissance.test.cjs`, and `tests/story-character-vlad-soara.test.cjs`.
+- Docs updated: `SYSTEMS.md`, `CLASS_SKILL_DESIGN.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_SPEC.md`.
+
+### Compatibility boundaries
+
+No save-format/version, IndexedDB schema/version, cloud-save protocol, or migration change was made. Monster Veterancy and behavior learning, Demon Lord manual Veterancy SP, ordinary character XP progression, and single-roll world autoresolve remain separate.
+
+### Validation status
+
+- The structural audit of the 185 class profiles passed: exactly 185 canonical profiles; every profile has all five valid ranks and one complete, unique five-stat investment order; Aura Knight's values match the specified profile.
+- Earlier Actions runs confirmed JavaScript syntax checks and embedded HTML-script checks, but their full test runs reported failures. Fixes were made for the F-rank non-catalogue fallback, special government-head profile, class-specific population rank accounting, custom class compatibility, and the revised Vlad/Aura Knight expectations.
+- **The final branch head has not yet received a verified successful full CI run.** GitHub Actions did not start a new run for subsequent connector-authored commits, even after reopening the pull request. Do not interpret the older CI result as acceptance of the final commit. Final merge remains pending a successful full test run and review.
+
