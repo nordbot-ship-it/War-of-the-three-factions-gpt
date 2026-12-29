@@ -4820,8 +4820,23 @@ function blockRatingFor(unit,category="melee") {
     addEvent(s,"vassal",`${v.name} was released and can no longer leave a territory as a vassal.`);return clone(v);
   }
 
+  function expireCombatSkillShield(target,turn){
+    if(!target||!Number.isFinite(Number(target.skillShieldExpiresAtTurn)))return;
+    if(Number(turn)>=Number(target.skillShieldExpiresAtTurn)){
+      target.skillShield=0;delete target.skillShieldExpiresAtTurn;
+    }
+  }
+  function applyCombatSkillShield(target,amount,skill,b){
+    const shield=Math.max(0,Math.round(Number(amount)||0));if(!target||shield<=0)return 0;
+    expireCombatSkillShield(target,b?.turn);
+    target.skillShield=Math.max(0,Number(target.skillShield)||0)+shield;
+    if(Number(skill?.shieldDuration)===1)target.skillShieldExpiresAtTurn=Math.max(Number(target.skillShieldExpiresAtTurn)||0,Number(b?.turn)||1)+1;
+    target.lastShieldedTurn=Number(b?.turn)||1;
+    return shield;
+  }
   function resolveHumanDamage(b,target,damage,source="blunt",attackCategory="melee",weaponRating=null,durabilityDamageBase=null,attacker=null,gameState=null) {
     if(attacker?.id)target.lastDamagedById=attacker.id;
+    expireCombatSkillShield(target,b?.turn);
     const incoming=Math.max(0,Math.round(Number(damage)||0)),shield=Math.max(0,Math.round(Number(target.skillShield)||0)),absorbed=Math.min(incoming,shield);
     if(absorbed>0){target.skillShield=shield-absorbed;damage=incoming-absorbed;b.log.unshift(target.name+"'s skill shield absorbed "+absorbed+" damage.");}
     if(damage<=0){if(durabilityDamageBase>0){const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso";resolveArmorDamage(target,0,weaponRating??100,attackCategory,part,null,durabilityDamageBase);}return target.status;}
@@ -8910,6 +8925,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function completeCombatTurn(s,b) {
     b.turn++;b.round++;
+    for(const unit of [s.player,...(s.units||[]),...(b.enemies||[])])expireCombatSkillShield(unit,b.turn);
     tickClassSkillDomains(s,b);
         const completed=b.turn-1;
     if(completed>0&&completed%8===0&&!b.worldTurnSimulation){advanceGlobalTurn(s);addEvent(s,"turn",`Global turn advanced after ${completed} completed combat turns. Battle Points refreshed from the Demon Lord size profile.`);}
@@ -9080,7 +9096,7 @@ function blockRatingFor(unit,category="melee") {
         const amount=Math.max(0,Math.round(Number(values.healing)||0));
         if(amount>0){const before=Number(ally.hp)||0;ally.hp=Math.min(Number(ally.maxHp)||before,before+amount);healed+=ally.hp-before;}
         const barrier=Math.max(0,Math.round(Number(values.shield)||0));
-        if(barrier>0){ally.skillShield=Math.max(0,Number(ally.skillShield)||0)+barrier;shielded+=barrier;}
+        if(barrier>0){shielded+=applyCombatSkillShield(ally,barrier,skill,b);}
         const defaults=Array.isArray(effect.statusKeys)?effect.statusKeys:
           kind==="fortress_domain"||kind==="reflective_bastion"||kind==="guardian_intercept"||kind==="last_stand"?["fortified"]:
           kind==="command_domain"||kind==="formation_surge"||kind==="fate_domain"?["rallied","inspired"]:
@@ -9277,7 +9293,7 @@ function blockRatingFor(unit,category="melee") {
         Math.max(0,Math.round((Number(resolved.healing)||0)*targetPassives.healingReceivedMultiplier)));
       const shield=Math.max(0,Math.round(Number(resolved.shield)||0));
       if(healing>0){target.hp=Math.min(Number(target.maxHp)||target.hp+healing,(Number(target.hp)||0)+healing);target.lastHealedTurn=b.turn;}
-      if(shield>0){target.skillShield=Math.max(0,Number(target.skillShield)||0)+shield;target.lastShieldedTurn=b.turn;}
+      if(shield>0)applyCombatSkillShield(target,shield,skill,b);
       const applied=[];
       for(const effect of skill.statusEffects||[]){
         if(Math.random()>Number(effect.chance??1))continue;
@@ -9775,6 +9791,7 @@ function blockRatingFor(unit,category="melee") {
             if(skill.targetMode==="self"&&target.id!==actor.id)continue;
             const d=distance(actor.position||b.playerPosition,target.position||b.playerPosition),range=Math.max(1,Number(skill.range)||3);
             if(target.id!==actor.id&&d>range)continue;
+            expireCombatSkillShield(target,b.turn);
             const hpRatio=clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1);
             const targetStatuses=(target.statusEffects||[]).map(effect=>effect.key);
             const negative=targetStatuses.filter(key=>negativeStatuses.includes(key));
@@ -9853,13 +9870,19 @@ function blockRatingFor(unit,category="melee") {
         const targetPassives=creaturePassiveModifiers(target);
         const healing=Math.min(Math.max(0,Number(target.maxHp||0)-Number(target.hp||0)),Math.max(0,Math.round((Number(resolved.healing)||0)*Math.max(1,Number(actor.count)||1)*passives.healingMultiplier*targetPassives.healingReceivedMultiplier)));
         const shield=Math.max(0,Math.round((Number(resolved.shield)||0)*Math.max(1,Number(actor.count)||1)*passives.healingMultiplier));
+        const recipients=skill.targetMode==="self"?[actor]:shield>0&&Number(skill.targetLimit)>1
+          ?[target,...friends.filter(member=>member&&member.id!==target.id&&member.status==="active"&&distance(actor.position||b.playerPosition,member.position||b.playerPosition)<=Math.max(1,Number(skill.range)||3))
+            .sort((a,d)=>((Number(a.skillShield)||0)-(Number(d.skillShield)||0))||((Number(a.hp)||0)/Math.max(1,Number(a.maxHp)||1)-(Number(d.hp)||0)/Math.max(1,Number(d.maxHp)||1)))]
+            .slice(0,Math.max(1,Math.min(3,Math.floor(Number(skill.targetLimit)||1))))
+          :[target];
         if(healing>0){target.hp=Math.min(Number(target.maxHp)||target.hp+healing,(Number(target.hp)||0)+healing);target.lastHealedTurn=b.turn;}
-        if(shield>0){target.skillShield=Math.max(0,Number(target.skillShield)||0)+shield;target.lastShieldedTurn=b.turn;}
-        applyEffects(target);
+        let shielded=0;
+        if(shield>0)for(const recipient of recipients)shielded+=applyCombatSkillShield(recipient,shield,skill,b);
+        for(const recipient of recipients)applyEffects(recipient);
         const effects=(skill.statusEffects||[]).map(effect=>effect.key).join(", ");
-        b.log.unshift(actor.name+" used "+skill.name+" on "+target.name+(healing?" and restored "+healing+" HP":"")+(shield?" and granted "+shield+" shield":"")+(effects?" ("+effects+")":"")+".");
+        b.log.unshift(actor.name+" used "+skill.name+" on "+(recipients.length>1?recipients.map(member=>member.name).join(", "):target.name)+(healing?" and restored "+healing+" HP":"")+(shielded?" and granted "+shielded+" total shield":"")+(effects?" ("+effects+")":"")+".");
         if(healing>0&&isAdventurerVeterancyCharacter(actor))recordCombatActionWitnessThreat(s,b,actor,target,"healing",healing,0,{excludeAffected:true});
-        if(healing>0||shield>0||effects)recordCombatActionWitnessThreat(s,b,actor,target,"support",Math.max(4,healing+shield),2,{excludeAffected:true});
+        if(healing>0||shielded||effects)recordCombatActionWitnessThreat(s,b,actor,target,"support",Math.max(4,healing+shielded),2,{excludeAffected:true});
         return bpCost;
       }
       const category=actionType==="spell"?"magic":["control","debuff"].includes(actionType)?"control":actionType==="ranged"?"ranged":"melee";
@@ -11228,7 +11251,7 @@ function blockRatingFor(unit,category="melee") {
                 }
                 if(shield>0){
                   const amount=Math.max(0,Math.round(Number(values.shield)||0));
-                  skillTarget.skillShield=(Number(skillTarget.skillShield)||0)+amount;
+                  applyCombatSkillShield(skillTarget,amount,chosenSkill,b);
                   recordCombatActionWitnessThreat(s,b,enemy,skillTarget,"shield",amount,2);
                   b.log.unshift(enemy.name+" used "+chosenSkill.name+" to shield "+skillTarget.name+" for "+amount+" · "+actionCost+" BP.");
                 }
