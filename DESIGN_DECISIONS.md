@@ -368,3 +368,12 @@ This gate applies to every implementation task, including follow-up work in a lo
 - New kits use only current HP, Stamina, Mana, BP, existing weapon types, current action/targeting/skill/Ultimate systems, and already registered statuses. No new resource, status ID, custom status handler, class mechanic, or bespoke Ultimate resolver is authorized.
 - Mage kits do not heal. Healer kits may heal, cleanse, shield for exactly one turn, repair injuries and recover downed allies, but cannot resurrect truly dead/defeated characters. Time stop, rewind, reversal or any other time manipulation is forbidden to these S-rank classes. True resurrection and time manipulation remain SSR-exclusive.
 - Existing saves remain compatible; no save-format version, IndexedDB schema/version, cloud protocol, migration, or destructive conversion change is included.
+
+## First-year named story-character autobattle protection
+
+- Explicitly registered story characters, identified through the existing stable `storyCharacterKey` and matching `storyCharacters` registry entry, cannot die from world-autobattle calculations during global turns 1–1,095 inclusive. Ordinary generated named Adventurers are not protected solely because they are named or persistent.
+- Victory, Draw, and ordinary Defeat retain normal world-autobattle HP-loss and injury calculations, but a registered story character cannot be killed by those casualty rolls. Ordinary Defeat does not force an escape.
+- When the story character's side suffers Crushing Defeat or Wipe, the story character escapes regardless of other party losses, remains alive and available, has no more than 5% of maximum HP (without being healed up to that threshold), and receives a severe battle wound. Other combatants retain the normal casualty calculation.
+- Starting at global turn 1,096, registered story characters can die normally in world autobattles.
+- This protection does not apply to player-controlled Dungeon/tactical combat. The player can personally kill a story character during the first year.
+- The implementation reuses existing story identity and turn data and does not add save fields, schema/version changes, migrations, or cloud-save changes.
