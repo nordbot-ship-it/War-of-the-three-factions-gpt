@@ -9627,7 +9627,7 @@ function blockRatingFor(unit,category="melee") {
       const healing=Math.min(Math.max(0,Number(target.maxHp||0)-Number(target.hp||0)),
         Math.max(0,Math.round((Number(resolved.healing)||0)*targetPassives.healingReceivedMultiplier)));
       const shield=Math.max(0,Math.round(Number(resolved.shield)||0));
-      const shieldTargets=skill.targetMode==="self"?[s.player]:shield>0&&Number(skill.targetLimit)>1
+      const shieldTargets=skill.targetMode==="self"?[s.player]:skill.targetMode==="all_allies"||skill.ultimateEffect?.scope==="all_allies"?[s.player,...(s.units||[])].filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0):shield>0&&Number(skill.targetLimit)>1
         ?[target,...(s.units||[]).filter(unit=>unit&&unit.id!==target.id&&unit.status==="active"&&
           distance(b.playerPosition,unit.position)<=Math.max(1,Number(skill.range)||3))
           .sort((a,d)=>((Number(a.skillShield)||0)-(Number(d.skillShield)||0))||
@@ -10202,7 +10202,7 @@ function blockRatingFor(unit,category="melee") {
       if(costs.mana>0)drainMana(actor,costs.mana);
       if(actor.hp<=0){actor.status="dead";return bpCost;}
       if(skill.ultimateEffect){
-        const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends});
+        const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends,allFriends:(b.enemies||[]).some(unit=>unit.id===actor.id)?b.enemies:[s.player,...(s.units||[])]});
         if(ultimate.handled)return bpCost;
       }
       const resolved=system.resolveValues(skill,staffRatingFor(actor,skill.weaponHand||"right"),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
@@ -10217,7 +10217,7 @@ function blockRatingFor(unit,category="melee") {
         const targetPassives=creaturePassiveModifiers(target);
         const healing=Math.min(Math.max(0,Number(target.maxHp||0)-Number(target.hp||0)),Math.max(0,Math.round((Number(resolved.healing)||0)*Math.max(1,Number(actor.count)||1)*passives.healingMultiplier*targetPassives.healingReceivedMultiplier)));
         const shield=Math.max(0,Math.round((Number(resolved.shield)||0)*Math.max(1,Number(actor.count)||1)*passives.healingMultiplier));
-        const recipients=skill.targetMode==="self"?[actor]:shield>0&&Number(skill.targetLimit)>1
+        const recipients=skill.targetMode==="self"?[actor]:skill.targetMode==="all_allies"||skill.ultimateEffect?.scope==="all_allies"?friends.filter(member=>member&&member.status==="active"&&Number(member.hp)>0):shield>0&&Number(skill.targetLimit)>1
           ?[target,...friends.filter(member=>member&&member.id!==target.id&&member.status==="active"&&distance(actor.position||b.playerPosition,member.position||b.playerPosition)<=Math.max(1,Number(skill.range)||3))
             .sort((a,d)=>((Number(a.skillShield)||0)-(Number(d.skillShield)||0))||((Number(a.hp)||0)/Math.max(1,Number(a.maxHp)||1)-(Number(d.hp)||0)/Math.max(1,Number(d.maxHp)||1)))]
             .slice(0,Math.max(1,Math.min(3,Math.floor(Number(skill.targetLimit)||1))))
@@ -11588,7 +11588,7 @@ function blockRatingFor(unit,category="melee") {
               if(chosenCosts.mana>0)drainMana(enemy,chosenCosts.mana);
               if(enemy.hp<=0){enemy.status="dead";b.log.unshift(enemy.name+" paid a lethal skill cost.");continue;}
               if(chosenSkill.ultimateEffect){
-                const ultimate=executeClassUltimate(s,b,enemy,skillTarget,chosenSkill,{hostiles:hostileTargets,friends:[enemy,...supportFriends]});
+                const ultimate=executeClassUltimate(s,b,enemy,skillTarget,chosenSkill,{hostiles:hostileTargets,friends:[enemy,...supportFriends],allFriends:b.enemies||[]});
                 if(ultimate.handled)continue;
               }
               let skillHit=true,skillDamage=0;
