@@ -36,7 +36,7 @@ test("every live class has a matching authored identity profile", () => {
     console.log("LIVE_CLASS_ROWS_END");
   }
   assert.equal(classes.length, 271, "the shipped class catalogue contains the approved 271 classes");
-  assert.equal(Object.keys(profiles).length, 271, "the authored identity inventory has 240 rows");
+  assert.equal(Object.keys(profiles).length, 271, "the authored identity inventory has 271 rows");
   assert.deepEqual(missing.map(def => def.class_name || def.name), [], "every actual class ID must have an authored identity");
   assert.deepEqual(mismatched.map(def => def.class_name || def.name), [], "identity rows must refer to the exact shipped class name");
   assert.deepEqual(categoryMismatches.map(def => def.class_name || def.name), [], "every authored skill profile must match the live class category");
