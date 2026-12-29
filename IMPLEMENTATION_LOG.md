@@ -1,3 +1,45 @@
+## 2026-12-29 — Country-funded guild economy and country-owned intelligence
+
+**Status:** Core implementation and regression suite validated on the feature branch; PR #48 remains draft and unmerged.  
+**Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
+**Branch:** `feature/country-guild-economy-missions-20261228`.  
+**Validated commit:** `2a0d137292037e174d45d94b165989272ad43c81`.  
+**PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48).  
+**GitHub Actions:** [Run #52435916926](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52435916926) — 616 passed, 0 failed; JavaScript and embedded dungeon UI syntax checks passed.
+
+### Implemented
+- Added country population income at 0.75 Gold-equivalent per 100,000 population every 30 in-game days (90 global turns), with 20% Gold-value, 30% Silver-value, and exact remaining Copper-value denomination composition.
+- Added 1–3 stable guilds per country from the approved population thresholds and assigned existing Adventurer parties to their own country's least-populated guild. Migration and peace transfers reassign the party to its new home-country guild.
+- Added separate Gold/Silver/Copper country and guild wallets, fixed-rate no-fee conversion (1 Gold = 100 Silver = 100,000 Copper), minimum required auto-conversion for wallet payments, and value preflight to prevent partial conversion on unaffordable payments.
+- Allocated 5% of country monthly income to its guilds collectively; the remainder stays in the country treasury.
+- Reused the existing country request/party/expedition scheduler for guild-issued country contracts. The issuing guild pays on acceptance, successful requests pay existing party reward balances in the same denomination, and failure refunds the issuing guild.
+- Extended direct guild operations and real dungeon raid entry to use the guild's denomination wallet and the existing dungeon objective pipeline, including missing-Adventurer investigation, captive rescue, and dungeon sabotage. Dungeon sabotage is also available as a country-wide contract and resolves by stealth/danger without starting a tactical battle.
+- Extended dungeon chest currency rewards to retain the actual Gold/Silver/Copper denomination. On successful completion/retreat with loot retained, 5% of each denomination goes to the party's guild; the remainder goes to the party. True party wipes lose the loot share.
+- Removed new guild report copies; guild information-gathering updates the one authoritative country intelligence report/dossier store. Preserved legacy saved guild data.
+- Retired the old daily square-root country `raidTreasury` income generation. Legacy balances remain but are no longer minted or spent as operating funds.
+- Updated human-country white-peace currency transfer logic to use the same country Gold/Silver/Copper wallet and fixed exchange rates.
+- Added focused guild economy/contract tests and updated existing intelligence, scheduler, diplomacy, and war tests for the new wallet/ownership rules.
+
+### Files changed
+- `engine.js`
+- `world-raid-scheduler.js`
+- `war-management.js`
+- `index.html`
+- `diplomacy-ui.js`
+- `tests/guild-economy.test.cjs` (new)
+- `tests/intelligence-system.test.cjs`
+- `tests/world-raid-scheduler.test.cjs`
+- `tests/war-management.test.cjs`
+- `tests/rival-diplomacy-ai.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+- `IMPLEMENTATION_SPEC.md`
+- `SYSTEMS.md`
+
+### Remaining mission scope
+- A dedicated guild-funded war-recruitment contract is not yet implemented; existing country war deployment and urgent territory-defense behavior remain.
+- Marked-target stealth assassination and non-stealth high-value-target missions are not yet implemented.
+- No guild UI, promotions, autonomous guild members, independent guild intelligence archive, save version change, IndexedDB change, or cloud-save protocol change was added.
+
 ## 2026-12-28 — Remove tactical dungeon-battle reinforcement mechanics
 
 **Status:** Implemented on feature branch; PR #47 is open and has not been merged.  
