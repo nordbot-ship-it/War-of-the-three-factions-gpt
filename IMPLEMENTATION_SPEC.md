@@ -1,3 +1,56 @@
+## Current task — Finish the three remaining guild mission integrations (2026-12-28)
+
+**Status:** Requirements recorded before gameplay changes. Implementation and validation pending.  
+**Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
+**Working branch:** `feature/country-guild-economy-missions-20261228`.  
+**PR:** #48 — Country-funded guild economy and adventurer contracts.  
+**Requirements source:** The user's explicit instruction in the current conversation: finish the remaining three missions, then merge PR #48 into `main`.  
+**Scope boundary:** Complete these mission types inside the existing country/guild request, Adventurer party, world expedition, war, and battle-settlement systems. Do not create an independent mission simulator.
+
+### Confirmed requirements
+
+1. **Dedicated guild-funded war-recruitment contracts**
+   - Add a distinct country-wide guild contract that recruits an existing eligible Adventurer party into the host country's already-active war effort.
+   - The host country must be an actual participant in the active war. The accepted contract must carry the canonical `warId` and the host country's correct `warSide`, and dispatch through the existing expedition / war-party path.
+   - Reuse the existing war eligibility, grace-period, opposing-target, and ten-outgoing-party-per-side rules. Do not create a second war record, a private guild war roster, or a parallel deployment scheduler.
+   - A guild contract pays from that issuing guild's own Gold/Silver/Copper wallet through the existing contract acceptance flow. Do not charge Demon Lord AP or silently combine the guild and country treasuries.
+   - Preserve existing country war deployments, Vengeance campaigns, and urgent territorial-defence dispatches. The new contract must not replace, delay, or duplicate those paths.
+   - If a contract can no longer dispatch because the war ended, the target ceased to be eligible, or the existing war slot cannot be acquired, it must not strand the party or keep a payment for a deployment that did not happen.
+
+2. **Stealth assassination against marked targets**
+   - Add a distinct assassination contract against a marked, living Demon Lord, named Adventurer, or Demon Lord Vassal.
+   - Target marks belong to the host country's existing authoritative intelligence record under `world.intelligence.order.countries[countryId]`. Do not introduce guild-owned marks, duplicate dossiers, or a second intelligence owner.
+   - Resolve the target from the canonical world / Adventurer / Vassal registry and use its current valid world location. Reject unmarked, missing, dead, defeated, protected, or otherwise ineligible targets.
+   - Prefer an eligible party with real stealth capability based on its existing member class, traits/preferences, and stealth-related skills. A merely high-combat-power party must not be treated as a stealth specialist.
+   - Assassination requires successful stealth execution. Detection or failed stealth must not kill or otherwise remove the marked target. A successful assassination must settle the target's death through the existing canonical character / Demon Lord / Vassal lifecycle exactly once.
+   - The issuing guild funds the contract using the existing wallet and acceptance/refund path. Its result and any intelligence generated are written only to the host country's existing intelligence record.
+
+3. **High-value target elimination**
+   - Add a separate non-stealth elimination contract against a marked, living Demon Lord, named Adventurer, or Demon Lord Vassal.
+   - Use the same canonical target eligibility, current-location lookup, expedition, battle-result, and death-settlement paths as assassination.
+   - Do not require stealth capability or a stealth-success result; the party may use ordinary combat.
+   - Its guild-funded reward must be strictly lower than the corresponding assassination reward for the same target/rank/difficulty.
+   - Successful target deaths must use the existing canonical lifecycle exactly once. Failed missions must not delete or falsely mark the target as dead.
+
+### Acceptance criteria and regressions
+
+- A host-country guild can post a war-recruitment request only for an active war in which that country participates. Acceptance sends an existing country party with the correct war ID/side, consumes a guild reward once, and respects the current war grace period and ten-party limit.
+- Ended wars, non-participant countries, same-side targets, protected targets, and full war slots cannot create a successful recruitment deployment. Failed dispatch leaves the party available and does not retain the guild payment.
+- Assassination contracts only target living marked Demon Lords, Adventurers, or Vassals at a valid current tile. Party selection prefers actual stealth-capable members; failed/detected execution preserves the target; a successful hidden execution removes it through canonical death handling.
+- High-value elimination uses the same marked-target validation and canonical death handling but is allowed for non-stealth parties and does not use assassination's stealth success gate.
+- For equivalent target rank/difficulty, the high-value elimination reward is demonstrably lower than the assassination reward. Wallet denomination and guild payment/refund behavior remain value-preserving.
+- Repeated arrival, battle, settlement, save/reload, or result callbacks cannot duplicate a target death, guild payment, or country intelligence report.
+- All three mission types reuse bounded existing request/operation state. Do not add permanent completed-contract history, another guild intelligence archive, another Adventurer registry, a new war/deployment system, or a save/version/IndexedDB/cloud protocol migration.
+- Existing dungeon missions, sabotage, dungeon earnings sharing, country income, party-to-guild assignment, country migration, shared country intelligence, country war deployments, urgent defence, Vengeance campaigns, and existing war settlement continue to pass regression tests.
+
+### Planned implementation and validation scope
+
+- Update `world-raid-scheduler.js` for request eligibility, mission selection, war-linked dispatch, marked-target lookup, stealth party qualification, and idempotent mission settlement.
+- Update `engine.js` only where a small canonical mark/death helper or exposed API is required; keep all target records in existing world and country-intelligence registries.
+- Update the relevant existing scheduler / guild-economy / war integration tests, adding focused cases for each mission and their failure/duplicate paths.
+- Update `SYSTEMS.md` after behavior is implemented. Update `IMPLEMENTATION_LOG.md` with actual changed files, CI run, test totals, and commit SHA after validation. Update `DESIGN_DECISIONS.md` only if implementation confirms a genuinely new lasting design rule.
+- Keep PR #48 unmerged until all required checks pass and the completed diff has been reviewed against this specification. Merge into `main` only after that validation.
+
 ## Current task — Country-funded guilds, shared country intelligence, and adventurer contracts (2026-12-28)
 
 **Status:** Core country/guild economy and existing-path contract integration implemented and CI-verified on the feature branch. GitHub Actions run #52435916926 passed 616 tests, 0 failed. The branch remains unmerged. Explicit assassination and high-value-target mission resolution, plus a dedicated guild war-recruitment contract, remain follow-up work; existing war and urgent territory-defense scheduling is preserved.  
