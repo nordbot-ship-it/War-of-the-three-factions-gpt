@@ -3728,9 +3728,9 @@
     const progress=currentStatPartialProgress(unit,"Mana");
     return base*(1+Math.min(.297,progress*.003));
   }
-  function spellAttackPower(unit,baseSpellDamage,count=1) {
+  function spellAttackPower(unit,baseSpellDamage,count=1,hand="right") {
     const magic=combatStatValue(unit,"magic",10).multiplier;
-    return Math.max(0,Math.round(Math.max(0,Number(baseSpellDamage)||0)*magic*staffEffectMultiplierFor(unit)*Math.max(1,Number(count)||1)));
+    return Math.max(0,Math.round(Math.max(0,Number(baseSpellDamage)||0)*magic*staffEffectMultiplierFor(unit,hand)*Math.max(1,Number(count)||1)));
   }
   function skillEffectDuration(skill,actor,baseDuration) {
     const base=Math.max(0,Number(baseDuration)||0);if(!base)return 0;
@@ -3750,6 +3750,7 @@
       bpCostMultiplier:entries.reduce((value,entry)=>value*Math.max(0,Number(entry.bpCostMultiplier)||1),1),
       evasionMultiplier:entries.reduce((value,entry)=>value*Math.max(0,Number(entry.evasionMultiplier??1)),1),
       accuracyBonus:entries.reduce((value,entry)=>value+(Number(entry.accuracy)||0),0),
+      dodgeChancePenalty:entries.reduce((value,entry)=>value+Math.max(0,Number(entry.dodgeChancePenalty)||0),0),
       damageReduction:clamp(entries.reduce((value,entry)=>value+Math.max(0,Number(entry.damageReduction)||0),0),0,.9)
     };
   }
@@ -4180,8 +4181,9 @@ function blockRatingFor(unit,category="melee") {
     return total/35;
   }
   function resolveDefensiveReaction(attacker,target,options={}){
-    const {category="melee",tracking=20,hitChance=50,projectileProfile={}}=options;
+    const {category="melee",tracking=20,hitChance=50,projectileProfile={},turn=0}=options;
     const maxStamina=Number(target?.maxStamina)||effectiveMaxStamina(target)||100;
+    const arbiterDodgePenalty=arbiterCombatModifiers(target,turn).dodgeChancePenalty;
     if(!target||typeof target!=="object")return {reaction:"none",damageMultiplier:1,durabilityDamageBase:null};
     if(!Number.isFinite(target.stamina))target.stamina=maxStamina;
     const stamina=Number(target.stamina),stats=combatAttributes(target),prefs=defensiveReactionPreferences(target),weapon=defensiveWeaponProfile(target);
@@ -4207,7 +4209,7 @@ function blockRatingFor(unit,category="melee") {
         candidates.push({type,defender,mitigation,utility:mitigation*preferenceFactor-reservePenalty,cost});
       };
       const canDodge=stamina>=costs.dodge,canBlock=stamina>=costs.block,canParry=stamina>=costs.parry;
-      const dodgeChance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05)+(classIdOfUnit(target)==="menace"?15:0),0,85);
+      const dodgeChance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05)+(classIdOfUnit(target)==="menace"?15:0)-arbiterDodgePenalty,0,85);
       if(canDodge)addCandidate("dodge",target,prefs.dodge,dodgeChance/100,costs.dodge,maxStamina,stamina);
       if(canBlock){
         const blockBase=blockScoreBase(target,category);
@@ -4278,7 +4280,7 @@ function blockRatingFor(unit,category="melee") {
     const costs={dodge:Math.max(10,maxStamina*.1),block:Math.max(6,maxStamina*.06),parry:Math.max(3,maxStamina*.03)};
     target.stamina=Math.max(0,stamina-costs[reaction]);
     if(reaction==="dodge"){
-      const chance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05)+(classIdOfUnit(target)==="menace"?15:0),0,85);
+      const chance=clamp(12+((stats.speed+stats.evasion-projectileProfile.speed-tracking)*.25)+(stealthEffectiveTier(target)>0?35:0)+Math.min(5,(Number(target.teamworkBond)||0)*.05)+(classIdOfUnit(target)==="menace"?15:0)-arbiterDodgePenalty,0,85);
       if(Math.random()*100<chance)return {reaction,outcome:"dodged",damageMultiplier:0,dodgeChance:chance,durabilityDamageBase:0};
       return {reaction,outcome:"dodge_failed",damageMultiplier:1,dodgeChance:chance,durabilityDamageBase:null};
     }
@@ -5051,6 +5053,11 @@ function blockRatingFor(unit,category="melee") {
             if((b.partyState.leaderDeaths||0)>=3)b.partyState.retreatReason="Three party leaders were killed.";
           }
         }
+      }
+      if(["dead","defeated"].includes(String(target.status||""))&&target.shadowExtractionOwnerId&&gameState){
+        const shadowOwner=[gameState.player,...(gameState.units||[]),...(b.enemies||[])].find(unit=>unit?.id===target.shadowExtractionOwnerId);
+        if(shadowOwner)captureShadowFromTarget(gameState,b,shadowOwner,target);
+        delete target.shadowExtractionOwnerId;
       }
       if(target.status==="defeated"&&attacker?.id==="player")target.demonLordPersonalKill=true;
       if(target.status==="defeated"&&gameState&&attacker?.id)awardCombatKillXP(gameState,b,target,attacker);
@@ -9169,7 +9176,7 @@ function blockRatingFor(unit,category="melee") {
     const check=resolveCombatAttackCheck(actor,target,{category,distance:d,range,clearShot:hasClearShot(s,b,origin,position),light:ambientLightAt(s,origin),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,guardians:(options.hostiles||[]).filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===position?.x&&g.position?.y===position?.y)});
     if(check.outcome==="dodged"||check.outcome==="perfect_block"||check.outcome==="critical_miss"||check.outcome==="parried")return 0;
     const base=physical?physicalAttackPower(actor,Number(skill.damageMultiplier)||1,Math.max(1,Number(actor.count)||1),skill.weaponHand||"right"):
-      spellAttackPower(actor,Math.max(1,Number(skill.baseDamage)||40),Math.max(1,Number(actor.count)||1));
+      spellAttackPower(actor,Math.max(1,Number(skill.baseDamage)||40),Math.max(1,Number(actor.count)||1),skill.weaponHand||"right");
     const formation=formationDamage(actor,target,origin,{ranged:actionType!=="physical",protectors:options.hostiles||[]});
     const damage=base>0&&formation.damage>0?Math.max(0,rollDamage(base*formation.damage*check.damageMultiplier*combatOutgoingDamageMultiplier(actor,target,b.turn))):0;
     const prior=target.status;
@@ -9204,9 +9211,14 @@ function blockRatingFor(unit,category="melee") {
     }
     if(kind==="seal_throne_revival"||kind==="divine_beast_resurrection"){
       let revived=0,totalDamage=0;
+      const canResurrectDead=kind==="divine_beast_resurrection"&&effect.resurrectDead===true;
       for(const ally of allFriends){
-        if(!ally||!["active","downed","dead","defeated","injured"].includes(String(ally.status||"active")))continue;
-        ally.status="active";ally.hp=Math.max(1,Math.round(Number(ally.maxHp)||Number(ally.hp)||1)*(kind==="seal_throne_revival"?.5:1));
+        if(!ally)continue;
+        const priorStatus=String(ally.status||"active");
+        if(kind==="seal_throne_revival"&&priorStatus!=="downed")continue;
+        if(kind==="divine_beast_resurrection"&&!["active","downed","dead","defeated","injured"].includes(priorStatus))continue;
+        if(["dead","defeated"].includes(priorStatus)&&!canResurrectDead)continue;
+        ally.status="active";ally.hp=Math.max(1,Math.round((Number(ally.maxHp)||Number(ally.hp)||1)*(kind==="seal_throne_revival"?.5:1)));
         ally.downedShock=false;ally.manaDowned=false;delete ally.downedAtTurn;delete ally.downedAtRound;delete ally.downedHp;
         ally.icon=ally===s.player?"👑":"👤";revived++;
       }
@@ -9214,7 +9226,7 @@ function blockRatingFor(unit,category="melee") {
         const manaMax=Math.max(1,Number(actor.maxMana)||Number(actor.baseMaxMana)||100);
         actor.hp=Math.max(1,Number(actor.maxHp)||Number(actor.hp)||1);actor.mana=manaMax;
         for(const foe of hostiles){
-          const amount=Math.max(1,Math.round(spellAttackPower(actor,Math.max(85,Number(skill.baseDamage)||110),1)));
+          const amount=Math.max(1,Math.round(spellAttackPower(actor,Math.max(85,Number(skill.baseDamage)||110),1,skill.weaponHand||"right")));
           const prior=foe.status;resolveHumanDamage(b,foe,amount,skill.name,"magic",attackRatingFor(actor,"magic",amount),null,actor,s);
           if(foe.status==="defeated"&&prior!=="defeated")awardCombatKillXP(s,b,foe,actor);
           if(foe.status==="active")applySkillStatusEffect(foe,{key:"rended",amount:18,duration:2,chance:1},skill,actor,b,s);
@@ -9249,8 +9261,13 @@ function blockRatingFor(unit,category="melee") {
     if(kind==="seal_throne_protection"){
       const duration=Math.max(3,Number(effect.duration)||4);
       actor.invulnerableUntilTurn=b.turn+duration;
-      for(const ally of friends)for(const key of ["fortified","inspired"])applySkillStatusEffect(ally,{key,duration,chance:1},skill,actor,b,s);
-      log(actor.name+" invoked the Throne of Protection and Compassion; the Seal Knight became invulnerable and the party was fortified.");
+      for(const ally of friends){
+        ally.arbiterRestrictions=Array.isArray(ally.arbiterRestrictions)?ally.arbiterRestrictions:[];
+        ally.arbiterRestrictions=ally.arbiterRestrictions.filter(entry=>!(entry.kind==="seal_throne_protection"&&entry.ownerId===actor.id));
+        ally.arbiterRestrictions.push({kind:"seal_throne_protection",ownerId:actor.id,damageReduction:clamp(Number(effect.damageReduction)||.7,0,.9),expiresAtTurn:b.turn+duration});
+        for(const key of ["fortified","inspired"])applySkillStatusEffect(ally,{key,duration,chance:1},skill,actor,b,s);
+      }
+      log(actor.name+" invoked the Throne of Protection and Compassion; the Seal Knight became invulnerable and the party gained "+Math.round(clamp(Number(effect.damageReduction)||.7,0,.9)*100)+"% damage reduction.");
       return {handled:true,damage:0,target:actor};
     }
     if(kind==="seal_moon_god_domain"){
@@ -9336,7 +9353,7 @@ function blockRatingFor(unit,category="melee") {
       return {handled:true,damage:0,target:actor};
     }
     if(kind==="flame_world"){
-      const combined=Math.max(1,Math.round(physicalAttackPower(actor,1.15,1)*.45+spellAttackPower(actor,35,1)*.55));
+      const combined=Math.max(1,Math.round(physicalAttackPower(actor,1.15,1,skill.weaponHand||"right")*.45+spellAttackPower(actor,35,1,skill.weaponHand||"right")*.55));
       const duration=Math.max(1,Number(effect.duration)||3);
       const domain={kind:"flame_world",ownerId:actor.id,scope:"all_hostiles",damage:Math.max(1,Math.round(combined*.55)),expiresAtTurn:b.turn+duration,source:skill.id,statusKeys:["burning"],attackType:"spell"};
       b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
@@ -9384,7 +9401,7 @@ function blockRatingFor(unit,category="melee") {
       return {handled:true,damage:total,target};
     }
     if(effect.scope==="all_allies"||["mass_restoration","mass_cleanse","battlefield_revive","life_domain","fatal_intercession","fortress_domain","guardian_intercept","reflective_bastion","formation_surge","last_stand","command_domain","fate_domain"].includes(kind)){
-      const values=window.GameSkillSystem?.resolveValues?window.GameSkillSystem.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier}):{};
+      const values=window.GameSkillSystem?.resolveValues?window.GameSkillSystem.resolveValues(skill,staffRatingFor(actor,skill.weaponHand||"right"),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier}):{};
       let healed=0,shielded=0,revived=0;
       for(const ally of friends){
         if(kind==="battlefield_revive"&&ally.status==="downed"&&Number(ally.hp)>0){
@@ -9758,7 +9775,7 @@ function blockRatingFor(unit,category="melee") {
       ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:combatStatValue(s.player,"magic",10).multiplier})
       :{damage:spellAttackPower(s.player,baseSpellDamage),healing:spellAttackPower(s.player,Number(skill.baseHealing)||0),shield:spellAttackPower(s.player,Number(skill.baseShield)||0)};
     const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1,skill.weaponHand||"right"):
-      magical?spellAttackPower(s.player,baseSpellDamage,1):0;
+      magical?spellAttackPower(s.player,baseSpellDamage,1,skill.weaponHand||"right"):0;
     initializeStamina(s.player);initializeMana(s.player);
     const passiveCosts=creaturePassiveModifiers(s.player);
     const legacyManaCost=(!skill.costs&&!skill.resourceCosts&&!skill.hpCost&&!skill.hpCostPercent&&!physical)
@@ -9835,7 +9852,10 @@ function blockRatingFor(unit,category="melee") {
         (healing?" and restored "+healing+" HP":"")+(shielded?" and granted "+shielded+" total shield":"")+
         (applied.length?" ("+[...new Set(applied)].join(", ")+")":"")+".");
       if(healing>0)recordCombatActionWitnessThreat(s,b,s.player,target,"healing",healing,0,{excludeAffected:true});
-      applyArbiterSkillTerms(target,skill,s.player,b);
+      for(const recipient of (shield>0?shieldTargets:[target])){
+        applyArbiterSkillTerms(recipient,skill,s.player,b);
+        if(Number(skill.invulnerableDuration)===1)recipient.invulnerableUntilTurn=Math.max(Number(recipient.invulnerableUntilTurn)||0,b.turn);
+      }
       if(shielded||applied.length)recordCombatActionWitnessThreat(s,b,s.player,target,"buff",Math.max(4,shielded),2,{excludeAffected:true});
       if(!b.infiniteBP&&physical)b.bp=0;
       return {damage:0,healing,shield:shielded,bpCost,target:clone(target),active:b.active};
@@ -9861,11 +9881,12 @@ function blockRatingFor(unit,category="melee") {
       (1-statusScale(s.player,"weakened",.5))*(1-statusScale(s.player,"suppressed",.25))*
       (magical?(1-statusScale(s.player,"magic_fatigue",.5))*(1-statusScale(s.player,"mana_sickness",.5)):1)*preparation));
     const priorStatus=target.status;
+    const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
+    if(landed&&skill.shadowExtraction===true&&classIdOfUnit(s.player)==="shadow_monarch")target.shadowExtractionOwnerId=s.player.id;
     if(damage>0||check.durabilityDamageBase>0){
       resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(s.player,category,preDefenseBase),check.durabilityDamageBase,s.player,s);
       if(damage>0){target.lastDamagedTurn=b.turn;triggerDefensiveEffects(target,s.player,damage,b,true);}
     }
-    const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
     const applied=[];
     if(landed){
       applySkillSecondaryEffects(target,skill,s.player,b,s);
@@ -10408,7 +10429,10 @@ function blockRatingFor(unit,category="melee") {
         if(healing>0){target.hp=Math.min(Number(target.maxHp)||target.hp+healing,(Number(target.hp)||0)+healing);target.lastHealedTurn=b.turn;}
         let shielded=0;
         if(shield>0)for(const recipient of recipients)shielded+=applyCombatSkillShield(recipient,shield,skill,b);
-        for(const recipient of recipients)applyEffects(recipient);
+        for(const recipient of recipients){
+          applyEffects(recipient);applyArbiterSkillTerms(recipient,skill,actor,b);
+          if(Number(skill.invulnerableDuration)===1)recipient.invulnerableUntilTurn=Math.max(Number(recipient.invulnerableUntilTurn)||0,b.turn);
+        }
         const effects=(skill.statusEffects||[]).map(effect=>effect.key).join(", ");
         b.log.unshift(actor.name+" used "+skill.name+" on "+(recipients.length>1?recipients.map(member=>member.name).join(", "):target.name)+(healing?" and restored "+healing+" HP":"")+(shielded?" and granted "+shielded+" total shield":"")+(effects?" ("+effects+")":"")+".");
         if(healing>0&&isAdventurerVeterancyCharacter(actor))recordCombatActionWitnessThreat(s,b,actor,target,"healing",healing,0,{excludeAffected:true});
@@ -10424,8 +10448,9 @@ function blockRatingFor(unit,category="melee") {
       const base=physical?physicalAttackPower(actor,Number(resolved.weaponDamageMultiplier)||1,actor.count,skill.weaponHand||"right"):Math.max(0,Number(resolved.damage)||0)*Math.max(1,Number(actor.count)||1);
       const damage=base===0||formation.damage===0?0:rollDamage(base*creaturePassiveDamageMultiplier(actor,category)*formation.damage*check.damageMultiplier*combatOutgoingDamageMultiplier(actor,target,b.turn)*(physical?localizedInjuryEffects(actor).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(actor,"inspired")?1.15:1)*consumeAttackPreparation(actor,category));
       const priorStatus=target.status;
-      if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,actor,damage,b,false);}}
       const landed=check.damageMultiplier>0&&!["dodged","perfect_block","parried","critical_miss"].includes(check.outcome);
+      if(landed&&skill.shadowExtraction===true&&classIdOfUnit(actor)==="shadow_monarch")target.shadowExtractionOwnerId=actor.id;
+      if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,actor,damage,b,false);}}
       if(landed){applyEffects(target);applySkillSecondaryEffects(target,skill,actor,b,s);applyArbiterSkillTerms(target,skill,actor,b);}
       if(damage>0&&Number(skill.lifestealPercent)>0){const restored=Math.min(Math.max(0,Number(actor.maxHp||0)-Number(actor.hp||0)),Math.ceil(damage*Number(skill.lifestealPercent)*passives.healingMultiplier));if(restored>0)actor.hp+=restored;}
       b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+actor.name+"'s "+skill.name+".":check.outcome==="perfect_block"?target.name+" perfectly blocked "+actor.name+"'s "+skill.name+".":check.outcome==="critical_miss"?actor.name+"'s "+skill.name+" critically missed "+target.name+".":actor.name+" used "+skill.name+" on "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit)"+(landed&&(skill.statusEffects||[]).length?" and applied its status effects":"")+".");
