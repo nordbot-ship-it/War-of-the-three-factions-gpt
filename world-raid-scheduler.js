@@ -138,6 +138,7 @@
   function ensureGuildCurrency(guild,currency,amount){
     const required=Math.max(0,Math.floor(number(amount)));
     if(guildCurrencyBalance(guild,currency)>=required)return true;
+    if(guildValueCopper(guild)<required*CURRENCY_VALUE_COPPER[currency])return false;
     let deficit=required-guildCurrencyBalance(guild,currency);
     if(currency==="gold"){
       const silverNeeded=deficit*100;
