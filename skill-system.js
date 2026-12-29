@@ -672,11 +672,9 @@
       });
     }
     for(const ultimate of ultimates)ultimate.description=describeUltimateSkill(ultimate);
-    if(!profile.statRanks||!profile.statInvestmentPriority)
-      throw new Error("Class "+name+" is missing its individually authored stat profile.");
+    const hasAuthoredStats=!!(profile.statRanks&&Array.isArray(profile.statInvestmentPriority));
     return {classId:id,className:name,category,rank,active,passive:passives,ultimates,
-      statRanks:{...profile.statRanks},
-      statInvestmentPriority:profile.statInvestmentPriority.slice(),
+      ...(hasAuthoredStats?{statRanks:{...profile.statRanks},statInvestmentPriority:profile.statInvestmentPriority.slice()}:{}),
       preferredWeaponTypes:preferredWeaponTypesForClass({...c,category}),
       skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})},
       skillIdentity:{focus:profile.focus,prohibited:profile.prohibited,ultimate:profile.ultimate,archetype}};
