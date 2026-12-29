@@ -68,7 +68,7 @@ function createState(playerProfile) {
   });
 }
 
-test("S-rank Aura Knight provides exactly ten unique active starting-skill choices", () => {
+test("S+-rank Aura Knight provides exactly ten unique active starting-skill choices", () => {
   assert.ok(Array.isArray(startingSkills));
   assert.equal(startingSkills.length, 10);
   assert.equal(new Set(startingSkills.map(skill => skill.id)).size, 10);
@@ -260,7 +260,7 @@ test("player initialization rejects blank names, invalid genders, and skills out
     name: "Valid Name",
     gender: "Male",
     startingSkillId: "not-an-aura-knight-active-skill"
-  }), /not in the S-rank Aura Knight active-skill pool/);
+  }), /not in the S+-rank Aura Knight active-skill pool/);
 });
 
 test("legacy and direct engine initialization without a profile keeps its safe defaults", () => {
