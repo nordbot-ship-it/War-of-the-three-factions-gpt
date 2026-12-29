@@ -31,10 +31,10 @@ const swordsmanClass = Object.values(catalogue.classes).find(entry =>
 );
 const auraKnightClass = Object.values(catalogue.classes).find(entry =>
   String(entry.className || "").trim().toLowerCase() === "aura knight" &&
-  String(entry.rank || "").toUpperCase() === "S"
+  String(entry.rank || "").toUpperCase() === "S+"
 );
 assert.ok(swordsmanClass, "the shipped class catalogue must include E-rank Swordsman");
-assert.ok(auraKnightClass, "the shipped class catalogue must include S-rank Aura Knight");
+assert.ok(auraKnightClass, "the shipped class catalogue must include S+-rank Aura Knight");
 require("../engine.js");
 const E = window.GameEngine;
 
@@ -140,6 +140,8 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   // Isolate the class baseline in this test; no earned Magic investment is present.
   vlad.statInvestment.Magic = 0;
   vlad.statProgress.Magic = 0;
+  vlad.statInvestment.Mana = 23;
+  vlad.statProgress.Mana = 45;
   vlad.statInvestment.Power = 33;
   vlad.statInvestment.Body = 19;
   vlad.statProgress.Power = 4;
@@ -150,15 +152,17 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   assert.equal(levelUp.level, 50);
   assert.equal(levelUp.spGained, 1);
   assert.equal(vlad.className, "Aura Knight");
-  assert.equal(vlad.classRank, "S");
+  assert.equal(vlad.classRank, "S+");
   assert.equal(vlad.classProgression.previousClasses.length, 1);
   assert.equal(vlad.classProgression.previousClasses[0].className, "Swordsman");
   assert.equal(vlad.statRanks.Power, "S", "Aura Knight supplies its S-rank Power baseline");
   assert.equal(vlad.statRanks.Body, "S", "Aura Knight supplies its S-rank Body baseline");
   assert.equal(vlad.statRanks.Magic, "C", "Aura Knight supplies its C-rank Magic baseline");
-  assert.equal(vlad.statRanks.Mana, "A", "Aura Knight grants Vlad an A-rank Mana starting point");
-  assert.equal(vlad.statInvestment.Mana, 0, "the class-granted Mana rank does not fabricate SP investment");
-  assert.equal(vlad.statProgress.Mana, 0);
+  assert.equal(vlad.statRanks.Mana, "S", "Vlad receives S-rank Mana immediately at story specialization");
+  assert.equal(vlad.statInvestment.Mana, 23, "the free S-rank Mana promotion preserves existing lifetime investment");
+  assert.equal(vlad.statProgress.Mana, 0, "Mana has no remaining rank progress once granted S");
+  assert.equal(vlad.overallRank, "S+", "three S-rank stats produce the expected S+ overall rank");
+  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 0 });
   assert.equal(vlad.statRanks.Knowledge, "D", "Aura Knight supplies its D-rank Knowledge baseline");
   assert.equal(vlad.statInvestment.Power, 34, "the normal level-50 SP goes to Power first");
   assert.equal(vlad.statInvestment.Body, 19);
@@ -168,6 +172,10 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
   const restored = E.load(E.save(state));
   E.initializeAdventurerWorld(restored, countries);
   const restoredVlad = restored.world.order.namedAdventurers.adventurers[vlad.id];
+  assert.equal(restoredVlad.classRank, "S+");
+  assert.equal(restoredVlad.statRanks.Mana, "S");
+  assert.equal(restoredVlad.statInvestment.Mana, 23);
+  assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 0 });
   assert.equal(restoredVlad.statProgress.Power, 5,
     "the partial Power progress survives save/load after the class grants S rank");
   assert.equal(restoredVlad.statProgress.Body, 7,
@@ -190,46 +198,45 @@ test("Vlad specializes to Aura Knight at level 50 without changing earned stat r
     "the Swordsman-to-Aura Knight rank-gap exception must remain exclusive to Vlad");
 });
 
-test("Vlad prioritizes Mana to S, then follows exact ten-point Power/Body blocks", () => {
+test("Vlad invests immediately in alternating ten-point Power/Body blocks after Mana is granted S", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, countries);
   const registry = state.world.order.namedAdventurers;
   const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
 
   vlad.className = "Aura Knight";
-  vlad.classRank = "S";
+  vlad.classRank = "S+";
   vlad.classProgression.currentClassId = auraKnightClass.classId;
   vlad.classProgression.previousClasses = [{ classId: swordsmanClass.classId, className: "Swordsman", rank: "E", level: 50 }];
-  vlad.statRanks.Mana = "A";
-  vlad.statProgress.Mana = 97;
+  vlad.statRanks.Mana = "S";
+  vlad.statProgress.Mana = 0;
   vlad.statInvestment.Mana = 165;
+  vlad.storyProgression.postManaCycle = { nextStat: "Power", investedInBlock: 0 };
   vlad.statRanks.Power = "C";
   vlad.statRanks.Body = "B";
   vlad.statInvestment.Power = 33;
   vlad.statInvestment.Body = 20;
-  vlad.sp = 5;
+  vlad.sp = 15;
 
-  const toManaS = E.autoInvestCharacterSP(vlad, 5);
-  assert.deepEqual(toManaS.invested.map(entry => entry.stat), ["Mana", "Mana", "Mana", "Power", "Power"]);
+  const firstFifteen = E.autoInvestCharacterSP(vlad, 15);
+  assert.deepEqual(firstFifteen.invested.map(entry => entry.stat), [...Array(10).fill("Power"), ...Array(5).fill("Body")]);
   assert.equal(vlad.statRanks.Mana, "S");
-  assert.equal(vlad.statInvestment.Mana, 168);
-  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 2 });
+  assert.equal(vlad.statInvestment.Mana, 165, "post-specialization SP never diverts into Mana");
+  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 5 });
 
-  vlad.statRanks.Power = "S";
-  vlad.statRanks.Body = "S";
-  vlad.sp = 8;
-  const finishPowerBlock = E.autoInvestCharacterSP(vlad, 8);
-  assert.deepEqual(finishPowerBlock.invested.map(entry => entry.stat), Array(8).fill("Power"));
-  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 });
+  vlad.sp = 5;
+  const finishBodyBlock = E.autoInvestCharacterSP(vlad, 5);
+  assert.deepEqual(finishBodyBlock.invested.map(entry => entry.stat), Array(5).fill("Body"));
+  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 0 });
 
   vlad.sp = 10;
-  const bodyBlock = E.autoInvestCharacterSP(vlad, 10);
-  assert.deepEqual(bodyBlock.invested.map(entry => entry.stat), Array(10).fill("Body"));
-  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 0 });
+  const nextPowerBlock = E.autoInvestCharacterSP(vlad, 10);
+  assert.deepEqual(nextPowerBlock.invested.map(entry => entry.stat), Array(10).fill("Power"));
+  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 });
 
   vlad.sp = 3;
   E.autoInvestCharacterSP(vlad, 3);
-  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 3 });
+  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 3 });
   const restored = E.load(E.save(state));
   const restoredVlad = restored.world.order.namedAdventurers.adventurers["story-vlad-soara"];
   assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 3 });
@@ -271,12 +278,15 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
   const persisted = registry.adventurers[vlad.id];
   assert.equal(persisted.className, "Aura Knight");
   assert.equal(persisted.classId, auraKnightClass.classId);
-  assert.equal(persisted.classRank, "S");
+  assert.equal(persisted.classRank, "S+");
+  assert.equal(persisted.statRanks.Mana, "S");
   assert.deepEqual(persisted.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 7 });
 
   const restored = E.load(E.save(state));
   const restoredVlad = restored.world.order.namedAdventurers.adventurers[vlad.id];
   assert.equal(restoredVlad.className, "Aura Knight");
+  assert.equal(restoredVlad.classRank, "S+");
+  assert.equal(restoredVlad.statRanks.Mana, "S");
   assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 7 });
 });
 
@@ -332,13 +342,13 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(vlad.level, 50);
   assert.equal(vlad.className, "Aura Knight");
   assert.equal(vlad.classId, auraKnightClass.classId);
-  assert.equal(vlad.classRank, "S");
+  assert.equal(vlad.classRank, "S+");
   assert.equal(vlad.classProgression.previousClasses.length, 1);
   assert.equal(vlad.classProgression.previousClasses[0].classId, swordsmanClass.classId);
   assert.equal(vlad.sp, 0);
   assert.equal(lifetimeTotal(), 49, "the first 49 level-ups award and invest one SP each");
   assert.equal(vlad.statInvestment.Mana, 0, "the class-granted Mana rank does not fabricate SP investment");
-  assert.equal(vlad.statRanks.Mana, "A");
+  assert.equal(vlad.statRanks.Mana, "S", "Mana is already S on the level-50 promotion");
   assert.equal(vlad.statProgress.Mana, 0);
   assert.equal(vlad.statRanks.Power, "S", "Aura Knight's authored Power baseline is S");
   assert.equal(vlad.statRanks.Body, "S", "Aura Knight's authored Body baseline is S");
@@ -358,19 +368,10 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.ok(S.getUnlockedSkills(vlad, catalogue).some(skill => skill.classId === auraKnightClass.classId),
     "Aura Knight's first active skill is granted immediately on specialization");
 
-  let manaReachedSAt = null;
   const postSpecializationAwards = levelTo(100, level => 3, currentLevel => {
-    if (currentLevel === 83) {
-      assert.equal(vlad.statRanks.Mana, "A");
-      assert.equal(vlad.statProgress.Mana, 99,
-        "Mana has exactly 99 of the 100 points needed for A→S at level 83");
-    }
-    if (currentLevel === 84) {
-      assert.equal(vlad.statRanks.Mana, "S",
-        "Mana must become S as the first SP is invested at level 84");
-      assert.equal(vlad.statInvestment.Mana, 100);
-    }
-    if (manaReachedSAt === null && vlad.statRanks.Mana === "S") manaReachedSAt = vlad.level;
+    assert.equal(vlad.statRanks.Mana, "S", "Mana remains S after the level-50 story promotion");
+    assert.equal(vlad.statInvestment.Mana, 0, "none of the post-specialization SP is spent on Mana");
+    assert.equal(vlad.statProgress.Mana, 0);
   });
   assert.equal(postSpecializationAwards.length, 50);
   assert.equal(postSpecializationAwards.reduce((sum, award) => sum + award, 0), 150);
@@ -379,15 +380,14 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(vlad.classRank, "S");
   assert.equal(vlad.sp, 0);
   assert.equal(vlad.statRanks.Mana, "S");
-  assert.equal(vlad.statInvestment.Mana, 100);
+  assert.equal(vlad.statInvestment.Mana, 0);
   assert.equal(vlad.statProgress.Mana, 0);
-  assert.equal(manaReachedSAt, 84, "Mana reaches S on the first SP awarded at character level 84");
-  assert.equal(vlad.statInvestment.Power, earnedPowerAt50 + 30,
-    "three full 10-point Power blocks are invested after Mana reaches S");
-  assert.equal(vlad.statInvestment.Body, earnedBodyAt50 + 20,
-    "two full 10-point Body blocks are invested after Mana reaches S");
-  assert.equal(vlad.statInvestment.Power + vlad.statInvestment.Body, 99,
-    "49 pre-specialization points and 50 post-Mana points remain cumulatively invested in Power/Body");
+  assert.equal(vlad.statInvestment.Power, earnedPowerAt50 + 80,
+    "eight full 10-point Power blocks are invested after specialization");
+  assert.equal(vlad.statInvestment.Body, earnedBodyAt50 + 70,
+    "seven full 10-point Body blocks are invested after specialization");
+  assert.equal(vlad.statInvestment.Power + vlad.statInvestment.Body, 199,
+    "49 pre-specialization points and all 150 post-specialization points are invested in Power/Body");
   assert.equal(lifetimeTotal(), 199, "49 ordinary SP plus 150 story SP are all recorded");
   assert.equal(vlad.statRanks.Power, "S",
     "Aura Knight's authored S-rank Power baseline remains S through level 100");
@@ -397,9 +397,9 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
     "Power has no next-rank progress after further SP investment at S rank");
   assert.equal(vlad.statProgress.Body, 0,
     "Body has no next-rank progress after further SP investment at S rank");
-  assert.ok(vlad.storyProgression.postManaCycle, "the post-Mana allocation cycle must be initialized");
+  assert.ok(vlad.storyProgression.postManaCycle, "the Power/Body allocation cycle must be initialized at specialization");
   assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 },
-    "50 post-Mana points complete Power/Body blocks of 10/10/10/10/10");
+    "150 post-specialization points complete fifteen alternating 10-point blocks");
 
   const milestones = classKeys();
   for (const [level, kind] of [[1, "active"], [10, "passive"], [20, "active"], [30, "active"], [40, "active"]]) {
@@ -449,7 +449,9 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   const restoredVlad = restored.world.order.namedAdventurers.adventurers[vladId];
   assert.equal(restoredVlad.level, 100);
   assert.equal(restoredVlad.className, "Aura Knight");
-  assert.equal(restoredVlad.statInvestment.Mana, 100);
+  assert.equal(restoredVlad.classRank, "S+");
+  assert.equal(restoredVlad.statRanks.Mana, "S");
+  assert.equal(restoredVlad.statInvestment.Mana, 0);
   assert.equal(restoredVlad.statInvestment.Power + restoredVlad.statInvestment.Body, 99);
   assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Body", investedInBlock: 0 });
   assert.deepEqual(restoredVlad.classProgression.unlockedSkills, vlad.classProgression.unlockedSkills);
