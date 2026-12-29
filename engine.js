@@ -9424,9 +9424,27 @@ function blockRatingFor(unit,category="melee") {
     return String(unit?.classProgression?.currentClassId||unit?.classId||unit?.className||"")
       .toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
   }
+  function totalCharacterStatPoints(unit){
+    return ["body","power","magic","mana","knowledge"].reduce((sum,stat)=>{
+      const value=combatStatValue(unit,stat,10);
+      return sum+Math.max(0,Number(value?.points)||0);
+    },0);
+  }
+  function refreshSealKnightTemporaryUnlocks(s,b){
+    const units=[s.player,...(s.units||[]),...(b?.enemies||[])].filter(Boolean);
+    for(const knight of units.filter(unit=>classIdOfUnit(unit)==="seal_knight_of_the_throne")){
+      const enemySide=(b?.enemies||[]).some(enemy=>enemy.id===knight.id)
+        ?[s.player,...(s.units||[])]
+        :(b?.enemies||[]);
+      const ownPoints=totalCharacterStatPoints(knight);
+      knight.sealKnightTemporarySkillUnlock=enemySide.some(enemy=>
+        enemy&&enemy.status==="active"&&Number(enemy.hp)>0&&totalCharacterStatPoints(enemy)>ownPoints);
+    }
+  }
   function tickSSRClassCombatEffects(s,b){
     if(!b)return;
     tickMoonGodDomain(s,b);
+    refreshSealKnightTemporaryUnlocks(s,b);
     const units=[s.player,...(s.units||[]),...(b.enemies||[])].filter(Boolean);
     for(const unit of units){
       const turn=Number(b.turn)||1;
