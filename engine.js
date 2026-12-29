@@ -3658,10 +3658,8 @@
   }
   function skillEffectDuration(skill,actor,baseDuration) {
     const base=Math.max(0,Number(baseDuration)||0);if(!base)return 0;
-    const action=String(skill?.actionType||"").toLowerCase();
-    const magical=skill?.isMagical===true||["spell","control","debuff"].includes(action)||
-      (action==="support"&&(Array.isArray(skill?.statusEffects)&&skill.statusEffects.length>0||Number(skill?.baseHealing)>0||Number(skill?.baseShield)>0));
-    if(!magical)return Math.max(1,Math.round(base));
+    // Mana governs the effective turns of applied buffs, debuffs and control effects,
+    // regardless of whether the source technique is tagged as magical or physical.
     return Math.max(1,Math.round(base*manaEffectDurationMultiplier(actor)));
   }
   function applySkillStatusEffect(target,effect,skill,actor,b){
