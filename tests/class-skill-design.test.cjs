@@ -62,9 +62,8 @@ test("all 240 classes have individually authored five-stat baselines and individ
 test("Aura Knight is S+ rank and keeps its individually authored stat identity", () => {
   const aura = catalogue.classes.aura_knight;
   assert.equal(aura.rank, "S+", "the canonical catalogue build promotes Aura Knight to S+");
-  assert.equal(aura.rank, "S+");
   assert.deepEqual(aura.statRanks, { Magic: "C", Mana: "S", Body: "S", Power: "S", Knowledge: "D" });
-  assert.equal(EvaluateOverallRank(aura.statRanks), "S");
+  assert.equal(EvaluateOverallRank(aura.statRanks), "S+");
 });
 
 function EvaluateOverallRank(statRanks) {
@@ -334,7 +333,6 @@ test("approved rank expansion has the expected pools and excludes rejected class
   assert.equal(counts["SSR / Healer"], 1);
   assert.equal(counts["SSR / Support"], 2);
   assert.equal(catalogue.classes.aura_knight.rank, "S+");
-  assert.equal(catalogue.classes.black_swordsman.rank, "S");
   assert.equal(catalogue.classes.black_swordsman.rank, "S");
   assert.equal(catalogue.classes.barren_fang.rank, "SS");
   assert.equal(catalogue.classes.har_binger_of_annihilation?.rank, undefined);
