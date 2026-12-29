@@ -11984,6 +11984,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         let deaths=0;
         if(profile.wipe)deaths=forceEscape?0:oldCount;
         else for(let unitIndex=0;unitIndex<oldCount;unitIndex++)if(rand()<profile.deathRate)deaths++;
+        if(forceEscape)deaths=0;
         // Ordinary outcomes keep their normal casualty roll, but a protected unique
         // story character cannot be the last casualty in its combatant record.
         if(protectedStory&&!forceEscape)deaths=Math.min(deaths,Math.max(0,oldCount-1));
