@@ -5,7 +5,7 @@
   "use strict";
   const ELEMENTS = ["water","fire","earth","air","light","dark"];
   const CATEGORIES = ["Tank","Physical Fighter","Ranged Fighter","Mage","Healer","Support"];
-  const RANKS = ["F","E","D","C","B","A","S"];
+  const RANKS = ["F","E","D","C","B","A","S","S+","SS","SSR"];
   const STATUS = ["bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened","disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed","marked","inspired","rallied","cleansed","taunted","fortified","encouraged","powered_up","hastened"];
   const ACTIVE_FORMS = [
     ["Strike","A focused attack that exploits an opening.", "physical",1.15,0,0,1],
@@ -73,6 +73,9 @@
   function rng(seed) { let x=seed>>>0; return () => {x+=0x6D2B79F5;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}; }
   function elementFor(index,offset=0){return (index+offset)%7===6?null:ELEMENTS[(index+offset)%6];}
   function preferredWeaponTypesForClass(c) {
+    const profile=c?.skill_profile||c?.skillProfile||{};
+    if(Array.isArray(profile.dualWieldWeaponTypes)&&profile.dualWieldWeaponTypes.length)return profile.dualWieldWeaponTypes.slice();
+    if(Array.isArray(profile.weaponTypes)&&profile.weaponTypes.length)return profile.weaponTypes.slice();
     const name=className(c).toLowerCase(),category=categoryOf(c);
     if(/martial artist|martial arts|monk|pugilist|brawler|拳|fist fighter/.test(name))return ["Martial Gauntlet"];
     if(/gunner|gunslinger|rifleman|pistolier|pistol|musketeer|artillerist|bombardier|grenadier|demolitionist/.test(name))return ["Pistol","Rifle"];
@@ -115,7 +118,7 @@
       {affinityDamageMultiplier:1.08},{damageMultiplier:1.03},{damageReduction:.03},{manaCostMultiplier:.95},
       {damageMultiplier:1.04},{healingMultiplier:1.05}
     ];
-    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:form[0],description:"",classId:id,className:name,category,kind:"passive",affinity:elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
+    const passive=PASSIVE_FORMS.map((form,i)=>({id:id+".passive."+String(i+1).padStart(2,"0"),name:form[0],description:"",classId:id,className:name,category,kind:"passive",affinity:profile.affinity||elementFor(i,hashSeed(id)%6),modifiers:passiveMods[i],tags:[category.toLowerCase().replace(/ /g,"_"),"passive",form[0].toLowerCase().replace(/ /g,"_")]}));
     for(const skill of passive)skill.description=describePassiveSkill(skill);
     return {classId:id,className:name,category,rank,active,passive,preferredWeaponTypes:preferredWeaponTypesForClass(c),skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})}};
   }
@@ -552,15 +555,21 @@
     return [String(description||"").trim(),range].filter(Boolean).join(" ");
   }
 
+  function themedSkillNames(theme,values){
+    const prefix=String(theme||"").trim();
+    return values.map(value=>prefix?prefix+" "+value:value);
+  }
+  function classTheme(profile,name){return String(profile?.skillTheme||profile?.theme||name).trim();}
   function buildAuthoredRoster(c,profile){
     const name=className(c),id=classId(c),category=profile.category,rank=String(c?.rank||c?.classRank||c?.class_rank||"F").toUpperCase();
-    const archetype=id==="aura_knight"?"blade":skillArchetypeFor(name,category);
+    const archetype=id==="aura_knight"?"blade":(profile.archetype||skillArchetypeFor(name,category));
     const plan=CLASS_SKILL_ARCHETYPES[archetype]||CLASS_SKILL_ARCHETYPES[
       category==="Tank"?"infantry":category==="Physical Fighter"?"martial":category==="Ranged Fighter"?"bow":category==="Mage"?"arcane":category==="Healer"?"triage":"command"
     ];
     const types=archetypeActiveTypes(plan,category);
-    const activeNames=activeSkillNamesFor(plan,category);
-    const passiveNames=passiveSkillNamesFor(plan,category);
+    const theme=classTheme(profile,name);
+    const activeNames=id==="aura_knight"?activeSkillNamesFor(plan,category):themedSkillNames(theme,activeSkillNamesFor(plan,category));
+    const passiveNames=id==="aura_knight"?passiveSkillNamesFor(plan,category):themedSkillNames(theme,passiveSkillNamesFor(plan,category));
     const active=types.map((actionType,i)=>{
       const costs=authoredCosts(category,actionType,i,id),physical=actionType==="physical"||actionType==="ranged",
         spell=actionType==="spell"||actionType==="control"||actionType==="debuff";
@@ -592,13 +601,17 @@
         baseDamage:spell?Math.round((plan.baseDamage||14)+(i%5)*5):0,
         baseHealing,baseShield,targetMode:selfBuff?"self":undefined,isMagical:spell,
         accuracy:actionType==="physical"?100:actionType==="ranged"?90:actionType==="spell"?80:actionType==="control"||actionType==="debuff"?70:100,
-        affinity:elementFor(i,hashSeed(id)%6),
+        affinity:profile.affinity||elementFor(i,hashSeed(id)%6),
         resource:costs.stamina&&costs.mana?"mixed":costs.hpPercent||costs.hp?"hp":costs.stamina?"stamina":costs.mana?"mana":"none",
         costs,hpCost:costs.hp||0,hpCostPercent:costs.hpPercent||0,staminaCost:costs.stamina||0,manaCost:costs.mana||0,
         bpCost:Math.min(6,1+Math.floor(i/2)),
         range:actionType==="physical"?Math.max(1,Number(plan.range)||1):actionType==="ranged"?Math.max(4,Number(plan.range)||5):actionType==="spell"?Math.max(4,Number(plan.range)||5):actionType==="control"||actionType==="debuff"?Math.max(3,Number(plan.range)||4):3,
         statusEffects,tags:[category.toLowerCase().replace(/ /g,"_"),"class_skill",actionType,id,archetype,...(statusEffects.length?["control"]:[])]
       };
+      const leftSlots=Array.isArray(profile.leftHandSkillSlots)?profile.leftHandSkillSlots:[];
+      if(leftSlots.includes(i)&&Array.isArray(profile.dualWieldWeaponTypes)&&profile.dualWieldWeaponTypes[1]){
+        skill.weaponHand="left";skill.requiredWeaponType=profile.dualWieldWeaponTypes[1];
+      }
       skill.description=describeActiveSkill(skill);
       return skill;
     });
@@ -624,18 +637,30 @@
     for(const passive of passives)passive.description=describePassiveSkill(passive);
     let ultimates;
     if(id==="aura_knight"){
-      ultimates=AURA_KNIGHT_ULTIMATES.map((u,i)=>({
-        id:id+".ultimate."+String(i+1).padStart(2,"0"),classId:id,className:name,category,kind:"ultimate",
-        description:"",
-        accuracy:100,affinity:null,bpCost:10+i,range:u.range||6,
-        baseDamage:u.baseDamage||0,baseHealing:0,baseShield:0,
-        staminaCost:u.costs.stamina,manaCost:u.costs.mana,hpCost:u.costs.hp||0,costs:u.costs,
-        resource:"mixed",tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate","personal_world",u.ultimateEffect.kind],...u,
-        ultimateEffect:{...u.ultimateEffect,mechanicId:id+".ultimate."+String(i+1).padStart(2,"0"),classId:id}
-      }));
+      const auraWorlds=[
+        {name:"World of the Last Flame",scope:"all_hostiles",actionType:"physical",statusKeys:["burning"],duration:3,damageScale:1.0},
+        {name:"World of the Unanswered Vow",scope:"one_target",actionType:"physical",statusKeys:["rended"],duration:2,damageScale:2.8},
+        {name:"World of the Absolute Edge",scope:"one_target",actionType:"physical",statusKeys:["rended","weakened"],duration:2,damageScale:3.0},
+        {name:"World of a Thousand Steps",scope:"self",actionType:"support",statusKeys:["hastened","inspired","powered_up"],duration:3,damageScale:0},
+        {name:"World of the Distant Horizon",scope:"all_hostiles",actionType:"ranged",statusKeys:["rended","marked"],duration:2,damageScale:1.5}
+      ];
+      ultimates=auraWorlds.map((u,i)=>{
+        const mechanicId=id+".ultimate."+String(i+1).padStart(2,"0");
+        const effect={kind:"standard_ultimate",scope:u.scope,statusKeys:u.statusKeys,duration:u.duration,
+          persistent:u.scope==="all_hostiles",damageScale:u.damageScale,mechanicId,signature:profile.ultimate,classId:id};
+        const costs={hp:0,stamina:42+i*4,mana:58+i*5};
+        return {id:mechanicId,name:u.name,description:"",classId:id,className:name,category,kind:"ultimate",
+          actionType:u.actionType,damageMultiplier:["physical","ranged"].includes(u.actionType)?u.damageScale:null,
+          baseDamage:0,baseHealing:0,baseShield:0,accuracy:u.actionType==="ranged"?95:100,
+          affinity:profile.affinity||null,costs,hpCost:0,staminaCost:costs.stamina,manaCost:costs.mana,
+          resource:"mixed",bpCost:10+i,range:u.scope==="self"?1:8,targetMode:u.scope==="self"?"self":undefined,
+          statusEffects:u.scope==="self"?u.statusKeys.map(key=>({key,chance:1,duration:u.duration})):[],
+          ultimateEffect:effect,tags:["physical_fighter","ultimate",id,"blade",u.scope]};
+      });
     }else{
       const scopeCode=String(plan.ultScopes||"HHHHH").padEnd(5,"H");
-      const ultimateKinds=plan.ults||ULTIMATE_SUFFIXES[category]||ULTIMATE_SUFFIXES["Physical Fighter"];
+      const rawUltimateKinds=plan.ults||ULTIMATE_SUFFIXES[category]||ULTIMATE_SUFFIXES["Physical Fighter"];
+      const ultimateKinds=themedSkillNames(theme,rawUltimateKinds);
       ultimates=Array.from({length:5},(_,i)=>{
         const suffix=ultimateKinds[i],scope=scopeCode[i]==="A"?"all_allies":scopeCode[i]==="S"?"self":scopeCode[i]==="1"?"one_target":"all_hostiles";
         const actionType=scope==="all_allies"||scope==="self"?"support":
@@ -647,28 +672,27 @@
         if(id==="oathbearer"&&i===2){costs.hpPercent=.06;costs.stamina+=18;}
         const statusKey=plan.ultStatuses[i%plan.ultStatuses.length];
         const mechanicId=id+".ultimate."+String(i+1).padStart(2,"0");
-        const effect={
-          kind:archetype+"_world_"+String(i+1),scope,statusKeys:[statusKey],duration:3,
+        const effect={kind:"standard_ultimate",scope,statusKeys:[statusKey],duration:3,
           persistent:scope==="all_hostiles"||scope==="all_allies",noDamage,
           damageScale:scope==="all_hostiles"&&!noDamage?1.0+i*.12:0,
-          mechanicId,signature:profile.ultimate,classId:id,archetype
-        };
+          mechanicId,signature:profile.ultimate,classId:id,archetype};
+        const healerGroupAllowed=category==="Healer"&&["S","S+","SS","SSR"].includes(rank);
+        const healerScope=category==="Healer"&&scope==="all_allies"&&!healerGroupAllowed?"one_target":scope;
         const baseHealing=category==="Healer"?75+i*12:0;
-        const baseShield=category==="Tank"||category==="Support"?70+i*10:0;
-        return {
-          id:mechanicId,name:suffix,description:"",
-          classId:id,className:name,category,kind:"ultimate",actionType,
+        const baseShield=category==="Tank"||category==="Support"||category==="Healer"&&healerGroupAllowed?70+i*10:0;
+        return {id:mechanicId,name:suffix,description:"",classId:id,className:name,category,kind:"ultimate",
+          actionType:category==="Healer"&&healerScope==="one_target"?"support":actionType,
           damageMultiplier:["physical","ranged"].includes(actionType)?2.35+i*.2:null,
-          baseDamage:actionType==="spell"?65+i*12:0,baseHealing:scope==="all_allies"?baseHealing:0,
-          baseShield:scope==="all_allies"?baseShield:0,
+          baseDamage:actionType==="spell"?65+i*12:0,baseHealing:healerScope==="all_allies"||healerScope==="one_target"?baseHealing:0,
+          baseShield:healerScope==="all_allies"||healerScope==="one_target"?baseShield:0,
           accuracy:actionType==="physical"?100:actionType==="ranged"?95:actionType==="spell"?90:80,
-          affinity:elementFor(i,hashSeed(id)%6),costs,hpCost:costs.hp||0,hpCostPercent:costs.hpPercent||0,
+          affinity:profile.affinity||elementFor(i,hashSeed(id)%6),costs,hpCost:costs.hp||0,hpCostPercent:costs.hpPercent||0,
           staminaCost:costs.stamina||0,manaCost:costs.mana||0,resource:costs.stamina&&costs.mana?"mixed":costs.stamina?"stamina":costs.hpPercent?"hp":"mana",
           bpCost:10+i,range:actionType==="physical"?Math.max(1,Number(plan.range)||1):actionType==="ranged"?Math.max(6,Number(plan.range)||8):actionType==="spell"?Math.max(6,Number(plan.range)||7):5,
-          targetMode:scope==="self"?"self":undefined,
-          statusEffects:scope==="all_hostiles"&&statusKey?[{key:statusKey,chance:1,duration:3}]:[],
-          ultimateEffect:effect,tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate",id,archetype,scope]
-        };
+          targetMode:healerScope==="self"?"self":undefined,targetLimit:category==="Healer"?3:undefined,
+          shieldDuration:category==="Healer"&&baseShield>0?1:undefined,
+          statusEffects:healerScope==="all_hostiles"&&statusKey?[{key:statusKey,chance:1,duration:3}]:[],
+          ultimateEffect:{...effect,scope:healerScope},tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate",id,archetype,healerScope]};
       });
     }
     for(const ultimate of ultimates)ultimate.description=describeUltimateSkill(ultimate);
@@ -676,8 +700,10 @@
     return {classId:id,className:name,category,rank,active,passive:passives,ultimates,
       ...(hasAuthoredStats?{statRanks:{...profile.statRanks},statInvestmentPriority:profile.statInvestmentPriority.slice()}:{}),
       preferredWeaponTypes:preferredWeaponTypesForClass({...c,category}),
-      skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})},
-      skillIdentity:{focus:profile.focus,prohibited:profile.prohibited,ultimate:profile.ultimate,archetype}};
+      dualWieldWeaponTypes:Array.isArray(profile.dualWieldWeaponTypes)?profile.dualWieldWeaponTypes.slice():undefined,
+      leftHandSkillSlots:Array.isArray(profile.leftHandSkillSlots)?profile.leftHandSkillSlots.slice():undefined,
+      skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{}),...(profile.skillPreferences||{})},
+      skillIdentity:{focus:profile.focus,prohibited:profile.prohibited,ultimate:profile.ultimate,personality:profile.personality,skillTheme:theme,archetype}};
   }
   function makeClassRoster(c){
     const id=classId(c),profile=window.GameClassSkillProfiles?.[id];
@@ -687,6 +713,14 @@
 
   function build(catalogue) {
     const classes=Array.isArray(catalogue)?catalogue:Array.isArray(catalogue?.classes)?catalogue.classes:[];
+    const profileIndex=window.GameClassSkillProfiles||(window.GameClassSkillProfiles={});
+    for(const definition of classes){
+      const nested=definition?.skill_profile||definition?.skillProfile;
+      if(!nested)continue;
+      const id=classId(definition);
+      profileIndex[id]={...(profileIndex[id]||{}),className:className(definition),category:categoryOf(definition),
+        ...nested};
+    }
     const rosters=Object.fromEntries(classes.map(c=>[classId(c),makeClassRoster(c)]));
     const legacyUltimates=Object.fromEntries(CATEGORIES.map(category=>[category,ULTIMATE_FORMS[category].map((name,i)=>{
       const actionType=category==="Mage"?"spell":category==="Healer"||category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
@@ -868,15 +902,15 @@
     const p=ensureCharacter(unit,initialClass),roster=catalogue.classes[p.currentClassId];if(!roster)throw new Error("Character's current class is not in the skill catalogue.");
     const beforeSkills=new Set(p.unlockedSkills),beforePassives=new Set(p.unlockedPassives),beforeUltimates=new Set(p.unlockedUltimates);
     const level=Math.max(1,Math.min(100,Math.floor(Number(totalLevel)||1)));
-    const isS=roster.rank==="S",specialized=p.previousClasses.length>0;
-    const classLevel=isS&&!specialized?level:(specialized?Math.max(1,level-50):Math.min(50,level));
-    const milestones=isS&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
+    const isTopRank=RANKS.indexOf(roster.rank)>=RANKS.indexOf("S"),specialized=p.previousClasses.length>0;
+    const classLevel=isTopRank&&!specialized?level:(specialized?Math.max(1,level-50):Math.min(50,level));
+    const milestones=isTopRank&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const firstUnlock=(at===1&&kind==="active")||(at===10&&kind==="passive");const priorSkills=kind==="active"?p.unlockedSkills:p.unlockedPassives;const alreadyHasKind=firstUnlock&&priorSkills.some(id=>findSkill(catalogue,id)?.classId===roster.classId);if(alreadyHasKind)continue;const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
-    if(!isS&&level>=50&&p.previousClasses.length===0){
+    if(!isTopRank&&level>=50&&p.previousClasses.length===0){
       if(unit.storyCharacterKey==="vlad_soara"){
         const currentClass=catalogue.classes[p.currentClassId];
-        const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S");
+        const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S+");
         if(!currentClass||currentClass.className!=="Swordsman"||String(currentClass.rank).toUpperCase()!=="E"||!target)
           throw new Error("Vlad Soara's guaranteed Swordsman-to-Aura Knight story specialization is unavailable in the current class catalogue.");
         specialize(unit,target,catalogue,50,{storyException:true,preserveStatRanks:true});
@@ -956,11 +990,10 @@
   }
   function specialize(unit,newClass,catalogue,totalLevel=50,options={}) {
     const p=ensureCharacter(unit),old=catalogue.classes[p.currentClassId];if(!old)throw new Error("Current class is unavailable.");
-    if(old.rank==="S")throw new Error("S-rank classes cannot specialize.");
     const next=catalogue.classes[classId(newClass)];if(!next)throw new Error("Specialization class is unavailable.");
     const namedVladException=options.storyException===true&&options.preserveStatRanks===true&&
       unit.storyCharacterKey==="vlad_soara"&&old.className==="Swordsman"&&
-      next.className==="Aura Knight"&&String(old.rank).toUpperCase()==="E"&&String(next.rank).toUpperCase()==="S";
+      next.className==="Aura Knight"&&String(old.rank).toUpperCase()==="E"&&String(next.rank).toUpperCase()==="S+";
     const oldIndex=RANKS.indexOf(old.rank),newIndex=RANKS.indexOf(next.rank);
     if(newIndex<=oldIndex||newIndex>oldIndex+3&&!namedVladException)throw new Error("Specialization must advance one to three class ranks.");
     p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50,
@@ -1000,7 +1033,7 @@
     const veterancyReplacements=applyAdventurerVeterancyReplacements(unit,catalogue);
     return {progression:JSON.parse(JSON.stringify(p)),active:skill,veterancyReplacements,rank:unit.rank,statRanks:{...unit.statRanks}};
   }
-  function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
+  function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old)return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function staffEffectMultiplier(staffRating=0){return 1+Math.max(0,Number(staffRating)||0)/10000;}
   function scaledValue(base,multiplier=1){return Math.max(0,Number(base)||0)*Math.max(0,Number(multiplier)||0);}
