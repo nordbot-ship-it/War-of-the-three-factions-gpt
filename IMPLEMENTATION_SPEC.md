@@ -1,3 +1,133 @@
+## Current task — Adventurer S / S+ / SS / SSR class expansion, Healer restrictions, and general dual wielding (2026-12-29)
+
+**Status:** Approved implementation in progress. Requirements recorded before gameplay source edits.
+**Baseline:** latest `main` at `91ef2296995fc6c0e761d8738836f792bdba67e1`.
+**Branch:** `feature/adventurer-s-plus-classes-dual-wield-20261229`.
+**Requirements source:** Explicit instructions in the 2026-12-29 conversation plus the earlier approved SSR class handoff.
+**Scope:** Add the approved S, S+, SS and SSR class identities, their authored stat/skill/personality profiles, implement SSR-only bespoke mechanics, enforce ordinary Healer limits, and implement generalized right-hand / left-hand dual wielding. Do not redo the already-implemented class-stat investment/specialization model or change its save representation.
+
+### 1. Global class-design rules
+
+- Existing six categories remain Tank, Physical Fighter, Ranged Fighter, Mage, Healer, and unified Support / Control.
+- Per-category pools: 7 S, 5 S+, 3 SS, and 1 SSR. Support / Control has two SSR identities (Tang Sect and Arbiter of the Covenant), so record its SSR count as 2.
+- Above-S classes are obtained only through specialization; do not naturally spawn S+, SS or SSR. Preserve the current specialization probability distribution in the engine; do not redesign probabilities.
+- Each class has 10 individually named active skills, 10 individually named passives, and 5 individually named ultimates. No generic category-wide class skill pool in place of class identity.
+- Every class has an individually authored five-stat rank profile (Magic, Mana, Body, Power, Knowledge, each F–S only), SP investment priority, class-specific weapon preferences, and combat personality / tactical preferences. Stat identities must be justified by that class's actual skills, costs, behavior, and role, not assigned by a universal rank or category template.
+- Class rank and character overall rank remain separate. Use the already-implemented catalogue stat baselines, preserve earned investment/progress, and let the existing overall-rank calculation derive the character's rank. Do not change or replace these working systems.
+- Non-SSR classes use only established game combat primitives, statuses, equipment, HP, Stamina, Mana, BP, damage, healing, shields, buffs, debuffs, and existing targeting/area/duration handling. No new class-only resources, gauges, summon systems, spatial displacement subsystems, time/fate/causality subsystems, or bespoke engine mechanics for S/S+/SS classes.
+- SSR classes alone may have unique class mechanics. Their mechanics must still use the canonical unit, equipment, status, resource, combat, save/load, AI, and dungeon systems.
+- No Lightning element. Valid elements remain water, fire, earth, air, light, dark.
+
+### 2. Class pool additions and changes
+
+#### New S-rank Physical Fighter
+- **Black Swordsman** replaces the S-rank slot vacated by Aura Knight. Great Sword specialist; heavy physical strikes, wide cleaves, armor-breaking and existing Stunned / Rended effects. High Body and Power. Personality: brave, proud, protective, relentless. No bespoke mechanic.
+
+#### S+ classes — 5 per category
+
+- Tank: Dragon Bastion; Valkyrie Marshal; Titan Warden; Mirror Fortress; Sacred Oath Sovereign.
+- Physical Fighter: Aura Knight; Oni Breaker; Crimson Flash; Dragonheart Lancer; Eclipse Reaver.
+- Ranged Fighter: Phantom Gunslinger; Dragonbane Ballistician; Mirage Sharpshooter; Skyfall Archer; Starshot Sniper.
+- Mage: Prism Arcanist (working replacement for rejected Chrono Sorcerer); Starcaller; Mirror Dimension Mage; Abyssal Tidecaller; Soulflame Magus.
+- Healer: Phoenix Chirurgeon; Dawn Seraph; Worldtree Keeper; Chrono Medic; Soul Shepherd.
+- Support / Control: Seal Scribe; Banner Marshal (working replacement for rejected Timekeeper); Resonance Conductor; Dreamweaver; Hex Marshal (working replacement for rejected Causality Broker).
+
+Aura Knight changes from S to S+ and its authored Mana stat rank changes from A to S; its Magic C, Body S, Power S, Knowledge D profile and priority otherwise remain consistent with its identity. The S class pool receives Black Swordsman as the replacement S Physical Fighter.
+
+#### SS classes — 3 per category
+
+- Tank: Atlas Colossus; Heaven's Bastion; Crown Bastion (replacement for rejected Titan of the Last Wall).
+- Physical Fighter: Sword Saint Ascendant; Ashura Fist; **Barren Fang**.
+- Ranged Fighter: Deadeye Sovereign; Horizon Breaker; Astral Artillerist.
+- Mage: Singularity Sovereign; Eclipse Archmage; **Harbinger of Annihilation** (renamed from Arcane Cataclysmist).
+- Healer: Lifebound Sovereign; Divine Oracle; Sanctuary Paragon (replacement for rejected Eternal Phoenix).
+- Support / Control: Thread Sovereign; Battlefield Cantor; **The Oppressor** (renamed from Master Suppressor; replaces rejected Chronarch / World Edictor identities).
+
+Barren Fang is a dual-wielding sword specialist using ordinary generalized dual-wield rules. Its physical techniques use existing Stunned, Suppressed, and Silenced statuses to disrupt enemies and their spells/skills; do not create custom interruption mechanics.
+
+Heaven's Bastion may use party-wide magical shields. Party-wide magical shields are available only to classes of S rank and above.
+
+Singularity Sovereign is Gojo-inspired but uses ordinary magical attacks and existing effects only: Red, Blue, Hollow Purple, and the ultimate **Limitless**, which grants temporary invincibility and stuns enemies for a finite duration. Do not create push/pull or spatial displacement mechanics.
+
+Harbinger of Annihilation is Dark-affinity and uses darkness-themed annihilation spells. Its attacks may drain enemy Mana or Stamina, damage/obliterate body parts, or inflict high equipment durability damage by calling existing engine systems. Do not introduce new resources or a new damage subsystem.
+
+Astral Artillerist may use ordinary AoE attacks and multi-turn damage effects, but no new summon / artillery-unit / resource mechanic.
+
+Chrono Medic does not manipulate time or apply time-based statuses; it is an ordinary healer focused on emergency recovery and injury care.
+
+#### SSR identities
+
+- Tank: Seal Knight of the Throne.
+- Physical Fighter: Sword God.
+- Ranged Fighter: Menace.
+- Mage: Shadow Monarch.
+- Healer: Divine Sacred Beast.
+- Support / Control: Tang Sect and Arbiter of the Covenant.
+
+The SSR designs carry forward the detailed requirements in the prior handoff, with these current-chat clarifications:
+- Shadow Monarch: active Shadows accompany the Monarch and count in combat calculations. A dead Shadow automatically returns to active service if the Monarch can pay the much cheaper restoration cost. If unaffordable, it returns to the unsummoned pool, not permanent destruction; unsummoned units do not accompany the Monarch or count in battle calculations and require the more expensive full summon. Use previously defeated eligible creatures and preserve identity/rank/stats/abilities. Shadows bypass Adventurer-specific dungeon entry caps using a separate uncapped combat deployment path.
+- Seal Knight: King of Kings remains S rank; Seal Knight is a separate SSR. It auto-leads its party and its party is Inspired. Tang Sect's stronger-enemy full-class-skill unlock moves to Seal Knight and compares actual total stat points, restoring normal unlocks when the condition ends. Five distinct Divine Thrones:
+  1. Throne of Eternity and Creation: Revival of All Things revives all allies; Eternal Stars attacks all enemies with star-mana projectiles, fully restores the Seal Knight's Mana and HP, and grants a buff. Remove Creation of Living Beings entirely.
+  2. Throne of Fear and Sorrow: dark-green armor; force enemy retreat and apply Weakened and Rended.
+  3. **Throne of Doom and Slaughter**: selected single-target guaranteed one-shot execution; target may be any selected enemy or ally. Do not invent a canon name for it.
+  4. Throne of Protection and Compassion: Invincible Golden Body and party defense; invincibility lasts about 3–4 turns.
+  5. Throne of Law and Order: Moon God Domain. On every active turn roll 33% progress, 34% stay, 33% regress. Reaching Full Moon locks the phase against regression and lasts three turns, granting massive buffs plus infinite Stamina and Mana. Regressing below the starting phase cancels the domain but retains initial cost and cooldown.
+- Tang Sect: plant/web and blue-grass control, poison, War Hammer close-range techniques, one free revival, and a time-freeze ultimate that affects all visible enemies and guarantees a 3–4 turn stun. Blue-grass scaling improves both control intensity and duration, capped at +50%. Do not give Tang Sect Seal Knight's stat-point-based skill unlock.
+- Divine Sacred Beast: transforms into a giant divine wolf at combat start; very high natural resistance; slow powerful paw attacks with high Stamina costs; removes worn armor during wolf form and restores it afterward; healing also buffs; strongest healing and severe injury/body-part restoration; single-target and party-wide magical shields grant effective invulnerability for exactly one turn; ultimate pool includes resurrection; Banish Undead instantly kills eligible undead; high Mana costs; Mana is primary SP priority. Natural paws are not weapons.
+- Arbiter of the Covenant: all ten active skills embody a meaningful restriction/debuff imposed on an ally in exchange for a substantial benefit, or a hostile restriction with an explicit downside/risk. Example ally overclock: increased Stamina costs 2–3× in exchange for increased attack damage and lower BP cost. **Kneel** is one skill: restrict enemy movement and penalize Stamina, speed, and hit chance while the enemy deals increased damage during the restriction. It must have both upside and downside, not two benefits. **Silent Judgment** example: enemy is Silenced and Suppressed while allies deal less damage against that target.
+- Arbiter's five distinct Domains are named **Domain Expansion - Certain Verdict**, **Domain Expansion - Stillness**, **Domain Expansion - Exposure**, **Domain Expansion - Unbroken**, and **Domain Expansion - Equal Sacrifice**. Each guarantees allied attacks hit (hostile dodge/evasion cannot convert them into misses; normal armor/block mitigation still applies) and has its own additional covenant condition. They are distinct actual effects, not five cosmetic versions of one effect.
+- Sword God: Fire affinity, dual Long Swords, 3% consecutive same-target damage increase per hit; changing targets or failing to attack for two turns resets it; Sword Rain / Blade Cyclone; high-cost Cleave finisher with guaranteed one-shot against its valid single target, subject to the previously approved SSR mechanic; meaningful Stamina costs.
+- Menace: Air affinity, Pistol and hatchet, class-specific dodge/parry success modifier but not invincible, existing Pistol item type, listed revolver/pistol/hatchet skills, Body primary SP priority, all skills Stamina-only including self-heal.
+- Divine Sacred Beast, Shadow Monarch, Seal Knight, Tang Sect, Arbiter and Sword God SSR-only mechanics remain exclusive to SSR classes.
+
+### 3. Healer rules — all non-SSR Healers
+
+- Ordinary Healers may recover downed allies, prevent downing, restore HP, cleanse, treat severe injuries and repair damaged/severed body parts where appropriate. They may not resurrect a character whose actual combat/world status is dead or defeated. Resurrection of truly dead characters is exclusive to SSR.
+- Audit every existing Healer active and ultimate identity/definition, not just profile text. Remove any dead-resurrection implication from Soul Healer, Resurrectionist, Miracle Worker, Soul Redeemer, Spirit Healer, Restoration Mage, Saint and any other class/skill using battlefield-revive semantics. Replace with downed recovery, emergency stabilization, injury repair, cleansing, or prevention of death.
+- Healer magical shields may target self, one ally, or a group of 1–3 allies. Every such shield prevents damage for exactly one turn; no Healer shield may exceed one turn.
+- Party-wide magical shields are exclusive to S-rank and above (S, S+, SS, SSR). Lower-rank Healers may not use party-wide shields. SSR Divine Sacred Beast retains its explicitly approved one-turn party-wide shield.
+
+### 4. General dual-wield system
+
+This is a broad equipment/combat system, not a special class mechanic. Apply it to any unit that has a weapon in both hands, including Barren Fang and the SSR classes. Do not special-case only named classes.
+
+- Right hand is the default/main-hand slot. Characters equip their default weapon or staff to the right hand and ordinary physical attacks use the right-hand item.
+- Left hand is the off-hand slot. It is used only by a skill explicitly authored to call for a compatible left-hand weapon type (for example, a class-specific ranged physical attack). Default attacks and all unspecified skills continue to use the right hand.
+- When both hands contain weapon or staff items, each individual weapon/staff rating is reduced by 35% (effective rating = 65% of the item's listed rating). Never retain 100% main-hand rating and add a full/partial off-hand rating.
+- A given attack uses only the weapon in the hand it explicitly selects; ratings from the two hands are never added together. No skill may silently use the off-hand weapon if it did not request it.
+- Preserve the existing additional dual-wield penalties already discussed: -10 percentage points to hit accuracy and -20% physical tracking. These penalties apply to dual-wielded physical, ranged, and magical attacks; they do not make Healer/support skills that are inherently always-hit miss, but dual-wielded staff-based healing/shields still receive the staff-rating penalty.
+- Staffs are part of the same two-hand equipment model. Each staff's rating is individually reduced by 35% when both hands are occupied. A magical or healing skill uses at most one staff multiplier: right-hand staff by default, or left-hand staff only when the skill explicitly requests it. Never sum or stack both staff ratings. The staff multiplier continues to affect spell damage, healing, and shields through the existing `resolveValues` path.
+- Existing single-hand weapon/staff loadouts retain full rating and no dual-wield penalties. Existing saved equipment using legacy `weapon` / `staff` fields remains valid; the off-hand is optional/additive. Do not change save version, IndexedDB schema/version, cloud-save protocol, or introduce a save migration.
+- Per-hand resolution must use the correct item type, rating, damage, accuracy, tracking, resource cost and effects. Skills that specify an off-hand weapon type must be unavailable or fall back safely if the left-hand item does not match; do not silently use the wrong hand.
+- Existing preference-based weapon loadout should equip one preferred item to the right hand by default; do not automatically dual-wield every character.
+
+### 5. Data, runtime, and integration requirements
+
+- Update authoritative class data in `data/class_catalogue.json.gz.b64`, the bundled fallback in `class-catalogue.js`, loader/schema validation and every test/assumption that currently asserts 185 classes. The remote and bundled catalogues must be identical. Expected total is 241 (185 existing + 55 S+/SS/SSR classes + one new S Physical Fighter); verify actual unique IDs and expected rank/category counts.
+- Add an individually authored profile for every new class in `class-skill-profiles.js`: identity/focus/prohibitions, actual class skill names, stat ranks, SP priority, weapon preferences, and combat personality/preferences. Add explicit authored archetype routing where keyword routing would choose an incorrect or inappropriate generic archetype.
+- Update `skill-system.js` rank validation/progression to support S+, SS and SSR class ranks while keeping individual character stat ranks F–S. Do not alter the existing specialization probability distribution or the implemented base-stat/earned-investment behavior.
+- Extend equipment and combat resolution in `engine.js` for right/left hands, 35% individual rating reduction, accuracy/tracking penalties, per-skill hand selection, and one-staff-only resolution. Audit player, Adventurer AI, world-autoresolve and dungeon combat paths so the same hand/rating rules apply consistently.
+- Implement SSR bespoke mechanics through existing combat/equipment/status/resource/save/AI hooks. Do not build disconnected registries or parallel combat paths.
+- Update `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`, and relevant tests after the spec has been recorded. Update `DESIGN_DECISIONS.md` only for lasting user-confirmed class and dual-wield rules.
+- Preserve backward compatibility for existing saves; optional off-hand fields need no migration.
+
+### 6. Acceptance tests
+
+- Class catalogue contains exactly 241 unique classes and remote/bundled data match. Rank/category counts match the specified pools, including two SSR Support / Control classes.
+- Aura Knight is S+ with Mana S; Black Swordsman is S Physical Fighter; class rank changes do not automatically overwrite character stat investment.
+- Every class has exactly 10 active, 10 passive and 5 ultimate skills; every new class has all five valid F–S stat ranks, an investment priority, weapon preference and individual personality.
+- No S/S+/SS non-SSR class has a bespoke mechanic, unique resource, summon system, time manipulation, spatial displacement or other prohibited custom mechanic. Ordinary AoE/multi-turn damage using existing effects remains valid.
+- All Healer skills/ultimates are audited: non-SSR effects may recover downed characters, but never resurrect dead/defeated characters. All healer shield effects are exactly one turn and target self/one/1–3 allies; only rank S+ may have party-wide shields. (S rank is also eligible.)
+- Dual-wield regression tests cover single-hand full rating, two-hand 65% rating on each weapon, default right-hand use, explicit left-hand skill use, left-hand type mismatch, no additive ratings, -10 accuracy points, -20% physical tracking, magic accuracy/tracking penalties, staff damage/healing/shield multipliers, and no double-staff stacking. Single-weapon users remain unchanged.
+- SSR-specific tests cover each approved mechanic, including Shadow unsummoned/dead/restored states and dungeon cap bypass; Seal Knight's five distinct Thrones and Moon God phases; Tang Sect's 50% blue-grass cap and time-freeze; Divine Sacred Beast's forms/shields/resurrection/Banish Undead; Arbiter's ten trade-off skills and five distinct guaranteed-hit domains; Sword God's counter reset and finisher; Menace's loadout, dodge/parry and Stamina-only skill costs.
+- Run syntax checks and the complete configured test suite. Keep the known baseline failure documented separately: main push workflow run #2067 (commit `91ef229`) fails the unrelated forced-departure test at `tests/named-adventurers.test.cjs:454` with `undefined !== 1`; syntax checks in that run passed.
+
+### 7. Save and merge restrictions
+
+No save-format version, IndexedDB schema/version, cloud-save protocol or migration is approved. Do not change any of them. Do not merge to `main` or claim completion until source, tests, and PR-head CI are actually verified. Implementation is on the feature branch and must be submitted as an unmerged PR for review.
+
+---
+
 ## Current task — Finish the three remaining guild mission integrations (2026-12-28)
 
 **Status:** Implementation and focused regression tests are committed; final PR-head CI passed 622 tests, 0 failed, 0 skipped, and both JavaScript and embedded dungeon UI syntax checks. PR #48 is ready for merge.  
