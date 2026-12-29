@@ -162,9 +162,10 @@ test("successful dungeon loot settlement pays each guild five percent per denomi
   assert.equal(guild.treasury, 50);
   assert.equal(guild.silver, 5);
   assert.equal(guild.copper, 4);
-  assert.equal(party.rewardBalanceZenny, 951);
-  assert.equal(party.rewardBalanceSilver, 106);
-  assert.equal(party.rewardBalanceCopper, 95);
+  const settledParty = state.world.order.namedAdventurers.parties[party.id];
+  assert.equal(settledParty.rewardBalanceZenny, 951);
+  assert.equal(settledParty.rewardBalanceSilver, 106);
+  assert.equal(settledParty.rewardBalanceCopper, 95);
 
   const repeated = E.settleGuildDungeonEarnings(state, battle);
   assert.equal(repeated.settled, false);
