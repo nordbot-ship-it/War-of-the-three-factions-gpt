@@ -1063,8 +1063,9 @@ function buildRivalDemonLordDiplomacyContext(requiredRivalDemonLordIds=null){
   nextTransaction:Math.max(1,Number(currentMarket.nextTransaction)||1)};
  const namedAdventurers={initialized:true,version:Number(source.version)||1,countries,governmentHeads,adventurers:leaderAdventurers,parties,
   guilds:{},totalPopulation:Number(source.totalPopulation)||0,totalActive:Number(source.totalActive)||0};
+ const orderCountries=rivalJsonClone(world.order?.countries||{});
  const diplomacy=rivalJsonClone(world.diplomacy||{schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
- return {namedAdventurers,orderIntelCountries,market,homeCountriesByTerritory,diplomacy};
+ return {namedAdventurers,orderCountries,orderIntelCountries,market,homeCountriesByTerritory,diplomacy};
 }
 function applyRivalDemonLordDiplomacyDelta(delta){
  if(!delta||!state?.dungeonState?.world)return;
@@ -1082,6 +1083,21 @@ function applyRivalDemonLordDiplomacyDelta(delta){
  }
  const orderIntelRoot=world.intelligence||(world.intelligence={}),order=orderIntelRoot.order||(orderIntelRoot.order={countries:{},guilds:{}});
  order.countries=order.countries||{};
+ const orderCountries=order.countries||(order.countries={});
+ for(const update of delta.orderCountries||[]){
+  const id=String(update.countryId||"");if(!id||!update.changes)continue;
+  const target=orderCountries[id]||(orderCountries[id]={name:id,relationship:"neutral",permitsForeignAdventurers:false,relationships:{}});
+  const changes=update.changes;
+  if(Object.prototype.hasOwnProperty.call(changes,"relationship"))target.relationship=changes.relationship;
+  if(Object.prototype.hasOwnProperty.call(changes,"permitsForeignAdventurers"))target.permitsForeignAdventurers=!!changes.permitsForeignAdventurers;
+  target.relationships=target.relationships&&typeof target.relationships==="object"?target.relationships:{};
+  for(const [otherCountry,relationship] of Object.entries(changes.relationships||{}))target.relationships[otherCountry]=relationship;
+ }
+ for(const update of delta.namedCountries||[]){
+  const id=String(update.countryId||"");if(!id||!update.record)continue;
+  const target=countries[id];if(!target)continue;
+  for(const [field,value] of Object.entries(update.record))target[field]=rivalJsonClone(value);
+ }
  for(const update of delta.countryIntel||[]){
   const id=String(update.countryId),target=order.countries[id]||(order.countries[id]={countryId:id,reports:[],dossiers:{countries:{},parties:{},dungeons:{},prisoners:{},guilds:{}}});
   target.reports=Array.isArray(target.reports)?target.reports:[];
@@ -1140,6 +1156,11 @@ function applyRivalDemonLordDiplomacyDelta(delta){
     treatyIds:[...new Set([...(prior.treatyIds||[]),...(record.treatyIds||[])].map(String))],
     lastAiProposalDayByActor:proposalCooldowns,
     lastAiProposalDay:Math.max(Number(prior.lastAiProposalDay)||0,Number(record.lastAiProposalDay)||0)};
+   const namedCountry=countries[id];
+   if(namedCountry){
+    for(const field of ["factionAlignment","subjectStatus","status"])
+     if(record[field]!==undefined)namedCountry[field]=record[field];
+   }
   }
  }
  if(deltaId){market.appliedRivalDeltas.push(deltaId);if(market.appliedRivalDeltas.length>1000)market.appliedRivalDeltas=market.appliedRivalDeltas.slice(-1000);}
