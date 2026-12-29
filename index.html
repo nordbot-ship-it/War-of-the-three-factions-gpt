@@ -3078,7 +3078,7 @@ window.FantasyWars=Object.freeze({
  },
  respondWhitePeace:(warId,offerId,side,accept)=>{
   const registry=state.dungeonState?.world?.order?.namedAdventurers;
-  const result=window.WarManagement.respondWhitePeace(state.world,warId,offerId,side,accept,state.globalTurn||1,{registry});
+  const result=window.WarManagement.respondWhitePeace(state.world,warId,offerId,side,accept,state.globalTurn||1,{registry,onPartyTransferred:party=>window.GameEngine.assignPartyToCountryGuild(state,party)});
   syncWorldRaidStateToDungeon();renderGame();return result;
  },
  createTerritoryGroup:(territoryIds,vassalId,options={})=>{
