@@ -544,7 +544,16 @@ function captureRivalSharedWorldContextBaseline(context){
  for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{}))
   balances[id]={gold:Number(country.intelTreasury)||0,silver:Number(country.intelSilver)||0,copper:Number(country.intelCopper)||0};
  const market=context.market||{};
+ const politicalFields=["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"];
+ const namedCountryState={};
+ for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{})){
+  namedCountryState[id]={};
+  for(const field of politicalFields)if(country?.[field]!==undefined)namedCountryState[id][field]=cloneRivalData(country[field]);
+ }
  return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),
+  orderCountries:cloneRivalData(context.orderCountries||{}),
+  diplomacyCountries:cloneRivalData(context.diplomacy?.countries||{}),
+  namedCountryState,
   transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),
   deliveryLedger:cloneRivalData(market.deliveryLedger||{}),
   nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
@@ -562,6 +571,42 @@ function mergeRivalCountryDossier(target,incoming){
   confidence:Math.max(Number(prior.confidence)||0,Number(next.confidence)||0),
   lastUpdatedTurn:Math.max(Number(prior.lastUpdatedTurn)||0,Number(next.lastUpdatedTurn)||0),
   marketProvenance:provenance.filter(item=>{const key=JSON.stringify(item);if(seen.has(key))return false;seen.add(key);return true;})};
+}
+function mergeRivalOrderCountryStateIntoContext(context,simWorld,baseline){
+ if(!context||!simWorld)return;
+ const sourceCountries=simWorld.order?.countries||{};
+ const sharedCountries=context.orderCountries||(context.orderCountries={});
+ for(const [countryId,source] of Object.entries(sourceCountries)){
+  if(!source||typeof source!=="object")continue;
+  const before=baseline?.orderCountries?.[countryId]||{};
+  const target=sharedCountries[countryId]||(sharedCountries[countryId]=cloneRivalData(source));
+  for(const field of ["relationship","permitsForeignAdventurers"]){
+   if(source[field]===before[field])continue;
+   if(target[field]===before[field]||target[field]===undefined)target[field]=cloneRivalData(source[field]);
+  }
+  const sourceRelations=source.relationships||{},beforeRelations=before.relationships||{};
+  target.relationships=target.relationships&&typeof target.relationships==="object"?target.relationships:{};
+  for(const [otherCountry,value] of Object.entries(sourceRelations)){
+   if(value===beforeRelations[otherCountry])continue;
+   if(target.relationships[otherCountry]===beforeRelations[otherCountry]||target.relationships[otherCountry]===undefined)
+    target.relationships[otherCountry]=cloneRivalData(value);
+  }
+ }
+}
+function mergeRivalNamedCountryStateIntoContext(context,simWorld,baseline){
+ if(!context||!simWorld)return;
+ const sourceCountries=simWorld.order?.namedAdventurers?.countries||{};
+ const sharedCountries=context.namedAdventurers?.countries||{};
+ const fields=["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"];
+ for(const [countryId,source] of Object.entries(sourceCountries)){
+  const target=sharedCountries[countryId];if(!source||!target)continue;
+  const before=baseline?.namedCountryState?.[countryId]||{};
+  for(const field of fields){
+   if(source[field]===undefined||JSON.stringify(source[field])===JSON.stringify(before[field]))continue;
+   if(target[field]===undefined||JSON.stringify(target[field])===JSON.stringify(before[field]))
+    target[field]=cloneRivalData(source[field]);
+  }
+ }
 }
 function mergeRivalDemonLordSimulationWorldIntoContext(context,simWorld,lordId){
  if(!context||!simWorld)return;
@@ -606,7 +651,9 @@ function mergeRivalDemonLordSimulationWorldIntoContext(context,simWorld,lordId){
  for(const [key,value] of Object.entries(currentMarket.deliveryLedger||{}))
   if(JSON.stringify(value)!==JSON.stringify(baseline?.deliveryLedger?.[key]))sharedMarket.deliveryLedger[key]=cloneRivalData(value);
  sharedMarket.nextTransaction=Math.max(Number(sharedMarket.nextTransaction)||1,Number(currentMarket.nextTransaction)||1);
- mergeRivalDiplomacyStateIntoContext(context,simWorld.diplomacy,lordId);
+ mergeRivalOrderCountryStateIntoContext(context,simWorld,baseline);
+ mergeRivalNamedCountryStateIntoContext(context,simWorld,baseline);
+ mergeRivalDiplomacyStateIntoContext(context,simWorld.diplomacy,lordId,baseline?.diplomacyCountries||{});
  delete simWorld.rivalDemonLordSharedContextBaseline;
 }
 
@@ -639,7 +686,7 @@ function mergeLegacyRivalDiplomacy(context,legacy,lordId){
   upsertRivalDiplomacyRecord(shared.history,copy,false);
  }
 }
-function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId){
+function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId,baselineCountries={}){
  if(!context||!simDiplomacy)return;
  const actorId=String(lordId),shared=context.diplomacy||(context.diplomacy={schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
  shared.countries=shared.countries&&typeof shared.countries==="object"?shared.countries:{};
@@ -667,7 +714,30 @@ function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId){
    for(const [actorId,day] of Object.entries(source.lastAiProposalDayByActor||{}))
     target.lastAiProposalDayByActor[actorId]=Math.max(Number(target.lastAiProposalDayByActor[actorId])||0,Number(day)||0);
    if(Number(target.lastAiProposalDay)===0&&Number(source.lastAiProposalDay)>0)target.lastAiProposalDay=Number(source.lastAiProposalDay);
-   for(const [key,value] of Object.entries(source))if(target[key]===undefined&&key!=="lastAiProposalDayByActor")target[key]=cloneRivalData(value);
+   const before=baselineCountries[countryId]||{};
+   for(const field of ["embassyActors","embassyEstablishedDayByActor","protectionPactsByActor"]){
+    const sourceMap=source[field]&&typeof source[field]==="object"?source[field]:{};
+    const beforeMap=before[field]&&typeof before[field]==="object"?before[field]:{};
+    const targetMap=target[field]&&typeof target[field]==="object"?target[field]:(target[field]={});
+    if(Object.prototype.hasOwnProperty.call(sourceMap,actorId))targetMap[actorId]=cloneRivalData(sourceMap[actorId]);
+    else if(Object.prototype.hasOwnProperty.call(beforeMap,actorId))delete targetMap[actorId];
+   }
+   const sourceAid=source.aidReceived&&typeof source.aidReceived==="object"?source.aidReceived:{};
+   const beforeAid=before.aidReceived&&typeof before.aidReceived==="object"?before.aidReceived:{};
+   target.aidReceived=target.aidReceived&&typeof target.aidReceived==="object"?target.aidReceived:{};
+   for(const [resource,amount] of Object.entries(sourceAid)){
+    const change=(Number(amount)||0)-(Number(beforeAid[resource])||0);
+    if(change)target.aidReceived[resource]=Math.max(0,(Number(target.aidReceived[resource])||0)+change);
+   }
+   const globalPoliticalFields=["status","factionAlignment","subjectStatus","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"];
+   for(const field of globalPoliticalFields){
+    if(source[field]===undefined||JSON.stringify(source[field])===JSON.stringify(before[field]))continue;
+    if(target[field]===undefined||JSON.stringify(target[field])===JSON.stringify(before[field]))
+     target[field]=cloneRivalData(source[field]);
+   }
+   for(const [key,value] of Object.entries(source))if(target[key]===undefined&&key!=="lastAiProposalDayByActor"&&
+     !["embassyActors","embassyEstablishedDayByActor","protectionPactsByActor","aidReceived"].includes(key)&&
+     !globalPoliticalFields.includes(key))target[key]=cloneRivalData(value);
   }
  }
  shared.initialized=shared.initialized||!!simDiplomacy.initialized;
@@ -684,6 +754,7 @@ function attachRivalDemonLordDiplomacyContext(sim,lord,context){
  named.initialized=true;
  world.order=world.order&&typeof world.order==="object"?world.order:{};
  world.order.namedAdventurers=named;
+ world.order.countries=cloneRivalData(context.orderCountries||world.order.countries||{});
  world.intelligence=world.intelligence&&typeof world.intelligence==="object"?world.intelligence:{};
  world.intelligence.order={countries:{},guilds:{}};
  for(const countryId of contacts){const entry=context.orderIntelCountries?.[countryId];if(entry)world.intelligence.order.countries[countryId]=cloneRivalData(entry);}
@@ -717,16 +788,17 @@ function saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim){
   fearRelations:cloneRivalData(diplomacy.fearRelations||previousPrivate.fearRelations||{}),
   lastProcessedDay:Math.max(0,Math.floor(Number(diplomacy.lastProcessedDay)||0)),
   resolutionSequence:Math.max(0,Math.floor(Number(diplomacy.resolutionSequence)||0))};
- const saved={namedAdventurers:order.namedAdventurers,orderIntel:intelligence.order,market:intelligence.market,baseline:world.rivalDemonLordSharedContextBaseline,
+ const saved={namedAdventurers:order.namedAdventurers,orderCountries:order.countries,orderIntel:intelligence.order,market:intelligence.market,baseline:world.rivalDemonLordSharedContextBaseline,
   diplomacy:world.diplomacy,homeCountry:world.rivalDemonLordHomeCountry,contacts:world.rivalDemonLordDiplomacyContacts};
  if(engine.pruneDefaultDiplomacyFear)world.rivalDemonLordDiplomacyPrivate.fearRelations=
   engine.pruneDefaultDiplomacyFear(sim,world.rivalDemonLordDiplomacyPrivate.fearRelations);
  try{
-  delete order.namedAdventurers;delete intelligence.order;delete intelligence.market;delete world.diplomacy;delete world.rivalDemonLordSharedContextBaseline;
+  delete order.namedAdventurers;delete order.countries;delete intelligence.order;delete intelligence.market;delete world.diplomacy;delete world.rivalDemonLordSharedContextBaseline;
   delete world.rivalDemonLordHomeCountry;delete world.rivalDemonLordDiplomacyContacts;
   return engine.save(sim);
  }finally{
   if(saved.namedAdventurers!==undefined)order.namedAdventurers=saved.namedAdventurers;
+  if(saved.orderCountries!==undefined)order.countries=saved.orderCountries;
   if(saved.orderIntel!==undefined)intelligence.order=saved.orderIntel;
   if(saved.market!==undefined)intelligence.market=saved.market;
   if(saved.diplomacy!==undefined)world.diplomacy=saved.diplomacy;
@@ -741,6 +813,8 @@ function captureRivalDiplomacyBaseline(context){
  for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{}))balances[id]={gold:Number(country.intelTreasury)||0,silver:Number(country.intelSilver)||0,copper:Number(country.intelCopper)||0};
  const market=context.market||{};
  return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),
+  orderCountries:cloneRivalData(context.orderCountries||{}),
+  namedCountries:cloneRivalData(Object.fromEntries(Object.entries(context.namedAdventurers?.countries||{}).map(([id,country])=>[id,Object.fromEntries(["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"].filter(field=>country?.[field]!==undefined).map(field=>[field,cloneRivalData(country[field])]))]))),
   diplomacy:cloneRivalData(context.diplomacy||{}),
   transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),
   deliveryLedger:cloneRivalData(market.deliveryLedger||{}),nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
@@ -774,7 +848,25 @@ function buildRivalDiplomacyDelta(context,baseline,deltaId){
  const diplomacyDelta={initialized:!!currentDiplomacy.initialized,
   rules:cloneRivalData(currentDiplomacy.rules||null),
   treaties:upserts("treaties"),proposals:upserts("proposals"),history:upserts("history"),countries:countryDiplomacy};
- return {id:String(deltaId||""),countryBalances:balances,countryIntel,diplomacy:diplomacyDelta,
+ const orderCountries=[];
+ for(const [id,current] of Object.entries(context.orderCountries||{})){
+  const before=baseline.orderCountries?.[id]||{},changes={};
+  for(const field of ["relationship","permitsForeignAdventurers"])
+   if(current[field]!==before[field])changes[field]=cloneRivalData(current[field]);
+  const relationships={};
+  for(const [otherCountry,value] of Object.entries(current.relationships||{}))
+   if(value!==before.relationships?.[otherCountry])relationships[otherCountry]=cloneRivalData(value);
+  if(Object.keys(relationships).length)changes.relationships=relationships;
+  if(Object.keys(changes).length)orderCountries.push({countryId:id,changes});
+ }
+ const namedCountries=[];
+ for(const [id,current] of Object.entries(context.namedAdventurers?.countries||{})){
+  const before=baseline.namedCountries?.[id]||{},record={};
+  for(const field of ["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"])
+   if(current[field]!==undefined&&JSON.stringify(current[field])!==JSON.stringify(before[field]))record[field]=cloneRivalData(current[field]);
+  if(Object.keys(record).length)namedCountries.push({countryId:id,record});
+ }
+ return {id:String(deltaId||""),countryBalances:balances,countryIntel,orderCountries,namedCountries,diplomacy:diplomacyDelta,
   transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
 }
 function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){

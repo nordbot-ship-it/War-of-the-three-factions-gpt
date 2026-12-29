@@ -297,3 +297,26 @@ This gate applies to every implementation task, including follow-up work in a lo
 - A player-facing surrender offer raised during a world-war battle interrupts the active combat screen with a blocking Accept Surrender / Decline & Execute popup. The popup and Diplomacy tab resolve the same persisted offer.
 - Declining surrender executes the Lord through normal direct-Demon-Lord defeat rules. These surrender-specific rules do not alter ordinary kill-based Absorb/Keep Divided behavior.
 - All new fields remain compatible with existing player/rival saves; no save-format, IndexedDB, cloud protocol, or migration version change.
+
+
+## Autonomous rival diplomacy ownership — 2026-12-28
+
+- Rival diplomacy continues to use the single canonical shared world contract/proposal/history store and stamps each rival-created record with its acting Demon Lord ID. Treaty duplicate checks and revocations are actor-scoped; per-rival relationships, fear, cooldowns, and resolution state are not copied into duplicate saved treaty arrays.
+- Legacy country-level embassy and protectionPact flags remain reserved for the player-facing path. Rival embassies and Protection Pacts use optional additive embassyActors and protectionPactsByActor records on the existing country diplomacy entry, preserving the actor's ownership without falsely setting the player's flags. Missing maps are treated as empty on older saves. Mutual Assistance and Protection Pacts remain political-only.
+- A rival's Open Borders decision uses its own home country for reciprocal country relationship updates. The existing global foreign-adventurer permission remains a country-level property; no parallel per-Lord permissions are introduced.
+- War declaration decisions remain cohort-scheduled, but target eligibility spans the full registered rival population. This permits off-cohort targets without running strategic decisions for them early. Seeded scoring is derived from existing roster, territory, playstyle, and relationship data; no non-AP pseudo-action is added to the tactical action loop.
+- Existing conquest settlement semantics remain distinct: individual core capture with a living Lord destroys the captured tile's ordinary garrison; only direct Demon Lord defeat before all cores are lost can inherit surviving units through the existing Absorb/Keep Divided evaluation. No new save migration or schema version is needed.
+
+
+### Shared intelligence contract uniqueness — 2026-12-28
+
+- Intelligence Sharing and Intelligence Supplier agreements remain one active/pending canonical contract per country, regardless of which rival proposed the record. They are market-wide shared contracts, not parallel per-Lord bilateral treaty copies.
+- Other bilateral political treaties remain actor-scoped. A separate rival may maintain its own Trade Agreement, Open Borders, Cultural Exchange, Mutual Assistance, or Protection Pact record with a country even when a different actor has its own contract.
+
+
+### Rival diplomacy world-state persistence
+
+- Actor-owned embassy and protection-pact keys are merged by the acting Demon Lord ID. Resource aid uses per-Lord before/after deltas and adds them to the canonical country tally so sequential rival simulations do not overwrite one another.
+- Open Borders' foreign-adventurer permission and reciprocal country relationship changes are merged into the canonical `world.order.countries` registry, not the separate `world.intelligence.order.countries` dossier registry.
+- Vassalage's political country fields are propagated to the canonical named-country and diplomacy-country records when the shared value has not diverged since the actor snapshot. Per-Lord merge avoids blindly replacing a newer canonical change.
+- The bounded rival context/delta passes these updates through the existing worker result. No persistent save protocol, schema version, or database migration is introduced.

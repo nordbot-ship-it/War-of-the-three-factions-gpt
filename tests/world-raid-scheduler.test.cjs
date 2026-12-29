@@ -2047,3 +2047,51 @@ test("new rival raid decisions run only for the scheduled cohort while off-cohor
   assert.equal(scheduler.rivalDemonLords.length, 2,
     "the cohort filter controls decisions without deleting pinned/resident state");
 });
+
+
+test("a due Demon Lord can declare against a living off-cohort rival while the target does not decide", () => {
+  const game = fixture({ partyNextDecisionDay: 999, sourceNextRaidDay: 999 });
+  const actor = {
+    id: "dl-due-cohort-A", name: "Due Cohort Lord", tileId: "B",
+    territoryIds: ["B"], territoryCount: 1, level: 10, rank: "B", status: "active",
+    cohortId: "A", subCohortId: "A1", playstyle: {
+      id: "intel_broker",
+      preferredActions: ["opportunistic_expansion", "war_opportunity_analysis"]
+    },
+    nationalLeadership: { traits: { aggression: 55, ambition: 80, pragmatism: 90, caution: 20 } },
+    members: [], armies: { stacks: [] }
+  };
+  const offCohort = {
+    id: "dl-off-cohort-B", name: "Off Cohort Lord", tileId: "D",
+    territoryIds: ["D"], territoryCount: 1, level: 7, rank: "C", status: "active",
+    cohortId: "B", subCohortId: "B2", members: [], armies: { stacks: [] }
+  };
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  Scheduler.registerRivalDemonLord(game.world, offCohort);
+  const decisionChance = 0.002 + 55 * 0.00016 + 80 * 0.00008;
+  const rivalTargetChance = Math.max(0.24, 0.2 + 80 * 0.0015);
+  let seed = null;
+  for (let candidate = 1; candidate <= 100000; candidate++) {
+    if (seededRoll(candidate, actor.id + "|divine-war-decision", 1) < decisionChance &&
+        seededRoll(candidate, actor.id + "|war-target-kind", 1) < rivalTargetChance) {
+      seed = candidate;
+      break;
+    }
+  }
+  assert.ok(seed, "a deterministic seed should satisfy the actor's decision and rival-target rolls");
+  const options = game.schedulerOptions(seed);
+  options.rivalDemonLordIds = [actor.id];
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, options);
+
+  const war = Object.values(game.world.wars?.records || {}).find(item =>
+    item.kind === "divine_demon_lord" &&
+    item.attacker?.demonLordId === actor.id &&
+    item.defender?.demonLordId === offCohort.id);
+  assert.ok(war, "the due actor must be allowed to select an eligible rival outside its cohort");
+  assert.equal(war.status, "active");
+  assert.equal(war.divine, true);
+  assert.equal(war.graceUntilTurn, 3);
+  assert.equal(Object.values(game.world.wars?.records || {}).filter(item =>
+    item.attacker?.demonLordId === offCohort.id).length, 0,
+  "the off-cohort target must not make its own declaration decision in this cohort window");
+});

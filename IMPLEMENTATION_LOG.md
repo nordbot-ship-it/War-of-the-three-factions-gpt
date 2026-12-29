@@ -2155,3 +2155,45 @@ The full configured workflow passed **577/577 tests** at the final tested source
 - No save-format version, IndexedDB schema/version, cloud-save protocol, or migration change was made. New offer, AP-bonus, ownership, and status fields are additive to existing saved state.
 - Ordinary direct-kill conquest rules, human-country diplomacy, human-human peace, normal Vassal recruitment, and unrelated prisoner/capture behavior were not changed.
 - Automated tests and syntax checks passed. A live browser gameplay session exercising the full world-war → combat popup → accept/decline sequence was not performed in this verification.
+
+
+## 2026-12-28 — Complete autonomous rival diplomacy and cross-cohort warfare
+
+**Status:** Implemented on the feature branch; full configured CI passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, updated before runtime source changes.  
+**Pull request:** [#46 — Complete autonomous rival diplomacy and rival-vs-rival warfare](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/46) (open draft; not merged).  
+**Final verified source head:** `3a4e41c78570fedd89b963b5fe6088e55973dad6`.  
+**GitHub Actions:** [Tactical skill AI checks run #1978](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52414179073) — **602 passed, 0 failed**. Both JavaScript syntax checks and the complete test step passed.
+
+### Implemented
+
+- Extended the rival diplomacy action builder and executor beyond intelligence deals. Rivals can now send measured resource aid, establish actor-owned embassies, offer Trade Agreements, Open Borders, Cultural Exchange, Mutual Assistance and Protection Pacts, offer political vassalage, respond to supported incoming protection/covert-trade proposals, and revoke their own deteriorated treaties.
+- Candidates are based on real neighboring country contacts, the acting Lord's relationship/fear and leadership/playstyle, treaty/proposal state, deterministic offer chance, inventory/AP affordability, and per-country cooldowns. Execution uses the existing canonical diplomacy pipeline.
+- Fixed rival ownership leakage in aid, embassy, vassalage and treaty revocation. Rival embassies and Protection Pacts use additive actor-keyed country fields; the player's legacy embassy/protection flags remain reserved for the player. Open Borders uses the rival's actual home country.
+- Preserved the shared intelligence-market contract rule: Intelligence Sharing and Intelligence Supplier remain globally unique per country; ordinary bilateral political treaties are actor-scoped and can be maintained separately by different Demon Lords.
+- Completed canonical persistence for rival diplomacy. The bounded rival context now carries `world.order.countries`; actor-owned embassy/pact maps and aid deltas merge without overwriting other Lords; Open Borders permissions and reciprocal relationships return to the canonical ORDER country registry; accepted vassalage's political fields propagate to the named-country and diplomacy-country records. The main page applies these deltas to the correct world registries.
+- Changed Divine War target selection so only due cohort Lords make decisions, while all living eligible registered rivals across cohorts are valid targets. Eligibility excludes self, dead/defeated, inactive, surrendered/vassalized, zero-HP, landless, protected and already-at-war Lords.
+- Connected existing Intel Broker `opportunistic_expansion` and `war_opportunity_analysis` preferences to the seeded Demon Lord target choice and weighted opportunity score. Scoring uses deduplicated roster strength (including Vassals), holdings/site value, proximity and actor-specific Trust/Fear where available.
+- Reused the existing war campaign, operation, battle-resolution and settlement helpers. No alternate conquest path was introduced; current individual-core garrison destruction, direct-Lord-kill inheritance, autonomous Absorb/Keep Divided and territory-group behavior remain authoritative.
+
+### Files changed
+
+- Runtime: `engine.js`, `world-raid-scheduler.js`, `rival-runner.js`, `index.html`.
+- Regression tests: `tests/rival-diplomacy-ai.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/war-campaign-integration.test.cjs`, `tests/rival-simulation-menu-progress.test.cjs`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`; this log entry records the completed implementation and verification.
+
+### Regression coverage and validation
+
+- Added coverage for aid spending/receipt and no player relationship leakage; actor-owned embassy/pact fields; the five political treaty offers; responses and ownership-safe revocation; rival-home Open Borders; and correct cumulative persistence across sequential rival simulations.
+- Added worker/main-page assertions for the canonical ORDER-country delta path and vassalage state propagation.
+- Added a seeded off-cohort rival-target declaration test that confirms the off-cohort Lord does not make its own decision early.
+- Added rival-vs-rival campaign integration tests for two-sided dispatch, direct Lord kill, automatic divided inheritance with a Vassal overseer and layouts, absorption when no overseer is eligible, non-final core capture with only the captured tile garrison destroyed, and persistence/reload/war settlement.
+- GitHub Actions run #1978 executed the full configured suite: **602 passed, 0 failed**. Parent-page JavaScript syntax and embedded dungeon UI JavaScript syntax checks passed.
+
+### Compatibility and boundaries
+
+- No database/schema version change, save migration, cloud-save protocol change, IndexedDB change, or destructive save conversion was made. New actor maps and deltas are optional/additive; shared treaty records remain in the existing canonical diplomacy store.
+- Mutual Assistance and Protection Pacts remain political records only and do not create troop deployments or automatic military obligations.
+- No diplomacy UI redesign or unrelated skill/passive work was included.
+- The separate three-day occupation of undefended empty human tiles remains outside this task because the existing specification does not yet define its qualifying-army threshold.
+- The implementation is committed to PR #46 for review. It has **not** been merged into `main`.
