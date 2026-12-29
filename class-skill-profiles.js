@@ -434,7 +434,7 @@
     "category": "Physical Fighter",
     "focus": "mana-aura longsword; projected Aura Blade slashes, body/speed enhancement and absolute sword edge; 8+ martial actives and only 1–2 self-buffs",
     "prohibited": "No healing, generic support actions, physical skills powered only by mana-free defaults, or unrelated elemental spells",
-    "ultimate": "Five personal Worlds: a passion-born flaming storm; a revenge World with a guaranteed one-target kill; an absolute-edge World; a thousand-step speed World; and a horizon-spanning Aura Blade World"
+    "ultimate": "Five personal Worlds: a passion-born flaming storm; a high-damage single-target revenge finisher; an absolute-edge World; a thousand-step speed World; and a horizon-spanning Aura Blade World"
   },
   "blade_master": {
     "className": "Blade Master",
@@ -966,7 +966,7 @@
     "category": "Healer",
     "focus": "spirit-guided recovery; soul repair and protective spirit wards",
     "prohibited": "No physical weapon attacks or offensive spirit mage pool",
-    "ultimate": "Choir of Returning Souls: restore fallen allies within the battle's valid recovery rules"
+    "ultimate": "Choir of the Living: restore downed allies and cleanse spiritual afflictions"
   },
   "regenerator": {
     "className": "Regenerator",
@@ -1015,14 +1015,14 @@
     "category": "Healer",
     "focus": "soul restoration; mend spiritual damage and clear soul-afflictions",
     "prohibited": "No physical attacks or necromantic offensive damage",
-    "ultimate": "Soul's Homecoming: restore a chosen fallen ally's spirit and return them to battle"
+    "ultimate": "Soul Stitch: restore a downed ally and repair spiritual injuries and afflictions"
   },
   "resurrectionist": {
     "className": "Resurrectionist",
     "category": "Healer",
-    "focus": "revival rites; recover downed allies and prevent permanent loss in combat",
+    "focus": "emergency recovery rites; stabilize downed allies and prevent permanent loss without resurrecting the dead",
     "prohibited": "No physical attacks or offensive magic",
-    "ultimate": "Second Dawn: revive all eligible fallen allies under the battle's revival limits"
+    "ultimate": "Second Wind: restore all eligible downed allies to fighting condition"
   },
   "nature_s_hand": {
     "className": "Nature's Hand",
@@ -1050,7 +1050,7 @@
     "category": "Healer",
     "focus": "miraculous healing; protection from death and extraordinary recovery",
     "prohibited": "No weapon damage or offensive mage attacks",
-    "ultimate": "Miracle of the Living: reverse a decisive allied defeat within explicit battle limits"
+    "ultimate": "Grace of the Living: prevent a downed ally from being lost and restore the allied party"
   },
   "life_sage": {
     "className": "Life Sage",
@@ -1062,16 +1062,16 @@
   "miracle_worker": {
     "className": "Miracle Worker",
     "category": "Healer",
-    "focus": "improbable saves; emergency revival and status reversal",
+    "focus": "improbable saves; emergency stabilization, injury recovery and status reversal",
     "prohibited": "No physical damage or mage artillery",
-    "ultimate": "The Impossible Answer: reverse one otherwise decisive combat outcome for the allies"
+    "ultimate": "The Impossible Answer: stabilize the most critically wounded ally and restore them to fighting condition"
   },
   "soul_redeemer": {
     "className": "Soul Redeemer",
     "category": "Healer",
     "focus": "soul release and redemption; recover corrupted or damaged spirits",
     "prohibited": "No physical attacks or curse damage",
-    "ultimate": "Redemption of Every Soul: free and restore every eligible allied soul in the battle"
+    "ultimate": "Cleansing of Every Soul: remove soul-afflictions and restore the allied party"
   },
   "avatar_of_life": {
     "className": "Avatar of Life",
@@ -1422,7 +1422,7 @@
   profiles["soul_assassin"].statInvestmentPriority = ["Knowledge","Magic","Power","Body","Mana"];
   profiles["living_shadow"].statRanks = {"Magic":"B","Mana":"C","Body":"S","Power":"A","Knowledge":"S"};
   profiles["living_shadow"].statInvestmentPriority = ["Knowledge","Body","Power","Magic","Mana"];
-  profiles["aura_knight"].statRanks = {"Magic":"C","Mana":"A","Body":"S","Power":"S","Knowledge":"D"};
+  profiles["aura_knight"].statRanks = {"Magic":"C","Mana":"S","Body":"S","Power":"S","Knowledge":"D"};
   profiles["aura_knight"].statInvestmentPriority = ["Power","Body","Mana","Magic","Knowledge"];
   profiles["blade_master"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"A"};
   profiles["blade_master"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
@@ -1670,6 +1670,3180 @@
   profiles["grand_manipulator"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
   profiles["fate_weaver"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"S"};
   profiles["fate_weaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  if (typeof window !== "undefined") window.GameClassSkillProfiles = Object.freeze(profiles);
+  const customSkillNames = {
+  "black_swordsman": {
+    "a": [
+      "Black Iron Cleave",
+      "Grim Edge",
+      "Berserker's Advance",
+      "Dragonslayer Swing",
+      "Armour Splitter",
+      "Guts' Guard Break",
+      "Heavy Pursuit",
+      "Battering Arc",
+      "Crushing Finish",
+      "Black Sword Tempest"
+    ],
+    "p": [
+      "Greatsword Weight Control",
+      "Iron Grip",
+      "Pain-Enduring Resolve",
+      "Heavy-Step Balance",
+      "Armour Reading",
+      "Counterweight Training",
+      "Cleave Efficiency",
+      "Impact Conditioning",
+      "Battlefield Awareness",
+      "Unyielding Pursuit"
+    ],
+    "u": [
+      "Black Blade Cataclysm",
+      "Armour-Breaking World",
+      "Berserker's Last Stand",
+      "Dragonfall Cleave",
+      "Black Swordsman's Judgement"
+    ]
+  },
+  "barren_fang": {
+    "a": [
+      "Barren Fang Draw",
+      "Silencing Crosscut",
+      "Spellbreaker Lunge",
+      "Fang's Double Strike",
+      "Disrupting Edge",
+      "Mute the Caster",
+      "Stunning Reversal",
+      "Twin Fang Flurry",
+      "Skillbreaker Slash",
+      "Barren Execution"
+    ],
+    "p": [
+      "Twin-Sword Rhythm",
+      "Dual-Edge Alignment",
+      "Disruption Timing",
+      "Silence Recognition",
+      "Spellcaster Reading",
+      "Weapon Transition",
+      "Stamina Discipline",
+      "Evasive Footwork",
+      "Target Interrupt Sense",
+      "Barren Resolve"
+    ],
+    "u": [
+      "Twin Fang Tempest",
+      "Silence of the Blade",
+      "The Spellbreaker",
+      "Fangstorm Execution",
+      "World of the Barren Edge"
+    ]
+  },
+  "singularity_sovereign": {
+    "a": [
+      "Red: Reversal",
+      "Blue: Attraction",
+      "Hollow Purple",
+      "Limitless Pulse",
+      "Cursed Technique Red",
+      "Blue Compression",
+      "Violet Rupture",
+      "Infinity Lance",
+      "Crushing Blue",
+      "Hollow Break"
+    ],
+    "p": [
+      "Limitless Calculus",
+      "Cursed Energy Control",
+      "Spatial Awareness",
+      "Mana Circulation",
+      "Technique Precision",
+      "Barrier Focus",
+      "High-Speed Casting",
+      "Perception Mastery",
+      "Arcane Efficiency",
+      "Limitless Composure"
+    ],
+    "u": [
+      "Limitless",
+      "Hollow Purple: Maximum",
+      "Infinity",
+      "Cursed Technique: Reversal",
+      "Domain of the Limitless"
+    ]
+  },
+  "harbinger_of_annihilation": {
+    "a": [
+      "Annihilation Bolt",
+      "Mana Erasure",
+      "Stamina Devour",
+      "Obliteration Lance",
+      "Blackout Curse",
+      "Ruinous Detonation",
+      "Bodypart Rend",
+      "Durability Ruin",
+      "Abyssal Consumption",
+      "Total Erasure"
+    ],
+    "p": [
+      "Annihilation Focus",
+      "Dark Affinity",
+      "Mana Siphoning",
+      "Stamina Drain Control",
+      "Body-Part Precision",
+      "Durability Reading",
+      "Spell Intensity",
+      "Ruinous Efficiency",
+      "Enemy Weakness Reading",
+      "Harbinger's Resolve"
+    ],
+    "u": [
+      "Total Annihilation",
+      "Darkness Beyond Form",
+      "Obliteration of the Host",
+      "Black Sun Erasure",
+      "World of Utter Ruin"
+    ]
+  },
+  "heaven_s_bastion": {
+    "a": [
+      "Heavenly Shield",
+      "Celestial Ward",
+      "Seraphic Barrier",
+      "Sanctuary Pulse",
+      "Heaven's Aegis",
+      "Radiant Bulwark",
+      "Protective Benediction",
+      "Guardian Light",
+      "Sacred Intercession",
+      "Bastion of Heaven"
+    ],
+    "p": [
+      "Magical Shielding",
+      "Barrier Efficiency",
+      "Mana Circulation",
+      "Ally Protection",
+      "Divine Focus",
+      "Shield Timing",
+      "Ward Strength",
+      "Threat Awareness",
+      "Sacred Resolve",
+      "Bastion Discipline"
+    ],
+    "u": [
+      "Heaven's Bastion",
+      "Sanctuary of Ten Thousand",
+      "Aegis of the Heavens",
+      "Celestial Shelter",
+      "World of the Protected Host"
+    ]
+  },
+  "chrono_medic": {
+    "a": [
+      "Emergency Stabilisation",
+      "Critical Dressing",
+      "Precision Suture",
+      "Deep-Wound Repair",
+      "Trauma Relief",
+      "Fracture Setting",
+      "Vital Organ Support",
+      "Pain Management",
+      "Rapid Triage",
+      "Complete Recovery"
+    ],
+    "p": [
+      "Medical Timing",
+      "Anatomical Precision",
+      "Steady Hands",
+      "Wound Recognition",
+      "Triage Discipline",
+      "Restoration Efficiency",
+      "Emergency Calm",
+      "Surgical Knowledge",
+      "Mana Economy",
+      "Medic's Resolve"
+    ],
+    "u": [
+      "Grand Triage",
+      "The Perfect Operation",
+      "Life-Saving Procedure",
+      "Field Hospital",
+      "The Final Necessary Stitch"
+    ]
+  },
+  "the_oppressor": {
+    "a": [
+      "Ability Seal",
+      "Casting Interruption",
+      "Silence Brand",
+      "Action Suppression",
+      "Crippling Edict",
+      "Skill Lock",
+      "Suppression Pulse",
+      "Weakness Decree",
+      "Mute the Host",
+      "Absolute Oppression"
+    ],
+    "p": [
+      "Suppression Stability",
+      "Interruption Timing",
+      "Casting Pattern Recognition",
+      "Debuff Precision",
+      "Mana Economy",
+      "Enemy Skill Reading",
+      "Silence Duration",
+      "Control Focus",
+      "Action Denial",
+      "Oppressor's Resolve"
+    ],
+    "u": [
+      "Silence of the Battlefield",
+      "The Sealed Arsenal",
+      "No Second Action",
+      "Suppression Field",
+      "World Without Skills"
+    ]
+  },
+  "seal_knight_of_the_throne": {
+    "a": [
+      "Royal Challenge",
+      "Throneward Slash",
+      "Radiant Taunt",
+      "Crowned Guard",
+      "Sovereign Intercept",
+      "Divine Reprisal",
+      "Seal of Protection",
+      "Royal Aegis",
+      "Throne's Command",
+      "Judgment of the Crown"
+    ],
+    "p": [
+      "Royal Command",
+      "Party Leadership",
+      "Inspired Presence",
+      "Divine Defence",
+      "Shield Discipline",
+      "Threat Assessment",
+      "Oathbound Endurance",
+      "Interception Timing",
+      "Sovereign Resolve",
+      "Throne Mastery"
+    ],
+    "u": [
+      "Throne of Eternity and Creation",
+      "Throne of Fear and Sorrow",
+      "Throne of Doom and Slaughter",
+      "Throne of Protection and Compassion",
+      "Throne of Law and Order"
+    ]
+  },
+  "sword_god": {
+    "a": [
+      "Sword Rain",
+      "Blade Cyclone",
+      "Heaven-Cutting Draw",
+      "Apex Severance",
+      "Godspeed Crosscut",
+      "Longsword Tempest",
+      "Crescent Reversal",
+      "Dragon's Verdict",
+      "Sword Aura",
+      "Cleave"
+    ],
+    "p": [
+      "Sword God Rhythm",
+      "Consecutive Edge",
+      "Target Focus",
+      "Dual Longsword Mastery",
+      "Aura Control",
+      "Perfect Measure",
+      "Stamina Efficiency",
+      "Flanking Instinct",
+      "Precision Footwork",
+      "Sword Saint's Resolve"
+    ],
+    "u": [
+      "Sword Rain: Heavenfall",
+      "Blade Cyclone: Godstorm",
+      "World of the Burning Edge",
+      "Sword God's Judgment",
+      "Cleave of the Sword God"
+    ]
+  },
+  "menace": {
+    "a": [
+      "Headshot",
+      "Critical Shot",
+      "Crippling Shot",
+      "Second Wind",
+      "Grenade Toss",
+      "Hatchet Strike",
+      "Hatchet Throw",
+      "Flashbang",
+      "Combat Dash",
+      "Final Revolver"
+    ],
+    "p": [
+      "Quickdraw Reflex",
+      "Pistol Mastery",
+      "Hatchet Flow",
+      "Evasive Reflex",
+      "Parry Timing",
+      "Target Acquisition",
+      "Recoil Control",
+      "Body Conditioning",
+      "Stamina Economy",
+      "Flanker Instinct"
+    ],
+    "u": [
+      "Final Revolver",
+      "Menace's Barrage",
+      "Deadly Crossfire",
+      "Hatchet Execution",
+      "World of the Last Shot"
+    ]
+  },
+  "shadow_monarch": {
+    "a": [
+      "Shadow Extraction",
+      "Dagger Severance",
+      "Shadow Step",
+      "Umbral Lance",
+      "Raise the Fallen",
+      "Shadow Bind",
+      "Darkened Backstab",
+      "Monarch's Command",
+      "Shadow Assault",
+      "Arise"
+    ],
+    "p": [
+      "Shadow Command",
+      "Dark Affinity",
+      "Dagger Precision",
+      "Mana Reservoir",
+      "Shadow Cohort Control",
+      "Predator's Instinct",
+      "Monarch's Presence",
+      "Umbral Focus",
+      "Kill Memory",
+      "Army Discipline"
+    ],
+    "u": [
+      "Army of Shadows",
+      "Arise: Shadow Host",
+      "Monarch's Shadow",
+      "Nightfall Army",
+      "World of the Shadow Throne"
+    ]
+  },
+  "divine_sacred_beast": {
+    "a": [
+      "Divine Wolf Transformation",
+      "Sacred Paw",
+      "Lunar Pounce",
+      "Healing Howl",
+      "Radiant Mend",
+      "One-Turn Aegis",
+      "Packwide Aegis",
+      "Banish Undead",
+      "Severed Limb Restoration",
+      "Divine Bite"
+    ],
+    "p": [
+      "Wolfhide Resistance",
+      "Divine Healing",
+      "Mana Mastery",
+      "Natural Weapon Training",
+      "Protective Instinct",
+      "Injury Restoration",
+      "Sacred Beast's Senses",
+      "Blessed Endurance",
+      "Pack Guardian",
+      "Holy Resolve"
+    ],
+    "u": [
+      "Divine Wolf Ascendance",
+      "Resurrection of the Faithful",
+      "Sanctuary of the Sacred Beast",
+      "Heavenly Banishment",
+      "World of Divine Life"
+    ]
+  },
+  "tang_sect": {
+    "a": [
+      "Blue Grass Bind",
+      "Ten Thousand Strikes",
+      "Hammer to the Anvil",
+      "Reverberating Smash",
+      "Venomous Web",
+      "Poison Bloom",
+      "Thousand Vines",
+      "Crushing Hammer",
+      "Blue Grass Prison",
+      "Toxic Rupture"
+    ],
+    "p": [
+      "Blue Grass Control",
+      "Poison Potency",
+      "War Hammer Mastery",
+      "Control Duration",
+      "Plant Resonance",
+      "Fast Footwork",
+      "Vulnerability Reading",
+      "Venom Efficiency",
+      "Free Revival",
+      "Tang Sect Discipline"
+    ],
+    "u": [
+      "Frozen Time",
+      "Blue Grass Domain",
+      "Poisoned Thousand Webs",
+      "Heaven-Shaking Hammer",
+      "World of Tang Sect"
+    ]
+  },
+  "arbiter_of_the_covenant": {
+    "a": [
+      "Kneel",
+      "Overclock Edict",
+      "Unbroken Clause",
+      "Absolute Focus",
+      "Silent Judgment",
+      "Shared Burden",
+      "Restricted Advance",
+      "Oath of Exhaustion",
+      "Covenant of Precision",
+      "Equal Sacrifice"
+    ],
+    "p": [
+      "Covenant Arithmetic",
+      "Restriction Efficiency",
+      "Mana Economy",
+      "Ally Cost Management",
+      "Debuff Precision",
+      "Command Authority",
+      "Risk Assessment",
+      "Condition Timing",
+      "Battlefield Judgment",
+      "Arbiter's Resolve"
+    ],
+    "u": [
+      "Domain Expansion - Certain Verdict",
+      "Domain Expansion - Stillness",
+      "Domain Expansion - Exposure",
+      "Domain Expansion - Unbroken",
+      "Domain Expansion - Equal Sacrifice"
+    ]
+  }
+};
+  Object.assign(customSkillNames, {
+  "dragon_bastion": {
+    "a": [
+      "Dragonhide Brace",
+      "Scale-Line Intercept",
+      "Wyrmward Bash",
+      "Flameward Guard",
+      "Dragon's Challenge",
+      "Scales of Shelter",
+      "Tail-Sweep Counter",
+      "Wyrmplate Advance",
+      "Ancient Guard",
+      "Dragon Bastion"
+    ],
+    "p": [
+      "Dragonhide Conditioning",
+      "Scale Alignment",
+      "Threat Instinct",
+      "Shield Discipline",
+      "Wyrmward Resolve",
+      "Guarded Advance",
+      "Impact Endurance",
+      "Flank Awareness",
+      "Defensive Rhythm",
+      "Ancient Stamina"
+    ],
+    "u": [
+      "Citadel of Scales",
+      "Wyrm King's Guard",
+      "Dragonfire Rampart",
+      "The Unbroken Scale",
+      "World of the Dragon Bastion"
+    ]
+  },
+  "valkyrie_marshal": {
+    "a": [
+      "Valkyrie Intercept",
+      "Winged Advance",
+      "Spear of the Chosen",
+      "Rescue Descent",
+      "Aerial Shield Bash",
+      "Valour's Challenge",
+      "Skyward Counter",
+      "Rallying Charge",
+      "Heavenward Guard",
+      "Valkyrie's Decree"
+    ],
+    "p": [
+      "Aerial Footwork",
+      "Guardian's Reflex",
+      "Battlefield Awareness",
+      "Spear Discipline",
+      "Rescue Instinct",
+      "Courageous Bearing",
+      "Formation Reading",
+      "Stamina Control",
+      "Protective Resolve",
+      "Valkyrie Training"
+    ],
+    "u": [
+      "Wings of the Battlefield",
+      "Valhalla's Shieldwall",
+      "Chosen's Last Stand",
+      "Valkyrie Descent",
+      "World of the Winged Host"
+    ]
+  },
+  "titan_warden": {
+    "a": [
+      "Titan's Brace",
+      "Grounding Blow",
+      "Stonewall Guard",
+      "Colossus Challenge",
+      "Warden's Bash",
+      "Unmoved Counter",
+      "Titanic Advance",
+      "Crushing Guard",
+      "Lasting Hold",
+      "Warden's Verdict"
+    ],
+    "p": [
+      "Titanic Constitution",
+      "Anchored Stance",
+      "Impact Resistance",
+      "Threat Patience",
+      "Guard Rotation",
+      "Stamina Reserve",
+      "Stonewall Training",
+      "Counterforce",
+      "Formation Discipline",
+      "Warden's Resolve"
+    ],
+    "u": [
+      "Titan's Bulwark",
+      "The Immovable Warden",
+      "Colossus Guard",
+      "Mountain of Defence",
+      "World of the Titan"
+    ]
+  },
+  "mirror_fortress": {
+    "a": [
+      "Mirror Guard",
+      "Reflected Bash",
+      "Twin-Surface Ward",
+      "Prism Intercept",
+      "Mirrorwall Advance",
+      "Reversal Strike",
+      "Glass Bastion",
+      "Reflective Challenge",
+      "Shattered Counter",
+      "Mirror Fortress"
+    ],
+    "p": [
+      "Reflective Guard",
+      "Angle Reading",
+      "Barrier Efficiency",
+      "Threat Observation",
+      "Defensive Geometry",
+      "Guarded Focus",
+      "Impact Awareness",
+      "Mana Circulation",
+      "Mirror Discipline",
+      "Fortress Resolve"
+    ],
+    "u": [
+      "Hall of Reflections",
+      "Mirror Bastion",
+      "Reflected Assault",
+      "The Unbroken Mirror",
+      "World of the Mirror Fortress"
+    ]
+  },
+  "sacred_oath_sovereign": {
+    "a": [
+      "Sovereign Oath",
+      "Vowbound Intercept",
+      "Sacred Challenge",
+      "Oath-Shield Bash",
+      "Consecrated Guard",
+      "Vow Reprisal",
+      "Guardian's Promise",
+      "Judgment Advance",
+      "Sacred Bulwark",
+      "Oath Fulfilled"
+    ],
+    "p": [
+      "Oath Discipline",
+      "Ally Protection",
+      "Sacred Focus",
+      "Guarded Resolve",
+      "Threat Reading",
+      "Formation Leadership",
+      "Shield Mastery",
+      "Mana Control",
+      "Vow Endurance",
+      "Sovereign Presence"
+    ],
+    "u": [
+      "Oath of the Last Guardian",
+      "Sanctuary of the Sovereign",
+      "Sacred Intercession",
+      "Judgment of the Faithful",
+      "World of the Sacred Oath"
+    ]
+  },
+  "oni_breaker": {
+    "a": [
+      "Oni Skullbreaker",
+      "Demon's Knuckle",
+      "Iron Jaw Strike",
+      "Oni Rush",
+      "Bone-Rattling Blow",
+      "Demonbreaker Hook",
+      "Crushing Uppercut",
+      "Feral Combination",
+      "Red Oni Finish",
+      "Oni's Ruin"
+    ],
+    "p": [
+      "Oni Constitution",
+      "Impact Conditioning",
+      "Fist Alignment",
+      "Pain Tolerance",
+      "Aggression Reading",
+      "Stamina Control",
+      "Close-Range Instinct",
+      "Guard Crushing",
+      "Relentless Rhythm",
+      "Oni Resolve"
+    ],
+    "u": [
+      "Demon King's Fist",
+      "Oni Rampage",
+      "Heaven-Shaking Impact",
+      "The Broken Titan",
+      "World of the Oni"
+    ]
+  },
+  "crimson_flash": {
+    "a": [
+      "Crimson Draw",
+      "Flashstep Cut",
+      "Redline Thrust",
+      "Afterimage Slash",
+      "Crimson Crosscut",
+      "Flicker Reversal",
+      "Scarlet Pursuit",
+      "Flashpoint Strike",
+      "Thousandfold Edge",
+      "Crimson Finish"
+    ],
+    "p": [
+      "Flashstep Footwork",
+      "Blade Timing",
+      "Speed Conditioning",
+      "Target Reading",
+      "Precision Measure",
+      "Evasive Rhythm",
+      "Stamina Economy",
+      "Duelist's Instinct",
+      "Cutting Accuracy",
+      "Crimson Composure"
+    ],
+    "u": [
+      "Crimson Flash: Final Light",
+      "Thousand-Step Severance",
+      "Scarlet Horizon",
+      "The Unseen Draw",
+      "World of the Crimson Flash"
+    ]
+  },
+  "dragonheart_lancer": {
+    "a": [
+      "Dragonheart Thrust",
+      "Wyrmline Charge",
+      "Scale-Piercing Lance",
+      "Dragonwing Sweep",
+      "Heavenward Impalement",
+      "Wyrm's Reversal",
+      "Lance of the Deep Flame",
+      "Dragon Rush",
+      "Heart-Seeking Thrust",
+      "Dragonheart Finish"
+    ],
+    "p": [
+      "Lance Alignment",
+      "Charge Timing",
+      "Dragonhide Conditioning",
+      "Reach Judgement",
+      "Impact Balance",
+      "Stamina Reserve",
+      "Target-Line Reading",
+      "Spearwall Instinct",
+      "Momentum Control",
+      "Dragonheart Resolve"
+    ],
+    "u": [
+      "Dragonheart Cataclysm",
+      "Wyrm King's Charge",
+      "Heaven-Piercing Lance",
+      "The Last Dragon Thrust",
+      "World of the Dragonheart"
+    ]
+  },
+  "eclipse_reaver": {
+    "a": [
+      "Eclipse Cut",
+      "Duskward Feint",
+      "Nightfall Crosscut",
+      "Shadowline Pursuit",
+      "Eclipse Reversal",
+      "Darkened Draw",
+      "Twilight Severance",
+      "Rending Crescent",
+      "Night's End",
+      "Eclipse Finish"
+    ],
+    "p": [
+      "Twin-Edge Balance",
+      "Darkness Reading",
+      "Feint Discipline",
+      "Target Patience",
+      "Cutting Rhythm",
+      "Evasive Footwork",
+      "Stamina Economy",
+      "Guard Awareness",
+      "Flanking Instinct",
+      "Eclipse Resolve"
+    ],
+    "u": [
+      "Eclipse Reaver's End",
+      "Duskfall Tempest",
+      "Night-Sundered Edge",
+      "The Vanishing Cut",
+      "World of the Eclipse"
+    ]
+  },
+  "phantom_gunslinger": {
+    "a": [
+      "Phantom Quickdraw",
+      "Ghost Chamber",
+      "Ricochet Feint",
+      "Spectral Headshot",
+      "Crossfire Step",
+      "Phantom Burst",
+      "Deadman's Reload",
+      "Trickshot Line",
+      "Ghostfire Volley",
+      "Last Chamber"
+    ],
+    "p": [
+      "Quickdraw Reflex",
+      "Recoil Control",
+      "Aim Discipline",
+      "Reload Rhythm",
+      "Target Acquisition",
+      "Range Judgement",
+      "Evasive Footwork",
+      "Stamina Economy",
+      "Trigger Control",
+      "Phantom Focus"
+    ],
+    "u": [
+      "Ghosts in the Crossfire",
+      "Phantom Salvo",
+      "One Draw, Ten Graves",
+      "The Last Chamber",
+      "World of the Phantom Gun"
+    ]
+  },
+  "dragonbane_ballistician": {
+    "a": [
+      "Dragonbane Bolt",
+      "Siegebreaker Shot",
+      "Scale-Piercing Bolt",
+      "Crankdraw Volley",
+      "Wyrm Hunter's Mark",
+      "Heavy Pinning Shot",
+      "Dragonfall Barrage",
+      "Piercing Reload",
+      "Ballistic Rupture",
+      "Dragonbane Finish"
+    ],
+    "p": [
+      "Crossbow Calibration",
+      "Penetration Reading",
+      "Reload Discipline",
+      "Stable Bracing",
+      "Target Anatomy",
+      "Bolthead Knowledge",
+      "Trigger Timing",
+      "Range Estimation",
+      "Stamina Economy",
+      "Dragonbane Focus"
+    ],
+    "u": [
+      "The Dragonbane Volley",
+      "Siege of the Wyrm",
+      "Piercing Horizon",
+      "Ten Thousand Bolts",
+      "World of the Dragonbane"
+    ]
+  },
+  "mirage_sharpshooter": {
+    "a": [
+      "Mirage Shot",
+      "False Trajectory",
+      "Distant Mark",
+      "Mirrored Release",
+      "Horizon Feint",
+      "Ghostline Bullet",
+      "Decoy Angle",
+      "Mirage Volley",
+      "Vanishing Target",
+      "Perfect Mirage"
+    ],
+    "p": [
+      "Sightline Memory",
+      "Trajectory Calculation",
+      "Aim Patience",
+      "Wind Reading",
+      "Target Recognition",
+      "Recoil Control",
+      "Position Discipline",
+      "Perception Training",
+      "Shot Economy",
+      "Mirage Focus"
+    ],
+    "u": [
+      "Mirage of a Thousand Shots",
+      "The Unseen Crosshair",
+      "Perfect False Angle",
+      "Horizon Without Escape",
+      "World of the Mirage"
+    ]
+  },
+  "skyfall_archer": {
+    "a": [
+      "Skyfall Arrow",
+      "Descending Volley",
+      "Cloudline Shot",
+      "Windbreak Release",
+      "Falling Star Arrow",
+      "Aerial Pin",
+      "Rain of Feathers",
+      "Skyward Pursuit",
+      "Piercing Downpour",
+      "Heavenfall Barrage"
+    ],
+    "p": [
+      "Aerial Aim",
+      "Draw Discipline",
+      "Wind Compensation",
+      "Range Estimation",
+      "Arrow Memory",
+      "Target Tracking",
+      "Stamina Control",
+      "High-Ground Awareness",
+      "Volley Rhythm",
+      "Skyfall Focus"
+    ],
+    "u": [
+      "Heavenfall Rain",
+      "Skybreak Volley",
+      "A Thousand Falling Arrows",
+      "The Last Skyshot",
+      "World of Skyfall"
+    ]
+  },
+  "starshot_sniper": {
+    "a": [
+      "Starshot",
+      "Far-Horizon Mark",
+      "Starlight Piercer",
+      "Silent Chamber",
+      "Patient Trigger",
+      "Starfall Round",
+      "Weakpoint Alignment",
+      "Distant Execution",
+      "Unerring Trajectory",
+      "Final Starshot"
+    ],
+    "p": [
+      "Long-Range Focus",
+      "Trigger Discipline",
+      "Breath Control",
+      "Range Calculation",
+      "Weakpoint Reading",
+      "Sight Picture",
+      "Patience",
+      "Recoil Management",
+      "Stamina Conservation",
+      "Starshot Precision"
+    ],
+    "u": [
+      "One Star, One Target",
+      "The Far Horizon",
+      "Starfall Execution",
+      "No Distance Safe",
+      "World of the Starshot"
+    ]
+  },
+  "prism_arcanist": {
+    "a": [
+      "Prism Bolt",
+      "Refracted Lance",
+      "Colourless Burst",
+      "Prismatic Ward",
+      "Spectrum Flare",
+      "Refraction Chain",
+      "Prism Collapse",
+      "Arcane Shard",
+      "Convergent Ray",
+      "Prism Nova"
+    ],
+    "p": [
+      "Prism Geometry",
+      "Spell Precision",
+      "Mana Circulation",
+      "Elemental Reading",
+      "Formula Memory",
+      "Arcane Focus",
+      "Casting Economy",
+      "Resonance Control",
+      "Ward Discipline",
+      "Prismatic Composure"
+    ],
+    "u": [
+      "Spectrum Cataclysm",
+      "Prism of the First Light",
+      "Convergent Spectrum",
+      "Grand Refraction",
+      "World of the Prism"
+    ]
+  },
+  "starcaller": {
+    "a": [
+      "Starfall Spark",
+      "Astral Lance",
+      "Meteor Fragment",
+      "Celestial Flare",
+      "Starlight Burst",
+      "Comet Chain",
+      "Nova Pulse",
+      "Falling Constellation",
+      "Astral Detonation",
+      "Starcaller Nova"
+    ],
+    "p": [
+      "Celestial Calculation",
+      "Mana Reservoir",
+      "Astral Focus",
+      "Spell Geometry",
+      "Meteor Reading",
+      "Conduit Stability",
+      "Arcane Efficiency",
+      "Starlight Attunement",
+      "Casting Rhythm",
+      "Starcaller Resolve"
+    ],
+    "u": [
+      "Meteor Sovereignty",
+      "The Falling Constellation",
+      "Astral Cataclysm",
+      "Heaven's Starfall",
+      "World of the Starcaller"
+    ]
+  },
+  "mirror_dimension_mage": {
+    "a": [
+      "Mirror Bolt",
+      "Reflected Lance",
+      "Prism Collapse",
+      "Glassfire Burst",
+      "Mirror Ward",
+      "Refraction Curse",
+      "Shattered Formula",
+      "Twin Reflection",
+      "Mirror Nova",
+      "Fractured Horizon"
+    ],
+    "p": [
+      "Mirror Geometry",
+      "Refraction Memory",
+      "Mana Circulation",
+      "Spell Accuracy",
+      "Arcane Focus",
+      "Defensive Formula",
+      "Perception Reading",
+      "Casting Economy",
+      "Resonance Control",
+      "Mirror Composure"
+    ],
+    "u": [
+      "The Shattered Reflection",
+      "Mirror Dimension",
+      "Ten Thousand Refractions",
+      "Glass Horizon",
+      "World of the Mirror"
+    ]
+  },
+  "abyssal_tidecaller": {
+    "a": [
+      "Abyssal Pressure",
+      "Undertow Lance",
+      "Crushing Current",
+      "Tidal Burst",
+      "Deepwater Bind",
+      "Maelstrom Bolt",
+      "Pressure Collapse",
+      "Abyssal Wave",
+      "Trench Surge",
+      "Tidecaller Ruin"
+    ],
+    "p": [
+      "Water Attunement",
+      "Pressure Control",
+      "Current Reading",
+      "Mana Circulation",
+      "Fluid Geometry",
+      "Tidal Memory",
+      "Casting Economy",
+      "Deepwater Focus",
+      "Spell Stability",
+      "Abyssal Composure"
+    ],
+    "u": [
+      "Abyssal Tide",
+      "The Crushing Current",
+      "World Ocean",
+      "Trench of Ruin",
+      "World of the Deep"
+    ]
+  },
+  "soulflame_magus": {
+    "a": [
+      "Soulflame Bolt",
+      "Dark Ember",
+      "Ashen Lance",
+      "Cinder Curse",
+      "Blackfire Burst",
+      "Soul Scorch",
+      "Umbral Detonation",
+      "Withering Flame",
+      "Ashfall Nova",
+      "Soulflame Ruin"
+    ],
+    "p": [
+      "Dark Affinity",
+      "Flame Control",
+      "Mana Reservoir",
+      "Spell Intensity",
+      "Soul Recognition",
+      "Curse Precision",
+      "Casting Economy",
+      "Ashen Focus",
+      "Damage Calculation",
+      "Soulflame Resolve"
+    ],
+    "u": [
+      "Black Soulfire",
+      "Ashen Dominion",
+      "The Burning Void",
+      "Soulflame Apocalypse",
+      "World of the Black Flame"
+    ]
+  },
+  "phoenix_chirurgeon": {
+    "a": [
+      "Phoenix Suture",
+      "Rekindling Touch",
+      "Ashen Restoration",
+      "Vital Flame",
+      "Emergency Revival of the Downed",
+      "Phoenix Ward",
+      "Burn Cleansing",
+      "Regrowth Incision",
+      "Critical Recovery",
+      "Phoenix Renewal"
+    ],
+    "p": [
+      "Surgical Precision",
+      "Phoenix Lore",
+      "Healing Focus",
+      "Mana Economy",
+      "Wound Recognition",
+      "Emergency Calm",
+      "Vitality Sense",
+      "Restoration Efficiency",
+      "Anatomical Memory",
+      "Chirurgeon's Resolve"
+    ],
+    "u": [
+      "Phoenix's Mercy",
+      "Ashen Renewal",
+      "Grand Phoenix Triage",
+      "Second Breath",
+      "World of the Rekindled"
+    ]
+  },
+  "dawn_seraph": {
+    "a": [
+      "Dawn Benediction",
+      "Radiant Mend",
+      "Seraphic Cleanse",
+      "Morning Ward",
+      "Light of Recovery",
+      "Dawn Renewal",
+      "Sacred Shield",
+      "Purifying Ray",
+      "Wings of Mercy",
+      "First Light Restoration"
+    ],
+    "p": [
+      "Divine Focus",
+      "Healing Efficiency",
+      "Mana Circulation",
+      "Cleansing Knowledge",
+      "Benevolent Instinct",
+      "Protective Prayer",
+      "Restoration Precision",
+      "Dawn Attunement",
+      "Ally Awareness",
+      "Seraphic Resolve"
+    ],
+    "u": [
+      "Dawn of Renewal",
+      "Seraphic Sanctuary",
+      "Mercy of the First Light",
+      "Heaven's Embrace",
+      "World of the Dawn"
+    ]
+  },
+  "worldtree_keeper": {
+    "a": [
+      "Worldroot Mend",
+      "Living Sap",
+      "Rootbound Recovery",
+      "Greenblood Restore",
+      "Verdant Cleanse",
+      "Barkskin Ward",
+      "Worldtree Blessing",
+      "Vital Root",
+      "Canopy Renewal",
+      "Heartwood Restoration"
+    ],
+    "p": [
+      "Herbal Knowledge",
+      "Nature Attunement",
+      "Living Growth",
+      "Mana Economy",
+      "Regeneration Control",
+      "Wound Care",
+      "Antidote Lore",
+      "Protective Roots",
+      "Vitality Sense",
+      "Worldtree Patience"
+    ],
+    "u": [
+      "Worldtree Sanctuary",
+      "Heartwood Renewal",
+      "Canopy of Mercy",
+      "The Living Green",
+      "World of the First Root"
+    ]
+  },
+  "soul_shepherd": {
+    "a": [
+      "Soul Stitch",
+      "Spirit Mend",
+      "Gentle Recollection",
+      "Ancestral Ward",
+      "Essence Rebalance",
+      "Soul Cleanse",
+      "Returning Breath",
+      "Spirit Shelter",
+      "Memory of Life",
+      "Shepherd's Grace"
+    ],
+    "p": [
+      "Soul Boundary",
+      "Spirit Listening",
+      "Essence Memory",
+      "Mana Circulation",
+      "Ancestral Lore",
+      "Restoration Focus",
+      "Cleansing Precision",
+      "Protective Instinct",
+      "Calm Presence",
+      "Shepherd's Resolve"
+    ],
+    "u": [
+      "Choir of the Living",
+      "Soul's Refuge",
+      "The Returning Chorus",
+      "Mercy of the Ancestors",
+      "World of the Reclaimed"
+    ]
+  },
+  "seal_scribe": {
+    "a": [
+      "Binding Seal",
+      "Mute Sigil",
+      "Rooting Script",
+      "Weakness Inscription",
+      "Silence Glyph",
+      "Seal of Stillness",
+      "Suppression Mark",
+      "Enfeebling Seal",
+      "Written Prohibition",
+      "Final Seal"
+    ],
+    "p": [
+      "Seal Precision",
+      "Inscription Memory",
+      "Mana Economy",
+      "Status Timing",
+      "Arcane Literacy",
+      "Debuff Duration",
+      "Target Reading",
+      "Formula Stability",
+      "Casting Efficiency",
+      "Scribe's Resolve"
+    ],
+    "u": [
+      "Hundredfold Seal",
+      "The Unspoken Script",
+      "Prison of Runes",
+      "Seal of the Last Word",
+      "World of the Written Seal"
+    ]
+  },
+  "banner_marshal": {
+    "a": [
+      "Marshal's Signal",
+      "Banner Advance",
+      "Rallying Standard",
+      "Guard Formation",
+      "Call to Arms",
+      "Marked Target",
+      "Courage March",
+      "Protective Standard",
+      "Spearpoint Command",
+      "Final Muster"
+    ],
+    "p": [
+      "Command Presence",
+      "Signal Discipline",
+      "Formation Memory",
+      "Morale Reading",
+      "Battlefield Awareness",
+      "Ally Coordination",
+      "Timing Instinct",
+      "Leadership Focus",
+      "Defensive Planning",
+      "Marshal's Resolve"
+    ],
+    "u": [
+      "Banner of the Last Advance",
+      "Grand Muster",
+      "Standard of the Iron Host",
+      "Rally of a Thousand",
+      "World of the Marshal"
+    ]
+  },
+  "resonance_conductor": {
+    "a": [
+      "Resonant Pulse",
+      "Harmonic Guard",
+      "Battle Chord",
+      "Dissonant Mark",
+      "Resonance Surge",
+      "Harmonised Strike",
+      "Concordant Ward",
+      "Discordant Note",
+      "Sustaining Rhythm",
+      "Final Chord"
+    ],
+    "p": [
+      "Harmonic Memory",
+      "Mana Control",
+      "Ally Awareness",
+      "Buff Timing",
+      "Resonance Reading",
+      "Battle Rhythm",
+      "Support Efficiency",
+      "Dissonance Control",
+      "Formation Listening",
+      "Conductor's Resolve"
+    ],
+    "u": [
+      "Symphony of Strength",
+      "Discordant Battlefield",
+      "Grand Concord",
+      "The Last Chord",
+      "World of Resonance"
+    ]
+  },
+  "dreamweaver": {
+    "a": [
+      "Drowsing Mark",
+      "False Image",
+      "Nightmare Whisper",
+      "Blinding Dream",
+      "Confusing Vision",
+      "Dreambound Root",
+      "Phantom Target",
+      "Sleepwalker's Curse",
+      "Nightmare Pulse",
+      "Dream Collapse"
+    ],
+    "p": [
+      "Illusion Precision",
+      "Perception Reading",
+      "Mana Control",
+      "Dream Memory",
+      "Debuff Timing",
+      "Target Confusion",
+      "Concealment Sense",
+      "Mental Discipline",
+      "Control Efficiency",
+      "Dreamweaver's Composure"
+    ],
+    "u": [
+      "Nightmare Procession",
+      "The Untrue World",
+      "Dreams Without Dawn",
+      "Hall of False Faces",
+      "World of the Dream"
+    ]
+  },
+  "hex_marshal": {
+    "a": [
+      "Marshal's Hex",
+      "Withering Order",
+      "Curse of Weakness",
+      "Suppression Seal",
+      "Marked Misfortune",
+      "Hexed Command",
+      "Painful Decree",
+      "Dooming Brand",
+      "Affliction Muster",
+      "Final Hex"
+    ],
+    "p": [
+      "Hex Persistence",
+      "Curse Recognition",
+      "Affliction Timing",
+      "Mana Economy",
+      "Debuff Precision",
+      "Enemy Reading",
+      "Mark Discipline",
+      "Status Duration",
+      "Command Presence",
+      "Hex Marshal's Resolve"
+    ],
+    "u": [
+      "Hex of the Forsaken",
+      "Curse of the Empty Crown",
+      "The Compounding Hex",
+      "March of Misfortune",
+      "World of the Hex Marshal"
+    ]
+  },
+  "atlas_colossus": {
+    "a": [
+      "Atlas Brace",
+      "Worldweight Bash",
+      "Colossus Intercept",
+      "Titanic Guard",
+      "Atlas Challenge",
+      "Mountain Reversal",
+      "Sovereign Shelter",
+      "Crushing Counter",
+      "Last Colossus Advance",
+      "Atlas's Judgment"
+    ],
+    "p": [
+      "Atlas Constitution",
+      "Mass Endurance",
+      "Damage Absorption",
+      "Guard Discipline",
+      "Ally Protection",
+      "Impact Conditioning",
+      "Threat Reading",
+      "Stamina Reserve",
+      "Formation Stability",
+      "Colossus Resolve"
+    ],
+    "u": [
+      "Atlas's Burden",
+      "The World Holds",
+      "Colossus Bastion",
+      "Unbroken Atlas",
+      "World of the Titan"
+    ]
+  },
+  "crown_bastion": {
+    "a": [
+      "Crown Guard",
+      "Royal Barrier",
+      "Sovereign Challenge",
+      "Crowned Intercept",
+      "Bastion Command",
+      "King's Reprisal",
+      "Throneward Shield",
+      "Royal Bulwark",
+      "Crown's Last Stand",
+      "Bastion Verdict"
+    ],
+    "p": [
+      "Royal Discipline",
+      "Barrier Strength",
+      "Threat Command",
+      "Ally Protection",
+      "Shield Mastery",
+      "Stamina Efficiency",
+      "Defensive Awareness",
+      "Formation Control",
+      "Crowned Resolve",
+      "Bastion Mastery"
+    ],
+    "u": [
+      "Crown of the Last Wall",
+      "Royal Sanctuary",
+      "The Sovereign Shield",
+      "Kingdom Unbroken",
+      "World of the Crown"
+    ]
+  },
+  "sword_saint_ascendant": {
+    "a": [
+      "Saint's First Draw",
+      "Perfect Measure",
+      "Ascendant Crosscut",
+      "Heavenward Severance",
+      "Saint's Reversal",
+      "Thousand-Cut Path",
+      "Edge of Conviction",
+      "Unerring Thrust",
+      "Sacred Finish",
+      "Ascendant Blade"
+    ],
+    "p": [
+      "Perfect Measure",
+      "Sword Saint's Rhythm",
+      "Precision Footwork",
+      "Edge Alignment",
+      "Counter Reading",
+      "Stamina Efficiency",
+      "Blade Memory",
+      "Duelist's Focus",
+      "Target Timing",
+      "Saint's Resolve"
+    ],
+    "u": [
+      "Sword Saint's Arc",
+      "The Perfect Exchange",
+      "Thousand-Cut Horizon",
+      "Blade Without Equal",
+      "World of the Sword Saint"
+    ]
+  },
+  "ashura_fist": {
+    "a": [
+      "Ashura's First Fist",
+      "Sixfold Combination",
+      "Demon Palm",
+      "Heaven-Shaking Hook",
+      "Pressure Point Rupture",
+      "Ashura Rush",
+      "Iron Body Strike",
+      "Eightfold Punishment",
+      "Falling Godfist",
+      "Ashura's End"
+    ],
+    "p": [
+      "Combat Breathing",
+      "Pressure Point Knowledge",
+      "Fist Alignment",
+      "Impact Control",
+      "Pain Resistance",
+      "Stamina Economy",
+      "Close-Range Reading",
+      "Counter Timing",
+      "Martial Discipline",
+      "Ashura Resolve"
+    ],
+    "u": [
+      "Six-Armed Ruin",
+      "Ashura's Descent",
+      "Eightfold Impact",
+      "The Final Fist",
+      "World of the Ashura"
+    ]
+  },
+  "deadeye_sovereign": {
+    "a": [
+      "Sovereign Mark",
+      "Deadeye Release",
+      "Heartline Shot",
+      "Perfect Crosshair",
+      "Deadeye Volley",
+      "Armour Gap Round",
+      "Final Chamber",
+      "True Aim",
+      "Horizon Execution",
+      "Sovereign Shot"
+    ],
+    "p": [
+      "Deadeye Focus",
+      "Weakpoint Memory",
+      "Recoil Mastery",
+      "Range Judgment",
+      "Trigger Discipline",
+      "Target Priority",
+      "Breath Control",
+      "Sight Picture",
+      "Ammunition Economy",
+      "Sovereign Precision"
+    ],
+    "u": [
+      "The Certain Shot",
+      "Sovereign Marksman",
+      "Horizon Piercer",
+      "The Last Crosshair",
+      "World of the Deadeye"
+    ]
+  },
+  "horizon_breaker": {
+    "a": [
+      "Horizon Piercer",
+      "Linebreaker Shot",
+      "Longshot Volley",
+      "Armourline Rupture",
+      "Piercing Horizon",
+      "Heavy Trajectory",
+      "Farline Barrage",
+      "Penetrating Round",
+      "Skyline Splitter",
+      "Horizon Cataclysm"
+    ],
+    "p": [
+      "Long-Range Strength",
+      "Trajectory Memory",
+      "Recoil Recovery",
+      "Penetration Judgment",
+      "Stable Bracing",
+      "Range Calculation",
+      "Reload Discipline",
+      "Target Alignment",
+      "Stamina Economy",
+      "Horizon Focus"
+    ],
+    "u": [
+      "Beyond the Horizon",
+      "Worldline Piercer",
+      "Rain of Ruin",
+      "Last Horizon",
+      "World of the Horizon Breaker"
+    ]
+  },
+  "astral_artillerist": {
+    "a": [
+      "Astral Barrage",
+      "Starfall Shell",
+      "Arcane Volley",
+      "Comet Salvo",
+      "Celestial Saturation",
+      "Meteor Sequence",
+      "Astral Rupture",
+      "Starstorm",
+      "Falling Convergence",
+      "Final Bombardment"
+    ],
+    "p": [
+      "Projectile Calculation",
+      "Area Judgement",
+      "Reload Discipline",
+      "Trajectory Memory",
+      "Mana Stability",
+      "Target Grouping",
+      "Blast Timing",
+      "Resource Economy",
+      "Battlefield Reading",
+      "Artillerist's Focus"
+    ],
+    "u": [
+      "Celestial Barrage",
+      "Starfall Volley",
+      "Astral Cataclysm",
+      "Heaven's Saturation",
+      "World of the Artillerist"
+    ]
+  },
+  "eclipse_archmage": {
+    "a": [
+      "Eclipse Bolt",
+      "Umbral Radiance",
+      "Darklight Lance",
+      "Twilight Collapse",
+      "Solar Veil",
+      "Lunar Rupture",
+      "Eclipse Nova",
+      "Blackened Dawn",
+      "Radiant Night",
+      "Total Eclipse"
+    ],
+    "p": [
+      "Light-Dark Attunement",
+      "Mana Reservoir",
+      "Arcane Focus",
+      "Spell Geometry",
+      "Elemental Reading",
+      "Conduit Stability",
+      "Casting Economy",
+      "Status Precision",
+      "Domain Knowledge",
+      "Eclipse Composure"
+    ],
+    "u": [
+      "Eclipse of Creation",
+      "World of Two Lights",
+      "Darkness and Dawn",
+      "Sovereign Eclipse",
+      "World of the Eclipse"
+    ]
+  },
+  "lifebound_sovereign": {
+    "a": [
+      "Lifebound Mend",
+      "Vitality Transfer",
+      "Shared Renewal",
+      "Life's Bulwark",
+      "Critical Restoration",
+      "Boundless Regeneration",
+      "Lifeline Ward",
+      "Vitality Reversal",
+      "Mass Recovery",
+      "Sovereign Benediction"
+    ],
+    "p": [
+      "Vitality Sense",
+      "Healing Precision",
+      "Mana Economy",
+      "Life-Flow Control",
+      "Emergency Timing",
+      "Ally Awareness",
+      "Restoration Efficiency",
+      "Protective Instinct",
+      "Regeneration Mastery",
+      "Lifebound Resolve"
+    ],
+    "u": [
+      "Tapestry of Life",
+      "The Unbroken Lifeline",
+      "World of Renewal",
+      "Sovereign Restoration",
+      "World of the Lifebound"
+    ]
+  },
+  "divine_oracle": {
+    "a": [
+      "Oracle's Benediction",
+      "Foreseen Injury",
+      "Fateful Ward",
+      "Protective Premonition",
+      "Restorative Vision",
+      "Cleansing Revelation",
+      "Guardian Prophecy",
+      "Vital Forecast",
+      "Divine Intercession",
+      "Oracle's Grace"
+    ],
+    "p": [
+      "Threat Foresight",
+      "Healing Insight",
+      "Mana Circulation",
+      "Ally Awareness",
+      "Cleansing Knowledge",
+      "Protective Prayer",
+      "Triage Priority",
+      "Divine Focus",
+      "Status Recognition",
+      "Oracle's Composure"
+    ],
+    "u": [
+      "Heaven's Mercy",
+      "The Foreseen Dawn",
+      "Divine Intercession",
+      "World of the Blessed Light",
+      "Oracle's Last Answer"
+    ]
+  },
+  "sanctuary_paragon": {
+    "a": [
+      "Sanctuary Mend",
+      "Paragon Ward",
+      "Radiant Shelter",
+      "Grand Restoration",
+      "Sanctuary Cleanse",
+      "Protective Wave",
+      "Sacred Reprieve",
+      "Healing Circle",
+      "Fortified Grace",
+      "Paragon's Mercy"
+    ],
+    "p": [
+      "Sanctuary Discipline",
+      "Healing Output",
+      "Mana Efficiency",
+      "Shield Timing",
+      "Ally Protection",
+      "Restoration Precision",
+      "Status Cleansing",
+      "Emergency Awareness",
+      "Divine Focus",
+      "Paragon Resolve"
+    ],
+    "u": [
+      "Sanctuary Absolute",
+      "Heaven's Embrace",
+      "The Unbroken Sanctuary",
+      "World of Renewal",
+      "Paragon's Benediction"
+    ]
+  },
+  "thread_sovereign": {
+    "a": [
+      "Threaded Mark",
+      "Binding Thread",
+      "Weakened Thread",
+      "Threaded Silence",
+      "Entangling Decree",
+      "Marked Web",
+      "Thread of Ruin",
+      "Suppression Weave",
+      "Fatebound Snare",
+      "Sovereign Thread"
+    ],
+    "p": [
+      "Thread Precision",
+      "Control Duration",
+      "Mana Circulation",
+      "Status Recognition",
+      "Affliction Timing",
+      "Target Linking",
+      "Debuff Efficiency",
+      "Battlefield Reading",
+      "Control Focus",
+      "Thread Sovereign Resolve"
+    ],
+    "u": [
+      "Threads of Eternity",
+      "The Unwritten Web",
+      "World of Control",
+      "The Final Thread",
+      "World of the Thread Sovereign"
+    ]
+  },
+  "battlefield_cantor": {
+    "a": [
+      "Cantor's Rally",
+      "Battle Hymn",
+      "Discordant Cry",
+      "Harmonising Ward",
+      "Courageous Cadence",
+      "Weakening Chorus",
+      "Marching Rhythm",
+      "Protective Anthem",
+      "Commanding Refrain",
+      "Final Chorus"
+    ],
+    "p": [
+      "Morale Reading",
+      "Vocal Discipline",
+      "Buff Timing",
+      "Ally Coordination",
+      "Debuff Precision",
+      "Battle Rhythm",
+      "Mana Economy",
+      "Fear Resistance",
+      "Command Presence",
+      "Cantor's Resolve"
+    ],
+    "u": [
+      "Drumbeat of the End",
+      "Litany of the Unbroken",
+      "Grand Concord",
+      "Courage Without End",
+      "World of the Battlefield Cantor"
+    ]
+  }
+});
+  for (const [id, names] of Object.entries(customSkillNames)) {
+    profiles[id] = profiles[id] || {};
+    profiles[id].activeSkillNames = names.a;
+    profiles[id].passiveSkillNames = names.p;
+    profiles[id].ultimateSkillNames = names.u;
+  }
+  const classMechanicProfiles = {
+"menace": {
+    "leftHandSkillSlots": [
+      5,
+      6
+    ],
+    "activeSkillTypes": [
+      "ranged",
+      "ranged",
+      "ranged",
+      "support",
+      "ranged",
+      "physical",
+      "ranged",
+      "control",
+      "support",
+      "ranged"
+    ],
+    "allStaminaOnly": true,
+    "activeHealingSlots": [
+      3
+    ],
+    "activeSkillOverrides": [
+      {
+        "statusEffects": [
+          {
+            "key": "marked",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "crippled",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "baseHealing": 55,
+        "statusEffects": [
+          {
+            "key": "regenerating",
+            "chance": 1,
+            "amount": 25,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 0,
+        "statusEffects": [
+          {
+            "key": "burning",
+            "chance": 1,
+            "amount": 25,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.5,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "blinded",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "statusEffects": [
+          {
+            "key": "hastened",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "marked",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      }
+    ]
+  },
+  "barren_fang": {
+    "leftHandSkillSlots": [
+      2,
+      4,
+      7
+    ],
+    "activeSkillTypes": [
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical",
+      "physical"
+    ],
+    "activeSkillOverrides": [
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 14
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.55,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 12
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.35,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.65,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 22
+          }
+        ]
+      }
+    ]
+  },
+  "singularity_sovereign": {
+    "activeSkillTypes": [
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell"
+    ],
+    "ultimateScopes": "HHHHH",
+    "activeSkillOverrides": [
+      {
+        "baseDamage": 78,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 15
+          }
+        ]
+      },
+      {
+        "baseDamage": 64,
+        "statusEffects": [
+          {
+            "key": "slowed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 120,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 28
+          }
+        ]
+      },
+      {
+        "baseDamage": 66,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.35,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "baseDamage": 82,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "baseDamage": 72,
+        "statusEffects": [
+          {
+            "key": "slowed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 100,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "baseDamage": 58,
+        "statusEffects": [
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 90,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "baseDamage": 110,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.5,
+            "duration": 1
+          }
+        ]
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "singularity_limitless",
+        "scope": "all_hostiles",
+        "duration": 4,
+        "stunDuration": 3
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "harbinger_of_annihilation": {
+    "activeSkillTypes": [
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell",
+      "spell"
+    ],
+    "activeSkillOverrides": [
+      {
+        "baseDamage": 90,
+        "statusEffects": [
+          {
+            "key": "cursed",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 70,
+        "secondaryEffects": [
+          {
+            "type": "drain_mana",
+            "amount": 45
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "mana_sickness",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 70,
+        "secondaryEffects": [
+          {
+            "type": "drain_stamina",
+            "amount": 45
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "crippled",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 115,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 30
+          }
+        ]
+      },
+      {
+        "baseDamage": 85,
+        "statusEffects": [
+          {
+            "key": "blinded",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 105,
+        "secondaryEffects": [
+          {
+            "type": "armor_durability",
+            "amount": 50
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "baseDamage": 95,
+        "secondaryEffects": [
+          {
+            "type": "body_part_damage",
+            "amount": 45
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 25
+          }
+        ]
+      },
+      {
+        "baseDamage": 60,
+        "secondaryEffects": [
+          {
+            "type": "armor_durability",
+            "amount": 90
+          }
+        ]
+      },
+      {
+        "baseDamage": 115,
+        "secondaryEffects": [
+          {
+            "type": "drain_mana",
+            "amount": 35
+          },
+          {
+            "type": "drain_stamina",
+            "amount": 35
+          }
+        ],
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "baseDamage": 135,
+        "statusEffects": [
+          {
+            "key": "cursed",
+            "chance": 1,
+            "duration": 3
+          }
+        ]
+      }
+    ]
+  },
+  "seal_knight_of_the_throne": {
+    "ultimateScopes": "AH1AH",
+    "uniqueUltimateEffects": [
+      {
+        "kind": "seal_throne_revival",
+        "scope": "all_allies",
+        "resurrectDead": false,
+        "downedHpRatio": 0.5
+      },
+      {
+        "kind": "seal_throne_fear",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "statusKeys": [
+          "fearful",
+          "weakened",
+          "rended"
+        ]
+      },
+      {
+        "kind": "seal_throne_execution",
+        "scope": "one_target",
+        "allowAnyTarget": true
+      },
+      {
+        "kind": "seal_throne_protection",
+        "scope": "all_allies",
+        "duration": 4,
+        "damageReduction": 0.7
+      },
+      {
+        "kind": "seal_moon_god_domain",
+        "scope": "all_hostiles",
+        "duration": 3
+      }
+    ]
+  },
+  "sword_god": {
+    "uniqueUltimateEffects": [
+      {},
+      {},
+      {},
+      {},
+      {
+        "kind": "sword_god_cleave",
+        "scope": "one_target",
+        "allowAnyTarget": false,
+        "guaranteedKill": true
+      }
+    ]
+  },
+  "tang_sect": {
+    "activeSkillTypes": [
+      "control",
+      "physical",
+      "physical",
+      "physical",
+      "control",
+      "control",
+      "control",
+      "physical",
+      "control",
+      "control"
+    ],
+    "activeSkillOverrides": [
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.4,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.55,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "poisoned",
+            "chance": 1,
+            "amount": 22,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "poisoned",
+            "chance": 1,
+            "amount": 30,
+            "duration": 3
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 3
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 25
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 3
+          },
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 15
+          }
+        ]
+      },
+      {
+        "blueGrassControl": true,
+        "statusEffects": [
+          {
+            "key": "poisoned",
+            "chance": 1,
+            "amount": 38,
+            "duration": 3
+          }
+        ]
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "tang_sect_time_freeze",
+        "scope": "all_hostiles",
+        "duration": 4,
+        "stunDuration": 4
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "divine_sacred_beast": {
+    "activeSkillTypes": [
+      "physical",
+      "physical",
+      "physical",
+      "support",
+      "support",
+      "support",
+      "support",
+      "control",
+      "support",
+      "physical"
+    ],
+    "activeHealingSlots": [
+      3,
+      4,
+      5,
+      6,
+      8
+    ],
+    "activeSkillOverrides": [
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.25,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "stunned",
+            "chance": 0.5,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "baseHealing": 60,
+        "statusEffects": [
+          {
+            "key": "regenerating",
+            "chance": 1,
+            "amount": 25,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseHealing": 45,
+        "baseShield": 55,
+        "shieldDuration": 1,
+        "targetLimit": 1
+      },
+      {
+        "baseHealing": 50,
+        "baseShield": 60,
+        "shieldDuration": 1,
+        "targetLimit": 3
+      },
+      {
+        "baseHealing": 65,
+        "statusEffects": [
+          {
+            "key": "cleansed",
+            "chance": 1,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "baseDamage": 0,
+        "banishUndead": true,
+        "statusEffects": [
+          {
+            "key": "fearful",
+            "chance": 1,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "baseHealing": 90,
+        "statusEffects": [
+          {
+            "key": "regenerating",
+            "chance": 1,
+            "amount": 40,
+            "duration": 3
+          }
+        ]
+      },
+      {
+        "isNaturalAttack": true,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 30
+          }
+        ]
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "divine_beast_resurrection",
+        "scope": "all_allies",
+        "resurrectDead": true
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "shadow_monarch": {
+    "activeSkillTypes": [
+      "control",
+      "physical",
+      "support",
+      "spell",
+      "support",
+      "control",
+      "physical",
+      "support",
+      "physical",
+      "support"
+    ],
+    "activeSkillOverrides": [
+      {
+        "shadowExtraction": true,
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "bleeding",
+            "chance": 1,
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "statusEffects": [
+          {
+            "key": "hastened",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "baseDamage": 85,
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "shadowSummon": true
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "weakened",
+            "chance": 1,
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "statusEffects": [
+          {
+            "key": "inspired",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rended",
+            "chance": 1,
+            "amount": 22
+          }
+        ]
+      },
+      {
+        "targetMode": "self",
+        "shadowSummon": true
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "shadow_army_summon",
+        "scope": "self"
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "arbiter_of_the_covenant": {
+    "activeSkillTypes": [
+      "control",
+      "support",
+      "support",
+      "support",
+      "control",
+      "support",
+      "support",
+      "support",
+      "support",
+      "support"
+    ],
+    "activeSkillOverrides": [
+      {
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "slowed",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "disoriented",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "enraged",
+            "chance": 1,
+            "duration": 2
+          }
+        ]
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "powered_up",
+            "chance": 1,
+            "duration": 3
+          },
+          {
+            "key": "hastened",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyRestriction": {
+          "staminaCostMultiplier": 2.5,
+          "bpCostMultiplier": 0.5,
+          "damageMultiplier": 1.6,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "fortified",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "evasionMultiplier": 0,
+          "damageReduction": 0.5,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "inspired",
+            "chance": 1,
+            "duration": 3
+          },
+          {
+            "key": "marked",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "targetLock": true,
+          "damageMultiplier": 1.5,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "silenced",
+            "chance": 1,
+            "duration": 2
+          },
+          {
+            "key": "suppressed",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyDamagePenalty": 0.3
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rallied",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.4,
+          "staminaCostMultiplier": 1.8,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "rooted",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.7,
+          "duration": 2
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "crippled",
+            "chance": 1,
+            "duration": 2
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.6,
+          "staminaCostMultiplier": 2,
+          "duration": 2
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "inspired",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "accuracy": 20,
+          "dodgeChancePenalty": 15,
+          "duration": 3
+        }
+      },
+      {
+        "statusEffects": [
+          {
+            "key": "powered_up",
+            "chance": 1,
+            "duration": 3
+          }
+        ],
+        "allyRestriction": {
+          "damageMultiplier": 1.5,
+          "staminaCostMultiplier": 2,
+          "duration": 3
+        }
+      }
+    ],
+    "uniqueUltimateEffects": [
+      {
+        "kind": "arbiter_domain",
+        "domainType": "certain_verdict",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "stillness",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "exposure",
+        "scope": "all_hostiles",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "unbroken",
+        "scope": "all_allies",
+        "duration": 3,
+        "guaranteedHit": true
+      },
+      {
+        "kind": "arbiter_domain",
+        "domainType": "equal_sacrifice",
+        "scope": "all_allies",
+        "duration": 3,
+        "guaranteedHit": true
+      }
+    ]
+  }
+};
+  Object.assign(classMechanicProfiles.menace,{dualWieldWeaponTypes:["Pistol","Axe"],weaponTypes:["Pistol"],affinity:"air"});
+  Object.assign(classMechanicProfiles.barren_fang,{weaponTypes:["Long Sword"]});
+  Object.assign(classMechanicProfiles.sword_god,{weaponTypes:["Long Sword"],affinity:"fire",ultimateScopes:"HHHH1"});
+  Object.assign(classMechanicProfiles.shadow_monarch,{weaponTypes:["Dagger"],affinity:"dark"});
+  Object.assign(classMechanicProfiles.divine_sacred_beast,{weaponTypes:["Staff"],affinity:"light"});
+  Object.assign(classMechanicProfiles.seal_knight_of_the_throne,{weaponTypes:["Sword and Shield"],affinity:"light"});
+  Object.assign(classMechanicProfiles.tang_sect,{weaponTypes:["War Hammer"]});
+  Object.assign(classMechanicProfiles.harbinger_of_annihilation,{weaponTypes:["Staff"],affinity:"dark"});
+  Object.assign(classMechanicProfiles.singularity_sovereign,{weaponTypes:["Staff"]});
+  Object.assign(classMechanicProfiles.black_swordsman,{weaponTypes:["Great Sword"]});
+  Object.assign(classMechanicProfiles.arbiter_of_the_covenant,{weaponTypes:["Staff"],ultimateScopes:"SSSSS"});
+  classMechanicProfiles.barren_fang = {...(classMechanicProfiles.barren_fang||{}),dualWieldWeaponTypes:["Long Sword","Long Sword"],leftHandSkillSlots:[2,4,7],weaponTypes:["Long Sword"]};
+  classMechanicProfiles.sword_god = {...(classMechanicProfiles.sword_god||{}),dualWieldWeaponTypes:["Long Sword","Long Sword"],leftHandSkillSlots:[1,3,5],weaponTypes:["Long Sword"],affinity:"fire",ultimateScopes:"HHHH1"};
+  classMechanicProfiles.menace = {...(classMechanicProfiles.menace||{}),dualWieldWeaponTypes:["Pistol","Axe"],leftHandSkillSlots:[5,6],weaponTypes:["Pistol"],affinity:"air"};
+  classMechanicProfiles.black_swordsman = {...(classMechanicProfiles.black_swordsman||{}),weaponTypes:["Great Sword"]};
+  classMechanicProfiles.shadow_monarch = {...(classMechanicProfiles.shadow_monarch||{}),weaponTypes:["Dagger"],affinity:"dark"};
+  classMechanicProfiles.divine_sacred_beast = {...(classMechanicProfiles.divine_sacred_beast||{}),weaponTypes:["Staff"],affinity:"light"};
+  classMechanicProfiles.seal_knight_of_the_throne = {...(classMechanicProfiles.seal_knight_of_the_throne||{}),weaponTypes:["Sword and Shield"],affinity:"light"};
+  classMechanicProfiles.tang_sect = {...(classMechanicProfiles.tang_sect||{}),weaponTypes:["War Hammer"]};
+  classMechanicProfiles.harbinger_of_annihilation = {...(classMechanicProfiles.harbinger_of_annihilation||{}),weaponTypes:["Staff"],affinity:"dark"};
+  classMechanicProfiles.singularity_sovereign = {...(classMechanicProfiles.singularity_sovereign||{}),weaponTypes:["Staff"]};
+  classMechanicProfiles.arbiter_of_the_covenant = {...(classMechanicProfiles.arbiter_of_the_covenant||{}),weaponTypes:["Staff"],ultimateScopes:"SSSSS"};
+  for (const [id, patch] of Object.entries(classMechanicProfiles)) {
+    profiles[id] = profiles[id] || {};
+    profiles[id].skillOverrides = patch;
+  }
+  for (const [id, patch] of Object.entries(classMechanicProfiles)) {
+    profiles[id] = profiles[id] || {};
+    profiles[id].skillOverrides = patch;
+  }
+  profiles["black_swordsman"].statRanks = {Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"B"};
+  profiles["black_swordsman"].statInvestmentPriority = ["Body","Power","Mana","Knowledge","Magic"];
+  profiles["dragon_bastion"].statRanks = {Magic:"B",Mana:"A",Body:"S",Power:"A",Knowledge:"B"};
+  profiles["dragon_bastion"].statInvestmentPriority = ["Body","Power","Mana","Magic","Knowledge"];
+  profiles["valkyrie_marshal"].statRanks = {Magic:"B",Mana:"B",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["valkyrie_marshal"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
+  profiles["titan_warden"].statRanks = {Magic:"C",Mana:"B",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["titan_warden"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
+  profiles["mirror_fortress"].statRanks = {Magic:"S",Mana:"A",Body:"S",Power:"B",Knowledge:"A"};
+  profiles["mirror_fortress"].statInvestmentPriority = ["Magic","Body","Knowledge","Mana","Power"];
+  profiles["sacred_oath_sovereign"].statRanks = {Magic:"A",Mana:"S",Body:"S",Power:"A",Knowledge:"S"};
+  profiles["sacred_oath_sovereign"].statInvestmentPriority = ["Mana","Body","Knowledge","Power","Magic"];
+  profiles["oni_breaker"].statRanks = {Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"B"};
+  profiles["oni_breaker"].statInvestmentPriority = ["Power","Body","Mana","Knowledge","Magic"];
+  profiles["crimson_flash"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["crimson_flash"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
+  profiles["dragonheart_lancer"].statRanks = {Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["dragonheart_lancer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
+  profiles["eclipse_reaver"].statRanks = {Magic:"C",Mana:"D",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["eclipse_reaver"].statInvestmentPriority = ["Power","Knowledge","Body","Magic","Mana"];
+  profiles["phantom_gunslinger"].statRanks = {Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["phantom_gunslinger"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
+  profiles["dragonbane_ballistician"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["dragonbane_ballistician"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
+  profiles["mirage_sharpshooter"].statRanks = {Magic:"C",Mana:"D",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["mirage_sharpshooter"].statInvestmentPriority = ["Power","Knowledge","Magic","Body","Mana"];
+  profiles["skyfall_archer"].statRanks = {Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"B"};
+  profiles["skyfall_archer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
+  profiles["starshot_sniper"].statRanks = {Magic:"D",Mana:"B",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["starshot_sniper"].statInvestmentPriority = ["Power","Knowledge","Mana","Body","Magic"];
+  profiles["prism_arcanist"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["prism_arcanist"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["starcaller"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"C",Knowledge:"S"};
+  profiles["starcaller"].statInvestmentPriority = ["Magic","Mana","Knowledge","Power","Body"];
+  profiles["mirror_dimension_mage"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["mirror_dimension_mage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["abyssal_tidecaller"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"};
+  profiles["abyssal_tidecaller"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
+  profiles["soulflame_magus"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"A"};
+  profiles["soulflame_magus"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["phoenix_chirurgeon"].statRanks = {Magic:"S",Mana:"S",Body:"B",Power:"D",Knowledge:"A"};
+  profiles["phoenix_chirurgeon"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["dawn_seraph"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["dawn_seraph"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["worldtree_keeper"].statRanks = {Magic:"A",Mana:"S",Body:"B",Power:"D",Knowledge:"S"};
+  profiles["worldtree_keeper"].statInvestmentPriority = ["Mana","Knowledge","Magic","Body","Power"];
+  profiles["chrono_medic"].statRanks = {Magic:"S",Mana:"A",Body:"S",Power:"D",Knowledge:"A"};
+  profiles["chrono_medic"].statInvestmentPriority = ["Body","Magic","Mana","Knowledge","Power"];
+  profiles["soul_shepherd"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["soul_shepherd"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["seal_scribe"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["seal_scribe"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["banner_marshal"].statRanks = {Magic:"A",Mana:"A",Body:"B",Power:"C",Knowledge:"S"};
+  profiles["banner_marshal"].statInvestmentPriority = ["Knowledge","Mana","Magic","Body","Power"];
+  profiles["resonance_conductor"].statRanks = {Magic:"A",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["resonance_conductor"].statInvestmentPriority = ["Mana","Magic","Knowledge","Body","Power"];
+  profiles["dreamweaver"].statRanks = {Magic:"S",Mana:"A",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["dreamweaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
+  profiles["hex_marshal"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["hex_marshal"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["atlas_colossus"].statRanks = {Magic:"C",Mana:"A",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["atlas_colossus"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
+  profiles["heaven_s_bastion"].statRanks = {Magic:"S",Mana:"S",Body:"A",Power:"D",Knowledge:"S"};
+  profiles["heaven_s_bastion"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["crown_bastion"].statRanks = {Magic:"A",Mana:"S",Body:"S",Power:"A",Knowledge:"S"};
+  profiles["crown_bastion"].statInvestmentPriority = ["Body","Mana","Power","Knowledge","Magic"];
+  profiles["sword_saint_ascendant"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["sword_saint_ascendant"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
+  profiles["ashura_fist"].statRanks = {Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["ashura_fist"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
+  profiles["barren_fang"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["barren_fang"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
+  profiles["deadeye_sovereign"].statRanks = {Magic:"D",Mana:"D",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["deadeye_sovereign"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
+  profiles["horizon_breaker"].statRanks = {Magic:"D",Mana:"D",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["horizon_breaker"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
+  profiles["astral_artillerist"].statRanks = {Magic:"C",Mana:"B",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["astral_artillerist"].statInvestmentPriority = ["Power","Knowledge","Mana","Body","Magic"];
+  profiles["singularity_sovereign"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["singularity_sovereign"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["eclipse_archmage"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["eclipse_archmage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["harbinger_of_annihilation"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"A"};
+  profiles["harbinger_of_annihilation"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["lifebound_sovereign"].statRanks = {Magic:"S",Mana:"S",Body:"A",Power:"D",Knowledge:"S"};
+  profiles["lifebound_sovereign"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
+  profiles["divine_oracle"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["divine_oracle"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
+  profiles["sanctuary_paragon"].statRanks = {Magic:"S",Mana:"A",Body:"S",Power:"D",Knowledge:"S"};
+  profiles["sanctuary_paragon"].statInvestmentPriority = ["Magic","Body","Knowledge","Mana","Power"];
+  profiles["thread_sovereign"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["thread_sovereign"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
+  profiles["battlefield_cantor"].statRanks = {Magic:"A",Mana:"S",Body:"B",Power:"A",Knowledge:"S"};
+  profiles["battlefield_cantor"].statInvestmentPriority = ["Mana","Knowledge","Power","Body","Magic"];
+  profiles["the_oppressor"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["the_oppressor"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["seal_knight_of_the_throne"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["seal_knight_of_the_throne"].statInvestmentPriority = ["Body","Power","Magic","Mana","Knowledge"];
+  profiles["sword_god"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["sword_god"].statInvestmentPriority = ["Power","Body","Magic","Mana","Knowledge"];
+  profiles["menace"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["menace"].statInvestmentPriority = ["Body","Power","Knowledge","Magic","Mana"];
+  profiles["shadow_monarch"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["shadow_monarch"].statInvestmentPriority = ["Mana","Magic","Knowledge","Power","Body"];
+  profiles["divine_sacred_beast"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["divine_sacred_beast"].statInvestmentPriority = ["Mana","Magic","Body","Knowledge","Power"];
+  profiles["tang_sect"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["tang_sect"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
+  profiles["arbiter_of_the_covenant"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["arbiter_of_the_covenant"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
+  Object.assign(profiles["black_swordsman"],{className:"Black Swordsman",category:"Physical Fighter",focus:"greatsword specialist; heavy cleaves, armor breaks and punishing close-range pressure",prohibited:"No healing, spellcasting or ranged weapon kit",ultimate:"Black Blade Cataclysm: a devastating greatsword assault with existing Rended and Stunned effects",personality:"brave / proud / protective / relentless"});
+  Object.assign(profiles["dragon_bastion"],{className:"Dragon Bastion",category:"Tank",focus:"dragon-scale frontline defender; shield pressure, interception and heavy counters",prohibited:"No healing or ranged caster kit",ultimate:"Citadel of Scales: a powerful defensive ultimate that fortifies allies and punishes attackers",personality:"proud / steadfast / protective"});
+  Object.assign(profiles["valkyrie_marshal"],{className:"Valkyrie Marshal",category:"Tank",focus:"mobile guardian; spear-and-shield interception, rescue and rallying charges",prohibited:"No healer spell pool or assassin kit",ultimate:"Wings of the Battlefield: a party-protection and rallying assault",personality:"brave / loyal / compassionate"});
+  Object.assign(profiles["titan_warden"],{className:"Titan Warden",category:"Tank",focus:"heavy restraint defender; anchors the frontline and punishes enemies that approach",prohibited:"No healing or mage artillery",ultimate:"Titan's Bulwark: an overwhelming guard and counterattack",personality:"calm / stubborn / disciplined"});
+  Object.assign(profiles["mirror_fortress"],{className:"Mirror Fortress",category:"Tank",focus:"reflective shield specialist; wards, intercepts and precise defensive counters",prohibited:"No healing or dedicated offensive mage skills",ultimate:"Hall of Reflections: a party-wide defensive shield and counter",personality:"cautious / calculating / patient"});
+  Object.assign(profiles["sacred_oath_sovereign"],{className:"Sacred Oath Sovereign",category:"Tank",focus:"vow-bound protector; shield discipline, ally protection and radiant challenge",prohibited:"No generic mage artillery or assassin techniques",ultimate:"Oath of the Last Guardian: protect allies and punish attackers",personality:"loyal / honourable / protective"});
+  Object.assign(profiles["oni_breaker"],{className:"Oni Breaker",category:"Physical Fighter",focus:"brutal unarmed fighter; bone-rattling strikes, stuns and guard-crushing combinations",prohibited:"No spellcasting, ranged weapons or healing",ultimate:"Demon King's Fist: an overwhelming physical combination",personality:"bloodthirsty / bold / competitive"});
+  Object.assign(profiles["crimson_flash"],{className:"Crimson Flash",category:"Physical Fighter",focus:"high-speed swordsman; fast cuts, precise counters and relentless pursuit",prohibited:"No healing or dedicated ranged weapon kit",ultimate:"Crimson Flash: Final Light: a rapid sequence of high-damage sword strikes",personality:"graceful / proud / aggressive"});
+  Object.assign(profiles["dragonheart_lancer"],{className:"Dragonheart Lancer",category:"Physical Fighter",focus:"dragon-themed spear specialist; charges, piercing thrusts and reach control",prohibited:"No healing or spellcasting",ultimate:"Dragonheart Cataclysm: a devastating piercing charge",personality:"brave / disciplined / direct"});
+  Object.assign(profiles["eclipse_reaver"],{className:"Eclipse Reaver",category:"Physical Fighter",focus:"dual-blade duelist; feints, crosscuts and evasive finishing attacks",prohibited:"No healing or generic spellcasting",ultimate:"Eclipse Reaver's End: a powerful sequence of close-range cuts",personality:"cunning / proud / ruthless"});
+  Object.assign(profiles["phantom_gunslinger"],{className:"Phantom Gunslinger",category:"Ranged Fighter",focus:"pistol specialist; quickdraws, ricochets, trick shots and mobile firing",prohibited:"No healing or melee brawler rotation",ultimate:"Ghosts in the Crossfire: a multi-target pistol barrage",personality:"cool / confident / opportunistic"});
+  Object.assign(profiles["dragonbane_ballistician"],{className:"Dragonbane Ballistician",category:"Ranged Fighter",focus:"heavy crossbow specialist; penetration, pinning and disciplined reloads",prohibited:"No melee brawler kit or healing",ultimate:"The Dragonbane Volley: a penetrating crossbow barrage",personality:"patient / disciplined / resolute"});
+  Object.assign(profiles["mirage_sharpshooter"],{className:"Mirage Sharpshooter",category:"Ranged Fighter",focus:"deceptive marksman; false firing angles, precision shots and target misdirection",prohibited:"No melee weapon rotation or healing",ultimate:"Mirage of a Thousand Shots: a precision volley against marked targets",personality:"cunning / graceful / elusive"});
+  Object.assign(profiles["skyfall_archer"],{className:"Skyfall Archer",category:"Ranged Fighter",focus:"mobile archer; aerial volleys, piercing shots and long-range pressure",prohibited:"No melee brawler skills or healing",ultimate:"Heavenfall Rain: a devastating multi-target arrow storm",personality:"bold / energetic / independent"});
+  Object.assign(profiles["starshot_sniper"],{className:"Starshot Sniper",category:"Ranged Fighter",focus:"extreme-range marksman; patient aim, weakpoint shots and decisive single-target damage",prohibited:"No melee weapon kit or healing",ultimate:"One Star, One Target: an exceptionally powerful precision shot",personality:"patient / observant / calculating"});
+  Object.assign(profiles["prism_arcanist"],{className:"Prism Arcanist",category:"Mage",focus:"refraction spellcaster; varied magical damage, wards and existing status effects",prohibited:"No physical weapon attacks or healing",ultimate:"Spectrum Cataclysm: a powerful convergent magical blast",personality:"curious / intelligent / composed"});
+  Object.assign(profiles["starcaller"],{className:"Starcaller",category:"Mage",focus:"celestial spellcaster; starbursts, comet strikes and meteor-like area damage",prohibited:"No physical weapon attacks or healing",ultimate:"Meteor Sovereignty: a devastating celestial bombardment",personality:"ambitious / proud / visionary"});
+  Object.assign(profiles["mirror_dimension_mage"],{className:"Mirror Dimension Mage",category:"Mage",focus:"refraction mage; reflected bolts, magical wards and disorienting spells",prohibited:"No physical weapon attacks or healing",ultimate:"The Shattered Reflection: a powerful reflected magical assault",personality:"cunning / patient / analytical"});
+  Object.assign(profiles["abyssal_tidecaller"],{className:"Abyssal Tidecaller",category:"Mage",focus:"water-pressure caster; crushing currents, undertow attacks and slowing effects",prohibited:"No physical weapon attacks or healing",ultimate:"Abyssal Tide: a crushing wave of magical water damage",personality:"calm / persistent / adaptable"});
+  Object.assign(profiles["soulflame_magus"],{className:"Soulflame Magus",category:"Mage",focus:"dark-flame caster; burning damage, curses and soul-themed magical attacks",prohibited:"No physical weapon attacks or healing",ultimate:"Black Soulfire: a powerful dark-fire barrage",personality:"intense / proud / ruthless"});
+  Object.assign(profiles["phoenix_chirurgeon"],{className:"Phoenix Chirurgeon",category:"Healer",focus:"expert healer; surgical recovery, severe injury treatment and restorative fire-themed magic",prohibited:"No resurrection of dead characters, physical damage rotation or mage artillery",ultimate:"Phoenix's Mercy: restore critical allies and cleanse severe injuries",personality:"compassionate / decisive / brave"});
+  Object.assign(profiles["dawn_seraph"],{className:"Dawn Seraph",category:"Healer",focus:"sacred healer; party restoration, purification and protective blessings",prohibited:"No resurrection of dead characters or offensive weapon kit",ultimate:"Dawn of Renewal: restore and cleanse the allied line",personality:"kind / loyal / hopeful"});
+  Object.assign(profiles["worldtree_keeper"],{className:"Worldtree Keeper",category:"Healer",focus:"nature healer; regeneration, restorative roots and antidotes",prohibited:"No resurrection of dead characters or destructive spell artillery",ultimate:"Worldtree Sanctuary: sustained healing and protection for allies",personality:"patient / nurturing / protective"});
+  Object.assign(profiles["chrono_medic"],{className:"Chrono Medic",category:"Healer",focus:"high-level battlefield medic; trauma treatment, injury repair and rapid triage",prohibited:"No time manipulation, resurrection of dead characters or offensive spells",ultimate:"Grand Triage: restore critical allies and treat severe injuries",personality:"calm / intelligent / dutiful"});
+  Object.assign(profiles["soul_shepherd"],{className:"Soul Shepherd",category:"Healer",focus:"spiritual healer; downed recovery, soul-affliction cleansing and protective wards",prohibited:"No resurrection of dead characters or necromantic attacks",ultimate:"Choir of the Living: restore downed allies and cleanse spiritual afflictions",personality:"gentle / wise / loyal"});
+  Object.assign(profiles["seal_scribe"],{className:"Seal Scribe",category:"Support",focus:"seal-based debuffer; silences, roots and suppresses enemies with existing effects",prohibited:"No healer role or physical damage rotation",ultimate:"Hundredfold Seal: apply powerful existing control effects to hostiles",personality:"methodical / serious / observant"});
+  Object.assign(profiles["banner_marshal"],{className:"Banner Marshal",category:"Support",focus:"battlefield commander; party buffs, rallying calls and target marking",prohibited:"No healer specialization or personal damage rotation",ultimate:"Banner of the Last Advance: strengthen and rally the allied formation",personality:"confident / loyal / inspiring"});
+  Object.assign(profiles["resonance_conductor"],{className:"Resonance Conductor",category:"Support",focus:"support specialist; coordinated buffs, dissonant debuffs and party-wide tempo",prohibited:"No dedicated healing or weapon damage rotation",ultimate:"Symphony of Strength: empower allies and weaken hostiles",personality:"charismatic / composed / collaborative"});
+  Object.assign(profiles["dreamweaver"],{className:"Dreamweaver",category:"Support",focus:"illusion controller; Blinded, Disoriented and misdirection through existing status effects",prohibited:"No healing or direct weapon damage focus",ultimate:"Nightmare Procession: inflict widespread existing control effects",personality:"cunning / curious / subtle"});
+  Object.assign(profiles["hex_marshal"],{className:"Hex Marshal",category:"Support",focus:"curse specialist; linked weaknesses, suppression and persistent debuffs",prohibited:"No healing or physical weapon rotation",ultimate:"Hex of the Forsaken: afflict hostile targets with powerful existing curses",personality:"calculating / proud / severe"});
+  Object.assign(profiles["atlas_colossus"],{className:"Atlas Colossus",category:"Tank",focus:"massive defensive champion; powerful blocks, interception and retaliatory impact",prohibited:"No healing or ranged mage kit",ultimate:"Atlas's Burden: absorb pressure and protect the party",personality:"unshakable / protective / proud"});
+  Object.assign(profiles["heaven_s_bastion"],{className:"Heaven's Bastion",category:"Tank",focus:"divine shield guardian; party-wide magical shields, protection and defensive counters",prohibited:"No healer spell pool or assassin kit",ultimate:"Sanctuary of Ten Thousand: a powerful one-turn party-wide magical shield",personality:"serene / loyal / selfless"});
+  Object.assign(profiles["crown_bastion"],{className:"Crown Bastion",category:"Tank",focus:"royal shield defender; command presence, group protection and punishing counters",prohibited:"No healing or offensive mage artillery",ultimate:"Crown of the Last Wall: protect allies and strike back against attackers",personality:"commanding / protective / disciplined"});
+  Object.assign(profiles["sword_saint_ascendant"],{className:"Sword Saint Ascendant",category:"Physical Fighter",focus:"master swordsman; flawless measure, counters and high-precision cuts",prohibited:"No healing or unrelated spellcasting",ultimate:"Sword Saint's Arc: a decisive sequence of sword techniques",personality:"calm / proud / perfectionist"});
+  Object.assign(profiles["ashura_fist"],{className:"Ashura Fist",category:"Physical Fighter",focus:"relentless martial artist; rapid combinations, pressure points and heavy impact",prohibited:"No ordinary weapon or healing skills",ultimate:"Six-Armed Ruin: an overwhelming series of unarmed strikes",personality:"fierce / courageous / relentless"});
+  Object.assign(profiles["barren_fang"],{className:"Barren Fang",category:"Physical Fighter",focus:"dual longsword disruptor; physical strikes stun, disrupt magical spells and silence skills/spells",prohibited:"No healing, spellcasting or ranged weapon kit",ultimate:"Twin Fang Tempest: a rapid dual-sword assault with existing interrupt and silence effects",personality:"cold / disciplined / relentless"});
+  Object.assign(profiles["deadeye_sovereign"],{className:"Deadeye Sovereign",category:"Ranged Fighter",focus:"precision marksman; weakpoint targeting, accurate shots and decisive single-target damage",prohibited:"No melee brawler kit or healing",ultimate:"The Certain Shot: a devastating long-range execution shot",personality:"quiet / patient / exacting"});
+  Object.assign(profiles["horizon_breaker"],{className:"Horizon Breaker",category:"Ranged Fighter",focus:"long-range projectile specialist; penetrating shots and broad firing lanes",prohibited:"No melee brawler kit or healing",ultimate:"Beyond the Horizon: a powerful line-piercing shot",personality:"proud / calm / determined"});
+  Object.assign(profiles["astral_artillerist"],{className:"Astral Artillerist",category:"Ranged Fighter",focus:"heavy ranged attacker; ordinary AoE barrages and multi-turn projectile damage",prohibited:"No summon systems, custom resources or melee brawler kit",ultimate:"Celestial Barrage: a large-area multi-projectile attack",personality:"bold / calculating / relentless"});
+  Object.assign(profiles["singularity_sovereign"],{className:"Singularity Sovereign",category:"Mage",focus:"Gojo-inspired mage; Red, Blue and Hollow Purple deal distinct magical damage with existing effects; Limitless grants timed invulnerability and stuns",prohibited:"No physical weapon damage or healing",ultimate:"Limitless: four turns of invulnerability and a three-turn stun against visible enemies",personality:"confident / playful / brilliant"});
+  Object.assign(profiles["eclipse_archmage"],{className:"Eclipse Archmage",category:"Mage",focus:"light-and-dark spell specialist; varied magical damage, existing debuffs and powerful AoE",prohibited:"No physical weapon damage or healing",ultimate:"Eclipse of Creation: a powerful light-and-dark magical blast",personality:"scholarly / composed / ambitious"});
+  Object.assign(profiles["harbinger_of_annihilation"],{className:"Harbinger of Annihilation",category:"Mage",focus:"darkness annihilation caster; drains enemy Mana/Stamina, damages body parts and armor durability through existing systems",prohibited:"No physical weapon damage or healing",ultimate:"Total Annihilation: a high-cost dark magical assault that damages resources and equipment",personality:"ruthless / solemn / relentless"});
+  Object.assign(profiles["lifebound_sovereign"],{className:"Lifebound Sovereign",category:"Healer",focus:"high-output healer; vitality restoration, ally protection and recovery from severe injuries",prohibited:"No resurrection of dead characters or offensive weapon kit",ultimate:"Tapestry of Life: restore the allied party and protect its members",personality:"protective / patient / devoted"});
+  Object.assign(profiles["divine_oracle"],{className:"Divine Oracle",category:"Healer",focus:"sacred healer; anticipates threats through ordinary AI targeting, restores and protects allies",prohibited:"No resurrection of dead characters or offensive weapon kit",ultimate:"Heaven's Mercy: party-wide restoration and protection",personality:"wise / attentive / cautious"});
+  Object.assign(profiles["sanctuary_paragon"],{className:"Sanctuary Paragon",category:"Healer",focus:"defensive healer; restoration, cleansing and one-turn magical shields",prohibited:"No resurrection of dead characters or offensive weapon kit",ultimate:"Sanctuary Absolute: restore and shield the allied party",personality:"calm / compassionate / steadfast"});
+  Object.assign(profiles["thread_sovereign"],{className:"Thread Sovereign",category:"Support",focus:"high-order control specialist; roots, marks, silences and weakens with existing statuses",prohibited:"No healing or physical weapon rotation",ultimate:"Threads of Eternity: widespread hostile control and debuffs",personality:"calculating / patient / subtle"});
+  Object.assign(profiles["battlefield_cantor"],{className:"Battlefield Cantor",category:"Support",focus:"battle support; rallying buffs, morale and existing hostile debuffs",prohibited:"No healing specialization or personal weapon damage rotation",ultimate:"Drumbeat of the End: rally and empower the allied formation",personality:"inspiring / loyal / decisive"});
+  Object.assign(profiles["the_oppressor"],{className:"The Oppressor",category:"Support",focus:"extreme suppressor; silences, suppresses and weakens hostile skills and spells",prohibited:"No healing or physical weapon rotation",ultimate:"Silence of the Battlefield: suppress hostile abilities across the enemy line",personality:"domineering / calculating / merciless"});
+  Object.assign(profiles["seal_knight_of_the_throne"],{className:"Seal Knight of the Throne",category:"Tank",focus:"divine throne guardian; party leadership, taunts, defence and five distinct Divine Thrones",prohibited:"No generic mage artillery or assassin techniques",ultimate:"Throne of Eternity and Creation: revive allies and unleash Eternal Stars",personality:"commanding / protective / fearless"});
+  Object.assign(profiles["sword_god"],{className:"Sword God",category:"Physical Fighter",focus:"supreme dual-longsword fighter; consecutive hits build damage, with sword aura techniques and a decisive Cleave",prohibited:"No healing or unrelated spellcasting",ultimate:"Cleave of the Sword God: a high-cost guaranteed one-target execution",personality:"proud / relentless / disciplined"});
+  Object.assign(profiles["menace"],{className:"Menace",category:"Ranged Fighter",focus:"agile pistol-and-hatchet flanker; dodge/parry, pistol attacks and stamina-only skills",prohibited:"No magic, mana costs or healing spells",ultimate:"World of the Last Shot: a decisive ranged barrage",personality:"cunning / daring / adaptable"});
+  Object.assign(profiles["shadow_monarch"],{className:"Shadow Monarch",category:"Mage",focus:"dark dagger-fighting summoner; extracts defeated eligible creatures as Shadows and commands an active/unsummoned pool",prohibited:"No light-element healing or conventional staff artillery",ultimate:"Army of Shadows: summon the unsummoned eligible Shadow cohort",personality:"commanding / calculating / relentless"});
+  Object.assign(profiles["divine_sacred_beast"],{className:"Divine Sacred Beast",category:"Healer",focus:"divine wolf healer; natural paw attacks, high resistance, restorative magic, one-turn shields and SSR resurrection",prohibited:"No weapon-based wolf attacks or non-SSR style limitations",ultimate:"Resurrection of the Faithful: resurrect all allies",personality:"protective / serene / loyal"});
+  Object.assign(profiles["tang_sect"],{className:"Tang Sect",category:"Support",focus:"plant/web control and poison specialist; War Hammer techniques, scaling control and one free revival",prohibited:"No stronger-enemy full-skill unlock; no non-SSR-style general weapon magic",ultimate:"Frozen Time: stun all visible enemies",personality:"patient / cunning / strategic"});
+  Object.assign(profiles["arbiter_of_the_covenant"],{className:"Arbiter of the Covenant",category:"Support",focus:"restriction specialist; imposes costly conditions on allies or crippling restrictions on enemies in exchange for powerful benefits",prohibited:"No standalone unrestricted buffs; every covenant pairs benefit with a meaningful restriction",ultimate:"Domain Expansion - Certain Verdict: guarantee allied attacks hit while preserving ordinary block/armor",personality:"authoritative / calculating / uncompromising"});
+  if (typeof window !== "undefined") window.GameClassSkillProfiles = profiles;
   if (typeof module !== "undefined" && module.exports) module.exports = profiles;
 })();
