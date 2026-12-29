@@ -139,7 +139,7 @@ The default combat test harness creates invading adventurers at character level 
 
 Class playstyles are structured AI preference profiles using a 0–100 scale (50 is neutral). Missing values default to 50. They describe tendencies rather than guaranteed actions. Skill preferences are generated from each class's broad role, and explicit character skill-preference values override category defaults. Preferences weight eligible skill choices but never make an invalid action eligible.
 
-Individual profiles cover formation, movement, action selection, target selection, survival, teamwork, stealth, ambush, enemy-formation disruption, prisoner protection without capture, prisoner rescue, objective priority, and objective priority.
+Individual profiles cover formation, movement, action selection, target selection, survival, teamwork, stealth, ambush, enemy-formation disruption, prisoner protection without capture, prisoner rescue, and objective priority.
 
 Raid leaders have a separate leadership profile. While the leader is alive, aggressiveness, caution, tactical intelligence, recklessness, and formation adaptation influence party doctrine and party-wide retreat pressure. The leader's doctrine considers the raid objective and party composition when choosing a formation. Individual members may disobey raid formation/tactical orders according to their directional Trust and Bond toward the leader and the strength of their own conflicting preferences. Such disobedience can be harmful to allies. This raid-party obedience rule does not override standing orders for ordinary independent monster stacks.
 
@@ -224,7 +224,7 @@ Passive skills apply their recorded bonuses when unlocked, and bonuses from prev
 
 Class playstyles are structured AI preference profiles using a 0–100 scale (50 is neutral). Missing values default to 50. They describe tendencies rather than guaranteed actions. Skill preferences are generated from each class's broad role, and explicit character skill-preference values override category defaults. Preferences weight eligible skill choices but never make an invalid action eligible.
 
-Individual profiles cover formation, movement, action selection, target selection, survival, teamwork, stealth, ambush, enemy-formation disruption, prisoner protection without capture, prisoner rescue, objective priority, and objective priority.
+Individual profiles cover formation, movement, action selection, target selection, survival, teamwork, stealth, ambush, enemy-formation disruption, prisoner protection without capture, prisoner rescue, and objective priority.
 
 Raid leaders have a separate leadership profile. While the leader is alive, aggressiveness, caution, tactical intelligence, recklessness, and formation adaptation influence party doctrine and party-wide retreat pressure. The leader's doctrine considers the raid objective and party composition when choosing a formation. Individual members may disobey raid formation/tactical orders according to their directional Trust and Bond toward the leader and the strength of their own conflicting preferences. Such disobedience can be harmful to allies. This raid-party obedience rule does not override standing orders for ordinary independent monster stacks.
 
