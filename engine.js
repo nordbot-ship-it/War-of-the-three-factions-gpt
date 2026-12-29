@@ -11964,20 +11964,47 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       attackerLoss=winner==="attacker"?winnerLoss:loserLoss;
       defenderLoss=winner==="defender"?winnerLoss:loserLoss;
     }
+    const storyRegistry=s.world?.order?.namedAdventurers;
+    const registeredStoryCharacterIds=new Set(Object.values(storyRegistry?.storyCharacters||{}).map(id=>String(id)));
+    const firstYearStoryCharacterProtected=member=>{
+      if(Math.max(1,Math.floor(Number(s.meta?.turn)||1))>1095)return false;
+      const id=String(member?.id||""),key=String(member?.storyCharacterKey||"").trim();
+      return !!id&&!!key&&registeredStoryCharacterIds.has(id)&&
+        String(storyRegistry?.storyCharacters?.[key]||"")===id;
+    };
     let injurySerial=0;
-    function applySideCasualties(roster,profile,sideName){
+    function applySideCasualties(roster,profile,sideName,forceStoryEscape=false){
       const result={roster:[],deaths:[],deathCount:0,unitCountLost:0,injuries:0,survivors:0,casualties:[]};
       for(const source of roster){
         const member=clone(source),oldCount=countOf(member);
         const oldMax=Math.max(1,Number(member.maxHp)||Number(member.hp)||30);
         const oldHp=clampBattle(Number(member.hp??oldMax),0,oldMax);
+        const protectedStory=firstYearStoryCharacterProtected(source);
+        const forceEscape=protectedStory&&forceStoryEscape;
         let deaths=0;
-        if(profile.wipe)deaths=oldCount;
+        if(profile.wipe)deaths=forceEscape?0:oldCount;
         else for(let unitIndex=0;unitIndex<oldCount;unitIndex++)if(rand()<profile.deathRate)deaths++;
-        const remaining=Math.max(0,oldCount-deaths);
+        // Ordinary outcomes keep their normal casualty roll, but a protected unique
+        // story character cannot be the last casualty in its combatant record.
+        if(protectedStory&&!forceEscape)deaths=Math.min(deaths,Math.max(0,oldCount-1));
+        const remaining=forceEscape?oldCount:Math.max(0,oldCount-deaths);
         result.deathCount+=deaths;result.unitCountLost+=deaths;
         if(deaths>0)result.casualties.push({target:{...clone(source),count:1},count:deaths});
-        if(deaths>0&&remaining===0){
+        if(forceEscape){
+          member.maxHp=oldMax;
+          member.hp=Math.max(1,Math.min(oldHp,Math.floor(oldMax*.05)));
+          member.status="escaped";
+          member.availableForAdventure=true;
+          const injuries=Array.isArray(member.injuries)?member.injuries.slice():[];
+          const wounds=Array.isArray(member.wounds)?member.wounds.slice():[];
+          const injuryId="world-auto-injury-"+String(options.operation?.id||"battle")+"-"+sideName+"-"+String(member.id)+"-"+(++injurySerial);
+          injuries.push({id:injuryId,description:"severe battle wound sustained while escaping"});
+          wounds.push({id:injuryId,type:"bruise",size:"severe",damage:Math.max(1,Math.round(oldMax*.3)),
+            source:"world autoresolve escape",turn:Number(s.meta?.turn)||1,bandaged:false});
+          member.injuries=injuries;member.wounds=wounds;
+          member.injuryCount=Math.max(Number(member.injuryCount)||0,injuries.length);
+          result.injuries++;result.survivors+=remaining;
+        }else if(deaths>0&&remaining===0){
           member.hp=0;
           member.status=(member._raidMemberType==="unit"||member._raidMemberType==="vassal"||member.vassal===true)?"defeated":"dead";
           member.availableForAdventure=false;
@@ -12016,8 +12043,11 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       .filter(member=>member&&(member.id==="player"||member._raidMemberType==="player"||
         member._raidMemberType==="demon_lord"||member.isDemonLord===true||isDemonLord(member)))
       .map(member=>String(member.id||"")).filter(Boolean));
-    const attackerResult=applySideCasualties(attackerMembers,attackerLoss,"attacker");
-    const defenderResult=applySideCasualties(defenderMembers,defenderLoss,"defender");
+    // Only the losing side's Crushing Defeat / Wipe forces a protected
+    // story character to escape. Defeat, draws and wins retain normal damage
+    // and injury calculations while the first-year death cap remains in force.
+    const attackerResult=applySideCasualties(attackerMembers,attackerLoss,"attacker",winner==="defender"&&margin>=.45);
+    const defenderResult=applySideCasualties(defenderMembers,defenderLoss,"defender",winner==="attacker"&&margin>=.45);
     function worldBattleDemonLord(member){
       return !!member&&(member.id==="player"||member._raidMemberType==="player"||isDemonLord(member));
     }
