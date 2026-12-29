@@ -2442,7 +2442,7 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 ## 2026-12-29 — Add 31 themed S-rank Adventurer classes
 
-**Status:** Implemented in the recovery branch; full configured CI validation is pending for this addition.  
+**Status:** Implemented and validated on the recovery branch; configured full CI passed.  
 **Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
 **Branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.  
 **Pull request:** #54 remains draft and unmerged.
@@ -2471,5 +2471,5 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 - Source-level checks confirmed that all 31 selected skill archetypes already exist in `skill-system.js` and all preferred weapon types belong to the existing weapon-type catalogue.
 - The new focused tests assert the 31 IDs, category/rank, individualized stats/priorities, exact 10/10/5 skill pools, descriptions, known status IDs, existing weapon types, standard Ultimate effects, category restrictions and the SSR-only resurrection/time boundary. The named-Adventurer suite tests attachment through the engine's existing class-playstyle and weapon-preference functions.
-- The configured full GitHub Actions suite has **not yet been verified on the new gameplay source head**. The earlier 660-passed run validates only the preceding 240-class/dual-wield/SSR recovery head, not this addition. Do not mark this extension CI-passed until a new Actions run completes successfully.
-- No manual browser playthrough has been performed for this extension.
+- **Final GitHub Actions validation passed:** run [#52625638070](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625638070) on gameplay source head `f7b7a58c9adf3f4b391dc3f6ba301cde53145c86`: **662 tests passed, 0 failed**. JavaScript source syntax and embedded dungeon UI syntax checks both passed. The run includes catalogue remote/fallback loading, all 31 authored-profile checks, AI playstyle/equipment attachment, the pre-existing 240-class profile/progression tests, dual wield and SSR coverage.
+- No manual browser playthrough has been performed for this extension. Automated CI is green; interactive browser gameplay still has not been manually exercised.
