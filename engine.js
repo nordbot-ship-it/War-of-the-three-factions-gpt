@@ -6010,7 +6010,7 @@ function blockRatingFor(unit,category="melee") {
       return walletValueCopper(country,"country")>=required;
     }
     ensureIntelligenceSystems(s);
-    return ["gold","silver","copper"].reduce((sum,key)=>sum+Math.max(0,Number(s.inventory[key])||0)*currencyValue(key),0)>=required;
+    return Math.max(0,Number(s.inventory[currency])||0)>=Math.ceil(required/currencyValue(currency));
   }
   function changeIntelCurrency(s,owner,currency,delta){
     const amount=Math.floor(Number(delta)||0),balance=intelCurrencyBalance(s,owner,currency);
@@ -6677,7 +6677,7 @@ function blockRatingFor(unit,category="melee") {
     if(!country||!party||party.countryId!==countryId)throw new Error("Choose an available adventurer party from its home country.");
     if(party.status!=="active"||party.intelMissionId||!(party.memberIds||[]).every(id=>{const c=registry.adventurers[id];return c&&c.status==="active"&&c.availableForAdventure!==false;}))throw new Error("That party is not available for an intelligence expedition.");
     const source=options.source==="guild_guest"?"guild_guest":"country_scouting",guildId=String(options.guildId||party.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
-    if(source==="guild_guest"&&(!guild||party.guildId!==guildId))throw new Error("Guild guest exploration requires a party affiliated with a funded guild.");
+    if(source==="guild_guest"&&(!guild||party.guildId!==guildId||String(guild.countryId)!==String(countryId)))throw new Error("Guild guest exploration requires a party affiliated with a guild in its home country.");
     const targetType=["dungeon","country","world","party","guild","prisoner","missing_adventurer"].includes(String(options.targetType||"dungeon"))?String(options.targetType||"dungeon"):"dungeon",targetId=String(options.targetId||"unknown-dungeon").trim()||"unknown-dungeon",targetName=String(options.targetName||targetId).trim()||targetId;
     const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),costCurrency=String(options.costCurrency||"copper").toLowerCase(),cost=Math.max(1,Math.floor(Number(options.costAmount??options.cost??80+durationDays*25)||0)),wallet=source==="guild_guest"?guild:country;
     if(source!=="guild_guest")initializeCountryIntelTreasury(country);
