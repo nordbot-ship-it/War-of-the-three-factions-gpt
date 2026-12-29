@@ -715,6 +715,7 @@ test("rival direct-kill absorption deletes surviving conquered garrisons when no
 
 test("rival-vs-rival non-final core capture destroys only the captured tile garrison while the defending Lord survives", () => {
   const { world, scheduler, engineState } = makeWorld();
+  world.territoryDemonLordOwners = { D: "dl-core-capture-defender", E: "dl-core-capture-defender" };
   const victorInput = actor("dl-core-capture-victor", "A", "country-a", 0, ["A"]);
   const defeatedInput = actor("dl-core-capture-defender", "E", "country-b", 0, ["D", "E"]);
   defeatedInput.members[0].territoryId = "E";
