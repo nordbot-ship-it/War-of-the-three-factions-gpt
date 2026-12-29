@@ -30,9 +30,9 @@ const E = window.GameEngine;
 const classes = Object.values(window.GameSkillCatalogue.classes || {});
 const auraKnightClasses = classes.filter(entry =>
   String(entry.className || "").trim().toLowerCase() === "aura knight" &&
-  String(entry.rank || "").toUpperCase() === "S"
+  String(entry.rank || "").toUpperCase() === "S+"
 );
-assert.equal(auraKnightClasses.length, 1, "the shipped catalogue must contain one S-rank Aura Knight");
+assert.equal(auraKnightClasses.length, 1, "the shipped catalogue must contain one S+-rank Aura Knight");
 const auraKnight = auraKnightClasses[0];
 const startingSkills = auraKnight.active;
 
