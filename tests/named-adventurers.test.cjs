@@ -19,6 +19,8 @@ require("../class-skill-profiles.js");
 require("../skill-system.js");
 const encodedClasses = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
 const classSource = JSON.parse(zlib.gunzipSync(Buffer.from(encodedClasses, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(classSource);
+window.GameClassCatalog = classSource;
 window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 require("../engine.js");
 const E = window.GameEngine;
