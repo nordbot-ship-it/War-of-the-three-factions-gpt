@@ -3582,11 +3582,33 @@
     if(String(unit?.role||"").toLowerCase()==="tank")return ["Sword and Shield","Long Sword"];
     return ["Long Sword","Sword and Shield","Spear","Martial Gauntlet"];
   }
+  function rightHandItem(unit){
+    const equipment=unit?.equipment||{};
+    return equipment.mainHand||equipment.weapon||equipment.staff||null;
+  }
+  function leftHandItem(unit){
+    const equipment=unit?.equipment||{};
+    return equipment.offHand||equipment.leftHand||null;
+  }
+  function isWeaponItem(item){return !!item&&["weapon","staff"].includes(item.kind);}
+  function isDualWielding(unit){return isWeaponItem(rightHandItem(unit))&&isWeaponItem(leftHandItem(unit));}
+  function effectiveHandRating(unit,item){
+    const rating=weaponEffectiveRating(item);
+    return isDualWielding(unit)?Math.round(rating*.65):rating;
+  }
+  function skillWeaponForHand(unit,hand="right"){
+    return String(hand||"right").toLowerCase()==="left"?leftHandItem(unit):rightHandItem(unit);
+  }
+  function skillWeaponAvailable(unit,skill){
+    if(!skill?.weaponHand)return true;
+    const item=skillWeaponForHand(unit,skill.weaponHand);
+    return isWeaponItem(item)&&(!skill.requiredWeaponType||String(item.weaponType||"")===String(skill.requiredWeaponType));
+  }
   function assignPreferredWeaponLoadout(unit,force=false) {
     if(!unit||unit.id==="player")return null;
     unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
     if(!unitCanUseWeapons(unit)){
-      for(const slot of ["weapon","staff","mainHand","offHand"]){
+      for(const slot of ["weapon","staff","mainHand","offHand","leftHand"]){
         const item=unit.equipment[slot];
         if(item&&["weapon","staff"].includes(item.kind))unit.equipment[slot]=null;
       }
@@ -3594,60 +3616,79 @@
     }
     if(!window.GameItemCatalog?.list)return null;
     const preferences=preferredWeaponTypesForUnit(unit);
-    const existing=unit.equipment.weapon||unit.equipment.staff;
-    if(existing){
-      const existingType=String(existing.weaponType||"");
-      if(preferences.includes(existingType)||!force)return existing;
-      unit.equipment.weapon=null;unit.equipment.staff=null;
+    const roster=window.GameSkillCatalogue?.classes?.[unit?.classProgression?.currentClassId||unit?.classId];
+    const dualTypes=Array.isArray(roster?.dualWieldWeaponTypes)?roster.dualWieldWeaponTypes:[];
+    const main=rightHandItem(unit);
+    if(main&&!force){
+      if(dualTypes.length>1&&!leftHandItem(unit)){
+        const offDef=findPreferredWeapon(dualTypes[1]);
+        if(offDef)unit.equipment.offHand=window.GameItemCatalog.createInstance(offDef.id);
+      }
+      return main;
     }
-    const items=[
-      ...window.GameItemCatalog.list({kind:"weapon"}),
-      ...window.GameItemCatalog.list({kind:"staff"})
-    ];
-    const rankOrder=["F","E","D","C","B","A","S"],desired=String(unit.classRank||unit.rank||"F").toUpperCase();
-    const desiredIndex=Math.max(0,rankOrder.indexOf(desired));
-    const available=items.filter(item=>rankOrder.indexOf(String(item.rank||"F").toUpperCase())<=desiredIndex);
-    for(const type of preferences){
-      const matches=available.filter(item=>String(item.weaponType||"")===type);
-      if(!matches.length)continue;
-      matches.sort((a,b)=>rankOrder.indexOf(String(b.rank||"F").toUpperCase())-rankOrder.indexOf(String(a.rank||"F").toUpperCase())||(Number(b.rating)||0)-(Number(a.rating)||0));
-      const definition=matches[0],instance=window.GameItemCatalog.createInstance(definition.id);
-      const slot=definition.kind==="staff"?"staff":"weapon";
-      unit.equipment[slot]=instance;
-      return instance;
+    if(force){unit.equipment.weapon=null;unit.equipment.staff=null;unit.equipment.mainHand=null;}
+    const mainType=dualTypes[0]||preferences[0];
+    const mainDef=findPreferredWeapon(mainType);
+    if(!mainDef)return null;
+    const mainInstance=window.GameItemCatalog.createInstance(mainDef.id);
+    if(mainDef.kind==="staff"){unit.equipment.staff=mainInstance;unit.equipment.weapon=null;}
+    else{unit.equipment.weapon=mainInstance;unit.equipment.staff=null;}
+    if(dualTypes.length>1){
+      const offDef=findPreferredWeapon(dualTypes[1]);
+      if(offDef)unit.equipment.offHand=window.GameItemCatalog.createInstance(offDef.id);
+    }else if(force&&!dualTypes.length){
+      // A class change does not automatically grant an off-hand weapon.
+      if(unit.equipment.offHand&&unit.equipment.classDualWieldLoadout===true)unit.equipment.offHand=null;
     }
-    return null;
+    return mainInstance;
+    function findPreferredWeapon(type){
+      if(!type)return null;
+      const items=[...window.GameItemCatalog.list({kind:"weapon"}),...window.GameItemCatalog.list({kind:"staff"})];
+      const rankOrder=["F","E","D","C","B","A","S"],desired=String(unit.classRank||unit.rank||"F").toUpperCase();
+      const desiredIndex=Math.max(0,rankOrder.indexOf(desired)>=0?rankOrder.indexOf(desired):6);
+      const available=items.filter(item=>rankOrder.indexOf(String(item.rank||"F").toUpperCase())<=desiredIndex&&String(item.weaponType||"")===type);
+      available.sort((a,b)=>rankOrder.indexOf(String(b.rank||"F").toUpperCase())-rankOrder.indexOf(String(a.rank||"F").toUpperCase())||(Number(b.rating)||0)-(Number(a.rating)||0));
+      return available[0]||null;
+    }
   }
   function equipGear(unit,slot,item) {
     if(!unit||typeof unit!=="object")throw new Error("Choose a character to equip.");
     if(typeof item==="string")item=window.GameItemCatalog.createInstance(item);
     unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
-    if(slot==="weapon"||slot==="staff"){
+    if(["weapon","staff"].includes(slot)){
       if(item&&item.kind!==slot)throw new Error(slot==="staff"?"Staff slot requires a staff.":"Weapon slot requires a weapon.");
       if(item&&!unitCanUseWeapons(unit))throw new Error((unit.name||"This creature")+" cannot use humanoid weapons or staffs.");
-      unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);
+      unit.equipment[slot]=item?clone(item):null;
+      if(item){const other=slot==="weapon"?"staff":"weapon";unit.equipment[other]=null;unit.equipment.mainHand=null;}
+      return clone(unit.equipment[slot]);
+    }
+    if(["offHand","leftHand"].includes(slot)){
+      if(item&&!isWeaponItem(item))throw new Error("The left-hand slot requires a weapon or staff.");
+      if(item&&!unitCanUseWeapons(unit))throw new Error((unit.name||"This creature")+" cannot use humanoid weapons or staffs.");
+      unit.equipment.offHand= item?clone(item):null;delete unit.equipment.leftHand;
+      return clone(unit.equipment.offHand);
     }
     if(!Object.prototype.hasOwnProperty.call(ARMOR_SLOTS,slot))throw new Error("Armor slot must be helmet, cuirass, or greaves.");
     if(item&&item.kind!=="armor")throw new Error("Armor slots require armor.");
     unit.equipment[slot]=item?clone(item):null;return clone(unit.equipment[slot]);
   }
   function weaponEffectiveRating(weapon){const rating=weapon?.kind==="staff"?(weapon.rating??weapon.staffEffectRating):weapon?.rating;return weapon&&["weapon","staff"].includes(weapon.kind)?Math.max(0,Number(rating)||0):0;}
-  function weaponFlatDamage(unit) {
-    const weapon=unit?.equipment?.weapon;
+  function weaponFlatDamage(unit,hand="right") {
+    const weapon=skillWeaponForHand(unit,hand);
     if(!weapon||weapon.kind!=="weapon"||String(weapon.weaponType||"").toLowerCase()==="wand")return 0;
-    return weaponEffectiveRating(weapon)/100;
+    return effectiveHandRating(unit,weapon)/100;
   }
-  function staffRatingFor(unit) {
-    const staff=unit?.equipment?.staff||(String(unit?.equipment?.weapon?.weaponType||"").toLowerCase()==="wand"?unit.equipment.weapon:null);
-    return staff?weaponEffectiveRating(staff):0;
+  function staffRatingFor(unit,hand="right") {
+    const staff=skillWeaponForHand(unit,hand);
+    return staff&&(staff.kind==="staff"||String(staff.weaponType||"").toLowerCase()==="wand")?effectiveHandRating(unit,staff):0;
   }
-  function staffEffectMultiplierFor(unit) {return 1+staffRatingFor(unit)/10000;}
-  function weaponDamageMultiplier(unit,category="melee") {
-    if(category==="magic"||category==="debuff"||category==="control")return staffEffectMultiplierFor(unit);
+  function staffEffectMultiplierFor(unit,hand="right") {return 1+staffRatingFor(unit,hand)/10000;}
+  function weaponDamageMultiplier(unit,category="melee",hand="right") {
+    if(category==="magic"||category==="debuff"||category==="control")return staffEffectMultiplierFor(unit,hand);
     return 1;
   }
-  function physicalAttackPower(unit,skillCoefficient=1,count=1) {
-    const base=Number(unit?.baseDamage??unit?.damage??1),weapon=weaponFlatDamage(unit);
+  function physicalAttackPower(unit,skillCoefficient=1,count=1,hand="right") {
+    const base=Number(unit?.baseDamage??unit?.damage??1),weapon=weaponFlatDamage(unit,hand);
     const power=combatStatValue(unit,"power",10).multiplier;
     return Math.max(0,Math.round((Math.max(0,base)+weapon)*power*Math.max(0,Number(skillCoefficient)||0)*Math.max(1,Number(count)||1)));
   }
