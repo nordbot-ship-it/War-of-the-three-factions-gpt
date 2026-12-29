@@ -1,3 +1,37 @@
+## 2026-12-29 — Complete Adventurer class stat identities and Veterancy validation
+
+**Status:** Implemented and fully validated on PR #51. PR #51 remains open and unmerged; no source changes were placed on `main`.  
+**Baseline:** `main` commit `32419ba940cde1da27e8af210226b54df3aae4de`.  
+**Branch:** `feature/adventurer-class-stats-veterancy-20261228-rebased`.  
+**Pull request:** [#51 — Adventurer class stat identities and Veterancy](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/51).  
+**Validated final commit:** `c1f39c5b31a1c719369fe09812a7717c3a56dcc7`.  
+**GitHub Actions PR-head run #2059:** [Run #52471355211](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471355211) — **632 passed, 0 failed, 0 skipped**.  
+**Matching implementation-PR run #2060:** [Run #52471374085](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471374085) — **632 passed, 0 failed, 0 skipped**. Both runs passed the JavaScript syntax check, embedded `index.html` script syntax check, `dev.html` dungeon UI script syntax check, and the full configured Node test suite.
+
+### Implemented and validated
+
+- All **185 canonical Adventurer classes** have individually authored Magic, Mana, Body, Power, and Knowledge stat ranks plus a complete class-specific five-stat investment priority. The structural audit reports 185/185 valid profiles; Aura Knight is Magic C / Mana A / Body S / Power S / Knowledge D.
+- Class-authored stat baselines are applied when Adventurers are generated and when they specialize. Higher actual earned stat ranks, lifetime stat investment, partial progress, and remaining SP are preserved.
+- Fixed the S-rank specialization boundary: `GameSkillSystem.specialize()` records the character's actual five stat ranks in the existing previous-class history entry before applying the new class baseline. Character stat normalization preserves partial progress at S only when that snapshot proves the previous actual stat rank was below S. Characters already at S retain zero next-rank progress; subsequent SP spent at S still counts toward lifetime investment without creating a next-rank progress bar.
+- Vlad's level-50 Swordsman-to-Aura-Knight transition now retains the earned Power and Body partial progress (5 and 7 in the regression fixture) through save/load. His authored Aura Knight Power/Body remain S at level 100; the Mana-to-S level-84 milestone, three-SP post-specialization awards, lifetime investment totals, 10-point Power/Body rotation, skill unlocks, and save/load checks remain covered.
+- Made the low-rank wiped-party intelligence regression deterministic by explicitly setting the fixture's party members to E overall rank. This keeps the test focused on the ordinary +15 wipe report, while the separate important-Adventurer death regression continues to cover the +10 report.
+- Existing Magic output versus effect-intensity separation, Mana effect-duration scaling, Knowledge stealth/detection scaling, Rend damage amplification, independent kill/healing/effect-turn Veterancy, gated class-skill replacement, and aggregate world-autoresolve DPS/healer/support/Fame behavior remain covered by the complete suite.
+
+### Changed files for the corrective validation
+
+- Runtime: `engine.js`, `skill-system.js`.
+- Regression tests: `tests/story-character-vlad-soara.test.cjs`, `tests/named-adventurers.test.cjs`.
+- Requirements-first spec: `IMPLEMENTATION_SPEC.md`.
+- Existing class profiles, skill catalogue, system documentation, and Veterancy/world-autoresolve test additions remain part of PR #51's implementation diff.
+
+### Compatibility and review boundary
+
+No save-format/version, IndexedDB schema/version, cloud-save protocol, or migration change was made. The pre-specialization rank snapshot is an optional property inside the existing `classProgression.previousClasses` history item. No legacy save rewrite or destructive conversion is required. Monster Veterancy and Demon Lord manual Veterancy SP remain separate.
+
+Automated validation is complete. The work has **not** been merged into `main`; PR #51 remains open for review. The temporary CI-verification PR #50 is closed after recording its successful validation result.
+ 
+---
+
 ## 2026-12-28 — Complete remaining guild mission integrations
 
 **Status:** Implemented and validated on PR #48's existing feature branch; 622 tests passed, 0 failed, 0 skipped. JavaScript and embedded dungeon UI syntax checks passed. Not yet merged.
