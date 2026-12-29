@@ -11297,14 +11297,15 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
 
     const isDemonLord=member=>!!member&&(member.isDemonLord===true||String(member.race||"").toLowerCase()==="demon lord"||String(member.raceFamily||"").toLowerCase()==="demon_lord"||String(member.creatureDefinitionId||"").startsWith("demon_lord"));
     const getRole=member=>{
-      const raw=String(member?.role||member?.className||member?.classCategory||"").toLowerCase();
+      const raw=[member?.role,member?.className,member?.classCategory,member?.category]
+        .filter(Boolean).join(" ").toLowerCase();
       if(/tank|guardian|defend/.test(raw))return "tank";
-      if(/heal|medic/.test(raw))return "healer";
-      if(/support|buffer|debuffer/.test(raw))return "support";
-      if(/mage|magic|caster|wizard/.test(raw))return "mage";
-      if(/ranged|archer|bow|marksman/.test(raw))return "ranged";
-      if(/rogue|assassin|thief/.test(raw))return "rogue";
-      if(/melee|warrior|fighter|knight|front/.test(raw))return "melee";
+      if(/heal|medic|cleric|priest/.test(raw))return "healer";
+      if(/support|buffer|debuffer|tactician|commander|enchanter|banner|signal/.test(raw))return "support";
+      if(/mage|magic|caster|wizard|arcanist/.test(raw))return "mage";
+      if(/ranged|archer|bow|marksman|sniper/.test(raw))return "ranged";
+      if(/rogue|assassin|thief|scout|stalker|shadow/.test(raw))return "rogue";
+      if(/melee|warrior|fighter|knight|front|swordsman/.test(raw))return "melee";
       return "melee";
     };
     const countOf=member=>Math.max(1,Math.floor(Number(member?.count)||1));
