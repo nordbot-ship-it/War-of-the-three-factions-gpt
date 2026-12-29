@@ -135,7 +135,7 @@ test("world actor residency is limited to the scheduled sub-cohort and explicitl
 test("only due rival IDs make new ordinary raid and divine-war decisions", () => {
   assert.match(scheduler, /rivalDemonLordIds/);
   assert.match(scheduler, /if\(dueRivalIds&&!dueRivalIds\.has\(String\(rival\?\.id\|\|""\)\)\)continue/);
-  assert.match(scheduler, /processRivalDivineWarDeclarations\(world,engineState,state,current,runtimeOptions\.rivalDemonLordIds\)/);
+  assert.match(scheduler, /processRivalDivineWarDeclarations\(world,engineState,state,current,runtimeOptions\.rivalDemonLordIds,tiles\)/);
   assert.match(scheduler, /registerRivalDemonLords/);
 });
 
