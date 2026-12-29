@@ -5808,8 +5808,8 @@ function blockRatingFor(unit,category="melee") {
           let roleRatio=0;
           if(performance){
             const role=String(performance.role||"").toLowerCase();
-            const actual=role==="healer"?Number(performance.healing)||0:role==="support"?Number(performance.effectTurns)||0:Number(performance.damage)||0;
-            const expected=role==="healer"?Number(performance.expectedHealing)||0:role==="support"?Number(performance.expectedEffectTurns)||0:Number(performance.expectedDamage)||0;
+            const actual=role==="healer"?Number(performance.healing)||0:role==="support"?Number(performance.effectTurns)||0:(Number(performance.damage)||0)+(Number(performance.kills)||0)*(Number(performance.referenceDamage)||0);
+            const expected=role==="healer"?Number(performance.expectedHealing)||0:role==="support"?Number(performance.expectedEffectTurns)||0:(Number(performance.expectedDamage)||0)+(Number(performance.expectedKills)||0)*(Number(performance.referenceDamage)||0);
             roleRatio=expected>0?clamp(actual/expected,0,1.5):0;
             character.lastRaidPerformance=clone(performance);
             delete character.adventurerRolePerformance;
@@ -11840,7 +11840,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         return total+Math.max(0,beforeHp-afterHp);
       },0);
     }
-    function worldBattleRoleContribution(teamBefore,teamAfter,opponentBefore,opponentAfter,sidePowerProfile){
+    function worldBattleRoleContribution(teamBefore,teamAfter,opponentBefore,opponentAfter,sidePowerProfile,killAwards){
       const originalById=new Map((teamBefore||[]).map(member=>[String(member.id),member]));
       const finalById=new Map((teamAfter||[]).map(member=>[String(member.id),member]));
       const participants=(teamBefore||[]).filter(member=>isAdventurerVeterancyCharacter(member)&&worldBattleSurvivor(member));
@@ -11855,6 +11855,9 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       });
       const totalDpsWeight=dpsWeights.reduce((sum,item)=>sum+item.weight,0)||1;
       const averageAttack=dpsCount>0?dpsWeights.reduce((sum,item)=>sum+item.weight,0)/dpsCount:1;
+      const killRecipients=new Map((killAwards?.recipients||[]).map(item=>[String(item.memberId),item]));
+      const totalDpsKills=(killAwards?.recipients||[]).filter(item=>dpsMembers.some(member=>String(member.id)===String(item.memberId))).reduce((sum,item)=>sum+Math.max(0,Number(item.kills)||0),0);
+      const expectedKillsPerDps=dpsCount>0?totalDpsKills/dpsCount:0;
       const estimatedRounds=Math.max(1,Math.min(120,Math.ceil(averageDpsOutput/Math.max(1,averageAttack))));
       const missingHp=(teamAfter||[]).filter(worldBattleSurvivor).reduce((sum,member)=>sum+Math.max(0,(Number(member.maxHp)||0)-(Number(member.hp)||0)),0);
       let remainingMissingHp=missingHp;
@@ -11865,11 +11868,13 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         const final=finalById.get(String(member.id))||member;
         const damageShare=dpsCount>0?damageDealt*weight/totalDpsWeight:0;
         const targetDamage=averageDpsOutput;
+        const killCredit=Math.max(0,Number(killRecipients.get(String(member.id))?.kills)||0);
         final.adventurerRolePerformance=final.adventurerRolePerformance&&typeof final.adventurerRolePerformance==="object"
-          ?final.adventurerRolePerformance:{damage:0,healing:0,effectTurns:0,expectedDamage:0,expectedHealing:0,expectedEffectTurns:0,role:"dps"};
+          ?final.adventurerRolePerformance:{damage:0,healing:0,effectTurns:0,kills:0,expectedDamage:0,expectedHealing:0,expectedEffectTurns:0,expectedKills:0,role:"dps"};
         const perf=final.adventurerRolePerformance;perf.role="dps";
-        perf.damage+=damageShare;perf.expectedDamage+=targetDamage;
-        output.perAdventurer[String(member.id)]={role:"dps",damage:round(damageShare),expectedDamage:round(targetDamage)};
+        perf.damage+=damageShare;perf.expectedDamage+=targetDamage;perf.kills=(Number(perf.kills)||0)+killCredit;perf.expectedKills=(Number(perf.expectedKills)||0)+expectedKillsPerDps;
+        perf.referenceDamage=averageAttack;
+        output.perAdventurer[String(member.id)]={role:"dps",damage:round(damageShare),expectedDamage:round(targetDamage),kills:killCredit,expectedKills:round(expectedKillsPerDps)};
       }
       for(const member of participants){
         const role=getRole(member),final=finalById.get(String(member.id))||member;
@@ -11933,8 +11938,8 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     }
     const attackerProgressionAwards=awardWorldBattleKillPool(attackerResult.roster,defenderResult,attacker,options,participatingDemonLordIds);
     const defenderProgressionAwards=awardWorldBattleKillPool(defenderResult.roster,attackerResult,defender,options,participatingDemonLordIds);
-    const attackerRoleContributions=worldBattleRoleContribution(attackerMembers,attackerResult.roster,defenderMembers,defenderResult.roster,attacker);
-    const defenderRoleContributions=worldBattleRoleContribution(defenderMembers,defenderResult.roster,attackerMembers,attackerResult.roster,defender);
+    const attackerRoleContributions=worldBattleRoleContribution(attackerMembers,attackerResult.roster,defenderMembers,defenderResult.roster,attacker,attackerProgressionAwards);
+    const defenderRoleContributions=worldBattleRoleContribution(defenderMembers,defenderResult.roster,attackerMembers,attackerResult.roster,defender,defenderProgressionAwards);
     for(const member of attackerResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="attacker",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
     for(const member of defenderResult.roster)recordVeterancyEvent(s,member,"battle",{won:winner==="defender",survived:!["dead","defeated"].includes(String(member.status||"").toLowerCase()),label:"World autoresolved battle"});
     if(winner==="attacker")for(const member of attackerResult.roster)if(!["dead","defeated"].includes(String(member.status||"").toLowerCase()))recordVeterancyEvent(s,member,"objective",{label:"World raid objective completed"});
