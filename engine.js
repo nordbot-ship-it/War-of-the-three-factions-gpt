@@ -4844,8 +4844,14 @@ function blockRatingFor(unit,category="melee") {
     return "F";
   }
   function adventurerClassRoster(rank){
-    const classes=Object.values(window.GameSkillCatalogue?.classes||{}),matching=classes.filter(c=>String(c.rank||"F").toUpperCase()===String(rank||"F").toUpperCase());
-    return matching.length?matching[Math.floor(Math.random()*matching.length)]:null;
+    const classes=Object.values(window.GameSkillCatalogue?.classes||{}),requested=String(rank||"F").toUpperCase();
+    const valid=cls=>!!cls?.statRanks&&["Magic","Mana","Body","Power","Knowledge"].every(stat=>["F","E","D","C","B","A","S"].includes(String(cls.statRanks[stat]||"").toUpperCase()))&&
+      Array.isArray(cls.statInvestmentPriority)&&cls.statInvestmentPriority.length===5&&new Set(cls.statInvestmentPriority).size===5;
+    const matching=classes.filter(c=>String(c.rank||"F").toUpperCase()===requested&&valid(c));
+    if(matching.length)return matching[Math.floor(Math.random()*matching.length)];
+    const unprofiled=classes.filter(c=>String(c.rank||"F").toUpperCase()===requested);
+    if(unprofiled.length)return unprofiled[Math.floor(Math.random()*unprofiled.length)];
+    return null;
   }
   function adventurerRoleForClass(cls){
     const category=String(cls?.category||"Physical Fighter");
@@ -4869,7 +4875,10 @@ function blockRatingFor(unit,category="melee") {
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);
     const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
-    if(!cls?.statRanks||!cls?.statInvestmentPriority)throw new Error("Selected Adventurer class is missing its individually authored stat profile: "+(cls?.className||classRank)+".");
+    if(!cls?.statRanks||!cls?.statInvestmentPriority){
+      const available=Object.values(window.GameSkillCatalogue?.classes||{}).reduce((out,item)=>{const key=String(item?.rank||"F").toUpperCase();out[key]=(out[key]||0)+1;return out;},{});
+      throw new Error("Selected Adventurer class is missing its individually authored stat profile: "+(cls?.className||classRank)+". Available class-rank counts: "+JSON.stringify(available)+".");
+    }
     const statRanks={...cls.statRanks};
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
     const className=cls?.className||String(classRank)+"-Rank "+String(options.role||"Fighter");
