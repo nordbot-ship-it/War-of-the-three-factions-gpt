@@ -222,11 +222,13 @@ Stat roles are deliberately distinct: Power drives physical damage, attack speed
 
 ## Approved upper-rank class extension — 2026-12-29
 
-The current canonical class catalogue contains **240 unique classes**. It retains the original 185 and adds 29 new S+ identities, 18 SS identities, and seven SSR identities; the existing Aura Knight is promoted to S+ rather than counted as a new identity, and Black Swordsman is added as an S-rank Physical Fighter. The exact inventory is 185 + 29 + 18 + 7 + 1 = 240. The bundled catalogue must match the authoritative class list.
+The canonical class catalogue now contains **271 unique classes**: the prior 240-class inventory (185 original classes, 29 new S+ identities, 18 SS identities, seven SSR identities, and Black Swordsman as one new S-rank identity; Aura Knight is promoted to S+) plus the 31 approved new S-rank identities. The 31 additions are appended by the additive `GameClassCatalogueExtension` after either the remote 240-row compressed catalogue or its bundled 240-row offline fallback is decoded. The compressed source remains the prior 240-row base; the live and test catalogues must contain 271 rows.
 
-Every one of the 240 classes has an individually authored five-stat profile and five-stat investment priority, plus ten Active skills, ten Passives, and five class Ultimates. The S+/SS/SSR ranks extend the class-rank ladder; individual stat ranks remain F through S. The character's overall rank is still calculated from its individual stats, not copied from the class rank. No class rank guarantees that all five stats share that rank.
+Every one of the 271 classes has an individually authored five-stat profile and five-stat investment priority, plus ten Active skills, ten Passives, and five class Ultimates. The new S-rank classes also have unique weapon preferences, descriptive class temperaments, and individually tuned AI playstyles and skill preferences. The S+/SS/SSR ranks extend the class-rank ladder; individual stat ranks remain F through S. The character's overall rank is still calculated from its individual stats, not copied from the class rank. No class rank guarantees that all five stats share that rank.
 
-The proposed goal of seven S-rank identities in each of the six categories remains incomplete by 31 identities. Those identities are not specified in the approved catalogue and must not be fabricated as part of this extension.
+The new S-rank addition is exactly five Tank, five Physical Fighter, five Ranged Fighter, five Mage, five Healer, and six Support identities. Their approved names, categories and themes are: **Titan Bastion, Beskar Duelguard, Dragon Guard, Spartan Centurion, Oni Ironwall** (Tank); **Demon-Breath Swordsman, Dragon Fist Adept, Moonlit Ronin, Titan Breaker, Phantom Thief** (Physical Fighter); **Deadeye Gunslinger, Spirit Bow Sniper, Quickdraw Outlaw, Explosive Marksman, Pirate Sharpshooter** (Ranged Fighter); **Alchemy Savant, Psychic Prodigy, Cursed Sorcerer, Solar Magus, Blood Rune Witch** (Mage); **Chakra Physician, White Mage, Jade Physician, Shrine Purifier, Combat Chirurgeon** (Healer); **Geass Strategist, Puppetmaster Tactician, Conqueror Marshal, Hex General, Battlefield Oracle, Shadow Broker** (Support).
+
+The 31 class profiles are individually authored in `class-skill-profiles.js`: starting Magic/Mana/Body/Power/Knowledge ranks and their investment priority; ten named Actives, ten named Passives and five named Ultimates; existing weapon-type preferences; class personality/temperament; and a separate AI playstyle spanning formation, movement, action selection, target selection, survival, teamwork, tactics and skill preferences. Pop-culture references inform names, tone, weapon choice and existing-effect combinations only; they do not introduce franchise-specific rules.
 
 ## General dual wielding
 
@@ -252,3 +254,52 @@ SSR classes are the only classes authorized to use the following bespoke mechani
 - **Arbiter of the Covenant:** five distinct guaranteed-hit domains and meaningful restrictions, including target-lock behavior and the Equal Sacrifice attack restriction.
 - **Sword God:** consecutive-hit pressure is tied to one target and resets on a target change or two idle turns; Cleave is the class's decisive finisher.
 - **Menace:** Pistol/Axe dual-wield loadout, defensive dodge/parry advantage, and Stamina-only class skills.
+
+
+## Approved 31 S-rank Adventurer classes — 2026-12-29
+
+All 31 entries below are class rank **S**. Starting ranks are in the order **Magic / Mana / Body / Power / Knowledge**. Investment order is written first-to-last. Weapon preferences use existing catalogue weapon types only.
+
+| Category | Class | Starting ranks | SP priority | Preferred weapons | Temperament / combat identity |
+|---|---|---|---|---|---|
+| Tank | Titan Bastion | C / B / S / S / A | Body → Power → Knowledge → Mana → Magic | War Hammer, Sword and Shield, Great Axe | Stoic, protective, immovable; absorbs pressure and counters |
+| Tank | Beskar Duelguard | D / C / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Long Sword, Spear | Disciplined, watchful, loyal; parries and intercepts |
+| Tank | Dragon Guard | B / B / S / S / A | Body → Power → Magic → Knowledge → Mana | Spear, Sword and Shield, Long Sword | Proud, courageous, protective; spear reach and guardian counters |
+| Tank | Spartan Centurion | D / D / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Spear, Rifle | Disciplined, dutiful, analytical; formation captain |
+| Tank | Oni Ironwall | D / C / S / S / B | Body → Power → Knowledge → Mana → Magic | War Hammer, Great Axe, Mace | Stubborn, intimidating, honourable; heavy guard breaks and retaliation |
+| Physical Fighter | Demon-Breath Swordsman | C / B / A / S / S | Power → Knowledge → Body → Mana → Magic | Katana, Long Sword | Focused, compassionate, courageous; fast sword forms and burning/rending cuts |
+| Physical Fighter | Dragon Fist Adept | D / D / S / S / A | Power → Body → Knowledge → Magic → Mana | Martial Gauntlet | Competitive, honourable, energetic; unarmed combinations and pressure points |
+| Physical Fighter | Moonlit Ronin | D / C / B / S / S | Knowledge → Power → Body → Mana → Magic | Katana, Long Sword | Quiet, honourable, observant; precise parries and single-target counters |
+| Physical Fighter | Titan Breaker | D / D / S / S / A | Power → Body → Knowledge → Mana → Magic | Great Axe, War Hammer, Great Sword | Fearless, stubborn, analytical; weakpoint and armor-breaking specialist |
+| Physical Fighter | Phantom Thief | B / C / B / S / S | Knowledge → Power → Body → Magic → Mana | Dagger, Katana, Martial Gauntlet | Clever, theatrical, daring; stealth, feints and exposed-target attacks |
+| Ranged Fighter | Deadeye Gunslinger | D / D / B / S / S | Knowledge → Power → Body → Mana → Magic | Pistol, Rifle | Quiet, confident, patient; precision marksman |
+| Ranged Fighter | Spirit Bow Sniper | B / C / A / S / S | Knowledge → Power → Body → Mana → Magic | Great Bow, Recurve Bow | Serene, observant, disciplined; long-range quarry tracking |
+| Ranged Fighter | Quickdraw Outlaw | D / D / B / S / A | Power → Knowledge → Body → Mana → Magic | Pistol, Rifle | Daring, irreverent, adaptable; mobile quickdraw and interruption |
+| Ranged Fighter | Explosive Marksman | C / B / B / S / S | Knowledge → Power → Body → Mana → Magic | Rifle, Pistol | Bold, inventive, calculating; existing ordnance and blast placement |
+| Ranged Fighter | Pirate Sharpshooter | C / C / B / S / S | Power → Knowledge → Body → Mana → Magic | Pistol, Recurve Bow, Rifle | Cheerful, daring, loyal; adaptable shipboard sharpshooting |
+| Mage | Alchemy Savant | S / A / C / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Curious, exacting, analytical; earth/fire formula-themed spells |
+| Mage | Psychic Prodigy | S / S / C / D / S | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Intense, empathetic, introspective; magical pressure and control |
+| Mage | Cursed Sorcerer | S / S / D / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Sardonic, calculating, severe; curses, hexes and suppression |
+| Mage | Solar Magus | S / S / C / D / A | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Hopeful, bold, passionate; radiant fire magic and blinding |
+| Mage | Blood Rune Witch | S / S / C / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Solemn, cunning, meticulous; HP/Mana-priced blood-themed spells |
+| Healer | Chakra Physician | S / A / S / D / S | Body → Magic → Knowledge → Mana → Power | Staff, Wand | Calm, decisive, compassionate; precise treatment and downed recovery |
+| Healer | White Mage | S / S / C / D / A | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Gentle, hopeful, steadfast; healing, cleansing and one-turn wards |
+| Healer | Jade Physician | A / S / A / D / S | Knowledge → Mana → Magic → Body → Power | Staff, Wand | Patient, wise, nurturing; herbal recovery and poison cleansing |
+| Healer | Shrine Purifier | S / A / C / D / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand, Sword and Shield | Serene, vigilant, principled; curse and condition purification |
+| Healer | Combat Chirurgeon | A / B / S / D / S | Body → Knowledge → Mana → Magic → Power | Staff, Wand, Sword and Shield | Practical, calm, dutiful; field triage and injury repair |
+| Support | Geass Strategist | S / S / C / D / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand, Sword and Shield | Brilliant, theatrical, calculating; marks, suppression and command |
+| Support | Puppetmaster Tactician | A / S / B / D / S | Knowledge → Magic → Mana → Body → Power | Dagger, Staff, Wand | Cunning, patient, theatrical; illusion and misdirection |
+| Support | Conqueror Marshal | B / A / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Long Sword, War Hammer | Charismatic, fearless, loyal; rally, intimidation and morale pressure |
+| Support | Hex General | S / S / D / D / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand | Severe, calculating, methodical; linked curses and suppression |
+| Support | Battlefield Oracle | A / S / C / D / S | Knowledge → Mana → Magic → Body → Power | Staff, Wand, Recurve Bow | Wise, observant, measured; battlefield analysis and coordination |
+| Support | Shadow Broker | B / A / B / S / S | Knowledge → Power → Magic → Body → Mana | Dagger, Recurve Bow, Wand | Reserved, suspicious, resourceful; covert information and exposure |
+
+### Skill and balance boundaries for the 31 new classes
+
+- Each profile contains **10 unique Active names, 10 unique Passive names, and 5 unique Ultimate names**. The existing skill builder supplies effect descriptions, current resource costs, BP costs, targeting and target-range text from those authored names, action types and existing effect fields.
+- All 31 use only existing resources: HP, Stamina, Mana and BP. HP costs use the existing nonlethal default. No chakra, Haki, geass, puppet, alchemy, blood, rune, spirit-arrow, ammunition or other franchise-specific resource is added.
+- All skill effects use statuses already in the canonical registry. New status IDs and custom status handlers are not permitted.
+- All new Ultimates use the existing `standard_ultimate` resolver with one-target, self, all-allies or all-hostiles scopes. No new class-specific ultimate handler is introduced.
+- Mages use spell/control/debuff skills only and do not heal. Healers use existing healing, cleansing, one-turn shields, injury repair and downed recovery; they cannot resurrect truly dead/defeated characters. Time stop, rewind, reversal or other time manipulation is not part of any new S-rank kit. True resurrection and time manipulation remain SSR-exclusive.
+- Tank, Physical Fighter, Ranged Fighter and Support profiles keep their existing category restrictions. Weapon preferences point only at existing item types; they do not create or grant unavailable weapons.
+- Every profile has an authored class temperament and distinct AI playstyle. Veterancy SP uses that class's own five-stat investment priority, and tactical action selection receives the class's individual playstyle/skill-preference data.
