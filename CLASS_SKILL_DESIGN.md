@@ -1,3 +1,71 @@
+## Adventurer rank expansion — class-specific authored profiles (2026-12-29)
+
+The following classes are the approved new S+, SS and SSR identities plus the new S-rank Black Swordsman. Aura Knight is moved from S to S+; it is not duplicated. Every profile has individual stat ranks (Magic / Mana / Body / Power / Knowledge), an investment priority, an individual personality and an authored combat playstyle in the class catalogue. These are character stat baselines, not a rank-based floor.
+
+| Class | Category | Class rank | Magic / Mana / Body / Power / Knowledge | Personality |
+|---|---|---:|---|---|
+| Aura Knight | Physical Fighter | S+ | C / S / S / S / D | proud / brave / disciplined / intense |
+| Black Swordsman | Physical Fighter | S | D / C / S / S / B | brave / proud / protective / relentless |
+| Dragon Bastion | Tank | S+ | B / A / S / A / B | proud / steadfast / protective |
+| Valkyrie Marshal | Tank | S+ | B / B / S / S / A | brave / loyal / compassionate |
+| Titan Warden | Tank | S+ | C / B / S / S / A | calm / stubborn / disciplined |
+| Mirror Fortress | Tank | S+ | S / A / S / B / A | cautious / calculating / patient |
+| Sacred Oath Sovereign | Tank | S+ | A / S / S / A / S | loyal / honourable / protective |
+| Oni Breaker | Physical Fighter | S+ | D / C / S / S / B | bloodthirsty / bold / competitive |
+| Crimson Flash | Physical Fighter | S+ | D / C / A / S / S | graceful / proud / aggressive |
+| Dragonheart Lancer | Physical Fighter | S+ | D / D / S / S / A | brave / disciplined / direct |
+| Eclipse Reaver | Physical Fighter | S+ | C / D / B / S / S | cunning / proud / ruthless |
+| Phantom Gunslinger | Ranged Fighter | S+ | D / C / S / S / A | cool / confident / opportunistic |
+| Dragonbane Ballistician | Ranged Fighter | S+ | D / C / A / S / S | patient / disciplined / resolute |
+| Mirage Sharpshooter | Ranged Fighter | S+ | C / D / B / S / S | cunning / graceful / elusive |
+| Skyfall Archer | Ranged Fighter | S+ | D / D / S / S / B | bold / energetic / independent |
+| Starshot Sniper | Ranged Fighter | S+ | D / B / B / S / S | patient / observant / calculating |
+| Prism Arcanist | Mage | S+ | S / S / C / D / S | curious / intelligent / composed |
+| Starcaller | Mage | S+ | S / S / D / C / S | ambitious / proud / visionary |
+| Mirror Dimension Mage | Mage | S+ | S / S / C / D / S | cunning / patient / analytical |
+| Abyssal Tidecaller | Mage | S+ | S / S / C / D / A | calm / persistent / adaptable |
+| Soulflame Magus | Mage | S+ | S / S / D / D / A | intense / proud / ruthless |
+| Phoenix Chirurgeon | Healer | S+ | S / S / B / D / A | compassionate / decisive / brave |
+| Dawn Seraph | Healer | S+ | S / S / C / D / S | kind / loyal / hopeful |
+| Worldtree Keeper | Healer | S+ | A / S / B / D / S | patient / nurturing / protective |
+| Chrono Medic | Healer | S+ | S / A / S / D / A | calm / intelligent / dutiful |
+| Soul Shepherd | Healer | S+ | S / S / C / D / S | gentle / wise / loyal |
+| Seal Scribe | Support | S+ | S / S / D / D / S | methodical / serious / observant |
+| Banner Marshal | Support | S+ | A / A / B / C / S | confident / loyal / inspiring |
+| Resonance Conductor | Support | S+ | A / S / C / D / S | charismatic / composed / collaborative |
+| Dreamweaver | Support | S+ | S / A / C / D / S | cunning / curious / subtle |
+| Hex Marshal | Support | S+ | S / S / D / D / S | calculating / proud / severe |
+| Atlas Colossus | Tank | SS | C / A / S / S / A | unshakable / protective / proud |
+| Heaven's Bastion | Tank | SS | S / S / A / D / S | serene / loyal / selfless |
+| Crown Bastion | Tank | SS | A / S / S / A / S | commanding / protective / disciplined |
+| Sword Saint Ascendant | Physical Fighter | SS | D / C / A / S / S | calm / proud / perfectionist |
+| Ashura Fist | Physical Fighter | SS | D / D / S / S / A | fierce / courageous / relentless |
+| Barren Fang | Physical Fighter | SS | D / C / A / S / S | cold / disciplined / relentless |
+| Deadeye Sovereign | Ranged Fighter | SS | D / D / B / S / S | quiet / patient / exacting |
+| Horizon Breaker | Ranged Fighter | SS | D / D / A / S / S | proud / calm / determined |
+| Astral Artillerist | Ranged Fighter | SS | C / B / B / S / S | bold / calculating / relentless |
+| Singularity Sovereign | Mage | SS | S / S / D / D / S | confident / playful / brilliant |
+| Eclipse Archmage | Mage | SS | S / S / D / D / S | scholarly / composed / ambitious |
+| Harbinger of Annihilation | Mage | SS | S / S / D / D / A | ruthless / solemn / relentless |
+| Lifebound Sovereign | Healer | SS | S / S / A / D / S | protective / patient / devoted |
+| Divine Oracle | Healer | SS | S / S / C / D / S | wise / attentive / cautious |
+| Sanctuary Paragon | Healer | SS | S / A / S / D / S | calm / compassionate / steadfast |
+| Thread Sovereign | Support | SS | S / S / C / D / S | calculating / patient / subtle |
+| Battlefield Cantor | Support | SS | A / S / B / A / S | inspiring / loyal / decisive |
+| The Oppressor | Support | SS | S / S / D / D / S | domineering / calculating / merciless |
+| Seal Knight of the Throne | Tank | SSR | S / S / S / S / S | commanding / protective / fearless |
+| Sword God | Physical Fighter | SSR | S / S / S / S / S | proud / relentless / disciplined |
+| Menace | Ranged Fighter | SSR | S / S / S / S / S | cunning / daring / adaptable |
+| Shadow Monarch | Mage | SSR | S / S / S / S / S | commanding / calculating / relentless |
+| Divine Sacred Beast | Healer | SSR | S / S / S / S / S | protective / serene / loyal |
+| Tang Sect | Support | SSR | S / S / S / S / S | patient / cunning / strategic |
+| Arbiter of the Covenant | Support | SSR | S / S / S / S / S | authoritative / calculating / uncompromising |
+
+Non-SSR classes use the existing combat system: damage, healing, shields, buffs, debuffs, equipment and existing statuses only. SSR classes alone receive bespoke mechanics. The current 185-class source had only 11 S-rank classes; this approved change adds Black Swordsman as an S-rank Physical Fighter but does not invent the remaining 31 identities needed to reach seven S classes per category.
+
+
+---
+
 # Class-by-class skill design inventory
 
 **Baseline:** live class catalogue from `main` (185 entries). Each class receives its own 10 active, 10 passive and 5 ultimate definitions. Class entries may share generic engine primitives, but not a broad-category skill pool. No class-specific resource economy is introduced: individual skills declare HP, stamina and mana costs, independently or in combination; BP remains the combat action budget.
@@ -149,24 +217,24 @@
 | Medic | Healer | trained battlefield medicine; efficient triage and multi-target recovery | No physical attacks or offensive spells | Field Hospital: establish a temporary field hospital that continuously restores allies |
 | Priest | Healer | prayer and divine restoration; blessings, cleansing and protection | No weapon damage kit or dark mage attacks | Divine Intercession: prevent a lethal outcome and restore the chosen ally |
 | Druidic Healer | Healer | nature-based restoration; roots, herbs and living regeneration | No physical weapon damage or offensive elemental nukes | Worldtree Sanctuary: grow a living sanctuary that heals and shelters all allies |
-| Restoration Mage | Healer | pure restoration magic; potent healing, shields and magical cleansing | No physical damage or offensive mage kit | Restoration Beyond Death: restore all allies to fighting condition and remove severe afflictions |
+| Restoration Mage | Healer | pure restoration magic; potent healing, shields and magical cleansing | No physical damage or offensive mage kit | Restoration Absolute: restore all allies to fighting condition and remove severe afflictions |
 | Purifier | Healer | purification; remove curses, poisons and hostile conditions | No physical attacks or generic damage magic | Absolute Purge: cleanse the party and erase hostile status effects in a wide field |
-| Spirit Healer | Healer | spirit-guided recovery; soul repair and protective spirit wards | No physical weapon attacks or offensive spirit mage pool | Choir of Returning Souls: restore fallen allies within the battle's valid recovery rules |
+| Spirit Healer | Healer | spirit-guided recovery; soul repair and protective spirit wards | No physical weapon attacks or offensive spirit mage pool | Choir of the Living: restore downed allies and cleanse spiritual afflictions; never resurrect the dead |
 | Regenerator | Healer | continuous tissue and vitality restoration; regeneration and resilience | No offensive weapon or spell damage | Everlasting Renewal: grant extreme regeneration to all allies for a finite duration |
 | Bone Mender | Healer | skeletal repair; fractures, structure and physical recovery | No physical attacks or mage artillery | Sculptor of Life: repair broken bodies and restore structural integrity |
 | Cleric | Healer | mature divine healing; restoration, warding and cleansing | No physical weapon damage or unrelated offensive spells | Sanctuary Absolute: a powerful sanctuary that protects and restores the whole party |
 | Life Weaver | Healer | weave vitality between allies; redirect healing and distribute recovery | No offensive weapon or magic damage | Tapestry of Life: link all allies and distribute healing wherever it is needed |
 | High Medic | Healer | expert medical triage; large-scale recovery and injury treatment | No physical attacks or offensive spellcasting | Grand Triage: resolve every critical wound and restore a broad allied group |
 | Plague Doctor | Healer | medical toxins and antidotes; remove disease, poison and infection while sustaining allies | No physical weapon attacks or pure destructive mage pool | Black-and-White Remedy: convert hostile disease effects into restorative recovery |
-| Soul Healer | Healer | soul restoration; mend spiritual damage and clear soul-afflictions | No physical attacks or necromantic offensive damage | Soul's Homecoming: restore a chosen fallen ally's spirit and return them to battle |
-| Resurrectionist | Healer | revival rites; recover downed allies and prevent permanent loss in combat | No physical attacks or offensive magic | Second Dawn: revive all eligible fallen allies under the battle's revival limits |
+| Soul Healer | Healer | soul restoration; mend spiritual damage and clear soul-afflictions | No physical attacks or necromantic offensive damage | Soul Stitch: restore a downed ally and repair spiritual injuries and afflictions; never resurrect the dead |
+| Resurrectionist | Healer | emergency recovery rites; stabilize downed allies and prevent permanent loss without resurrecting the dead | No physical attacks or offensive magic | Second Wind: restore all eligible downed allies to fighting condition |
 | Nature's Hand | Healer | living nature restoration; pollen, roots, sap and natural recovery | No weapon damage or destructive elemental spells | Mother's Green World: a living restorative domain that continuously mends allies |
 | Blood Healer | Healer | blood transfusion and vitality exchange; powerful healing with HP trade-offs | No physical weapon attacks or generic blood-mage damage kit | Blood Covenant: restore allies by redistributing a large, explicitly costed pool of vitality |
 | High Priest | Healer | supreme sacred restoration; mass cleansing, blessing and protection | No physical damage or generic attack spells | Heaven's Mercy: a battlefield-wide divine restoration and protection rite |
-| Saint | Healer | miraculous healing; protection from death and extraordinary recovery | No weapon damage or offensive mage attacks | Miracle of the Living: reverse a decisive allied defeat within explicit battle limits |
+| Saint | Healer | miraculous healing; protection from downing and extraordinary recovery | No weapon damage or offensive mage attacks | Grace of the Living: prevent a downed ally from being lost and restore the allied party |
 | Life Sage | Healer | life theory; precision healing, vitality efficiency and complete restoration | No physical attacks or offensive spells | Origin of Life: restore allies and renew their life-force beyond ordinary healing |
-| Miracle Worker | Healer | improbable saves; emergency revival and status reversal | No physical damage or mage artillery | The Impossible Answer: reverse one otherwise decisive combat outcome for the allies |
-| Soul Redeemer | Healer | soul release and redemption; recover corrupted or damaged spirits | No physical attacks or curse damage | Redemption of Every Soul: free and restore every eligible allied soul in the battle |
+| Miracle Worker | Healer | improbable saves; emergency stabilization, injury recovery and status reversal | No physical damage or mage artillery | The Impossible Answer: stabilize the most critically wounded ally and restore them to fighting condition |
+| Soul Redeemer | Healer | soul release and redemption; cleanse corrupted or damaged spirits | No physical attacks or curse damage | Cleansing of Every Soul: remove soul-afflictions and restore the allied party |
 | Avatar of Life | Healer | embodied life force; supreme healing aura and regeneration | No physical weapon attacks or offensive mage kit | Avatar's World of Spring: impose a life domain that restores and protects allies |
 | The Blessed One | Healer | transcendent blessing; protection, recovery and miraculous intervention | No physical attacks or unrelated offensive magic | Blessing Beyond Fate: grant the party a short, extraordinary reprieve from defeat |
 | Standard Bearer | Support | banner positioning; rally, formation signals and morale anchors | No healing role or weapon-damage rotation | Banner of the Last Advance: the banner becomes an unbreakable rally point |
