@@ -10356,7 +10356,7 @@ function blockRatingFor(unit,category="melee") {
       if(useChance<=0||Math.random()*100>useChance)return 0;
       initializeStamina(actor);initializeMana(actor);
       const passives=creaturePassiveModifiers(actor),friends=livingAllies().filter(unit=>unit.status==="active"&&unit.hp>0);
-      const hostiles=livingEnemies().filter(target=>arbiterAttackAllowed(actor,target,b.turn,false)),actions=[];
+      const hostiles=livingEnemies(),actions=[];
       const negativeStatuses=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended","hexed"];
       for(const skill of skills){
         const actionType=skill.actionType||"physical",support=actionType==="support";
@@ -10399,6 +10399,7 @@ function blockRatingFor(unit,category="melee") {
         }else{
           const range=Math.max(1,Number(skill.range)||1);
           for(const target of hostiles){
+            if(!arbiterAttackAllowed(actor,target,b.turn,false))continue;
             const d=distance(actor.position||b.playerPosition,target.position);
             if(d>range||!hasClearShot(s,b,actor.position||b.playerPosition,target.position))continue;
             const targetStatuses=(target.statusEffects||[]).map(effect=>effect.key),targetRole=String(target.role||target.className||"").toLowerCase();
@@ -10562,7 +10563,9 @@ function blockRatingFor(unit,category="melee") {
             +(Number(targetPreferences.attacking_ally??50)-50)*(attacking?1:0)*.22
             +(Number(targetPreferences.vulnerable_enemy??50)-50)*(hpRatio<=.35?1:0)*.25;
         };
-        const target=livingEnemies().sort((a,c)=>{
+        const activeLockedTarget=Number(ally.arbiterTargetLockUntilTurn)>=Number(b.turn)?String(ally.arbiterTargetLockTargetId||""):"";
+        const targetCandidates=activeLockedTarget?livingEnemies().filter(enemy=>String(enemy.id)===activeLockedTarget):livingEnemies();
+        const target=targetCandidates.sort((a,c)=>{
           if(ally.personality==="uncaring")return distance(here,a.position)-distance(here,c.position)||a.hp-c.hp;
           if(sharedStackTrust<25)return (a.hp/Math.max(1,a.maxHp))-(c.hp/Math.max(1,c.maxHp)||0)||distance(here,a.position)-distance(here,c.position);
           const preferenceDifference=targetPreferenceScore(c)-targetPreferenceScore(a);
