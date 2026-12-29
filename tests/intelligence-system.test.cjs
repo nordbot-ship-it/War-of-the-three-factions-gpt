@@ -886,13 +886,13 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   const countries = initializeMarketWorld(state);
   state.player.ap = 100;
   state.player.apMax = 100;
-  state.inventory.gold = 1000;
+  state.inventory.silver = 1000;
   const supplier = countries["market-supplier"];
   const leader = setStrongDiplomaticAcceptance(state, supplier);
   leader.stats = { ...(leader.stats || {}), Knowledge: "S" };
   leader.statRanks = { ...(leader.statRanks || {}), Knowledge: "S" };
 
-  const beforeBalance = state.inventory.gold;
+  const beforeBalance = state.inventory.silver;
   const result = E.applyDiplomacyAction(state, {
     type: "propose_treaty",
     countryId: supplier.id,
@@ -905,10 +905,10 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   assert.equal(treaty.terms.supplier.type, "country");
   assert.equal(treaty.terms.buyer.type, "player");
   assert.equal(treaty.terms.supplierKnowledgeRank, "S");
-  assert.equal(treaty.terms.weeklyRate, 1, "A 70-silver equivalent weekly fee rounds to one whole Gold coin when paid in Gold.");
+  assert.equal(treaty.terms.weeklyRate, 70, "The supplier fee is billed in the selected Silver denomination.");
   assert.equal(treaty.terms.weeklyValueCopper, 70000);
   assert.equal(treaty.terms.expiresDay, state.meta.day + 90);
-  assert.equal(state.inventory.gold, beforeBalance - 1, "The first weekly fee is prepaid at its denomination-aware value.");
+  assert.equal(state.inventory.silver, beforeBalance - 70, "The first weekly fee is prepaid in Silver.");
 
   const report = createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   const delivered = state.world.intelligence.demonLord.reports.find(item => item.originalReportId === report.id);
@@ -918,7 +918,7 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   state.meta.day = nextInvoiceDay - 1;
   // Finishing a report on the invoice day first settles the invoice, then checks delivery eligibility.
   state.meta.turn += 1;
-  state.inventory.gold = Math.max(0, state.inventory.gold);
+  state.inventory.silver = Math.max(0, state.inventory.silver);
   const reportAtRenewal = createCountryIntelReport(state, supplier.id, "country", "market-third", "Third Realm");
   assert.ok(treaty.terms.paymentHistory.length >= 2);
   assert.equal(treaty.terms.lastPaymentDay, nextInvoiceDay);
@@ -928,7 +928,7 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   const unpaidDay = treaty.terms.nextPaymentDay;
   state.meta.day = unpaidDay - 1;
   state.meta.turn += 1;
-  state.inventory.gold = 0;
+  state.inventory.silver = 0;
   const beforeCopies = state.world.intelligence.demonLord.reports.length;
   const defaultReport = createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   assert.equal(treaty.status, "payment_defaulted");
@@ -957,22 +957,22 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   assert.ok(quoteResult.quote.amount > 0);
   assert.equal(quoteResult.quote.targetId, target.id);
   assert.equal(quoteResult.quote.seller.id, supplier.id);
-  const buyerBalance = state.inventory.gold;
-  const sellerBalance = Number(supplier.intelTreasury) || 0;
+  const buyerBalance = state.inventory.silver;
+  const sellerBalance = Number(supplier.intelSilver) || 0;
   const purchase = E.applyDiplomacyAction(state, {
     type: "complete_intel_trade",
     countryId: supplier.id,
     quoteId: quoteResult.quote.id
   });
   assert.equal(purchase.transaction.amount, quoteResult.quote.amount);
-  assert.equal(state.inventory.gold, buyerBalance - quoteResult.quote.amount);
-  assert.equal(supplier.intelTreasury, sellerBalance + quoteResult.quote.amount);
+  assert.equal(state.inventory.silver, buyerBalance - quoteResult.quote.amount);
+  assert.equal(supplier.intelSilver, sellerBalance + quoteResult.quote.amount);
   const purchasedCopy = state.world.intelligence.demonLord.reports.find(item => item.originalReportId === sellerReport.id);
   assert.ok(purchasedCopy);
   assert.equal(purchasedCopy.originalSourceOwner, "country:" + supplier.id);
   assert.equal(purchasedCopy.acquiredAsCopy, true);
   assert.ok(state.world.intelligence.demonLord.dossiers.countries[target.id].marketProvenance.length > 0);
-  const playerGoldAfterPurchase = state.inventory.gold;
+  const playerSilverAfterPurchase = state.inventory.silver;
   assert.throws(() => E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
     countryId: supplier.id,
@@ -981,10 +981,10 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
     targetId: target.id,
     currency: "silver"
   }), /already has this intelligence/i);
-  assert.equal(state.inventory.gold, playerGoldAfterPurchase, "Already-owned information cannot be purchased twice.");
+  assert.equal(state.inventory.silver, playerSilverAfterPurchase, "Already-owned information cannot be purchased twice.");
 
   const lordReport = createDemonLordIntelReport(state, "market-third", "Third Realm");
-  const countryBalance = supplier.intelTreasury;
+  const countryGoldBalance = supplier.intelTreasury;
   const sellQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
     countryId: supplier.id,
@@ -1006,7 +1006,7 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   assert.equal(state.inventory.silver, playerSilver + sellQuote.quote.amount,
     "The player selling the report receives the same silver denomination.");
   assert.ok(state.world.intelligence.order.countries[supplier.id].reports.some(item => item.originalReportId === lordReport.id));
-  assert.equal(supplier.intelTreasury, countryBalance, "Gold is not converted when a sale uses silver.");
+  assert.equal(supplier.intelTreasury, countryGoldBalance, "Gold is not converted when a sale uses Silver.");
   const restored = E.load(E.save(state));
   assert.ok(restored.world.intelligence.market.transactions.some(item => item.id === sale.transaction.id));
   assert.ok(restored.world.intelligence.order.countries[supplier.id].dossiers.countries["market-third"].marketProvenance.length > 0);
@@ -1135,7 +1135,7 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
     targetId: "market-target",
     currency: "silver"
   });
-  const beforeGold = state.inventory.gold;
+  const beforeSilver = state.inventory.silver;
   // Change the seller's dossier in-place without advancing the world day;
   // expiry is tested separately and retains its beginning-of-next-day rule.
   const sellerDossier = state.world.intelligence.order.countries[supplier.id].dossiers.countries["market-target"];
@@ -1146,7 +1146,7 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
     countryId: supplier.id,
     quoteId: quote.quote.id
   }), /dossier|Knowledge rank|report list changed/i);
-  assert.equal(state.inventory.gold, beforeGold);
+  assert.equal(state.inventory.silver, beforeSilver);
   assert.equal(state.world.intelligence.market.transactions.length, 0);
 });
 
@@ -1165,14 +1165,14 @@ test("one-day intelligence quotes expire at the beginning of the next world day"
     targetId: "market-target",
     currency: "silver"
   });
-  const beforeGold = state.inventory.gold;
+  const beforeSilver = state.inventory.silver;
   state.meta.day = quote.quote.expiresDay;
   assert.throws(() => E.applyDiplomacyAction(state, {
     type: "complete_intel_trade",
     countryId: supplier.id,
     quoteId: quote.quote.id
   }), /quote has expired/i);
-  assert.equal(state.inventory.gold, beforeGold);
+  assert.equal(state.inventory.silver, beforeSilver);
   assert.equal(state.world.intelligence.market.transactions.length, 0);
 });
 
