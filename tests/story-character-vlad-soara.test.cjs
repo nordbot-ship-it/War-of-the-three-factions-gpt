@@ -381,8 +381,8 @@ test("Vlad completes the full level 1 to 100 story progression with correct SP, 
   assert.equal(vlad.statInvestment.Power + vlad.statInvestment.Body, 99,
     "49 pre-specialization points and 50 post-Mana points remain cumulatively invested in Power/Body");
   assert.equal(lifetimeTotal(), 199, "49 ordinary SP plus 150 story SP are all recorded");
-  assert.equal(vlad.statRanks.Power, "B");
-  assert.equal(vlad.statRanks.Body, "B");
+  assert.equal(vlad.statRanks.Power, "S", "the Aura Knight class baseline remains S while SP investment is retained");
+  assert.equal(vlad.statRanks.Body, "S", "the Aura Knight class baseline remains S while SP investment is retained");
   assert.equal(vlad.statProgress.Power, powerProgressAt50 + 30,
     "Power's pre-specialization partial progress is preserved while its 30 post-Mana points are added");
   assert.equal(vlad.statProgress.Body, bodyProgressAt50 + 20,
