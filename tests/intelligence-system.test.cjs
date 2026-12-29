@@ -1155,7 +1155,7 @@ test("one-day intelligence quotes expire at the beginning of the next world day"
   const state = createState();
   const countries = initializeMarketWorld(state);
   const supplier = countries["market-supplier"];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 5000;
   createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   const quote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
