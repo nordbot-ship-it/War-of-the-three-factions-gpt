@@ -6813,7 +6813,8 @@ function blockRatingFor(unit,category="melee") {
     const visited=new Set((partyState.visited||[]).map(tile=>typeof tile==="string"?tile:(tile.x+","+tile.y))),totalTiles=Math.max(1,(floorState?.width||10)*(floorState?.height||10));
     const discoveries=new Set(partyState.discoveries||[]),attempted=new Set(partyState.trapsAttempted||[]),triggered=new Set(partyState.trapsTriggered||[]);
     const knownTrapReports=Array.isArray(partyState.knownTraps)?partyState.knownTraps:[],knownEnemyReports=Array.isArray(partyState.knownEnemies)?partyState.knownEnemies:[];
-    const knownTrapIds=new Set([...attempted,...knownTrapReports.map(item=>item.id).filter(Boolean)]);
+    const sabotaged=Array.isArray(partyState.trapsSabotagedIds)?partyState.trapsSabotagedIds:[];
+    const knownTrapIds=new Set([...attempted,...sabotaged,...knownTrapReports.map(item=>item.id).filter(Boolean),...discoveries]);
     const knownEnemyIds=new Set(knownEnemyReports.map(item=>item.targetId||item.id).filter(Boolean));
     const hiddenRoomIds=new Set((partyState.knownHiddenRooms||[]).map(item=>item.id).filter(Boolean));
     const observedRooms=(s.dungeon?.rooms||[]).filter(room=>{
@@ -6827,8 +6828,9 @@ function blockRatingFor(unit,category="melee") {
     const facts=[{key:"floor_coverage",value:"Explored "+visited.size+" of "+totalTiles+" visible floor tiles ("+Math.round(coverage*100)+"%).",turn:s.meta.turn,confidence,verified:false}];
     const roomFacts=observedRooms.filter(room=>!/^trap_/.test(String(room.template||""))).slice(0,30).map(room=>({name:room.name||room.template||"Unknown room",x:Number(room.x)+1,y:Number(room.y)+1,template:room.template||"unknown"}));
     if(roomFacts.length)facts.push({key:"room_observations",value:roomFacts.map(room=>room.name+" at ("+room.x+", "+room.y+")").join("; "),observations:roomFacts,turn:s.meta.turn,confidence,verified:false});
-    const trapFacts=observedRooms.filter(room=>/^trap_/.test(String(room.template||""))).map(room=>({id:room.id,name:room.name||room.template,template:room.template,attempted:attempted.has(room.id),triggered:triggered.has(room.id)}));
-    if(trapFacts.length)facts.push({key:"trap_observations",value:trapFacts.map(trap=>trap.name+" ("+(trap.triggered?"triggered":trap.attempted?"avoided":"spotted")+")").join("; "),observations:trapFacts,turn:s.meta.turn,confidence:clamp(confidence+5,0,98),verified:false});
+    const sabotagedIds=new Set(sabotaged.map(String));
+    const trapFacts=observedRooms.filter(room=>/^trap_/.test(String(room.template||""))||room.kind==="trap"||ROOM_CATALOG[String(room.template||"")]?.kind==="trap").map(room=>({id:room.id,name:room.name||room.template,template:room.template,attempted:attempted.has(room.id),triggered:triggered.has(room.id),sabotaged:sabotagedIds.has(String(room.id))||room.destroyed===true||room.disabled===true}));
+    if(trapFacts.length)facts.push({key:"trap_observations",value:trapFacts.map(trap=>trap.name+" ("+(trap.sabotaged?"sabotaged":trap.triggered?"triggered":trap.attempted?"avoided":"spotted")+")").join("; "),observations:trapFacts,turn:s.meta.turn,confidence:clamp(confidence+5,0,98),verified:false});
     const visitedUnits=(s.units||[]).filter(unit=>{
       if(!unit?.position||unit.floorId!==floorId||!visited.has(unit.position.x+","+unit.position.y)||["dead","captured"].includes(unit.status))return false;
       const hidden=stealthEffectiveTier(unit)>0&&!knownEnemyIds.has(unit.id);
@@ -7832,6 +7834,7 @@ function blockRatingFor(unit,category="melee") {
     looting:{name:"Looting",trapChance:.65,loot:3,combat:.35},
     exploration:{name:"Exploration",trapChance:.1,loot:1.1,combat:1},
     questing:{name:"Questing",trapChance:.35,loot:1,combat:1},
+    dungeon_sabotage:{name:"Dungeon Sabotage",trapChance:0,loot:0,combat:.1},
     dungeon_snipe:{name:"Dungeon Snipe",trapChance:.35,loot:0,combat:2.5},
     rescue_captive:{name:"Rescue Captive",trapChance:.05,loot:0,combat:.1},
     find_missing_adventurer:{name:"Find Missing Adventurer",trapChance:.1,loot:0,combat:.25}
@@ -8014,7 +8017,7 @@ function blockRatingFor(unit,category="melee") {
       if(window.GameClassCatalog?.classes)attachClassPlaystyles(enemies,window.GameClassCatalog);
     s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:s.player?.position&&(!s.player.currentFloorId||s.player.currentFloorId===f.id)?{x:s.player.position.x,y:s.player.position.y}:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],dungeonOwnerDemonLordId:String(options.dungeonOwnerDemonLordId||options.trapOwner?.id||s.player?.id||"player"),territoryId:String(options.territoryId||options.battleTileId||s.player?.territory?.id||""),targetSite:options.targetSite?clone(options.targetSite):null,trapOwner:options.trapOwner||null,
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,orderRaid:!!options.orderRaid,missionSource:options.missionSource||null,countryId:options.countryId||enemies.find(member=>member.countryId)?.countryId||null,guildId:options.guildId||null,initialLivingVassalIds:(s.vassals||[]).filter(v=>!["dead","defeated","captured"].includes(v.status)).map(v=>v.id),dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},primaryPartyId,partyLeaderStates,leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",find_missing_adventurer:"investigate",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},rescueCellId:rescuePrisoner?.cellId||rescuePrisoner?.reservedCellId||null,rescueProgressTurns:0,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,orderRaid:!!options.orderRaid,missionSource:options.missionSource||null,countryId:options.countryId||enemies.find(member=>member.countryId)?.countryId||null,guildId:options.guildId||null,initialLivingVassalIds:(s.vassals||[]).filter(v=>!["dead","defeated","captured"].includes(v.status)).map(v=>v.id),dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},primaryPartyId,partyLeaderStates,leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",find_missing_adventurer:"investigate",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],trapsSabotagedIds:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},rescueCellId:rescuePrisoner?.cellId||rescuePrisoner?.reservedCellId||null,rescueProgressTurns:0,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
     s.player.position={...s.combat.playerPosition};seedCombatThreatLedgers(s.combat,s.player,s.units.filter(u=>u.status==="active"&&u.floorId===f.id));for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
@@ -10004,8 +10007,15 @@ function blockRatingFor(unit,category="melee") {
     if(!party.retreatReason&&((objective==="grinding"||objective==="looting")&&demonSpotted)){
       party.retreatReason="The party spotted the Demon Lord and fled according to its "+INVADER_OBJECTIVES[objective].name+" objective.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
     }
-    if(!party.retreatReason&&objective==="exploration"&&demonSpotted&&(partyHpPct<60||Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.25)){party.retreatReason="The exploration party encountered the Demon Lord while in poor condition and retreated.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    if(!party.retreatReason&&["exploration","dungeon_sabotage"].includes(objective)&&demonSpotted&&(partyHpPct<60||Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.25)){
+      party.retreatReason=objective==="dungeon_sabotage"?"The sabotage party spotted the Demon Lord while vulnerable and withdrew instead of engaging.":"The exploration party encountered the Demon Lord while in poor condition and retreated.";
+      for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
+    }
     if(!party.retreatReason&&objective==="exploration"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The exploration party encountered an overwhelming group or a powerful monster.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    if(!party.retreatReason&&objective==="dungeon_sabotage"&&(visibleHostileUnits.size>=3||strongHostileMembers.length>0)){
+      party.retreatReason="The sabotage party encountered too much resistance and withdrew to preserve its members.";
+      for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
+    }
     if(!party.retreatReason&&objective==="looting"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The looting party retreated from a dangerous group of monsters.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20){party.retreatReason="The Vengeance party suffered critical losses and can no longer continue.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="questing"){
@@ -10057,6 +10067,12 @@ function blockRatingFor(unit,category="melee") {
       if(!found||party.discoveries.includes(found.id))return;
       party.discoveries.push(found.id);
       if(["chest","vault","secret_loot"].includes(found.template)){const reward=rollDungeonChestLoot(s);party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn,reward});b.log.unshift("The human party looted "+found.name+": "+reward.label+".");}
+      if(objective==="dungeon_sabotage"&&(/^trap_/.test(String(found.template||""))||found.kind==="trap"||ROOM_CATALOG[String(found.template||"")]?.kind==="trap")&&!found.destroyed&&!found.disabled){
+        found.destroyed=true;found.disabled=true;found.trapActive=false;found.disarmed=true;
+        party.trapsSabotagedIds=Array.isArray(party.trapsSabotagedIds)?party.trapsSabotagedIds:[];
+        if(!party.trapsSabotagedIds.includes(String(found.id)))party.trapsSabotagedIds.push(String(found.id));
+        b.log.unshift("The party sabotaged and disabled "+(found.name||"a dungeon trap")+".");
+      }
       if(objective==="questing"&&party.quest&&!party.questCompleted&&party.quest.targetType==="room"&&(found.id===party.quest.targetId||found.template===party.quest.targetId||!party.quest.targetId)){
         if(party.quest.action==="destroy")found.destroyed=true;
         party.questCompleted=true;b.log.unshift("Quest objective "+party.quest.action+" completed in "+found.name+".");
@@ -10116,7 +10132,7 @@ function blockRatingFor(unit,category="melee") {
     for(const e of enemyOrder)e.engaged=!!(e.status==="active"&&!e.retreating&&allSeeObjective);
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
-      if(allSeen&&objective==="exploration")return {...party.entrance};
+      if(allSeen&&["exploration","dungeon_sabotage"].includes(objective))return {...party.entrance};
       const roomAt=p=>rooms.find(r=>r.x===p.x&&r.y===p.y);
       const unvisited=walkableTiles.filter(p=>!party.visited.includes(visitKey(p)));
       const candidates=unvisited.length?unvisited:walkableTiles;
@@ -10149,8 +10165,9 @@ function blockRatingFor(unit,category="melee") {
         if(objective==="vengeance")value+=["monster_den","barracks"].includes(template)?-120:0;
         if(objective==="exploration")value+=chest?-12:0;
         if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200:0;
-        const trap=/^trap_/.test(template),trapPenalty=INVADER_OBJECTIVES[objective].trapChance*80;
+        const trap=/^trap_/.test(template)||roomAt(p)?.kind==="trap"||ROOM_CATALOG[String(template||"")]?.kind==="trap",trapPenalty=INVADER_OBJECTIVES[objective].trapChance*80;
         if(trap)value+=trapPenalty;
+        if(objective==="dungeon_sabotage"&&trap)value-=240;
         if(leader?.personality==="greedy"&&objective==="dungeon_clear")value+=chest?-100:0;
         if(leader?.personality==="smart"&&trap)value+=100;
         if(leader?.personality==="dumb"&&trap)value-=20;
@@ -10321,7 +10338,7 @@ function blockRatingFor(unit,category="melee") {
         else scout.turnBP=0;
       }
     }
-    const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
+    const sweepComplete=allSeen&&["dungeon_clear","exploration","dungeon_sabotage"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
     const engagementCaptives=[...(b.temporaryCaptives||[]),...(s.prisoners||[])].filter(p=>p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
     if(!allSeeObjective&&!party.retreatReason&&party.ambushState?.status==="preparing"){
       const state=party.ambushState;
