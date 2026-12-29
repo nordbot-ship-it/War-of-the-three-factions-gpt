@@ -3460,8 +3460,8 @@
     const speed=clamp(body.value*manaFatigue*(1-wounds.speedPct)*localized.speedMultiplier*painFactor*(1-disorientation)*(1-cripple)*(1-fracture)*(1-petrify)*(witherStage>=0&&hasStatus(unit,"wither")?.5:1)*(hasStatus(unit,"slowed")?.5:1)*(hasStatus(unit,"hastened")?1.25:1),1,100);
     const evasion=clamp((body.value*manaFatigue+sizeEvasion)*(1-wounds.dodgePct/100)*(1-localized.dodgePenalty/100)*perceptionFactor*painFactor*(1-disorientation)*(1-cripple)*(1-fear)*(1-fracture)*(1-petrify)*(hasStatus(unit,"wither")?.5:1),1,100);
     const power=combatStatValue(unit,"power",10),magic=combatStatValue(unit,"magic",10);
-    const trackingPhysical=clamp((PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5)*perceptionFactor*(1-disorientation),1,100);
-    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1)*perceptionFactor*(1-disorientation),1,100);
+    const trackingPhysical=clamp((PROJECTILE_PROFILES.ranged.tracking*power.multiplier+power.points*1.5)*perceptionFactor*(1-disorientation)*(isDualWielding(unit)?.8:1),1,100);
+    const trackingMagic=clamp((PROJECTILE_PROFILES.magic.tracking*magic.multiplier+magic.points*1.5)*(manaRatio<.25?Math.max(.2,manaRatio/.25):1)*perceptionFactor*(1-disorientation)*(isDualWielding(unit)?.8:1),1,100);
     return {speed,evasion,woundFleePenalty:wounds.fleePct+localized.fleePenalty,localized,trackingPhysical,trackingMagic,bodySPLevel:body.points,bodyStatRank:body.statRank,powerStatRank:power.statRank,magicStatRank:magic.statRank,overallRank:body.overallRank,bodyMultiplier:body.multiplier,powerMultiplier:power.multiplier,magicMultiplier:magic.multiplier,size};
   }
   function lightLevelAt(s,position,floorId=s.combat?.floorId||"floor-1"){
@@ -3522,6 +3522,7 @@
     const base=category==="debuff"||category==="control"?70:category==="magic"?80:category==="ranged"?90:100;
     const attackerCreaturePassives=creaturePassiveModifiers(attacker),targetCreaturePassives=creaturePassiveModifiers(target);
     const modifiers={skillAccuracy:clamp(Number(accuracyModifier)||0,-55,20),creaturePassiveAccuracy:attackerCreaturePassives.accuracy,creaturePassiveEvasion:-targetCreaturePassives.evasion};
+    modifiers.dualWield=isDualWielding(attacker)?-10:0;
     modifiers.targetSize=clamp((unitSize(target)-unitSize(attacker))*2.5,-20,20);
     const attackerWounds=woundTotals(attacker||{}),localized=localizedInjuryEffects(attacker||{});
     modifiers.wounds=-Math.min(25,Math.max(0,attackerWounds.speedPct*100*.5));
@@ -8942,7 +8943,7 @@ function blockRatingFor(unit,category="melee") {
     }
   }
   function applyUltimateDamage(s,b,actor,target,skill,actionType,options={}){
-    if(!target||target.status!=="active"||Number(target.hp)<=0)return 0;
+    if(!target||target.status!=="active"||Number(target.hp)<=0||!skillWeaponAvailable(actor,skill))return 0;
     const origin=actor===s.player?b.playerPosition:(actor.position||b.playerPosition);
     const position=target===s.player?b.playerPosition:target.position;
     const d=distance(origin,position);
@@ -8952,7 +8953,7 @@ function blockRatingFor(unit,category="melee") {
     const category=physical?(actionType==="ranged"?"ranged":"melee"):actionType==="control"?"control":"magic";
     const check=resolveCombatAttackCheck(actor,target,{category,distance:d,range,clearShot:hasClearShot(s,b,origin,position),light:ambientLightAt(s,origin),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,guardians:(options.hostiles||[]).filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===position?.x&&g.position?.y===position?.y)});
     if(check.outcome==="dodged"||check.outcome==="perfect_block"||check.outcome==="critical_miss"||check.outcome==="parried")return 0;
-    const base=physical?physicalAttackPower(actor,Number(skill.damageMultiplier)||1,Math.max(1,Number(actor.count)||1)):
+    const base=physical?physicalAttackPower(actor,Number(skill.damageMultiplier)||1,Math.max(1,Number(actor.count)||1),skill.weaponHand||"right"):
       spellAttackPower(actor,Math.max(1,Number(skill.baseDamage)||40),Math.max(1,Number(actor.count)||1));
     const formation=formationDamage(actor,target,origin,{ranged:actionType!=="physical",protectors:options.hostiles||[]});
     const damage=base>0&&formation.damage>0?Math.max(0,rollDamage(base*formation.damage*check.damageMultiplier)):0;
@@ -9219,11 +9220,12 @@ function blockRatingFor(unit,category="melee") {
     const category=physical?(actionType==="ranged"?"ranged":"melee"):magical?(actionType==="control"||actionType==="debuff"?"control":"magic"):"support";
     const skillDamageMultiplier=Math.max(0,Number(skill.damageMultiplier)||1);
     const baseSpellDamage=Math.max(0,Number(skill.baseDamage)||0);
-    const staffRating=staffRatingFor(s.player);
+    if(!skillWeaponAvailable(s.player,skill))throw new Error(skill.name+" requires a compatible left-hand weapon.");
+    const staffRating=staffRatingFor(s.player,skill.weaponHand||"right");
     const resolved=window.GameSkillSystem?.resolveValues
       ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:combatStatValue(s.player,"magic",10).multiplier})
       :{damage:spellAttackPower(s.player,baseSpellDamage),healing:spellAttackPower(s.player,Number(skill.baseHealing)||0),shield:spellAttackPower(s.player,Number(skill.baseShield)||0)};
-    const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1):
+    const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1,skill.weaponHand||"right"):
       magical?spellAttackPower(s.player,baseSpellDamage,1):0;
     initializeStamina(s.player);initializeMana(s.player);
     const passiveCosts=creaturePassiveModifiers(s.player);
@@ -9744,7 +9746,7 @@ function blockRatingFor(unit,category="melee") {
       const hasCreaturePools=actor?.creatureSkillPools===true;
       const hasClassProgression=!!(actor?.classProgression?.currentClassId||actor?.classId);
       if((!hasCreaturePools&&!hasClassProgression)||!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
-      const unlockedSkills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{});
+      const unlockedSkills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{}).filter(skill=>skillWeaponAvailable(actor,skill));
       if(hasCreaturePools&&actor.personality==="uncaring"&&supportOnly)return 0;
       const skills=unlockedSkills.filter(skill=>hasCreaturePools&&actor.personality==="uncaring"?skill.actionType!=="support":!supportOnly||skill.actionType==="support");
       if(!skills.length)return 0;
@@ -9805,9 +9807,9 @@ function blockRatingFor(unit,category="melee") {
               targetHealthRatio:clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1),targetMaxHp:Number(target.maxHp)||100,
               targetDangerous:rolePriority>=14,targetControlled:targetStatuses.some(key=>["stunned","rooted","frozen","slowed"].includes(key)),
               targetPriority:rolePriority+Math.max(-5,Math.min(12,combatThreatScore(actor,target.id,b.turn)/10)),targetRankScore:targetRank*1.5,
-              weaponDamage:["physical","ranged"].includes(actionType)?physicalAttackPower(actor,1,actor.count):spellAttackPower(actor,Number(skill.baseDamage)||Number(actor.baseSpellDamage??actor.damage)||1,actor.count),
+              weaponDamage:["physical","ranged"].includes(actionType)?physicalAttackPower(actor,1,actor.count,skill.weaponHand||"right"):spellAttackPower(actor,Number(skill.baseDamage)||Number(actor.baseSpellDamage??actor.damage)||1,actor.count),
               baseDamage:Math.max(0,Number(actor.baseDamage??actor.damage??1))*Math.max(1,Number(actor.count)||1),
-              staffRating:staffRatingFor(actor),magicMultiplier:combatStatValue(actor,"magic",10).multiplier
+              staffRating:staffRatingFor(actor,skill.weaponHand||"right"),magicMultiplier:combatStatValue(actor,"magic",10).multiplier
             }});
           }
         }
@@ -9839,7 +9841,7 @@ function blockRatingFor(unit,category="melee") {
         const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends});
         if(ultimate.handled)return bpCost;
       }
-      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
+      const resolved=system.resolveValues(skill,staffRatingFor(actor,skill.weaponHand||"right"),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
       const applyEffects=recipient=>{
         for(const effect of skill.statusEffects||[]){
           if(Math.random()>(Number(effect.chance??1)))continue;
@@ -9866,7 +9868,7 @@ function blockRatingFor(unit,category="melee") {
       const formation=formationDamage(actor,target,actor.position||b.playerPosition,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(actor)>0&&!stealthAware(target,actor);
       if(stealthEffectiveTier(actor)>0)handleStealthAttack(s,b,actor,target);
-      const base=physical?physicalAttackPower(actor,Number(resolved.weaponDamageMultiplier)||1,actor.count):Math.max(0,Number(resolved.damage)||0)*Math.max(1,Number(actor.count)||1);
+      const base=physical?physicalAttackPower(actor,Number(resolved.weaponDamageMultiplier)||1,actor.count,skill.weaponHand||"right"):Math.max(0,Number(resolved.damage)||0)*Math.max(1,Number(actor.count)||1);
       const damage=base===0||formation.damage===0?0:rollDamage(base*creaturePassiveDamageMultiplier(actor,category)*formation.damage*check.damageMultiplier*(physical?localizedInjuryEffects(actor).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(actor,"inspired")?1.15:1)*consumeAttackPreparation(actor,category));
       const priorStatus=target.status;
       if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,skill.name,category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,actor,damage,b,false);}}
@@ -11214,7 +11216,7 @@ function blockRatingFor(unit,category="melee") {
                 if(ultimate.handled)continue;
               }
               let skillHit=true,skillDamage=0;
-              const rating=staffRatingFor(enemy);
+              const rating=staffRatingFor(enemy,chosenSkill.weaponHand||"right");
               const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
               if(isSupport){
                 if(healing>0){
@@ -11236,7 +11238,7 @@ function blockRatingFor(unit,category="melee") {
                 const check=resolveCombatAttackCheck(enemy,skillTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,skillTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false,turn:b.turn,guardians:livingAllies().filter(g=>g.id!==skillTarget.id&&g.position?.x===skillTarget.position?.x&&g.position?.y===skillTarget.position?.y)});
                 skillHit=check.damageMultiplier>0&&check.outcome!=="critical_miss";
                 if(skillHit){
-                  const raw=["spell","control","debuff"].includes(chosenSkill.actionType)?Number(values.damage)||0:physicalAttackPower(enemy,Number(chosenSkill.damageMultiplier)||1,1);
+                  const raw=["spell","control","debuff"].includes(chosenSkill.actionType)?Number(values.damage)||0:physicalAttackPower(enemy,Number(chosenSkill.damageMultiplier)||1,1,chosenSkill.weaponHand||"right");
                   skillDamage=rollDamage(raw*check.damageMultiplier*(hasStatus(enemy,"inspired")?1.15:1));
                   if(skillDamage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,skillTarget,skillDamage,chosenSkill.affinity||enemy.attackElement||category,category,attackRatingFor(enemy,category,raw),check.durabilityDamageBase,enemy,s);if(skillDamage>0){enemy.lastDamageDealtTurn=b.turn;skillTarget.lastDamagedTurn=b.turn;}}
                   b.log.unshift(enemy.name+" used "+chosenSkill.name+" on "+skillTarget.name+" for "+skillDamage+" damage ("+Math.round(check.hitChance)+"% hit chance) · "+actionCost+" BP.");
