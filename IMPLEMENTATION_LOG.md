@@ -1,3 +1,25 @@
+## 2026-12-29 — Extend named story Adventurers with Tang San, Ryomen Sukuna and Lappland
+
+**Status:** Approved requirements added to the story-character implementation specification; runtime implementation remains dependent on reconciliation/merge of PR #52.
+**Specification:** `IMPLEMENTATION_SPEC.md`, “Additional named story Adventurers — Tang San, Ryomen Sukuna and Lappland Saluzzo”.
+**Working branch:** `feature/named-story-adventurers-weakest-hunter-20261229`.
+**Spec update commit:** `fb96723ce817a4207876d9c55d7c5a59d838a148`.
+
+### Recorded requirements
+- Tang San: unique male Korean-origin C-rank random control class, good morality, War Hammer, Vlad's pre-50 Power/Body rank balancing, guaranteed SSR Tang Sect at 50, Mana-only post-50 investment.
+- Ryomen Sukuna: unique male Japanese-origin B-rank random debuffer, persistent bad/evil disposition, Wand, pre-50 Mana/Magic rank balancing, guaranteed SSR Arbiter of the Covenant at 50, post-50 10 Magic / 10 Mana blocks.
+- Lappland Saluzzo: unique female in Cellinia's Italian country, persistent neutral/slightly-evil disposition, E-rank Swordsman, dual Long Swords, guaranteed SS Barren Fang at 50, pre-50 Magic/Body rank balancing, post-50 10 Magic / 10 Body / 10 Mana rotation, joins Cellinia's party and retains at least 60 Bond with her.
+- All three use only normal level-up SP and existing Veterancy SP, without custom SP award bonuses or new event-SP routes. Generic Adventurers remain on existing class-priority allocation.
+- Random start class selection must use verified catalogue skill identity and persist its selected class ID per world.
+
+### Implementation status
+- No gameplay runtime or tests were changed in this update.
+- PR #52 remains the required SSR/SS and dual-wield dependency. Do not modify its branch or duplicate its class definitions.
+- No tests or syntax checks were run; this is a documentation update only.
+- No save format, IndexedDB, cloud protocol or migration change.
+
+---
+
 ## 2026-12-29 — Four named story Adventurers and The Weakest Hunter
 
 **Status:** Approved scope recorded; runtime implementation is blocked pending reconciliation of upstream PR #52.
