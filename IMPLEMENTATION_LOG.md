@@ -2375,3 +2375,19 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, or migrat
 - Earlier Actions runs confirmed JavaScript syntax checks and embedded HTML-script checks, but their full test runs reported failures. Fixes were made for the F-rank non-catalogue fallback, special government-head profile, class-specific population rank accounting, custom class compatibility, and the revised Vlad/Aura Knight expectations.
 - **The final branch head has not yet received a verified successful full CI run.** GitHub Actions did not start a new run for subsequent connector-authored commits, even after reopening the pull request. Do not interpret the older CI result as acceptance of the final commit. Final merge remains pending a successful full test run and review.
 
+
+
+## 2026-12-29 — Adventurer S / S+ / SS / SSR class expansion (in progress)
+
+**Branch:** `feature/adventurer-s-plus-classes-dual-wield-20261229`  
+**Baseline:** `main` commit `91ef2296995fc6c0e761d8738836f792bdba67e1`  
+**Spec-first:** Requirements and acceptance scope were added to `IMPLEMENTATION_SPEC.md` before gameplay source edits.
+
+**Implemented so far:** Expanded the authoritative and bundled class catalogues to 240 entries; added per-class stat/playstyle data and individually named skill arrays; moved Aura Knight to S+ and Mana S; added Black Swordsman; expanded upper-rank progression and removed the S-rank specialization block; added a generalized right-/left-hand equipment resolution with 65% per-hand rating, -10pp accuracy and -20% physical/magical tracking; added class-specific off-hand skill requirements; added first-pass one-turn Healer shield resolution and S-rank+ party shielding; rewrote non-SSR healer resurrection descriptions; and wired several SSR combat hooks and effects.
+
+**Not yet verified:** Full gameplay integration, Shadow Monarch lifecycle/world-autoresolve counts, Seal Knight skill unlock and all five Throned effects, complete Divine Sacred Beast form/shield/banishment/resurrection lifecycle, Tang Sect free revival and time freeze, all Arbiter restrictions/domains, all attack and skill hand-selection paths, staff healing multipliers, full test suite and CI. Do not call this implementation complete until these are tested.
+
+**Baseline CI note:** Main push workflow run #2067 had one pre-existing failure in `tests/named-adventurers.test.cjs:454` (`undefined !== 1`); this must be distinguished from any branch regression.
+
+**Save impact:** No save-version, IndexedDB schema/version, cloud-save protocol or migration has intentionally been changed. The off-hand equipment slot and class-specific Shadow pools are additive fields. Validate old-save loading before completion.
+
