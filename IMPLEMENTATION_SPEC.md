@@ -7688,3 +7688,78 @@ Keep all previously specified acceptance criteria. Run the whole configured CI w
 - The low-rank party wipe regression is deterministic and passes at the expected 15 intelligence; the separate important-Adventurer death test still covers its +10 increase.
 - No save-format, IndexedDB schema/version, cloud protocol, or migration change was made. The new pre-specialization stat-rank snapshot is an optional field on the existing previous-class history record.
 - PR #51 was merged into `main` after both full validation runs passed. Merge commit: `24cd0e745a5c5590491a81151b8860b2d77afe12`. The temporary verification PR #50 was closed after its successful run was recorded.
+
+
+## 2026-12-29 — Recovery: Adventurer upper-rank classes, SSR mechanics, Healer limits, and general dual wielding
+
+**Status:** Recovery branch prepared from current `main`; gameplay changes await approval of the exact recovery change set.
+**Current `main` baseline:** `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
+**Prior implementation:** PR #52, branch `feature/adventurer-s-plus-classes-dual-wield-20261229`, head `d1f1f4b2a7bbffe4c72353009da4932d69f86aa5`. Treat this branch as implementation input, not as a current-main baseline.
+**Current mainline preservation:** Keep the merged Vlad S+ progression from PR #53, including the S+ Aura Knight starting-skill selection, named-only specialization exception, free S Mana, and Power/Body rotation. Keep the merged 185-class stat-profile/Veterancy implementation. Reconcile overlapping edits; do not roll either back.
+
+### Reconciled catalogue count
+
+The authoritative and bundled catalogues must contain **exactly 240 unique classes**, not 241:
+- 185 original canonical classes;
+- 29 newly added S+ classes (Aura Knight is an existing class moved from S to S+, not a new identity);
+- 18 newly added SS classes;
+- 7 newly added SSR classes;
+- 1 new S-rank Black Swordsman.
+
+The approved new S+/SS/SSR identities therefore add 54 entries, and Black Swordsman adds one, producing 240 total. Update the erroneous 241 acceptance criterion to 240 and validate the authoritative remote catalogue against its bundled fallback.
+
+The previously discussed target of seven S-rank classes in each of the six categories remains short by 31 identities. Do not invent those 31 identities or silently claim the target is met; preserve this as an explicitly unresolved catalogue-design item.
+
+### Confirmed gameplay rules to complete and verify
+
+1. **Upper-rank classes and profiles**
+   - Support class ranks F through SSR while individual character stat ranks remain F through S.
+   - Preserve the existing specialization probability distribution and class-authored stat profiles/investment rules.
+   - Every class has 10 individually authored active skills, 10 passives, and 5 ultimates; every new class has a complete stat profile, investment priority, weapon preference, personality and class-specific skill identity.
+   - Only SSR classes may use the specifically approved bespoke class mechanics. S, S+ and SS classes use existing combat primitives and statuses.
+
+2. **General dual wield**
+   - Right hand is the default/main hand and holds the ordinary preferred weapon or staff.
+   - Normal attacks and skills use the right hand unless a skill explicitly requests a compatible left-hand item.
+   - Each weapon/staff rating is independently reduced by 35% (65% effective rating) when both hands are occupied; do not add the two ratings together.
+   - Apply the established -10 percentage-point accuracy and -20% tracking penalties to dual-wielded physical, ranged and magical attacks.
+   - Magical attacks, healing and shields are not exempt: selected staff-based output uses only the selected hand's staff multiplier, with the same 65% rating adjustment. Never stack both staffs.
+   - A left-hand skill is unavailable or safely rejected when the required off-hand type is absent or mismatched. Do not silently fall back to an incompatible item.
+   - Single-hand equipment retains its full rating and no dual-wield penalties. Existing weapon/staff save fields remain valid as right-hand fallback.
+
+3. **Healer restrictions**
+   - Non-SSR Healers may restore, stabilize and recover downed characters, but cannot resurrect characters whose canonical state is dead/defeated.
+   - Only SSR resurrection mechanics can return truly dead/defeated characters.
+   - Healer shields last exactly one turn. Before S rank, shields may target self, one ally or up to three allies. Party-wide shields require S rank or higher.
+
+4. **Approved SSR class mechanics**
+   - Complete and verify Shadow Monarch shadow extraction/summoning, unsummoned/dead/restored lifecycle, and dungeon/world-autoresolve accounting.
+   - Complete and verify Seal Knight's skill unlock and all five distinct Throned effects/phases.
+   - Complete and verify Divine Sacred Beast forms, one-turn shields, Banish Undead and true resurrection lifecycle.
+   - Complete and verify Tang Sect Blue Grass scaling/cap, free revival and time-freeze behavior.
+   - Complete and verify Arbiter restrictions, trade-off skills and five distinct guaranteed-hit domains.
+   - Complete and verify Sword God's counter reset and finisher.
+   - Complete and verify Menace's loadout, dodge/parry and Stamina-only skill-cost rules.
+   - Use canonical unit, equipment, status, resource, combat, save/load, AI and world-autoresolve paths; do not create parallel registries or bypass canonical death/settlement.
+
+### Acceptance criteria
+
+- Authoritative remote and bundled catalogues contain the same 240 unique class IDs, with correct categories/ranks and two Support/Control SSR identities.
+- Every class has exactly 10 active, 10 passive and 5 ultimate skills; every profile has five valid F–S stat ranks, a complete investment priority, weapon preference and individual personality.
+- Aura Knight is S+ with Mana S; Black Swordsman is S Physical Fighter. The latest-main Vlad story progression remains unchanged.
+- No non-SSR class receives an SSR-only mechanic or unique resource/subsystem.
+- Dual-wield tests verify single-hand 100% rating, two-hand 65% per item, right-hand default, explicit compatible left-hand selection, mismatch rejection, non-additive ratings, -10pp accuracy, -20% tracking, magical attack/healing/shield staff multipliers, and no double-staff stacking.
+- Healer tests verify the one-turn shield limit, target-count/rank restrictions, downed recovery, rejection of ordinary true resurrection, and SSR resurrection through canonical death-state handling.
+- SSR regression tests exercise each listed mechanic, including save/load and world-autoresolve interactions where applicable.
+- Full configured GitHub Actions suite, JavaScript syntax checks, embedded `index.html` and `dev.html` script checks all pass on the final recovery PR head.
+- Legacy saves without an off-hand field continue loading and retain existing right-hand weapon/staff behavior.
+
+### Planned recovery change set
+
+- Runtime/data: `class-catalogue.js`, `data/class_catalogue.json.gz.b64`, `class-skill-profiles.js`, `skill-system.js`, and `engine.js`.
+- Tests: strengthen `tests/class-skill-design.test.cjs`; add focused `tests/dual-wield-integration.test.cjs` and `tests/ssr-class-mechanics.test.cjs`; retain and run the current-main Vlad, class-stat, AI and world-autoresolve regressions.
+- CI: add the new focused test files to `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: this specification, `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`; update `DESIGN_DECISIONS.md` only for the confirmed lasting rules above.
+- Preserve current-main `index.html` and all Vlad-specific changes unless a regression proves a narrowly scoped correction is required.
+- No save-format version, IndexedDB schema/version, cloud-save protocol, or migration change is authorized. The off-hand field is optional/additive; no destructive save conversion is allowed.
+- Do not merge to `main` until the final PR head has passed CI and its diff has been reviewed against this specification.
