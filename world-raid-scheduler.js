@@ -1364,10 +1364,10 @@
       Math.max(0,number(country.intelCopper)))/100000;
     // A legacy raidTreasury is retained as an attractiveness hint only; it no
     // longer generates income, funds offers, or participates in spending.
-    const treasury=Math.max(0,number(country.raidTreasury))+countryWalletValue+
+    const treasuryGoldValue=Math.max(0,number(country.raidTreasury))/100+countryWalletValue+
       countryGuilds(engineState,country).reduce((sum,guild)=>sum+guildValueCopper(guild)/100000,0);
     return number(country.reputation,50)*0.55+(100-traits.aggression)*0.18+traits.diplomacy*0.07+
-      Math.min(20,treasury)*0.6+knownSites*3+growthSites*2;
+      Math.min(20,treasuryGoldValue)*0.6+knownSites*3+growthSites*2;
   }
   function rebuildCountryAdventurerPool(engineState,country){
     const registry=registryOf(engineState);
