@@ -905,9 +905,10 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   assert.equal(treaty.terms.supplier.type, "country");
   assert.equal(treaty.terms.buyer.type, "player");
   assert.equal(treaty.terms.supplierKnowledgeRank, "S");
-  assert.equal(treaty.terms.weeklyRate, 70);
+  assert.equal(treaty.terms.weeklyRate, 1, "A 70-silver equivalent weekly fee rounds to one whole Gold coin when paid in Gold.");
+  assert.equal(treaty.terms.weeklyValueCopper, 70000);
   assert.equal(treaty.terms.expiresDay, state.meta.day + 90);
-  assert.equal(state.inventory.gold, beforeBalance - 70, "The first weekly fee is prepaid on activation.");
+  assert.equal(state.inventory.gold, beforeBalance - 1, "The first weekly fee is prepaid at its denomination-aware value.");
 
   const report = createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   const delivered = state.world.intelligence.demonLord.reports.find(item => item.originalReportId === report.id);
