@@ -6,6 +6,16 @@
   const ELEMENTS = ["water","fire","earth","air","light","dark"];
   const CATEGORIES = ["Tank","Physical Fighter","Ranged Fighter","Mage","Healer","Support"];
   const RANKS = ["F","E","D","C","B","A","S","S+","SS","SSR"];
+
+  const STORY_CLASS_PROMOTIONS = Object.freeze({
+    holo_william:{startingClassId:"high_medic",startingRank:"C",targetClassId:"divine_sacred_beast"},
+    sung_jin_woo:{startingClassId:"the_weakest_hunter",startingRank:"F",targetClassId:"shadow_monarch"},
+    cellinia_texas:{startingClassId:"swordsman",startingRank:"E",targetClassId:"sword_god"},
+    long_haochen:{startingClassId:"knight",startingRank:"E",targetClassId:"seal_knight_of_the_throne"},
+    tang_san:{startingRank:"C",targetClassId:"tang_sect",randomStartingClass:true},
+    ryomen_sukuna:{startingRank:"B",targetClassId:"arbiter_of_the_covenant",randomStartingClass:true},
+    lappland_saluzzo:{startingClassId:"swordsman",startingRank:"E",targetClassId:"barren_fang"}
+  });
   const STATUS = ["bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened","disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed","marked","inspired","rallied","cleansed","taunted","fortified","encouraged","powered_up","hastened"];
   const ACTIVE_FORMS = [
     ["Strike","A focused attack that exploits an opening.", "physical",1.15,0,0,1],
@@ -929,13 +939,28 @@
     const milestones=isTopRank&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const firstUnlock=(at===1&&kind==="active")||(at===10&&kind==="passive");const priorSkills=kind==="active"?p.unlockedSkills:p.unlockedPassives;const alreadyHasKind=firstUnlock&&priorSkills.some(id=>findSkill(catalogue,id)?.classId===roster.classId);if(alreadyHasKind)continue;const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
     p.characterLevel=level;p.currentClassLevel=classLevel;
-    if(RANKS.indexOf(String(roster.rank||"").toUpperCase())>=0&&RANKS.indexOf(String(roster.rank||"").toUpperCase())<=RANKS.indexOf("S")&&level>=50&&p.previousClasses.length===0&&eligibleSpecializations(unit,catalogue).length>0){
+    const storyKey=String(unit.storyCharacterKey||"");
+    const storyRule=STORY_CLASS_PROMOTIONS[storyKey]||null;
+    const guaranteedStoryPromotion=!!storyRule&&level>=50&&p.previousClasses.length===0;
+    const genericPromotion=RANKS.indexOf(String(roster.rank||"").toUpperCase())>=0&&
+      RANKS.indexOf(String(roster.rank||"").toUpperCase())<=RANKS.indexOf("S")&&
+      level>=50&&p.previousClasses.length===0&&eligibleSpecializations(unit,catalogue).length>0;
+    if(guaranteedStoryPromotion||genericPromotion){
       if(unit.storyCharacterKey==="vlad_soara"){
         const currentClass=catalogue.classes[p.currentClassId];
         const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S+");
         if(!currentClass||currentClass.className!=="Swordsman"||String(currentClass.rank).toUpperCase()!=="E"||!target)
           throw new Error("Vlad Soara's guaranteed Swordsman-to-Aura Knight story specialization is unavailable in the current class catalogue.");
         specialize(unit,target,catalogue,50,{storyException:true,preserveStatRanks:true});
+      }else if(guaranteedStoryPromotion){
+        const currentClass=catalogue.classes[p.currentClassId];
+        const savedStartingClassId=String(unit.storyProgression?.startingClassId||currentClass?.classId||"");
+        const startingClassValid=!!currentClass&&String(currentClass.rank||"").toUpperCase()===storyRule.startingRank&&
+          (storyRule.randomStartingClass?savedStartingClassId===currentClass.classId:currentClass.classId===storyRule.startingClassId);
+        const target=catalogue.classes[storyRule.targetClassId];
+        if(!startingClassValid||!target)
+          throw new Error("The guaranteed level-50 story promotion is unavailable or its starting class identity changed for "+storyKey+".");
+        specialize(unit,target,catalogue,50,{storyException:true,storyPromotionKey:storyKey,preserveStatRanks:true});
       }else rollSpecialization(unit,catalogue);
       return advance(unit,level,catalogue);
     }
@@ -1034,8 +1059,16 @@
     const namedVladException=options.storyException===true&&options.preserveStatRanks===true&&
       unit.storyCharacterKey==="vlad_soara"&&old.className==="Swordsman"&&
       next.className==="Aura Knight"&&String(old.rank).toUpperCase()==="E"&&String(next.rank).toUpperCase()==="S+";
-    const oldIndex=RANKS.indexOf(old.rank),newIndex=RANKS.indexOf(next.rank);
-    if(newIndex<=oldIndex||newIndex>oldIndex+3&&!namedVladException)throw new Error("Specialization must advance one to three class ranks.");
+    const storyKey=String(unit.storyCharacterKey||""),storyRule=STORY_CLASS_PROMOTIONS[storyKey];
+    const namedStoryPromotionException=options.storyException===true&&options.preserveStatRanks===true&&
+      options.storyPromotionKey===storyKey&&!!storyRule&&storyRule.targetClassId===next.classId&&
+      String(old.rank||"").toUpperCase()===storyRule.startingRank&&p.previousClasses.length===0&&
+      (storyRule.randomStartingClass
+        ?String(unit.storyProgression?.startingClassId||"")===old.classId
+        :old.classId===storyRule.startingClassId);
+    const oldIndex=RANKS.indexOf(String(old.rank||"").toUpperCase()),newIndex=RANKS.indexOf(String(next.rank||"").toUpperCase());
+    if(newIndex<=oldIndex||newIndex>oldIndex+3&&!namedVladException&&!namedStoryPromotionException)
+      throw new Error("Specialization must advance one to three class ranks unless a registered story promotion explicitly applies.");
     p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50,
       statRanks:{...(unit.statRanks||{})}});
     p.classUnlocks.push({classId:next.classId,level:1,specializedAt:50});
