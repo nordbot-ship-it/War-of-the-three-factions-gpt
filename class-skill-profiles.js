@@ -5449,14 +5449,38 @@
     playstyle:classPlaystyleFromTheme({...weakestHunterProfile,id:"the_weakest_hunter"}),
     skill_preferences:{...weakestHunterProfile.prefs}
   };
-  const extensionRows = [...approvedSRankRows,weakestHunterRow];
+  // Main's generic Knight is C-rank. Long Haochen's specification is E-rank,
+  // so give him a separate story-only copy of the Knight archetype rather than
+  // changing the global class or altering generic Adventurer progression.
+  const storyKnightProfile = {
+    ...JSON.parse(JSON.stringify(profiles["knight"])),
+    className:"Knight",
+    category:"Tank",
+    focus:"E-rank longsword-and-shield Knight; basic charges, disciplined cuts and guard",
+    personality:"honourable / protective / earnest",
+    personalityType:"guardian",
+    archetype:"tank",
+    ai:["front",62,86,72,92,18,14,48,96,28,82,86],
+    prefs:{tank:88,physical_fighter:68,physical:72,support:72,defensive:94,control:58,shielding:92,buff:40}
+  };
+  profiles["story_knight"] = storyKnightProfile;
+  const storyKnightRow = {
+    id:"story_knight",class_name:"Knight",
+    broad_category:"Tank",category:"Tank",
+    rank:"E",class_rank:"E",storyOnly:true,
+    skill_profile:JSON.parse(JSON.stringify(storyKnightProfile)),
+    playstyle:classPlaystyleFromTheme({...storyKnightProfile,id:"story_knight"}),
+    skill_preferences:{...storyKnightProfile.prefs}
+  };
+  const storyOnlyRows = [weakestHunterRow,storyKnightRow];
+  const extensionRows = [...approvedSRankRows,...storyOnlyRows];
 
   const approvedSRankIds = new Set(approvedSRankRows.map(row=>row.id));
   if (approvedSRankRows.length!==31||approvedSRankIds.size!==31)
     throw new Error("The approved S-rank extension must contain 31 unique class identities.");
 
   const classCatalogueExtension = {
-    expectedBaseCount:240,expectedExtendedCount:272,rows:approvedSRankRows,storyOnlyRows:[weakestHunterRow],
+    expectedBaseCount:240,expectedExtendedCount:273,rows:approvedSRankRows,storyOnlyRows,
     apply(catalogue) {
       if(!catalogue||!Array.isArray(catalogue.classes))
         throw new Error("A class catalogue with a classes array is required.");
@@ -5464,7 +5488,7 @@
         .trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
       const existing=new Set(catalogue.classes.map(normalizedClassId));
       const already=extensionRows.every(row=>existing.has(row.id));
-      if(already&&catalogue.classes.length===272)return catalogue;
+      if(already&&catalogue.classes.length===273)return catalogue;
       if(catalogue.classes.length!==240)
         throw new Error("S-rank extension expected 240 base classes; received "+catalogue.classes.length+".");
       const collisions=extensionRows.filter(row=>existing.has(row.id));
@@ -5472,8 +5496,8 @@
         throw new Error("S-rank extension would duplicate class IDs: "+collisions.map(row=>row.id).join(", "));
       catalogue.classes.push(...extensionRows.map(row=>JSON.parse(JSON.stringify(row))));
       const finalIds=catalogue.classes.map(normalizedClassId);
-      if(catalogue.classes.length!==272||finalIds.some(id=>!id)||new Set(finalIds).size!==finalIds.length)
-        throw new Error("Class extension did not produce 272 uniquely identified classes.");
+      if(catalogue.classes.length!==273||finalIds.some(id=>!id)||new Set(finalIds).size!==finalIds.length)
+        throw new Error("Class extension did not produce 273 uniquely identified classes.");
       return catalogue;
     }
   };
