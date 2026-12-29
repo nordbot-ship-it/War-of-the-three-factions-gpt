@@ -3795,7 +3795,7 @@
   }
   function tickMoonGodDomain(s,b){
     const domain=b?.moonGodDomain;if(!domain)return;
-    const owner=(s.units||[]).find(unit=>unit.id===domain.ownerId)||b.enemies?.find(unit=>unit.id===domain.ownerId)||null;
+    const owner=[s.player,...(s.units||[]),...(b.enemies||[])].find(unit=>unit?.id===domain.ownerId)||null;
     if(!owner||!["active","downed"].includes(owner.status)){b.moonGodDomain=null;return;}
     if(domain.fullMoonTurnsRemaining>0){
       domain.fullMoonTurnsRemaining--;
@@ -3825,7 +3825,7 @@
   }
   function applySkillStatusEffect(target,effect,skill,actor,b,gameState=null){
     if(!target||!effect?.key)return {applied:null,durationDelta:0};
-    if(isCombatInvulnerable(target,b?.turn))return {applied:null,durationDelta:0,immune:true};
+    if(isCombatInvulnerable(target,b?.turn)&&["bleeding","pain","fracture","poisoned","wither","rended","weakened","disoriented","suppressed","crippled","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed"].includes(String(effect.key)))return {applied:null,durationDelta:0,immune:true};
     if(Number(target.arbiterControlImmuneUntilTurn)>=Number(b?.turn||0)&&["stunned","rooted","silenced","frozen","petrified","fearful","suppressed"].includes(String(effect.key)))return {applied:null,durationDelta:0,immune:true};
     const action=String(skill?.actionType||"").toLowerCase();
     const magical=skill?.isMagical===true||["spell","control","debuff"].includes(action)||
