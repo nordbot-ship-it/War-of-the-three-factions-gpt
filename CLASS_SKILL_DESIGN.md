@@ -265,7 +265,7 @@ All 31 entries below are class rank **S**. Starting ranks are in the order **Mag
 | Tank | Titan Bastion | C / B / S / S / A | Body → Power → Knowledge → Mana → Magic | War Hammer, Sword and Shield, Great Axe | Stoic, protective, immovable; absorbs pressure and counters |
 | Tank | Beskar Duelguard | D / C / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Long Sword, Spear | Disciplined, watchful, loyal; parries and intercepts |
 | Tank | Dragon Guard | B / B / S / S / A | Body → Power → Magic → Knowledge → Mana | Spear, Sword and Shield, Long Sword | Proud, courageous, protective; spear reach and guardian counters |
-| Tank | Spartan Centurion | D / D / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Spear, Rifle | Disciplined, dutiful, analytical; formation captain |
+| Tank | Spartan Centurion | D / D / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Spear, War Hammer | Disciplined, dutiful, analytical; formation captain |
 | Tank | Oni Ironwall | D / C / S / S / B | Body → Power → Knowledge → Mana → Magic | War Hammer, Great Axe, Mace | Stubborn, intimidating, honourable; heavy guard breaks and retaliation |
 | Physical Fighter | Demon-Breath Swordsman | C / B / A / S / S | Power → Knowledge → Body → Mana → Magic | Katana, Long Sword | Focused, compassionate, courageous; fast sword forms and burning/rending cuts |
 | Physical Fighter | Dragon Fist Adept | D / D / S / S / A | Power → Body → Knowledge → Magic → Mana | Martial Gauntlet | Competitive, honourable, energetic; unarmed combinations and pressure points |
@@ -281,7 +281,7 @@ All 31 entries below are class rank **S**. Starting ranks are in the order **Mag
 | Mage | Psychic Prodigy | S / S / C / D / S | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Intense, empathetic, introspective; magical pressure and control |
 | Mage | Cursed Sorcerer | S / S / D / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Sardonic, calculating, severe; curses, hexes and suppression |
 | Mage | Solar Magus | S / S / C / D / A | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Hopeful, bold, passionate; radiant fire magic and blinding |
-| Mage | Blood Rune Witch | S / S / C / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Solemn, cunning, meticulous; HP/Mana-priced blood-themed spells |
+| Mage | Blood Rune Witch | S / S / C / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Solemn, cunning, meticulous; Mana-costed blood-themed spells |
 | Healer | Chakra Physician | S / A / S / D / S | Body → Magic → Knowledge → Mana → Power | Staff, Wand | Calm, decisive, compassionate; precise treatment and downed recovery |
 | Healer | White Mage | S / S / C / D / A | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Gentle, hopeful, steadfast; healing, cleansing and one-turn wards |
 | Healer | Jade Physician | A / S / A / D / S | Knowledge → Mana → Magic → Body → Power | Staff, Wand | Patient, wise, nurturing; herbal recovery and poison cleansing |
