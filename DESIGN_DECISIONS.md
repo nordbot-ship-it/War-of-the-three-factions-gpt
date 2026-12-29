@@ -1,3 +1,14 @@
+## Country-funded guilds and shared country intelligence — 2026-12-29
+
+- Adventurer guilds are lightweight extensions of their host country and its existing persistent Adventurer parties. They are not independent factions or simulated organizations.
+- Every country has one to three stable guilds based on its initialization population: below 600,000 = one; 600,000 through 1,100,000 = two; above 1,100,000 = three. A party is affiliated only with a guild in its current home country; party migration and transfer update that affiliation.
+- Countries earn 0.75 Gold-equivalent per 100,000 current population every 30 in-game days. Five percent of monthly income value is allocated to the country's guilds collectively; the country retains 95%.
+- Country and guild treasuries use separate denomination balances. 1 Gold = 100 Silver = 100,000 Copper. Explicit or payment-triggered conversion is allowed at the fixed no-fee rate; storage remains denomination-specific and conversion cannot create or destroy value.
+- Guilds fund existing Adventurer party operations and country-wide requests. Successful retained dungeon currency earnings pay 5% per denomination to the party's home guild.
+- Guilds are not intelligence owners. Each country owns one authoritative intelligence report/dossier store; guild operations append directly to that country store and do not produce guild report copies or guild dossier histories.
+- No guild management UI, promotion ladder, autonomous guild-member simulation, or separate guild lifecycle is introduced. Reputation and Renown remain the existing advancement systems.
+- This does not add world-map monster spawning or monster-hunting encounters. Monsters remain dungeon-only; hostile world-map encounters remain hostile raiding parties.
+
 ## Prisoner capture and permanent custody
 
 - Prison Cell capacity is not a prerequisite for attempting or succeeding at an ordinary battlefield capture or accepting a group surrender. Successful captures and surrendered invaders remain temporary captives and do not reserve or occupy cells while the current invading engagement is unresolved.
