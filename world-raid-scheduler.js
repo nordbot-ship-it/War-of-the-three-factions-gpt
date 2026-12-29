@@ -1395,6 +1395,7 @@
     target.activePopulation=Math.max(0,number(target.activePopulation)+count);
     target.activeAdventurerCount=Math.max(0,number(target.activeAdventurerCount)+count);
     party.countryId=target.id;party.country=target.name;
+    assignPartyGuild(engineState,party,target);
     party.worldTileId=operation.destinationTileId;party.lastWorldTileId=operation.destinationTileId;
     party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
     party.nextWorldDecisionDay=day+7;
@@ -3768,7 +3769,7 @@
             const recipient=pending.toSide;
             const score=peaceScore(recipient,pending);
             const accept=score>=62;
-            const result=warManagement.respondWhitePeace(world,war.id,pending.id,recipient,accept,day*3,{registry});
+            const result=warManagement.respondWhitePeace(world,war.id,pending.id,recipient,accept,day*3,{registry,onPartyTransferred:party=>assignPartyGuild(engineState,party,registry?.countries?.[party.countryId])});
             if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
             war.lastPeaceResponseDay=day;
             logEvent(state,engineState,day,accept?"white_peace_accepted":"white_peace_rejected",
@@ -3800,7 +3801,7 @@
             const recipient=offer.toSide;
             const score=peaceScore(recipient,offer);
             const accept=score>=62;
-            const result=warManagement.respondWhitePeace(world,war.id,offer.id,recipient,accept,day*3,{registry});
+            const result=warManagement.respondWhitePeace(world,war.id,offer.id,recipient,accept,day*3,{registry,onPartyTransferred:party=>assignPartyGuild(engineState,party,registry?.countries?.[party.countryId])});
             if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
             logEvent(state,engineState,day,accept?"white_peace_accepted":"white_peace_rejected",
               (accept?"The opposing country accepted":"The opposing country rejected")+" a mutual white-peace proposal.",
