@@ -4159,7 +4159,9 @@ function blockRatingFor(unit,category="melee") {
     const glancing=roll>adjusted;
     const profile=PROJECTILE_PROFILES[category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee"];
     const attackerStats=combatAttributes(attacker),attackKind=category==="magic"||category==="debuff"||category==="control"?"magic":category==="ranged"?"ranged":"melee";
-    const tracking=attackKind==="magic"?attackerStats.trackingMagic:attackKind==="ranged"?attackerStats.trackingPhysical:profile.tracking;
+    const tracking=attackKind==="magic"?attackerStats.trackingMagic:
+      attackKind==="ranged"?attackerStats.trackingPhysical:
+      profile.tracking*(isDualWielding(attacker)?.8:1);
     const incoming=Number(options.incomingDamage)||Math.max(1,Number(attacker?.damage)||1);
     const reaction=resolveDefensiveReaction(attacker,target,{category,tracking,hitChance:adjusted,projectileProfile:profile,incomingDamage:incoming,guardians:options.guardians||[]});
     if(reaction.guardianBlock){
