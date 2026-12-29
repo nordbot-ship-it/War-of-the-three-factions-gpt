@@ -270,8 +270,8 @@ test("flat weapons and staff bonuses use separate damage conversions", () => {
   const staff = E.createStaff("Test Staff", "F", 1000);
   E.equipGear(unit, "staff", staff);
   assert.equal(E.staffEffectMultiplierFor(unit), 1.1);
-  assert.equal(E.spellAttackPower(unit, 40), 49,
-    "the E-rank Magic output multiplier and a 1000-rated staff both affect spell damage");
+  assert.equal(E.spellAttackPower(unit, 40), 44,
+    "E-rank Magic uses the existing stat-rank output formula and a 1000-rated staff adds ten percent");
   assert.equal(E.weaponDamageMultiplier(unit, "magic"), 1.1);
 });
 
