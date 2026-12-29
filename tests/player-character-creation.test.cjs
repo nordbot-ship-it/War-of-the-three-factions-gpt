@@ -98,7 +98,7 @@ test("class catalogue retries HTTP 503 and supplies all starting skills from its
 
   const matches = Object.values(browserWindow.GameSkillCatalogue.classes).filter(entry =>
     String(entry.className || "").trim().toLowerCase() === "aura knight" &&
-    String(entry.rank || "").toUpperCase() === "S"
+    String(entry.rank || "").toUpperCase() === "S+"
   );
   assert.equal(matches.length, 1);
   assert.equal(matches[0].active.length, 10);
