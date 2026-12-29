@@ -3659,7 +3659,7 @@
     return base*(1+Math.min(.297,progress*.003));
   }
   function spellAttackPower(unit,baseSpellDamage,count=1) {
-    const magic=magicStatMultiplier(unit);
+    const magic=combatStatValue(unit,"magic",10).multiplier;
     return Math.max(0,Math.round(Math.max(0,Number(baseSpellDamage)||0)*magic*staffEffectMultiplierFor(unit)*Math.max(1,Number(count)||1)));
   }
   function skillEffectDuration(skill,actor,baseDuration) {
@@ -8850,7 +8850,7 @@ function blockRatingFor(unit,category="melee") {
     const baseSpellDamage=Math.max(0,Number(skill.baseDamage)||0);
     const staffRating=staffRatingFor(s.player);
     const resolved=window.GameSkillSystem?.resolveValues
-      ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:magicStatMultiplier(s.player)})
+      ?window.GameSkillSystem.resolveValues(skill,staffRating,{magicMultiplier:combatStatValue(s.player,"magic",10).multiplier})
       :{damage:spellAttackPower(s.player,baseSpellDamage),healing:spellAttackPower(s.player,Number(skill.baseHealing)||0),shield:spellAttackPower(s.player,Number(skill.baseShield)||0)};
     const preDefenseBase=physical?physicalAttackPower(s.player,skillDamageMultiplier,1):
       magical?spellAttackPower(s.player,baseSpellDamage,1):0;
@@ -9468,7 +9468,7 @@ function blockRatingFor(unit,category="melee") {
         const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends});
         if(ultimate.handled)return bpCost;
       }
-      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:magicStatMultiplier(actor)});
+      const resolved=system.resolveValues(skill,staffRatingFor(actor),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
       const applyEffects=recipient=>{
         for(const effect of skill.statusEffects||[]){
           if(Math.random()>(Number(effect.chance??1)))continue;
@@ -10747,7 +10747,7 @@ function blockRatingFor(unit,category="melee") {
                  if(skill.targetMode==="self"&&friend.id!==enemy.id)continue;
                 const d=distance(enemy.position,friend.position);if(d>Math.max(0,Number(skill.range)||0))continue;
                 const friendStatuses=statusKeys(friend),missingHp=Math.max(0,Number(friend.maxHp)-Number(friend.hp));
-                const projected=skillSystem.resolveValues(skill,staffRatingFor(enemy),{magicMultiplier:magicStatMultiplier(enemy)});
+                const projected=skillSystem.resolveValues(skill,staffRatingFor(enemy),{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
                 const healValue=Math.max(0,Number(projected.healing)||0),shieldValue=Math.max(0,Number(projected.shield)||0);
                 const recent=Number(friend.lastDamagedTurn)>=b.turn-1,incoming=hostileThreat(friend);
                 const threatened=incoming>0||recent;
@@ -10830,7 +10830,7 @@ function blockRatingFor(unit,category="melee") {
               }
               let skillHit=true,skillDamage=0;
               const rating=staffRatingFor(enemy);
-              const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:magicStatMultiplier(enemy)});
+              const values=skillSystem.resolveValues(chosenSkill,rating,{magicMultiplier:combatStatValue(enemy,"magic",10).multiplier});
               if(isSupport){
                 if(healing>0){
                   const amount=Math.max(0,Math.round(Number(values.healing)||0)),before=skillTarget.hp;
@@ -11965,7 +11965,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         if(role==="healer"){
           const healSkills=skills.filter(skill=>String(skill.actionType||"").toLowerCase()==="support"&&Number(skill.baseHealing)>0);
           const strongest=healSkills.sort((a,b)=>Number(b.baseHealing)-Number(a.baseHealing))[0];
-          const magicScale=magicStatMultiplier(final);
+          const magicScale=combatStatValue(final,"magic",10).multiplier*staffEffectMultiplierFor(final);
           const healingCapacity=strongest?Math.max(0,Number(strongest.baseHealing)||0)*magicScale*
             Math.max(1,estimatedRounds)*countOf(final):0;
           const expectedHealing=averageDpsOutput;
