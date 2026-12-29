@@ -145,7 +145,7 @@ test("Intel Broker rival AI buys an actual neighbor-owned dossier through the ex
 test("rival intelligence sale transfers only its own acquired dossier and pays the rival", () => {
   const { sim, neighbor } = makeRival({ id: "rival-demon-lord:T-18" });
   addRivalSourceBundle(sim);
-  const beforeLordGold = sim.inventory.gold;
+  const beforeLordSilver = sim.inventory.silver;
   const beforeCountryGold = neighbor.intelTreasury;
   const actions = E.getRivalDemonLordAvailableActions(sim, { remainingAP: 100 });
   const sell = actions.find(action => action.type === "rival_intel_trade" && action.direction === "sell");
@@ -154,8 +154,8 @@ test("rival intelligence sale transfers only its own acquired dossier and pays t
   assert.equal(result.success, true);
   assert.equal(result.result.transaction.direction, "sell");
   assert.equal(result.result.transaction.seller.id, sim.player.id);
-  assert.ok(sim.inventory.gold > beforeLordGold, "the rival seller receives payment");
-  assert.ok(neighbor.intelTreasury < beforeCountryGold, "the country buyer pays from its own treasury");
+  assert.ok(sim.inventory.silver > beforeLordSilver, "the rival seller receives the Silver-denominated payment");
+  assert.ok(neighbor.intelTreasury < beforeCountryGold, "the country buyer converts only the value needed from its treasury");
   const boughtCopy = sim.world.intelligence.order.countries.neighbor.dossiers.countries.target;
   assert.equal(boughtCopy.facts[0].id, "rival-fact-1");
   assert.equal(boughtCopy.facts[0].originalSourceOwner, "demonlord:" + sim.player.id);
