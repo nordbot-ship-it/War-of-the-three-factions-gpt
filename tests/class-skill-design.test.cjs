@@ -75,6 +75,79 @@ function EvaluateOverallRank(statRanks) {
   return ranks[top[1]];
 }
 
+test("specialization preserves earned stat progression and applies queued Veterancy replacements", () => {
+  const original = catalogue.classes.footman;
+  const unit = {
+    id: "specialize-veteran",
+    isAdventurer: true,
+    isNamedAdventurer: true,
+    level: 50,
+    sp: 7,
+    veterancyStars: 10,
+    statRanks: { ...original.statRanks, Magic: "S", Knowledge: "A" },
+    statInvestment: { Magic: 4, Mana: 3, Body: 2, Power: 1, Knowledge: 5 },
+    statProgress: { Magic: 7, Mana: 6, Body: 5, Power: 4, Knowledge: 3 },
+    classProgression: {
+      currentClassId: original.classId,
+      currentClassLevel: 49,
+      characterLevel: 49,
+      previousClasses: [],
+      classUnlocks: [{ classId: original.classId, level: 1 }],
+      unlockedSkills: original.active.slice(0, 4).map(skill => skill.id),
+      unlockedPassives: original.passive.slice(0, 1).map(skill => skill.id),
+      unlockedUltimates: [],
+      unlockedMilestones: []
+    }
+  };
+  const oldActive = unit.classProgression.unlockedSkills.slice();
+  const oldPassive = unit.classProgression.unlockedPassives.slice();
+  const oldInvestment = structuredClone(unit.statInvestment);
+  const oldProgress = structuredClone(unit.statProgress);
+  const beforeSpecialization = window.GameSkillSystem.applyAdventurerVeterancyReplacements(unit, catalogue);
+  assert.equal(beforeSpecialization.pending, true);
+  assert.deepEqual(unit.classProgression.replacedSkillIds || [], [],
+    "pre-specialization stars must not consume the original class's skill slots");
+
+  const next = window.GameSkillSystem.eligibleSpecializations(unit, catalogue)[0];
+  assert.ok(next, "a valid one-to-three-rank-higher class is available");
+  const specialized = window.GameSkillSystem.specialize(unit, next, catalogue, 50);
+  assert.equal(specialized.rank, unit.overallRank);
+  assert.equal(unit.sp, 7);
+  assert.equal(unit.statRanks.Magic, "S", "a higher earned stat rank must not be lowered");
+  assert.equal(unit.statRanks.Knowledge, "A", "a higher earned stat rank must not be lowered");
+  assert.deepEqual(unit.statInvestment, oldInvestment);
+  assert.deepEqual(unit.statProgress, oldProgress);
+  assert.equal(unit.classProgression.previousClasses.length, 1);
+  assert.ok(unit.classProgression.unlockedSkills.some(id => next.active.some(skill => skill.id === id)),
+    "specialization grants the new class's first Active skill");
+  assert.equal(unit.classProgression.replacedSkillIds.length, 4,
+    "the accumulated 3-star and 6-star milestones replace all four original Active slots after specialization");
+  assert.ok(oldActive.every(id => unit.classProgression.replacedSkillIds.includes(id)));
+  assert.equal(unit.classProgression.replacedSkillIds.includes(oldPassive[0]), false,
+    "the original Passive remains until the 10-star milestone applies");
+  const usableActives = window.GameSkillSystem.getUnlockedSkills(unit, catalogue);
+  assert.ok(usableActives.every(skill => skill.classId === next.classId),
+    "replaced original-class Active skills are no longer usable");
+  assert.equal(usableActives.length, 5,
+    "four Veteran replacements plus the specialization Active remain available");
+
+  const replacedPassives = window.GameSkillSystem.getUnlockedPassives(unit, catalogue);
+  assert.ok(unit.classProgression.replacedSkillIds.includes(oldPassive[0]));
+  assert.ok(replacedPassives.every(skill => skill.classId === next.classId));
+  assert.equal(replacedPassives.length, 1, "the old class Passive has been replaced with one current-class Passive");
+  assert.equal(unit.classProgression.unlockedUltimates.filter(id =>
+    window.GameSkillSystem.findSkill(catalogue, id)?.classId === next.classId).length, 0,
+    "the additional level-100 Ultimate remains pending before level 100");
+
+  window.GameSkillSystem.advance(unit, 100, catalogue);
+  const currentUltimates = unit.classProgression.unlockedUltimates
+    .map(id => window.GameSkillSystem.findSkill(catalogue, id))
+    .filter(skill => skill?.classId === next.classId);
+  assert.equal(currentUltimates.length, 2,
+    "at level 100 the normal Ultimate and the extra 10-star Ultimate are both unlocked");
+  assert.notEqual(currentUltimates[0].id, currentUltimates[1].id);
+});
+
 test("every class has ten unique active skills, ten unique passives, and five unique class ultimates", () => {
   assert.equal(Object.keys(catalogue.classes).length, 185);
   for (const roster of Object.values(catalogue.classes)) {
