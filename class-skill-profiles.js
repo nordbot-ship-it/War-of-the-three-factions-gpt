@@ -1422,7 +1422,7 @@
   profiles["soul_assassin"].statInvestmentPriority = ["Knowledge","Magic","Power","Body","Mana"];
   profiles["living_shadow"].statRanks = {"Magic":"B","Mana":"C","Body":"S","Power":"A","Knowledge":"S"};
   profiles["living_shadow"].statInvestmentPriority = ["Knowledge","Body","Power","Magic","Mana"];
-  profiles["aura_knight"].statRanks = {"Magic":"C","Mana":"A","Body":"S","Power":"S","Knowledge":"D"};
+  profiles["aura_knight"].statRanks = {"Magic":"C","Mana":"S","Body":"S","Power":"S","Knowledge":"D"};
   profiles["aura_knight"].statInvestmentPriority = ["Power","Body","Mana","Magic","Knowledge"];
   profiles["blade_master"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"A"};
   profiles["blade_master"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
@@ -1670,6 +1670,6 @@
   profiles["grand_manipulator"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
   profiles["fate_weaver"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"S"};
   profiles["fate_weaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  if (typeof window !== "undefined") window.GameClassSkillProfiles = Object.freeze(profiles);
+  if (typeof window !== "undefined") window.GameClassSkillProfiles = profiles;
   if (typeof module !== "undefined" && module.exports) module.exports = profiles;
 })();
