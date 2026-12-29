@@ -2546,3 +2546,6 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 **Validation**
 - Pending GitHub Actions on the pull request. Record the final run, pass count, merge commit and main head here after CI is green.
+
+
+**Catalogue clarification:** the current main catalogue's generic `knight` class is C-rank, while Long Haochen must start at E rank. Added a separate `story_knight` runtime-only E-rank class using the existing Knight archetype; generic Knight remains C rank. The 31 approved S-rank extension rows are unchanged. There are now 271 canonical classes plus two story-only runtime rows (273 runtime total).
