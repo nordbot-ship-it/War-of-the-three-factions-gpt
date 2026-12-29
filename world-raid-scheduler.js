@@ -1922,6 +1922,39 @@
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
         continue;
       }
+      if(operation.mission==="assassination"){
+        operation.autoResolveAttemptDay=day;
+        const mark=findCountryTargetMark(engineState,operation.countryId,operation.targetMarkId,operation.targetType,operation.targetId);
+        const target=mark&&resolveCountryTargetRecord(world,engineState,state,operation.targetType,operation.targetId,day,
+          {...options,hostCountryId:String(operation.countryId||"")});
+        if(!mark||!target||String(target.tileId)!==String(operation.destinationTileId)){
+          const result=resolveOperation(world,engineState,operation.id,{
+            success:false,day,outcome:"marked_target_unavailable",
+            battleReport:{mission:"assassination",targetId:operation.targetId,success:false,reason:"target_unavailable"}
+          });
+          completed.push({operationId:operation.id,success:false,mission:"assassination",result});
+          continue;
+        }
+        const stealth=partyStealthProfile(registry,attacker.party||registry?.parties?.[String(operation.partyId)]);
+        const successChance=clamp(52+(stealth.score-target.security)*.68,5,92);
+        const undetected=stealth.specialist&&stealth.score>=55&&roll(world,String(operation.id)+"|assassination",day)*100<successChance;
+        const eliminated=undetected&&settleMarkedTargetDeath(world,engineState,state,registry?.countries?.[String(operation.countryId)]||null,
+          operation,target,day,options);
+        const success=!!eliminated;
+        const battleReport={
+          mission:"assassination",success,targetId:target.id,targetType:target.type,
+          targetName:target.name,stealthScore:Math.round(stealth.score),targetSecurity:target.security,
+          successChance:Math.round(successChance),detected:!success,
+          outcome:success?"undetected_elimination":"detected_or_failed"
+        };
+        const result=resolveOperation(world,engineState,operation.id,{
+          success,day,outcome:success?"assassination_complete":"assassination_failed",
+          targetEliminated:success,successChance,battleReport,
+          fame:success?4:0,renown:success?3:0
+        });
+        completed.push({operationId:operation.id,success,mission:"assassination",result});
+        continue;
+      }
       if(operation.mission==="dungeon_sabotage"){
         const party=registry?.parties?.[String(operation.partyId)]||attacker.party||null;
         operation.autoResolveAttemptDay=day;
@@ -2074,6 +2107,24 @@
         targetKind="dungeon";
         defenderActor=null;
       }
+      let markedHighValueTarget=null;
+      if(operation.mission==="high_value_elimination"){
+        const mark=findCountryTargetMark(engineState,operation.countryId,operation.targetMarkId,operation.targetType,operation.targetId);
+        markedHighValueTarget=mark&&resolveCountryTargetRecord(world,engineState,state,operation.targetType,operation.targetId,day,
+          {...options,hostCountryId:String(operation.countryId||"")});
+        if(!mark||!markedHighValueTarget||!markedHighValueTarget.highValue||
+          String(markedHighValueTarget.tileId)!==String(operation.destinationTileId)){
+          const result=resolveOperation(world,engineState,operation.id,{
+            success:false,day,outcome:"marked_high_value_target_unavailable",
+            battleReport:{mission:"high_value_elimination",targetId:operation.targetId,success:false,reason:"target_unavailable"}
+          });
+          completed.push({operationId:operation.id,success:false,mission:"high_value_elimination",result});
+          continue;
+        }
+        targetKind="marked_target";
+        defenderMembers=[markedHighValueTarget.combatant];
+        defenderActor={kind:"marked_target",members:defenderMembers,partyId:String(markedHighValueTarget.id),markedTarget:markedHighValueTarget};
+      }
       const battleTileId=String(encounter?.tileId||expedition.currentTileId||expedition.destinationTileId||site?.tileId||operation.destinationTileId||"");
       const battleTile=Array.isArray(options.tiles)?options.tiles.find(tile=>String(tile.id)===battleTileId):null;
       let ambushSide=String(operation.ambushSide||targetOperation?.ambushSide||encounter?.ambushSide||"").toLowerCase();
@@ -2212,8 +2263,25 @@
           appendHistory(state,{day,type:"encounter_close_failed",operationId:operation.id,error:operation.autoResolveError});
         }
       }
+      let settledBattleOutcome=outcome;
+      if(operation.mission==="high_value_elimination"){
+        const targetId=String(operation.targetId||"");
+        const defenderTargetDied=list(outcome.defenderDeaths).map(String).includes(targetId)||
+          list(outcome.defenderRoster).some(member=>String(member?.id||"")===targetId&&
+            (["dead","defeated"].includes(String(member.status||"").toLowerCase())||number(member.hp,1)<=0));
+        const canonicalTarget=resolveCountryTargetRecord(world,engineState,state,operation.targetType,operation.targetId,day,
+          {...options,hostCountryId:String(operation.countryId||"")},true);
+        const eliminated=defenderTargetDied&&settleMarkedTargetDeath(world,engineState,state,
+          registry?.countries?.[String(operation.countryId)]||null,operation,canonicalTarget,day,options);
+        settledBattleOutcome={
+          ...outcome,success:!!eliminated,targetEliminated:!!eliminated,
+          outcome:eliminated?"high_value_target_eliminated":"high_value_target_survived",
+          battleReport:{...(outcome.battleReport||{}),mission:"high_value_elimination",
+            targetId,targetEliminated:!!eliminated,contractSuccess:!!eliminated}
+        };
+      }
       const attackerOutcome={
-        ...outcome,day,combatRecordsApplied:outcome.combatRecordsApplied===true,
+        ...settledBattleOutcome,day,combatRecordsApplied:settledBattleOutcome.combatRecordsApplied===true,
         battleReport:outcome.battleReport||null,
         positionTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId,
         onDemonLordSurrenderOffer:options.onDemonLordSurrenderOffer,
@@ -3006,6 +3074,8 @@
       }
     }
     const site=operation.targetSiteId?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null):null;
+    if(["assassination","high_value_elimination"].includes(String(operation.mission)))
+      recordCountryTargetMissionResult(engineState,country,operation,!!outcome.success,day,outcome);
     if(operation.warId&&warManagement){
       const war=warManagement.getWar(world,operation.warId,day*3);
       if(war){
@@ -3119,13 +3189,13 @@
         // territory's core; ordinary non-war dungeon raids remain simple raids.
         const coreDestroyed=!!defeatedLord&&success&&(
           explicitCoreDestroyed||
-          (war.divine&&["rival_attack","vengeance","war_attack"].includes(String(operation.mission)))||
+          (war.divine&&["rival_attack","vengeance","war_attack","war_recruitment"].includes(String(operation.mission)))||
           (war.kind==="human_vengeance"&&operation.mission==="vengeance")
         );
         const territoryCaptured=outcome.territoryCaptured===true||report.territoryCaptured===true||
           coreDestroyed||
           (success&&war.kind==="divine_human_country"&&!!site?.ownerCountryId)||
-          (success&&war.kind==="human_human"&&operation.mission==="war_attack"&&!!site?.ownerCountryId);
+          (success&&war.kind==="human_human"&&["war_attack","war_recruitment"].includes(String(operation.mission))&&!!site?.ownerCountryId);
         if(defeatedLord&&defeatedLord.status!=="dead"&&(directLordKill||coreDestroyed)){
           const holdings=[...new Set(list(defeatedLord.territoryIds).map(String))];
           if(site?.tileId&&!directLordKill&&!holdings.includes(String(site.tileId)))holdings.push(String(site.tileId));
