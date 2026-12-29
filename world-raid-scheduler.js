@@ -954,8 +954,8 @@
   function objectiveWeights(day,threat=0){
     const early=number(day,1)<=365;
     const weights=early
-      ?{exploration:38,grinding:34,looting:6,questing:12,demon_party_hunt:8,dungeon_clear:4,vengeance:3,dungeon_snipe:0}
-      :{exploration:38,looting:24,grinding:12,questing:8,demon_party_hunt:10,dungeon_clear:8,vengeance:10,dungeon_snipe:2};
+      ?{exploration:38,grinding:34,looting:6,questing:12,demon_party_hunt:8,dungeon_clear:4,dungeon_sabotage:5,vengeance:3,dungeon_snipe:0}
+      :{exploration:38,looting:24,grinding:12,questing:8,demon_party_hunt:10,dungeon_clear:8,dungeon_sabotage:4,vengeance:10,dungeon_snipe:2};
     if(number(threat)<75)weights.vengeance=0;
     return {...weights};
   }
@@ -966,6 +966,12 @@
     if(mission==="looting")return number(site.lootPotential)>0;
     if(mission==="questing")return list(site.quests).some(q=>!q.completed);
     if(mission==="dungeon_clear")return canClearDungeon(party,site,registry,threat,world,day);
+    if(mission==="dungeon_sabotage"){
+      const rooms=list(site.rooms||site.dungeon?.rooms);
+      const trapCount=Math.max(0,number(site.trapCount),rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
+        (String(room.template||"").startsWith("trap_")||room.kind==="trap")).length);
+      return trapCount>0;
+    }
     if(mission==="vengeance")return canVengeance(state,countryId,party,site,registry);
     if(mission==="dungeon_snipe")return canSnipe(party,site,registry);
     return false;
@@ -1076,7 +1082,7 @@
   function rewardFor(country,site,mission,day){
     const rank=site?siteRankScore(site):1;
     const rankValues=[0,100,500,2000,5000,20000,50000,200000];
-    const missionMultiplier=mission==="vengeance"?1.75:mission==="dungeon_clear"?1.35:mission==="defend"?1.5:mission==="exploration"?1.1:1;
+    const missionMultiplier=mission==="vengeance"?1.75:mission==="dungeon_clear"?1.35:mission==="defend"?1.5:mission==="dungeon_sabotage"?.85:mission==="exploration"?1.1:1;
     const poorRep=1+Math.max(0,50-number(country.reputation,50))/200;
     const valueCopper=Math.max(100,Math.ceil((rankValues[clamp(rank,1,7)]||500)*missionMultiplier*poorRep));
     const currency=valueCopper>=100000?"gold":valueCopper>=1000?"silver":"copper";
