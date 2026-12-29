@@ -73,10 +73,10 @@
   function ensureCountry(country,day=1){
     if(!country||typeof country!=="object")return null;
     country.reputation=clamp(number(country.reputation,50),0,100);
-    const pop=Math.max(0,number(country.currentPopulation??country.startingPopulation));
-    const seedTreasury=Math.max(100,Math.floor(Math.sqrt(Math.max(1,pop))*3));
-    country.raidTreasuryCap=Math.max(seedTreasury,number(country.raidTreasuryCap,seedTreasury*3));
-    country.raidTreasury=clamp(number(country.raidTreasury,seedTreasury),0,country.raidTreasuryCap);
+    // Legacy raidTreasury balances are preserved for old saves but no longer
+    // generate new money. Guild operations use each country's actual guild wallets.
+    country.raidTreasuryCap=Math.max(0,number(country.raidTreasuryCap,number(country.raidTreasury)));
+    country.raidTreasury=Math.max(0,number(country.raidTreasury));
     country.nextRaidDecisionDay=Math.max(0,Math.floor(number(country.nextRaidDecisionDay,day+1+(hash(country.id||country.name)%4))));
     country.nextMigrationCheckDay=Math.max(0,Math.floor(number(country.nextMigrationCheckDay,day+10+(hash(country.id||country.name)%10))));
     country.lastMigrationDay=Math.max(0,Math.floor(number(country.lastMigrationDay)));
@@ -91,6 +91,8 @@
     party.renown=clamp(number(party.renown),0,100);
     party.infamy=clamp(number(party.infamy),0,100);
     party.rewardBalanceZenny=Math.max(0,number(party.rewardBalanceZenny));
+    party.rewardBalanceSilver=Math.max(0,number(party.rewardBalanceSilver));
+    party.rewardBalanceCopper=Math.max(0,number(party.rewardBalanceCopper));
     party.vendettas=list(party.vendettas);
     party.worldRaidHistory=list(party.worldRaidHistory);
     party.exploredDungeonIds=list(party.exploredDungeonIds);
@@ -105,6 +107,95 @@
     party.worldRequestsAccepted=Math.max(0,Math.floor(number(party.worldRequestsAccepted)));
     party.worldRequestsRefused=Math.max(0,Math.floor(number(party.worldRequestsRefused)));
     return party;
+  }
+  const CURRENCY_VALUE_COPPER={gold:100000,silver:1000,copper:1};
+  function guildCurrencyBalance(guild,currency){
+    if(!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,currency))return 0;
+    const key=currency==="gold"?"treasury":currency;
+    return Math.max(0,Math.floor(number(guild?.[key])));
+  }
+  function setGuildCurrency(guild,currency,value){
+    const key=currency==="gold"?"treasury":currency;
+    guild[key]=Math.max(0,Math.floor(number(value)));
+    return guild[key];
+  }
+  function guildValueCopper(guild){
+    return ["gold","silver","copper"].reduce((sum,currency)=>sum+guildCurrencyBalance(guild,currency)*CURRENCY_VALUE_COPPER[currency],0);
+  }
+  function convertGuildWallet(guild,from,to,amount){
+    const fromValue=CURRENCY_VALUE_COPPER[from],toValue=CURRENCY_VALUE_COPPER[to];
+    if(!fromValue||!toValue||from===to)throw new Error("Choose two different supported currencies.");
+    const requested=Math.max(0,Math.floor(number(amount)));
+    if(requested<1||requested>guildCurrencyBalance(guild,from))throw new Error("The guild cannot afford that currency conversion.");
+    const targetAmount=Math.floor(requested*fromValue/toValue);
+    if(targetAmount<1)throw new Error("There is not enough source currency to convert.");
+    const sourceUsed=targetAmount*toValue/fromValue;
+    if(!Number.isInteger(sourceUsed))throw new Error("The conversion requires whole coins.");
+    setGuildCurrency(guild,from,guildCurrencyBalance(guild,from)-sourceUsed);
+    setGuildCurrency(guild,to,guildCurrencyBalance(guild,to)+targetAmount);
+    return targetAmount;
+  }
+  function ensureGuildCurrency(guild,currency,amount){
+    const required=Math.max(0,Math.floor(number(amount)));
+    if(guildCurrencyBalance(guild,currency)>=required)return true;
+    let deficit=required-guildCurrencyBalance(guild,currency);
+    if(currency==="gold"){
+      const silverNeeded=deficit*100;
+      if(!ensureGuildCurrency(guild,"silver",guildCurrencyBalance(guild,"silver")+silverNeeded))return false;
+      convertGuildWallet(guild,"silver","gold",silverNeeded);
+    }else if(currency==="silver"){
+      const fromCopper=Math.min(deficit,Math.floor(guildCurrencyBalance(guild,"copper")/1000));
+      if(fromCopper){convertGuildWallet(guild,"copper","silver",fromCopper*1000);deficit-=fromCopper;}
+      if(deficit>0){
+        const goldNeeded=Math.ceil(deficit/100);
+        if(guildCurrencyBalance(guild,"gold")<goldNeeded)return false;
+        convertGuildWallet(guild,"gold","silver",goldNeeded);
+      }
+    }else{
+      const fromSilver=Math.min(deficit,guildCurrencyBalance(guild,"silver")*1000);
+      if(fromSilver){const used=Math.ceil(fromSilver/1000);convertGuildWallet(guild,"silver","copper",used);deficit-=used*1000;}
+      if(deficit>0){
+        const goldNeeded=Math.ceil(deficit/100000);
+        if(guildCurrencyBalance(guild,"gold")<goldNeeded)return false;
+        convertGuildWallet(guild,"gold","copper",goldNeeded);
+      }
+    }
+    return guildCurrencyBalance(guild,currency)>=required;
+  }
+  function spendGuildCurrency(guild,currency,amount){
+    const cost=Math.max(0,Math.floor(number(amount)));
+    if(cost<1||!ensureGuildCurrency(guild,currency,cost))return false;
+    setGuildCurrency(guild,currency,guildCurrencyBalance(guild,currency)-cost);
+    return true;
+  }
+  function refundGuildCurrency(guild,currency,amount){
+    if(!guild||!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,currency))return;
+    setGuildCurrency(guild,currency,guildCurrencyBalance(guild,currency)+Math.max(0,Math.floor(number(amount))));
+  }
+  function countryGuilds(engineState,country){
+    const guilds=engineState?.world?.intelligence?.order?.guilds||{};
+    const ids=list(country?.guildIds).map(String);
+    return (ids.length?ids.map(id=>guilds[id]):Object.values(guilds).filter(guild=>String(guild.countryId)===String(country?.id)))
+      .filter(guild=>guild&&String(guild.countryId)===String(country?.id));
+  }
+  function assignPartyGuild(engineState,party,country){
+    if(!party||!country)return null;
+    const guilds=countryGuilds(engineState,country);
+    if(!guilds.length)return null;
+    const all=engineState?.world?.intelligence?.order?.guilds||{};
+    const old=party.guildId?all[String(party.guildId)]:null;
+    if(old&&String(old.countryId)===String(country.id)){
+      old.partyIds=list(old.partyIds);if(!old.partyIds.includes(String(party.id)))old.partyIds.push(String(party.id));
+      party.guildName=old.name;return old;
+    }
+    if(old?.partyIds)old.partyIds=list(old.partyIds).filter(id=>String(id)!==String(party.id));
+    const chosen=guilds.slice().sort((a,b)=>list(a.partyIds).length-list(b.partyIds).length||String(a.id).localeCompare(String(b.id)))[0];
+    chosen.partyIds=list(chosen.partyIds);if(!chosen.partyIds.includes(String(party.id)))chosen.partyIds.push(String(party.id));
+    party.guildId=chosen.id;party.guildName=chosen.name;party.guildJoinedTurn=party.guildJoinedTurn||engineState?.meta?.turn||1;
+    return chosen;
+  }
+  function chooseGuildForQuest(engineState,country){
+    return countryGuilds(engineState,country).slice().sort((a,b)=>guildValueCopper(b)-guildValueCopper(a)||String(a.id).localeCompare(String(b.id)))[0]||null;
   }
   function schedulePartyDecision(state,party,day){
     if(!state||!party?.id)return false;
@@ -982,17 +1073,21 @@
   }
   function rewardFor(country,site,mission,day){
     const rank=site?siteRankScore(site):1;
-    const base=20+rank*12+(mission==="vengeance"?35:mission==="dungeon_clear"?20:0)+(mission==="defend"?25:0);
-    const poorRep=1+Math.max(0,50-number(country.reputation,50))/100;
-    return Math.max(10,Math.floor(base*poorRep));
+    const rankValues=[0,100,500,2000,5000,20000,50000,200000];
+    const missionMultiplier=mission==="vengeance"?1.75:mission==="dungeon_clear"?1.35:mission==="defend"?1.5:mission==="exploration"?1.1:1;
+    const poorRep=1+Math.max(0,50-number(country.reputation,50))/200;
+    const valueCopper=Math.max(100,Math.ceil((rankValues[clamp(rank,1,7)]||500)*missionMultiplier*poorRep));
+    const currency=valueCopper>=100000?"gold":valueCopper>=1000?"silver":"copper";
+    return {currency,amount:Math.max(1,Math.ceil(valueCopper/CURRENCY_VALUE_COPPER[currency])),valueCopper};
   }
   function addRequest(world,engineState,state,country,mission,target,day,options={}){
     const leader=countryLeader(registryOf(engineState),country),traits=leaderTraits(registryOf(engineState),country);
     const threat=overallThreat(engineState,state,country.id);
     const urgent=!!options.urgent||mission==="defend"||mission==="vengeance"||mission==="dungeon_snipe";
     const type=options.type||(traits.aggression>=75&&(urgent||threat>=70)?"demand":"offer");
-    const site=target?.site||null,treasury=number(country.raidTreasury);
-    const reward=type==="offer"?Math.min(treasury,rewardFor(country,site,mission,day)):0;
+    const site=target?.site||null,guild=type==="offer"?chooseGuildForQuest(engineState,country):null;
+    const reward=type==="offer"?rewardFor(country,site,mission,day):{currency:"copper",amount:0,valueCopper:0};
+    if(type==="offer"&&(!guild||guildValueCopper(guild)<reward.valueCopper))return null;
     const eligible=availableParties(registryOf(engineState),country).map(party=>party.id);
     if(!eligible.length)return null;
     const request={
@@ -1001,8 +1096,9 @@
       targetSiteId:site?.id||null,targetSiteSnapshot:site&&!state.dungeonSites.some(item=>item.id===site.id)?clone(site):null,destinationTileId:target?.tileId||site?.tileId||null,
       targetExpeditionId:target?.expeditionId||site?.expeditionId||null,targetCountryId:target?.countryId||site?.ownerCountryId||null,
       targetDemonLordId:target?.demonLordId||site?.ownerDemonLordId||null,
-      rewardZenny:reward,eligiblePartyIds:eligible,declinedPartyIds:[],acceptedPartyId:null,
-      reason:String(options.reason||"National expedition request"),
+      guildId:guild?.id||null,rewardCurrency:reward.currency,rewardAmount:reward.amount,rewardValueCopper:reward.valueCopper,
+      rewardZenny:reward.currency==="gold"?reward.amount:reward.valueCopper/100000,eligiblePartyIds:eligible,declinedPartyIds:[],acceptedPartyId:null,
+      reason:String(options.reason||"Guild-funded national contract"),
       createdByLeaderId:leader?.id||country.leaderId||null
     };
     state.requests.unshift(request);
@@ -1030,7 +1126,7 @@
     const morality=partyMorality(registry,party),traits=leaderTraits(registry,country);
     const risk=site?siteRankScore(site)*6:10;
     let chance=48+(number(country.reputation,50)-50)*0.42+(number(party.reputation,50)-50)*0.25+
-      (morality-50)*0.18+Math.min(25,number(request.rewardZenny)*0.35)-risk;
+      (morality-50)*0.18+Math.min(25,number(request.rewardValueCopper)/100000*0.35)-risk;
     if(request.urgent)chance+=8+(morality-50)*0.12;
     if(request.mission==="defend")chance+=(morality-50)*0.3+12;
     if(request.mission==="looting")chance+=(50-morality)*0.25;
@@ -1062,17 +1158,21 @@
       }
     }
     const target=request.targetSiteId?(state.dungeonSites.find(item=>item.id===request.targetSiteId)||request.targetSiteSnapshot||null):null;
+    const guild=request.guildId?engineState?.world?.intelligence?.order?.guilds?.[String(request.guildId)]:null;
+    if(!forced&&(!guild||String(guild.countryId)!==String(country.id)||guildValueCopper(guild)<number(request.rewardValueCopper)))return null;
     const expedition=dispatchParty(world,engineState,state,country,party,{
       mission:request.mission,targetSite:target,destinationTileId:request.destinationTileId,
       targetExpeditionId:request.targetExpeditionId,targetCountryId:request.targetCountryId,
-      targetDemonLordId:request.targetDemonLordId,requestId:request.id,forced,rewardZenny:request.rewardZenny
+      targetDemonLordId:request.targetDemonLordId,requestId:request.id,forced,rewardZenny:request.rewardZenny,
+      rewardCurrency:request.rewardCurrency,rewardAmount:request.rewardAmount,rewardValueCopper:request.rewardValueCopper,guildId:request.guildId
     },day,options);
     if(!expedition)return null;
+    if(!forced&&request.rewardAmount>0&&!spendGuildCurrency(guild,request.rewardCurrency,request.rewardAmount))return null;
     request.status="accepted";request.acceptedPartyId=party.id;request.acceptedDay=day;
     request.expeditionId=expedition.id;
     party.worldRequestsAccepted++;
     if(!forced){
-      if(request.rewardZenny>0)country.raidTreasury=Math.max(0,number(country.raidTreasury)-request.rewardZenny);
+
       adjustReputation(country,"reputation",1);
       adjustReputation(party,"reputation",2);
       party.fame=clamp(number(party.fame)+0.6,0,100);
@@ -1125,7 +1225,9 @@
       targetExpeditionId:missionInfo.targetExpeditionId||targetSite?.expeditionId||null,targetCountryId:missionInfo.targetCountryId||targetSite?.ownerCountryId||null,
       targetDemonLordId:missionInfo.targetDemonLordId||targetSite?.ownerDemonLordId||null,destinationTileId:String(destination),
       warId:missionInfo.warId||null,warSide:missionInfo.warSide||null,
-      forced:!!missionInfo.forced,rewardZenny:Math.max(0,number(missionInfo.rewardZenny)),
+      forced:!!missionInfo.forced,guildId:missionInfo.guildId||null,rewardZenny:Math.max(0,number(missionInfo.rewardZenny)),
+      rewardCurrency:missionInfo.rewardCurrency||"copper",rewardAmount:Math.max(0,number(missionInfo.rewardAmount)),
+      rewardValueCopper:Math.max(0,number(missionInfo.rewardValueCopper)),
       dispatchDay:day,expectedArrivalDay:number(expedition.arrivalDay,day+1),status:"in_transit",
       operationType:"adventurer_raid"
     };
@@ -1176,8 +1278,7 @@
         const partyRequest=requestForCountry(state,country.id,party.id,day);
         schedulePartyDecision(state,party,partyRequest?.urgent?day:Math.max(day,number(party.nextWorldDecisionDay,day)));
       }
-      const treasuryGrowth=Math.max(1,Math.floor(Math.sqrt(Math.max(1,number(country.currentPopulation)))*0.005));
-      country.raidTreasury=Math.min(country.raidTreasuryCap,number(country.raidTreasury)+treasuryGrowth);
+      for(const party of Object.values(registry?.parties||{}))if(String(party.countryId)===String(country.id))assignPartyGuild(engineState,party,country);
       if(activeRequest||!parties.length){country.nextRaidDecisionDay=day+3;continue;}
       const leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
       const local=countryThreatState(state,country.id);
@@ -1243,9 +1344,9 @@
     const registry=registryOf(engineState),traits=leaderTraits(registry,country);
     const knownSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)).length;
     const growthSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)&&site.xpZone).length;
-    const treasury=number(country.raidTreasury);
+    const treasury=countryGuilds(engineState,country).reduce((sum,guild)=>sum+guildValueCopper(guild)/100000,0);
     return number(country.reputation,50)*0.55+(100-traits.aggression)*0.18+traits.diplomacy*0.07+
-      Math.min(20,treasury/100)*0.6+knownSites*3+growthSites*2;
+      Math.min(20,treasury)*0.6+knownSites*3+growthSites*2;
   }
   function rebuildCountryAdventurerPool(engineState,country){
     const registry=registryOf(engineState);
@@ -2871,7 +2972,11 @@
           member.renown=clamp(number(member.renown)+renown*0.5,0,100);
           if(["defend","rescue"].includes(operation.mission))member.morality=clamp(number(member.morality,50)+1,0,100);
         }
-        if(operation.rewardZenny>0)party.rewardBalanceZenny+=operation.rewardZenny;
+        if(operation.rewardAmount>0){
+          if(operation.rewardCurrency==="gold")party.rewardBalanceZenny+=operation.rewardAmount;
+          else if(operation.rewardCurrency==="silver")party.rewardBalanceSilver+=operation.rewardAmount;
+          else party.rewardBalanceCopper+=operation.rewardAmount;
+        }
         if(country)adjustReputation(country,"reputation",number(outcome.countryReputationGain,2));
         if(site&&operation.mission==="exploration"){
           site.exploredByPartyIds=list(site.exploredByPartyIds);
@@ -2881,7 +2986,8 @@
         }
       }else{
         adjustReputation(party,"reputation",number(outcome.reputationLoss,-3));
-        if(country&&operation.rewardZenny>0)country.raidTreasury=Math.min(number(country.raidTreasuryCap,Infinity),number(country.raidTreasury)+operation.rewardZenny);
+        const refundGuild=operation.guildId?engineState?.world?.intelligence?.order?.guilds?.[String(operation.guildId)]:null;
+        if(refundGuild&&operation.rewardAmount>0)refundGuildCurrency(refundGuild,operation.rewardCurrency||"copper",operation.rewardAmount);
         if(country&&operation.forced)adjustReputation(country,"reputation",-1);
         if(operation.mission==="vengeance"&&site)site.failedVengeanceRaids=Math.max(0,Math.floor(number(site.failedVengeanceRaids)))+1;
       }
