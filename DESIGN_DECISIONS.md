@@ -299,6 +299,15 @@ This gate applies to every implementation task, including follow-up work in a lo
 - This is a catalogue presentation contract, not a combat rebalance. Existing skill IDs, ranges, target scopes, costs, damage/healing/shield values, status payloads, progression, ultimate ownership, and save compatibility remain unchanged.
 
 
+## First-year named story-character autobattle protection
+
+- Explicitly registered story characters, identified through the existing stable `storyCharacterKey` and matching `storyCharacters` registry entry, cannot die from world-autobattle calculations during global turns 1–1,095 inclusive. Ordinary generated named Adventurers are not protected solely because they are named or persistent.
+- Victory, Draw, and ordinary Defeat retain normal world-autobattle HP-loss and injury calculations, but a registered story character cannot be killed by those casualty rolls. Ordinary Defeat does not force an escape.
+- When the story character's side suffers Crushing Defeat or Wipe, the story character escapes regardless of other party losses, remains alive and available, has no more than 5% of maximum HP (without being healed up to that threshold), and receives a severe battle wound. Other combatants retain the normal casualty calculation.
+- Starting at global turn 1,096, registered story characters can die normally in world autobattles.
+- This protection does not apply to player-controlled Dungeon/tactical combat. The player can personally kill a story character during the first year.
+- The implementation reuses existing story identity and turn data and does not add save fields, schema/version changes, migrations, or cloud-save changes.
+
 ## Vlad Soara: named-story specialization exception
 
 - Vlad Soara is a guaranteed one-of-one male Human Adventurer placed in one randomly selected Russian-origin country. New generated worlds must ensure at least one Russian-origin country, and the story character is registered with a stable key in the existing named-Adventurer registry.
