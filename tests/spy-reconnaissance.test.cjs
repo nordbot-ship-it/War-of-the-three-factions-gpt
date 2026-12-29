@@ -85,13 +85,13 @@ test("a Spy can detect a stealthed enemy using the existing rank and stat detect
   scout.stealthWasActive = true;
   scout.cannotAttackUntilStanceEnds = true;
   scout.rank = "D";
-  scout.statRanks = { Body: "D", Mana: "D", Magic: "D" };
+  scout.statRanks = { Body: "D", Mana: "D", Magic: "D", Knowledge: "D" };
   const hidden = {
     id: "spy-hidden-enemy", name: "Hidden Enemy", role: "melee", className: "Rogue",
     status: "active", hp: 20, maxHp: 20, count: 0, size: 1, totalSize: 1,
     floorId: battle.floorId, position: { ...scout.position },
     rank: "D", stealthTier: 1, stealthActive: true, stealthSource: "skill",
-    statRanks: { Body: "D", Mana: "D", Magic: "D" },
+    statRanks: { Body: "D", Mana: "D", Magic: "D", Knowledge: "D" },
   };
   state.units.push(hidden);
   assert.equal(E.stealthEffectiveTier(hidden), 1);
