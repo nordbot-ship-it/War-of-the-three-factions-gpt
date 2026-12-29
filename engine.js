@@ -6494,6 +6494,13 @@ function blockRatingFor(unit,category="melee") {
     setWalletBalance(wallet,target,walletBalance(wallet,target,kind)+gain,kind);
     return walletBalance(wallet,target,kind);
   }
+  function guildMissionCostCurrency(valueCopper){
+    return valueCopper>=100000?"gold":valueCopper>=1000?"silver":"copper";
+  }
+  function guildMissionCostAmount(valueCopper,currency){
+    return Math.max(1,Math.ceil(Math.max(0,Number(valueCopper)||0)/currencyValue(currency)));
+  }
+  const GUILD_DUNGEON_MISSION_COST_COPPER=Object.freeze({F:50,E:100,D:250,C:1500,B:7500,A:30000,S:150000});
   function initializeCountryIntelTreasury(country){
     if(country&&country.intelTreasury===undefined)country.intelTreasury=0;
     if(country){country.intelTreasury=Math.max(0,Math.floor(Number(country.intelTreasury)||0));country.intelSilver=Math.max(0,Math.floor(Number(country.intelSilver)||0));country.intelCopper=Math.max(0,Math.floor(Number(country.intelCopper)||0));}
@@ -6679,7 +6686,12 @@ function blockRatingFor(unit,category="melee") {
     const source=options.source==="guild_guest"?"guild_guest":"country_scouting",guildId=String(options.guildId||party.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
     if(source==="guild_guest"&&(!guild||party.guildId!==guildId||String(guild.countryId)!==String(countryId)))throw new Error("Guild guest exploration requires a party affiliated with a guild in its home country.");
     const targetType=["dungeon","country","world","party","guild","prisoner","missing_adventurer"].includes(String(options.targetType||"dungeon"))?String(options.targetType||"dungeon"):"dungeon",targetId=String(options.targetId||"unknown-dungeon").trim()||"unknown-dungeon",targetName=String(options.targetName||targetId).trim()||targetId;
-    const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),costCurrency=String(options.costCurrency||"copper").toLowerCase(),cost=Math.max(1,Math.floor(Number(options.costAmount??options.cost??80+durationDays*25)||0)),wallet=source==="guild_guest"?guild:country;
+    const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14);
+    const targetRank=String(options.targetRank||options.dungeonRank||"F").toUpperCase();
+    const defaultCostValue=80+durationDays*25+Math.max(0,GUILD_DUNGEON_MISSION_COST_COPPER[targetRank]||0);
+    const defaultCurrency=guildMissionCostCurrency(defaultCostValue);
+    const costCurrency=String(options.costCurrency||(options.costZenny!==undefined?"gold":defaultCurrency)).toLowerCase();
+    const cost=Math.max(1,Math.floor(Number(options.costAmount??options.cost??options.costZenny??guildMissionCostAmount(defaultCostValue,costCurrency))||0)),wallet=source==="guild_guest"?guild:country;
     if(source!=="guild_guest")initializeCountryIntelTreasury(country);
     spendWalletCurrency(wallet,costCurrency,cost,source==="guild_guest"?"guild":"country");
     const id=uid("order-intel-operation"),members=(party.memberIds||[]).slice();
@@ -6753,7 +6765,11 @@ function blockRatingFor(unit,category="melee") {
     const available=eligibleParties.flatMap(p=>(p.memberIds||[]).map(id=>registry.adventurers[id]).filter(member=>member&&member.status==="active"&&member.availableForAdventure!==false));
     const rank=String(options.dungeonRank||"E").toUpperCase(),selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:rank,availableAdventurers:available,distance:options.distance,partySize:options.partySize,objective,specialConditions:options.specialConditions});
     if(!selection.allowed)throw new Error(selection.openingReason||selection.quota.reason+(selection.distance.allowed?"":" The dungeon is outside the permitted travel range."));
-    const roster=selection.roster.map(member=>clone(member)),raidPartyIds=[...new Set(roster.map(member=>member.partyId).filter(Boolean))],costCurrency=String(options.costCurrency||(options.costZenny!==undefined?"gold":"copper")).toLowerCase(),cost=Math.max(0,Math.floor(Number(options.costAmount??options.costZenny??40+roster.length*3)||0));
+    const roster=selection.roster.map(member=>clone(member)),raidPartyIds=[...new Set(roster.map(member=>member.partyId).filter(Boolean))];
+    const defaultCostValue=(GUILD_DUNGEON_MISSION_COST_COPPER[rank]||50)+roster.length*3;
+    const defaultCurrency=guildMissionCostCurrency(defaultCostValue);
+    const costCurrency=String(options.costCurrency||(options.costZenny!==undefined?"gold":defaultCurrency)).toLowerCase();
+    const cost=Math.max(1,Math.floor(Number(options.costAmount??options.costZenny??guildMissionCostAmount(defaultCostValue,costCurrency))||0));
     let wallet;
     if(source==="guild_guest")wallet=guild;
     else{initializeCountryIntelTreasury(country);wallet=country;}
