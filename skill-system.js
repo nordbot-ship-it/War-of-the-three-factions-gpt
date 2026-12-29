@@ -735,7 +735,11 @@
   }
   function makeClassRoster(c){
     const id=classId(c),profile=window.GameClassSkillProfiles?.[id];
-    if(profile)return buildAuthoredRoster({...c,category:profile.category},profile);
+    if(profile){
+      const roster=buildAuthoredRoster({...c,category:profile.category},profile);
+      if(c?.storyOnly===true)roster.storyOnly=true;
+      return roster;
+    }
     return makeLegacyClassRoster(c);
   }
 
