@@ -1,3 +1,99 @@
+## Current task — Country-funded guilds, shared country intelligence, and adventurer contracts (2026-12-28)
+
+**Status:** Requirements recorded first. Gameplay implementation has not started; exact source change set awaits user approval.  
+**Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
+**Working branch:** `feature/country-guild-economy-missions-20261228`.  
+**Requirements source:** User instructions in the 2026-12-28 conversation.  
+**Scope boundary:** This is a lightweight country-support system for the Demon Lord battle royale, not a full guild simulation.
+
+### USER-SPECIFIED — Core purpose and exclusions
+
+- Guilds are an extension of their host country and its existing persistent Adventurer parties. They exist to fund missions and deliver intelligence to their country.
+- Do not create a full guild lifecycle, guild management UI, guild promotion/rank ladder, NPC guild-member simulation, autonomous guild diplomacy/war, or duplicate adventurer-party system.
+- Use the existing persistent named Adventurers and parties. Every party must be assigned to a guild belonging to its own current country. Cross-country party migration or transfer must update its guild affiliation to a destination-country guild.
+- No world-map random monster encounters or monster-hunting missions. Monsters spawn only inside dungeons; hostile world-map encounters are hostile raiding parties.
+- Country and guild actions use currency only. They do not use Demon Lord AP.
+- Country and guild balances are separate wallets, each retaining separate Gold, Silver, and Copper balances. Their values may be compared for affordability, but coins must not be silently converted or merged in storage.
+- Exchange values: 1 Gold = 100 Silver = 100,000 Copper; therefore 1 Silver = 1,000 Copper.
+- Country intelligence is authoritative and singular: `world.intelligence.order.countries[countryId]` holds the country's report list, dossiers, and codex. Guild missions write to that country's existing intelligence store. Do not create guild-owned report copies, guild dossiers, guild report histories, or other duplicate intelligence records.
+- A guild's own money remains separate from its country's money, even though its intelligence work updates the country's records.
+- Do not keep permanent completed-contract history. Only active/accepted requests or operations that must survive save/load should be persisted; use existing bounded request/operation stores.
+
+### USER-SPECIFIED — Country income and guild count
+
+- Every 30 in-game days (90 global turns at three turns per day), each country generates income based on its current population.
+- Income rate: **0.75 Gold-equivalent per 100,000 population per 30 days**. A 2,000,000-population country therefore generates **15 Gold-equivalent per 30 days**.
+- The value calculation uses the shared denominations above, but the actual country wallet retains separate Gold, Silver, and Copper amounts.
+- Allocate **5% of each month's country income value to that country's guilds collectively**; the country retains the remaining 95%. Split the guild allocation evenly among that country's guilds.
+- Number of guilds is determined from country population at initialization:
+  - Below 600,000: 1 guild.
+  - 600,000 through 1,100,000: 2 guilds.
+  - Above 1,100,000: 3 guilds.
+- Guild count and identity remain stable after initialization; do not dynamically create/destroy guilds each time casualties change country population.
+- A large 2,000,000-population country has 15 Gold-equivalent monthly income, 0.75 Gold-equivalent total guild funding, and 0.25 Gold-equivalent for each of its three guilds.
+
+### USER-SPECIFIED — Dungeon revenue
+
+- When a party successfully completes a dungeon operation and retains its dungeon earnings, transfer **5% of each denomination actually earned** to that party's assigned guild:
+  - 5% of Gold earnings as Gold.
+  - 5% of Silver earnings as Silver.
+  - 5% of Copper earnings as Copper.
+- Do not convert the denomination of dungeon earnings for this share.
+- Failed, wiped, or abandoned operations do not pay a successful-completion share. A party that successfully retreats with collected loot retains the existing loot rules and pays the guild share only on the loot it actually brings out.
+- Reuse existing dungeon loot/chest and combat settlement paths; do not create a parallel loot system.
+
+### USER-SPECIFIED — Guild contracts and missions
+
+- Guilds can post country-wide quests/contracts that any eligible Adventurer party belonging to that same country can accept.
+- A guild can also issue a direct mission to one of its assigned parties, reusing the existing direct guild guest exploration/party-operation integration.
+- Guild contract reward/outlay scales with mission difficulty and target rank. Low-rank quests may be cheap; higher-rank targets should be meaningfully more expensive. Only higher-rank missions should normally require Gold; lower ranks can use Copper and Silver.
+- Mission types to support through existing systems:
+  - Investigate a missing Adventurer or party whose dungeon operation did not return and whose fate was not witnessed.
+  - Rescue an Adventurer known to have been captured.
+  - Dungeon sabotage: enter a dungeon to destroy/disarm as many traps as possible, prioritize trap objectives over fighting, and retreat at high danger.
+  - Dungeon clear.
+  - Dungeon intelligence/exploration.
+  - War recruitment for the host country, allowing Adventurer parties to join its war effort.
+  - Defend a country territory during war or against a hostile raid.
+  - Target assassination against a marked Demon Lord, Adventurer, or Demon Lord Vassal; prefer stealth-oriented parties and require stealth execution.
+  - High-value target elimination against a marked target without requiring stealth; its reward is lower than assassination.
+- Existing reputation and renown systems remain the progression/reward systems. Do not add guild promotions.
+- Guild-funded intelligence operations must update the country dossier/report store directly. The country is the intelligence owner, not the guild.
+
+### IMPLEMENTATION DISCOVERY — Existing systems to reuse
+
+- Persistent parties already have `countryId`, `guildId`, and `guildName`; party membership and whole-party migration already exist.
+- Guild integration currently lives under `world.intelligence.order.guilds` and `registerIntelligenceGuild`. Its current single numeric treasury must be extended to separate Gold/Silver/Copper; its `reports` array must stop receiving new intelligence copies.
+- Country intelligence already uses `world.intelligence.order.countries[countryId]`; country currency is currently stored on the persistent country record as `intelTreasury`, `intelSilver`, and `intelCopper`. Treat these existing fields as the country operating treasury for intelligence, diplomacy/war concessions, and guild funding rather than introducing a second country wallet.
+- The current country treasury initializer seeds a large square-root starting Gold balance. Replace the new-game default with the approved population-income economy; do not silently rewrite balances already present in saved games.
+- The world raid scheduler currently grows `country.raidTreasury` on a separate daily square-root formula and pays country-request rewards from it. Remove that parallel income path and fund country-wide guild requests from the issuing guild's treasury instead.
+- The world raid scheduler already has bounded country requests, eligible-party acceptance, deadlines, party dispatches, mission settlement, and reputation changes. Extend this path rather than create a second contract scheduler.
+- Actual dungeon combat already tracks collected chest loot in `combat.partyState.lootCollected`, records exploration observations to the country, and supports exploration, questing, captive rescue, and missing-Adventurer objectives. Extend these paths for guild settlement and requested missions.
+- Existing `finishAdventurerIntelOperation` and `recordDungeonExplorationIntel` add reports to the country and additionally copy them into `guild.reports`. New behavior must write only once to the country store.
+- Preserve any legacy guild-report data already present in older saves without generating new guild-level duplicates or destructively rewriting existing saved records.
+
+### PROPOSED IMPLEMENTATION DEFAULT — Requires approval
+
+The user specified the total monthly value, but not the mix of denominations minted as country income. Proposed default for new monthly income only:
+- Allocate 20% of income value to whole Gold coins, 30% to whole Silver coins, and the exact remaining value to Copper coins.
+- Use integer copper-value arithmetic and deterministic largest-remainder handling so the total always equals the monthly formula exactly.
+- Pay the 5% guild allocation from the current month's new Copper income as Copper, split evenly among guilds. This does not convert or rewrite any pre-existing balance; it simply defines the denomination in which the monthly guild grant is paid.
+- Do not auto-convert balances for quest/diplomacy affordability. A payment is recorded and deducted in its actual selected denomination; value comparison is used only where an action explicitly accepts equivalent denominations.
+- New country wallets start at zero and begin accruing on the first 30-day boundary; existing saved balances are preserved. Retire the old daily `raidTreasury` generation as a source of new money.
+
+### Proposed files and acceptance coverage — Pending approval
+
+- `engine.js`: country/guild treasury helpers, monthly income/funding, deterministic country guild creation and party assignment, migration/transfer reassignment, guild-funded direct operations, single-country intelligence writes, and 5% dungeon-loot settlement.
+- `world-raid-scheduler.js`: reuse the existing bounded request/accept/dispatch/resolve pipeline for guild-issued country contracts; pay rewards from the issuing guild wallet; remove the old daily country `raidTreasury` growth path; support the listed target/mission types and country-only eligibility.
+- `war-management.js` and its existing caller in `index.html` only where required to make human-country peace concessions use the same three-denomination country wallet and value rules; no guild screen or new guild UI.
+- `tests/intelligence-system.test.cjs`: change existing guild exploration assertions so reports/dossiers are written once to the country, not copied to guilds.
+- New focused guild-economy/contract tests and relevant existing party/war integration tests: 30-day/90-turn income cadence, population formula, guild-count thresholds, 5% guild allocation, three-currency value math and denomination preservation, party-to-home-country guild assignment including migration, guild-funded direct and country-wide quests, mission success/failure settlement, 5% per-denomination dungeon share, and absence of guild intelligence copies.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document the implemented boundary and verified outcomes after code approval and tests.
+
+**Save impact:** Additive guild wallet/assignment and monthly-processing state only; no save-version, IndexedDB schema, cloud protocol, or destructive migration change. Existing country currency balances and legacy guild records are preserved. Legacy `raidTreasury` is no longer a source of new funds after the feature is enabled.
+
+---
+
 ## Current task — Remove tactical reinforcement mechanics (2026-12-28)
 
 **Status:** Implemented and CI-verified on the feature branch; PR #47 is open and has not been merged.
