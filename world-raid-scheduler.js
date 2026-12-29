@@ -186,7 +186,7 @@
     if(!guilds.length)return null;
     const all=engineState?.world?.intelligence?.order?.guilds||{};
     const old=party.guildId?all[String(party.guildId)]:null;
-    if(old&&String(old.countryId)===String(country.id)){
+    if(old&&String(old.countryId)===String(country.id)&&list(country.guildIds).map(String).includes(String(old.id))){
       old.partyIds=list(old.partyIds);if(!old.partyIds.includes(String(party.id)))old.partyIds.push(String(party.id));
       party.guildName=old.name;return old;
     }
