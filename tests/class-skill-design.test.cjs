@@ -120,11 +120,11 @@ test("specialization preserves earned stat progression and applies queued Vetera
   assert.equal(unit.classProgression.previousClasses.length, 1);
   assert.ok(unit.classProgression.unlockedSkills.some(id => next.active.some(skill => skill.id === id)),
     "specialization grants the new class's first Active skill");
-  assert.equal(unit.classProgression.replacedSkillIds.length, 4,
-    "the accumulated 3-star and 6-star milestones replace all four original Active slots after specialization");
+  assert.equal(unit.classProgression.replacedSkillIds.length, 5,
+    "the accumulated 3-star, 6-star and 10-star milestones replace four Actives and the original Passive after specialization");
   assert.ok(oldActive.every(id => unit.classProgression.replacedSkillIds.includes(id)));
-  assert.equal(unit.classProgression.replacedSkillIds.includes(oldPassive[0]), false,
-    "the original Passive remains until the 10-star milestone applies");
+  assert.equal(unit.classProgression.replacedSkillIds.includes(oldPassive[0]), true,
+    "the 10-star milestone replaces the original Passive immediately after specialization");
   const usableActives = window.GameSkillSystem.getUnlockedSkills(unit, catalogue);
   assert.ok(usableActives.every(skill => skill.classId === next.classId),
     "replaced original-class Active skills are no longer usable");
