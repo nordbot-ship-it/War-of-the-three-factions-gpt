@@ -1,6 +1,9 @@
 ## Current task — First-year named story-character autobattle protection (2026-12-29)
 
-**Status:** Approved; implementation in progress.
+**Status:** Implemented and CI-validated on the feature branch; PR #55 is open and unmerged.
+**Pull request:** [#55 — Protect registered story characters from first-year autobattle deaths](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/55).
+**Validated commit:** `7cbbc6d4d950cf8b4a5de25c1d5755759793e352`.
+**GitHub Actions PR-head run #2126:** [Run 52625454421](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625454421) — **638 passed, 0 failed, 0 skipped**. JavaScript syntax and embedded `index.html` / `dev.html` script syntax checks passed.
 **Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
 **Feature branch:** `feature/story-character-autobattle-protection-20261229`.
 **Requirements source:** User's explicit instruction and correction in the 2026-12-29 conversation.
