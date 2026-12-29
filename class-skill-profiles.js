@@ -5156,7 +5156,7 @@
       personality:"calm / decisive / compassionate / disciplined",weaponTypes:["Staff","Wand"],
       stats:{Magic:"S",Mana:"A",Body:"S",Power:"D",Knowledge:"S"},priority:["Body","Magic","Knowledge","Mana","Power"],
       archetype:"surgery",types:["support","support","support","support","support","support","support","support","support","support"],
-      active:["Chakra Pulse","Mystic Palm Triage","Ten-Thousand-Hand Repair","Meridian Cleanse","Emergency Reanimation of the Downed","Cellular Renewal","Vital Point Stabilisation","Surgical Chakra Flow","Medical Barrier","Lasting Recovery Seal"],
+      active:["Chakra Pulse","Mystic Palm Triage","Ten-Thousand-Hand Repair","Meridian Cleanse","Downed Ally Stabilisation","Cellular Renewal","Vital Point Stabilisation","Surgical Chakra Flow","Medical Barrier","Lasting Recovery Seal"],
       passive:["Chakra Control","Anatomical Mastery","Triage Observation","Fine-Handed Healing","Meridian Diagnosis","Calm Under Pressure","Restorative Efficiency","Injury Memory","Patient Protection","Medical-Ninja Discipline"],
       ultimateNames:["Hundredfold Healing Seal","Medical Nerve Restoration","Five-Point Triage","The Unbroken Allied Line","Supreme Palm of Recovery"],
       scopes:"AAAAA",effects:["regenerating","cleansed","regenerating","cleansed","inspired","regenerating","cleansed","fortified","fortified","regenerating"],
@@ -5171,7 +5171,7 @@
       personality:"gentle / hopeful / steadfast / selfless",weaponTypes:["Staff","Wand"],
       stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"},priority:["Magic","Mana","Knowledge","Body","Power"],
       archetype:"divine_heal",types:["support","support","support","support","support","support","support","support","support","support"],
-      active:["Cure","Cura","Curaga","Esuna","Protect","Shell","Regen","Raise the Fallen (Downed Only)","Holy Ward","Benediction"],
+      active:["Cure","Cura","Curaga","Esuna","Protect","Shell","Regen","Downed Ally Recovery","Holy Ward","Benediction"],
       passive:["White-Magic Affinity","Restoration Potency","Cleanse Discipline","Protective Instinct","Mana Conservation","Sanctuary Awareness","Healing Precision","Blessing Duration","Gentle Resolve","White Mage's Oath"],
       ultimateNames:["Sanctuary of the White Star","Grand Curaga","Pure Light Benediction","Absolute Esuna","One Turn of Sanctuary"],
       scopes:"AAAAA",effects:["regenerating","regenerating","regenerating","cleansed","fortified","fortified","regenerating","inspired","fortified","cleansed"],
@@ -5261,7 +5261,7 @@
       personality:"charismatic / fearless / loyal / ambitious",weaponTypes:["Sword and Shield","Long Sword","War Hammer"],
       stats:{Magic:"B",Mana:"A",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"morale",types:["support","support","debuff","support","control","support","debuff","support","control","support"],
-      active:["Conqueror's Haki-like Presence","King's Rally","Intimidating Challenge","Unbroken Crew","Overwhelming Roar","Resolve Anchor","Enemy Nerve Break","Captain's Encouragement","Fearsome Advance","Sovereign Rally"],
+      active:["Conqueror's Presence","King's Rally","Intimidating Challenge","Unbroken Crew","Overwhelming Roar","Resolve Anchor","Enemy Nerve Break","Captain's Encouragement","Fearsome Advance","Sovereign Rally"],
       passive:["Supreme Confidence","Crew Loyalty","Morale Reading","Fear Resistance","Commanding Bearing","Rally Timing","Battlefield Presence","Unyielding Ambition","Ally Resolve","Conqueror's Will"],
       ultimateNames:["King's Advance","Conqueror's Presence","The Unbroken Fleet","Fear of the True King","Sovereign Will"],
       scopes:"AAHHA",effects:["rallied","encouraged","fearful","inspired","fearful","fortified","weakened","encouraged","suppressed","rallied"],
@@ -5419,7 +5419,6 @@
     }
   };
   if (typeof window !== "undefined") window.GameClassCatalogueExtension = classCatalogueExtension;
-  if (typeof module !== "undefined" && module.exports) module.exports.GameClassCatalogueExtension = classCatalogueExtension;
 
   if (typeof window !== "undefined") window.GameClassSkillProfiles = profiles;
   if (typeof module !== "undefined" && module.exports) module.exports = profiles;
