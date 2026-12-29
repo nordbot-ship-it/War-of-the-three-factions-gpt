@@ -130,8 +130,12 @@ function fixture(options = {}) {
   const party = makeParty("p1", "c1", ["m1", "m2"], {
     nextWorldDecisionDay: options.partyNextDecisionDay ?? 1,
     worldTileId: options.partyOrigin || "A",
+    guildId: "c1-guild-1",
+    guildName: "Source Guild",
     ...options.partyOverrides
   });
+  source.guildIds = ["c1-guild-1"];
+  target.guildIds = ["c2-guild-1"];
   source.partyIds = ["p1"];
   source.adventurerIds = ["m1", "m2"];
   const leaderTraits = {
@@ -160,6 +164,15 @@ function fixture(options = {}) {
       order: {
         threat: { value: 0 },
         namedAdventurers: registry,
+        intelligence: {
+          order: {
+            countries: {},
+            guilds: {
+              "c1-guild-1": { id:"c1-guild-1", name:"Source Guild", countryId:"c1", treasury:0, silver:0, copper:Math.max(0,Number(options.sourceGuildCopper)||0), partyIds:["p1"] },
+              "c2-guild-1": { id:"c2-guild-1", name:"Target Guild", countryId:"c2", treasury:0, silver:0, copper:Math.max(0,Number(options.targetGuildCopper)||0), partyIds:[] }
+            }
+          }
+        },
         countries: {
           Source: {
             relationships: { ...(options.sourceRelationships || {}) },
@@ -486,6 +499,7 @@ test("countries can offer a paid voluntary expedition contract that parties may 
   const game = fixture({
     sourceReputation: 80,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     sourceCountry: { nextRaidDecisionDay: 1 },
     partyNextDecisionDay: 1,
     partyOverrides: { reputation: 80 },
@@ -503,7 +517,9 @@ test("countries can offer a paid voluntary expedition contract that parties may 
   assert.ok(request);
   assert.equal(request.type, "offer");
   assert.equal(request.status, "accepted");
-  assert.ok(request.rewardZenny > 0);
+  assert.ok(request.rewardAmount > 0);
+  assert.equal(request.rewardCurrency, "copper");
+  assert.equal(request.guildId, "c1-guild-1");
   assert.ok(game.source.reputation > 80);
   assert.ok(game.party.reputation > 80);
   assert.ok(game.party.fame > 10);
@@ -515,6 +531,7 @@ test("a successful country contract pays its reserved reward and records the ope
   const game = fixture({
     sourceReputation: 100,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     sourceCountry: { nextRaidDecisionDay: 1 },
     partyNextDecisionDay: 1,
     partyOverrides: { reputation: 100 },
@@ -531,12 +548,13 @@ test("a successful country contract pays its reserved reward and records the ope
   assert.equal(request.status, "accepted");
   const operationId = request.operationId;
   assert.ok(operationId);
-  const reservedTreasury = game.source.raidTreasury;
-  const reward = request.rewardZenny;
+  const guild = game.engineState.world.intelligence.order.guilds[request.guildId];
+  const reservedGuildCopper = guild.copper;
+  const reward = request.rewardAmount;
   const result = Scheduler.resolveOperation(game.world, game.engineState, operationId, { success: true, day: 3 });
   assert.equal(result.status, "resolved");
-  assert.equal(game.party.rewardBalanceZenny, reward);
-  assert.equal(game.source.raidTreasury, reservedTreasury);
+  assert.equal(game.party.rewardBalanceCopper, reward);
+  assert.equal(guild.copper, reservedGuildCopper);
   assert.equal(request.status, "completed");
   assert.equal(game.party.worldRaidStatus, "idle");
   assert.equal(game.party.nextWorldDecisionDay, 8);
@@ -546,6 +564,7 @@ test("a failed rewarded contract returns its reserved reward to the country", ()
   const game = fixture({
     sourceReputation: 100,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     sourceCountry: { nextRaidDecisionDay: 1 },
     partyNextDecisionDay: 1,
     partyOverrides: { reputation: 100 },
@@ -559,12 +578,13 @@ test("a failed rewarded contract returns its reserved reward to the country", ()
   const seed = findSeed("p1|request|country-request-1", value => value < 0.5);
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
   const request = game.world.expeditions.scheduler.requests[0];
-  const reservedTreasury = game.source.raidTreasury;
-  const reward = request.rewardZenny;
+  const guild = game.engineState.world.intelligence.order.guilds[request.guildId];
+  const reservedGuildCopper = guild.copper;
+  const reward = request.rewardAmount;
   assert.ok(reward > 0);
   Scheduler.resolveOperation(game.world, game.engineState, request.operationId, { success: false, day: 3 });
-  assert.equal(game.source.raidTreasury, reservedTreasury + reward);
-  assert.equal(game.party.rewardBalanceZenny, 0);
+  assert.equal(guild.copper, reservedGuildCopper, "Failure refunds the issuing guild's original denomination.");
+  assert.equal(game.party.rewardBalanceCopper, 0);
 });
 
 test("an aggressive country can force a party to defend an important city and loses reputation", () => {
@@ -594,6 +614,7 @@ test("refusing an urgent voluntary defense request damages party reputation", ()
   const game = fixture({
     sourceReputation: 0,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     aggression: 20,
     partyNextDecisionDay: 999,
     partyOverrides: { reputation: 20, fame: 0, renown: 0 },
