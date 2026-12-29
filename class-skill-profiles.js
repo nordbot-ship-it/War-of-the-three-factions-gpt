@@ -966,7 +966,7 @@
     "category": "Healer",
     "focus": "spirit-guided recovery; soul repair and protective spirit wards",
     "prohibited": "No physical weapon attacks or offensive spirit mage pool",
-    "ultimate": "Choir of Returning Souls: restore fallen allies within the battle's valid recovery rules"
+    "ultimate": "Choir of the Living: restore downed allies and cleanse spiritual afflictions"
   },
   "regenerator": {
     "className": "Regenerator",
@@ -1015,14 +1015,14 @@
     "category": "Healer",
     "focus": "soul restoration; mend spiritual damage and clear soul-afflictions",
     "prohibited": "No physical attacks or necromantic offensive damage",
-    "ultimate": "Soul's Homecoming: restore a chosen fallen ally's spirit and return them to battle"
+    "ultimate": "Soul Stitch: restore a downed ally and repair spiritual injuries and afflictions"
   },
   "resurrectionist": {
     "className": "Resurrectionist",
     "category": "Healer",
-    "focus": "revival rites; recover downed allies and prevent permanent loss in combat",
+    "focus": "emergency recovery rites; stabilize downed allies and prevent permanent loss without resurrecting the dead",
     "prohibited": "No physical attacks or offensive magic",
-    "ultimate": "Second Dawn: revive all eligible fallen allies under the battle's revival limits"
+    "ultimate": "Second Wind: restore all eligible downed allies to fighting condition"
   },
   "nature_s_hand": {
     "className": "Nature's Hand",
@@ -1050,7 +1050,7 @@
     "category": "Healer",
     "focus": "miraculous healing; protection from death and extraordinary recovery",
     "prohibited": "No weapon damage or offensive mage attacks",
-    "ultimate": "Miracle of the Living: reverse a decisive allied defeat within explicit battle limits"
+    "ultimate": "Grace of the Living: prevent a downed ally from being lost and restore the allied party"
   },
   "life_sage": {
     "className": "Life Sage",
@@ -1062,16 +1062,16 @@
   "miracle_worker": {
     "className": "Miracle Worker",
     "category": "Healer",
-    "focus": "improbable saves; emergency revival and status reversal",
+    "focus": "improbable saves; emergency stabilization, injury recovery and status reversal",
     "prohibited": "No physical damage or mage artillery",
-    "ultimate": "The Impossible Answer: reverse one otherwise decisive combat outcome for the allies"
+    "ultimate": "The Impossible Answer: stabilize the most critically wounded ally and restore them to fighting condition"
   },
   "soul_redeemer": {
     "className": "Soul Redeemer",
     "category": "Healer",
     "focus": "soul release and redemption; recover corrupted or damaged spirits",
     "prohibited": "No physical attacks or curse damage",
-    "ultimate": "Redemption of Every Soul: free and restore every eligible allied soul in the battle"
+    "ultimate": "Cleansing of Every Soul: remove soul-afflictions and restore the allied party"
   },
   "avatar_of_life": {
     "className": "Avatar of Life",
