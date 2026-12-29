@@ -164,15 +164,6 @@ function fixture(options = {}) {
       order: {
         threat: { value: 0 },
         namedAdventurers: registry,
-        intelligence: {
-          order: {
-            countries: {},
-            guilds: {
-              "c1-guild-1": { id:"c1-guild-1", name:"Source Guild", countryId:"c1", treasury:0, silver:0, copper:Math.max(0,Number(options.sourceGuildCopper)||0), partyIds:["p1"] },
-              "c2-guild-1": { id:"c2-guild-1", name:"Target Guild", countryId:"c2", treasury:0, silver:0, copper:Math.max(0,Number(options.targetGuildCopper)||0), partyIds:[] }
-            }
-          }
-        },
         countries: {
           Source: {
             relationships: { ...(options.sourceRelationships || {}) },
@@ -185,6 +176,15 @@ function fixture(options = {}) {
           }
         },
         dungeons: {}
+      },
+      intelligence: {
+        order: {
+          countries: {},
+          guilds: {
+            "c1-guild-1": { id:"c1-guild-1", name:"Source Guild", countryId:"c1", treasury:0, silver:0, copper:Math.max(0,Number(options.sourceGuildCopper)||0), partyIds:["p1"] },
+            "c2-guild-1": { id:"c2-guild-1", name:"Target Guild", countryId:"c2", treasury:0, silver:0, copper:Math.max(0,Number(options.targetGuildCopper)||0), partyIds:[] }
+          }
+        }
       }
     }
   };
