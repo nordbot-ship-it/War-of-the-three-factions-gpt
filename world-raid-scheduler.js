@@ -1591,6 +1591,73 @@
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
         continue;
       }
+      if(operation.mission==="dungeon_sabotage"){
+        operation.autoResolveAttemptDay=day;
+        const rooms=list(site?.rooms||site?.dungeon?.rooms);
+        const trapRooms=rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
+          (String(room.template||"").startsWith("trap_")||room.kind==="trap"));
+        const trapCount=Math.max(0,number(site?.trapCount),trapRooms.length);
+        const members=attacker.members;
+        const partyStealth=members.length?members.reduce((sum,member)=>{
+          const tactical=member.playstyle?.tactical||member.veterancyPersonality?.tactical||{};
+          const className=String(member.className||member.class||"");
+          const archetypeBonus=/(assassin|rogue|ninja|thief|shadow|infiltrat)/i.test(className)?25:0;
+          return sum+clamp(number(member.stealthPreference,number(tactical.stealth_preference,50))+archetypeBonus,0,100);
+        },0)/members.length:0;
+        const partyRank=partyRankScore(attacker.party||registry?.parties?.[String(operation.partyId)],registry);
+        const targetRank=siteRankScore(site);
+        const successChance=clamp(72+(partyRank-targetRank)*5+(partyStealth-50)*.25-targetRank*2,10,95);
+        const succeeded=trapCount>0&&roll(world,String(operation.id)+"|dungeon-sabotage",day)*100<successChance;
+        const trapsDestroyed=succeeded?Math.min(trapCount,Math.max(1,Math.floor(1+members.length/3+partyStealth/25+partyRank/2))):0;
+        if(trapsDestroyed>0){
+          let remainingToDisable=trapsDestroyed;
+          for(const room of trapRooms){
+            if(remainingToDisable<=0)break;
+            room.disabled=true;room.destroyed=true;room.disarmed=true;room.trapActive=false;
+            remainingToDisable--;
+          }
+          site.trapCount=Math.max(0,trapCount-trapsDestroyed);
+          site.sabotagedTrapCount=Math.max(0,number(site.sabotagedTrapCount))+trapsDestroyed;
+          site.lastSabotageDay=day;
+          if(site.dungeon?.rooms)site.dungeon.rooms=list(site.dungeon.rooms).map(room=>{
+            const updated=trapRooms.find(item=>String(item.id)===String(room.id));
+            return updated?clone(updated):room;
+          });
+        }
+        const intelRoot=engineState?.world?.intelligence||(engineState.world.intelligence={});
+        intelRoot.order=intelRoot.order||{countries:{}};
+        intelRoot.order.countries=intelRoot.order.countries||{};
+        const intel=intelRoot.order.countries[String(operation.countryId)]||(intelRoot.order.countries[String(operation.countryId)]={
+          countryId:String(operation.countryId),reports:[],dossiers:{dungeons:{},countries:{},parties:{},prisoners:{}},
+          codex:{bestiary:[],mechanics:[]},lastReportTurn:0
+        });
+        intel.reports=list(intel.reports);
+        const reportId="guild-sabotage-"+String(operation.id);
+        if(!intel.reports.some(report=>String(report.id)===reportId)){
+          const report={id:reportId,turn:number(engineState.meta?.turn,day*3),day,confidence:Math.round(successChance),verified:false,
+            type:"dungeon_sabotage",title:String(site?.name||"Dungeon")+" sabotage report",
+            summary:succeeded?party.name+" sabotaged "+trapsDestroyed+" trap(s) and returned. "+Math.max(0,number(site.trapCount))+" trap(s) remain active.":
+              party.name+" withdrew without disabling traps in "+String(site?.name||"the assigned dungeon")+".",
+            source:party.name,sourceType:"guild mission",targetType:"dungeon",targetId:String(site?.id||operation.targetSiteId),
+            partyId:party.id,guildId:operation.guildId||party.guildId||null,objective:"dungeon_sabotage",
+            facts:[{key:"trap_sabotage",value:succeeded?"Disabled "+trapsDestroyed+" trap(s); "+Math.max(0,number(site.trapCount))+" remain.":"The party withdrew without disabling traps.",turn:number(engineState.meta?.turn,day*3),confidence:Math.round(successChance),verified:false}],
+            staleAfterTurns:36};
+          intel.reports.unshift(report);if(intel.reports.length>100)intel.reports.length=100;
+          const dossier=intel.dossiers.dungeons[String(site?.id||operation.targetSiteId)]||(intel.dossiers.dungeons[String(site?.id||operation.targetSiteId)]={id:String(site?.id||operation.targetSiteId),name:site?.name||"Unknown dungeon",level:0,facts:[]});
+          dossier.facts=list(dossier.facts);
+          dossier.facts.push({key:"trap_sabotage",value:report.facts[0].value,turn:report.turn,confidence:report.confidence,verified:false});
+          if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
+          dossier.lastUpdatedTurn=report.turn;dossier.confidence=report.confidence;dossier.level=Math.min(5,Math.max(1,number(dossier.level)));
+          intel.lastReportTurn=report.turn;
+        }
+        const resolved=resolveOperation(world,engineState,operation.id,{
+          success:succeeded,day,outcome:succeeded?"sabotage_complete":"sabotage_retreat",trapsDestroyed,
+          reputationLoss:0,battleReport:{mission:"dungeon_sabotage",success:succeeded,retreated:!succeeded,
+            trapsDestroyed,remainingTraps:Math.max(0,number(site?.trapCount)),successChance}
+        });
+        completed.push({operationId:operation.id,success:succeeded,mission:"dungeon_sabotage",trapsDestroyed,result:resolved});
+        continue;
+      }
       let operationWar=null;
       if(operation.warId&&warManagement){
         operationWar=warManagement.getWar(world,operation.warId,currentTurn);
