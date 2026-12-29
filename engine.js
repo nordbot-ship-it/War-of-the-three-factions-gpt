@@ -9222,13 +9222,6 @@ function blockRatingFor(unit,category="melee") {
       log(actor.name+" invoked "+skill.name+" and deployed "+result.summoned+" Shadows from the unsummoned pool.");
       return {handled:true,damage:0,target:actor,summoned:result.summoned};
     }
-    if(kind==="singularity_limitless"){
-      const duration=Math.max(1,Number(effect.duration)||4),stun=Math.max(1,Number(effect.stunDuration)||3);
-      actor.invulnerableUntilTurn=b.turn+duration;
-      for(const foe of hostiles)applySkillStatusEffect(foe,{key:"stunned",chance:1,duration:stun},skill,actor,b,s);
-      log(actor.name+" invoked Limitless; attacks cannot harm the caster and all visible enemies are stunned.");
-      return {handled:true,damage:0,target:actor};
-    }
     if(kind==="seal_throne_revival"||kind==="divine_beast_resurrection"){
       let revived=0,totalDamage=0;
       const canResurrectDead=kind==="divine_beast_resurrection"&&effect.resurrectDead===true;
@@ -9409,6 +9402,9 @@ function blockRatingFor(unit,category="melee") {
       for(const foe of hostiles){
         if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>radius||foe.status!=="active")continue;
         for(const key of applied)try{applySkillStatusEffect(foe,{key,duration:Math.max(1,Number(effect.duration)||2),chance:1},skill,actor,b);}catch(error){}
+      }
+      if(Number(effect.invulnerabilityDuration)>0){
+        actor.invulnerableUntilTurn=Math.max(Number(actor.invulnerableUntilTurn)||0,b.turn+Math.max(1,Math.floor(Number(effect.invulnerabilityDuration))));
       }
       if(effect.persistent===true){
         b.classSkillDomains=Array.isArray(b.classSkillDomains)?b.classSkillDomains:[];
