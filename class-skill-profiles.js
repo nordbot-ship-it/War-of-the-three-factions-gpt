@@ -3307,6 +3307,17 @@
   Object.assign(classMechanicProfiles.singularity_sovereign,{weaponTypes:["Staff"]});
   Object.assign(classMechanicProfiles.black_swordsman,{weaponTypes:["Great Sword"]});
   Object.assign(classMechanicProfiles.arbiter_of_the_covenant,{weaponTypes:["Staff"],ultimateScopes:"SSSSS"});
+  classMechanicProfiles.barren_fang = {...(classMechanicProfiles.barren_fang||{}),dualWieldWeaponTypes:["Long Sword","Long Sword"],leftHandSkillSlots:[2,4,7],weaponTypes:["Long Sword"]};
+  classMechanicProfiles.sword_god = {...(classMechanicProfiles.sword_god||{}),dualWieldWeaponTypes:["Long Sword","Long Sword"],leftHandSkillSlots:[1,3,5],weaponTypes:["Long Sword"],affinity:"fire",ultimateScopes:"HHHH1"};
+  classMechanicProfiles.menace = {...(classMechanicProfiles.menace||{}),dualWieldWeaponTypes:["Pistol","Axe"],leftHandSkillSlots:[5,6],weaponTypes:["Pistol"],affinity:"air"};
+  classMechanicProfiles.black_swordsman = {...(classMechanicProfiles.black_swordsman||{}),weaponTypes:["Great Sword"]};
+  classMechanicProfiles.shadow_monarch = {...(classMechanicProfiles.shadow_monarch||{}),weaponTypes:["Dagger"],affinity:"dark"};
+  classMechanicProfiles.divine_sacred_beast = {...(classMechanicProfiles.divine_sacred_beast||{}),weaponTypes:["Staff"],affinity:"light"};
+  classMechanicProfiles.seal_knight_of_the_throne = {...(classMechanicProfiles.seal_knight_of_the_throne||{}),weaponTypes:["Sword and Shield"],affinity:"light"};
+  classMechanicProfiles.tang_sect = {...(classMechanicProfiles.tang_sect||{}),weaponTypes:["War Hammer"]};
+  classMechanicProfiles.harbinger_of_annihilation = {...(classMechanicProfiles.harbinger_of_annihilation||{}),weaponTypes:["Staff"],affinity:"dark"};
+  classMechanicProfiles.singularity_sovereign = {...(classMechanicProfiles.singularity_sovereign||{}),weaponTypes:["Staff"]};
+  classMechanicProfiles.arbiter_of_the_covenant = {...(classMechanicProfiles.arbiter_of_the_covenant||{}),weaponTypes:["Staff"],ultimateScopes:"SSSSS"};
   for (const [id, patch] of Object.entries(classMechanicProfiles)) {
     profiles[id] = profiles[id] || {};
     profiles[id].skillOverrides = patch;
