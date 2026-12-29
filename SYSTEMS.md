@@ -465,6 +465,8 @@ Intelligence is event-driven and separated by knowledge owner. Demon Lord report
 - Successful dungeon operations with retained loot transfer 5% of Gold, Silver, and Copper earnings separately to the party's assigned guild; the remainder is recorded on the party reward balances. Failed/wiped operations do not settle a guild share. The settlement is guarded against duplicate processing.
 - Guilds have no management screen, guild rank/promotion ladder, autonomous members, or independent intelligence archive. Reputation and Renown remain the existing advancement systems.
 
+**Guild mission coverage:** guilds support the existing direct timed intelligence/scouting operation and real dungeon operation paths. Missing-Adventurer investigation and captive rescue reuse existing intelligence/prisoner objectives. Dungeon clearing, exploration/intelligence, and trap sabotage reuse the existing dungeon engine; trap sabotage is also available through country-wide guild-funded requests and resolves as a stealth/danger operation without a tactical battle. Existing country urgent-response and war-party deployment systems remain responsible for territorial defence and war deployment. A separate guild-funded war-recruitment contract and the marked-target assassination/high-value-target mission types are not yet implemented.
+
 ### Dungeon trap detection, disarming, and triggering
 
 Trap corridors use the same horizontal/vertical movement rules as ordinary corridors. Detection is checked lazily: a party only evaluates trap-detection chance when at least one living member is orthogonally adjacent to an active, still-unknown trap. If no unknown trap is adjacent, the engine does not calculate detection chance or spend random rolls on that turn.
