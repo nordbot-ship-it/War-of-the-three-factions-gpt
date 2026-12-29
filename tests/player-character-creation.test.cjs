@@ -260,7 +260,7 @@ test("player initialization rejects blank names, invalid genders, and skills out
     name: "Valid Name",
     gender: "Male",
     startingSkillId: "not-an-aura-knight-active-skill"
-  }), /not in the S+-rank Aura Knight active-skill pool/);
+  }), /not in the S\+-rank Aura Knight active-skill pool/);
 });
 
 test("legacy and direct engine initialization without a profile keeps its safe defaults", () => {
