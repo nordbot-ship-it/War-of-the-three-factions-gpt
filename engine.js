@@ -3734,6 +3734,88 @@
     // regardless of whether the source technique is tagged as magical or physical.
     return Math.max(1,Math.round(base*manaEffectDurationMultiplier(actor)));
   }
+  function activeArbiterRestrictions(unit,turn){
+    return (Array.isArray(unit?.arbiterRestrictions)?unit.arbiterRestrictions:[])
+      .filter(entry=>Number(entry.expiresAtTurn)>=Number(turn||0));
+  }
+  function arbiterCombatModifiers(unit,turn){
+    const entries=activeArbiterRestrictions(unit,turn);
+    return {
+      damageMultiplier:entries.reduce((value,entry)=>value*Math.max(0,Number(entry.damageMultiplier)||1),1),
+      staminaCostMultiplier:entries.reduce((value,entry)=>value*Math.max(.2,Number(entry.staminaCostMultiplier)||1),1),
+      bpCostMultiplier:entries.reduce((value,entry)=>value*Math.max(0,Number(entry.bpCostMultiplier)||1),1),
+      evasionMultiplier:entries.reduce((value,entry)=>value*Math.max(0,Number(entry.evasionMultiplier??1)),1),
+      accuracyBonus:entries.reduce((value,entry)=>value+(Number(entry.accuracy)||0),0),
+      damageReduction:clamp(entries.reduce((value,entry)=>value+Math.max(0,Number(entry.damageReduction)||0),0),0,.9)
+    };
+  }
+  function moonGodInfinite(unit,turn){return Number(unit?.moonGodFullMoonUntilTurn)>=Number(turn||0)&&unit?.moonGodFullMoonOwner===unit?.id;}
+  function isCombatInvulnerable(unit,turn){
+    return Number(unit?.invulnerableUntilTurn)>=Number(turn||0)||
+      Number(unit?.moonGodFullMoonUntilTurn)>=Number(turn||0)&&unit?.moonGodFullMoonOwner===unit?.id;
+  }
+  function combatOutgoingDamageMultiplier(attacker,target,turn){
+    const own=arbiterCombatModifiers(attacker,turn);
+    const incomingPenalty=Number(target?.arbiterIncomingDamageMultiplierUntilTurn)>=Number(turn||0)
+      ?Math.max(0,Number(target.arbiterIncomingDamageMultiplier)||1):1;
+    const moon=moonGodInfinite(attacker,turn)?2:1;
+    const sacrifice=Number(attacker?.arbiterEqualSacrificeUntilTurn)>=Number(turn||0)?1.5:1;
+    return own.damageMultiplier*incomingPenalty*moon*sacrifice;
+  }
+  function combatIncomingDamageMultiplier(target,attacker,turn){
+    if(isCombatInvulnerable(target,turn))return 0;
+    const mods=arbiterCombatModifiers(target,turn);
+    let multiplier=1-mods.damageReduction;
+    if(Number(target?.moonGodFullMoonUntilTurn)>=Number(turn||0)&&target?.moonGodFullMoonOwner===target?.id){
+      const frontal=attacker?.position&&target?.position&&!isBehindFacing(target.position,target.facing||"N",attacker.position);
+      multiplier*=frontal?.1:.8;
+    }
+    return Math.max(0,multiplier);
+  }
+  function applyArbiterSkillTerms(target,skill,actor,b){
+    if(!target||!skill||!b)return;
+    const restriction=skill.allyRestriction;
+    if(restriction&&typeof restriction==="object"){
+      const duration=Math.max(1,Math.floor(Number(restriction.duration)||2));
+      target.arbiterRestrictions=Array.isArray(target.arbiterRestrictions)?target.arbiterRestrictions:[];
+      target.arbiterRestrictions=target.arbiterRestrictions.filter(item=>Number(item.expiresAtTurn)>=b.turn);
+      target.arbiterRestrictions.push({...restriction,ownerId:actor?.id||null,expiresAtTurn:b.turn+duration});
+    }
+    if(Number(skill.allyDamagePenalty)>0){
+      target.arbiterIncomingDamageMultiplier=clamp(1-Number(skill.allyDamagePenalty),0,1);
+      target.arbiterIncomingDamageMultiplierUntilTurn=b.turn+Math.max(1,Math.floor(Number(skill.allyDamagePenaltyDuration)||2));
+    }
+  }
+  function tickMoonGodDomain(s,b){
+    const domain=b?.moonGodDomain;if(!domain)return;
+    const owner=(s.units||[]).find(unit=>unit.id===domain.ownerId)||b.enemies?.find(unit=>unit.id===domain.ownerId)||null;
+    if(!owner||!["active","downed"].includes(owner.status)){b.moonGodDomain=null;return;}
+    if(domain.fullMoonTurnsRemaining>0){
+      domain.fullMoonTurnsRemaining--;
+      if(domain.fullMoonTurnsRemaining<=0){
+        owner.moonGodFullMoonUntilTurn=0;delete owner.moonGodFullMoonOwner;
+        b.moonGodDomain=null; b.log.unshift("Moon God Domain's Full Moon phase has ended.");
+      }
+      return;
+    }
+    const roll=1+Math.floor(Math.random()*100);
+    if(roll<=33)domain.phase++;
+    else if(roll>=68)domain.phase--;
+    if(domain.phase<0){
+      owner.moonGodFullMoonUntilTurn=0;delete owner.moonGodFullMoonOwner;
+      b.moonGodDomain=null;b.log.unshift("Moon God Domain regressed below its starting phase and collapsed.");
+      return;
+    }
+    if(domain.phase>=3){
+      domain.phase=3;domain.fullMoonTurnsRemaining=3;
+      owner.moonGodFullMoonOwner=owner.id;owner.moonGodFullMoonUntilTurn=b.turn+3;
+      owner.stamina=effectiveMaxStamina(owner);owner.mana=effectiveMaxMana(owner);
+      applyStatusEffect(owner,"inspired",{duration:3,source:"moon_god_domain",turn:b.turn});
+      b.log.unshift("Moon God Domain reached Full Moon: the Seal Knight's Mana and Stamina are unlimited for three turns.");
+    }else{
+      b.log.unshift("Moon God Domain "+["Waxing Crescent","First Quarter","Waxing Gibbous"][domain.phase]+" (roll "+roll+").");
+    }
+  }
   function applySkillStatusEffect(target,effect,skill,actor,b,gameState=null){
     if(!target||!effect?.key)return {applied:null,durationDelta:0};
     const action=String(skill?.actionType||"").toLowerCase();
