@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
 
 global.window = {
   GameItemCatalog: {
@@ -9,18 +12,14 @@ global.window = {
     createInstance: () => null,
     recipes: {}
   },
-  GameSkillCatalogue: {
-    classes: Object.fromEntries(["F", "E", "D", "C", "B", "A"].map(rank => [rank, {
-      classId: "test-" + rank,
-      className: "Test " + rank + " Class",
-      rank,
-      category: "Physical Fighter"
-    }]))
-  }
 };
 
 require("../data/monster_catalogue.js");
+require("../class-skill-profiles.js");
 require("../skill-system.js");
+const encodedClasses = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
+const classSource = JSON.parse(zlib.gunzipSync(Buffer.from(encodedClasses, "base64")).toString("utf8"));
+window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 require("../engine.js");
 const E = window.GameEngine;
 
@@ -53,20 +52,22 @@ test("country rosters use the 0.05% field-population test setting and one year-o
   assert.equal(fieldMembers.length, 10);
   assert.ok(fieldMembers.every(member => member.level === 1));
   assert.ok(fieldMembers.every(member => member.classRank !== "S"));
-  assert.ok(fieldMembers.every(member => member.overallRank === "F"));
+  assert.ok(fieldMembers.every(member => member.overallRank === E.calculateCharacterOverallRank(member)));
+  assert.ok(fieldMembers.every(member =>
+    JSON.stringify(member.statRanks) === JSON.stringify(window.GameSkillCatalogue.classes[member.classProgression.currentClassId].statRanks)));
   assert.ok(fieldMembers.every(member => !("personality" in member)));
   assert.ok(fieldMembers.every(member => !("disloyalty" in member)));
 
   const head = registry.governmentHeads[country.governmentHeadId];
   assert.ok(head, "each populated country should have one designated head of government");
   assert.equal(head.classRank, "S");
-  assert.equal(head.overallRank, "S");
-  assert.equal(head.rank, "S");
+  assert.equal(head.overallRank, E.calculateCharacterOverallRank(head));
+  assert.equal(head.rank, head.overallRank);
+  assert.deepEqual(head.statRanks, window.GameSkillCatalogue.classes[head.classProgression.currentClassId].statRanks);
   assert.equal(head.level, 1);
   assert.equal(head.status, "government");
   assert.equal(head.partyId, null);
-  assert.equal(Object.values(head.statRanks).filter(rank => rank === "S").length, 2);
-  assert.equal(E.calculateCharacterOverallRank(head), "S");
+  assert.equal(E.calculateCharacterOverallRank(head), head.overallRank);
 
   const small = registry.countries["small-country"];
   assert.equal(small.activeAdventurerCount, 0, "the roster must not exceed 0.05% just to force a party");
@@ -170,7 +171,8 @@ test("death promotes a random F–A reserve member and preserves party-size and 
   const replacement = updated.memberIds.map(id => registry.adventurers[id]).find(member => !originalMemberIds.has(member.id));
   assert.ok(replacement);
   assert.ok(["F", "E", "D", "C", "B", "A"].includes(replacement.classRank));
-  assert.equal(replacement.overallRank, "F");
+  assert.equal(replacement.overallRank, E.calculateCharacterOverallRank(replacement));
+  assert.deepEqual(replacement.statRanks, window.GameSkillCatalogue.classes[replacement.classProgression.currentClassId].statRanks);
   assert.ok(!("personality" in replacement));
   assert.ok(!("disloyalty" in replacement));
   assert.equal(result.replacements, 1);
