@@ -3075,7 +3075,7 @@
     const evolvedForms=deferCreatureEvolution?[]:advanceCreatureEvolution(character);
     const unlockedUltimateSkillId=unlockCreatureUltimate(character);
     if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
-    if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue&&character.classProgression){
+    if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue?.classes?.[character.classProgression?.currentClassId]&&character.classProgression){
       const oldClassId=character.classProgression.currentClassId;
       window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
       if(oldClassId!==character.classProgression.currentClassId){
