@@ -672,7 +672,9 @@
       });
     }
     for(const ultimate of ultimates)ultimate.description=describeUltimateSkill(ultimate);
+    const hasAuthoredStats=!!(profile.statRanks&&Array.isArray(profile.statInvestmentPriority));
     return {classId:id,className:name,category,rank,active,passive:passives,ultimates,
+      ...(hasAuthoredStats?{statRanks:{...profile.statRanks},statInvestmentPriority:profile.statInvestmentPriority.slice()}:{}),
       preferredWeaponTypes:preferredWeaponTypesForClass({...c,category}),
       skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{})},
       skillIdentity:{focus:profile.focus,prohibited:profile.prohibited,ultimate:profile.ultimate,archetype}};
@@ -881,8 +883,10 @@
       }else rollSpecialization(unit,catalogue);
       return advance(unit,level,catalogue);
     }
-    if(level>=100&&!p.unlockedUltimates.length){const pool=Array.isArray(roster.ultimates)?roster.ultimates:(catalogue.ultimates[roster.classId]||catalogue.ultimates[roster.category]||[]);const u=pick(pool,hashSeed(unit.id+":ultimate:"+roster.classId),p.unlockedUltimates);if(u)p.unlockedUltimates.push(u.id);}
-    return {progression:JSON.parse(JSON.stringify(p)),newSkills:p.unlockedSkills.filter(id=>!beforeSkills.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.filter(id=>!beforePassives.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.filter(id=>!beforeUltimates.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean)};
+    if(level>=100&&!p.unlockedUltimates.some(id=>findSkill(catalogue,id)?.classId===roster.classId)){const pool=Array.isArray(roster.ultimates)?roster.ultimates:(catalogue.ultimates[roster.classId]||catalogue.ultimates[roster.category]||[]);const u=pick(pool,hashSeed(unit.id+":ultimate:"+roster.classId),p.unlockedUltimates);if(u)p.unlockedUltimates.push(u.id);}
+    if(unit.isAdventurer===true||unit.isNamedAdventurer===true)applyAdventurerVeterancyReplacements(unit,catalogue);
+    const usableSkillIds=p.unlockedSkills.filter(id=>!new Set(p.replacedSkillIds||[]).has(id));
+    return {progression:JSON.parse(JSON.stringify(p)),newSkills:usableSkillIds.filter(id=>!beforeSkills.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),newPassives:p.unlockedPassives.filter(id=>!beforePassives.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean),ultimate:p.unlockedUltimates.filter(id=>!beforeUltimates.has(id)).map(id=>findSkill(catalogue,id)).filter(Boolean)};
   }
   function findSkill(catalogue,id){for(const r of Object.values(catalogue.classes||{})){const found=[...r.active,...r.passive,...(r.ultimates||[])].find(s=>s.id===id);if(found)return found;}for(const pool of Object.values(catalogue.ultimates||{})){const found=pool.find(s=>s.id===id);if(found)return found;}return null;}
   function getUnlockedSkills(character,catalogue){
@@ -894,8 +898,61 @@
       const pool=[...active,...veteran,...ultimate],byId=new Map(pool.map(skill=>[skill.id,skill]));
       return ids.map(id=>byId.get(id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
     }
-    const p=character?.classProgression||{},ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])];
+    const p=character?.classProgression||{},replaced=new Set(p.replacedSkillIds||[]),
+      ids=[...new Set([...(p.unlockedSkills||[]),...(p.unlockedUltimates||[])])].filter(id=>!replaced.has(id));
     return ids.map(id=>findSkill(catalogue,id)).filter(skill=>skill&&(skill.kind==="active"||skill.kind==="ultimate"));
+  }
+  function getUnlockedPassives(character,catalogue){
+    const p=character?.classProgression||{},replaced=new Set(p.replacedSkillIds||[]);
+    return [...new Set(p.unlockedPassives||[])].filter(id=>!replaced.has(id))
+      .map(id=>findSkill(catalogue,id)).filter(skill=>skill&&skill.kind==="passive");
+  }
+  function calculateOverallRankFromStatRanks(statRanks={}){
+    const order=["F","E","D","C","B","A","S"];
+    const values=["Magic","Mana","Body","Power","Knowledge"].map(stat=>order.indexOf(String(statRanks[stat]||"F").toUpperCase())).sort((a,b)=>b-a);
+    const sCount=values.filter(value=>value===6).length;
+    if(sCount>=5)return "SSR";if(sCount>=4)return "SS";if(sCount>=3)return "S+";
+    return order[values[1]??0]||"F";
+  }
+  function applyAdventurerVeterancyReplacements(unit,catalogue){
+    if(!unit||!(unit.isAdventurer===true||unit.isNamedAdventurer===true))return {applied:[],pending:false};
+    const p=ensureCharacter(unit),stars=Math.max(0,Math.min(10,Math.floor(Number(unit.veterancyStars??unit.veterancyLevel)||0)));
+    if(!p.previousClasses?.length)return {applied:[],pending:stars>=3};
+    const current=catalogue?.classes?.[p.currentClassId];if(!current)return {applied:[],pending:true};
+    const originalIds=new Set(p.previousClasses.map(item=>String(item.classId||"")));
+    p.replacedSkillIds=Array.isArray(p.replacedSkillIds)?p.replacedSkillIds:[];
+    p.replacedSkillHistory=Array.isArray(p.replacedSkillHistory)?p.replacedSkillHistory:[];
+    p.adventurerVeterancyMilestones=p.adventurerVeterancyMilestones&&typeof p.adventurerVeterancyMilestones==="object"?p.adventurerVeterancyMilestones:{};
+    const state=p.adventurerVeterancyMilestones,applied=[];
+    const oldSkills=(field,kind)=>p[field].filter(id=>{
+      const skill=findSkill(catalogue,id);return skill&&kind.includes(skill.kind)&&originalIds.has(String(skill.classId||""))&&!p.replacedSkillIds.includes(id);
+    });
+    const replace=(field,kind,pool,count,milestone)=>{
+      const previous=oldSkills(field,kind),targets=previous.slice(0,count);
+      if(!targets.length)return;
+      const used=p[field],newSkills=[];
+      for(let index=0;index<targets.length;index++){
+        const choice=pick(pool,hashSeed(unit.id+":veterancy:"+milestone+":"+index+":"+current.classId),used);
+        if(!choice)break;
+        used.push(choice.id);newSkills.push(choice);
+      }
+      const replaceCount=Math.min(targets.length,newSkills.length);
+      for(const id of targets.slice(0,replaceCount)){
+        if(!p.replacedSkillIds.includes(id))p.replacedSkillIds.push(id);
+        const skill=findSkill(catalogue,id);
+        p.replacedSkillHistory.push({skillId:id,classId:skill?.classId||null,kind:skill?.kind||null,replacedAtStars:stars,milestone});
+      }
+      applied.push(...newSkills.slice(0,replaceCount).map(skill=>skill.id));
+      state[milestone]=true;
+    };
+    if(stars>=3&&!state.active3)replace("unlockedSkills",["active"],current.active||[],2,"active3");
+    if(stars>=6&&!state.active6)replace("unlockedSkills",["active"],current.active||[],2,"active6");
+    if(stars>=10&&!state.passives10)replace("unlockedPassives",["passive"],current.passive||[],Number.MAX_SAFE_INTEGER,"passives10");
+    if(stars>=10&&Number(p.characterLevel||unit.level||1)>=100&&!state.extraUltimate10){
+      const choice=pick(current.ultimates||[],hashSeed(unit.id+":veterancy:extra-ultimate:"+current.classId),p.unlockedUltimates);
+      if(choice){p.unlockedUltimates.push(choice.id);state.extraUltimate10=true;applied.push(choice.id);}
+    }
+    return {applied,pending:stars>=10&&!state.extraUltimate10};
   }
   function specialize(unit,newClass,catalogue,totalLevel=50,options={}) {
     const p=ensureCharacter(unit),old=catalogue.classes[p.currentClassId];if(!old)throw new Error("Current class is unavailable.");
@@ -911,27 +968,36 @@
     p.currentClassId=next.classId;p.currentClassLevel=1;p.characterLevel=Math.max(50,Number(totalLevel)||50);
     unit.classId=next.classId;unit.className=next.className;unit.classCategory=next.category;unit.classRank=next.rank;
     unit.preferredWeaponTypes=Array.isArray(next.preferredWeaponTypes)?next.preferredWeaponTypes.slice():[];
-    const rankOrder=["F","E","D","C","B","A","S"],targetIndex=Math.max(0,rankOrder.indexOf(String(next.rank||"F").toUpperCase()));
+    const rankOrder=["F","E","D","C","B","A","S"];
     unit.statRanks=unit.statRanks&&typeof unit.statRanks==="object"?unit.statRanks:{};
-    const category=String(next.category||"").toLowerCase();
-    const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
-    if(!namedVladException){
+    if(next.statRanks&&next.statInvestmentPriority){
+      // Adventurer specializations use the class-authored baselines and preserve
+      // higher earned ranks as well as all lifetime investments and progress.
       for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
-        const targetStatRank=String(next.rank).toUpperCase()==="S"?(sStats.includes(stat)?"S":"A"):String(next.rank).toUpperCase();
-        const current=String(unit.statRanks[stat]||"F").toUpperCase(),currentIndex=rankOrder.indexOf(current),targetStatIndex=rankOrder.indexOf(targetStatRank);
-        if(currentIndex<targetStatIndex)unit.statRanks[stat]=targetStatRank;
+        const baseline=String(next.statRanks[stat]||"").toUpperCase();
+        if(!rankOrder.includes(baseline))throw new Error("Invalid authored "+stat+" baseline for "+next.className+".");
+        const current=String(unit.statRanks[stat]||"F").toUpperCase();
+        unit.statRanks[stat]=rankOrder.indexOf(current)>=rankOrder.indexOf(baseline)?current:baseline;
       }
-      unit.rank=rankOrder[Math.max(targetIndex,...Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0))];
+      unit.rank=calculateOverallRankFromStatRanks(unit.statRanks);
+      unit.overallRank=unit.rank;
     }else{
-      const manaRank=String(unit.statRanks.Mana||"F").toUpperCase();
-      if(rankOrder.indexOf(manaRank)<rankOrder.indexOf("A"))unit.statRanks.Mana="A";
-      const actualRanks=Object.values(unit.statRanks).map(value=>rankOrder.indexOf(String(value).toUpperCase())).filter(index=>index>=0).sort((a,b)=>b-a);
-      unit.rank=rankOrder[actualRanks[1]??0]||"F";
+      // Non-Adventurer/custom class catalogues retain the legacy rank progression.
+      const target=String(next.rank||"F").toUpperCase();
+      const category=String(next.category||"").toLowerCase();
+      const sStats=category==="mage"?["Magic","Mana"]:category==="healer"?["Magic","Knowledge"]:category==="support"?["Knowledge","Mana"]:["Body","Power"];
+      for(const stat of ["Magic","Mana","Body","Power","Knowledge"]){
+        const baseline=target==="S"?(sStats.includes(stat)?"S":"A"):target;
+        const current=String(unit.statRanks[stat]||"F").toUpperCase();
+        if(rankOrder.indexOf(current)<rankOrder.indexOf(baseline))unit.statRanks[stat]=baseline;
+      }
+      unit.rank=calculateOverallRankFromStatRanks(unit.statRanks);
+      unit.overallRank=unit.rank;
     }
-    unit.overallRank=unit.rank;
     const skill=grant(unit,"active",next,50,hashSeed(unit.id+":specialize:"+next.classId));
     if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":1:active";
-    return {progression:JSON.parse(JSON.stringify(p)),active:skill,rank:unit.rank,statRanks:{...unit.statRanks}};
+    const veterancyReplacements=applyAdventurerVeterancyReplacements(unit,catalogue);
+    return {progression:JSON.parse(JSON.stringify(p)),active:skill,veterancyReplacements,rank:unit.rank,statRanks:{...unit.statRanks}};
   }
   function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
@@ -951,5 +1017,5 @@
       staffMultiplier,magicMultiplier
     };
   }
-  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,CLASS_SKILL_ARCHETYPES,skillArchetypeFor,build,makeClassRoster,categoryOf,preferredWeaponTypesForClass,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,resolveValues,resolveSkillCosts,canAffordSkillCosts,staffEffectMultiplier,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
+  window.GameSkillSystem=Object.freeze({ELEMENTS,CATEGORIES,RANKS,STATUS,CLASS_SKILL_ARCHETYPES,skillArchetypeFor,build,makeClassRoster,categoryOf,preferredWeaponTypesForClass,ensureCharacter,advance,specialize,rollSpecialization,eligibleSpecializations,findSkill,getUnlockedSkills,getUnlockedPassives,applyAdventurerVeterancyReplacements,resolveValues,resolveSkillCosts,canAffordSkillCosts,staffEffectMultiplier,preferenceScore,choosePreferredSkill,tacticalSkillScore,chooseTacticalSkill,chooseTacticalAction,chooseCharacterTacticalSkill,hashSeed});
 })();
