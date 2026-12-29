@@ -312,3 +312,11 @@ This gate applies to every implementation task, including follow-up work in a lo
 
 - Intelligence Sharing and Intelligence Supplier agreements remain one active/pending canonical contract per country, regardless of which rival proposed the record. They are market-wide shared contracts, not parallel per-Lord bilateral treaty copies.
 - Other bilateral political treaties remain actor-scoped. A separate rival may maintain its own Trade Agreement, Open Borders, Cultural Exchange, Mutual Assistance, or Protection Pact record with a country even when a different actor has its own contract.
+
+
+### Rival diplomacy world-state persistence
+
+- Actor-owned embassy and protection-pact keys are merged by the acting Demon Lord ID. Resource aid uses per-Lord before/after deltas and adds them to the canonical country tally so sequential rival simulations do not overwrite one another.
+- Open Borders' foreign-adventurer permission and reciprocal country relationship changes are merged into the canonical `world.order.countries` registry, not the separate `world.intelligence.order.countries` dossier registry.
+- Vassalage's political country fields are propagated to the canonical named-country and diplomacy-country records when the shared value has not diverged since the actor snapshot. Per-Lord merge avoids blindly replacing a newer canonical change.
+- The bounded rival context/delta passes these updates through the existing worker result. No persistent save protocol, schema version, or database migration is introduced.
