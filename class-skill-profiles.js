@@ -4675,6 +4675,10 @@
     profiles[id] = profiles[id] || {};
     profiles[id].skillOverrides = patch;
   }
+  for (const [id, patch] of Object.entries(classMechanicProfiles)) {
+    profiles[id] = profiles[id] || {};
+    profiles[id].skillOverrides = patch;
+  }
   if (typeof window !== "undefined") window.GameClassSkillProfiles = profiles;
   if (typeof module !== "undefined" && module.exports) module.exports = profiles;
 })();
