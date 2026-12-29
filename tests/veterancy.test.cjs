@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
 
 global.window = {
   GameItemCatalog: {
@@ -9,17 +12,18 @@ global.window = {
     createInstance: () => null,
     recipes: {}
   },
-  GameSkillCatalogue: {
-    classes: {}
-  },
   GameClassCatalog: {
     classes: []
   }
 };
 
+require("../class-skill-profiles.js");
+require("../skill-system.js");
+const encodedClasses = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
+const classSource = JSON.parse(zlib.gunzipSync(Buffer.from(encodedClasses, "base64")).toString("utf8"));
+window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
-require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
 
@@ -28,6 +32,7 @@ function createState() {
 }
 
 function makeHero(overrides = {}) {
+  const profile = window.GameSkillCatalogue.classes.footman;
   return {
     id: "career-hero",
     name: "Career Hero",
@@ -38,11 +43,29 @@ function makeHero(overrides = {}) {
     level: 7,
     xp: 123,
     totalXP: 123,
-    rank: "C",
-    overallRank: "C",
-    className: "Ranger",
-    classProgression: { currentClassId: "ranger" },
+    sp: 0,
+    hp: 75,
+    maxHp: 75,
+    rank: "A",
+    overallRank: "A",
+    className: profile.className,
+    classRank: profile.rank,
+    statRanks: { ...profile.statRanks },
+    statInvestment: { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 },
+    statProgress: { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 },
+    classProgression: {
+      currentClassId: profile.classId, currentClassLevel: 7, characterLevel: 7,
+      previousClasses: [], classUnlocks: [{ classId: profile.classId, level: 1 }],
+      unlockedSkills: [], unlockedPassives: [], unlockedUltimates: [], unlockedMilestones: []
+    },
     ...overrides
+  };
+}
+function makeMonster(overrides = {}) {
+  return {
+    id: "career-monster", name: "Career Monster", unitKey: "goblin",
+    status: "active", level: 7, rank: "C", overallRank: "C",
+    hp: 75, maxHp: 75, sp: 0, ...overrides
   };
 }
 
@@ -71,21 +94,11 @@ test("monster stacks continue investing in their strongest stat after all stats 
   assert.ok(Object.values(capped.statRanks).every(rank => rank === "S"));
 });
 
-test("combat contribution earns Veterancy XP and each star grants five separate stat points", () => {
-  const hero = makeHero();
+test("monster battle participation still earns Veterancy XP and five SP per star", () => {
+  const hero = makeMonster();
   const before = { level: hero.level, xp: hero.xp, totalXP: hero.totalXP };
   E.ensureCharacterStats(hero);
-  const totalInvested = () => E.CHARACTER_STAT_NAMES.reduce((total, stat) => {
-    const rank = hero.statRanks[stat] || "F";
-    const index = E.CHARACTER_STAT_RANKS.indexOf(rank);
-    const completedRanks = E.CHARACTER_STAT_RANKS.slice(0, Math.max(0, index))
-      .reduce((sum, previousRank) => sum + (E.CHARACTER_STAT_ADVANCE_COST[previousRank] || 0), 0);
-    return total + completedRanks + (hero.statProgress[stat] || 0);
-  }, 0);
-  const beforeStatPoints = totalInvested();
-
   for (let i = 0; i < 3; i++) E.recordVeterancyEvent(null, hero, "battle", { won: true, survived: true, label: "Test battle" });
-
   const summary = E.getVeterancySummary(hero);
   assert.equal(summary.stars, 1);
   assert.equal(summary.rank, "1 Star");
@@ -95,9 +108,135 @@ test("combat contribution earns Veterancy XP and each star grants five separate 
   assert.equal(summary.career.battlesSurvived, 3);
   assert.equal(summary.career.battlesWon, 3);
   assert.deepEqual(before, { level: hero.level, xp: hero.xp, totalXP: hero.totalXP });
-  assert.equal(hero.veterancySP, 0, "non-Demon-Lord characters automatically invest Veterancy SP");
+  assert.equal(hero.veterancySP, 0, "non-Demon-Lord monster characters automatically invest Veterancy SP");
   assert.equal(summary.statPointsPerStar, 5);
-  assert.equal(totalInvested() - beforeStatPoints, 5, "the class-based allocator invests all five points awarded for the star");
+});
+
+test("Adventurers earn a star from 30 kills, reset all three tracks, and invest five points by class priority", () => {
+  const hero = makeHero();
+  const originalLevel = hero.level, originalXP = hero.xp, originalTotalXP = hero.totalXP;
+  const expectedPriority = window.GameSkillCatalogue.classes.footman.statInvestmentPriority;
+  for (let i = 0; i < 29; i++) {
+    E.recordVeterancyEvent(null, hero, "kill", {
+      target: { id: "training-target-" + i, name: "Training Target " + i, unitKey: "dummy-" + i, rank: "A" },
+      targetId: "training-target-" + i
+    });
+  }
+  let summary = E.getVeterancySummary(hero);
+  assert.equal(summary.stars, 0);
+  assert.equal(summary.currentProgress.kills, 29);
+  E.recordVeterancyEvent(null, hero, "kill", {
+    target: { id: "training-target-29", name: "Training Target 29", unitKey: "dummy-29", rank: "A" },
+    targetId: "training-target-29"
+  });
+  summary = E.getVeterancySummary(hero);
+  assert.equal(summary.stars, 1);
+  assert.deepEqual(summary.currentProgress, { kills: 0, healing: 0, effectTurns: 0 });
+  assert.equal(hero.veterancySP, 0, "all five Veterancy SP should be allocated automatically");
+  const firstEligible = expectedPriority.find(stat => hero.statRanks[stat] !== "S");
+  assert.ok(firstEligible);
+  assert.ok((hero.statInvestment[firstEligible] || 0) + (hero.statProgress[firstEligible] || 0) > 0,
+    "class priority must receive the first Veterancy investment");
+  assert.equal(hero.level, originalLevel);
+  assert.equal(hero.xp, originalXP);
+  assert.equal(hero.totalXP, originalTotalXP);
+  assert.equal(hero.veterancyRecord.behaviorTotals, undefined);
+  assert.equal(hero.veterancyRecord.pendingBehaviorScores, undefined);
+  assert.equal(hero.veterancyPersonality, undefined);
+});
+
+test("Adventurers can earn Veterancy through effective healing equivalents alone", () => {
+  const healer = makeHero({ maxHp: 75, hp: 75 });
+  const target = makeMonster({ id: "injured-target", hp: 0, maxHp: 75 });
+  const referenceDamage = healer.maxHp / 3;
+  assert.equal(referenceDamage, 25);
+  E.recordVeterancyContribution(null, healer, target, "healing", 2250, null, null, 1);
+  const summary = E.getVeterancySummary(healer);
+  assert.equal(summary.stars, 1);
+  assert.equal(summary.lastStarSource, "healing");
+  assert.deepEqual(summary.currentProgress, { kills: 0, healing: 0, effectTurns: 0 });
+});
+
+test("Adventurer effect-turn progress counts only useful added duration per target", () => {
+  const caster = makeHero({
+    statRanks: { Magic: "S", Mana: "F", Body: "A", Power: "A", Knowledge: "D" }
+  });
+  const skill = { id: "test-rend", actionType: "debuff", isMagical: true };
+  const target = { id: "rend-target", statusEffects: [{ id: "existing-root", key: "rooted", remainingTurns: 3 }] };
+  const refreshed = E.applySkillStatusEffect(target, { key: "rooted", amount: 30, duration: 4 }, skill, caster, { turn: 1 });
+  assert.equal(refreshed.duration, 4);
+  assert.equal(refreshed.durationDelta, 1);
+  assert.equal(target.statusEffects.find(effect => effect.key === "rooted").remainingTurns, 4);
+  let summary = E.getVeterancySummary(caster);
+  assert.equal(summary.currentProgress.effectTurns, 1);
+  const weakerRefresh = E.applySkillStatusEffect(target, { key: "rooted", amount: 30, duration: 3 }, skill, caster, { turn: 1 });
+  assert.equal(weakerRefresh.durationDelta, 0);
+  summary = E.getVeterancySummary(caster);
+  assert.equal(summary.currentProgress.effectTurns, 1);
+});
+
+test("an AoE effect credits each affected target for its actual added turns", () => {
+  const caster = makeHero({ statRanks: { Magic: "S", Mana: "F", Body: "A", Power: "A", Knowledge: "D" } });
+  const skill = { id: "party-root", actionType: "control", isMagical: true };
+  const targets = Array.from({ length: 5 }, (_, index) => ({ id: "aoe-target-" + index, statusEffects: [] }));
+  for (const target of targets) {
+    const applied = E.applySkillStatusEffect(target, { key: "rooted", duration: 3 }, skill, caster, { turn: 1 });
+    assert.equal(applied.durationDelta, 3);
+  }
+  const summary = E.getVeterancySummary(caster);
+  assert.equal(summary.currentProgress.effectTurns, 15,
+    "five targets affected for three turns contribute fifteen effect-turns");
+});
+
+test("Magic scales Rend intensity and damage vulnerability while Mana scales duration", () => {
+  const fCaster = makeHero({ statRanks: { Magic: "F", Mana: "F", Body: "A", Power: "S", Knowledge: "D" } });
+  const sCaster = makeHero({
+    statRanks: { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "D" },
+    statInvestment: { Magic: 168, Mana: 168, Body: 0, Power: 0, Knowledge: 0 },
+    statProgress: { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 }
+  });
+  const skill = { id: "rend-spell", actionType: "debuff", isMagical: true };
+  const fTarget = { id: "f-target", statusEffects: [] };
+  const sTarget = { id: "s-target", statusEffects: [] };
+  const fApplied = E.applySkillStatusEffect(fTarget, { key: "rended", amount: 30, duration: 1 }, skill, fCaster, { turn: 1 });
+  const sApplied = E.applySkillStatusEffect(sTarget, { key: "rended", amount: 30, duration: 1 }, skill, sCaster, { turn: 1 });
+  assert.equal(fApplied.amount, 30);
+  assert.equal(sApplied.amount, 60,
+    "lifetime SP already represented in S rank must not be applied a second time");
+  assert.ok(E.spellAttackPower(sCaster, 50) > E.spellAttackPower(fCaster, 50),
+    "higher Magic rank and allocated Magic SP increase direct spell damage through the established stat formula");
+  assert.equal(E.skillEffectDuration(skill, fCaster, 1), 1);
+  assert.equal(E.skillEffectDuration(skill, sCaster, 1), 3,
+    "S Mana remains exactly three turns despite 168 lifetime invested SP");
+  assert.equal(sTarget.statusEffects.find(effect => effect.key === "rended").remainingTurns, 3);
+  const partiallyInvested = { ...fCaster, statProgress: { ...fCaster.statProgress, Magic: 50, Mana: 50 } };
+  assert.ok(E.magicStatMultiplier(partiallyInvested) > E.magicStatMultiplier(fCaster),
+    "unspent partial Magic investment contributes to spell output");
+  assert.ok(E.manaEffectDurationMultiplier(partiallyInvested) > E.manaEffectDurationMultiplier(fCaster),
+    "unspent partial Mana investment contributes to applied duration");
+  assert.equal(E.statusIncomingDamageMultiplier(fTarget, null, "melee"), 1.3,
+    "a 30% Rend increases incoming damage by 30% at F Magic");
+  assert.equal(E.statusIncomingDamageMultiplier(sTarget, null, "melee"), 1.6,
+    "the same 30% Rend becomes 60% vulnerability at S Magic");
+});
+
+test("Knowledge improves stealth strength and observer detection without bypassing stealth rules", () => {
+  const stealthLow = { id: "low-knowledge-stealth", stealthActive: true, stealthTier: 2,
+    statRanks: { Knowledge: "F", Magic: "F", Mana: "F", Body: "F", Power: "F" } };
+  const stealthHigh = { ...stealthLow, id: "high-knowledge-stealth",
+    statRanks: { ...stealthLow.statRanks, Knowledge: "S" } };
+  assert.ok(E.stealthEffectiveTier(stealthHigh) > E.stealthEffectiveTier(stealthLow));
+  const hiddenTarget = { id: "hidden-target", stealthActive: true, stealthTier: 2,
+    statRanks: { Knowledge: "B", Magic: "F", Mana: "F", Body: "F", Power: "F" } };
+  const weakObserver = { id: "weak-observer", rank: "S",
+    statRanks: { Knowledge: "F", Magic: "S", Mana: "S", Body: "S", Power: "S" } };
+  const strongObserver = { ...weakObserver, id: "strong-observer",
+    statRanks: { ...weakObserver.statRanks, Knowledge: "S" } };
+  assert.equal(E.stealthCanDetect(weakObserver, hiddenTarget), false);
+  assert.equal(E.stealthCanDetect(strongObserver, hiddenTarget), true);
+  const state = createState();
+  assert.ok(E.stealthDetectionChance(state, { x: 0, y: 0 }, strongObserver, hiddenTarget) >
+    E.stealthDetectionChance(state, { x: 0, y: 0 }, weakObserver, hiddenTarget));
 });
 
 test("Demon Lord keeps Veterancy stat points available for manual investment", () => {
@@ -399,7 +538,7 @@ test("summoned monster stack veterancy survives save and load", () => {
 
 test("lifetime behavior is committed after battle and shapes averaged AI preferences", () => {
   const state = createState();
-  const gunner = makeHero({
+  const gunner = makeMonster({
     id: "gunner", classPersonality: { movement: { maintain_distance: 50 }, formation: { backline: 50 } },
     rank: "C", level: 10
   });
@@ -417,8 +556,8 @@ test("lifetime behavior is committed after battle and shapes averaged AI prefere
 });
 
 test("damage contribution also awards Veterancy XP to the unit absorbing the hit", () => {
-  const attacker = makeHero({ id: "attacker" });
-  const defender = makeHero({ id: "defender" });
+  const attacker = makeMonster({ id: "attacker" });
+  const defender = makeMonster({ id: "defender" });
   E.recordVeterancyContribution(null, attacker, defender, "damage", 80, { x: 0, y: 0 }, { x: 1, y: 0 }, 1);
   assert.ok(E.getVeterancySummary(attacker).xp > 0);
   assert.ok(E.getVeterancySummary(defender).xp > 0);
@@ -500,6 +639,10 @@ test("adventurer resource management uses its own temperament or class profile, 
     veterancyPersonality: { survival: { resource_conservation: 0 } },
     playstyle: { survival: { resource_conservation: 40 } }
   });
+  E.getVeterancySummary(hero);
+  assert.equal(hero.veterancyPersonality, undefined, "Adventurers do not accumulate or retain Veterancy personality state");
+  assert.equal(hero.veterancyRecord.behaviorTotals, undefined);
+  assert.equal(hero.veterancyRecord.pendingBehaviorScores, undefined);
   assert.equal(E.resourceConservationScore(hero), 80);
   hero.resourcePersonality = "explosive";
   assert.equal(E.resourceConservationScore(hero), 0);
