@@ -590,16 +590,16 @@
         statusEffects=[{key:statusKey,chance:spell?.72:.4,amount,duration:["rooted","frozen","stunned","blinded","fearful","slowed","suppressed","disoriented","silenced"].includes(statusKey)?1+i%2:2}];
       }
       const healSlots=category==="Healer"?[0,1,3,5,7,9]:[];
-      const shieldSlots=category==="Tank"?[4,6,8]:category==="Healer"?[4,8]:category==="Support"?[0,6]:[];
+      const shieldSlots=category==="Tank"?[4,6,8]:category==="Healer"?[4,6,8]:category==="Support"?[0,6]:[];
       const baseHealing=healSlots.includes(i)?12+i*4:0;
       const baseShield=shieldSlots.includes(i)?24+i*5:0;
-      const selfBuff=actionType==="support"&&(category==="Physical Fighter"||category==="Ranged Fighter");
+      const selfBuff=actionType==="support"&&(category==="Physical Fighter"||category==="Ranged Fighter")||category==="Healer"&&i===8&&baseShield>0;
       const skill={
         id:id+".active."+String(i+1).padStart(2,"0"),name:activeNames[i],description:"",
         classId:id,className:name,category,kind:"active",actionType,
         damageMultiplier:physical?Number((1.08+(i%5)*.12+(plan.damageBonus||0)).toFixed(2)):null,
         baseDamage:spell?Math.round((plan.baseDamage||14)+(i%5)*5):0,
-        baseHealing,baseShield,targetMode:selfBuff?"self":undefined,isMagical:spell,
+        baseHealing,baseShield,targetMode:selfBuff?"self":undefined,targetLimit:category==="Healer"&&baseShield>0?(i===6?3:1):undefined,shieldDuration:category==="Healer"&&baseShield>0?1:undefined,isMagical:spell,
         accuracy:actionType==="physical"?100:actionType==="ranged"?90:actionType==="spell"?80:actionType==="control"||actionType==="debuff"?70:100,
         affinity:profile.affinity||elementFor(i,hashSeed(id)%6),
         resource:costs.stamina&&costs.mana?"mixed":costs.hpPercent||costs.hp?"hp":costs.stamina?"stamina":costs.mana?"mana":"none",
@@ -689,7 +689,7 @@
           affinity:profile.affinity||elementFor(i,hashSeed(id)%6),costs,hpCost:costs.hp||0,hpCostPercent:costs.hpPercent||0,
           staminaCost:costs.stamina||0,manaCost:costs.mana||0,resource:costs.stamina&&costs.mana?"mixed":costs.stamina?"stamina":costs.hpPercent?"hp":"mana",
           bpCost:10+i,range:actionType==="physical"?Math.max(1,Number(plan.range)||1):actionType==="ranged"?Math.max(6,Number(plan.range)||8):actionType==="spell"?Math.max(6,Number(plan.range)||7):5,
-          targetMode:healerScope==="self"?"self":undefined,targetLimit:category==="Healer"?3:undefined,
+          targetMode:healerScope==="self"?"self":undefined,targetLimit:category==="Healer"&&baseShield>0?3:undefined,
           shieldDuration:category==="Healer"&&baseShield>0?1:undefined,
           statusEffects:healerScope==="all_hostiles"&&statusKey?[{key:statusKey,chance:1,duration:3}]:[],
           ultimateEffect:{...effect,scope:healerScope},tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate",id,archetype,healerScope]};
