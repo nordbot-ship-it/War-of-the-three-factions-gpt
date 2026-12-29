@@ -4874,16 +4874,21 @@ function blockRatingFor(unit,category="melee") {
   }
 
   function expireCombatSkillShield(target,turn){
-    if(!target||!Number.isFinite(Number(target.skillShieldExpiresAtTurn)))return;
-    if(Number(turn)>=Number(target.skillShieldExpiresAtTurn)){
-      target.skillShield=0;delete target.skillShieldExpiresAtTurn;
+    if(!target)return;
+    const timed=Math.max(0,Number(target.skillShieldTimedAmount)||0);
+    if(timed>0&&Number.isFinite(Number(target.skillShieldExpiresAtTurn))&&Number(turn)>=Number(target.skillShieldExpiresAtTurn)){
+      target.skillShield=Math.max(0,Number(target.skillShield||0)-timed);
+      target.skillShieldTimedAmount=0;delete target.skillShieldExpiresAtTurn;
     }
   }
   function applyCombatSkillShield(target,amount,skill,b){
     const shield=Math.max(0,Math.round(Number(amount)||0));if(!target||shield<=0)return 0;
     expireCombatSkillShield(target,b?.turn);
     target.skillShield=Math.max(0,Number(target.skillShield)||0)+shield;
-    if(Number(skill?.shieldDuration)===1)target.skillShieldExpiresAtTurn=Math.max(Number(target.skillShieldExpiresAtTurn)||0,Number(b?.turn)||1)+1;
+    if(Number(skill?.shieldDuration)===1){
+      target.skillShieldTimedAmount=Math.max(0,Number(target.skillShieldTimedAmount)||0)+shield;
+      target.skillShieldExpiresAtTurn=Math.max(Number(target.skillShieldExpiresAtTurn)||0,Number(b?.turn)||1)+1;
+    }
     target.lastShieldedTurn=Number(b?.turn)||1;
     return shield;
   }
@@ -4891,7 +4896,14 @@ function blockRatingFor(unit,category="melee") {
     if(attacker?.id)target.lastDamagedById=attacker.id;
     expireCombatSkillShield(target,b?.turn);
     const incoming=Math.max(0,Math.round(Number(damage)||0)),shield=Math.max(0,Math.round(Number(target.skillShield)||0)),absorbed=Math.min(incoming,shield);
-    if(absorbed>0){target.skillShield=shield-absorbed;damage=incoming-absorbed;b.log.unshift(target.name+"'s skill shield absorbed "+absorbed+" damage.");}
+    if(absorbed>0){
+      const timedBefore=Math.min(shield,Math.max(0,Number(target.skillShieldTimedAmount)||0));
+      const absorbedTimed=Math.min(timedBefore,absorbed),absorbedPermanent=absorbed-absorbedTimed;
+      target.skillShield=shield-absorbed;
+      target.skillShieldTimedAmount=Math.max(0,timedBefore-absorbedTimed);
+      if(target.skillShieldTimedAmount<=0)delete target.skillShieldExpiresAtTurn;
+      damage=incoming-absorbed;b.log.unshift(target.name+"'s skill shield absorbed "+absorbed+" damage.");
+    }
     if(damage<=0){if(durabilityDamageBase>0){const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso";resolveArmorDamage(target,0,weaponRating??100,attackCategory,part,null,durabilityDamageBase);}return target.status;}
     const hpBeforeDamage=Math.max(0,Number(target.hp)||0);
     const split=trySplitEnemy(b,target,damage);damage=split.damage;const bodyParts=initializeBodyParts(target),eligible=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),part=eligible[Math.floor(Math.random()*eligible.length)]||"torso",armorResult=resolveArmorDamage(target,damage,weaponRating??100,attackCategory,part,null,durabilityDamageBase),survival=applySpecialSurvival(target,Math.round(armorResult.damage*statusIncomingDamageMultiplier(target,/fire|burn|immolat/i.test(source)?"fire":/ice|frost/i.test(source)?"ice":null,attackCategory)),source);damage=survival.damage;target.hp=Math.max(0,target.hp-damage);target.lastHit=Date.now();staminaDamage(target,damage);applyWound(target,damage,source,part);if(armorResult.armor)b.log.unshift(target.name+"'s "+armorResult.armor+" "+(armorResult.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorResult.multiplier*100)+"% damage; durability "+armorResult.durability+"/"+armorResult.maxDurability+").");if(survival.saved)b.log.unshift(target.name+" survived a lethal blow due to "+survival.saved+".");
