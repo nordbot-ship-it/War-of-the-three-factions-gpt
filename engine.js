@@ -6743,13 +6743,15 @@ function blockRatingFor(unit,category="melee") {
     if(activeTruce)throw new Error("A ten-day prisoner truce with "+country.name+" prevents this country from sending another raid.");
     if(!isOrderRaidingAllowed(s))throw new Error("ORDER has not yet organized a coordinated dungeon expedition.");
     const source=options.source==="guild_guest"?"guild_guest":"country",guildId=String(options.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
-    if(source==="guild_guest"&&!guild)throw new Error("Guild guest exploration requires a registered guild.");
+    if(source==="guild_guest"&&(!guild||String(guild.countryId)!==countryId))throw new Error("Guild guest operations require a guild belonging to the party's home country.");
+    const objective=String(options.objective||"exploration"),quest=options.quest&&typeof options.quest==="object"?clone(options.quest):null;
+    if(!INVADER_OBJECTIVES[objective])throw new Error("Choose a supported Adventurer dungeon mission objective.");
     const selectedPartyId=String(options.partyId||"").trim();
     const eligibleParties=(country.partyIds||[]).map(id=>registry.parties[id]).filter(p=>p&&p.status==="active"&&!p.intelMissionId&&(!selectedPartyId||p.id===selectedPartyId)&&(source!=="guild_guest"||p.guildId===guildId));
     if(source==="guild_guest"&&!selectedPartyId)throw new Error("Choose a specific party affiliated with the guest guild.");
     if(selectedPartyId&&!eligibleParties.some(p=>p.id===selectedPartyId))throw new Error(source==="guild_guest"?"That party is not available for this guild guest expedition.":"That party is not available for an ORDER raid.");
     const available=eligibleParties.flatMap(p=>(p.memberIds||[]).map(id=>registry.adventurers[id]).filter(member=>member&&member.status==="active"&&member.availableForAdventure!==false));
-    const rank=String(options.dungeonRank||"E").toUpperCase(),selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:rank,availableAdventurers:available,distance:options.distance,partySize:options.partySize,objective:"exploration",specialConditions:options.specialConditions});
+    const rank=String(options.dungeonRank||"E").toUpperCase(),selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:rank,availableAdventurers:available,distance:options.distance,partySize:options.partySize,objective,specialConditions:options.specialConditions});
     if(!selection.allowed)throw new Error(selection.openingReason||selection.quota.reason+(selection.distance.allowed?"":" The dungeon is outside the permitted travel range."));
     const roster=selection.roster.map(member=>clone(member)),raidPartyIds=[...new Set(roster.map(member=>member.partyId).filter(Boolean))],costCurrency=String(options.costCurrency||(options.costZenny!==undefined?"gold":"copper")).toLowerCase(),cost=Math.max(0,Math.floor(Number(options.costAmount??options.costZenny??40+roster.length*3)||0));
     let wallet;
@@ -6764,9 +6766,10 @@ function blockRatingFor(unit,category="melee") {
       for(const id of party.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=false;}
     }
     try{
-      startCombat(s,source==="guild_guest"?"Guild Guest Exploration":"ORDER Exploration Raid",{orderRaid:true,objective:"exploration",dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,raidMissionId:operationId,missionSource:source,guildId:source==="guild_guest"?guildId:null,orderRaidCostZenny:costCurrency==="gold"?cost:0,orderRaidCostCurrency:costCurrency,orderRaidCostAmount:cost});
+      const missionName=INVADER_OBJECTIVES[objective].name;
+      startCombat(s,source==="guild_guest"?"Guild Guest "+missionName:"ORDER "+missionName,{orderRaid:true,objective,quest,dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,raidMissionId:operationId,missionSource:source,guildId:source==="guild_guest"?guildId:null,orderRaidCostZenny:costCurrency==="gold"?cost:0,orderRaidCostCurrency:costCurrency,orderRaidCostAmount:cost});
       s.combat.partyState.raidPartyIds=raidPartyIds;s.combat.partyState.raidMissionId=operationId;s.combat.partyState.orderRaidCostZenny=costCurrency==="gold"?cost:0;s.combat.partyState.orderRaidCostCurrency=costCurrency;s.combat.partyState.orderRaidCostAmount=cost;s.combat.partyState.missionSource=source;s.combat.partyState.guildId=source==="guild_guest"?guildId:null;
-      addEvent(s,"intelligence",raidPartyIds.length+" adventurer party/parties entered the dungeon to explore. "+cost+" Zenny was committed from the "+(source==="guild_guest"?"guild "+guild.name:"treasury of "+country.name)+".",{knowledgeOwner:"order",countryId,partyIds:raidPartyIds,guildId:source==="guild_guest"?guildId:null});
+      addEvent(s,"intelligence",raidPartyIds.length+" adventurer party/parties entered the dungeon for "+missionName.toLowerCase()+". "+cost+" "+costCurrency+" was committed from the "+(source==="guild_guest"?"guild "+guild.name:"treasury of "+country.name)+".",{knowledgeOwner:"order",countryId,partyIds:raidPartyIds,guildId:source==="guild_guest"?guildId:null});
       return clone(s.combat);
     }catch(error){
       creditWalletCurrency(wallet,costCurrency,cost,source==="guild_guest"?"guild":"country");
@@ -8555,7 +8558,8 @@ function blockRatingFor(unit,category="melee") {
       settleGuildDungeonEarnings(s,b);
       finalizeTemporaryCaptives(s,b);
       recordCombatKnowledgeDiscoveries(s,b);
-      if(b.partyState.objective==="exploration"&&b.partyState.orderRaid)recordDungeonExplorationIntel(s,{battle:b,countryId:b.partyState.countryId,dungeonId:b.partyState.dungeonId});
+      if(b.partyState.orderRaid&&["exploration","questing","dungeon_clear","rescue_captive","find_missing_adventurer"].includes(b.partyState.objective))
+        recordDungeonExplorationIntel(s,{battle:b,countryId:b.partyState.countryId,dungeonId:b.partyState.dungeonId});
       for(const partyId of b.partyState.raidPartyIds||[]){const party=ensureOrderSystems(s).namedAdventurers.parties[partyId];if(party&&party.status!=="destroyed"&&party.status!=="wiped"&&(party.memberIds||[]).length>=2){party.status="active";delete party.raidMissionId;for(const id of party.memberIds||[]){const member=ensureOrderSystems(s).namedAdventurers.adventurers[id];if(member&&member.status==="active")member.availableForAdventure=true;}}}
       if(isVengeance&&ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);
       b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};
