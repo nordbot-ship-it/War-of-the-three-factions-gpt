@@ -5,7 +5,7 @@
   "use strict";
   const ELEMENTS = ["water","fire","earth","air","light","dark"];
   const CATEGORIES = ["Tank","Physical Fighter","Ranged Fighter","Mage","Healer","Support"];
-  const RANKS = ["F","E","D","C","B","A","S"];
+  const RANKS = ["F","E","D","C","B","A","S","S+"];
   const STATUS = ["bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened","disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed","marked","inspired","rallied","cleansed","taunted","fortified","encouraged","powered_up","hastened"];
   const ACTIVE_FORMS = [
     ["Strike","A focused attack that exploits an opening.", "physical",1.15,0,0,1],
@@ -687,6 +687,8 @@
 
   function build(catalogue) {
     const classes=Array.isArray(catalogue)?catalogue:Array.isArray(catalogue?.classes)?catalogue.classes:[];
+    // Aura Knight is an S+-rank class in the canonical class catalogue.
+    for(const definition of classes){if(className(definition)==="Aura Knight")definition.rank="S+";}
     const rosters=Object.fromEntries(classes.map(c=>[classId(c),makeClassRoster(c)]));
     const legacyUltimates=Object.fromEntries(CATEGORIES.map(category=>[category,ULTIMATE_FORMS[category].map((name,i)=>{
       const actionType=category==="Mage"?"spell":category==="Healer"||category==="Support"?"support":category==="Ranged Fighter"?"ranged":"physical";
@@ -868,7 +870,7 @@
     const p=ensureCharacter(unit,initialClass),roster=catalogue.classes[p.currentClassId];if(!roster)throw new Error("Character's current class is not in the skill catalogue.");
     const beforeSkills=new Set(p.unlockedSkills),beforePassives=new Set(p.unlockedPassives),beforeUltimates=new Set(p.unlockedUltimates);
     const level=Math.max(1,Math.min(100,Math.floor(Number(totalLevel)||1)));
-    const isS=roster.rank==="S",specialized=p.previousClasses.length>0;
+    const isS=["S","S+"].includes(String(roster.rank||"").toUpperCase()),specialized=p.previousClasses.length>0;
     const classLevel=isS&&!specialized?level:(specialized?Math.max(1,level-50):Math.min(50,level));
     const milestones=isS&&!specialized?[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"],[50,"passive"],[55,"passive"],[60,"active"],[70,"active"],[80,"active"],[90,"active"]]:[[1,"active"],[10,"passive"],[20,"active"],[30,"active"],[40,"active"]];
     for(const [at,kind] of milestones){const key=roster.classId+":"+at+":"+kind;if(classLevel>=at&&!p.unlockedMilestones.some(m=>m.key===key)){const firstUnlock=(at===1&&kind==="active")||(at===10&&kind==="passive");const priorSkills=kind==="active"?p.unlockedSkills:p.unlockedPassives;const alreadyHasKind=firstUnlock&&priorSkills.some(id=>findSkill(catalogue,id)?.classId===roster.classId);if(alreadyHasKind)continue;const skill=grant(unit,kind,{...roster},specialized?50+at:at,hashSeed(unit.id+":"+key));if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=key;}}
@@ -876,7 +878,7 @@
     if(!isS&&level>=50&&p.previousClasses.length===0){
       if(unit.storyCharacterKey==="vlad_soara"){
         const currentClass=catalogue.classes[p.currentClassId];
-        const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S");
+        const target=Object.values(catalogue.classes||{}).find(c=>c&&c.className==="Aura Knight"&&String(c.rank).toUpperCase()==="S+");
         if(!currentClass||currentClass.className!=="Swordsman"||String(currentClass.rank).toUpperCase()!=="E"||!target)
           throw new Error("Vlad Soara's guaranteed Swordsman-to-Aura Knight story specialization is unavailable in the current class catalogue.");
         specialize(unit,target,catalogue,50,{storyException:true,preserveStatRanks:true});
@@ -956,11 +958,11 @@
   }
   function specialize(unit,newClass,catalogue,totalLevel=50,options={}) {
     const p=ensureCharacter(unit),old=catalogue.classes[p.currentClassId];if(!old)throw new Error("Current class is unavailable.");
-    if(old.rank==="S")throw new Error("S-rank classes cannot specialize.");
+    if(["S","S+"].includes(String(old.rank||"").toUpperCase()))throw new Error("S-rank and higher classes cannot specialize.");
     const next=catalogue.classes[classId(newClass)];if(!next)throw new Error("Specialization class is unavailable.");
     const namedVladException=options.storyException===true&&options.preserveStatRanks===true&&
       unit.storyCharacterKey==="vlad_soara"&&old.className==="Swordsman"&&
-      next.className==="Aura Knight"&&String(old.rank).toUpperCase()==="E"&&String(next.rank).toUpperCase()==="S";
+      next.className==="Aura Knight"&&String(old.rank).toUpperCase()==="E"&&String(next.rank).toUpperCase()==="S+";
     const oldIndex=RANKS.indexOf(old.rank),newIndex=RANKS.indexOf(next.rank);
     if(newIndex<=oldIndex||newIndex>oldIndex+3&&!namedVladException)throw new Error("Specialization must advance one to three class ranks.");
     p.previousClasses.push({classId:old.classId,className:old.className,rank:old.rank,level:50,
@@ -995,12 +997,25 @@
       unit.rank=calculateOverallRankFromStatRanks(unit.statRanks);
       unit.overallRank=unit.rank;
     }
+    if(namedVladException){
+      // Vlad receives S-rank Mana from his story promotion, not from SP investment.
+      unit.statRanks.Mana="S";
+      unit.statProgress=unit.statProgress&&typeof unit.statProgress==="object"?unit.statProgress:{};
+      unit.statProgress.Mana=0;
+      unit.storyProgression=unit.storyProgression&&typeof unit.storyProgression==="object"?unit.storyProgression:{};
+      const rotation=unit.storyProgression.postManaCycle;
+      if(!rotation||!["Power","Body"].includes(rotation.nextStat)||!Number.isInteger(Number(rotation.investedInBlock))||Number(rotation.investedInBlock)<0||Number(rotation.investedInBlock)>=10){
+        unit.storyProgression.postManaCycle={nextStat:"Power",investedInBlock:0};
+      }
+      unit.rank=calculateOverallRankFromStatRanks(unit.statRanks);
+      unit.overallRank=unit.rank;
+    }
     const skill=grant(unit,"active",next,50,hashSeed(unit.id+":specialize:"+next.classId));
     if(skill)p.unlockedMilestones[p.unlockedMilestones.length-1].key=next.classId+":1:active";
     const veterancyReplacements=applyAdventurerVeterancyReplacements(unit,catalogue);
     return {progression:JSON.parse(JSON.stringify(p)),active:skill,veterancyReplacements,rank:unit.rank,statRanks:{...unit.statRanks}};
   }
-  function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||old.rank==="S")return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
+  function eligibleSpecializations(unit,catalogue){const p=unit.classProgression||{},old=catalogue.classes?.[p.currentClassId];if(!old||["S","S+"].includes(String(old.rank||"").toUpperCase()))return[];const i=RANKS.indexOf(old.rank);return Object.values(catalogue.classes).filter(c=>{const n=RANKS.indexOf(c.rank);return n>i&&n<=i+3;});}
   function rollSpecialization(unit,catalogue){const choices=eligibleSpecializations(unit,catalogue);if(!choices.length)throw new Error("No higher-rank specialization is available.");const roll=rng(hashSeed(unit.id+":specialization:"+unit.classProgression.currentClassId))();const chosen=choices[Math.floor(roll*choices.length)];return specialize(unit,chosen,catalogue,50);}
   function staffEffectMultiplier(staffRating=0){return 1+Math.max(0,Number(staffRating)||0)/10000;}
   function scaledValue(base,multiplier=1){return Math.max(0,Number(base)||0)*Math.max(0,Number(multiplier)||0);}
