@@ -614,6 +614,8 @@ test("rival diplomatic country deltas preserve aid, actor-owned embassy/pacts, O
   first.neighbor.nationalLeadership.traits.independence = 0;
   first.sim.relationships[first.leaderId + "::" + first.sim.player.id] = { trust: 100, bond: 100 };
   first.sim.relationships[first.sim.player.id + "::" + first.leaderId] = { trust: 100, bond: 100 };
+  first.neighbor.nationalLeadership.traits.fearfulness = 100;
+  first.sim.world.diplomacy.fearRelations[first.leaderId + "::" + first.sim.player.id] = 100;
   const clone = value => JSON.parse(JSON.stringify(value));
   const context = {
     namedAdventurers: clone(first.sim.world.order.namedAdventurers),
