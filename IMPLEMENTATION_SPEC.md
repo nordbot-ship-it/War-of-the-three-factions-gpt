@@ -7601,3 +7601,14 @@ The first corrective validation showed that globally retaining nonzero progress 
 ### Final scope refinement — preserve only a stat actually raised to S by the previous-to-current class change
 
 The recorded-history-only condition still changed the ordinary wiped-party regression, so history presence alone is too broad. Preserve S-rank partial progress only when the current class's authored profile has S for that stat and the recorded immediately previous class's authored profile was below S for that same stat. This identifies the exact class-baseline promotion that needs preservation without changing normalization for every other S-rank character. Resolve both class profiles using the existing `GameSkillCatalogue`; do not add a save field or schema change. All other acceptance criteria above remain in force.
+
+
+### Final preservation rule — use actual pre-specialization character ranks
+
+The current-class / previous-class profile comparison was still insufficient because an old class profile may list S for a stat even when the character's earned stat rank is lower. The preservation decision must use the character's actual stat ranks immediately before specialization:
+
+- Immediately before advancing the Adventurer class, snapshot the character's five actual stat ranks into the existing last `classProgression.previousClasses` entry created for the class being left.
+- For an actual post-specialization S-rank stat, preserve its pre-specialization partial progress only when that saved actual pre-specialization stat rank was below S.
+- Characters without such a snapshot retain the established behavior of zero progress at S. Subsequent SP investment into an S stat still records lifetime investment and leaves next-rank progress at zero.
+- This is an optional detail within the existing class-history save object; do not change save version, IndexedDB schema/version, cloud protocol, or migration behavior.
+- Regression acceptance includes Vlad's exact level-50 Power/Body partial progress and its save/load round-trip, plus the wiped-party danger test remaining at 15.
