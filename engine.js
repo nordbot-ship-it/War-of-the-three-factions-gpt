@@ -265,13 +265,13 @@
         const className=String(entry?.className||"").trim().toLowerCase();
         return className==="aura knight"&&String(entry?.rank||"").toUpperCase()==="S";
       });
-      if(classMatches.length!==1)throw new Error("The S-rank Aura Knight active-skill catalogue is unavailable or ambiguous.");
+      if(classMatches.length!==1)throw new Error("The S+-rank Aura Knight active-skill catalogue is unavailable or ambiguous.");
       const auraKnightActive=classMatches[0].active;
       if(!Array.isArray(auraKnightActive)||auraKnightActive.length!==10||auraKnightActive.some(skill=>skill?.kind!=="active"))
-        throw new Error("The S-rank Aura Knight must provide exactly ten active skills.");
+        throw new Error("The S+-rank Aura Knight must provide exactly ten active skills.");
       const requestedSkillId=String(suppliedProfile.startingSkillId||"");
       startingSkill=auraKnightActive.find(skill=>String(skill?.id||"")===requestedSkillId)||null;
-      if(!startingSkill)throw new Error("The selected starting skill is not in the S-rank Aura Knight active-skill pool.");
+      if(!startingSkill)throw new Error("The selected starting skill is not in the S+-rank Aura Knight active-skill pool.");
       startingSkill=clone(startingSkill);
     }
     const initialPlayer={id:"player",creatureDefinitionId:demonLordBase.id,isDemonLord:true,
