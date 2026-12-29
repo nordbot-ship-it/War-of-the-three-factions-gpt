@@ -10,6 +10,7 @@ require("../class-skill-profiles.js");
 require("../skill-system.js");
 const encoded = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
 const classSource = JSON.parse(zlib.gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(classSource);
 window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
