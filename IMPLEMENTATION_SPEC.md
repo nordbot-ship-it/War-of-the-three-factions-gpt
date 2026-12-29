@@ -7629,7 +7629,8 @@ Keep all previously specified acceptance criteria. Run the whole configured CI w
 - **Validated branch head:** `c1f39c5b31a1c719369fe09812a7717c3a56dcc7`.
 - **PR #51 run #2059:** [GitHub Actions run 52471355211](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471355211) — 632 tests passed, 0 failed, 0 skipped.
 - **Matching PR #51 run #2060:** [GitHub Actions run 52471374085](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471374085) — 632 tests passed, 0 failed, 0 skipped.
-- Both runs passed JavaScript syntax, `index.html` embedded script syntax, and `dev.html` dungeon UI script syntax.
+- Both PR runs passed JavaScript syntax, `index.html` embedded script syntax, and `dev.html` dungeon UI script syntax.
+- **Post-merge `main` Actions run #2063** ([52471993943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471993943)) also passed: 632 tests, 0 failed, 0 skipped, with both syntax checks green.
 - The level-50 Vlad partial Power/Body progress (5/7) and save/load round-trip pass. At level 100 Aura Knight Power/Body remain S, Mana reaches S at level 84, and the lifetime investment / ten-point Power-Body rotation checks pass.
 - The low-rank party wipe regression is deterministic and passes at the expected 15 intelligence; the separate important-Adventurer death test still covers its +10 increase.
 - No save-format, IndexedDB schema/version, cloud protocol, or migration change was made. The new pre-specialization stat-rank snapshot is an optional field on the existing previous-class history record.
