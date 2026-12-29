@@ -708,7 +708,7 @@
           targetMode:healerScope==="self"?"self":undefined,targetLimit:category==="Healer"&&baseShield>0?3:undefined,
           shieldDuration:category==="Healer"&&baseShield>0?1:undefined,
           statusEffects:healerScope==="all_hostiles"&&statusKey?[{key:statusKey,chance:1,duration:3}]:[],
-          ultimateEffect:{...effect,scope:healerScope},tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate",id,archetype,healerScope]};
+          ultimateEffect:{...effect,scope:healerScope},allowAnyTarget:effect.allowAnyTarget===true,tags:[category.toLowerCase().replace(/ /g,"_"),"ultimate",id,archetype,healerScope]};
       });
     }
     for(const ultimate of ultimates)ultimate.description=describeUltimateSkill(ultimate);
