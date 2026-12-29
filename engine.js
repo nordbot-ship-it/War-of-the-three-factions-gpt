@@ -8619,7 +8619,13 @@ function blockRatingFor(unit,category="melee") {
   }
   function expireDownedEnemies(s,b) {
     for(const enemy of b.enemies){if(enemy.status!=="downed")continue;const downedAt=Number.isFinite(enemy.downedAtTurn)?enemy.downedAtTurn:b.turn;
-      if(b.turn-downedAt>=3){enemy.status="defeated";enemy.hp=0;enemy.icon="💀";enemy.expiredAfterDowned=true;s.player.kills.players++;awardCombatKillXP(s,b,enemy);
+      if(b.turn-downedAt>=3){enemy.status="defeated";enemy.hp=0;enemy.icon="💀";enemy.expiredAfterDowned=true;
+          if(enemy.shadowExtractionOwnerId){
+            const shadowOwner=[s.player,...(s.units||[]),...(b.enemies||[])].find(unit=>unit?.id===enemy.shadowExtractionOwnerId);
+            if(shadowOwner)captureShadowFromTarget(s,b,shadowOwner,enemy);
+            delete enemy.shadowExtractionOwnerId;
+          }
+          s.player.kills.players++;awardCombatKillXP(s,b,enemy);
         if(b.partyState){
           b.partyState.recentDeaths=[...(b.partyState.recentDeaths||[]),{turn:b.turn,id:enemy.id}];
           if(enemy.id===b.partyState.leaderId){
