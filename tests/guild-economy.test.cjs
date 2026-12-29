@@ -136,6 +136,31 @@ test("a guild with only Copper can automatically convert the exact amount needed
   assert.equal(guild.copper, 2800000, "Only the exact 200,000 copper needed for two Gold is converted and spent.");
 });
 
+
+test("high-rank guild scouting missions can cost Gold while low-rank scouting remains cheap Copper", () => {
+  const state = createState();
+  const countries = initializeCountries(state, [{ id: "rank-cost-country", population: 100000 }]);
+  const country = countries["rank-cost-country"];
+  const party = E.getAdventurerParties(state, country.id)[0];
+  const guild = state.world.intelligence.order.guilds[party.guildId];
+  guild.copper = 300000;
+
+  const operation = E.startGuildGuestExplore(state, {
+    countryId: country.id,
+    partyId: party.id,
+    guildId: guild.id,
+    targetType: "dungeon",
+    targetId: "s-rank-vault",
+    targetRank: "S",
+    durationDays: 3
+  });
+  assert.equal(operation.costCurrency, "gold");
+  assert.equal(operation.costAmount, 2);
+  assert.equal(guild.treasury, 0);
+  assert.equal(guild.silver, 0);
+  assert.equal(guild.copper, 100000);
+});
+
 test("successful dungeon loot settlement pays each guild five percent per denomination exactly once", () => {
   const state = createState();
   const countries = initializeCountries(state, [{ id: "loot-country", population: 100000 }]);
