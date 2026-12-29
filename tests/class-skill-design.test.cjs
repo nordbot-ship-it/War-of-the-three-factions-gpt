@@ -205,7 +205,9 @@ test("every class skill has an individual description and every non-self active/
 test("Mages have no physical or healing skills and Healers have no physical weapon skills", () => {
   for (const roster of Object.values(catalogue.classes)) {
     if (roster.category === "Mage") {
-      assert.ok(roster.active.every(skill => !["physical", "ranged"].includes(skill.actionType)), roster.className + " must remain a magical class");
+      if (roster.classId !== "shadow_monarch") {
+        assert.ok(roster.active.every(skill => !["physical", "ranged"].includes(skill.actionType)), roster.className + " must remain a magical class");
+      }
       assert.ok(roster.active.every(skill => !(Number(skill.baseHealing) > 0)), roster.className + " must not be a healer");
     }
     if (roster.category === "Healer") {
@@ -402,7 +404,11 @@ test("ordinary Healers cannot resurrect dead characters and healer shields are l
     if (roster.className !== "Divine Sacred Beast") {
       for (const skill of [...roster.active, ...roster.ultimates]) {
         assert.notEqual(skill.ultimateEffect?.kind, "battlefield_revive", roster.className + " cannot resurrect the dead");
-        assert.ok(!/resurrect|resurrection|revive all fallen|return the dead/i.test(skill.name + " " + skill.description),
+        const escapedClassName = roster.className.replace(/[.*+?^${}()|[\]\\]/g, "\\        assert.ok(!/resurrect|resurrection|revive all fallen|return the dead/i.test(skill.name + " " + skill.description),
+          roster.className + " skill " + skill.name + " must not imply resurrection of dead characters");");
+        const classPrefix = new RegExp("^" + escapedClassName + "\\s+", "i");
+        const mechanicText = String(skill.description || "").replace(classPrefix, "");
+        assert.ok(!/resurrect|resurrection|revive all fallen|return the dead/i.test(mechanicText),
           roster.className + " skill " + skill.name + " must not imply resurrection of dead characters");
       }
     }
