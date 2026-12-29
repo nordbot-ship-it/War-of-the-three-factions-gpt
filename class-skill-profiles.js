@@ -3296,6 +3296,17 @@
     ]
   }
 };
+  Object.assign(classMechanicProfiles.menace,{dualWieldWeaponTypes:["Pistol","Axe"],weaponTypes:["Pistol"],affinity:"air"});
+  Object.assign(classMechanicProfiles.barren_fang,{weaponTypes:["Long Sword"]});
+  Object.assign(classMechanicProfiles.sword_god,{weaponTypes:["Long Sword"],affinity:"fire",ultimateScopes:"HHHH1"});
+  Object.assign(classMechanicProfiles.shadow_monarch,{weaponTypes:["Dagger"],affinity:"dark"});
+  Object.assign(classMechanicProfiles.divine_sacred_beast,{weaponTypes:["Staff"],affinity:"light"});
+  Object.assign(classMechanicProfiles.seal_knight_of_the_throne,{weaponTypes:["Sword and Shield"],affinity:"light"});
+  Object.assign(classMechanicProfiles.tang_sect,{weaponTypes:["War Hammer"]});
+  Object.assign(classMechanicProfiles.harbinger_of_annihilation,{weaponTypes:["Staff"],affinity:"dark"});
+  Object.assign(classMechanicProfiles.singularity_sovereign,{weaponTypes:["Staff"]});
+  Object.assign(classMechanicProfiles.black_swordsman,{weaponTypes:["Great Sword"]});
+  Object.assign(classMechanicProfiles.arbiter_of_the_covenant,{weaponTypes:["Staff"],ultimateScopes:"SSSSS"});
   for (const [id, patch] of Object.entries(classMechanicProfiles)) {
     profiles[id] = profiles[id] || {};
     profiles[id].skillOverrides = patch;
