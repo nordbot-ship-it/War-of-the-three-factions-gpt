@@ -190,19 +190,30 @@ test("an AoE effect credits each affected target for its actual added turns", ()
 
 test("Magic scales Rend intensity and damage vulnerability while Mana scales duration", () => {
   const fCaster = makeHero({ statRanks: { Magic: "F", Mana: "F", Body: "A", Power: "S", Knowledge: "D" } });
-  const sCaster = makeHero({ statRanks: { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "D" } });
+  const sCaster = makeHero({
+    statRanks: { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "D" },
+    statInvestment: { Magic: 168, Mana: 168, Body: 0, Power: 0, Knowledge: 0 },
+    statProgress: { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 }
+  });
   const skill = { id: "rend-spell", actionType: "debuff", isMagical: true };
   const fTarget = { id: "f-target", statusEffects: [] };
   const sTarget = { id: "s-target", statusEffects: [] };
   const fApplied = E.applySkillStatusEffect(fTarget, { key: "rended", amount: 30, duration: 1 }, skill, fCaster, { turn: 1 });
   const sApplied = E.applySkillStatusEffect(sTarget, { key: "rended", amount: 30, duration: 1 }, skill, sCaster, { turn: 1 });
   assert.equal(fApplied.amount, 30);
-  assert.equal(sApplied.amount, 60);
+  assert.equal(sApplied.amount, 60,
+    "lifetime SP already represented in S rank must not be applied a second time");
   assert.equal(E.spellAttackPower(fCaster, 50), 50);
   assert.equal(E.spellAttackPower(sCaster, 50), 100);
   assert.equal(E.skillEffectDuration(skill, fCaster, 1), 1);
-  assert.equal(E.skillEffectDuration(skill, sCaster, 1), 3);
+  assert.equal(E.skillEffectDuration(skill, sCaster, 1), 3,
+    "S Mana remains exactly three turns despite 168 lifetime invested SP");
   assert.equal(sTarget.statusEffects.find(effect => effect.key === "rended").remainingTurns, 3);
+  const partiallyInvested = { ...fCaster, statProgress: { ...fCaster.statProgress, Magic: 50, Mana: 50 } };
+  assert.ok(E.magicStatMultiplier(partiallyInvested) > E.magicStatMultiplier(fCaster),
+    "unspent partial Magic investment contributes to spell output");
+  assert.ok(E.manaEffectDurationMultiplier(partiallyInvested) > E.manaEffectDurationMultiplier(fCaster),
+    "unspent partial Mana investment contributes to applied duration");
   assert.equal(E.statusIncomingDamageMultiplier(fTarget, null, "melee"), 1.3,
     "a 30% Rend increases incoming damage by 30% at F Magic");
   assert.equal(E.statusIncomingDamageMultiplier(sTarget, null, "melee"), 1.6,
