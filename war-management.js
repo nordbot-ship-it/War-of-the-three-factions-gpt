@@ -430,6 +430,7 @@
     to.activeAdventurerCount = Math.max(0, Number(to.activeAdventurerCount) || 0) + count;
     party.countryId = to.id;
     party.country = to.name;
+    if(typeof options.onPartyTransferred==="function")options.onPartyTransferred(party,to,from);
     return { partyId: id(party.id), memberIds, fromCountryId: id(from.id), toCountryId: id(to.id) };
   }
 
@@ -489,7 +490,7 @@
     }
     if (Number(offer.intelligence) > 0) applied.intelligence = transferPeaceIntelligence(from, to, offer.intelligence);
     for (const partyId of list(offer.partyIds)) {
-      applied.parties.push(transferPeaceParty(registry, partyId, fromId, toId));
+      applied.parties.push(transferPeaceParty(registry, partyId, fromId, toId, options));
     }
     offer.concessionsApplied = true;
     offer.appliedConcessions = applied;
