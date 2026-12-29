@@ -583,7 +583,7 @@ test("a failed rewarded contract returns its reserved reward to the country", ()
   const reward = request.rewardAmount;
   assert.ok(reward > 0);
   Scheduler.resolveOperation(game.world, game.engineState, request.operationId, { success: false, day: 3 });
-  assert.equal(guild.copper, reservedGuildCopper, "Failure refunds the issuing guild's original denomination.");
+  assert.equal(guild.copper, reservedGuildCopper + reward, "Failure refunds the issuing guild's original denomination.");
   assert.equal(game.party.rewardBalanceCopper, 0);
 });
 
