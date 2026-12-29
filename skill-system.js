@@ -781,7 +781,8 @@
     let stamina=Math.max(0,Math.ceil((Number(source.stamina??skill?.staminaCost)||0)*staminaMultiplier));
     let mana=Math.max(0,Math.ceil((Number(source.mana??skill?.manaCost)||0)*manaMultiplier));
     if(!authored&&Number(situation.dynamicManaCost)>0)mana=Math.max(mana,Math.ceil(Number(situation.dynamicManaCost)));
-    const bp=Math.max(0,Math.ceil(Number(skill?.bpCost)||0));
+    if(situation.infiniteResources===true){stamina=0;mana=0;}
+    const bp=Math.max(0,Math.ceil((Number(skill?.bpCost)||0)*Math.max(0,Number(situation.bpCostMultiplier)||1)));
     return {hp,stamina,mana,bp};
   }
   function canAffordSkillCosts(skill,situation={},costs=resolveSkillCosts(skill,situation)){
