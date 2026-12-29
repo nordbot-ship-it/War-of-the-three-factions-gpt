@@ -6,7 +6,8 @@
 **Pull request:** [#51 — Adventurer class stat identities and Veterancy](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/51).  
 **Validated final commit:** `c1f39c5b31a1c719369fe09812a7717c3a56dcc7`.  
 **GitHub Actions PR-head run #2059:** [Run #52471355211](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471355211) — **632 passed, 0 failed, 0 skipped**.  
-**Matching implementation-PR run #2060:** [Run #52471374085](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471374085) — **632 passed, 0 failed, 0 skipped**. Both runs passed the JavaScript syntax check, embedded `index.html` script syntax check, `dev.html` dungeon UI script syntax check, and the full configured Node test suite.
+**Matching implementation-PR run #2060:** [Run #52471374085](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471374085) — **632 passed, 0 failed, 0 skipped**. Both runs passed the JavaScript syntax check, embedded `index.html` script syntax check, `dev.html` dungeon UI script syntax check, and the full configured Node test suite.  
+**Post-merge `main` run #2063:** [Run #52471993943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471993943) — **632 passed, 0 failed, 0 skipped**, including both JavaScript syntax checks and the full configured test suite.
 
 ### Implemented and validated
 
