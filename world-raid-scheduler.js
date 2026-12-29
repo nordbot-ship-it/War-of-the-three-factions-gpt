@@ -1168,7 +1168,8 @@
     const targetCountry=countryId?registry?.countries?.[countryId]||null:null;
     const site={
       id:"country-target-"+type+"-"+id,tileId:String(tileId),name,rank,
-      ownerCountryId:countryId||null,ownerFaction:targetCountry?countryFaction(targetCountry):(actor.faction||"chaos"),
+      ownerCountryId:countryId||null,ownerDemonLordId:type==="demon_lord"?id:(type==="vassal"?ownerId:null),
+      ownerFaction:targetCountry?countryFaction(targetCountry):(actor.faction||"chaos"),
       resourceImpact:0,xpZone:false,lootPotential:0,publicKnowledge:true,
       defenders:[combatant],markedTargetType:type,markedTargetId:id
     };
@@ -1342,8 +1343,13 @@
       const proxy=matching.find(member=>member._raidMemberType==="vassal"||member.isVassal===true)||{
         ...clone(target.actor),id:target.id,isVassal:true,_raidMemberType:"vassal",status:"dead",hp:0
       };
-      if(target.ownerId&&typeof options.onRivalRaidRosterUpdated==="function")
-        options.onRivalRaidRosterUpdated(target.ownerId,[proxy],"defender");
+      if(target.ownerId&&typeof options.onRivalRaidRosterUpdated==="function"){
+        const canonicalVassal={
+          ...clone(target.actor),id:target.id,isVassal:true,vassal:true,_raidMemberType:"vassal",
+          status:"dead",hp:0
+        };
+        options.onRivalRaidRosterUpdated(target.ownerId,[canonicalVassal,proxy],"defender");
+      }
       return true;
     }
     return false;
@@ -1489,6 +1495,19 @@
       if(!forced&&request.rewardAmount>0)refundGuildCurrency(guild,request.rewardCurrency,request.rewardAmount);
       return null;
     }
+    if(isWarRecruitment){
+      const war=warManagement?.getWar(world,request.warId,Math.max(1,Math.floor(number(options.globalTurn,day*3))));
+      party.warParticipation=object(party.warParticipation);
+      party.warInfamyAppliedTo=list(party.warInfamyAppliedTo);
+      if(war){
+        if(!party.warParticipation[war.id])party.warParticipation[war.id]="volunteer";
+        if(!party.warInfamyAppliedTo.includes(String(war.id))){
+          party.infamy=clamp(number(party.infamy)+15,0,100);
+          adjustReputation(party,"reputation",-10);
+          party.warInfamyAppliedTo.push(String(war.id));
+        }
+      }
+    }
     request.status="accepted";request.acceptedPartyId=party.id;request.acceptedDay=day;
     request.expeditionId=expedition.id;
     party.worldRequestsAccepted++;
@@ -1607,11 +1626,13 @@
       }
       if(activeRequest||!parties.length){country.nextRaidDecisionDay=day+3;continue;}
       syncCountryTargetMarks(world,engineState,state,country,day,options);
-      let targetContract=null;
-      for(const party of parties){
+      const targetCandidates=parties.map(party=>{
         const candidate=chooseMarkedTargetMission(world,tiles,engineState,state,country,party,options,day);
-        if(candidate){targetContract={...candidate,party};break;}
-      }
+        return candidate?{...candidate,party}:null;
+      }).filter(Boolean).sort((a,b)=>
+        (a.mission==="assassination"?0:1)-(b.mission==="assassination"?0:1)||
+        b.score-a.score||String(a.party.id).localeCompare(String(b.party.id)));
+      const targetContract=targetCandidates[0]||null;
       if(targetContract){
         const request=addRequest(world,engineState,state,country,targetContract.mission,{
           site:targetContract.target.site,tileId:targetContract.target.tileId,
@@ -2031,9 +2052,17 @@
       if(operation.warId&&warManagement){
         operationWar=warManagement.getWar(world,operation.warId,currentTurn);
         if(!operationWar||operationWar.status!=="active"){
-          operation.status="cancelled";operation.cancelledDay=day;operation.cancelReason="The associated war has ended.";
-          expedition.status="arrived";expedition.missionStatus="returned";expedition.returnedDay=day;
-          appendHistory(state,{day,type:"war_expedition_cancelled",operationId:operation.id,warId:operation.warId,reason:operation.cancelReason});
+          if(operation.mission==="war_recruitment"){
+            const result=resolveOperation(world,engineState,operation.id,{
+              success:false,day,outcome:"war_ended_before_contract_arrival",
+              battleReport:{mission:"war_recruitment",success:false,reason:"war_ended"}
+            });
+            completed.push({operationId:operation.id,success:false,mission:"war_recruitment",result});
+          }else{
+            operation.status="cancelled";operation.cancelledDay=day;operation.cancelReason="The associated war has ended.";
+            expedition.status="arrived";expedition.missionStatus="returned";expedition.returnedDay=day;
+            appendHistory(state,{day,type:"war_expedition_cancelled",operationId:operation.id,warId:operation.warId,reason:operation.cancelReason});
+          }
           continue;
         }
         if(currentTurn<=Number(operationWar.graceUntilTurn||0)){
@@ -3687,6 +3716,11 @@
           const parties=availableParties(registry,country).sort((a,b)=>
             partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
           for(const party of parties){
+            const guildReserved=state.requests.some(request=>request.mission==="war_recruitment"&&
+              String(request.warId)===String(war.id)&&String(request.warSide)===String(side)&&
+              ["open","offered","accepted"].includes(String(request.status))&&day<=number(request.expiresDay)&&
+              list(request.eligiblePartyIds).map(String).includes(String(party.id)));
+            if(guildReserved)continue;
             if(!warManagement.canDeployWarParty(world,war.id,side,currentTurn))break;
             if(!partyAvailable(registry,party))continue;
             ensureParty(party,day);
@@ -3949,6 +3983,11 @@
         const parties=availableParties(registry,country).sort((a,b)=>
           partyRankScore(b,registry)-partyRankScore(a,registry)||partyMorality(registry,b)-partyMorality(registry,a));
         for(const party of parties){
+          const guildReserved=state.requests.some(request=>request.mission==="war_recruitment"&&
+            String(request.warId)===String(war.id)&&String(request.warSide)==="attacker"&&
+            ["open","offered","accepted"].includes(String(request.status))&&day<=number(request.expiresDay)&&
+            list(request.eligiblePartyIds).map(String).includes(String(party.id)));
+          if(guildReserved)continue;
           if(!warManagement.canDeployWarParty(world,war.id,"attacker",currentTurn))break;
           ensureParty(party,day);
           party.warParticipation=object(party.warParticipation);
@@ -4119,7 +4158,7 @@
         if(!side||!warManagement.canDeployWarParty(world,war.id,side,turn))continue;
         const hasContract=state.requests.some(request=>String(request.countryId)===String(country.id)&&
           String(request.warId)===String(war.id)&&request.mission==="war_recruitment"&&
-          ["open","offered","accepted"].includes(String(request.status)));
+          ["open","offered","accepted","declined"].includes(String(request.status)));
         if(hasContract)continue;
         const enemySide=side==="attacker"?"defender":"attacker",enemySeat=war[enemySide];
         let enemyCountry=null,enemyLord=null,targetTiles=[];
@@ -4142,9 +4181,11 @@
           Object.prototype.hasOwnProperty.call(world?.countries?.territoryCountry||{},String(tileId)));
         if(!targetTiles.length)continue;
         const parties=availableParties(registry,country)
-          .filter(party=>!state.requests.some(request=>request.mission==="war_recruitment"&&
-            String(request.warId)===String(war.id)&&String(request.countryId)===String(country.id)&&
-            OPEN_REQUEST_STATUSES.has(request.status)&&list(request.eligiblePartyIds).map(String).includes(String(party.id))))
+          .filter(party=>!["refused","fled"].includes(String(party.warParticipation?.[war.id]||""))&&
+            !state.requests.some(request=>request.mission==="war_recruitment"&&
+              String(request.warId)===String(war.id)&&String(request.countryId)===String(country.id)&&
+              ["open","offered","accepted","declined"].includes(String(request.status))&&
+              list(request.eligiblePartyIds).map(String).includes(String(party.id))))
           .sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
         let posted=false;
         for(const party of parties){
