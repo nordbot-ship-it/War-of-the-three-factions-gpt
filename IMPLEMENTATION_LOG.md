@@ -2545,7 +2545,7 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - No save schema version, serialization format, migration, IndexedDB or cloud-save protocol changes. Story progression uses the existing `storyCharacterKey`, `storyProgression` and `classProgression` fields.
 
 **Validation**
-- Pending GitHub Actions on the pull request. Record the final run, pass count, merge commit and main head here after CI is green.
+- GitHub Actions run #2150 on the exact merged PR head: 676 passed, 0 failed, 0 skipped. Both JavaScript syntax checks passed. The PR is merged to `main` as `ae19e91a1ceee68a0654929a4027ca2a621541ec`.
 
 
 **Catalogue clarification:** the current main catalogue's generic `knight` class is C-rank, while Long Haochen must start at E rank. Added a separate `story_knight` runtime-only E-rank class using the existing Knight archetype; generic Knight remains C rank. The 31 approved S-rank extension rows are unchanged. There are now 271 canonical classes plus two story-only runtime rows (273 runtime total).
