@@ -1,3 +1,29 @@
+## 2026-12-29 — First-year named story-character autobattle protection
+
+**Status:** Implemented on the feature branch; full CI validation pending.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “First-year named story-character autobattle protection”.
+**Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
+**Feature branch:** `feature/story-character-autobattle-protection-20261229`.
+**Pull request:** Pending.
+
+### Implemented
+
+- `engine.js`: applies first-year protection only to a story character whose stable `storyCharacterKey` matches an entry in the canonical `storyCharacters` registry. During turns 1–1,095, ordinary outcomes retain normal HP/injury calculations while lethal casualty rolls cannot kill that character. When that character's side suffers Crushing Defeat or Wipe, it escapes at no more than 5% HP with a severe battle wound; other roster members retain normal casualty results. The normal resolver death and returned-death ID lists exclude the escaping character. Protection expires on turn 1,096.
+- `world-raid-scheduler.js`: copies an escaped registered story Adventurer back to the canonical party as alive and available instead of overwriting the engine's escape sync with an unavailable status.
+- `tests/world-autoresolve.test.cjs`: adds first-year victory/draw/Defeat protection, Crushing Defeat/Wipe forced escape on both sides, ordinary named-Adventurer death, the 1,095/1,096 boundary, and player-controlled Dungeon death regression.
+- `tests/world-raid-scheduler.test.cjs`: adds a defender-party sync regression for an escaped registered story Adventurer.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: document the permanent first-year rule and its scope.
+
+### Compatibility
+
+No new save fields, save-format changes, IndexedDB changes, migrations, or cloud-save changes. Player-controlled Dungeon/tactical combat death settlement remains unchanged.
+
+### Validation
+
+Focused and full test results will be recorded after the branch's GitHub Actions run completes. Do not treat validation as passed until the actual run is green.
+
+---
+
 ## 2026-12-29 — Vlad Soara S+ Aura Knight and immediate Power/Body rotation
 
 **Status:** Implemented and validated on the feature branch. PR #53 is open and unmerged.
