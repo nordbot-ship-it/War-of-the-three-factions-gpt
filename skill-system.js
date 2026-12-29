@@ -708,7 +708,7 @@
       preferredWeaponTypes:preferredWeaponTypesForClass({...c,category}),
       dualWieldWeaponTypes:Array.isArray(profile.dualWieldWeaponTypes)?profile.dualWieldWeaponTypes.slice():undefined,
       leftHandSkillSlots:Array.isArray(profile.leftHandSkillSlots)?profile.leftHandSkillSlots.slice():undefined,
-      skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{}),...(profile.skillPreferences||{})},
+      skillPreferences:{...(CLASS_PREFERENCE_PROFILES[category]||{}),...(c.playstyle?.skill_preferences||c.playstyle?.skillPreferences||{}),...(profile.skillPreferences||{})},
       skillIdentity:{focus:profile.focus,prohibited:profile.prohibited,ultimate:profile.ultimate,personality:profile.personality,skillTheme:theme,archetype}};
   }
   function makeClassRoster(c){
