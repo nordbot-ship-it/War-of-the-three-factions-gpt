@@ -1,10 +1,10 @@
 ## 2026-12-29 — First-year named story-character autobattle protection
 
-**Status:** Implemented on the feature branch; full CI validation pending.
+**Status:** Implemented and CI-validated on the feature branch. PR #55 is open and unmerged.
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “First-year named story-character autobattle protection”.
 **Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
 **Feature branch:** `feature/story-character-autobattle-protection-20261229`.
-**Pull request:** Pending.
+**Pull request:** [#55 — Protect registered story characters from first-year autobattle deaths](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/55).
 
 ### Implemented
 
@@ -20,7 +20,10 @@ No new save fields, save-format changes, IndexedDB changes, migrations, or cloud
 
 ### Validation
 
-Focused and full test results will be recorded after the branch's GitHub Actions run completes. Do not treat validation as passed until the actual run is green.
+- GitHub Actions PR-head run #2126 ([run 52625454421](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625454421)): **638 passed, 0 failed, 0 skipped**.
+- JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks passed.
+- The initial PR run #2124 had 637 passed and one failed scheduler-test fixture because `worldRaidHistory` was not initialized on the manually constructed test parties. The fixture was corrected; the runtime implementation was unchanged by that test-only correction.
+- The final green run validates branch head `7cbbc6d4d950cf8b4a5de25c1d5755759793e352`.
 
 ---
 
