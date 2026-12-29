@@ -2645,15 +2645,23 @@
     character.statInvestment=character.statInvestment&&typeof character.statInvestment==="object"?character.statInvestment:{};
     character.statProgress=character.statProgress&&typeof character.statProgress==="object"?character.statProgress:{};
     const fallback=CHARACTER_STAT_RANKS.includes(String(character.rank||"").toUpperCase())?String(character.rank).toUpperCase():"E";
+    const progression=character.classProgression||{};
+    const previousClasses=Array.isArray(progression.previousClasses)?progression.previousClasses:[];
+    const previousClassEntry=previousClasses[previousClasses.length-1]||null;
+    const currentClassId=String(progression.currentClassId||character.classId||"");
+    const currentClassProfile=window.GameSkillCatalogue?.classes?.[currentClassId]||null;
+    const previousClassProfile=previousClassEntry
+      ?window.GameSkillCatalogue?.classes?.[String(previousClassEntry.classId||"")]||null
+      :null;
     for(const stat of CHARACTER_STAT_NAMES){
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
       character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
-      // Only a character with recorded specialization history can carry partial
-      // progress into an S-rank class baseline. Ordinary S-rank characters keep the
-      // established zero next-rank progress behavior.
-      const hasSpecializedClassHistory=Array.isArray(character.classProgression?.previousClasses)&&character.classProgression.previousClasses.length>0;
-      character.statProgress[stat]=character.statRanks[stat]==="S"&&!hasSpecializedClassHistory
+      const currentBaseline=String(currentClassProfile?.statRanks?.[stat]||"").toUpperCase();
+      const previousBaseline=String(previousClassProfile?.statRanks?.[stat]||"").toUpperCase();
+      const classRaisedBaselineToS=currentBaseline==="S"&&
+        CHARACTER_STAT_RANKS.includes(previousBaseline)&&previousBaseline!=="S";
+      character.statProgress[stat]=character.statRanks[stat]==="S"&&!classRaisedBaselineToS
         ?0:Math.max(0,Number(character.statProgress[stat])||0);
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
