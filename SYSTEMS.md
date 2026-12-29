@@ -607,7 +607,7 @@ Copies retain a canonical original-report ID, immediate source report ID, origin
 
 ### Implementation boundary
 
-The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, Knowledge-gated disclosure, intelligence-sharing and supplier agreements, and target-specific one-off intelligence trading are implemented. The future world-event calendar, full guild lifecycle, and mature counterintelligence/misinformation systems remain future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
+The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, Knowledge-gated disclosure, intelligence-sharing and supplier agreements, and target-specific one-off intelligence trading are implemented. Guilds deliberately have no separate lifecycle, management UI, promotions, member simulation, or intelligence archive; they reuse the country/adventurer systems. The future world-event calendar and mature counterintelligence/misinformation systems remain future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
 
 
 ### Additional report and guild-exploration details
