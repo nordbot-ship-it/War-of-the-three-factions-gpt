@@ -1,6 +1,6 @@
 ## Current task — Finish the three remaining guild mission integrations (2026-12-28)
 
-**Status:** Implementation and focused regression tests committed on the feature branch; full CI is being rerun after correcting two denomination-sensitive assertions. PR #48 remains unmerged pending a clean run.  
+**Status:** Implementation and focused regression tests are committed; final PR-head CI passed 622 tests, 0 failed, 0 skipped, and both JavaScript and embedded dungeon UI syntax checks. PR #48 is ready for merge.  
 **Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
 **Working branch:** `feature/country-guild-economy-missions-20261228`.  
 **PR:** #48 — Country-funded guild economy and adventurer contracts.  
