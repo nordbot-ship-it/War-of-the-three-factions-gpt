@@ -7329,7 +7329,11 @@ function blockRatingFor(unit,category="melee") {
   function getVeterancySummary(character){
     if(!character)return null;const record=ensureVeterancyRecord(character);if(!record)return null;applyVeterancyState(character);
     const next=veterancyNextRankRequirements(record);
-    return {rank:record.rank,rankIndex:record.rankIndex,stars:record.stars,xp:record.xp,xpForNextStar:next.requiredXP,remainingXP:next.remainingXP,veterancySP:record.veterancySP,statPointsPerStar:VETERANCY_SP_PER_STAR,veterancySPAwardedTotal:record.veterancySPAwardedTotal||0,career:clone(record.career),behaviorTotals:clone(record.behaviorTotals),pendingBehaviorScores:clone(record.pendingBehaviorScores),skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
+    return {rank:record.rank,rankIndex:record.rankIndex,stars:record.stars,xp:record.xp,xpForNextStar:next.requiredXP,remainingXP:next.remainingXP,
+      currentProgress:next.currentProgress,requirements:next.requirements,remaining:next.remaining,
+      independentTracks:next.independentTracks===true,resetAllTracksOnStar:next.resetAllTracksOnStar===true,lastStarSource:record.lastStarSource||null,
+      veterancySP:record.veterancySP,statPointsPerStar:VETERANCY_SP_PER_STAR,veterancySPAwardedTotal:record.veterancySPAwardedTotal||0,career:clone(record.career),
+      behaviorTotals:clone(record.behaviorTotals),pendingBehaviorScores:clone(record.pendingBehaviorScores),skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
   }
 
   function refreshRivalDemonLordUnitVeterancy(s,globalTurn=0){
@@ -7358,7 +7362,7 @@ function blockRatingFor(unit,category="melee") {
       if(!isVeterancyEligible(character)||isUnavailable(character))return null;
       const record=ensureVeterancyRecord(character);
       const oldStars=Math.max(0,Math.floor(Number(record.stars)||0));
-      const xpStars=veterancyStarCountForXP(record.xp);
+      const xpStars=isAdventurerVeterancyCharacter(character)?oldStars:veterancyStarCountForXP(record.xp);
       const starsGained=Math.max(0,xpStars-oldStars);
       if(starsGained>0){
         record.stars=xpStars;
