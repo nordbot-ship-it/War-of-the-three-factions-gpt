@@ -1715,9 +1715,13 @@
       }catch(error){return false;}
     });
   }
-  function rivalIntelAffordableCurrency(s,owner,amount){
-    for(const currency of ["gold","silver","copper"]){
-      try{if(intelCurrencyBalance(s,owner,currency)>=amount)return currency;}catch(error){}
+  function rivalIntelAffordableCurrency(s,owner,amountCopperValue){
+    for(const currency of ["silver","copper","gold"]){
+      try{
+        const amount=Math.max(1,Math.ceil(Number(amountCopperValue||0)/currencyValue(currency)));
+        const canAfford=owner?.type==="country"?intelCurrencyCanAfford(s,owner,currency,amount):intelCurrencyBalance(s,owner,currency)>=amount;
+        if(canAfford)return currency;
+      }catch(error){}
     }
     return null;
   }
@@ -1879,8 +1883,8 @@
             try{
               const bundle=intelBundleForOwner(s,direction.seller,target.targetType,target.targetId);
               if(intelOwnerAlreadyHasBundle(s,direction.buyer,target.targetType,target.targetId,bundle))continue;
-              const price=calculateIntelTradePrice(s,direction.seller,target.targetType,target.targetId,bundle.dossier,bundle.reports,"gold");
-              const currency=rivalIntelAffordableCurrency(s,direction.buyer,price.amount);
+              const price=calculateIntelTradePrice(s,direction.seller,target.targetType,target.targetId,bundle.dossier,bundle.reports,"silver");
+              const currency=rivalIntelAffordableCurrency(s,direction.buyer,price.valueCopper);
               if(!currency)continue;
               const targetProfile=intelTargetProfile(s,target.targetType,target.targetId);
               const kind=direction.kind;
@@ -4657,6 +4661,26 @@ function blockRatingFor(unit,category="melee") {
     if(unit.stackUnitId){v.stackUnitId=unit.stackUnitId;v.stackGroupId=unit.stackGroupId||v.stackGroupId||null;v.orders=unit.orders||v.orders||"guard";v.leadsStack=!!unit.stackLeader;}else{v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;}
     v.deployment={...(v.deployment||{}),floorId:unit.floorId,position:{...unit.position},mode:v.stackUnitId?"stack":(v.deployment?.mode==="tile"?"tile":"throne"),unitId:v.stackUnitId||null};return v;
   }
+  function recordVassalDeath(s,id,options={}){
+    const targetId=String(id||"").trim();
+    if(!targetId||!Array.isArray(s?.vassals))return false;
+    const v=s.vassals.find(item=>String(item?.id||"")===targetId);
+    if(!v||String(v.status||"").toLowerCase()==="dead")return false;
+    const proxy=(s.units||[]).find(unit=>String(unit?.vassalId||"")===targetId);
+    if(proxy){
+      detachVassalFromStack(s,v,proxy);
+      proxy.status="dead";proxy.hp=0;proxy.availableForAdventure=false;
+      proxy.expeditionId=null;proxy.intelMissionId=null;
+    }
+    v.status="dead";v.hp=0;v.availableForAdventure=false;
+    v.diedTurn=Math.max(1,Math.floor(Number(s.meta?.turn)||1));
+    v.deathReason=String(options.reason||"eliminated");
+    v.expeditionId=null;v.intelMissionId=null;
+    if(s.player?.vassalIds)s.player.vassalIds=s.player.vassalIds.filter(value=>String(value)!==targetId);
+    syncVassalApCapacity(s);
+    addEvent(s,"vassal",v.name+" was killed during a world operation.",{vassalId:targetId,reason:v.deathReason});
+    return true;
+  }
   function deployVassal(s,id,options={}){
     if(s.combat?.active)throw new Error("Vassals cannot be redeployed during combat.");
     const v=s.vassals.find(x=>x.id===id);if(!v)throw new Error("Vassal not found.");
@@ -4874,6 +4898,7 @@ function blockRatingFor(unit,category="melee") {
       records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,memberLosses:0}};
     registry.parties[id]=party;country.partyIds.push(id);
     for(const member of members){member.partyId=id;member.status="active";if(!country.adventurerIds.includes(member.id))country.adventurerIds.push(member.id);}
+    assignPartyToCountryGuild(s,party);
     return party;
   }
   function partitionPersistentAdventurers(s,registry,country,members){
@@ -5246,7 +5271,7 @@ function blockRatingFor(unit,category="melee") {
   function processDiplomacyTurn(s){
     const initialized=ensureDiplomacy(s);if(!initialized.initialized)return {processed:false};
     const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));if(d.lastProcessedDay===day)return {processed:false,day};
-    d.lastProcessedDay=day;const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
+    d.lastProcessedDay=day;processCountryEconomy(s,day);const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
     if(!s.player?.isRivalDemonLord)processDiplomaticDeceptions(s,registry,d,day);
     for(const treaty of d.treaties){
       const treatyActorId=String(treaty.actorId||treaty.fromCountryId||"player");
@@ -5472,7 +5497,13 @@ function blockRatingFor(unit,category="melee") {
   }
   function initializeAdventurerWorld(s,countries=[],options={}){
     const o=ensureOrderSystems(s),registry=o.namedAdventurers;
-    if(registry.initialized){ensureVladSoaraSpawned(s,registry);initializeDiplomacy(s,countries);return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:Object.keys(registry.countries).length,partyCount:Object.keys(registry.parties).length});}
+    if(registry.initialized){
+      ensureVladSoaraSpawned(s,registry);
+      for(const country of Object.values(registry.countries||{}))ensureCountryGuilds(s,country);
+      for(const party of Object.values(registry.parties||{}))assignPartyToCountryGuild(s,party);
+      initializeDiplomacy(s,countries);
+      return clone({initialized:true,activePopulationFraction:registry.activePopulationFraction,totalPopulation:registry.totalPopulation,totalActive:registry.totalActive,totalReserves:registry.totalReserves,countryCount:Object.keys(registry.countries).length,partyCount:Object.keys(registry.parties).length});
+    }
     if(!Array.isArray(countries)||!countries.length)return {initialized:false,reason:"Country population data has not been supplied."};
     registry.countries={};registry.adventurers={};registry.governmentHeads={};registry.parties={};registry.nextNameIndex=1;
     registry.activePopulationFraction=ADVENTURER_ACTIVE_POPULATION_FRACTION;registry.classRankWeights={...ADVENTURER_CLASS_RANK_WEIGHTS};
@@ -5490,6 +5521,8 @@ function blockRatingFor(unit,category="melee") {
         governmentHeadId:null,leaderId:null,factionAlignment:normalizeDiplomacyFaction(source.factionAlignment),initialFactionAlignment:normalizeDiplomacyFaction(source.factionAlignment),neighborIds:Array.isArray(source.neighborIds)?[...new Set(source.neighborIds.map(String))]:[],territoryCount:Math.max(1,Math.floor(Number(source.territoryCount)||1)),polityTitle:source.polityTitle||"Realm",capitalName:source.capitalName||null,governmentType:source.governmentType||null,
         adventurerIds:[],partyIds:[],deaths:0,initializedTurn:s.meta?.turn||1};
       registry.countries[country.id]=record;
+      initializeCountryIntelTreasury(record);
+      ensureCountryGuilds(s,record);
       const head=makePersistentAdventurer(s,registry,country,"S",{governmentHead:true});
       record.governmentHeadId=head.id;record.leaderId=head.id;
       const members=[];
@@ -5560,6 +5593,8 @@ function blockRatingFor(unit,category="melee") {
   }
   function getAdventurerParties(s,countryId=null){
     const registry=adventurerWorld(s);
+    for(const country of Object.values(registry.countries||{}))ensureCountryGuilds(s,country);
+    for(const party of Object.values(registry.parties||{}))assignPartyToCountryGuild(s,party);
     return Object.values(registry.parties).filter(p=>!countryId||p.countryId===String(countryId)).map(p=>({...clone(p),rank:partyOverallRank(s,p)}));
   }
   function adventurerRenownTitle(renown,party=null){
@@ -5937,7 +5972,16 @@ function blockRatingFor(unit,category="melee") {
   function ensureOrderIntelCountry(s,countryId){
     const root=ensureIntelligenceSystems(s),id=String(countryId||"").trim();
     if(!id)throw new Error("A country identifier is required for an ORDER intelligence record.");
-    return root.order.countries[id]||(root.order.countries[id]={countryId:id,reports:[],dossiers:{dungeons:{},countries:{},parties:{},prisoners:{}},codex:{bestiary:[],mechanics:[]},lastReportTurn:0});
+    const owner=root.order.countries[id]||(root.order.countries[id]={countryId:id,reports:[],dossiers:{},targetMarks:[],codex:{bestiary:[],mechanics:[]},lastReportTurn:0});
+    owner.reports=Array.isArray(owner.reports)?owner.reports:[];
+    owner.dossiers=owner.dossiers&&typeof owner.dossiers==="object"?owner.dossiers:{};
+    for(const bucket of ["dungeons","countries","parties","demonLords","vassals","prisoners"])
+      owner.dossiers[bucket]=owner.dossiers[bucket]&&typeof owner.dossiers[bucket]==="object"?owner.dossiers[bucket]:{};
+    owner.targetMarks=Array.isArray(owner.targetMarks)?owner.targetMarks:[];
+    owner.codex=owner.codex&&typeof owner.codex==="object"?owner.codex:{bestiary:[],mechanics:[]};
+    owner.codex.bestiary=Array.isArray(owner.codex.bestiary)?owner.codex.bestiary:[];
+    owner.codex.mechanics=Array.isArray(owner.codex.mechanics)?owner.codex.mechanics:[];
+    return owner;
   }
   function addDemonLordIntelReport(s,report){
     const root=ensureIntelligenceSystems(s),entry={id:uid("intel-report"),turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:50,verified:false,...clone(report)};
@@ -5965,7 +6009,7 @@ function blockRatingFor(unit,category="melee") {
   function intelOwnerKey(owner){return owner?.type==="country"?"country:"+String(owner.id):owner?.id&&String(owner.id)!=="player"?"demonlord:"+String(owner.id):"player";}
   function sameIntelOwner(a,b){return !!a&&!!b&&a.type===b.type&&String(a.id)===String(b.id);}
   function intelOwnerReports(s,owner){const root=ensureIntelligenceSystems(s);return owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).reports:root.demonLord.reports;}
-  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="demon_lord"?"demonLords":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
+  function intelDossierBucket(type){return type==="country"?"countries":type==="party"?"parties":type==="demon_lord"?"demonLords":type==="vassal"?"vassals":type==="dungeon"?"dungeons":type==="guild"?"guilds":(["prisoner","missing_adventurer"].includes(type)?"prisoners":null);}
   function intelOwnerDossier(s,owner,type,id){
     const bucket=intelDossierBucket(type);if(!bucket)return null;
     const root=ensureIntelligenceSystems(s),dossiers=owner?.type==="country"?ensureOrderIntelCountry(s,owner.id).dossiers:root.demonLord.dossiers;
@@ -5982,19 +6026,33 @@ function blockRatingFor(unit,category="melee") {
       const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
       if(!country)throw new Error("The country currency account no longer exists.");
       initializeCountryIntelTreasury(country);
-      return Math.max(0,Math.floor(Number(currency==="gold"?country.intelTreasury:country[currency==="silver"?"intelSilver":"intelCopper"])||0));
+      return walletBalance(country,currency,"country");
     }
     ensureIntelligenceSystems(s);return Math.max(0,Math.floor(Number(s.inventory[currency])||0));
   }
-  function changeIntelCurrency(s,owner,currency,delta){
-    const amount=Math.floor(Number(delta)||0),balance=intelCurrencyBalance(s,owner,currency);
-    if(amount<0&&balance<Math.abs(amount))throw new Error("Insufficient "+currency+" to complete the intelligence transaction.");
+  function intelCurrencyCanAfford(s,owner,currency,amount){
+    const required=Math.max(0,Math.floor(Number(amount)||0))*currencyValue(currency);
     if(owner?.type==="country"){
       const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
-      if(currency==="gold")country.intelTreasury=balance+amount;
-      else country[currency==="silver"?"intelSilver":"intelCopper"]=balance+amount;
-    }else s.inventory[currency]=balance+amount;
-    return balance+amount;
+      if(!country)return false;
+      initializeCountryIntelTreasury(country);
+      return walletValueCopper(country,"country")>=required;
+    }
+    ensureIntelligenceSystems(s);
+    return Math.max(0,Number(s.inventory[currency])||0)>=Math.ceil(required/currencyValue(currency));
+  }
+  function changeIntelCurrency(s,owner,currency,delta){
+    const amount=Math.floor(Number(delta)||0),balance=intelCurrencyBalance(s,owner,currency);
+    if(owner?.type==="country"){
+      const country=ensureOrderSystems(s).namedAdventurers.countries[String(owner.id)];
+      if(!country)throw new Error("The country currency account no longer exists.");
+      if(amount<0)spendWalletCurrency(country,currency,-amount,"country");
+      else creditWalletCurrency(country,currency,amount,"country");
+      return intelCurrencyBalance(s,owner,currency);
+    }
+    if(amount<0&&balance<Math.abs(amount))throw new Error("Insufficient "+currency+" to complete the intelligence transaction.");
+    s.inventory[currency]=balance+amount;
+    return s.inventory[currency];
   }
   function intelOwnerKnowledgeIndex(s,owner){
     if(owner?.type!=="country")return knowledgeRankIndex(s.player);
@@ -6038,8 +6096,10 @@ function blockRatingFor(unit,category="melee") {
       const moralityDistance=Math.abs(target.morality-50),moralityPremium=moralityDistance/25*INTELLIGENCE_MARKET_PRICING.countryMoralityPerTwentyFive;
       targetMultiplier=1+moralityPremium;targetAdjustment={morality:target.morality,moralityDistance,moralityPremium};
     }
-    const raw=INTELLIGENCE_MARKET_PRICING.oneOffBase*knowledgeMultiplier*levelMultiplier*confidenceMultiplier*factMultiplier*targetMultiplier;
-    return {amount:Math.max(1,Math.ceil(raw)),currency,base:INTELLIGENCE_MARKET_PRICING.oneOffBase,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",
+    const rawSilver=INTELLIGENCE_MARKET_PRICING.oneOffBase*knowledgeMultiplier*levelMultiplier*confidenceMultiplier*factMultiplier*targetMultiplier;
+    const rawCopperValue=rawSilver*currencyValue("silver");
+    const amount=Math.max(1,Math.ceil(rawCopperValue/currencyValue(currency)));
+    return {amount,currency,base:INTELLIGENCE_MARKET_PRICING.oneOffBase,baseCurrency:"silver",valueCopper:rawCopperValue,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",
       dossierLevel:quality.level,averageConfidence:quality.confidence,factCount:quality.factCount,knowledgeMultiplier,levelMultiplier,
       confidenceMultiplier,factMultiplier,targetMultiplier,targetAdjustment};
   }
@@ -6129,20 +6189,22 @@ function blockRatingFor(unit,category="melee") {
   function intelSupplierWeeklyRate(s,supplier){
     return INTELLIGENCE_MARKET_PRICING.supplierWeeklyBase+intelOwnerKnowledgeIndex(s,supplier)*INTELLIGENCE_MARKET_PRICING.supplierWeeklyKnowledgeStep;
   }
-  function intelSupplierCharge(rate,days){return Math.max(1,Math.ceil(Math.max(0,Number(rate)||0)*Math.max(0,Number(days)||0)/7));}
+  function intelSupplierCharge(valueCopper,days,currency){
+    return Math.max(1,Math.ceil(Math.max(0,Number(valueCopper)||0)*Math.max(0,Number(days)||0)/7/currencyValue(currency)));
+  }
   function intelSupplierTerms(s,countryId,action){
     const currency=String(action.currency||"gold");if(!["gold","silver","copper"].includes(currency))throw new Error("Choose gold, silver, or copper for the supplier agreement.");
     const supplier=action.supplierOwnerType==="country"?intelOwnerRef("country",countryId):actingIntelOwnerRef(s);
     const buyer=supplier.type==="country"?actingIntelOwnerRef(s):intelOwnerRef("country",countryId);
-    const rank=intelOwnerKnowledgeIndex(s,supplier),rate=intelSupplierWeeklyRate(s,supplier),startDay=Number(s.meta?.day)||1,expiresDay=startDay+90;
-    const firstCharge=intelSupplierCharge(rate,Math.min(7,expiresDay-startDay));
-    if(intelCurrencyBalance(s,buyer,currency)<firstCharge)throw new Error("The buyer cannot afford the first supplier payment of "+firstCharge+" "+currency+".");
-    return {supplier,buyer,currency,weeklyRate:rate,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",startDay,expiresDay,
+    const rank=intelOwnerKnowledgeIndex(s,supplier),weeklyValueCopper=intelSupplierWeeklyRate(s,supplier)*currencyValue("silver"),weeklyRate=intelSupplierCharge(weeklyValueCopper,7,currency),startDay=Number(s.meta?.day)||1,expiresDay=startDay+90;
+    const firstCharge=intelSupplierCharge(weeklyValueCopper,Math.min(7,expiresDay-startDay),currency);
+    if(!intelCurrencyCanAfford(s,buyer,currency,firstCharge))throw new Error("The buyer cannot afford the first supplier payment of "+firstCharge+" "+currency+".");
+    return {supplier,buyer,currency,weeklyRate,weeklyValueCopper,supplierKnowledgeRank:INTEL_RANKS[rank]||"F",startDay,expiresDay,
       nextPaymentDay:startDay+7,paidThroughDay:Math.min(expiresDay,startDay+7),lastPaymentDay:startDay,totalPaid:0,paymentHistory:[]};
   }
   function intelSupplierTakePayment(s,treaty,day,initial=false){
     const terms=treaty.terms||{},days=Math.min(7,Math.max(0,Number(terms.expiresDay)-day));if(days<=0)return true;
-    const amount=intelSupplierCharge(terms.weeklyRate,days);
+    const amount=intelSupplierCharge(Number(terms.weeklyValueCopper)||Number(terms.weeklyRate)*currencyValue("silver"),days,terms.currency||"gold");
     try{changeIntelCurrency(s,terms.buyer,terms.currency,-amount);}
     catch(error){
       treaty.status="payment_defaulted";treaty.endedDay=day;treaty.paymentFailureDay=day;
@@ -6179,7 +6241,7 @@ function blockRatingFor(unit,category="melee") {
       sourceDossierLastUpdatedTurn:Number(bundle.dossier.lastUpdatedTurn)||0,sourceDossierSignature:JSON.stringify(bundle.dossier),
       createdDay:day,expiresDay:day+INTELLIGENCE_MARKET_PRICING.quoteLifetimeDays};
     market.quotes[quoteId]=quote;
-    return {quote:clone(quote),buyerBalance:intelCurrencyBalance(s,buyer,currency),message:"The quoted price is "+quote.amount+" "+currency+" for "+quote.targetName+" intelligence."};
+    return {quote:clone(quote),buyerBalance:intelCurrencyBalance(s,buyer,currency),buyerCanAfford:intelCurrencyCanAfford(s,buyer,currency,quote.amount),message:"The quoted price is "+quote.amount+" "+currency+" for "+quote.targetName+" intelligence."};
   }
   function completeIntelTrade(s,action){
     const market=ensureIntelMarket(s),quote=market.quotes[String(action.quoteId||"")];
@@ -6196,7 +6258,7 @@ function blockRatingFor(unit,category="melee") {
       JSON.stringify(currentReportIds)!==JSON.stringify(quote.sourceReportIds||[])||
       JSON.stringify(current.dossier)!==String(quote.sourceDossierSignature||""))
       throw new Error("The seller's dossier, Knowledge rank, or report list changed after the quote. Request a fresh price.");
-    if(intelCurrencyBalance(s,quote.buyer,quote.currency)<quote.amount)throw new Error("The buyer does not have enough "+quote.currency+".");
+    if(!intelCurrencyCanAfford(s,quote.buyer,quote.currency,quote.amount))throw new Error("The buyer does not have enough currency value to complete this purchase.");
     const transactionOwner=[quote.seller,quote.buyer].find(owner=>owner?.type==="player"&&String(owner.id||"player")!=="player");
     const transactionId=(transactionOwner?"intel-transaction:"+String(transactionOwner.id)+":":"intel-transaction-")+market.nextTransaction++,day=Number(s.meta?.day)||1;
     changeIntelCurrency(s,quote.buyer,quote.currency,-quote.amount);changeIntelCurrency(s,quote.seller,quote.currency,quote.amount);
@@ -6377,17 +6439,224 @@ function blockRatingFor(unit,category="melee") {
     addEvent(s,"intelligence",operation.actorName+" returned with "+facts.length+" observed fact(s), "+discoveries.length+" world-event warning(s), and a "+confidence+"% confidence field report.",{knowledgeOwner:"demonLord",reportId:report.id});
     return v;
   }
+  const CURRENCY_VALUE_COPPER=Object.freeze({gold:100000,silver:1000,copper:1});
+  const COUNTRY_GUILD_INCOME_PER_POPULATION=0.75;
+  const COUNTRY_GUILD_INCOME_INTERVAL_DAYS=30;
+  const COUNTRY_GUILD_INCOME_SHARE=0.05;
+  function currencyValue(currency){
+    const key=String(currency||"").toLowerCase();
+    if(!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,key))throw new Error("Choose gold, silver, or copper.");
+    return CURRENCY_VALUE_COPPER[key];
+  }
+  function walletField(currency,kind){
+    if(!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,currency))throw new Error("Choose gold, silver, or copper.");
+    if(kind==="country")return currency==="gold"?"intelTreasury":currency==="silver"?"intelSilver":"intelCopper";
+    return currency==="gold"?"treasury":currency;
+  }
+  function walletBalance(wallet,currency,kind="guild"){
+    return Math.max(0,Math.floor(Number(wallet?.[walletField(currency,kind)])||0));
+  }
+  function setWalletBalance(wallet,currency,value,kind="guild"){
+    wallet[walletField(currency,kind)]=Math.max(0,Math.floor(Number(value)||0));
+    return wallet[walletField(currency,kind)];
+  }
+  function walletValueCopper(wallet,kind="guild"){
+    return ["gold","silver","copper"].reduce((sum,currency)=>sum+walletBalance(wallet,currency,kind)*currencyValue(currency),0);
+  }
+  function convertWalletCurrency(wallet,fromCurrency,toCurrency,amount,kind="guild"){
+    const from=String(fromCurrency||"").toLowerCase(),to=String(toCurrency||"").toLowerCase();
+    if(from===to)throw new Error("Choose two different denominations to convert.");
+    const fromValue=currencyValue(from),toValue=currencyValue(to),requested=Math.max(0,Math.floor(Number(amount)||0));
+    if(requested<1)throw new Error("Choose a positive amount to convert.");
+    const available=walletBalance(wallet,from,kind);
+    if(requested>available)throw new Error("The wallet does not contain enough "+from+" to convert.");
+    const targetAmount=Math.floor(requested*fromValue/toValue);
+    if(targetAmount<1)throw new Error("There is not enough "+from+" to make one "+to+".");
+    const sourceUsed=targetAmount*toValue/fromValue;
+    if(!Number.isInteger(sourceUsed))throw new Error("That conversion cannot be represented with whole coins.");
+    setWalletBalance(wallet,from,available-sourceUsed,kind);
+    setWalletBalance(wallet,to,walletBalance(wallet,to,kind)+targetAmount,kind);
+    return {fromCurrency:from,toCurrency:to,sourceUsed,targetAmount,sourceRemaining:walletBalance(wallet,from,kind)};
+  }
+  function ensureWalletCurrency(wallet,currency,amount,kind="guild"){
+    const target=String(currency||"").toLowerCase(),required=Math.max(0,Math.floor(Number(amount)||0));
+    currencyValue(target);
+    if(walletBalance(wallet,target,kind)>=required)return true;
+    if(walletValueCopper(wallet,kind)<required*currencyValue(target))return false;
+    let deficit=required-walletBalance(wallet,target,kind);
+    if(target==="gold"){
+      const silverNeeded=deficit*100;
+      const fromCopper=Math.min(Math.max(0,silverNeeded-walletBalance(wallet,"silver",kind)),Math.floor(walletBalance(wallet,"copper",kind)/1000));
+      if(fromCopper>0)convertWalletCurrency(wallet,"copper","silver",fromCopper*1000,kind);
+      if(walletBalance(wallet,"silver",kind)<silverNeeded)return false;
+      convertWalletCurrency(wallet,"silver","gold",silverNeeded,kind);
+    }else if(target==="silver"){
+      const copperAvailable=walletBalance(wallet,"copper",kind);
+      const silverFromCopper=Math.min(deficit,Math.floor(copperAvailable/1000));
+      if(silverFromCopper>0){convertWalletCurrency(wallet,"copper","silver",silverFromCopper*1000,kind);deficit-=silverFromCopper;}
+      if(deficit>0){
+        const goldAvailable=walletBalance(wallet,"gold",kind),goldNeeded=Math.ceil(deficit/100);
+        if(goldAvailable<goldNeeded)return false;
+        convertWalletCurrency(wallet,"gold","silver",goldNeeded,kind);
+      }
+    }else{
+      const silverAvailable=walletBalance(wallet,"silver",kind);
+      const copperFromSilver=Math.min(deficit,silverAvailable*1000);
+      if(copperFromSilver>0){const silverUsed=Math.ceil(copperFromSilver/1000);convertWalletCurrency(wallet,"silver","copper",silverUsed,kind);deficit-=silverUsed*1000;}
+      if(deficit>0){
+        const goldAvailable=walletBalance(wallet,"gold",kind),goldNeeded=Math.ceil(deficit/100000);
+        if(goldAvailable<goldNeeded)return false;
+        convertWalletCurrency(wallet,"gold","copper",goldNeeded,kind);
+      }
+    }
+    return walletBalance(wallet,target,kind)>=required;
+  }
+  function spendWalletCurrency(wallet,currency,amount,kind="guild"){
+    const target=String(currency||"").toLowerCase(),cost=Math.max(0,Math.floor(Number(amount)||0));
+    if(cost<1)throw new Error("A positive currency cost is required.");
+    if(!ensureWalletCurrency(wallet,target,cost,kind))throw new Error("The "+(kind==="country"?"country":"guild")+" treasury cannot afford "+cost+" "+target+".");
+    setWalletBalance(wallet,target,walletBalance(wallet,target,kind)-cost,kind);
+    return {currency:target,amount:cost,valueCopper:cost*currencyValue(target)};
+  }
+  function creditWalletCurrency(wallet,currency,amount,kind="guild"){
+    const target=String(currency||"").toLowerCase(),gain=Math.max(0,Math.floor(Number(amount)||0));
+    currencyValue(target);
+    setWalletBalance(wallet,target,walletBalance(wallet,target,kind)+gain,kind);
+    return walletBalance(wallet,target,kind);
+  }
+  function guildMissionCostCurrency(valueCopper){
+    return valueCopper>=100000?"gold":valueCopper>=1000?"silver":"copper";
+  }
+  function guildMissionCostAmount(valueCopper,currency){
+    return Math.max(1,Math.ceil(Math.max(0,Number(valueCopper)||0)/currencyValue(currency)));
+  }
+  const GUILD_INTEL_MISSION_RANK_COST_COPPER=Object.freeze({F:0,E:0,D:100,C:500,B:2000,A:10000,S:100000});
+  const GUILD_DUNGEON_MISSION_COST_COPPER=Object.freeze({F:50,E:100,D:250,C:1500,B:7500,A:30000,S:150000});
   function initializeCountryIntelTreasury(country){
-    if(country&&country.intelTreasury===undefined){const population=Math.max(0,Number(country.currentPopulation)||0);country.intelTreasury=clamp(Math.round(Math.sqrt(population)*10),500,30000);}
-    if(country){country.intelSilver=Math.max(0,Math.floor(Number(country.intelSilver)||0));country.intelCopper=Math.max(0,Math.floor(Number(country.intelCopper)||0));}
+    if(country&&country.intelTreasury===undefined)country.intelTreasury=0;
+    if(country){country.intelTreasury=Math.max(0,Math.floor(Number(country.intelTreasury)||0));country.intelSilver=Math.max(0,Math.floor(Number(country.intelSilver)||0));country.intelCopper=Math.max(0,Math.floor(Number(country.intelCopper)||0));}
     return country?Math.max(0,Number(country.intelTreasury)||0):0;
   }
+  function desiredCountryGuildCount(population){
+    const pop=Math.max(0,Math.floor(Number(population)||0));
+    return pop>1100000?3:pop>=600000?2:1;
+  }
+  function ensureCountryGuilds(s,country){
+    if(!country?.id)return [];
+    const root=ensureIntelligenceSystems(s),guilds=root.order.guilds;
+    if(!Array.isArray(country.guildIds)){
+      const existing=Object.values(guilds).filter(guild=>String(guild.countryId)===String(country.id)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+      country.guildIds=existing.map(guild=>String(guild.id));
+    }
+    const desired=Number.isInteger(Number(country.guildCount))?Math.max(1,Math.min(3,Number(country.guildCount))):desiredCountryGuildCount(country.currentPopulation);
+    country.guildCount=desired;
+    for(let index=0;index<desired;index++){
+      let id=country.guildIds[index];
+      let guild=id?guilds[id]:null;
+      if(!guild){
+        id=String(country.id)+"-guild-"+(index+1);
+        guild=guilds[id];
+        if(!guild)guilds[id]={id,name:String(country.name||country.id)+(desired===1?" Adventurers' Guild":" Adventurers' Guild "+(index+1)),countryId:String(country.id),treasury:0,silver:0,copper:0,partyIds:[],createdTurn:s.meta?.turn||1};
+        guild=guilds[id];
+        if(!country.guildIds.includes(id))country.guildIds.push(id);
+      }
+      guild.countryId=String(country.id);
+      guild.name=String(guild.name||String(country.name||country.id)+" Adventurers' Guild "+(index+1));
+      guild.treasury=Math.max(0,Math.floor(Number(guild.treasury)||0));
+      guild.silver=Math.max(0,Math.floor(Number(guild.silver)||0));
+      guild.copper=Math.max(0,Math.floor(Number(guild.copper)||0));
+      guild.partyIds=Array.isArray(guild.partyIds)?guild.partyIds:[];
+    }
+    country.guildIds=country.guildIds.slice(0,desired);
+    return country.guildIds.map(id=>guilds[id]).filter(Boolean);
+  }
+  function assignPartyToCountryGuild(s,party){
+    if(!party?.id||!party.countryId)return null;
+    const registry=ensureOrderSystems(s).namedAdventurers,country=registry.countries[String(party.countryId)];
+    if(!country)return null;
+    const guilds=ensureCountryGuilds(s,country);
+    const root=ensureIntelligenceSystems(s),previous=party.guildId?root.order.guilds[String(party.guildId)]:null;
+    if(previous&&String(previous.countryId)===String(country.id)&&country.guildIds.includes(String(previous.id))){
+      previous.partyIds=Array.isArray(previous.partyIds)?previous.partyIds:[];
+      if(!previous.partyIds.includes(String(party.id)))previous.partyIds.push(String(party.id));
+      party.guildName=previous.name;
+      return previous;
+    }
+    if(previous?.partyIds)previous.partyIds=previous.partyIds.filter(id=>String(id)!==String(party.id));
+    const selected=guilds.slice().sort((a,b)=>(a.partyIds?.length||0)-(b.partyIds?.length||0)||String(a.id).localeCompare(String(b.id)))[0];
+    if(!selected)return null;
+    selected.partyIds=Array.isArray(selected.partyIds)?selected.partyIds:[];
+    if(!selected.partyIds.includes(String(party.id)))selected.partyIds.push(String(party.id));
+    party.guildId=selected.id;party.guildName=selected.name;party.guildJoinedTurn=party.guildJoinedTurn||s.meta?.turn||1;
+    return selected;
+  }
+  function reassignPartyGuild(s,party,countryId){
+    const registry=ensureOrderSystems(s).namedAdventurers;
+    if(countryId)party.countryId=String(countryId);
+    const root=ensureIntelligenceSystems(s),old=party.guildId?root.order.guilds[String(party.guildId)]:null;
+    if(old?.partyIds)old.partyIds=old.partyIds.filter(id=>String(id)!==String(party.id));
+    party.guildId=null;party.guildName=null;
+    return assignPartyToCountryGuild(s,party);
+  }
+  function countryGuildWallet(s,countryId){
+    const country=ensureOrderSystems(s).namedAdventurers.countries[String(countryId||"")];
+    if(!country)throw new Error("The country currency account no longer exists.");
+    initializeCountryIntelTreasury(country);return country;
+  }
+  function convertCountryCurrency(s,countryId,fromCurrency,toCurrency,amount){
+    const wallet=countryGuildWallet(s,countryId);
+    return convertWalletCurrency(wallet,fromCurrency,toCurrency,amount,"country");
+  }
+  function convertGuildCurrency(s,guildId,fromCurrency,toCurrency,amount){
+    const guild=ensureIntelligenceSystems(s).order.guilds[String(guildId||"")];
+    if(!guild)throw new Error("The guild currency account no longer exists.");
+    return convertWalletCurrency(guild,fromCurrency,toCurrency,amount,"guild");
+  }
+  function processCountryEconomy(s,day=Number(s.meta?.day)||1){
+    const currentDay=Math.max(1,Math.floor(Number(day)||1));
+    if(currentDay%COUNTRY_GUILD_INCOME_INTERVAL_DAYS!==0)return {processed:false,day:currentDay};
+    const registry=ensureOrderSystems(s).namedAdventurers,results=[];
+    for(const country of Object.values(registry.countries||{})){
+      initializeCountryIntelTreasury(country);
+      const guilds=ensureCountryGuilds(s,country);
+      if(Number(country.lastGuildIncomeDay)>=currentDay)continue;
+      const population=Math.max(0,Math.floor(Number(country.currentPopulation)||0));
+      const incomeCopperValue=Math.floor(population*COUNTRY_GUILD_INCOME_PER_POPULATION);
+      const incomeGold=Math.floor(incomeCopperValue*.20/100000);
+      const incomeSilver=Math.floor(incomeCopperValue*.30/1000);
+      const incomeCopper=incomeCopperValue-incomeGold*100000-incomeSilver*1000;
+      country.intelTreasury+=incomeGold;country.intelSilver+=incomeSilver;country.intelCopper+=incomeCopper;
+      const guildShareCopper=Math.floor(incomeCopperValue*COUNTRY_GUILD_INCOME_SHARE);
+      country.intelCopper=Math.max(0,country.intelCopper-guildShareCopper);
+      const each=Math.floor(guildShareCopper/Math.max(1,guilds.length)),remainder=guildShareCopper-each*guilds.length;
+      guilds.forEach((guild,index)=>{guild.copper+=each+(index===0?remainder:0);});
+      country.lastGuildIncomeDay=currentDay;
+      results.push({countryId:country.id,population,incomeCopperValue,guildShareCopper,guildCount:guilds.length});
+    }
+    return {processed:true,day:currentDay,countries:results};
+  }
   function registerIntelligenceGuild(s,options={}){
-    const root=ensureIntelligenceSystems(s),id=String(options.id||"").trim(),partyId=String(options.partyId||"").trim(),party=ensureOrderSystems(s).namedAdventurers.parties[partyId];
-    if(!id||!party)throw new Error("A guild identifier and an existing persistent party are required.");
-    const guild=root.order.guilds[id]||(root.order.guilds[id]={id,name:String(options.name||id),treasury:Math.max(0,Math.floor(Number(options.treasury)||0)),countryId:party.countryId,reports:[],createdTurn:s.meta?.turn||1});
-    if(options.treasury!==undefined)guild.treasury=Math.max(0,Math.floor(Number(options.treasury)||0));
-    party.guildId=id;party.guildName=guild.name;party.guildJoinedTurn=s.meta?.turn||1;return clone(guild);
+    const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers;
+    const partyId=String(options.partyId||"").trim(),party=partyId?registry.parties[partyId]:null;
+    const countryId=String(options.countryId||party?.countryId||"").trim(),country=registry.countries[countryId];
+    if(!country)throw new Error("A valid home country is required.");
+    const homeGuilds=ensureCountryGuilds(s,country),requestedId=String(options.id||"").trim();
+    const guild=requestedId?root.order.guilds[requestedId]:homeGuilds[0];
+    if(!guild||!country.guildIds.includes(String(guild.id))||String(guild.countryId)!==countryId)
+      throw new Error("Choose one of the existing guilds belonging to this country.");
+    guild.name=String(options.name||guild.name||guild.id);
+    guild.treasury=Math.max(0,Math.floor(Number(options.treasury??guild.treasury)||0));
+    guild.silver=Math.max(0,Math.floor(Number(options.silver??guild.silver)||0));
+    guild.copper=Math.max(0,Math.floor(Number(options.copper??guild.copper)||0));
+    guild.partyIds=Array.isArray(guild.partyIds)?guild.partyIds:[];
+    if(party){
+      if(String(party.countryId)!==countryId)throw new Error("A party can only join a guild in its own country.");
+      const previous=party.guildId?root.order.guilds[String(party.guildId)]:null;
+      if(previous?.partyIds)previous.partyIds=previous.partyIds.filter(partyKey=>String(partyKey)!==String(party.id));
+      party.guildId=guild.id;party.guildName=guild.name;party.guildJoinedTurn=s.meta?.turn||1;
+      if(!guild.partyIds.includes(party.id))guild.partyIds.push(party.id);
+    }
+    return clone(guild);
   }
   function partyKnowledgeIndex(s,party){
     const registry=ensureOrderSystems(s).namedAdventurers,ids=party?.memberIds||[];
@@ -6446,18 +6715,21 @@ function blockRatingFor(unit,category="melee") {
     if(!country||!party||party.countryId!==countryId)throw new Error("Choose an available adventurer party from its home country.");
     if(party.status!=="active"||party.intelMissionId||!(party.memberIds||[]).every(id=>{const c=registry.adventurers[id];return c&&c.status==="active"&&c.availableForAdventure!==false;}))throw new Error("That party is not available for an intelligence expedition.");
     const source=options.source==="guild_guest"?"guild_guest":"country_scouting",guildId=String(options.guildId||party.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
-    if(source==="guild_guest"&&(!guild||party.guildId!==guildId))throw new Error("Guild guest exploration requires a party affiliated with a funded guild.");
+    if(source==="guild_guest"&&(!guild||party.guildId!==guildId||String(guild.countryId)!==String(countryId)))throw new Error("Guild guest exploration requires a party affiliated with a guild in its home country.");
     const targetType=["dungeon","country","world","party","guild","prisoner","missing_adventurer"].includes(String(options.targetType||"dungeon"))?String(options.targetType||"dungeon"):"dungeon",targetId=String(options.targetId||"unknown-dungeon").trim()||"unknown-dungeon",targetName=String(options.targetName||targetId).trim()||targetId;
-    const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),cost=Math.max(1,Math.floor(Number(options.cost)||80+durationDays*25)),wallet=source==="guild_guest"?guild:country;
+    const durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14);
+    const targetRank=String(options.targetRank||options.dungeonRank||"F").toUpperCase();
+    const defaultCostValue=80+durationDays*25+Math.max(0,GUILD_INTEL_MISSION_RANK_COST_COPPER[targetRank]||0);
+    const defaultCurrency=guildMissionCostCurrency(defaultCostValue);
+    const costCurrency=String(options.costCurrency||(options.costZenny!==undefined?"gold":defaultCurrency)).toLowerCase();
+    const cost=Math.max(1,Math.floor(Number(options.costAmount??options.cost??options.costZenny??guildMissionCostAmount(defaultCostValue,costCurrency))||0)),wallet=source==="guild_guest"?guild:country;
     if(source!=="guild_guest")initializeCountryIntelTreasury(country);
-    const availableFunds=Number(source==="guild_guest"?wallet.treasury:wallet.intelTreasury)||0;
-    if(availableFunds<cost)throw new Error("The "+(source==="guild_guest"?"guild":"country")+" treasury does not have the "+cost+" Zenny needed for this expedition.");
-    wallet[source==="guild_guest"?"treasury":"intelTreasury"]-=cost;
+    spendWalletCurrency(wallet,costCurrency,cost,source==="guild_guest"?"guild":"country");
     const id=uid("order-intel-operation"),members=(party.memberIds||[]).slice();
     for(const memberId of members){const c=registry.adventurers[memberId];if(c)c.availableForAdventure=false;}
     party.status="intel_mission";party.intelMissionId=id;
-    const operation={id,owner:"order",countryId,partyId:party.id,partyName:party.name,guildId:source==="guild_guest"?guildId:null,guildName:source==="guild_guest"?guild.name:null,source,objective:"exploration",targetType,targetId,targetName,durationDays,costZenny:cost,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",memberIds:members,knowledgeRank:INTEL_RANKS[partyKnowledgeIndex(s,party)]||"F"};
-    root.operations[id]=operation;addEvent(s,"intelligence",party.name+" departed on a "+durationDays+"-day "+(source==="guild_guest"?"guild guest exploration":"country intelligence expedition")+" to survey "+targetName+". "+cost+" Zenny was committed.",{knowledgeOwner:"order",countryId,partyId:party.id,guildId:source==="guild_guest"?guildId:null});
+    const operation={id,owner:"order",countryId,partyId:party.id,partyName:party.name,guildId:source==="guild_guest"?guildId:null,guildName:source==="guild_guest"?guild.name:null,source,objective:"exploration",targetType,targetId,targetName,durationDays,costAmount:cost,costCurrency,costZenny:costCurrency==="gold"?cost:0,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",memberIds:members,knowledgeRank:INTEL_RANKS[partyKnowledgeIndex(s,party)]||"F"};
+    root.operations[id]=operation;addEvent(s,"intelligence",party.name+" departed on a "+durationDays+"-day "+(source==="guild_guest"?"guild guest exploration":"country intelligence expedition")+" to survey "+targetName+". "+cost+" "+costCurrency+" was committed.",{knowledgeOwner:"order",countryId,partyId:party.id,guildId:source==="guild_guest"?guildId:null});
     return clone(operation);
   }
   function collectOrderTargetFacts(s,operation,level,confidence){
@@ -6500,7 +6772,6 @@ function blockRatingFor(unit,category="melee") {
     dossierOwner.dossiers[dossierType][operation.targetId]=dossierOwner.dossiers[dossierType][operation.targetId]||{id:operation.targetId,name:operation.targetName,level:0,facts:[]};
     const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,level));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
     addOrderIntelReport(s,operation.countryId,report);
-    if(operation.source==="guild_guest"){const guild=root.order.guilds[operation.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
     const found=reportHiddenSignalsForOperation(s,operation,"order",operation.countryId);
     operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
     addEvent(s,"intelligence",party?.name+" returned with "+facts.length+" field observation(s), "+confidence+"% confidence"+(found.length?" and "+found.length+" world-event warning(s)":"")+".",{knowledgeOwner:"order",countryId:operation.countryId,guildId:operation.guildId||null,reportId:report.id});
@@ -6515,22 +6786,26 @@ function blockRatingFor(unit,category="melee") {
     if(activeTruce)throw new Error("A ten-day prisoner truce with "+country.name+" prevents this country from sending another raid.");
     if(!isOrderRaidingAllowed(s))throw new Error("ORDER has not yet organized a coordinated dungeon expedition.");
     const source=options.source==="guild_guest"?"guild_guest":"country",guildId=String(options.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
-    if(source==="guild_guest"&&!guild)throw new Error("Guild guest exploration requires a registered guild.");
+    if(source==="guild_guest"&&(!guild||String(guild.countryId)!==countryId))throw new Error("Guild guest operations require a guild belonging to the party's home country.");
+    const objective=String(options.objective||"exploration"),quest=options.quest&&typeof options.quest==="object"?clone(options.quest):null;
+    if(!INVADER_OBJECTIVES[objective])throw new Error("Choose a supported Adventurer dungeon mission objective.");
     const selectedPartyId=String(options.partyId||"").trim();
     const eligibleParties=(country.partyIds||[]).map(id=>registry.parties[id]).filter(p=>p&&p.status==="active"&&!p.intelMissionId&&(!selectedPartyId||p.id===selectedPartyId)&&(source!=="guild_guest"||p.guildId===guildId));
     if(source==="guild_guest"&&!selectedPartyId)throw new Error("Choose a specific party affiliated with the guest guild.");
     if(selectedPartyId&&!eligibleParties.some(p=>p.id===selectedPartyId))throw new Error(source==="guild_guest"?"That party is not available for this guild guest expedition.":"That party is not available for an ORDER raid.");
     const available=eligibleParties.flatMap(p=>(p.memberIds||[]).map(id=>registry.adventurers[id]).filter(member=>member&&member.status==="active"&&member.availableForAdventure!==false));
-    const rank=String(options.dungeonRank||"E").toUpperCase(),selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:rank,availableAdventurers:available,distance:options.distance,partySize:options.partySize,objective:"exploration",specialConditions:options.specialConditions});
+    const rank=String(options.dungeonRank||"E").toUpperCase(),selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:rank,availableAdventurers:available,distance:options.distance,partySize:options.partySize,objective,specialConditions:options.specialConditions});
     if(!selection.allowed)throw new Error(selection.openingReason||selection.quota.reason+(selection.distance.allowed?"":" The dungeon is outside the permitted travel range."));
-    const roster=selection.roster.map(member=>clone(member)),raidPartyIds=[...new Set(roster.map(member=>member.partyId).filter(Boolean))],cost=Math.max(0,Math.floor(Number(options.costZenny)||40+roster.length*3));
+    const roster=selection.roster.map(member=>clone(member)),raidPartyIds=[...new Set(roster.map(member=>member.partyId).filter(Boolean))];
+    const defaultCostValue=(GUILD_DUNGEON_MISSION_COST_COPPER[rank]||50)+roster.length*3;
+    const defaultCurrency=guildMissionCostCurrency(defaultCostValue);
+    const costCurrency=String(options.costCurrency||(options.costZenny!==undefined?"gold":defaultCurrency)).toLowerCase();
+    const cost=Math.max(1,Math.floor(Number(options.costAmount??options.costZenny??guildMissionCostAmount(defaultCostValue,costCurrency))||0));
     let wallet;
     if(source==="guild_guest")wallet=guild;
     else{initializeCountryIntelTreasury(country);wallet=country;}
-    const funds=Number(source==="guild_guest"?wallet.treasury:wallet.intelTreasury)||0;
-    if(funds<cost)throw new Error("The "+(source==="guild_guest"?"guild":"country")+" treasury cannot afford this exploration raid. "+cost+" Zenny is required.");
+    spendWalletCurrency(wallet,costCurrency,cost,source==="guild_guest"?"guild":"country");
     const operationId=uid(source==="guild_guest"?"guild-exploration-raid":"order-exploration-raid");
-    wallet[source==="guild_guest"?"treasury":"intelTreasury"]-=cost;
     for(const partyId of raidPartyIds){
       const party=registry.parties[partyId];
       if(!party||party.status!=="active"||party.intelMissionId)throw new Error("A selected party became unavailable before dispatch.");
@@ -6538,12 +6813,13 @@ function blockRatingFor(unit,category="melee") {
       for(const id of party.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=false;}
     }
     try{
-      startCombat(s,source==="guild_guest"?"Guild Guest Exploration":"ORDER Exploration Raid",{orderRaid:true,objective:"exploration",dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,raidMissionId:operationId,missionSource:source,guildId:source==="guild_guest"?guildId:null,orderRaidCostZenny:cost});
-      s.combat.partyState.raidPartyIds=raidPartyIds;s.combat.partyState.raidMissionId=operationId;s.combat.partyState.orderRaidCostZenny=cost;s.combat.partyState.missionSource=source;s.combat.partyState.guildId=source==="guild_guest"?guildId:null;
-      addEvent(s,"intelligence",raidPartyIds.length+" adventurer party/parties entered the dungeon to explore. "+cost+" Zenny was committed from the "+(source==="guild_guest"?"guild "+guild.name:"treasury of "+country.name)+".",{knowledgeOwner:"order",countryId,partyIds:raidPartyIds,guildId:source==="guild_guest"?guildId:null});
+      const missionName=INVADER_OBJECTIVES[objective].name;
+      startCombat(s,source==="guild_guest"?"Guild Guest "+missionName:"ORDER "+missionName,{orderRaid:true,objective,quest,dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,raidMissionId:operationId,missionSource:source,guildId:source==="guild_guest"?guildId:null,orderRaidCostZenny:costCurrency==="gold"?cost:0,orderRaidCostCurrency:costCurrency,orderRaidCostAmount:cost});
+      s.combat.partyState.raidPartyIds=raidPartyIds;s.combat.partyState.raidMissionId=operationId;s.combat.partyState.orderRaidCostZenny=costCurrency==="gold"?cost:0;s.combat.partyState.orderRaidCostCurrency=costCurrency;s.combat.partyState.orderRaidCostAmount=cost;s.combat.partyState.missionSource=source;s.combat.partyState.guildId=source==="guild_guest"?guildId:null;
+      addEvent(s,"intelligence",raidPartyIds.length+" adventurer party/parties entered the dungeon for "+missionName.toLowerCase()+". "+cost+" "+costCurrency+" was committed from the "+(source==="guild_guest"?"guild "+guild.name:"treasury of "+country.name)+".",{knowledgeOwner:"order",countryId,partyIds:raidPartyIds,guildId:source==="guild_guest"?guildId:null});
       return clone(s.combat);
     }catch(error){
-      wallet[source==="guild_guest"?"treasury":"intelTreasury"]+=cost;
+      creditWalletCurrency(wallet,costCurrency,cost,source==="guild_guest"?"guild":"country");
       for(const partyId of raidPartyIds){const party=registry.parties[partyId];if(party?.raidMissionId===operationId){party.status="active";delete party.raidMissionId;for(const id of party.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=true;}}}
       throw error;
     }
@@ -6584,7 +6860,8 @@ function blockRatingFor(unit,category="melee") {
     const visited=new Set((partyState.visited||[]).map(tile=>typeof tile==="string"?tile:(tile.x+","+tile.y))),totalTiles=Math.max(1,(floorState?.width||10)*(floorState?.height||10));
     const discoveries=new Set(partyState.discoveries||[]),attempted=new Set(partyState.trapsAttempted||[]),triggered=new Set(partyState.trapsTriggered||[]);
     const knownTrapReports=Array.isArray(partyState.knownTraps)?partyState.knownTraps:[],knownEnemyReports=Array.isArray(partyState.knownEnemies)?partyState.knownEnemies:[];
-    const knownTrapIds=new Set([...attempted,...knownTrapReports.map(item=>item.id).filter(Boolean)]);
+    const sabotaged=Array.isArray(partyState.trapsSabotagedIds)?partyState.trapsSabotagedIds:[];
+    const knownTrapIds=new Set([...attempted,...sabotaged,...knownTrapReports.map(item=>item.id).filter(Boolean),...discoveries]);
     const knownEnemyIds=new Set(knownEnemyReports.map(item=>item.targetId||item.id).filter(Boolean));
     const hiddenRoomIds=new Set((partyState.knownHiddenRooms||[]).map(item=>item.id).filter(Boolean));
     const observedRooms=(s.dungeon?.rooms||[]).filter(room=>{
@@ -6598,8 +6875,9 @@ function blockRatingFor(unit,category="melee") {
     const facts=[{key:"floor_coverage",value:"Explored "+visited.size+" of "+totalTiles+" visible floor tiles ("+Math.round(coverage*100)+"%).",turn:s.meta.turn,confidence,verified:false}];
     const roomFacts=observedRooms.filter(room=>!/^trap_/.test(String(room.template||""))).slice(0,30).map(room=>({name:room.name||room.template||"Unknown room",x:Number(room.x)+1,y:Number(room.y)+1,template:room.template||"unknown"}));
     if(roomFacts.length)facts.push({key:"room_observations",value:roomFacts.map(room=>room.name+" at ("+room.x+", "+room.y+")").join("; "),observations:roomFacts,turn:s.meta.turn,confidence,verified:false});
-    const trapFacts=observedRooms.filter(room=>/^trap_/.test(String(room.template||""))).map(room=>({id:room.id,name:room.name||room.template,template:room.template,attempted:attempted.has(room.id),triggered:triggered.has(room.id)}));
-    if(trapFacts.length)facts.push({key:"trap_observations",value:trapFacts.map(trap=>trap.name+" ("+(trap.triggered?"triggered":trap.attempted?"avoided":"spotted")+")").join("; "),observations:trapFacts,turn:s.meta.turn,confidence:clamp(confidence+5,0,98),verified:false});
+    const sabotagedIds=new Set(sabotaged.map(String));
+    const trapFacts=observedRooms.filter(room=>/^trap_/.test(String(room.template||""))||room.kind==="trap"||ROOM_CATALOG[String(room.template||"")]?.kind==="trap").map(room=>({id:room.id,name:room.name||room.template,template:room.template,attempted:attempted.has(room.id),triggered:triggered.has(room.id),sabotaged:sabotagedIds.has(String(room.id))||room.destroyed===true||room.disabled===true}));
+    if(trapFacts.length)facts.push({key:"trap_observations",value:trapFacts.map(trap=>trap.name+" ("+(trap.sabotaged?"sabotaged":trap.triggered?"triggered":trap.attempted?"avoided":"spotted")+")").join("; "),observations:trapFacts,turn:s.meta.turn,confidence:clamp(confidence+5,0,98),verified:false});
     const visitedUnits=(s.units||[]).filter(unit=>{
       if(!unit?.position||unit.floorId!==floorId||!visited.has(unit.position.x+","+unit.position.y)||["dead","captured"].includes(unit.status))return false;
       const hidden=stealthEffectiveTier(unit)>0&&!knownEnemyIds.has(unit.id);
@@ -6612,11 +6890,10 @@ function blockRatingFor(unit,category="melee") {
     if(!roomFacts.length&&!trapFacts.length&&!monsterFacts.length&&!lootFacts.length)facts.push({key:"limited_observation",value:"The surviving party returned, but its recorded observations do not identify specific rooms, traps, monsters, or loot.",turn:s.meta.turn,confidence:Math.min(confidence,60),verified:false});
     const owner=ensureOrderIntelCountry(s,countryId),dossier=owner.dossiers.dungeons[dungeonId]||(owner.dossiers.dungeons[dungeonId]={id:dungeonId,name:dungeonId,level:0,facts:[]});
     dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,1+Math.floor(memberKnowledge/2)+Math.floor(coverage*2)));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
-    const report=addOrderIntelReport(s,countryId,{type:"dungeon_exploration",title:dungeonId+" floor survey",summary:(party?.name||"An adventurer party")+" returned from an exploration raid with observations from "+visited.size+" floor tiles and "+observedRooms.length+" recorded room feature(s).",source:party?.name||"Adventurer party",sourceType:"returning raid party",confidence,verified:false,targetType:"dungeon",targetId:dungeonId,partyId,guildId:party?.guildId||null,objective:"exploration",facts,staleAfterTurns:36});
+    const report=addOrderIntelReport(s,countryId,{type:"dungeon_exploration",title:dungeonId+" floor survey",summary:(party?.name||"An adventurer party")+" returned from an exploration raid with observations from "+visited.size+" floor tiles and "+observedRooms.length+" recorded room feature(s).",source:party?.name||"Adventurer party",sourceType:"returning raid party",confidence,verified:false,targetType:"dungeon",targetId:dungeonId,partyId,guildId:party?.guildId||null,objective:String(partyState.objective||"exploration"),facts,staleAfterTurns:36});
     if(party){party.intelligenceReports=Array.isArray(party.intelligenceReports)?party.intelligenceReports:[];party.intelligenceReports.unshift(report.id);if(party.intelligenceReports.length>20)party.intelligenceReports.length=20;}
     const central=ensureOrderSystems(s).dungeons[dungeonId]||(ensureOrderSystems(s).dungeons[dungeonId]={estimatedRank:"E",intelligence:0,knownFacts:[],lastUpdatedTurn:s.meta.turn});
     central.countryReports=central.countryReports||{};central.countryReports[countryId]={reportId:report.id,confidence,turn:s.meta.turn,coverage,observedRoomCount:observedRooms.length};
-    if(party?.guildId){const guild=root.order.guilds[party.guildId];if(guild)addBoundedIntelReport(guild.reports,clone(report));}
     return report;
   }
   function recordCombatKnowledgeDiscoveries(s,b=s.combat){
@@ -7604,6 +7881,7 @@ function blockRatingFor(unit,category="melee") {
     looting:{name:"Looting",trapChance:.65,loot:3,combat:.35},
     exploration:{name:"Exploration",trapChance:.1,loot:1.1,combat:1},
     questing:{name:"Questing",trapChance:.35,loot:1,combat:1},
+    dungeon_sabotage:{name:"Dungeon Sabotage",trapChance:0,loot:0,combat:.1},
     dungeon_snipe:{name:"Dungeon Snipe",trapChance:.35,loot:0,combat:2.5},
     rescue_captive:{name:"Rescue Captive",trapChance:.05,loot:0,combat:.1},
     find_missing_adventurer:{name:"Find Missing Adventurer",trapChance:.1,loot:0,combat:.25}
@@ -7786,7 +8064,7 @@ function blockRatingFor(unit,category="melee") {
       if(window.GameClassCatalog?.classes)attachClassPlaystyles(enemies,window.GameClassCatalog);
     s.combat={active:true,name:encounter,turn:1,bp:initialBP,bpMax:initialBP,round:1,floorId:f.id,playerPosition:s.player?.position&&(!s.player.currentFloorId||s.player.currentFloorId===f.id)?{x:s.player.position.x,y:s.player.position.y}:{x:throne.x,y:throne.y},mapWidth:f.width,mapHeight:f.height,coreUnit,cores:[coreUnit],enemies,log:[],dungeonOwnerDemonLordId:String(options.dungeonOwnerDemonLordId||options.trapOwner?.id||s.player?.id||"player"),territoryId:String(options.territoryId||options.battleTileId||s.player?.territory?.id||""),targetSite:options.targetSite?clone(options.targetSite):null,trapOwner:options.trapOwner||null,
         allyStartPositions:Object.fromEntries(s.units.filter(u=>u.status==="active"&&u.position&&u.floorId===f.id).map(u=>[u.id,{position:{...u.position},facing:u.facing||"N"}])),
-        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,orderRaid:!!options.orderRaid,missionSource:options.missionSource||null,countryId:options.countryId||enemies.find(member=>member.countryId)?.countryId||null,guildId:options.guildId||null,initialLivingVassalIds:(s.vassals||[]).filter(v=>!["dead","defeated","captured"].includes(v.status)).map(v=>v.id),dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},primaryPartyId,partyLeaderStates,leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",find_missing_adventurer:"investigate",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},rescueCellId:rescuePrisoner?.cellId||rescuePrisoner?.reservedCellId||null,rescueProgressTurns:0,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
+        playerFacing:"N",movementMode:options?.sprint?"sprint":"walk",sprintAvailable:true,sprintAllies:!!options?.sprintAllies,sprintInvaders:!!options?.sprintInvaders,openingSprintPending:!!(options?.sprintAllies||options?.sprintInvaders),movementLocked:false,partyState:{objective,orderRaid:!!options.orderRaid,missionSource:options.missionSource||null,countryId:options.countryId||enemies.find(member=>member.countryId)?.countryId||null,guildId:options.guildId||null,initialLivingVassalIds:(s.vassals||[]).filter(v=>!["dead","defeated","captured"].includes(v.status)).map(v=>v.id),dungeonRank:options?.dungeonRank||null,dungeonId:options?.dungeonId||options?.dungeonKey||s.player?.territory?.id||"player-dungeon",quest:options?.quest?clone(options.quest):null,engagementId:null,country:options?.country||ensureOrderSystems(s).vengeance?.hostCountry||s.player?.territory?.country||null,hostCountry:ensureOrderSystems(s).vengeance?.hostCountry||null,vengeanceCampaignId:ensureOrderSystems(s).vengeance?.id||null,mode:"explore",visited:[],target:null,stuckTurns:0,entrance:{...entrance},primaryPartyId,partyLeaderStates,leaderId:leader?.id||null,leaderGoal:options?.leaderGoal||({grinding:"exp_farm",looting:"loot",rescue_captive:"rescue",find_missing_adventurer:"investigate",vengeance:"vengeance",dungeon_clear:"dungeon_clear",exploration:"exploration",questing:"questing",dungeon_snipe:"dungeon_snipe"}[objective]||"dungeon_clear"),leaderProfile:normalizePlaystyle(leader?.playstyle||{}).party_leadership,leaderDoctrine:null,doctrineLeaderId:null,leaderDeaths:0,recentDeaths:[],enemyKills:0,lootCollected:[],retreatReason:null,escapedIds:[],discoveries:[],trapsAttempted:[],trapsTriggered:[],trapsSabotagedIds:[],questCompleted:false,rescueTargetId:rescuePrisoner?.id||null,rescueTargetPosition:rescuePrisoner?.position?{...rescuePrisoner.position}:{x:throne.x,y:throne.y},rescueCellId:rescuePrisoner?.cellId||rescuePrisoner?.reservedCellId||null,rescueProgressTurns:0,snipeAssignments:objective==="dungeon_snipe"?enemies.map((e,i)=>({id:e.id,role:i<Math.ceil(enemies.length*.7)?"core":"distraction"})):[]}};
       ensureRelationships(s);s.combat.relationships=s.relationships;
     }
     s.player.position={...s.combat.playerPosition};seedCombatThreatLedgers(s.combat,s.player,s.units.filter(u=>u.status==="active"&&u.floorId===f.id));for(const unit of [s.player,...s.combat.enemies,...s.units.filter(u=>u.status==="active"&&u.floorId===f.id)])applyExtremeLightEffects(s,s.combat,unit);
@@ -7846,12 +8124,17 @@ function blockRatingFor(unit,category="melee") {
     const inv=s.inventory||(s.inventory={items:[],materials:{},gold:0,silver:0,copper:0});
     inv.gold=Math.max(0,Number(inv.gold)||0);inv.silver=Math.max(0,Number(inv.silver)||0);inv.copper=Math.max(0,Number(inv.copper)||0);
     const categoryRoll=Math.random();
-    let category=categoryRoll<.70?"gold":categoryRoll<.95?"junk":"item";
-    if(category==="gold"&&inv.gold>0){
-      const fraction=.01+.19*Math.pow(Math.random(),2.4);
-      const amount=Math.max(1,Math.min(inv.gold,Math.floor(inv.gold*fraction)));
-      inv.gold-=amount;
-      return {type:"gold",amount,label:amount.toLocaleString()+" Gold Zenny"};
+    let category=categoryRoll<.70?"currency":categoryRoll<.95?"junk":"item";
+    if(category==="currency"){
+      const available=["gold","silver","copper"].filter(currency=>inv[currency]>0);
+      if(available.length){
+        const currency=available[Math.min(available.length-1,Math.floor(Math.random()*available.length))];
+        const fraction=.01+.19*Math.pow(Math.random(),2.4);
+        const amount=Math.max(1,Math.min(inv[currency],Math.floor(inv[currency]*fraction)));
+        inv[currency]-=amount;
+        const labelCurrency=currency.charAt(0).toUpperCase()+currency.slice(1);
+        return {type:currency,amount,label:amount.toLocaleString()+" "+labelCurrency+" coins"};
+      }
     }
     if(category==="item"){
       const pool=Array.isArray(inv.offerPool)?inv.offerPool.filter(x=>(Number(x.count)||0)>0):[];
@@ -7871,8 +8154,11 @@ function blockRatingFor(unit,category="melee") {
   function updateBattleClearState(b) {
     const cleared=b.enemies.every(e=>["defeated","captured","escaped","dead"].includes(e.status));
     if(cleared&&b.partyState&&Array.isArray(b.partyState.lootCollected)&&b.partyState.lootCollected.length&&!b.partyState.lootStatus){
-      b.partyState.lootStatus=(b.partyState.escapedIds||[]).length?"retained_by_party":"lost_on_party_wipe";
-      b.log.unshift(b.partyState.lootStatus==="retained_by_party"?"The surviving party escaped with its collected loot.":"The party was wiped out; its collected loot was lost.");
+      const partySurvived=(b.enemies||[]).some(member=>
+        ["active","escaped"].includes(String(member.status||""))&&Number(member.hp)>0
+      );
+      b.partyState.lootStatus=partySurvived?"retained_by_party":"lost_on_party_wipe";
+      b.log.unshift(partySurvived?"The surviving party retained its collected dungeon loot.":"The party was wiped out; its collected loot was lost.");
     }
     if(cleared&&!b.infiniteBP){b.infiniteBP=true;b.bp=Number.MAX_SAFE_INTEGER;b.bpMax=Number.MAX_SAFE_INTEGER;b.log.unshift("All enemies have fled, died, or been captured. Battle Points are now unlimited. Choose End Battle when ready.");}
     return cleared;
@@ -8260,6 +8546,39 @@ function blockRatingFor(unit,category="melee") {
       throw error;
     }
   }
+  function settleGuildDungeonEarnings(s,b){
+    const partyState=b?.partyState;
+    if(!partyState?.orderRaid||partyState.guildShareSettled||!Array.isArray(partyState.lootCollected)||!partyState.lootCollected.length)return {settled:false};
+    const successful=partyState.lootStatus==="retained_by_party"||partyState.questCompleted===true||partyState.worldRaidSuccess===true;
+    if(!successful)return {settled:false};
+    const registry=s.world?.order?.namedAdventurers,partyIds=[...new Set((partyState.raidPartyIds||[partyState.primaryPartyId]).filter(Boolean).map(String))];
+    const parties=partyIds.map(id=>registry?.parties?.[id]).filter(Boolean);
+    if(!parties.length)return {settled:false};
+    const earnings={gold:0,silver:0,copper:0};
+    for(const entry of partyState.lootCollected){
+      const reward=entry?.reward||entry;
+      const currency=String(reward?.type||reward?.currency||"").toLowerCase();
+      if(Object.prototype.hasOwnProperty.call(earnings,currency))earnings[currency]+=Math.max(0,Math.floor(Number(reward.amount)||0));
+    }
+    for(const currency of ["gold","silver","copper"]){
+      const total=earnings[currency];
+      if(total<=0)continue;
+      const guildShare=Math.floor(total*.05),partyShare=total-guildShare;
+      const guildBase=Math.floor(guildShare/parties.length),guildRemainder=guildShare-guildBase*parties.length;
+      const partyBase=Math.floor(partyShare/parties.length),partyRemainder=partyShare-partyBase*parties.length;
+      parties.forEach((party,index)=>{
+        const guild=assignPartyToCountryGuild(s,party);
+        const guildAmount=guildBase+(index===0?guildRemainder:0);
+        if(guild&&guildAmount>0)creditWalletCurrency(guild,currency,guildAmount,"guild");
+        const partyAmount=partyBase+(index===0?partyRemainder:0);
+        if(currency==="gold")party.rewardBalanceZenny=Math.max(0,Number(party.rewardBalanceZenny)||0)+partyAmount;
+        else if(currency==="silver")party.rewardBalanceSilver=Math.max(0,Number(party.rewardBalanceSilver)||0)+partyAmount;
+        else party.rewardBalanceCopper=Math.max(0,Number(party.rewardBalanceCopper)||0)+partyAmount;
+      });
+    }
+    partyState.guildShareSettled=true;
+    return {settled:true,parties:parties.length,earnings,guildShare:{gold:Math.floor(earnings.gold*.05),silver:Math.floor(earnings.silver*.05),copper:Math.floor(earnings.copper*.05)}};
+  }
   function finishCombat(s,b) {
     if(b.globalTurnFinalized)return;
     if(b.playerPosition){s.player.position={x:b.playerPosition.x,y:b.playerPosition.y};s.player.currentFloorId=b.floorId||s.player.currentFloorId||"floor-1";s.player.currentLightLevel=lightLevelAt(s,s.player.position,s.player.currentFloorId);}
@@ -8294,9 +8613,11 @@ function blockRatingFor(unit,category="melee") {
       }
       if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
       syncPersistentRaidOutcome(s,b);
+      settleGuildDungeonEarnings(s,b);
       finalizeTemporaryCaptives(s,b);
       recordCombatKnowledgeDiscoveries(s,b);
-      if(b.partyState.objective==="exploration"&&b.partyState.orderRaid)recordDungeonExplorationIntel(s,{battle:b,countryId:b.partyState.countryId,dungeonId:b.partyState.dungeonId});
+      if(b.partyState.orderRaid&&["exploration","dungeon_sabotage","questing","dungeon_clear","rescue_captive","find_missing_adventurer"].includes(b.partyState.objective))
+        recordDungeonExplorationIntel(s,{battle:b,countryId:b.partyState.countryId,dungeonId:b.partyState.dungeonId});
       for(const partyId of b.partyState.raidPartyIds||[]){const party=ensureOrderSystems(s).namedAdventurers.parties[partyId];if(party&&party.status!=="destroyed"&&party.status!=="wiped"&&(party.memberIds||[]).length>=2){party.status="active";delete party.raidMissionId;for(const id of party.memberIds||[]){const member=ensureOrderSystems(s).namedAdventurers.adventurers[id];if(member&&member.status==="active")member.availableForAdventure=true;}}}
       if(isVengeance&&ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);
       b.partyState.mode="explore";b.partyState.target=null;b.partyState.stuckTurns=0;b.partyState.objectMemory={};
@@ -9736,8 +10057,15 @@ function blockRatingFor(unit,category="melee") {
     if(!party.retreatReason&&((objective==="grinding"||objective==="looting")&&demonSpotted)){
       party.retreatReason="The party spotted the Demon Lord and fled according to its "+INVADER_OBJECTIVES[objective].name+" objective.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
     }
-    if(!party.retreatReason&&objective==="exploration"&&demonSpotted&&(partyHpPct<60||Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.25)){party.retreatReason="The exploration party encountered the Demon Lord while in poor condition and retreated.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    if(!party.retreatReason&&["exploration","dungeon_sabotage"].includes(objective)&&demonSpotted&&(partyHpPct<60||Math.min(partyResourceRatio("stamina"),partyResourceRatio("mana"))<.25)){
+      party.retreatReason=objective==="dungeon_sabotage"?"The sabotage party spotted the Demon Lord while vulnerable and withdrew instead of engaging.":"The exploration party encountered the Demon Lord while in poor condition and retreated.";
+      for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
+    }
     if(!party.retreatReason&&objective==="exploration"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The exploration party encountered an overwhelming group or a powerful monster.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
+    if(!party.retreatReason&&objective==="dungeon_sabotage"&&(visibleHostileUnits.size>=3||strongHostileMembers.length>0)){
+      party.retreatReason="The sabotage party encountered too much resistance and withdrew to preserve its members.";
+      for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);
+    }
     if(!party.retreatReason&&objective==="looting"&&(visibleHostileUnits.size>=5||strongHostileMembers.length>0)){party.retreatReason="The looting party retreated from a dangerous group of monsters.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="vengeance"&&partyHpPct<=20){party.retreatReason="The Vengeance party suffered critical losses and can no longer continue.";for(const e of activeParty)e.retreating=true;b.log.unshift(party.retreatReason);}
     if(!party.retreatReason&&objective==="questing"){
@@ -9789,6 +10117,12 @@ function blockRatingFor(unit,category="melee") {
       if(!found||party.discoveries.includes(found.id))return;
       party.discoveries.push(found.id);
       if(["chest","vault","secret_loot"].includes(found.template)){const reward=rollDungeonChestLoot(s);party.lootCollected.push({roomId:found.id,template:found.template,turn:b.turn,reward});b.log.unshift("The human party looted "+found.name+": "+reward.label+".");}
+      if(objective==="dungeon_sabotage"&&(/^trap_/.test(String(found.template||""))||found.kind==="trap"||ROOM_CATALOG[String(found.template||"")]?.kind==="trap")&&!found.destroyed&&!found.disabled){
+        found.destroyed=true;found.disabled=true;found.trapActive=false;found.disarmed=true;
+        party.trapsSabotagedIds=Array.isArray(party.trapsSabotagedIds)?party.trapsSabotagedIds:[];
+        if(!party.trapsSabotagedIds.includes(String(found.id)))party.trapsSabotagedIds.push(String(found.id));
+        b.log.unshift("The party sabotaged and disabled "+(found.name||"a dungeon trap")+".");
+      }
       if(objective==="questing"&&party.quest&&!party.questCompleted&&party.quest.targetType==="room"&&(found.id===party.quest.targetId||found.template===party.quest.targetId||!party.quest.targetId)){
         if(party.quest.action==="destroy")found.destroyed=true;
         party.questCompleted=true;b.log.unshift("Quest objective "+party.quest.action+" completed in "+found.name+".");
@@ -9848,7 +10182,7 @@ function blockRatingFor(unit,category="melee") {
     for(const e of enemyOrder)e.engaged=!!(e.status==="active"&&!e.retreating&&allSeeObjective);
     const allSeen=walkableTiles.every(p=>party.visited.includes(visitKey(p)));
     const chooseExploreTarget=()=>{
-      if(allSeen&&objective==="exploration")return {...party.entrance};
+      if(allSeen&&["exploration","dungeon_sabotage"].includes(objective))return {...party.entrance};
       const roomAt=p=>rooms.find(r=>r.x===p.x&&r.y===p.y);
       const unvisited=walkableTiles.filter(p=>!party.visited.includes(visitKey(p)));
       const candidates=unvisited.length?unvisited:walkableTiles;
@@ -9881,8 +10215,9 @@ function blockRatingFor(unit,category="melee") {
         if(objective==="vengeance")value+=["monster_den","barracks"].includes(template)?-120:0;
         if(objective==="exploration")value+=chest?-12:0;
         if(objective==="questing"&&party.quest?.targetType==="room")value+=template===party.quest.targetId?-200:0;
-        const trap=/^trap_/.test(template),trapPenalty=INVADER_OBJECTIVES[objective].trapChance*80;
+        const trap=/^trap_/.test(template)||roomAt(p)?.kind==="trap"||ROOM_CATALOG[String(template||"")]?.kind==="trap",trapPenalty=INVADER_OBJECTIVES[objective].trapChance*80;
         if(trap)value+=trapPenalty;
+        if(objective==="dungeon_sabotage"&&trap)value-=240;
         if(leader?.personality==="greedy"&&objective==="dungeon_clear")value+=chest?-100:0;
         if(leader?.personality==="smart"&&trap)value+=100;
         if(leader?.personality==="dumb"&&trap)value-=20;
@@ -10053,7 +10388,7 @@ function blockRatingFor(unit,category="melee") {
         else scout.turnBP=0;
       }
     }
-    const sweepComplete=allSeen&&["dungeon_clear","exploration"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
+    const sweepComplete=allSeen&&["dungeon_clear","exploration","dungeon_sabotage"].includes(objective);if(objective==="exploration"&&party.coreSaboteurId&&!party.explorationTarget)party.explorationTarget=chooseExploreTarget();if(!sweepComplete&&(party.mode==="returned"||party.mode==="returning")){party.mode="explore";party.target=null;party.stuckTurns=0;}
     const engagementCaptives=[...(b.temporaryCaptives||[]),...(s.prisoners||[])].filter(p=>p.capturedInEngagementId&&p.capturedInEngagementId===party.engagementId&&b.enemies.some(e=>e.id===p.capturedFromId&&e.status==="captured"));
     if(!allSeeObjective&&!party.retreatReason&&party.ambushState?.status==="preparing"){
       const state=party.ambushState;
@@ -11840,10 +12175,10 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
   window.GameEngine = Object.freeze({
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     combatSkillCostsFor,
-    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
+    maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();

@@ -16,7 +16,7 @@
   const RANK_SCORE=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6,"S+":6,SS:6,SSR:6});
   const ACTIVE_PARTY_STATUSES=new Set(["active"]);
   const OPEN_REQUEST_STATUSES=new Set(["open","offered"]);
-  const HOSTILE_OBJECTIVES=new Set(["dungeon_clear","vengeance","dungeon_snipe","rival_attack","demon_party_hunt","war_attack"]);
+  const HOSTILE_OBJECTIVES=new Set(["dungeon_clear","vengeance","dungeon_snipe","rival_attack","demon_party_hunt","war_attack","war_recruitment","assassination","high_value_elimination"]);
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const clone=value=>JSON.parse(JSON.stringify(value));
   const number=(value,fallback=0)=>Number.isFinite(Number(value))?Number(value):fallback;
@@ -73,10 +73,10 @@
   function ensureCountry(country,day=1){
     if(!country||typeof country!=="object")return null;
     country.reputation=clamp(number(country.reputation,50),0,100);
-    const pop=Math.max(0,number(country.currentPopulation??country.startingPopulation));
-    const seedTreasury=Math.max(100,Math.floor(Math.sqrt(Math.max(1,pop))*3));
-    country.raidTreasuryCap=Math.max(seedTreasury,number(country.raidTreasuryCap,seedTreasury*3));
-    country.raidTreasury=clamp(number(country.raidTreasury,seedTreasury),0,country.raidTreasuryCap);
+    // Legacy raidTreasury balances are preserved for old saves but no longer
+    // generate new money. Guild operations use each country's actual guild wallets.
+    country.raidTreasuryCap=Math.max(0,number(country.raidTreasuryCap,number(country.raidTreasury)));
+    country.raidTreasury=Math.max(0,number(country.raidTreasury));
     country.nextRaidDecisionDay=Math.max(0,Math.floor(number(country.nextRaidDecisionDay,day+1+(hash(country.id||country.name)%4))));
     country.nextMigrationCheckDay=Math.max(0,Math.floor(number(country.nextMigrationCheckDay,day+10+(hash(country.id||country.name)%10))));
     country.lastMigrationDay=Math.max(0,Math.floor(number(country.lastMigrationDay)));
@@ -91,6 +91,8 @@
     party.renown=clamp(number(party.renown),0,100);
     party.infamy=clamp(number(party.infamy),0,100);
     party.rewardBalanceZenny=Math.max(0,number(party.rewardBalanceZenny));
+    party.rewardBalanceSilver=Math.max(0,number(party.rewardBalanceSilver));
+    party.rewardBalanceCopper=Math.max(0,number(party.rewardBalanceCopper));
     party.vendettas=list(party.vendettas);
     party.worldRaidHistory=list(party.worldRaidHistory);
     party.exploredDungeonIds=list(party.exploredDungeonIds);
@@ -105,6 +107,98 @@
     party.worldRequestsAccepted=Math.max(0,Math.floor(number(party.worldRequestsAccepted)));
     party.worldRequestsRefused=Math.max(0,Math.floor(number(party.worldRequestsRefused)));
     return party;
+  }
+  const CURRENCY_VALUE_COPPER={gold:100000,silver:1000,copper:1};
+  function guildCurrencyBalance(guild,currency){
+    if(!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,currency))return 0;
+    const key=currency==="gold"?"treasury":currency;
+    return Math.max(0,Math.floor(number(guild?.[key])));
+  }
+  function setGuildCurrency(guild,currency,value){
+    const key=currency==="gold"?"treasury":currency;
+    guild[key]=Math.max(0,Math.floor(number(value)));
+    return guild[key];
+  }
+  function guildValueCopper(guild){
+    return ["gold","silver","copper"].reduce((sum,currency)=>sum+guildCurrencyBalance(guild,currency)*CURRENCY_VALUE_COPPER[currency],0);
+  }
+  function convertGuildWallet(guild,from,to,amount){
+    const fromValue=CURRENCY_VALUE_COPPER[from],toValue=CURRENCY_VALUE_COPPER[to];
+    if(!fromValue||!toValue||from===to)throw new Error("Choose two different supported currencies.");
+    const requested=Math.max(0,Math.floor(number(amount)));
+    if(requested<1||requested>guildCurrencyBalance(guild,from))throw new Error("The guild cannot afford that currency conversion.");
+    const targetAmount=Math.floor(requested*fromValue/toValue);
+    if(targetAmount<1)throw new Error("There is not enough source currency to convert.");
+    const sourceUsed=targetAmount*toValue/fromValue;
+    if(!Number.isInteger(sourceUsed))throw new Error("The conversion requires whole coins.");
+    setGuildCurrency(guild,from,guildCurrencyBalance(guild,from)-sourceUsed);
+    setGuildCurrency(guild,to,guildCurrencyBalance(guild,to)+targetAmount);
+    return targetAmount;
+  }
+  function ensureGuildCurrency(guild,currency,amount){
+    const required=Math.max(0,Math.floor(number(amount)));
+    if(guildCurrencyBalance(guild,currency)>=required)return true;
+    if(guildValueCopper(guild)<required*CURRENCY_VALUE_COPPER[currency])return false;
+    let deficit=required-guildCurrencyBalance(guild,currency);
+    if(currency==="gold"){
+      const silverNeeded=deficit*100;
+      const fromCopper=Math.min(Math.max(0,silverNeeded-guildCurrencyBalance(guild,"silver")),Math.floor(guildCurrencyBalance(guild,"copper")/1000));
+      if(fromCopper>0)convertGuildWallet(guild,"copper","silver",fromCopper*1000);
+      if(guildCurrencyBalance(guild,"silver")<silverNeeded)return false;
+      convertGuildWallet(guild,"silver","gold",silverNeeded);
+    }else if(currency==="silver"){
+      const fromCopper=Math.min(deficit,Math.floor(guildCurrencyBalance(guild,"copper")/1000));
+      if(fromCopper){convertGuildWallet(guild,"copper","silver",fromCopper*1000);deficit-=fromCopper;}
+      if(deficit>0){
+        const goldNeeded=Math.ceil(deficit/100);
+        if(guildCurrencyBalance(guild,"gold")<goldNeeded)return false;
+        convertGuildWallet(guild,"gold","silver",goldNeeded);
+      }
+    }else{
+      const fromSilver=Math.min(deficit,guildCurrencyBalance(guild,"silver")*1000);
+      if(fromSilver){const used=Math.ceil(fromSilver/1000);convertGuildWallet(guild,"silver","copper",used);deficit-=used*1000;}
+      if(deficit>0){
+        const goldNeeded=Math.ceil(deficit/100000);
+        if(guildCurrencyBalance(guild,"gold")<goldNeeded)return false;
+        convertGuildWallet(guild,"gold","copper",goldNeeded);
+      }
+    }
+    return guildCurrencyBalance(guild,currency)>=required;
+  }
+  function spendGuildCurrency(guild,currency,amount){
+    const cost=Math.max(0,Math.floor(number(amount)));
+    if(cost<1||!ensureGuildCurrency(guild,currency,cost))return false;
+    setGuildCurrency(guild,currency,guildCurrencyBalance(guild,currency)-cost);
+    return true;
+  }
+  function refundGuildCurrency(guild,currency,amount){
+    if(!guild||!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,currency))return;
+    setGuildCurrency(guild,currency,guildCurrencyBalance(guild,currency)+Math.max(0,Math.floor(number(amount))));
+  }
+  function countryGuilds(engineState,country){
+    const guilds=engineState?.world?.intelligence?.order?.guilds||{};
+    const ids=list(country?.guildIds).map(String);
+    return (ids.length?ids.map(id=>guilds[id]):Object.values(guilds).filter(guild=>String(guild.countryId)===String(country?.id)))
+      .filter(guild=>guild&&String(guild.countryId)===String(country?.id));
+  }
+  function assignPartyGuild(engineState,party,country){
+    if(!party||!country)return null;
+    const guilds=countryGuilds(engineState,country);
+    if(!guilds.length)return null;
+    const all=engineState?.world?.intelligence?.order?.guilds||{};
+    const old=party.guildId?all[String(party.guildId)]:null;
+    if(old&&String(old.countryId)===String(country.id)&&list(country.guildIds).map(String).includes(String(old.id))){
+      old.partyIds=list(old.partyIds);if(!old.partyIds.includes(String(party.id)))old.partyIds.push(String(party.id));
+      party.guildName=old.name;return old;
+    }
+    if(old?.partyIds)old.partyIds=list(old.partyIds).filter(id=>String(id)!==String(party.id));
+    const chosen=guilds.slice().sort((a,b)=>list(a.partyIds).length-list(b.partyIds).length||String(a.id).localeCompare(String(b.id)))[0];
+    chosen.partyIds=list(chosen.partyIds);if(!chosen.partyIds.includes(String(party.id)))chosen.partyIds.push(String(party.id));
+    party.guildId=chosen.id;party.guildName=chosen.name;party.guildJoinedTurn=party.guildJoinedTurn||engineState?.meta?.turn||1;
+    return chosen;
+  }
+  function chooseGuildForQuest(engineState,country){
+    return countryGuilds(engineState,country).slice().sort((a,b)=>guildValueCopper(b)-guildValueCopper(a)||String(a.id).localeCompare(String(b.id)))[0]||null;
   }
   function schedulePartyDecision(state,party,day){
     if(!state||!party?.id)return false;
@@ -861,8 +955,8 @@
   function objectiveWeights(day,threat=0){
     const early=number(day,1)<=365;
     const weights=early
-      ?{exploration:38,grinding:34,looting:6,questing:12,demon_party_hunt:8,dungeon_clear:4,vengeance:3,dungeon_snipe:0}
-      :{exploration:38,looting:24,grinding:12,questing:8,demon_party_hunt:10,dungeon_clear:8,vengeance:10,dungeon_snipe:2};
+      ?{exploration:38,grinding:34,looting:6,questing:12,demon_party_hunt:8,dungeon_clear:4,dungeon_sabotage:5,vengeance:3,dungeon_snipe:0}
+      :{exploration:38,looting:24,grinding:12,questing:8,demon_party_hunt:10,dungeon_clear:8,dungeon_sabotage:4,vengeance:10,dungeon_snipe:2};
     if(number(threat)<75)weights.vengeance=0;
     return {...weights};
   }
@@ -873,6 +967,12 @@
     if(mission==="looting")return number(site.lootPotential)>0;
     if(mission==="questing")return list(site.quests).some(q=>!q.completed);
     if(mission==="dungeon_clear")return canClearDungeon(party,site,registry,threat,world,day);
+    if(mission==="dungeon_sabotage"){
+      const rooms=list(site.rooms||site.dungeon?.rooms);
+      const trapCount=Math.max(0,number(site.trapCount),rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
+        (String(room.template||"").startsWith("trap_")||room.kind==="trap")).length);
+      return trapCount>0;
+    }
     if(mission==="vengeance")return canVengeance(state,countryId,party,site,registry);
     if(mission==="dungeon_snipe")return canSnipe(party,site,registry);
     return false;
@@ -980,20 +1080,300 @@
     for(const item of choices){value-=Math.max(0,number(item.weight));if(value<0)return item;}
     return choices[choices.length-1]||null;
   }
+  function countryIntelRecord(engineState,countryId){
+    const world=engineState?.world||(engineState.world={});
+    const root=world.intelligence||(world.intelligence={});
+    root.order=root.order||{};
+    root.order.countries=object(root.order.countries);
+    const id=String(countryId||"").trim();
+    if(!id)return null;
+    const intel=root.order.countries[id]||(root.order.countries[id]={countryId:id,reports:[],dossiers:{},targetMarks:[],codex:{bestiary:[],mechanics:[]},lastReportTurn:0});
+    intel.reports=list(intel.reports);
+    intel.dossiers=object(intel.dossiers);
+    for(const bucket of ["dungeons","countries","parties","demonLords","vassals","prisoners"])
+      intel.dossiers[bucket]=object(intel.dossiers[bucket]);
+    intel.targetMarks=list(intel.targetMarks);
+    intel.codex=object(intel.codex);
+    intel.lastReportTurn=Math.max(0,Math.floor(number(intel.lastReportTurn)));
+    return intel;
+  }
+  function livingTargetRecord(record){
+    const status=String(record?.status||"active").toLowerCase();
+    return !!record&&!["dead","defeated","captured","imprisoned","released","retired","inactive","destroyed"].includes(status)&&
+      number(record.hp,number(record.maxHp,1))>0;
+  }
+  function targetRank(record){return String(record?.overallRank||record?.rank||record?.classRank||"F").toUpperCase();}
+  function targetIsHighValue(record,type){
+    if(["demon_lord","vassal"].includes(type))return true;
+    const rankIndex=RANKS.indexOf(targetRank(record));
+    return rankIndex>=4||number(record?.level,number(record?.characterLevel,1))>=30||
+      number(record?.fame)>=60||number(record?.renown)>=60||record?.famous===true||
+      record?.legendary===true||record?.governmentHead===true||record?.isGovernmentHead===true;
+  }
+  function resolveCountryTargetRecord(world,engineState,state,targetType,targetId,day,options={},allowDead=false){
+    const id=String(targetId||"").trim(),type=String(targetType||"").toLowerCase(),registry=registryOf(engineState);
+    if(!id||!["demon_lord","adventurer","vassal"].includes(type))return null;
+    let actor=null,owner=null,party=null,tileId="",countryId=null,ownerId=null;
+    if(type==="adventurer"){
+      actor=registry?.adventurers?.[id]||registry?.governmentHeads?.[id]||null;
+      if(!actor)return null;
+      countryId=String(actor.countryId||"");
+      party=registry?.parties?.[String(actor.partyId||"")]||null;
+      const expedition=party?.worldRaidExpeditionId?world?.expeditions?.parties?.[String(party.worldRaidExpeditionId)]:null;
+      tileId=String(expedition?.currentTileId||expedition?.visibleTileId||expedition?.destinationTileId||
+        party?.worldTileId||party?.lastWorldTileId||actor.worldTileId||actor.tileId||"");
+    }else if(type==="demon_lord"){
+      actor=typeof options.getDemonLordOwner==="function"?options.getDemonLordOwner(id):null;
+      actor=actor||state.rivalDemonLords.find(item=>String(item.id)===id)||(id==="player"?engineState?.player:null);
+      if(!actor)return null;
+      owner=actor;ownerId=id;
+      tileId=String(actor.tileId||actor.homeTerritoryId||list(actor.territoryIds)[0]||"");
+      if(!tileId&&world?.territoryDemonLordOwners){
+        tileId=String(Object.keys(world.territoryDemonLordOwners).find(key=>String(world.territoryDemonLordOwners[key])===id)||"");
+      }
+    }else{
+      owner=state.rivalDemonLords.find(item=>list(item.vassals).some(v=>String(v?.id||"")===id))||null;
+      if(owner){
+        ownerId=String(owner.id);
+        const liveOwner=typeof options.getDemonLordOwner==="function"?options.getDemonLordOwner(ownerId):null;
+        const ownerActor=liveOwner||owner;
+        actor=list(ownerActor.vassals).find(v=>String(v?.id||"")===id)||
+          list(owner.vassals).find(v=>String(v?.id||"")===id)||null;
+        owner=ownerActor;
+      }else{
+        actor=list(engineState?.vassals).find(v=>String(v?.id||"")===id)||null;
+        if(actor){owner=engineState?.player||null;ownerId=String(owner?.id||"player");}
+      }
+      if(!actor)return null;
+      tileId=String(actor.stationTerritoryId||actor.territoryId||actor.assignedTerritoryId||
+        actor.homeTerritoryId||owner?.tileId||list(owner?.territoryIds)[0]||"");
+      countryId=String(owner?.countryId||"");
+    }
+    if(!allowDead&&!livingTargetRecord(actor))return null;
+    if(allowDead&&!actor)return null;
+    if(!tileId||!world?.tileSets?.[tileId]&&!Object.prototype.hasOwnProperty.call(world?.owners||{},tileId)&&
+      !Object.prototype.hasOwnProperty.call(world?.countries?.territoryCountry||{},tileId))return null;
+    if(countryId&&registry?.countries?.[countryId]?.id===countryId&&String(countryId)===String(options.hostCountryId||""))return null;
+    if(warManagement?.isTerritoryProtected(world,tileId,day))return null;
+    const protectedLordId=type==="demon_lord"?id:(type==="vassal"?ownerId:"");
+    if(protectedLordId&&warManagement?.isProtectedFromOutside(world,{type:"demon_lord",id:String(protectedLordId)},day*3))return null;
+    const rank=targetRank(actor),level=Math.max(1,number(actor.level,number(actor.characterLevel,1)));
+    const name=String(actor.name||actor.displayName||id);
+    const maxHp=Math.max(1,number(actor.maxHp,number(actor.hp,50))),hp=Math.max(0,number(actor.hp,maxHp));
+    const combatant={
+      ...clone(actor),id,name,status:actor.status||"active",rank,overallRank:rank,level,
+      hp:Math.max(1,hp),maxHp,unitMaxHp:maxHp,count:1,isLeader:true,
+      ...(type==="adventurer"?{isAdventurer:true}:type==="demon_lord"?{isDemonLord:true}:{isVassal:true})
+    };
+    const targetCountry=countryId?registry?.countries?.[countryId]||null:null;
+    const site={
+      id:"country-target-"+type+"-"+id,tileId:String(tileId),name,rank,
+      ownerCountryId:countryId||null,ownerDemonLordId:type==="demon_lord"?id:(type==="vassal"?ownerId:null),
+      ownerFaction:targetCountry?countryFaction(targetCountry):(actor.faction||"chaos"),
+      resourceImpact:0,xpZone:false,lootPotential:0,publicKnowledge:true,
+      defenders:[combatant],markedTargetType:type,markedTargetId:id
+    };
+    return {type,id,actor,owner,ownerId,party,countryId,name,rank,level,hp,maxHp,tileId,
+      highValue:targetIsHighValue(actor,type),combatant,site,security:clamp(30+RANKS.indexOf(rank)*7+level*.18+
+        number(actor.knowledgeRankIndex)*3+(actor.stealthDefense||0),20,90)};
+  }
+  function partyStealthProfile(registry,party){
+    const members=partyMembers(registry,party),scores=[];
+    let specialist=false;
+    for(const member of members){
+      const className=String(member.className||member.class||member.role||"");
+      const archetype=/assassin|rogue|ninja|thief|shadow|infiltrat|spy|stalker/i.test(className);
+      const skills=[...list(member.skills),...list(member.activeSkills),...list(member.unlockedActiveSkillIds),
+        ...list(member.unlockedPassiveSkillIds)].map(skill=>String(skill?.name||skill?.id||skill||""));
+      const hasStealthSkill=skills.some(skill=>/stealth|shadow|assassin|infiltrat|sneak|silent|conceal|disguise/i.test(skill));
+      const tactical=member.playstyle?.tactical||member.veterancyPersonality?.tactical||{};
+      const preference=clamp(number(member.stealthPreference,number(tactical.stealth_preference,
+        number(member.classPersonality?.stealthPreference,50))),0,100);
+      const score=clamp(preference*.45+(archetype?38:0)+(hasStealthSkill?22:0)+(member.covert?5:0),0,100);
+      if(archetype||hasStealthSkill)specialist=true;
+      scores.push(score);
+    }
+    return {score:scores.length?scores.reduce((sum,value)=>sum+value,0)/scores.length:0,
+      specialist:specialist&&scores.length>0};
+  }
+  function markCountryTarget(world,engineState,countryId,targetType,targetId,day=1,options={}){
+    const intel=countryIntelRecord(engineState,countryId);
+    if(!intel)throw new Error("A host country intelligence record is required.");
+    const state=ensure(world,day),target=resolveCountryTargetRecord(world,engineState,state,targetType,targetId,day,{...options,hostCountryId:String(countryId)});
+    if(!target)throw new Error("The target is not a living, located, eligible world character.");
+    const key=String(targetType)+"::"+String(targetId);
+    let mark=intel.targetMarks.find(item=>String(item.key||"")===key);
+    if(mark&&mark.status==="eliminated")return clone(mark);
+    if(!mark){
+      mark={id:"target-mark-"+hash(String(countryId)+"|"+key).toString(36),key,
+        targetType:String(targetType),targetId:String(targetId),markedDay:day,status:"active",attempts:0};
+      intel.targetMarks.push(mark);
+    }
+    Object.assign(mark,{targetType:String(targetType),targetId:String(targetId),targetName:target.name,
+      targetRank:target.rank,targetCountryId:target.countryId||null,targetOwnerId:target.ownerId||null,
+      source:String(options.source||"country_intelligence"),sourceReportId:options.sourceReportId||null,
+      markedDay:Math.max(1,Math.floor(number(mark.markedDay,day))),status:"active"});
+    return clone(mark);
+  }
+  function unmarkCountryTarget(engineState,countryId,targetType,targetId){
+    const intel=countryIntelRecord(engineState,countryId);
+    const key=String(targetType)+"::"+String(targetId);
+    const mark=intel?.targetMarks.find(item=>String(item.key||"")===key);
+    if(!mark||mark.status!=="active")return false;
+    mark.status="revoked";return true;
+  }
+  function syncCountryTargetMarks(world,engineState,state,country,day,options={}){
+    const intel=countryIntelRecord(engineState,country.id),dossiers=intel?.dossiers||{};
+    const hasFact=(dossier,keys)=>list(dossier?.facts).some(fact=>keys.includes(String(fact?.key||"")));
+    const add=(type,id,source)=>{try{return markCountryTarget(world,engineState,country.id,type,id,day,{...options,source});}catch(_){return null;}};
+    for(const [id,dossier] of Object.entries(dossiers.demonLords||{}))
+      if(hasFact(dossier,["demon_lord_identity"]))add("demon_lord",id,"confirmed_country_dossier");
+    for(const [id,dossier] of Object.entries(dossiers.vassals||{}))
+      if(hasFact(dossier,["vassal_identity","identity"]))add("vassal",id,"confirmed_country_dossier");
+    for(const dossier of Object.values(dossiers.parties||{})){
+      for(const fact of list(dossier?.facts)){
+        const match=/^member_(.+)_identity$/.exec(String(fact?.key||""));
+        if(match)add("adventurer",match[1],"confirmed_party_dossier");
+      }
+    }
+    return intel.targetMarks;
+  }
+  function findCountryTargetMark(engineState,countryId,markId,targetType,targetId){
+    const marks=countryIntelRecord(engineState,countryId)?.targetMarks||[];
+    return marks.find(mark=>mark.status==="active"&&(
+      markId&&String(mark.id)===String(markId)||
+      !markId&&String(mark.targetType)===String(targetType)&&String(mark.targetId)===String(targetId)
+    ))||null;
+  }
+  function recordCountryTargetMissionResult(engineState,country,operation,success,day,outcome={}){
+    const intel=countryIntelRecord(engineState,country?.id);
+    if(!intel||!operation?.id)return null;
+    const reportId="guild-target-mission-"+String(operation.id);
+    const existing=intel.reports.find(report=>String(report.id)===reportId);
+    const mark=findCountryTargetMark(engineState,country.id,operation.targetMarkId,operation.targetType,operation.targetId)||
+      intel.targetMarks.find(item=>String(item.id)===String(operation.targetMarkId));
+    if(mark){
+      mark.attempts=Math.max(0,Math.floor(number(mark.attempts)))+(existing?0:1);
+      mark.lastAttemptDay=day;mark.lastResult=success?"eliminated":String(outcome.outcome||"failed");
+      if(success)mark.status="eliminated";
+    }
+    if(existing)return existing;
+    const report={
+      id:reportId,turn:Math.max(1,Math.floor(number(engineState?.meta?.turn,day*3))),day,
+      confidence:success?100:Math.round(clamp(number(outcome.successChance,50),5,95)),verified:!!success,
+      type:String(operation.mission),title:String(operation.targetName||operation.targetId)+" target-operation report",
+      summary:success
+        ?String(operation.targetName||operation.targetId)+" was eliminated by "+String(operation.mission).replace(/_/g," ")+"."
+        :String(operation.targetName||operation.targetId)+" survived the "+String(operation.mission).replace(/_/g," ")+" operation.",
+      source:String(registryOf(engineState)?.parties?.[String(operation.partyId)]?.name||"Guild adventurer party"),
+      sourceType:"guild mission",targetType:String(operation.targetType||""),targetId:String(operation.targetId||""),
+      partyId:operation.partyId||null,guildId:operation.guildId||null,objective:String(operation.mission),
+      facts:[{key:"target_operation_result",value:success?"Target eliminated":String(outcome.outcome||"Operation failed"),
+        turn:Math.max(1,Math.floor(number(engineState?.meta?.turn,day*3))),confidence:success?100:Math.round(clamp(number(outcome.successChance,50),5,95)),verified:!!success}],
+      staleAfterTurns:36
+    };
+    intel.reports.unshift(report);if(intel.reports.length>100)intel.reports.length=100;
+    intel.lastReportTurn=report.turn;
+    return report;
+  }
+  function chooseMarkedTargetMission(world,tiles,engineState,state,country,party,options,day){
+    const registry=registryOf(engineState),profile=partyStealthProfile(registry,party),origin=partyOrigin(world,party,country,options);
+    if(!origin)return null;
+    const intel=countryIntelRecord(engineState,country.id);
+    const candidates=[];
+    for(const mark of list(intel?.targetMarks)){
+      if(mark.status!=="active"||(number(mark.lastAttemptDay)>0&&day-number(mark.lastAttemptDay)<14))continue;
+      const target=resolveCountryTargetRecord(world,engineState,state,mark.targetType,mark.targetId,day,{...options,hostCountryId:String(country.id)});
+      if(!target||String(target.countryId||"")===String(country.id))continue;
+      const distance=estimateDistance(world,tiles,origin,target.tileId,options);
+      if(!Number.isFinite(distance)||distance>12||String(origin)===String(target.tileId))continue;
+      let mission=null;
+      if(profile.specialist&&profile.score>=55)mission="assassination";
+      else if(target.highValue)mission="high_value_elimination";
+      if(!mission)continue;
+      const score=(target.highValue?35:0)+RANKS.indexOf(target.rank)*5+Math.min(15,target.level*.25)-distance+profile.score*.08;
+      candidates.push({mission,mark,target,distance,score});
+    }
+    candidates.sort((a,b)=>b.score-a.score||String(a.mark.id).localeCompare(String(b.mark.id)));
+    return candidates[0]||null;
+  }
+  function settleMarkedTargetDeath(world,engineState,state,country,operation,target,day,options={}){
+    if(!target)return false;
+    if(target.type==="adventurer"){
+      if(String(target.actor.status||"").toLowerCase()==="dead")return true;
+      const record=options.recordAdventurerDeath||root.GameEngine?.recordAdventurerDeath;
+      if(typeof record!=="function")return false;
+      const result=options.recordAdventurerDeath
+        ?record(target.id,{witnessedByPartyMembers:true})
+        :record(engineState,target.id,{witnessedByPartyMembers:true});
+      return String(target.actor.status||"").toLowerCase()==="dead"||number(result?.deaths)>0;
+    }
+    if(target.type==="demon_lord"){
+      if(String(target.actor.status||"").toLowerCase()==="dead")return true;
+      if(!warManagement?.resolveDemonLordDefeat)return false;
+      warManagement.resolveDemonLordDefeat(world,{
+        defeatedLord:target.actor,reason:String(operation?.mission||"human_last_core"),
+        killerType:"human_party",liberatingCountryId:String(country?.id||""),registry:registryOf(engineState)
+      });
+      if(target.actor===engineState?.player||String(target.id)==="player"){
+        engineState.gameOver={reason:"The Demon Lord was assassinated or eliminated by a guild expedition.",day,turn:engineState.meta?.turn||day*3};
+      }else if(typeof options.onRivalRaidRosterUpdated==="function"){
+        options.onRivalRaidRosterUpdated(String(target.id),[{
+          ...clone(target.actor),id:String(target.id),status:"dead",hp:0,isDemonLord:true,_raidMemberType:"demon_lord"
+        }],"defender");
+      }
+      return String(target.actor.status||"").toLowerCase()==="dead";
+    }
+    if(target.type==="vassal"){
+      if(String(target.actor.status||"").toLowerCase()==="dead")return true;
+      if(String(target.ownerId||"")==="player"&&typeof options.recordVassalDeath==="function"){
+        const result=options.recordVassalDeath(target.id,{reason:String(operation?.mission||"eliminated")});
+        return String(target.actor.status||"").toLowerCase()==="dead"||result===true;
+      }
+      target.actor.status="dead";target.actor.hp=0;target.actor.diedTurn=day;
+      target.actor.deathReason=String(operation?.mission||"eliminated");
+      const matching=[];
+      for(const bucket of [target.owner?.members,target.owner?.units,target.owner?.armies?.stacks]){
+        for(const member of list(bucket)){
+          if(String(member?.id||"")===target.id||String(member?.vassalId||"")===target.id){
+            member.status="dead";member.hp=0;matching.push(member);
+          }
+        }
+      }
+      const proxy=matching.find(member=>member._raidMemberType==="vassal"||member.isVassal===true)||{
+        ...clone(target.actor),id:target.id,isVassal:true,_raidMemberType:"vassal",status:"dead",hp:0
+      };
+      if(target.ownerId&&typeof options.onRivalRaidRosterUpdated==="function"){
+        const canonicalVassal={
+          ...clone(target.actor),id:target.id,isVassal:true,vassal:true,_raidMemberType:"vassal",
+          status:"dead",hp:0
+        };
+        options.onRivalRaidRosterUpdated(target.ownerId,[canonicalVassal,proxy],"defender");
+      }
+      return true;
+    }
+    return false;
+  }
   function rewardFor(country,site,mission,day){
     const rank=site?siteRankScore(site):1;
-    const base=20+rank*12+(mission==="vengeance"?35:mission==="dungeon_clear"?20:0)+(mission==="defend"?25:0);
-    const poorRep=1+Math.max(0,50-number(country.reputation,50))/100;
-    return Math.max(10,Math.floor(base*poorRep));
+    const rankValues=[0,100,500,2000,5000,20000,50000,200000];
+    const missionMultiplier=mission==="vengeance"?1.75:mission==="assassination"?2.0:mission==="high_value_elimination"?1.2:mission==="war_recruitment"?1.45:mission==="dungeon_clear"?1.35:mission==="defend"?1.5:mission==="dungeon_sabotage"?.85:mission==="exploration"?1.1:1;
+    const poorRep=1+Math.max(0,50-number(country.reputation,50))/200;
+    const valueCopper=Math.max(100,Math.ceil((rankValues[clamp(rank,1,7)]||500)*missionMultiplier*poorRep));
+    const currency=valueCopper>=100000?"gold":valueCopper>=1000?"silver":"copper";
+    return {currency,amount:Math.max(1,Math.ceil(valueCopper/CURRENCY_VALUE_COPPER[currency])),valueCopper};
   }
   function addRequest(world,engineState,state,country,mission,target,day,options={}){
     const leader=countryLeader(registryOf(engineState),country),traits=leaderTraits(registryOf(engineState),country);
     const threat=overallThreat(engineState,state,country.id);
     const urgent=!!options.urgent||mission==="defend"||mission==="vengeance"||mission==="dungeon_snipe";
     const type=options.type||(traits.aggression>=75&&(urgent||threat>=70)?"demand":"offer");
-    const site=target?.site||null,treasury=number(country.raidTreasury);
-    const reward=type==="offer"?Math.min(treasury,rewardFor(country,site,mission,day)):0;
-    const eligible=availableParties(registryOf(engineState),country).map(party=>party.id);
+    const site=target?.site||null,guild=type==="offer"?chooseGuildForQuest(engineState,country):null;
+    const reward=type==="offer"?rewardFor(country,site,mission,day):{currency:"copper",amount:0,valueCopper:0};
+    if(type==="offer"&&(!guild||guildValueCopper(guild)<reward.valueCopper))return null;
+    const available=availableParties(registryOf(engineState),country).map(party=>party.id);
+    const requestedEligible=list(options.eligiblePartyIds).map(String);
+    const eligible=requestedEligible.length?available.filter(id=>requestedEligible.includes(String(id))):available;
     if(!eligible.length)return null;
     const request={
       id:nextId(state,"country-request"),countryId:country.id,countryName:country.name,
@@ -1001,8 +1381,14 @@
       targetSiteId:site?.id||null,targetSiteSnapshot:site&&!state.dungeonSites.some(item=>item.id===site.id)?clone(site):null,destinationTileId:target?.tileId||site?.tileId||null,
       targetExpeditionId:target?.expeditionId||site?.expeditionId||null,targetCountryId:target?.countryId||site?.ownerCountryId||null,
       targetDemonLordId:target?.demonLordId||site?.ownerDemonLordId||null,
-      rewardZenny:reward,eligiblePartyIds:eligible,declinedPartyIds:[],acceptedPartyId:null,
-      reason:String(options.reason||"National expedition request"),
+      targetType:target?.targetType||options.targetType||null,targetId:target?.targetId||options.targetId||null,
+      targetMarkId:target?.targetMarkId||options.targetMarkId||null,targetName:target?.targetName||options.targetName||null,
+      targetOwnerId:target?.targetOwnerId||options.targetOwnerId||null,
+      warId:target?.warId||options.warId||null,warSide:target?.warSide||options.warSide||null,
+      guildId:guild?.id||null,rewardCurrency:reward.currency,rewardAmount:reward.amount,rewardValueCopper:reward.valueCopper,
+      rewardZenny:reward.currency==="gold"?reward.amount:reward.valueCopper/100000,eligiblePartyIds:eligible,declinedPartyIds:[],acceptedPartyId:null,
+      reason:String(options.reason||"Guild-funded national contract"),
+      preferredPartyId:options.preferredPartyId?String(options.preferredPartyId):null,
       createdByLeaderId:leader?.id||country.leaderId||null
     };
     state.requests.unshift(request);
@@ -1030,7 +1416,7 @@
     const morality=partyMorality(registry,party),traits=leaderTraits(registry,country);
     const risk=site?siteRankScore(site)*6:10;
     let chance=48+(number(country.reputation,50)-50)*0.42+(number(party.reputation,50)-50)*0.25+
-      (morality-50)*0.18+Math.min(25,number(request.rewardZenny)*0.35)-risk;
+      (morality-50)*0.18+Math.min(25,number(request.rewardValueCopper)/100000*0.35)-risk;
     if(request.urgent)chance+=8+(morality-50)*0.12;
     if(request.mission==="defend")chance+=(morality-50)*0.3+12;
     if(request.mission==="looting")chance+=(50-morality)*0.25;
@@ -1040,7 +1426,38 @@
   }
   function acceptPartyRequest(world,engineState,state,country,party,request,day,options){
     const registry=registryOf(engineState),site=request.targetSiteId?(state.dungeonSites.find(item=>item.id===request.targetSiteId)||request.targetSiteSnapshot||null):null;
-    if(state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))return null;
+    const isWarRecruitment=request.mission==="war_recruitment";
+    if(!isWarRecruitment&&state.dailyDispatchCount>=Math.max(1,Math.floor(number(options.dailyDispatchLimit,3))))return null;
+    if(isWarRecruitment){
+      const turn=Math.max(1,Math.floor(number(options.globalTurn,day*3)));
+      const war=request.warId&&warManagement?.getWar(world,request.warId,turn);
+      const side=war&&warManagement.sideForParticipant(war,{type:"human_country",id:String(country.id)});
+      const enemySide=side==="attacker"?"defender":side==="defender"?"attacker":null;
+      const enemySeat=enemySide?war?.[enemySide]:null;
+      const enemyMatches=request.targetDemonLordId
+        ?enemySeat?.type==="demon_lord"&&String(enemySeat.demonLordId)===String(request.targetDemonLordId)
+        :String(enemySeat?.countryId||"")===String(request.targetCountryId||site?.ownerCountryId||"");
+      if(!war||war.status!=="active"||!side||side!==request.warSide||turn<=number(war.graceUntilTurn)||
+        !enemyMatches||!warManagement.canDeployWarParty(world,war.id,side,turn)){
+        request.status="cancelled";request.cancelReason="The active war, opposing target, or outgoing war-party slot is no longer eligible.";
+        return null;
+      }
+    }
+    if(request.mission==="assassination"||request.mission==="high_value_elimination"){
+      const mark=findCountryTargetMark(engineState,country.id,request.targetMarkId,request.targetType,request.targetId);
+      const target=mark&&resolveCountryTargetRecord(world,engineState,state,request.targetType,request.targetId,day,{...options,hostCountryId:String(country.id)});
+      if(!target||String(target.tileId)!==String(request.destinationTileId)){
+        request.status="cancelled";request.cancelReason="The marked target is no longer at the contracted location.";
+        return null;
+      }
+      if(request.mission==="assassination"){
+        const stealth=partyStealthProfile(registry,party);
+        if(!stealth.specialist||stealth.score<55)return null;
+      }else if(!target.highValue){
+        request.status="cancelled";request.cancelReason="The marked target no longer qualifies as a high-value target.";
+        return null;
+      }
+    }
     if(HOSTILE_OBJECTIVES.has(request.mission)){
       const threat=overallThreat(engineState,state,country.id);
       if(request.mission==="dungeon_clear"&&!canClearDungeon(party,site,registry,threat,world,day))return null;
@@ -1062,17 +1479,40 @@
       }
     }
     const target=request.targetSiteId?(state.dungeonSites.find(item=>item.id===request.targetSiteId)||request.targetSiteSnapshot||null):null;
+    const guild=request.guildId?engineState?.world?.intelligence?.order?.guilds?.[String(request.guildId)]:null;
+    if(!forced&&(!guild||String(guild.countryId)!==String(country.id)||guildValueCopper(guild)<number(request.rewardValueCopper)))return null;
+    const paid=!forced&&request.rewardAmount>0?spendGuildCurrency(guild,request.rewardCurrency,request.rewardAmount):true;
+    if(!paid)return null;
     const expedition=dispatchParty(world,engineState,state,country,party,{
       mission:request.mission,targetSite:target,destinationTileId:request.destinationTileId,
       targetExpeditionId:request.targetExpeditionId,targetCountryId:request.targetCountryId,
-      targetDemonLordId:request.targetDemonLordId,requestId:request.id,forced,rewardZenny:request.rewardZenny
+      targetDemonLordId:request.targetDemonLordId,requestId:request.id,forced,rewardZenny:request.rewardZenny,
+      rewardCurrency:request.rewardCurrency,rewardAmount:request.rewardAmount,rewardValueCopper:request.rewardValueCopper,guildId:request.guildId,
+      warId:request.warId,warSide:request.warSide,targetType:request.targetType,targetId:request.targetId,
+      targetMarkId:request.targetMarkId,targetName:request.targetName,targetOwnerId:request.targetOwnerId
     },day,options);
-    if(!expedition)return null;
+    if(!expedition){
+      if(!forced&&request.rewardAmount>0)refundGuildCurrency(guild,request.rewardCurrency,request.rewardAmount);
+      return null;
+    }
+    if(isWarRecruitment){
+      const war=warManagement?.getWar(world,request.warId,Math.max(1,Math.floor(number(options.globalTurn,day*3))));
+      party.warParticipation=object(party.warParticipation);
+      party.warInfamyAppliedTo=list(party.warInfamyAppliedTo);
+      if(war){
+        if(!party.warParticipation[war.id])party.warParticipation[war.id]="volunteer";
+        if(!party.warInfamyAppliedTo.includes(String(war.id))){
+          party.infamy=clamp(number(party.infamy)+15,0,100);
+          adjustReputation(party,"reputation",-10);
+          party.warInfamyAppliedTo.push(String(war.id));
+        }
+      }
+    }
     request.status="accepted";request.acceptedPartyId=party.id;request.acceptedDay=day;
     request.expeditionId=expedition.id;
     party.worldRequestsAccepted++;
     if(!forced){
-      if(request.rewardZenny>0)country.raidTreasury=Math.max(0,number(country.raidTreasury)-request.rewardZenny);
+
       adjustReputation(country,"reputation",1);
       adjustReputation(party,"reputation",2);
       party.fame=clamp(number(party.fame)+0.6,0,100);
@@ -1124,8 +1564,12 @@
       requestId:missionInfo.requestId||null,mission:missionInfo.mission,targetSiteId:targetSite?.id||null,targetSiteSnapshot:targetSite&&!state.dungeonSites.some(item=>item.id===targetSite.id)?clone(targetSite):null,
       targetExpeditionId:missionInfo.targetExpeditionId||targetSite?.expeditionId||null,targetCountryId:missionInfo.targetCountryId||targetSite?.ownerCountryId||null,
       targetDemonLordId:missionInfo.targetDemonLordId||targetSite?.ownerDemonLordId||null,destinationTileId:String(destination),
+      targetType:missionInfo.targetType||targetSite?.markedTargetType||null,targetId:missionInfo.targetId||targetSite?.markedTargetId||null,
+      targetMarkId:missionInfo.targetMarkId||null,targetName:missionInfo.targetName||targetSite?.name||null,targetOwnerId:missionInfo.targetOwnerId||null,
       warId:missionInfo.warId||null,warSide:missionInfo.warSide||null,
-      forced:!!missionInfo.forced,rewardZenny:Math.max(0,number(missionInfo.rewardZenny)),
+      forced:!!missionInfo.forced,guildId:missionInfo.guildId||null,rewardZenny:Math.max(0,number(missionInfo.rewardZenny)),
+      rewardCurrency:missionInfo.rewardCurrency||"copper",rewardAmount:Math.max(0,number(missionInfo.rewardAmount)),
+      rewardValueCopper:Math.max(0,number(missionInfo.rewardValueCopper)),
       dispatchDay:day,expectedArrivalDay:number(expedition.arrivalDay,day+1),status:"in_transit",
       operationType:"adventurer_raid"
     };
@@ -1176,9 +1620,37 @@
         const partyRequest=requestForCountry(state,country.id,party.id,day);
         schedulePartyDecision(state,party,partyRequest?.urgent?day:Math.max(day,number(party.nextWorldDecisionDay,day)));
       }
-      const treasuryGrowth=Math.max(1,Math.floor(Math.sqrt(Math.max(1,number(country.currentPopulation)))*0.005));
-      country.raidTreasury=Math.min(country.raidTreasuryCap,number(country.raidTreasury)+treasuryGrowth);
+      for(const partyId of list(country.partyIds)){
+        const party=registry?.parties?.[String(partyId)];
+        if(party&&String(party.countryId)===String(country.id))assignPartyGuild(engineState,party,country);
+      }
       if(activeRequest||!parties.length){country.nextRaidDecisionDay=day+3;continue;}
+      syncCountryTargetMarks(world,engineState,state,country,day,options);
+      const targetCandidates=parties.map(party=>{
+        const candidate=chooseMarkedTargetMission(world,tiles,engineState,state,country,party,options,day);
+        return candidate?{...candidate,party}:null;
+      }).filter(Boolean).sort((a,b)=>
+        (a.mission==="assassination"?0:1)-(b.mission==="assassination"?0:1)||
+        b.score-a.score||String(a.party.id).localeCompare(String(b.party.id)));
+      const targetContract=targetCandidates[0]||null;
+      if(targetContract){
+        const request=addRequest(world,engineState,state,country,targetContract.mission,{
+          site:targetContract.target.site,tileId:targetContract.target.tileId,
+          countryId:targetContract.target.countryId,targetType:targetContract.target.type,
+          targetId:targetContract.target.id,targetMarkId:targetContract.mark.id,
+          targetName:targetContract.target.name,targetOwnerId:targetContract.target.ownerId
+        },day,{
+          type:"offer",eligiblePartyIds:[targetContract.party.id],preferredPartyId:targetContract.party.id,
+          targetType:targetContract.target.type,targetId:targetContract.target.id,targetMarkId:targetContract.mark.id,
+          targetName:targetContract.target.name,targetOwnerId:targetContract.target.ownerId,
+          reason:targetContract.mission==="assassination"?"Guild-funded stealth assassination of an intelligence-marked target":
+            "Guild-funded high-value target elimination contract"
+        });
+        if(request){
+          targetContract.party.nextWorldDecisionDay=day;schedulePartyDecision(state,targetContract.party,day);
+          country.nextRaidDecisionDay=day+3;continue;
+        }
+      }
       const leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
       const local=countryThreatState(state,country.id);
       let selected=null,chosenParty=null;
@@ -1243,9 +1715,15 @@
     const registry=registryOf(engineState),traits=leaderTraits(registry,country);
     const knownSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)).length;
     const growthSites=state.dungeonSites.filter(site=>siteKnownToCountry(site,country.id,engineState,day)&&site.xpZone).length;
-    const treasury=number(country.raidTreasury);
+    const countryWalletValue=(Math.max(0,number(country.intelTreasury))*CURRENCY_VALUE_COPPER.gold+
+      Math.max(0,number(country.intelSilver))*CURRENCY_VALUE_COPPER.silver+
+      Math.max(0,number(country.intelCopper)))/100000;
+    // A legacy raidTreasury is retained as an attractiveness hint only; it no
+    // longer generates income, funds offers, or participates in spending.
+    const treasuryGoldValue=Math.max(0,number(country.raidTreasury))/100+countryWalletValue+
+      countryGuilds(engineState,country).reduce((sum,guild)=>sum+guildValueCopper(guild)/100000,0);
     return number(country.reputation,50)*0.55+(100-traits.aggression)*0.18+traits.diplomacy*0.07+
-      Math.min(20,treasury/100)*0.6+knownSites*3+growthSites*2;
+      Math.min(20,treasuryGoldValue)*0.6+knownSites*3+growthSites*2;
   }
   function rebuildCountryAdventurerPool(engineState,country){
     const registry=registryOf(engineState);
@@ -1285,6 +1763,7 @@
     target.activePopulation=Math.max(0,number(target.activePopulation)+count);
     target.activeAdventurerCount=Math.max(0,number(target.activeAdventurerCount)+count);
     party.countryId=target.id;party.country=target.name;
+    assignPartyGuild(engineState,party,target);
     party.worldTileId=operation.destinationTileId;party.lastWorldTileId=operation.destinationTileId;
     party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
     party.nextWorldDecisionDay=day+7;
@@ -1468,13 +1947,122 @@
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
         continue;
       }
+      if(operation.mission==="assassination"){
+        operation.autoResolveAttemptDay=day;
+        const mark=findCountryTargetMark(engineState,operation.countryId,operation.targetMarkId,operation.targetType,operation.targetId);
+        const target=mark&&resolveCountryTargetRecord(world,engineState,state,operation.targetType,operation.targetId,day,
+          {...options,hostCountryId:String(operation.countryId||"")});
+        if(!mark||!target||String(target.tileId)!==String(operation.destinationTileId)){
+          const result=resolveOperation(world,engineState,operation.id,{
+            success:false,day,outcome:"marked_target_unavailable",
+            battleReport:{mission:"assassination",targetId:operation.targetId,success:false,reason:"target_unavailable"}
+          });
+          completed.push({operationId:operation.id,success:false,mission:"assassination",result});
+          continue;
+        }
+        const stealth=partyStealthProfile(registry,attacker.party||registry?.parties?.[String(operation.partyId)]);
+        const successChance=clamp(52+(stealth.score-target.security)*.68,5,92);
+        const undetected=stealth.specialist&&stealth.score>=55&&roll(world,String(operation.id)+"|assassination",day)*100<successChance;
+        const eliminated=undetected&&settleMarkedTargetDeath(world,engineState,state,registry?.countries?.[String(operation.countryId)]||null,
+          operation,target,day,options);
+        const success=!!eliminated;
+        const battleReport={
+          mission:"assassination",success,targetId:target.id,targetType:target.type,
+          targetName:target.name,stealthScore:Math.round(stealth.score),targetSecurity:target.security,
+          successChance:Math.round(successChance),detected:!success,
+          outcome:success?"undetected_elimination":"detected_or_failed"
+        };
+        const result=resolveOperation(world,engineState,operation.id,{
+          success,day,outcome:success?"assassination_complete":"assassination_failed",
+          targetEliminated:success,successChance,battleReport,
+          fame:success?4:0,renown:success?3:0
+        });
+        completed.push({operationId:operation.id,success,mission:"assassination",result});
+        continue;
+      }
+      if(operation.mission==="dungeon_sabotage"){
+        const party=registry?.parties?.[String(operation.partyId)]||attacker.party||null;
+        operation.autoResolveAttemptDay=day;
+        const rooms=list(site?.rooms||site?.dungeon?.rooms);
+        const trapRooms=rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
+          (String(room.template||"").startsWith("trap_")||room.kind==="trap"));
+        const trapCount=Math.max(0,number(site?.trapCount),trapRooms.length);
+        const members=attacker.members;
+        const partyStealth=members.length?members.reduce((sum,member)=>{
+          const tactical=member.playstyle?.tactical||member.veterancyPersonality?.tactical||{};
+          const className=String(member.className||member.class||"");
+          const archetypeBonus=/(assassin|rogue|ninja|thief|shadow|infiltrat)/i.test(className)?25:0;
+          return sum+clamp(number(member.stealthPreference,number(tactical.stealth_preference,50))+archetypeBonus,0,100);
+        },0)/members.length:0;
+        const partyRank=partyRankScore(attacker.party||registry?.parties?.[String(operation.partyId)],registry);
+        const targetRank=siteRankScore(site);
+        const successChance=clamp(72+(partyRank-targetRank)*5+(partyStealth-50)*.25-targetRank*2,10,95);
+        const succeeded=trapCount>0&&roll(world,String(operation.id)+"|dungeon-sabotage",day)*100<successChance;
+        const trapsDestroyed=succeeded?Math.min(trapCount,Math.max(1,Math.floor(1+members.length/3+partyStealth/25+partyRank/2))):0;
+        if(trapsDestroyed>0){
+          let remainingToDisable=trapsDestroyed;
+          for(const room of trapRooms){
+            if(remainingToDisable<=0)break;
+            room.disabled=true;room.destroyed=true;room.disarmed=true;room.trapActive=false;
+            remainingToDisable--;
+          }
+          site.trapCount=Math.max(0,trapCount-trapsDestroyed);
+          site.sabotagedTrapCount=Math.max(0,number(site.sabotagedTrapCount))+trapsDestroyed;
+          site.lastSabotageDay=day;
+          if(site.dungeon?.rooms)site.dungeon.rooms=list(site.dungeon.rooms).map(room=>{
+            const updated=trapRooms.find(item=>String(item.id)===String(room.id));
+            return updated?clone(updated):room;
+          });
+        }
+        const intelRoot=engineState?.world?.intelligence||(engineState.world.intelligence={});
+        intelRoot.order=intelRoot.order||{countries:{}};
+        intelRoot.order.countries=intelRoot.order.countries||{};
+        const intel=intelRoot.order.countries[String(operation.countryId)]||(intelRoot.order.countries[String(operation.countryId)]={
+          countryId:String(operation.countryId),reports:[],dossiers:{dungeons:{},countries:{},parties:{},prisoners:{}},
+          codex:{bestiary:[],mechanics:[]},lastReportTurn:0
+        });
+        intel.reports=list(intel.reports);
+        const reportId="guild-sabotage-"+String(operation.id);
+        if(!intel.reports.some(report=>String(report.id)===reportId)){
+          const report={id:reportId,turn:number(engineState.meta?.turn,day*3),day,confidence:Math.round(successChance),verified:false,
+            type:"dungeon_sabotage",title:String(site?.name||"Dungeon")+" sabotage report",
+            summary:succeeded?party.name+" sabotaged "+trapsDestroyed+" trap(s) and returned. "+Math.max(0,number(site.trapCount))+" trap(s) remain active.":
+              party.name+" withdrew without disabling traps in "+String(site?.name||"the assigned dungeon")+".",
+            source:party.name,sourceType:"guild mission",targetType:"dungeon",targetId:String(site?.id||operation.targetSiteId),
+            partyId:party.id,guildId:operation.guildId||party.guildId||null,objective:"dungeon_sabotage",
+            facts:[{key:"trap_sabotage",value:succeeded?"Disabled "+trapsDestroyed+" trap(s); "+Math.max(0,number(site.trapCount))+" remain.":"The party withdrew without disabling traps.",turn:number(engineState.meta?.turn,day*3),confidence:Math.round(successChance),verified:false}],
+            staleAfterTurns:36};
+          intel.reports.unshift(report);if(intel.reports.length>100)intel.reports.length=100;
+          const dossier=intel.dossiers.dungeons[String(site?.id||operation.targetSiteId)]||(intel.dossiers.dungeons[String(site?.id||operation.targetSiteId)]={id:String(site?.id||operation.targetSiteId),name:site?.name||"Unknown dungeon",level:0,facts:[]});
+          dossier.facts=list(dossier.facts);
+          dossier.facts.push({key:"trap_sabotage",value:report.facts[0].value,turn:report.turn,confidence:report.confidence,verified:false});
+          if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
+          dossier.lastUpdatedTurn=report.turn;dossier.confidence=report.confidence;dossier.level=Math.min(5,Math.max(1,number(dossier.level)));
+          intel.lastReportTurn=report.turn;
+        }
+        const resolved=resolveOperation(world,engineState,operation.id,{
+          success:succeeded,day,outcome:succeeded?"sabotage_complete":"sabotage_retreat",trapsDestroyed,
+          reputationLoss:0,battleReport:{mission:"dungeon_sabotage",success:succeeded,retreated:!succeeded,
+            trapsDestroyed,remainingTraps:Math.max(0,number(site?.trapCount)),successChance}
+        });
+        completed.push({operationId:operation.id,success:succeeded,mission:"dungeon_sabotage",trapsDestroyed,result:resolved});
+        continue;
+      }
       let operationWar=null;
       if(operation.warId&&warManagement){
         operationWar=warManagement.getWar(world,operation.warId,currentTurn);
         if(!operationWar||operationWar.status!=="active"){
-          operation.status="cancelled";operation.cancelledDay=day;operation.cancelReason="The associated war has ended.";
-          expedition.status="arrived";expedition.missionStatus="returned";expedition.returnedDay=day;
-          appendHistory(state,{day,type:"war_expedition_cancelled",operationId:operation.id,warId:operation.warId,reason:operation.cancelReason});
+          if(operation.mission==="war_recruitment"){
+            const result=resolveOperation(world,engineState,operation.id,{
+              success:false,day,outcome:"war_ended_before_contract_arrival",
+              battleReport:{mission:"war_recruitment",success:false,reason:"war_ended"}
+            });
+            completed.push({operationId:operation.id,success:false,mission:"war_recruitment",result});
+          }else{
+            operation.status="cancelled";operation.cancelledDay=day;operation.cancelReason="The associated war has ended.";
+            expedition.status="arrived";expedition.missionStatus="returned";expedition.returnedDay=day;
+            appendHistory(state,{day,type:"war_expedition_cancelled",operationId:operation.id,warId:operation.warId,reason:operation.cancelReason});
+          }
           continue;
         }
         if(currentTurn<=Number(operationWar.graceUntilTurn||0)){
@@ -1551,6 +2139,24 @@
         defenderMembers=[];
         targetKind="dungeon";
         defenderActor=null;
+      }
+      let markedHighValueTarget=null;
+      if(operation.mission==="high_value_elimination"){
+        const mark=findCountryTargetMark(engineState,operation.countryId,operation.targetMarkId,operation.targetType,operation.targetId);
+        markedHighValueTarget=mark&&resolveCountryTargetRecord(world,engineState,state,operation.targetType,operation.targetId,day,
+          {...options,hostCountryId:String(operation.countryId||"")});
+        if(!mark||!markedHighValueTarget||!markedHighValueTarget.highValue||
+          String(markedHighValueTarget.tileId)!==String(operation.destinationTileId)){
+          const result=resolveOperation(world,engineState,operation.id,{
+            success:false,day,outcome:"marked_high_value_target_unavailable",
+            battleReport:{mission:"high_value_elimination",targetId:operation.targetId,success:false,reason:"target_unavailable"}
+          });
+          completed.push({operationId:operation.id,success:false,mission:"high_value_elimination",result});
+          continue;
+        }
+        targetKind="marked_target";
+        defenderMembers=[markedHighValueTarget.combatant];
+        defenderActor={kind:"marked_target",members:defenderMembers,partyId:String(markedHighValueTarget.id),markedTarget:markedHighValueTarget};
       }
       const battleTileId=String(encounter?.tileId||expedition.currentTileId||expedition.destinationTileId||site?.tileId||operation.destinationTileId||"");
       const battleTile=Array.isArray(options.tiles)?options.tiles.find(tile=>String(tile.id)===battleTileId):null;
@@ -1690,9 +2296,26 @@
           appendHistory(state,{day,type:"encounter_close_failed",operationId:operation.id,error:operation.autoResolveError});
         }
       }
+      let settledBattleOutcome=outcome;
+      if(operation.mission==="high_value_elimination"){
+        const targetId=String(operation.targetId||"");
+        const defenderTargetDied=list(outcome.defenderDeaths).map(String).includes(targetId)||
+          list(outcome.defenderRoster).some(member=>String(member?.id||"")===targetId&&
+            (["dead","defeated"].includes(String(member.status||"").toLowerCase())||number(member.hp,1)<=0));
+        const canonicalTarget=resolveCountryTargetRecord(world,engineState,state,operation.targetType,operation.targetId,day,
+          {...options,hostCountryId:String(operation.countryId||"")},true);
+        const eliminated=defenderTargetDied&&settleMarkedTargetDeath(world,engineState,state,
+          registry?.countries?.[String(operation.countryId)]||null,operation,canonicalTarget,day,options);
+        settledBattleOutcome={
+          ...outcome,success:!!eliminated,targetEliminated:!!eliminated,
+          outcome:eliminated?"high_value_target_eliminated":"high_value_target_survived",
+          battleReport:{...(outcome.battleReport||{}),mission:"high_value_elimination",
+            targetId,targetEliminated:!!eliminated,contractSuccess:!!eliminated}
+        };
+      }
       const attackerOutcome={
-        ...outcome,day,combatRecordsApplied:outcome.combatRecordsApplied===true,
-        battleReport:outcome.battleReport||null,
+        ...settledBattleOutcome,day,combatRecordsApplied:settledBattleOutcome.combatRecordsApplied===true,
+        battleReport:settledBattleOutcome.battleReport||null,
         positionTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId,
         onDemonLordSurrenderOffer:options.onDemonLordSurrenderOffer,
         onDemonLordSurrenderResolved:options.onDemonLordSurrenderResolved
@@ -2484,6 +3107,8 @@
       }
     }
     const site=operation.targetSiteId?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null):null;
+    if(["assassination","high_value_elimination"].includes(String(operation.mission)))
+      recordCountryTargetMissionResult(engineState,country,operation,!!outcome.success,day,outcome);
     if(operation.warId&&warManagement){
       const war=warManagement.getWar(world,operation.warId,day*3);
       if(war){
@@ -2597,13 +3222,13 @@
         // territory's core; ordinary non-war dungeon raids remain simple raids.
         const coreDestroyed=!!defeatedLord&&success&&(
           explicitCoreDestroyed||
-          (war.divine&&["rival_attack","vengeance","war_attack"].includes(String(operation.mission)))||
+          (war.divine&&["rival_attack","vengeance","war_attack","war_recruitment"].includes(String(operation.mission)))||
           (war.kind==="human_vengeance"&&operation.mission==="vengeance")
         );
         const territoryCaptured=outcome.territoryCaptured===true||report.territoryCaptured===true||
           coreDestroyed||
           (success&&war.kind==="divine_human_country"&&!!site?.ownerCountryId)||
-          (success&&war.kind==="human_human"&&operation.mission==="war_attack"&&!!site?.ownerCountryId);
+          (success&&war.kind==="human_human"&&["war_attack","war_recruitment"].includes(String(operation.mission))&&!!site?.ownerCountryId);
         if(defeatedLord&&defeatedLord.status!=="dead"&&(directLordKill||coreDestroyed)){
           const holdings=[...new Set(list(defeatedLord.territoryIds).map(String))];
           if(site?.tileId&&!directLordKill&&!holdings.includes(String(site.tileId)))holdings.push(String(site.tileId));
@@ -2871,7 +3496,11 @@
           member.renown=clamp(number(member.renown)+renown*0.5,0,100);
           if(["defend","rescue"].includes(operation.mission))member.morality=clamp(number(member.morality,50)+1,0,100);
         }
-        if(operation.rewardZenny>0)party.rewardBalanceZenny+=operation.rewardZenny;
+        if(operation.rewardAmount>0){
+          if(operation.rewardCurrency==="gold")party.rewardBalanceZenny+=operation.rewardAmount;
+          else if(operation.rewardCurrency==="silver")party.rewardBalanceSilver+=operation.rewardAmount;
+          else party.rewardBalanceCopper+=operation.rewardAmount;
+        }
         if(country)adjustReputation(country,"reputation",number(outcome.countryReputationGain,2));
         if(site&&operation.mission==="exploration"){
           site.exploredByPartyIds=list(site.exploredByPartyIds);
@@ -2881,7 +3510,8 @@
         }
       }else{
         adjustReputation(party,"reputation",number(outcome.reputationLoss,-3));
-        if(country&&operation.rewardZenny>0)country.raidTreasury=Math.min(number(country.raidTreasuryCap,Infinity),number(country.raidTreasury)+operation.rewardZenny);
+        const refundGuild=operation.guildId?engineState?.world?.intelligence?.order?.guilds?.[String(operation.guildId)]:null;
+        if(refundGuild&&operation.rewardAmount>0)refundGuildCurrency(refundGuild,operation.rewardCurrency||"copper",operation.rewardAmount);
         if(country&&operation.forced)adjustReputation(country,"reputation",-1);
         if(operation.mission==="vengeance"&&site)site.failedVengeanceRaids=Math.max(0,Math.floor(number(site.failedVengeanceRaids)))+1;
       }
@@ -3086,6 +3716,11 @@
           const parties=availableParties(registry,country).sort((a,b)=>
             partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
           for(const party of parties){
+            const guildReserved=state.requests.some(request=>request.mission==="war_recruitment"&&
+              String(request.warId)===String(war.id)&&String(request.warSide)===String(side)&&
+              ["open","offered","accepted"].includes(String(request.status))&&day<=number(request.expiresDay)&&
+              list(request.eligiblePartyIds).map(String).includes(String(party.id)));
+            if(guildReserved)continue;
             if(!warManagement.canDeployWarParty(world,war.id,side,currentTurn))break;
             if(!partyAvailable(registry,party))continue;
             ensureParty(party,day);
@@ -3348,6 +3983,11 @@
         const parties=availableParties(registry,country).sort((a,b)=>
           partyRankScore(b,registry)-partyRankScore(a,registry)||partyMorality(registry,b)-partyMorality(registry,a));
         for(const party of parties){
+          const guildReserved=state.requests.some(request=>request.mission==="war_recruitment"&&
+            String(request.warId)===String(war.id)&&String(request.warSide)==="attacker"&&
+            ["open","offered","accepted"].includes(String(request.status))&&day<=number(request.expiresDay)&&
+            list(request.eligiblePartyIds).map(String).includes(String(party.id)));
+          if(guildReserved)continue;
           if(!warManagement.canDeployWarParty(world,war.id,"attacker",currentTurn))break;
           ensureParty(party,day);
           party.warParticipation=object(party.warParticipation);
@@ -3506,6 +4146,81 @@
     return declared;
   }
 
+  function processGuildWarRecruitmentContracts(world,tiles,engineState,state,day,options={}){
+    if(!warManagement||!registryOf(engineState)?.initialized)return [];
+    const registry=registryOf(engineState),turn=Math.max(1,Math.floor(number(options.globalTurn,day*3))),created=[];
+    const wars=Object.values(warManagement.ensure(world,turn).records||{}).filter(war=>
+      war&&war.status==="active"&&turn>number(war.graceUntilTurn));
+    for(const war of wars){
+      for(const country of Object.values(registry.countries||{})){
+        if(!country)continue;
+        const side=warManagement.sideForParticipant(war,{type:"human_country",id:String(country.id)});
+        if(!side||!warManagement.canDeployWarParty(world,war.id,side,turn))continue;
+        const hasContract=state.requests.some(request=>String(request.countryId)===String(country.id)&&
+          String(request.warId)===String(war.id)&&request.mission==="war_recruitment"&&
+          ["open","offered","accepted","declined"].includes(String(request.status)));
+        if(hasContract)continue;
+        const enemySide=side==="attacker"?"defender":"attacker",enemySeat=war[enemySide];
+        let enemyCountry=null,enemyLord=null,targetTiles=[];
+        if(enemySeat?.type==="human_country"){
+          enemyCountry=registry.countries?.[String(enemySeat.countryId)]||null;
+          if(enemyCountry)targetTiles=countryWarTargetTiles(world,enemyCountry);
+        }else if(enemySeat?.type==="demon_lord"){
+          const lordId=String(enemySeat.demonLordId||"");
+          enemyLord=state.rivalDemonLords.find(item=>String(item.id)===lordId)||(lordId==="player"?engineState.player:null);
+          targetTiles=[...new Set(list(enemyLord?.territoryIds).map(String).concat(
+            enemyLord?.tileId?[String(enemyLord.tileId)]:enemyLord?.homeTerritoryId?[String(enemyLord.homeTerritoryId)]:[]
+          ))];
+        }else{
+          const coalitionIds=list(war.coalition?.[enemySide+"CountryIds"]).map(String);
+          enemyCountry=coalitionIds.map(id=>registry.countries?.[id]).find(Boolean)||null;
+          if(enemyCountry)targetTiles=countryWarTargetTiles(world,enemyCountry);
+        }
+        targetTiles=targetTiles.filter(tileId=>world?.tileSets?.[String(tileId)]||
+          Object.prototype.hasOwnProperty.call(world?.owners||{},String(tileId))||
+          Object.prototype.hasOwnProperty.call(world?.countries?.territoryCountry||{},String(tileId)));
+        if(!targetTiles.length)continue;
+        const parties=availableParties(registry,country)
+          .filter(party=>!["refused","fled"].includes(String(party.warParticipation?.[war.id]||""))&&
+            !state.requests.some(request=>request.mission==="war_recruitment"&&
+              String(request.warId)===String(war.id)&&String(request.countryId)===String(country.id)&&
+              ["open","offered","accepted","declined"].includes(String(request.status))&&
+              list(request.eligiblePartyIds).map(String).includes(String(party.id))))
+          .sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
+        let posted=false;
+        for(const party of parties){
+          const origin=partyOrigin(world,party,country,options);
+          if(!origin)continue;
+          const targets=targetTiles.map(tileId=>({tileId:String(tileId),distance:estimateDistance(world,tiles,origin,tileId,options)}))
+            .filter(item=>Number.isFinite(item.distance)&&item.distance>0)
+            .sort((a,b)=>a.distance-b.distance||a.tileId.localeCompare(b.tileId));
+          const selected=targets[0];if(!selected)continue;
+          const targetSite={
+            id:"guild-war-target-"+war.id+"-"+selected.tileId,tileId:selected.tileId,
+            name:String(world?.tileSets?.[selected.tileId]||"War Territory").replace(/_/g," "),
+            ownerCountryId:enemyCountry?.id||enemySeat?.countryId||null,
+            ownerDemonLordId:enemyLord?.id||enemySeat?.demonLordId||null,
+            ownerFaction:enemyCountry?countryFaction(enemyCountry):(enemyLord?.faction||"chaos"),
+            rank:enemyLord?.rank||"E",resourceImpact:100,xpZone:false,lootPotential:0,publicKnowledge:true
+          };
+          const request=addRequest(world,engineState,state,country,"war_recruitment",{
+            site:targetSite,tileId:selected.tileId,countryId:targetSite.ownerCountryId,
+            demonLordId:targetSite.ownerDemonLordId,warId:war.id,warSide:side
+          },day,{
+            type:"offer",urgent:false,warId:war.id,warSide:side,
+            eligiblePartyIds:[party.id],preferredPartyId:party.id,
+            reason:"Guild-funded recruitment contract for active war "+String(war.id)
+          });
+          if(!request)continue;
+          party.nextWorldDecisionDay=day;schedulePartyDecision(state,party,day);
+          created.push({countryId:String(country.id),warId:String(war.id),side,requestId:request.id,partyId:String(party.id)});
+          posted=true;break;
+        }
+        if(posted)continue;
+      }
+    }
+    return created;
+  }
   function processHumanHumanWars(world,tiles,engineState,state,day,options={}){
     if(!warManagement||!registryOf(engineState)?.initialized)return [];
     const registry=registryOf(engineState),processed=[];
@@ -3528,6 +4243,11 @@
         const parties=list(country.partyIds).map(id=>registry.parties?.[String(id)]).filter(party=>party&&String(party.countryId)===String(country.id))
           .sort((a,b)=>partyRankScore(b,registry)-partyRankScore(a,registry)||warPartyPower(registry,b)-warPartyPower(registry,a));
         for(const party of parties){
+          const guildContractReserved=state.requests.some(request=>request.mission==="war_recruitment"&&
+            String(request.warId)===String(war.id)&&String(request.warSide)===String(side)&&
+            OPEN_REQUEST_STATUSES.has(request.status)&&day<=number(request.expiresDay)&&
+            list(request.eligiblePartyIds).map(String).includes(String(party.id)));
+          if(guildContractReserved)continue;
           if(!warManagement.canDeployWarParty(world,war.id,side,day*3))break;
           const participation=countryWarParticipation(country,party,war,day,world,engineState);
           if(participation==="refused"||participation==="fled")continue;
@@ -3653,7 +4373,7 @@
             const recipient=pending.toSide;
             const score=peaceScore(recipient,pending);
             const accept=score>=62;
-            const result=warManagement.respondWhitePeace(world,war.id,pending.id,recipient,accept,day*3,{registry});
+            const result=warManagement.respondWhitePeace(world,war.id,pending.id,recipient,accept,day*3,{registry,onPartyTransferred:party=>assignPartyGuild(engineState,party,registry?.countries?.[party.countryId])});
             if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
             war.lastPeaceResponseDay=day;
             logEvent(state,engineState,day,accept?"white_peace_accepted":"white_peace_rejected",
@@ -3685,7 +4405,7 @@
             const recipient=offer.toSide;
             const score=peaceScore(recipient,offer);
             const accept=score>=62;
-            const result=warManagement.respondWhitePeace(world,war.id,offer.id,recipient,accept,day*3,{registry});
+            const result=warManagement.respondWhitePeace(world,war.id,offer.id,recipient,accept,day*3,{registry,onPartyTransferred:party=>assignPartyGuild(engineState,party,registry?.countries?.[party.countryId])});
             if(result?.status==="settled")processed.push({warId:war.id,result:result.result});
             logEvent(state,engineState,day,accept?"white_peace_accepted":"white_peace_rejected",
               (accept?"The opposing country accepted":"The opposing country rejected")+" a mutual white-peace proposal.",
@@ -3751,6 +4471,7 @@
       processRivalDivineWarDeclarations(world,engineState,state,current,runtimeOptions.rivalDemonLordIds,tiles);
       processRivalDivineWarCampaigns(world,tiles,engineState,state,current,runtimeOptions);
       processHumanHumanWarDeclarations(world,engineState,state,current);
+      processGuildWarRecruitmentContracts(world,tiles,engineState,state,current,{...runtimeOptions,globalTurn:Math.max(1,Math.floor(number(options.globalTurn,current*3)))});
       processHumanHumanWars(world,tiles,engineState,state,current,runtimeOptions);
       processUrgentSignals(world,tiles,engineState,state,current,runtimeOptions);
       const globalTurn=Math.max(1,Math.floor(number(options.globalTurn,current*3)));
@@ -3780,6 +4501,8 @@
     processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processRivalDivineWarCampaigns,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
-    countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel
+    countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel,
+    markCountryTarget,unmarkCountryTarget,getCountryTargetMarks:(engineState,countryId)=>clone(countryIntelRecord(engineState,countryId)?.targetMarks||[]),
+    processGuildWarRecruitmentContracts
   });
 });

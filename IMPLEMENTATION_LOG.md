@@ -1,3 +1,84 @@
+## 2026-12-28 — Complete remaining guild mission integrations
+
+**Status:** Implemented and validated on PR #48's existing feature branch; 622 tests passed, 0 failed, 0 skipped. JavaScript and embedded dungeon UI syntax checks passed. Not yet merged.
+**Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Finish the three remaining guild mission integrations”.
+**Baseline:** main commit 7d31df79c504f9c48f034f363104ad20a8a79ed1.
+**Branch:** feature/country-guild-economy-missions-20261228.
+**PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48).
+**Initial full-suite run:** [Run #52453363943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453363943) — 620 passed, 2 failed. Both failures were denomination-sensitive test expectations, not runtime settlement defects: guild auto-conversion had correctly paid/refunded Silver, while tests incorrectly asserted raw Copper balances. The assertions were corrected to check the operation's reward denomination and total Copper-equivalent guild value. **Final PR-head run:** [Run #52453627706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453627706) — **622 passed, 0 failed, 0 skipped**, including JavaScript and embedded dungeon UI syntax checks. Validated code/docs head: bf31f2039b6acf7aae9a0bc086ad7556f8483420.
+
+### Implemented
+
+- Added guild-funded War Recruitment offers for existing active wars only. Generation/acceptance validates host-country participation, correct war side and opposing seat, expired declaration grace, a real enemy territory, and the canonical ten-outgoing-party-per-side limit. It dispatches through the existing guild request, party, expedition, war, and settlement records.
+- Existing country deployments, urgent territorial defence, Vengeance campaigns, and rival divine-war deployments remain intact. Open guild-recruitment reservations are excluded from their automatic dispatch loops to avoid double-booking. Accepted parties join the existing war participation record and apply existing volunteer infamy/reputation consequences. A war that ends during travel resolves/refunds through the ordinary operation settlement path.
+- Added marked-target records to each country's existing ORDER intelligence record. Marks are derived from confirmed identity facts in the country's existing Demon Lord, Vassal, and Adventurer dossiers; there is no guild-level mark, report, or dossier store.
+- Added stealth Assassination offers against living, located, marked Demon Lords, Adventurers, and Vassals. Candidate selection requires actual stealth-capable party members and prefers a qualifying stealth party across the host-country roster. An undetected success is required before canonical death handling; detection/failure leaves the target alive.
+- Added separate non-stealth High-Value Elimination offers for the same marked target classes. The mission uses ordinary combat against the named target and succeeds only when that target's death is confirmed, even if the wider battle is lost. Its reward multiplier is lower than the corresponding assassination multiplier.
+- Added canonical Vassal death handling without deleting the Vassal record, extended the existing country intelligence dossier buckets for Vassals, and connected the scheduler to canonical Adventurer/Vassal death callbacks. Demon Lord defeat routes through existing war/conquest handling.
+- Target mission settlement writes one idempotent country intelligence report, marks successful targets eliminated, releases the party through existing expedition settlement, and uses existing denomination-aware guild payment/refund and party reward balance paths.
+
+### Regression coverage added
+
+- War-recruitment grace period, outgoing-party cap, correct war ID/side, guild funding, and no duplicate ordinary war deployment.
+- Marked-target creation/ownership, stealth party preference, reward ordering, successful/detected assassination, denomination-aware payout/refund, target-only high-value elimination, and idempotent country report handling.
+- Existing scheduler/war tests remain part of the same GitHub Actions job.
+
+### Files changed for this follow-up
+
+- engine.js
+- world-raid-scheduler.js
+- index.html
+- tests/world-raid-scheduler.test.cjs
+- IMPLEMENTATION_SPEC.md
+- SYSTEMS.md
+- IMPLEMENTATION_LOG.md (this entry)
+
+**Persistence impact:** Target marks and mission records live in existing world/country-intelligence/request/operation state. No save version, IndexedDB schema, cloud protocol, or migration change. Guild and country wallets remain separate; denomination conversion preserves value.
+
+---
+
+## 2026-12-29 — Country-funded guild economy and country-owned intelligence
+
+**Status:** Core implementation and regression suite validated on the feature branch; PR #48 remains draft and unmerged.  
+**Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
+**Branch:** `feature/country-guild-economy-missions-20261228`.  
+**Validated commit:** `2a0d137292037e174d45d94b165989272ad43c81`.  
+**PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48).  
+**GitHub Actions:** [Run #52435916926](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52435916926) — 616 passed, 0 failed; JavaScript and embedded dungeon UI syntax checks passed.
+
+### Implemented
+- Added country population income at 0.75 Gold-equivalent per 100,000 population every 30 in-game days (90 global turns), with 20% Gold-value, 30% Silver-value, and exact remaining Copper-value denomination composition.
+- Added 1–3 stable guilds per country from the approved population thresholds and assigned existing Adventurer parties to their own country's least-populated guild. Migration and peace transfers reassign the party to its new home-country guild.
+- Added separate Gold/Silver/Copper country and guild wallets, fixed-rate no-fee conversion (1 Gold = 100 Silver = 100,000 Copper), minimum required auto-conversion for wallet payments, and value preflight to prevent partial conversion on unaffordable payments.
+- Allocated 5% of country monthly income to its guilds collectively; the remainder stays in the country treasury.
+- Reused the existing country request/party/expedition scheduler for guild-issued country contracts. The issuing guild pays on acceptance, successful requests pay existing party reward balances in the same denomination, and failure refunds the issuing guild.
+- Extended direct guild operations and real dungeon raid entry to use the guild's denomination wallet and the existing dungeon objective pipeline, including missing-Adventurer investigation, captive rescue, and dungeon sabotage. Dungeon sabotage is also available as a country-wide contract and resolves by stealth/danger without starting a tactical battle.
+- Extended dungeon chest currency rewards to retain the actual Gold/Silver/Copper denomination. On successful completion/retreat with loot retained, 5% of each denomination goes to the party's guild; the remainder goes to the party. True party wipes lose the loot share.
+- Removed new guild report copies; guild information-gathering updates the one authoritative country intelligence report/dossier store. Preserved legacy saved guild data.
+- Retired the old daily square-root country `raidTreasury` income generation. Legacy balances remain but are no longer minted or spent as operating funds.
+- Updated human-country white-peace currency transfer logic to use the same country Gold/Silver/Copper wallet and fixed exchange rates.
+- Added focused guild economy/contract tests and updated existing intelligence, scheduler, diplomacy, and war tests for the new wallet/ownership rules.
+
+### Files changed
+- `engine.js`
+- `world-raid-scheduler.js`
+- `war-management.js`
+- `index.html`
+- `diplomacy-ui.js`
+- `tests/guild-economy.test.cjs` (new)
+- `tests/intelligence-system.test.cjs`
+- `tests/world-raid-scheduler.test.cjs`
+- `tests/war-management.test.cjs`
+- `tests/rival-diplomacy-ai.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+- `IMPLEMENTATION_SPEC.md`
+- `SYSTEMS.md`
+
+### Remaining mission scope
+- A dedicated guild-funded war-recruitment contract is not yet implemented; existing country war deployment and urgent territory-defense behavior remain.
+- Marked-target stealth assassination and non-stealth high-value-target missions are not yet implemented.
+- No guild UI, promotions, autonomous guild members, independent guild intelligence archive, save version change, IndexedDB change, or cloud-save protocol change was added.
+
 ## 2026-12-28 — Remove tactical dungeon-battle reinforcement mechanics
 
 **Status:** Implemented on feature branch; PR #47 is open and has not been merged.  

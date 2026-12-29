@@ -131,8 +131,8 @@ test("human-human wars require ninety days before mutually accepted white peace"
   assert.equal(offer.status, "pending");
   const registry = {
     countries: {
-      "country-a": { id: "country-a", gold: 500, intelligence: 30, partyIds: ["party-1"], adventurerIds: ["member-1"], currentPopulation: 100, activePopulation: 1, activeAdventurerCount: 1 },
-      "country-b": { id: "country-b", gold: 100, intelligence: 10, partyIds: [], adventurerIds: [], currentPopulation: 100, activePopulation: 0, activeAdventurerCount: 0 }
+      "country-a": { id: "country-a", intelTreasury: 500, intelSilver: 0, intelCopper: 0, intelligence: 30, partyIds: ["party-1"], adventurerIds: ["member-1"], currentPopulation: 100, activePopulation: 1, activeAdventurerCount: 1 },
+      "country-b": { id: "country-b", intelTreasury: 100, intelSilver: 0, intelCopper: 0, intelligence: 10, partyIds: [], adventurerIds: [], currentPopulation: 100, activePopulation: 0, activeAdventurerCount: 0 }
     },
     parties: { "party-1": { id: "party-1", countryId: "country-a", status: "active", memberIds: ["member-1"] } },
     adventurers: { "member-1": { id: "member-1", countryId: "country-a", country: "A", partyId: "party-1", status: "active" } },
@@ -140,8 +140,8 @@ test("human-human wars require ninety days before mutually accepted white peace"
   };
   const settled = War.respondWhitePeace(world, war.id, offer.id, "defender", true, 271, { registry });
   assert.equal(settled.result, "white_peace");
-  assert.equal(registry.countries["country-a"].gold, 400);
-  assert.equal(registry.countries["country-b"].gold, 200);
+  assert.equal(registry.countries["country-a"].intelTreasury, 400);
+  assert.equal(registry.countries["country-b"].intelTreasury, 200);
   assert.equal(registry.countries["country-a"].intelligence, 20);
   assert.equal(registry.countries["country-b"].intelligence, 20);
   assert.deepEqual(registry.countries["country-a"].partyIds, []);
@@ -177,14 +177,14 @@ test("failed peace concessions leave the offer pending and do not partially tran
   }, 271);
   const registry = {
     countries: {
-      "country-a": { id: "country-a", gold: 250, intelligence: 20 },
-      "country-b": { id: "country-b", gold: 50, intelligence: 5 }
+      "country-a": { id: "country-a", intelTreasury: 250, intelSilver: 0, intelCopper: 0, intelligence: 20 },
+      "country-b": { id: "country-b", intelTreasury: 50, intelSilver: 0, intelCopper: 0, intelligence: 5 }
     },
     parties: { "party-1": { id: "party-1", countryId: "country-a", status: "active", worldRaidOperationId: "pending", memberIds: [] } },
     adventurers: {}, governmentHeads: {}
   };
   assert.throws(() => War.respondWhitePeace(world, war.id, offer.id, "defender", true, 271, { registry }), /mission party cannot be transferred/);
-  assert.equal(registry.countries["country-a"].gold, 250);
+  assert.equal(registry.countries["country-a"].intelTreasury, 250);
   assert.equal(registry.countries["country-a"].intelligence, 20);
   assert.equal(War.getWar(world, war.id, 271).status, "active");
   assert.equal(War.getWar(world, war.id, 271).offers[0].status, "pending");

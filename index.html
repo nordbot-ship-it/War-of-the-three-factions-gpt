@@ -2538,6 +2538,8 @@ window.addEventListener('message',async event=>{
          return getPlayerMarchRoster().map(member=>({...member,_raidMemberType:String(member.id)==="player"?"player":vassalIds.has(String(member.id))?"vassal":unitIds.has(String(member.id))?"unit":"member"}));
         },
         resolveForcedPartyDeparture:(memberId,sourcePartyId,createNewParty)=>raidEngine?.resolveForcedPartyDeparture?.(state.dungeonState,memberId,sourcePartyId,createNewParty)||null,
+        recordAdventurerDeath:(memberId,deathOptions={})=>raidEngine?.recordAdventurerDeath?.(state.dungeonState,memberId,deathOptions)||null,
+        recordVassalDeath:(vassalId,deathOptions={})=>raidEngine?.recordVassalDeath?.(state.dungeonState,vassalId,deathOptions)||false,
         ...buildRivalDemonLordRaidProfileSchedulerAdapters(raidProfiles),
         completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
         resolveBattle:context=>{
@@ -3078,7 +3080,7 @@ window.FantasyWars=Object.freeze({
  },
  respondWhitePeace:(warId,offerId,side,accept)=>{
   const registry=state.dungeonState?.world?.order?.namedAdventurers;
-  const result=window.WarManagement.respondWhitePeace(state.world,warId,offerId,side,accept,state.globalTurn||1,{registry});
+  const result=window.WarManagement.respondWhitePeace(state.world,warId,offerId,side,accept,state.globalTurn||1,{registry,onPartyTransferred:party=>window.GameEngine.assignPartyToCountryGuild(state,party)});
   syncWorldRaidStateToDungeon();renderGame();return result;
  },
  createTerritoryGroup:(territoryIds,vassalId,options={})=>{
