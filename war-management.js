@@ -293,7 +293,9 @@
     if (!leading && offer?.borderSettlement === 'restore_original') score += 34;
     if (leading && offer?.borderSettlement === 'retain_captured') score += 34;
     score += Math.min(25, Math.max(0, (ownLosses - enemyLosses) * 0.15));
-    score += Math.min(20, Number(offer?.gold) / 1000);
+    const offerCurrency=String(offer?.currency||"gold"),offerAmount=Math.max(0,Number(offer?.amount??offer?.gold)||0);
+    const offerGoldValue=offerAmount*({gold:1,silver:.01,copper:.00001}[offerCurrency]||0);
+    score += Math.min(20, offerGoldValue / 1000);
     score += Math.min(15, Number(offer?.intelligence) * 0.15);
     if (list(offer?.partyIds).length) score += 12;
     return clamp(score, 0, 100);
@@ -306,9 +308,12 @@
     if (current - war.declaredTurn < HUMAN_PEACE_MIN_DAYS * 3) throw new Error('White peace cannot be concluded before ninety days of war.');
     if (!['attacker', 'defender'].includes(fromSide)) throw new Error('Invalid peace-offer side.');
     if (!['restore_original', 'retain_captured'].includes(offer.borderSettlement)) throw new Error('Choose an explicit border settlement.');
-    if (Number(offer.gold) < 0 || Number(offer.intelligence) < 0) throw new Error('Peace concessions cannot be negative.');
+    const currency=String(offer.currency||"gold");
+    if(!["gold","silver","copper"].includes(currency))throw new Error("Peace concessions must use gold, silver, or copper.");
+    const amount=Math.max(0,Math.floor(Number(offer.amount??offer.gold)||0));
+    if (Number(offer.gold) < 0 || Number(offer.amount)<0 || Number(offer.intelligence) < 0) throw new Error('Peace concessions cannot be negative.');
     const record = { id: nextId(ensure(world, current), 'peace'), fromSide, toSide: fromSide === 'attacker' ? 'defender' : 'attacker',
-      borderSettlement: offer.borderSettlement, gold: Math.max(0, Number(offer.gold) || 0),
+      borderSettlement: offer.borderSettlement, currency, amount, gold: currency==="gold"?amount:0,
       intelligence: Math.max(0, Number(offer.intelligence) || 0), partyIds: list(offer.partyIds).map(id),
       offeredTurn: current, status: 'pending' };
     war.offers.push(record);
@@ -316,26 +321,70 @@
     return clone(record);
   }
 
-  function transferPeaceGold(fromCountry, toCountry, amount) {
-    const value = Math.max(0, Number(amount) || 0);
-    if (!value) return 0;
-    if (!fromCountry || !toCountry) throw new Error('Both country records are required for a gold concession.');
-    let fromContainer, toContainer, key;
-    if (Number.isFinite(Number(fromCountry.gold))) {
-      fromContainer = fromCountry; toContainer = toCountry; key = 'gold';
-    } else if (fromCountry.resources && Number.isFinite(Number(fromCountry.resources.gold))) {
-      fromCountry.resources = object(fromCountry.resources); toCountry.resources = object(toCountry.resources);
-      fromContainer = fromCountry.resources; toContainer = toCountry.resources; key = 'gold';
-    } else if (Number.isFinite(Number(fromCountry.raidTreasury))) {
-      fromContainer = fromCountry; toContainer = toCountry; key = 'raidTreasury';
-    } else {
-      fromCountry.resources = object(fromCountry.resources); toCountry.resources = object(toCountry.resources);
-      fromContainer = fromCountry.resources; toContainer = toCountry.resources; key = 'gold';
+  const CURRENCY_VALUE_COPPER={gold:100000,silver:1000,copper:1};
+  function countryCurrencyKey(country,currency){
+    const primary=currency==="gold"?"intelTreasury":currency==="silver"?"intelSilver":"intelCopper";
+    if(Object.prototype.hasOwnProperty.call(country,primary))return {container:country,key:primary};
+    if(currency==="gold"&&Number.isFinite(Number(country.gold)))return {container:country,key:"gold"};
+    if(country.resources&&Object.prototype.hasOwnProperty.call(country.resources,currency))return {container:country.resources,key:currency};
+    if(currency==="gold"&&Number.isFinite(Number(country.raidTreasury)))return {container:country,key:"raidTreasury"};
+    return {container:country,key:primary};
+  }
+  function countryCurrencyBalance(country,currency){
+    const ref=countryCurrencyKey(country,currency);return Math.max(0,Math.floor(Number(ref.container?.[ref.key])||0));
+  }
+  function setCountryCurrency(country,currency,value){
+    const ref=countryCurrencyKey(country,currency);ref.container[ref.key]=Math.max(0,Math.floor(Number(value)||0));
+  }
+  function convertCountryCurrency(country,from,to,amount){
+    const fromValue=CURRENCY_VALUE_COPPER[from],toValue=CURRENCY_VALUE_COPPER[to];
+    if(!fromValue||!toValue||from===to)throw new Error("Choose two different currencies.");
+    const requested=Math.max(0,Math.floor(Number(amount)||0));
+    if(requested<1||requested>countryCurrencyBalance(country,from))throw new Error("The offering country cannot afford that currency conversion.");
+    const targetAmount=Math.floor(requested*fromValue/toValue);
+    if(targetAmount<1)throw new Error("There is not enough currency to convert.");
+    const sourceUsed=targetAmount*toValue/fromValue;
+    if(!Number.isInteger(sourceUsed))throw new Error("The currency conversion requires whole coins.");
+    setCountryCurrency(country,from,countryCurrencyBalance(country,from)-sourceUsed);
+    setCountryCurrency(country,to,countryCurrencyBalance(country,to)+targetAmount);
+    return targetAmount;
+  }
+  function ensureCountryCurrency(country,currency,amount){
+    const required=Math.max(0,Math.floor(Number(amount)||0));
+    if(countryCurrencyBalance(country,currency)>=required)return true;
+    let deficit=required-countryCurrencyBalance(country,currency);
+    if(currency==="gold"){
+      const needSilver=deficit*100;
+      if(!ensureCountryCurrency(country,"silver",countryCurrencyBalance(country,"silver")+needSilver))return false;
+      convertCountryCurrency(country,"silver","gold",needSilver);
+    }else if(currency==="silver"){
+      const fromCopper=Math.min(deficit,Math.floor(countryCurrencyBalance(country,"copper")/1000));
+      if(fromCopper){convertCountryCurrency(country,"copper","silver",fromCopper*1000);deficit-=fromCopper;}
+      if(deficit>0){const goldNeeded=Math.ceil(deficit/100);if(countryCurrencyBalance(country,"gold")<goldNeeded)return false;convertCountryCurrency(country,"gold","silver",goldNeeded);}
+    }else{
+      const fromSilver=Math.min(deficit,countryCurrencyBalance(country,"silver")*1000);
+      if(fromSilver){const used=Math.ceil(fromSilver/1000);convertCountryCurrency(country,"silver","copper",used);deficit-=used*1000;}
+      if(deficit>0){const goldNeeded=Math.ceil(deficit/100000);if(countryCurrencyBalance(country,"gold")<goldNeeded)return false;convertCountryCurrency(country,"gold","copper",goldNeeded);}
     }
-    if ((Number(fromContainer[key]) || 0) < value) throw new Error('The offering country does not have enough gold for this peace concession.');
-    fromContainer[key] = Math.max(0, Number(fromContainer[key]) - value);
-    toContainer[key] = Math.max(0, Number(toContainer[key]) || 0) + value;
+    return countryCurrencyBalance(country,currency)>=required;
+  }
+  function transferPeaceCurrency(fromCountry,toCountry,currency,amount){
+    const value=Math.max(0,Math.floor(Number(amount)||0));
+    if(!value)return 0;
+    if(!fromCountry||!toCountry)throw new Error("Both country records are required for a currency concession.");
+    if(!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,currency))throw new Error("Choose gold, silver, or copper for the peace concession.");
+    if(!ensureCountryCurrency(fromCountry,currency,value))throw new Error("The offering country does not have enough currency value for this peace concession.");
+    setCountryCurrency(fromCountry,currency,countryCurrencyBalance(fromCountry,currency)-value);
+    setCountryCurrency(toCountry,currency,countryCurrencyBalance(toCountry,currency)+value);
     return value;
+  }
+  function transferPeaceGold(fromCountry,toCountry,amount){
+    return transferPeaceCurrency(fromCountry,toCountry,"gold",amount);
+  }
+  function peaceOfferCurrency(offer){
+    const currency=String(offer?.currency||"gold");
+    const amount=Math.max(0,Math.floor(Number(offer?.amount??(currency==="gold"?offer?.gold:0))||0));
+    return {currency,amount};
   }
 
   function transferPeaceIntelligence(fromCountry, toCountry, amount) {
@@ -390,13 +439,13 @@
     const fromId = id(war[proposerSide]?.countryId);
     const toId = id(war[recipientSide]?.countryId);
     const from = countries[fromId], to = countries[toId];
-    if ((Number(offer.gold) > 0 || Number(offer.intelligence) > 0 || list(offer.partyIds).length) && (!from || !to)) {
+    const money=peaceOfferCurrency(offer);
+    if ((money.amount > 0 || Number(offer.intelligence) > 0 || list(offer.partyIds).length) && (!from || !to)) {
       throw new Error('Both countries must be present to apply peace concessions.');
     }
-    if (Number(offer.gold) > 0) {
-      const balance = Number.isFinite(Number(from.gold)) ? Number(from.gold) :
-        Number.isFinite(Number(from.resources?.gold)) ? Number(from.resources.gold) : Number(from.raidTreasury) || 0;
-      if (balance < Number(offer.gold)) throw new Error('The offering country does not have enough gold for this peace concession.');
+    if (money.amount > 0 && (!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,money.currency)||
+      !ensureCountryCurrency(clone(from),money.currency,money.amount))) {
+      throw new Error('The offering country does not have enough currency value for this peace concession.');
     }
     if (Number(offer.intelligence) > 0 && (Number(from.intelligence) || 0) < Number(offer.intelligence)) {
       throw new Error('The offering country does not have enough intelligence for this peace concession.');
@@ -429,8 +478,13 @@
     const fromId = id(war[proposerSide]?.countryId);
     const toId = id(war[recipientSide]?.countryId);
     const from = countries[fromId], to = countries[toId];
-    const applied = { gold: 0, intelligence: 0, parties: [] };
-    if (Number(offer.gold) > 0) applied.gold = transferPeaceGold(from, to, offer.gold);
+    const money=peaceOfferCurrency(offer);
+    const applied = { gold: 0, silver: 0, copper: 0, currency: money.currency, amount: 0, intelligence: 0, parties: [] };
+    if (money.amount > 0) {
+      applied.amount=transferPeaceCurrency(from,to,money.currency,money.amount);
+      applied[money.currency]=applied.amount;
+      if(money.currency==="gold")applied.gold=applied.amount;
+    }
     if (Number(offer.intelligence) > 0) applied.intelligence = transferPeaceIntelligence(from, to, offer.intelligence);
     for (const partyId of list(offer.partyIds)) {
       applied.parties.push(transferPeaceParty(registry, partyId, fromId, toId));
@@ -1810,7 +1864,7 @@
     isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, isBilateralTruced, canAttack,
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
     addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
-    respondWhitePeace, transferPeaceGold, transferPeaceIntelligence, transferPeaceParty, validatePeaceConcessions, applyPeaceConcessions,
+    respondWhitePeace, transferPeaceGold, transferPeaceCurrency, transferPeaceIntelligence, transferPeaceParty, validatePeaceConcessions, applyPeaceConcessions,
     calculateWarSideStrength, resolveHumanHumanWar, resolveUrbanAssault,
     recordTerritoryChange, applyTerritorySettlement, setTerritoryCountryOwner, isTerritoryProtected, settleWar, processTurn,
     recordPopulationCasualties, applyOrderHomelandDefense, resolveDemonLordDefeat, ensureTerritoryGroups,
