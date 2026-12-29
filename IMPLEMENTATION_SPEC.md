@@ -7891,3 +7891,87 @@ At the time of the original 240-class recovery, the target of seven S-rank ident
 - Preserve current-main `index.html` and all Vlad-specific changes unless a regression proves a narrowly scoped correction is required.
 - No save-format version, IndexedDB schema/version, cloud-save protocol, or migration change is authorized. The off-hand field is optional/additive; no destructive save conversion is allowed.
 - Do not merge to `main` until the final PR head has passed CI and its diff has been reviewed against this specification.
+
+
+---
+
+## Current task — Complete the eight named story Adventurers (2026-12-29)
+
+**Status:** Authorized implementation in progress on `feature/eight-story-adventurers-implementation-20261229`. Requirements are grounded in the prior-chat transcript supplied by the user and the user's current instruction to recover and finish the character work. This task is separate from expanding or changing autobattle protection.
+
+### Source and recovery boundary
+
+- The recoverable branch `feature/named-story-adventurers-weakest-hunter-20261229` contains the prior story-character specification and log only; its seven commits contain no character gameplay code.
+- The upper-rank classes, SSR class progression, dual-wield system, and existing promotions were recovered to current `main` by PR #54 and must be reused. Do not recreate those class systems.
+- Current `main` already contains Vlad Soara's persistent spawn and progression. Preserve his established behavior.
+- Do not copy the stale named-character branch wholesale; it is 92 commits behind current main and its diff is documentation-only.
+
+### Required roster
+
+There are **eight story characters total**: Vlad Soara and the following seven characters.
+
+| Character | Starting identity | Level-50 promotion | Origin / weapon | Starting morality |
+|---|---|---|---|---:|
+| Vlad Soara | E Swordsman | S+ Aura Knight | Russian; sword identity as already implemented | Good (90) |
+| Holo William | C High Medic (Healer) | SSR Divine Sacred Beast | Japanese; Staff | Good (90) |
+| Sung Jin-Woo | F The Weakest Hunter (new real F-rank class) | SSR Shadow Monarch | Korean; dual Daggers | 60 |
+| Cellinia Texas | E Swordsman | SSR Sword God | Italian; dual Long Swords | Neutral (50) |
+| Long Haochen | E Knight | SSR Seal Knight of the Throne | Japanese; sword and shield initially, dual Long Swords after promotion | Good (90) |
+| Tang San | Random C-rank control-focused class | SSR Tang Sect | Korean; War Hammer | Good |
+| Ryomen Sukuna | Random B-rank debuffer class | SSR Arbiter of the Covenant | Japanese; Wand | Bad (10) |
+| Lappland Saluzzo | E Swordsman | SS Barren Fang | Same Italian country as Cellinia; dual Long Swords | Neutral/slightly evil (40) |
+
+### Character identity and spawn rules
+
+- Spawn exactly one instance of each story character per world, using the existing canonical named-Adventurer registry and a stable `storyCharacterKey`. Search the registry by key as well as its key-to-ID map before creating a character.
+- A dead story character remains dead and is never respawned. Loading or reinitializing a world must not duplicate a character or reroll a random starting class.
+- Starting classes for Tang San and Ryomen Sukuna are selected randomly from the actual class catalogue, but only from valid C-rank control-focused or B-rank debuffer candidates respectively. Persist the chosen starting class in the existing progression record.
+- Generated worlds must include at least one Russian, Japanese, Korean, and Italian country, while preserving any already-assigned required origins. Vlad remains Russian; Holo William and Long Haochen use Japanese-origin countries; Sung Jin-Woo and Tang San use Korean-origin countries; Cellinia Texas and Lappland Saluzzo use the same Italian-origin country.
+- Lappland must join Cellinia's existing Adventurer party, not a separate party. Their Bond must be at least 60 in both directions and must not be allowed to fall below that floor through ordinary relationship changes.
+- Keep each character's sex, full name, origin, class, morality, and weapon identity persistent.
+
+### Class and weapon behavior
+
+- Add The Weakest Hunter as a real canonical F-rank class with five F-rank stat baselines, intentionally weak class skills, dagger weapon preference, and an assassin/ambush/backstab playstyle. It must use existing combat actions, existing resources, and existing statuses only.
+- Reuse existing promotion classes and their authored stat/skill profiles: Divine Sacred Beast, Shadow Monarch, Sword God, Seal Knight of the Throne, Tang Sect, Arbiter of the Covenant, and Barren Fang.
+- Preserve every earned stat rank, stat investment total, partial stat progress, unspent SP, and class progression history when a character promotes. Apply the destination class's authored baseline only where it exceeds the character's current stat rank.
+- Weapon preference is character-specific and survives class promotion: Holo William uses a Staff; Sung Jin-Woo keeps dual Daggers even as Shadow Monarch; Cellinia Texas and Lappland keep dual Long Swords; Long Haochen changes from sword-and-shield to dual Long Swords at promotion; Tang San uses a War Hammer; Ryomen Sukuna uses a Wand.
+- Reuse the existing dual-wield penalties and left/right-hand skill semantics. Do not introduce a new combat mechanic or resource.
+
+### Stat investment policy
+
+- These policies apply to ordinary level-up SP and Veterancy SP for the named characters only. Do not modify event-based SP awards in this task; their future integration remains open. Generic Adventurers retain their existing class-authored investment priorities.
+- Before level 50, use the user's clarified rank-step rule: raise the primary stat by one complete rank; then raise the secondary stat until it catches up to the primary's new rank; then repeat the same sequence until promotion.
+  - Power primary / Body secondary: Vlad Soara, Sung Jin-Woo, Cellinia Texas, Tang San.
+  - Body primary / Power secondary: Long Haochen.
+  - Mana primary / Magic secondary: Ryomen Sukuna.
+  - Magic primary / Body secondary: Lappland Saluzzo.
+  - Holo William invests in Magic only.
+- After level-50 promotion:
+  - Holo William: Mana only.
+  - Sung Jin-Woo: Mana only.
+  - Cellinia Texas: 20 SP Body, then 10 SP Power, repeating.
+  - Long Haochen: 10 SP Body, 5 SP Mana, 5 SP Magic, repeating.
+  - Tang San: Mana only.
+  - Ryomen Sukuna: 10 SP Magic, then 10 SP Mana, repeating.
+  - Lappland Saluzzo: 10 SP Magic, 10 SP Body, 10 SP Mana, repeating.
+  - Vlad Soara retains the already implemented Aura Knight policy (Mana to S, then 10-SP Power/Body blocks).
+- Preserve the current phase and block counter in the existing `storyProgression` state so batching, save/load, and normal versus Veterancy award paths cannot desynchronize the rotation.
+
+### Scope and compatibility boundary
+
+- Add the seven missing persistent Adventurers, The Weakest Hunter class/profile, identity-specific guaranteed promotions and stat investment, origin guarantees, weapon policies, Cellinia/Lappland party and Bond rules, and focused regression tests.
+- Do not implement new autobattle protection behavior, modify first-year thresholds/casualty rules, or change tactical Dungeon death rules. The existing generic registered-story-character protection code is outside this task; registering the new characters may make them eligible for that already-existing generic rule, but this task does not alter it.
+- Do not add event-SP behavior, revive characters, create duplicate guild/intelligence data, or alter unrelated class/AI systems.
+- Do not change save schema/version, save migration, IndexedDB structure, cloud-save protocol, or serialization format. Store progression in existing `storyCharacterKey`, `storyProgression`, and `classProgression` fields; carry story weapon preference through the existing world-battle progression copy path without introducing a save migration.
+
+### Acceptance criteria
+
+1. A fresh full-origin world has exactly eight registered story characters and the intended one-per-world identity, class, origin, sex, morality, and weapon data.
+2. Reinitializing or loading the same world does not duplicate characters or reroll Tang San's / Ryomen Sukuna's selected class; a dead story character is not respawned.
+3. Lappland shares Cellinia's exact party ID and their Bond remains at least 60 in both directions.
+4. Every non-random story character promotes at level 50 to the exact specified SSR/SS class; Tang San and Ryomen Sukuna keep their selected C/B starting class until their guaranteed level-50 promotion.
+5. The Weakest Hunter exists in the live catalogue as F rank, has five F stat baselines and authored weak skills, and is equipped/played as a dual-dagger ambusher.
+6. The primary/secondary rank-step sequence and every post-50 SP block are verified for ordinary SP and Veterancy SP; batching and save/load preserve their current rotation.
+7. Story weapon preferences and dual wield loadouts remain correct after promotion and world-battle progression copies.
+8. Existing Vlad behavior and generic Adventurer investment/specialization behavior remain unchanged; all current regression tests continue to pass.
