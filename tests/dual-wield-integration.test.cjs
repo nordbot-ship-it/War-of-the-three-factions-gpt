@@ -52,8 +52,9 @@ test("each equipped hand uses its own 65-percent rating and never adds the two r
   assert.equal(E.effectiveHandRating(unit, left), 260);
   assert.equal(E.weaponFlatDamage(unit), 6.5, "ordinary attacks use the right hand only");
   assert.equal(E.staffRatingFor(unit), 0);
-  assert.notEqual(E.effectiveHandRating(unit, right) + E.effectiveHandRating(unit, left), 910,
-    "the hand ratings are not combined into one attack rating");
+  assert.equal(E.weaponFlatDamage(unit, "left"), 2.6, "an explicit left-hand attack uses only the left rating");
+  assert.equal(E.physicalAttackPower(unit, 1, 1), 16.5,
+    "ordinary attacks add only the right-hand weapon contribution to base damage");
 });
 
 test("the right hand is the default and the left hand is usable only by an explicit compatible skill", () => {
@@ -107,6 +108,8 @@ test("dual wield reduces both physical and magical tracking by twenty percent", 
     weapon: { kind: "weapon", weaponType: "Long Sword", rating: 500 },
     offHand: { kind: "weapon", weaponType: "Long Sword", rating: 400 },
   });
+  single.statRanks.Magic = "F";single.statInvestment.Magic = 0;
+  dual.statRanks.Magic = "F";dual.statInvestment.Magic = 0;
   const oneHanded = E.combatAttributes(single);
   const twoHanded = E.combatAttributes(dual);
 
