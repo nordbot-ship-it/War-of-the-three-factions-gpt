@@ -1,3 +1,47 @@
+## Current task — Vlad Soara S+ Aura Knight and immediate Power/Body investment (2026-12-29)
+
+**Status:** Requirements recorded; gameplay implementation is awaiting explicit approval of the proposed change set below.
+**Baseline:** `main` commit `91ef2296995fc6c0e761d8738836f792bdba67e1`.
+**Requirements source:** The user's explicit correction in the 2026-12-29 conversation.
+**Precedence:** This task supersedes earlier Vlad-specific descriptions that say Aura Knight is S rank, Mana begins at A and must be raised through SP investment, or the Power/Body rotation begins only after Mana reaches S. It does not authorize a general class-rank redesign.
+
+### Confirmed requirements
+
+1. Vlad remains a guaranteed unique male Human Adventurer who starts as an E-rank Swordsman.
+2. At character level 50, Vlad deterministically specializes into the **S+-rank Aura Knight** class. This remains a one-character exception to the ordinary maximum-three-class-rank specialization rule. Generic characters must not inherit this exception.
+3. At that promotion, Vlad's **Mana stat is set to S rank** as a named-character progression baseline. No SP is spent or fabricated to obtain that rank. Preserve any existing lifetime Mana investment; Mana's rank progress is zero once its stat rank is S.
+4. Vlad keeps his existing pre-specialization progression: one SP per level and automatic Power-first / Body-catches-up allocation.
+5. Vlad keeps his existing post-specialization award of **3 SP per level** (the normal one plus Vlad's named-only two-SP bonus). Since Mana is already S at promotion, all post-specialization SP is invested into Power and Body in alternating **10-point blocks**, beginning with Power and then Body. Do not route post-specialization SP into Mana.
+6. Preserve earned Power/Body ranks, lifetime investments, partial progress, class history, skill unlocks and the existing Aura Knight level-50 skill grant.
+7. Reuse the existing saved `storyProgression.postManaCycle` state as the 10-point Power/Body rotation for compatibility; it now begins immediately after specialization. Keep its synchronization through persistent, tactical and world-battle character copies.
+8. Do not change generic class stat profiles, generic class specialization eligibility, normal character SP growth, Veterancy/event SP awards, save payload formats, IndexedDB schema/version, cloud-save protocol, or migration/versioning.
+
+### Acceptance criteria
+
+- The real class catalogue entry selected for Vlad is Aura Knight with class rank S+; Vlad becomes classRank S+ at level 50.
+- The named exception accepts only Vlad's E-rank Swordsman-to-S+-rank Aura Knight transition. An ordinary E-rank Swordsman still cannot specialize directly into that S+ class, and generic one-to-three-rank rules remain unchanged.
+- At level 50, Vlad's Mana stat is S with no newly added Mana investment; any existing Mana lifetime investment is preserved and Mana progress is zero.
+- From levels 51–100, Vlad receives 150 SP and invests all 150 into Power/Body in fifteen consecutive 10-point blocks, starting with Power. The post-specialization totals are +80 Power and +70 Body, with the next block set to Body and no partial block remaining at level 100.
+- Vlad's Power/Body pre-specialization investment and partial progress remain intact through level-50 specialization.
+- The current Aura Knight skill milestones, previous Swordsman skills, level-100 ultimate, and existing save/load behavior remain valid.
+- Save/load, tactical combat and world-battle copies retain classRank S+, Mana S and the current Power/Body block position.
+- No generic Adventurer receives Vlad's extra 2 SP per level or named-only S+ specialization bypass.
+- Focused named-character tests, relevant skill-system tests, JavaScript syntax checks, embedded page-script checks and the configured full CI suite pass. Record outcomes only after they run.
+
+### Proposed implementation scope — pending approval
+
+- `skill-system.js`: point Vlad's level-50 story transition at the Aura Knight catalogue entry whose rank is S+; narrow the named-only specialization guard to this exact Swordsman-to-Aura-Knight transition; allow this exact exception to bypass the generic rank-distance check without broadening generic rank eligibility; set Vlad's Mana stat rank to S during that promotion while preserving lifetime Mana investment and clearing Mana rank progress.
+- `tests/story-character-vlad-soara.test.cjs`: update the real-catalogue lookup and expectations from S to S+; replace the Mana-to-S-at-level-84 scenario with immediate S Mana at level 50 and a full 150-SP Power/Body rotation through level 100; retain generic-specialization rejection and persistence/copy coverage.
+- Verify the authoritative Aura Knight catalogue record is S+. If the current main-branch catalogue still records it as S, update only that Aura Knight class-rank field in the authoritative bundled catalogue source(s); do not alter other classes.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: revise the durable Vlad rule only after implementation and tests pass.
+- `IMPLEMENTATION_LOG.md`: record the actual files, checks, CI result and commit after validation.
+
+### Save and compatibility impact
+
+No new save fields are required. The existing `storyProgression.postManaCycle` object remains the persisted 10-point rotation state, so no save-schema, IndexedDB, cloud protocol or migration change is planned. Existing class and progression records continue using their current fields.
+  
+---
+
 ## Current task — Finish the three remaining guild mission integrations (2026-12-28)
 
 **Status:** Implementation and focused regression tests are committed; final PR-head CI passed 622 tests, 0 failed, 0 skipped, and both JavaScript and embedded dungeon UI syntax checks. PR #48 is ready for merge.  
