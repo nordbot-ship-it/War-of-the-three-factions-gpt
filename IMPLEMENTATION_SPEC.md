@@ -3,6 +3,8 @@
 **Status:** Approved for implementation in the current conversation. Requirements recorded before gameplay-source changes.  
 **Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
 **Branch:** `feature/adventurer-class-stats-veterancy-20261228`.  
+**Implementation clarification:** The 185 authored profiles cover the canonical class catalogue. The population system's non-catalogue F-rank fallback remains five F stats because the canonical catalogue contains no F-rank class entry. Government heads retain their separate S/S/A/A/A profile. National rank-pool accounting moves each materialized or reserve Adventurer from the unmaterialized F estimate into that character's calculated overall-rank bucket.
+
 **Requirements source:** The user's confirmation that the revised inheritance rule and the rest of the implementation proposal are approved, with the following additional corrections: Magic controls magical damage/healing output and effect intensity; Mana controls effect duration; Knowledge affects stealth strength and detection; healer/support contribution is distributed relative to average per-DPS-member output; and all 185 class stat profiles must be individually authored using the existing class-specific skill names/effects/descriptions as identity evidence.  
 **Implementation order:** This section is the first commit on the task branch and must precede gameplay-source edits.
 
