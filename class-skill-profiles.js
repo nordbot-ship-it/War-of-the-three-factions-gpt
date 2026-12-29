@@ -434,7 +434,7 @@
     "category": "Physical Fighter",
     "focus": "mana-aura longsword; projected Aura Blade slashes, body/speed enhancement and absolute sword edge; 8+ martial actives and only 1–2 self-buffs",
     "prohibited": "No healing, generic support actions, physical skills powered only by mana-free defaults, or unrelated elemental spells",
-    "ultimate": "Five personal Worlds: a passion-born flaming storm; a revenge World with a guaranteed one-target kill; an absolute-edge World; a thousand-step speed World; and a horizon-spanning Aura Blade World"
+    "ultimate": "Five personal Worlds: a passion-born flaming storm; a high-damage single-target revenge finisher; an absolute-edge World; a thousand-step speed World; and a horizon-spanning Aura Blade World"
   },
   "blade_master": {
     "className": "Blade Master",
