@@ -42,7 +42,7 @@
 
 - GitHub Actions PR-head run #2081 ([run 52490824691](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52490824691)): **633 passed, 0 failed, 0 skipped**.
 - JavaScript syntax check and embedded `index.html` / `dev.html` script syntax checks passed.
-- The successful run validates branch head `2f6eefb524f51690c8ba46b9409616501828f66f`; documentation-only commits follow this validation and are rechecked by CI.
+- The successful run validates branch head `2f6eefb524f51690c8ba46b9409616501828f66f`, including all runtime and test changes. Subsequent commits in this PR update documentation files only; no runtime code or tests changed after the successful run.
 - PR #53 remains open and unmerged.
 
 ### Save and compatibility impact
