@@ -1,6 +1,6 @@
 ## Current task — Country-funded guilds, shared country intelligence, and adventurer contracts (2026-12-28)
 
-**Status:** Approved by the user; implementation is in progress on the feature branch. Validation and remaining mission-type integration are pending.  
+**Status:** Core country/guild economy and existing-path contract integration implemented and CI-verified on the feature branch. GitHub Actions run #52435916926 passed 616 tests, 0 failed. The branch remains unmerged. Explicit assassination and high-value-target mission resolution, plus a dedicated guild war-recruitment contract, remain follow-up work; existing war and urgent territory-defense scheduling is preserved.  
 **Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
 **Working branch:** `feature/country-guild-economy-missions-20261228`.  
 **Requirements source:** User instructions in the 2026-12-28 conversation.  
@@ -59,6 +59,30 @@
   - High-value target elimination against a marked target without requiring stealth; its reward is lower than assassination.
 - Existing reputation and renown systems remain the progression/reward systems. Do not add guild promotions.
 - Guild-funded intelligence operations must update the country dossier/report store directly. The country is the intelligence owner, not the guild.
+
+### IMPLEMENTATION RESULT — 2026-12-29
+
+**Validated commit:** `2a0d137292037e174d45d94b165989272ad43c81`  
+**GitHub Actions:** [Run #52435916926](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52435916926) — 616 passed, 0 failed. JavaScript and embedded dungeon UI syntax checks passed.  
+**PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48) — remains draft/unmerged.
+
+Implemented and verified:
+- Population-based country income on 30-day boundaries, 1–3 country guilds, 5% monthly guild grant, separate denomination wallets, fixed-rate conversion, and country/guild value preflight before spending.
+- Existing-party home-country guild assignment, including party migration and white-peace party transfer.
+- Guild-funded direct timed scouting and real dungeon exploration/quest/rescue/sabotage entry points; country-wide guild-issued contracts reuse the existing bounded request scheduler.
+- Successful retained dungeon currency loot pays 5% in each original denomination to the assigned guild; the party keeps the remaining 95%. Failed/wiped loot is not shared.
+- Country intelligence remains the single authoritative report/dossier store. New guild operations do not create guild intelligence copies.
+- Existing urgent territory-defense and war-party systems remain in place; legacy daily country raidTreasury minting is retired.
+
+Mission coverage boundary:
+- Direct missing-Adventurer investigations and captured-Adventurer rescue use existing intelligence/prisoner/dungeon paths.
+- Dungeon clearing, exploration/intelligence, and trap sabotage use existing party/dungeon systems; country-wide trap-sabotage contracts are supported by the scheduler.
+- The existing scheduler continues to handle urgent territorial defense and war deployments, but a dedicated guild-posted war-recruitment contract is not yet added.
+- Marked-target assassination (stealth) and high-value-target elimination are not yet implemented. Do not treat those two mission types as complete.
+
+Save compatibility:
+- No save-version, IndexedDB schema, cloud protocol, or destructive migration was added.
+- Existing country currency balances and legacy guild records are preserved. New country wallets start at zero. Legacy `raidTreasury` no longer generates new income and is not an operating wallet.
 
 ### IMPLEMENTATION DISCOVERY — Existing systems to reuse
 
