@@ -1,7 +1,7 @@
 ## Current task — Add the 31 approved S-rank Adventurer classes (2026-12-29)
 
-**Status:** Source/profile/catalogue implementation complete; focused regression coverage and documentation added. Full configured CI must still be run against the final gameplay source head before this task can be marked validated. PR #54 remains draft and unmerged.
-**Baseline:** latest `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`; branch comparison is recorded in the final validation section below.
+**Status:** Implemented and validated. GitHub Actions run #52625638070 passed on final gameplay source head `f7b7a58c9adf3f4b391dc3f6ba301cde53145c86`: 662 tests passed, 0 failed; both JavaScript syntax checks passed. PR #54 remains draft and unmerged.
+**Baseline:** latest `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`; final branch comparison is 72 commits ahead and 0 behind.
 **Working branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
 **Pull request:** #54 remains draft and unmerged.
 **Requirements source:** The user's explicit approval in this conversation of the 31 proposed S-rank identities, with the additional instruction to tailor each class's starting stat ranks, skills and skill names, weapon preference, and class personality to its theme.
@@ -67,7 +67,7 @@ The 31 class identities bring the recovery catalogue from 240 to 271 unique clas
 - Focused tests cover all 31 IDs, category/rank, five-stat profiles/priorities, 10/10/5 unique skill identities/descriptions, existing statuses and weapon types, standard Ultimates, class-category boundaries, Healer one-turn shields and downed-only recovery, and real AI playstyle/weapon-preference attachment.
 - Documentation updated in `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md`. `IMPLEMENTATION_LOG.md` is to receive exact validation results after the final configured CI attempt.
 - No save-format, IndexedDB, cloud protocol or migration change was introduced.
-- Validation remains pending until the current gameplay source head receives a successful configured CI run. The earlier 660/660 pass belongs to the preceding recovery source head and does not validate this new 31-class extension.
+- **Final validation passed:** GitHub Actions run [#52625638070](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625638070) on gameplay source head `f7b7a58c9adf3f4b391dc3f6ba301cde53145c86`: **662 tests passed, 0 failed**. Both JavaScript source syntax and embedded dungeon UI script syntax checks passed. This run validates the new 31-class extension and the prior recovery functionality together.
 
 ### Save and compatibility impact
 
