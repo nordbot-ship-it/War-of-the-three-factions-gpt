@@ -293,6 +293,66 @@ test("Vlad's Aura Knight identity and 10-point rotation persist through tactical
 });
 
 
+test("Vlad's S+ class, S Mana and Power/Body rotation persist through world-battle copies", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, countries);
+  const registry = state.world.order.namedAdventurers;
+  const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
+
+  vlad.level = 50;
+  vlad.characterLevel = 50;
+  vlad.className = "Aura Knight";
+  vlad.classId = auraKnightClass.classId;
+  vlad.classRank = "S+";
+  vlad.classProgression.currentClassId = auraKnightClass.classId;
+  vlad.classProgression.previousClasses = [
+    { classId: swordsmanClass.classId, className: "Swordsman", rank: "E", level: 50 }
+  ];
+  vlad.statRanks.Mana = "S";
+  vlad.statProgress.Mana = 0;
+  vlad.storyProgression.postManaCycle = { nextStat: "Body", investedInBlock: 2 };
+  vlad.hp = 100;
+  vlad.maxHp = 100;
+  vlad.damage = 10;
+  vlad.baseDamage = 10;
+  vlad.rank = "S+";
+  vlad.overallRank = "S+";
+
+  // The battle copy carries a deliberately advanced allocation cursor.
+  const worldCopy = {
+    ...vlad,
+    storyProgression: {
+      ...vlad.storyProgression,
+      postManaCycle: { nextStat: "Power", investedInBlock: 8 }
+    }
+  };
+  const opponent = {
+    ...worldCopy,
+    id: "vlad-world-battle-copy-opponent",
+    name: "World Battle Mirror"
+  };
+  const result = E.resolveWorldRaidBattle(state, {
+    operation: { id: "vlad-world-copy-sync", mission: "demon_party_hunt" },
+    attackerMembers: [worldCopy],
+    defenderMembers: [opponent],
+    targetKind: "party",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+
+  assert.equal(result.battleReport.type, "world_autoresolve");
+  assert.equal(vlad.classRank, "S+");
+  assert.equal(vlad.statRanks.Mana, "S");
+  assert.deepEqual(vlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 8 },
+    "world-battle persistence copies the saved 10-point rotation cursor back to Vlad");
+  const restored = E.load(E.save(state));
+  const restoredVlad = restored.world.order.namedAdventurers.adventurers[vlad.id];
+  assert.equal(restoredVlad.classRank, "S+");
+  assert.equal(restoredVlad.statRanks.Mana, "S");
+  assert.deepEqual(restoredVlad.storyProgression.postManaCycle, { nextStat: "Power", investedInBlock: 8 });
+});
+
+
 test("Vlad completes the full level 1 to 100 story progression with correct SP, stats, specialization, and all unlock milestones", () => {
   const state = createState();
   E.initializeAdventurerWorld(state, countries);
