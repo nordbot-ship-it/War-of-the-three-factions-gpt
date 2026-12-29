@@ -12335,6 +12335,49 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     if(!defenderMembers.length)throw new Error("A world battle needs at least one defender combatant.");
 
     const isDemonLord=member=>!!member&&(member.isDemonLord===true||String(member.race||"").toLowerCase()==="demon lord"||String(member.raceFamily||"").toLowerCase()==="demon_lord"||String(member.creatureDefinitionId||"").startsWith("demon_lord"));
+    const worldShadowOwners=new Map();
+    function resolveWorldShadowOwner(ownerId,directMember=null){
+      const id=String(ownerId||"");if(!id)return null;
+      if(String(s.player?.id||"player")===id)return s.player;
+      if(typeof options.resolveDemonLordOwner==="function"){
+        const resolved=options.resolveDemonLordOwner(id);
+        if(resolved&&String(resolved.id||"")===id)return resolved;
+      }
+      const local=(s.units||[]).find(unit=>String(unit.id||"")===id);
+      if(local&&classIdOfUnit(local)==="shadow_monarch")return local;
+      if(directMember&&String(directMember.id||"")===id&&classIdOfUnit(directMember)==="shadow_monarch")return directMember;
+      return null;
+    }
+    function addWorldShadowCompanions(team){
+      const sourceMembers=team.slice(),owners=new Map();
+      for(const member of sourceMembers){
+        if(classIdOfUnit(member)==="shadow_monarch"){
+          const owner=resolveWorldShadowOwner(member.id,member)||member;
+          owners.set(String(member.id),owner);
+        }
+        const ownerId=member.ownerDemonLordId||member.demonLordOwnerId||member.ownerLordId;
+        if(ownerId){
+          const owner=resolveWorldShadowOwner(ownerId);
+          if(owner&&classIdOfUnit(owner)==="shadow_monarch")owners.set(String(owner.id),owner);
+        }
+      }
+      for(const [ownerId,owner] of owners){
+        if(!owner||![undefined,"active","downed"].includes(owner.status)||Number(owner.hp??1)<=0)continue;
+        worldShadowOwners.set(ownerId,owner);
+        owner.activeShadows=Array.isArray(owner.activeShadows)?owner.activeShadows:[];
+        for(const entry of owner.activeShadows){
+          if(!entry||["dead","defeated","unsummoned"].includes(String(entry.status||"active").toLowerCase()))continue;
+          const shadowId=String(entry.shadowId||entry.id||"");
+          if(!shadowId||team.some(member=>String(member.id||"")===shadowId))continue;
+          team.push({...clone(entry),id:shadowId,shadowId,isShadow:true,shadowOwnerId:ownerId,
+            ownerDemonLordId:ownerId,_raidMemberType:"shadow",status:"active",
+            hp:Math.max(1,Number(entry.hp)||Number(entry.maxHp)||1),
+            maxHp:Math.max(1,Number(entry.maxHp)||Number(entry.hp)||1)});
+        }
+      }
+    }
+    addWorldShadowCompanions(attackerMembers);
+    addWorldShadowCompanions(defenderMembers);
     const getRole=member=>{
       const raw=[member?.role,member?.className,member?.classCategory,member?.category]
         .filter(Boolean).join(" ").toLowerCase();
@@ -12648,6 +12691,42 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       .map(member=>String(member.id||"")).filter(Boolean));
     const attackerResult=applySideCasualties(attackerMembers,attackerLoss,"attacker");
     const defenderResult=applySideCasualties(defenderMembers,defenderLoss,"defender");
+    function settleWorldShadowCasualties(roster){
+      for(const shadow of roster||[]){
+        if(shadow?.isShadow!==true)continue;
+        const ownerId=String(shadow.shadowOwnerId||shadow.ownerDemonLordId||"");
+        const owner=worldShadowOwners.get(ownerId)||resolveWorldShadowOwner(ownerId);
+        if(!owner)continue;
+        owner.activeShadows=Array.isArray(owner.activeShadows)?owner.activeShadows:[];
+        owner.unsummonedShadows=Array.isArray(owner.unsummonedShadows)?owner.unsummonedShadows:[];
+        const key=String(shadow.shadowId||shadow.id||"");
+        const storedIndex=owner.activeShadows.findIndex(entry=>String(entry?.shadowId||entry?.id||"")===key);
+        const stored=storedIndex>=0?owner.activeShadows[storedIndex]:clone(shadow);
+        const defeated=["dead","defeated"].includes(String(shadow.status||"").toLowerCase())||Number(shadow.hp)<=0;
+        if(defeated){
+          if(storedIndex>=0)owner.activeShadows.splice(storedIndex,1);
+          const cost=shadowRestorationCost(stored);
+          const maxHp=Math.max(1,Number(stored.maxHp)||Number(shadow.maxHp)||Number(stored.hp)||1);
+          if(Number(owner.mana||0)>=cost){
+            owner.mana=Math.max(0,Number(owner.mana||0)-cost);
+            owner.activeShadows.push({...clone(stored),status:"active",hp:Math.max(1,Math.round(maxHp*.35)),maxHp});
+            if(options.worldBattleLog)options.worldBattleLog.push((owner.name||ownerId)+" restored Shadow "+(stored.originalName||stored.name||key)+" after world-battle casualties for "+cost+" Mana.");
+          }else{
+            owner.unsummonedShadows=owner.unsummonedShadows.filter(entry=>String(entry?.shadowId||entry?.id||"")!==key);
+            owner.unsummonedShadows.push({...clone(stored),status:"unsummoned",hp:maxHp,maxHp});
+          }
+          continue;
+        }
+        const persisted={...clone(stored),status:"active"};
+        for(const field of ["hp","maxHp","count","unitMaxHp","mana","maxMana","stamina","maxStamina","wounds","injuries","injuryCount","bodyParts","statusEffects","equipment","rank","overallRank","classRank","statRanks","statInvestment","statProgress","baseDamage","damage","size","totalSize","skills","activeSkills","skillPools","creatureSkillPools","unlockedActiveSkillIds","unlockedPassiveSkillIds","unlockedUltimateSkillIds","classProgression","veterancyRecord","veterancyStars","level","xp","totalXP","sp"]){
+          if(shadow[field]!==undefined)persisted[field]=clone(shadow[field]);
+        }
+        if(storedIndex>=0)owner.activeShadows[storedIndex]=persisted;
+        else owner.activeShadows.push(persisted);
+      }
+    }
+    settleWorldShadowCasualties(attackerResult.roster);
+    settleWorldShadowCasualties(defenderResult.roster);
     function worldBattleDemonLord(member){
       return !!member&&(member.id==="player"||member._raidMemberType==="player"||isDemonLord(member));
     }
@@ -12727,7 +12806,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       return ownUnit?{ownerId:playerOwnerId,type:"unit"}:null;
     }
     function awardWorldBattleKillPool(recipientRoster,casualtyResult,recipientPower,battleContext={},participatingOwners=new Set()){
-      const survivors=(recipientRoster||[]).filter(worldBattleSurvivor);
+      const survivors=(recipientRoster||[]).filter(member=>worldBattleSurvivor(member)&&member.isShadow!==true);
       const casualtyGroups=Array.isArray(casualtyResult?.casualties)?casualtyResult.casualties:[];
       const totalKills=casualtyGroups.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item.count)||0)),0);
       const totalXP=casualtyGroups.reduce((sum,item)=>{
@@ -13003,7 +13082,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     if(winner==="defender")for(const member of defenderResult.roster)if(!["dead","defeated"].includes(String(member.status||"").toLowerCase()))recordVeterancyEvent(s,member,"objective",{label:"Defended territory or party"});
     function copyCombatCondition(target,source,includeStatus=true){
       if(!target||!source)return;
-      for(const key of ["hp","maxHp","count","unitMaxHp","injuries","wounds","injuryCount","availableForAdventure","veterancy","veterancyLevel","veterancyStars","veterancyXP","veterancySP","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancySkillState","veterancyPerks","veterancyModifiers","veterancyBaseName","displayName","classPersonality","playstyle","adventurerRolePerformance"]){
+      for(const key of ["hp","maxHp","count","unitMaxHp","mana","maxMana","activeShadows","unsummonedShadows","injuries","wounds","injuryCount","availableForAdventure","veterancy","veterancyLevel","veterancyStars","veterancyXP","veterancySP","veterancyRank","veterancyTitle","veterancyBadge","veterancyRecord","veterancyPersonality","veterancySkillState","veterancyPerks","veterancyModifiers","veterancyBaseName","displayName","classPersonality","playstyle","adventurerRolePerformance"]){
         if(source[key]!==undefined)target[key]=clone(source[key]);
       }
       copyWorldBattleProgression(target,source);
@@ -13015,7 +13094,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     function persistRoster(roster){
       for(const member of roster){
         const id=String(member.id||"");
-        if(!id)continue;
+        if(!id||member.isShadow===true)continue;
         if(member._raidMemberType==="player"||id==="player"){
           copyCombatCondition(s.player,member);
           if(member.status==="dead"||member.status==="defeated"){s.player.status="dead";s.player.hp=0;}
