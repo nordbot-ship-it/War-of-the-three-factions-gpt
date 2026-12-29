@@ -484,6 +484,7 @@
   }
   function spendCombatBP(s,cost) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
+    if(Number(s.player.arbiterCannotAttackUntilTurn)>=Number(b.turn))throw new Error("Equal Sacrifice prevents offensive actions while its domain is active.");
     if(!Number.isFinite(cost)||cost<0)throw new Error("Invalid Battle Point cost.");
     if(hasStatus(s.player,"stunned")){b.bp=0;throw new Error("You are stunned and have lost your Battle Points for this turn.");}
     const actualCost=cost*(hasStatus(s.player,"blinded")?2:1);
@@ -11492,9 +11493,12 @@ function blockRatingFor(unit,category="melee") {
           const skillActions=[];
           for(const skill of unlockedSkills){
             const isSupport=skill.actionType==="support";
+             const enemyRestrictionCosts=arbiterCombatModifiers(enemy,b.turn);
              const costState={hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||Number(enemy.hp)||1,
                stamina:Number(enemy.stamina??staminaCap),mana:Number(enemy.mana??manaCap),bp:Number(enemy.turnBP)||0,
-               staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier};
+               staminaCostMultiplier:passives.staminaCostMultiplier*enemyRestrictionCosts.staminaCostMultiplier,
+               manaCostMultiplier:passives.manaCostMultiplier,bpCostMultiplier:enemyRestrictionCosts.bpCostMultiplier,
+               infiniteResources:moonGodInfinite(enemy,b.turn)};
              const declaredCosts=skillSystem.resolveSkillCosts(skill,costState);
              if(!skillSystem.canAffordSkillCosts(skill,costState,declaredCosts))continue;
             if(isSupport){
@@ -11569,9 +11573,12 @@ function blockRatingFor(unit,category="melee") {
             const skillTarget=chosenAction.target;
             const skillRange=Math.max(0,Number(chosenSkill.range)||0);
             const skillDistance=skillTarget?.position?distance(enemy.position,skillTarget.position):0;
-            const chosenCostState={hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||Number(enemy.hp)||1,
+            const chosenRestrictionCosts=arbiterCombatModifiers(enemy,b.turn);
+             const chosenCostState={hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||Number(enemy.hp)||1,
               stamina:Number(enemy.stamina)||0,mana:Number(enemy.mana)||0,bp:Number(enemy.turnBP)||0,
-              staminaCostMultiplier:passives.staminaCostMultiplier,manaCostMultiplier:passives.manaCostMultiplier};
+              staminaCostMultiplier:passives.staminaCostMultiplier*chosenRestrictionCosts.staminaCostMultiplier,
+              manaCostMultiplier:passives.manaCostMultiplier,bpCostMultiplier:chosenRestrictionCosts.bpCostMultiplier,
+              infiniteResources:moonGodInfinite(enemy,b.turn)};
             const chosenCosts=skillSystem.resolveSkillCosts(chosenSkill,chosenCostState);
             const actionCost=Math.max(1,Math.ceil(chosenCosts.bp||attackCost));
             if(skillTarget&&skillDistance<=skillRange&&skillSystem.canAffordSkillCosts(chosenSkill,chosenCostState,chosenCosts)){
@@ -11617,6 +11624,7 @@ function blockRatingFor(unit,category="melee") {
               if(skillHit){
                 const effectTarget=skillTarget;
                 applySkillSecondaryEffects(effectTarget,chosenSkill,enemy,b);
+                applyArbiterSkillTerms(effectTarget,chosenSkill,enemy,b);
                 for(const effect of chosenSkill.statusEffects||[]){
                   if(effectTarget&&Math.random()<=clamp(Number(effect.chance??1),0,1)){
                     try{
