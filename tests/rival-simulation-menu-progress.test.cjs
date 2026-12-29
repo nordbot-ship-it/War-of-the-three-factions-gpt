@@ -158,6 +158,15 @@ test("active world pins are prepared before strategic context and actor state is
   assert.match(runner, /worldRaidState\.currentExpeditionId/);
 });
 
+test("rival diplomacy context carries canonical ORDER country state and applies returned deltas", () => {
+  assert.match(html, /const orderCountries=rivalJsonClone\(world\.order\?\.countries\|\|\{\}\)/);
+  assert.match(html, /for\(const update of delta\.orderCountries\|\|\[\]\)/);
+  assert.match(html, /for\(const update of delta\.namedCountries\|\|\[\]\)/);
+  assert.match(runner, /world\.order\.countries=cloneRivalData\(context\.orderCountries\|\|world\.order\.countries\|\|\{\}\)/);
+  assert.match(runner, /mergeRivalOrderCountryStateIntoContext\(context,simWorld,baseline\)/);
+  assert.match(runner, /mergeRivalDiplomacyStateIntoContext\(context,simWorld\.diplomacy,lordId,baseline\?\.diplomacyCountries\|\|\{\}\)/);
+});
+
 test("daily world scheduler receives only due cohort IDs while off-cohort active participants are pinned", () => {
   assert.match(html, /rivalActorCache=await ensureWorldRivalDemonLordActors\(reportedDay,state\.globalTurn/);
   assert.match(html, /rivalDemonLordIds:rivalActorCache\.rivalDemonLordIds/);
