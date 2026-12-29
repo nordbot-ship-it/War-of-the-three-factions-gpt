@@ -13095,6 +13095,14 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       for(const member of roster){
         const id=String(member.id||"");
         if(!id||member.isShadow===true)continue;
+        if(classIdOfUnit(member)==="shadow_monarch"){
+          const liveOwner=worldShadowOwners.get(id);
+          if(liveOwner&&liveOwner!==member){
+            member.activeShadows=clone(liveOwner.activeShadows||[]);
+            member.unsummonedShadows=clone(liveOwner.unsummonedShadows||[]);
+            if(Number.isFinite(Number(liveOwner.mana)))member.mana=Number(liveOwner.mana);
+          }
+        }
         if(member._raidMemberType==="player"||id==="player"){
           copyCombatCondition(s.player,member);
           if(member.status==="dead"||member.status==="defeated"){s.player.status="dead";s.player.hp=0;}
