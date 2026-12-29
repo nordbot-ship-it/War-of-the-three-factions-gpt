@@ -444,7 +444,7 @@ test("rival shared-world deltas publish contracts, wallets and intelligence once
   const secondActions = E.getRivalDemonLordAvailableActions(second.sim, { remainingAP: 100 });
   assert.equal(secondActions.some(action => action.type === "rival_intel_treaty" &&
     action.countryId === "neighbor" && action.treatyType === "intelligence_supplier"), false,
-    "another Lord must see the active canonical contract and avoid duplicate proposal");
+    "a canonical intelligence-supplier contract remains unique across all Lords");
 
   const relationshipKey = leaderId + "::" + ownerId;
   const expectedRelationship = clone(sim.relationships[relationshipKey]);
@@ -586,6 +586,8 @@ test("rival Open Borders uses its own home country rather than the player's home
     id: "rival-home", name: "Rival Marches", factionAlignment: "chaos", neighborIds: ["neighbor"]
   };
   const leader = sim.world.order.namedAdventurers.governmentHeads[neighbor.leaderId];
+  sim.relationships[leaderId + "::" + sim.player.id] = { trust: 100, bond: 100 };
+  sim.relationships[sim.player.id + "::" + leaderId] = { trust: 100, bond: 100 };
   leader.nationalLeadership.traits.diplomacy = 100;
   leader.nationalLeadership.traits.pragmatism = 100;
   leader.nationalLeadership.traits.greed = 100;
