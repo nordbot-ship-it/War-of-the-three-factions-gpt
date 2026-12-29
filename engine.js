@@ -2649,8 +2649,10 @@
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
       character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
-      character.statProgress[stat]=character.statRanks[stat]==="S"
-        ?0:Math.max(0,Number(character.statProgress[stat])||0);
+      // A class specialization can grant S while the character still has earned
+      // partial progress from the previous class. Preserve it through normalization;
+      // investCharacterStat clears progress only when an S-rank stat is invested again.
+      character.statProgress[stat]=Math.max(0,Number(character.statProgress[stat])||0);
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
   }
