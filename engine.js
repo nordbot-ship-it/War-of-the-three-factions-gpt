@@ -2645,8 +2645,9 @@
       const rank=String(character.statRanks[stat]||character.stats?.[stat]||fallback).toUpperCase();
       character.statRanks[stat]=CHARACTER_STAT_RANKS.includes(rank)?rank:"E";
       character.statInvestment[stat]=Math.max(0,Number(character.statInvestment[stat])||0);
-      character.statProgress[stat]=character.statRanks[stat]==="S"
-        ?0:Math.max(0,Number(character.statProgress[stat])||0);
+      // Keep unspent partial progress even at S: it is progression data, not
+      // a rank-derived value, and future rank-tier expansion may consume it.
+      character.statProgress[stat]=Math.max(0,Number(character.statProgress[stat])||0);
     }
     character.sp=Math.max(0,Number(character.sp)||0);return character;
   }
@@ -2674,7 +2675,6 @@
       character.statProgress[key]-=cost;const next=CHARACTER_STAT_RANKS[CHARACTER_STAT_RANKS.indexOf(rank)+1];
       advancements.push({from:rank,to:next,cost});rank=next;character.statRanks[key]=rank;
     }
-    if(rank==="S")character.statProgress[key]=0;
     const overallRank=syncCharacterOverallRank(character);
     const required=CHARACTER_STAT_ADVANCE_COST[rank]||0;
     return {stat:key,spent:points,remainingSP:character.sp,investment:character.statInvestment[key],statProgress:character.statProgress[key],required,remaining:required?Math.max(0,required-character.statProgress[key]):0,statRank:rank,advancements,overallRank};
