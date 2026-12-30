@@ -8417,3 +8417,34 @@ Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08
 **Validation:** GitHub Actions run [52829181045](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52829181045), rerun attempt: JavaScript syntax checks passed, embedded `dev.html` script syntax passed, and **714 / 714 tests passed, 0 failures**. The first attempt had one known intermittent Aura Knight finisher assertion failure (713 / 714); rerunning the failed job passed the full suite without changing or weakening that unrelated assertion.
 
 **Merge status:** PR #64 remains open and unmerged; no merge was authorized in this conversation.
+
+
+## Current task — Enforce Limited Incursion and preserve explicit story raid roster (2026-12-30)
+
+**Status:** Implemented on branch `fix/raid-12-cap-story-roster-20261230`; awaiting CI and review. Not merged.
+**Baseline:** latest `main` at `8f01bf362ff3980b8a137c9124790d643ed34398`.
+
+### Confirmed requirements
+1. The Limited Incursion special condition (`invader_limit_12`) is a hard maximum of 12 invading combatants for every dungeon encounter, including development/test raids and any raid carrying legacy override flags.
+2. The TEST-tab named story-character raid summons only the eight authoritative story-character snapshots and must not bypass dungeon invader restrictions.
+3. If a caller explicitly supplies a custom roster, default party size is based on that roster's length rather than the generic 100-invader default.
+4. An explicitly supplied empty roster is an error; it must never fall back to generic unnamed enemies.
+5. Normal encounters without a supplied roster retain generic invader generation, capped by the active special condition.
+6. Do not change save formats, schema versions, migrations, or ordinary character progression.
+
+### Acceptance criteria
+- With Limited Incursion active, ordinary generic Start Battle creates exactly 12 or fewer enemies (12 for the standard default party).
+- With Limited Incursion active, a custom roster larger than 12 is truncated to 12, even if legacy override flags are passed.
+- The normal story raid passes the eight snapshots without any restriction-bypass flags and produces exactly those eight named story characters.
+- Empty explicit rosters fail visibly and create no generic enemies.
+- Browser cache keys are bumped so phone and desktop clients request the corrected scripts.
+- Focused tests, JS syntax checks, embedded UI syntax checks, and full configured CI suite pass.
+- No save/schema/migration changes.
+
+### Planned files
+- `engine.js`: make the 12-invader condition authoritative; size custom deployments from the supplied roster; reject explicitly empty rosters; generate generic fallbacks only when no roster was supplied.
+- `dev.html`: remove the story-raid restriction bypass and bump engine/helper cache keys.
+- `index.html`: bump dungeon iframe cache key.
+- `tests/named-story-character-raid.test.cjs`, `tests/named-character-portraits.test.cjs`: add hard-cap, empty-roster, story roster, and cache regression coverage.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record requirements, implementation, tests, and merge status.
+
