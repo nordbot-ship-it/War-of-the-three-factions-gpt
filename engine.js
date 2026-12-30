@@ -7099,7 +7099,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function finishDemonLordIntelOperation(s,operation){
     const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),observerKnowledge=Math.round((vassalKnowledge+demonLordKnowledge)/2),targetKnowledge=demonLordIntelTargetKnowledgeIndex(s,operation),knowledge=intelligenceKnowledgeOutcome(observerKnowledge,targetKnowledge,operation.durationDays),protection=operation.targetType==="country"?Math.max(0,Number(ensureCountryCounterIntelligence(s,operation.targetId).informationProtection)||0):0,level=knowledge.intelligenceLevel,confidence=knowledge.confidence,facts=applyIntelligenceProtectionToFacts(collectDemonLordTargetFacts(s,operation,level,confidence),protection);
-    const detection=operation.targetType==="country"&&(operation.disguiseAsHuman===true||operation.method==="infiltration"||operation.method==="informant")?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.targetId,agent:v,operation,random:operation.detectionRandom}):null;
+    const detection=operation.targetType==="country"&&(operation.disguiseAsHuman===true||operation.method==="infiltration"||operation.method==="informant")?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.targetId,agent:v,operation:{...operation,agentIntelFacts:facts},random:operation.detectionRandom}):null;
     if(detection)operation.counterIntelResolution=clone(detection);
     const summary=operation.actorName+" returned from a "+operation.durationDays+"-day "+operation.method+" expedition to "+operation.targetName+". The report contains "+facts.length+" observed fact(s); unvisited or unidentified details remain unknown."+(detection&&detection.outcome!=="Unknown"?" Counter-intelligence outcome: "+detection.outcome+".":"");
     const report=addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,intelligenceLevel:level,observerKnowledgeRank:knowledge.observerKnowledgeRank,targetKnowledgeRank:knowledge.targetKnowledgeRank,knowledgeAdvantage:knowledge.knowledgeAdvantage,targetType:operation.targetType,targetId:operation.targetId,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)});
@@ -7453,7 +7453,7 @@ function blockRatingFor(unit,category="melee") {
     const targetLord=operation.targetType==="demonLord"||(operation.targetSnapshot&&(operation.targetSnapshot.isDemonLord===true||operation.targetSnapshot.ownerFaction==="chaos"||operation.targetSnapshot.ownerDemonLordId));
     const protection=targetLord?getDemonLordCounterIntelligenceProfileFromSnapshot(s,operation.targetSnapshot||{}).informationProtection:0;
     const facts=applyIntelligenceProtectionToFacts(collectOrderTargetFacts(s,operation,level,confidence),protection);
-    const detection=targetLord?resolveCounterIntelligenceDetection(s,{attackerType:"order",defenderType:"demonLord",agent:party||{},operation:{...operation,agentFaction:registry.countries[operation.countryId]?.alignment||registry.countries[operation.countryId]?.faction||registry.countries[operation.countryId]?.side||"ORDER"},targetSnapshot:operation.targetSnapshot,random:operation.detectionRandom}):null;
+    const detection=targetLord?resolveCounterIntelligenceDetection(s,{attackerType:"order",defenderType:"demonLord",agent:party||{},operation:{...operation,agentFaction:registry.countries[operation.countryId]?.alignment||registry.countries[operation.countryId]?.faction||registry.countries[operation.countryId]?.side||"ORDER",agentIntelFacts:facts},targetSnapshot:operation.targetSnapshot,random:operation.detectionRandom}):null;
     if(detection)operation.counterIntelResolution=clone(detection);
     if(party){party.status="active";delete party.intelMissionId;party.lastIntelMissionTurn=s.meta.turn;}
     for(const id of operation.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=true;}
@@ -7731,6 +7731,7 @@ function blockRatingFor(unit,category="melee") {
       employerId:["Employer Identified","Network Exposed"].includes(result.outcome)?String(operation.owner==="demonLord"?(operation.ownerDemonLordId||operation.ownerFaction||"Chaos"):(operation.countryId||operation.agentFaction||"ORDER")):null,
       status:"exposed",identified:["Agent Identified","Network Exposed"].includes(result.outcome),
       bodyRankIndex:agent.bodyRankIndex,knowledgeRankIndex:agent.knowledgeRankIndex,
+      agentIntelFacts:(Array.isArray(operation.agentIntelFacts)?clone(operation.agentIntelFacts):Array.isArray(operation.targetSnapshot?.facts)?clone(operation.targetSnapshot.facts):[]).slice(0,30),
       captureChance:null,interrogationReportId:null
     };
     ci.exposures.unshift(exposure);if(ci.exposures.length>30)ci.exposures.length=30;
@@ -7942,7 +7943,7 @@ function blockRatingFor(unit,category="melee") {
       const dossier=owner.dossiers.demonLords[dossierKey]||(owner.dossiers.demonLords[dossierKey]={id:dossierKey,name:operation.ownerDemonLordName||"Unknown Demon Lord",level:0,facts:[]});
       dossier.facts=Array.isArray(dossier.facts)?dossier.facts:[];
       if(!dossier.facts.some(fact=>fact.operationId===operation.id)){dossier.facts.push({...falseClaim,targetType:"misinformation"});if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);}
-      dossier.level=Math.max(Number(dossier.level)||0,1);dossier.confidence=falseClaim.confidence;dossier.lastUpdatedTurn=s.meta?.turn||1;
+      dossier.level=Math.max(Number(dossier.level)||0,1);dossier.confidence=Math.max(Number(dossier.confidence)||0,falseClaim.confidence);dossier.lastUpdatedTurn=s.meta?.turn||1;
     }else{
       stored=addDemonLordIntelReport(s,report);
       const root=ensureIntelligenceSystems(s),dossierKey=String(operation.countryId||"unknown-country");
@@ -7950,7 +7951,7 @@ function blockRatingFor(unit,category="melee") {
       const dossier=root.demonLord.dossiers.countries[dossierKey]||(root.demonLord.dossiers.countries[dossierKey]={id:dossierKey,name:operation.countryName||dossierKey,level:0,facts:[]});
       dossier.facts=Array.isArray(dossier.facts)?dossier.facts:[];
       if(!dossier.facts.some(fact=>fact.operationId===operation.id)){dossier.facts.push({...falseClaim,targetType:"misinformation"});if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);}
-      dossier.level=Math.max(Number(dossier.level)||0,1);dossier.confidence=falseClaim.confidence;dossier.lastUpdatedTurn=s.meta?.turn||1;
+      dossier.level=Math.max(Number(dossier.level)||0,1);dossier.confidence=Math.max(Number(dossier.confidence)||0,falseClaim.confidence);dossier.lastUpdatedTurn=s.meta?.turn||1;
     }
     if(v&&v.intelMissionId===operation.id){delete v.intelMissionId;v.fieldLocation={type:"home"};}
     if(party){party.status="active";delete party.counterIntelMissionId;party.lastMisinformationTurn=s.meta?.turn||1;}
@@ -8038,6 +8039,14 @@ function blockRatingFor(unit,category="melee") {
       if(outcome.intelligenceLevel>=3)facts.push({key:"agent_affiliation",value:exposure.agentFaction||"Unknown affiliation"});
       if(outcome.intelligenceLevel>=4&&exposure.employerIdentified)facts.push({key:"agent_employer",value:exposure.employerId||"Unknown employer"});
       if(outcome.intelligenceLevel>=5&&exposure.operationId)facts.push({key:"agent_operation",value:exposure.operationId});
+      const alreadyKnown=new Set(facts.map(fact=>fact.key));
+      for(const fact of (exposure.agentIntelFacts||[])){
+        const requiredDepth=Math.max(1,Math.floor(Number(fact.level)||1)),key=String(fact.key||"");
+        if(key&&requiredDepth<=outcome.intelligenceLevel&&!alreadyKnown.has(key)){
+          facts.push({key,value:fact.value,source:fact.source||exposure.agentName||"Captured agent",turn:fact.turn||exposure.turn,confidence:fact.confidence||outcome.confidence,verified:false});
+          alreadyKnown.add(key);
+        }
+      }
       const report={type:"counter_intelligence_interrogation",title:(agent.name||"Agent")+" interrogation",summary:"Interrogation produced "+facts.length+" supported fact(s) at Knowledge depth "+outcome.intelligenceLevel+".",source:defenderType==="country"?"National counter-intelligence":"Demon Lord counter-intelligence",sourceType:"counter-intelligence interrogation",confidence:outcome.confidence,verified:false,intelligenceLevel:outcome.intelligenceLevel,observerKnowledgeRank:outcome.observerKnowledgeRank,targetKnowledgeRank:outcome.targetKnowledgeRank,knowledgeAdvantage:outcome.knowledgeAdvantage,facts,targetType:"agent",targetId:exposure.agentId,staleAfterTurns:90};
       const stored=defenderType==="country"?addOrderIntelReport(s,defenderId,report):addDemonLordIntelReport(s,report);
       exposure.interrogationReportId=stored.id;exposure.interrogatedTurn=s.meta?.turn||1;
