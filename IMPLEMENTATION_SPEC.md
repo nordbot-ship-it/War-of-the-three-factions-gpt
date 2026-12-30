@@ -1,3 +1,65 @@
+## Current task — Correct Adventurer spawn ranks, refreshed Known Parties intelligence, and named portraits (2026-12-30)
+
+**Status:** Approved; implementation in progress on `fix/world-intel-spawn-portraits-20261230`.
+**Baseline:** latest `main` at `c283c306f733d7a39580c311f06f3027b5a81a5b` (PR #66 is merged).
+**Authorization:** User approved the combined implementation scope in this conversation. Work is limited to the initial spawn-rank guard, normal class progression integrity, Reveal All World Intel refresh, and rendering existing named-character portraits in Known Parties and Dungeon Adventuring Parties.
+
+### User-specified requirements
+
+1. New world initialization must create exactly one S-class government head per country. Ordinary generated Adventurers must start no higher than A class and must never start as S, S+, SS, or SSR. The actual catalogue class selected for a new character must agree with the stored `classRank`; validate the class definition rather than trusting a copied display field. This is a creation-time rule only: preserve legitimate later specialization and explicit story-character promotions.
+2. Do not grant XP merely because the world advances a turn. When a character actually gains enough XP to level up, normal progression should run and grant the applicable skill milestones/specialization. The TEST level presets should exercise the same progression system and synchronize the level/progression fields for the full set of registered named Adventurers and country heads.
+3. `Reveal All World Intel` must read current registry data every time and refresh the matching fact values in existing dossiers. A repeated reveal after a character levels up or changes class must not leave an older level/class fact ahead of the new one. A fresh game with characters raised to level 50 before the first reveal must also expose the current level/class on the first reveal.
+4. Diplomacy > Known Parties and Dungeon > Adventuring Parties must render the existing PNG portraits for the corresponding named story characters. Portrait identity must be grounded in the registered `storyCharacterKey` (or the exact `registry.storyCharacters` mapping by character ID), never inferred from display name, class, race, or similarity. Unknown characters and characters without supplied art keep the existing star/diamond placeholder.
+5. Keep the existing dossier-based intelligence visibility model. Known Parties continues to display the dossier's confirmed member information, not a live member registry. A reveal operation updates dossiers; the display must not silently consult live character stats to bypass intelligence.
+6. Preserve all other progression, combat, roster, diplomacy, and portrait-selection behavior. Preserve existing story-only portrait mappings and level-sensitive Tang San art selection.
+
+### Confirmed boundaries and exclusions
+
+- World-turn advancement alone does not grant character XP; this must remain unchanged.
+- Do not rewrite class catalogue files, class-skill profiles, authored stat-rank profiles, or the overall-rank calculation in this task. The spawn guard applies to the actual selected class definition and its stored class-rank fields. If derived `overallRank` from an authored stat profile disagrees, do not silently mutate the authored profile as part of this task.
+- Preserve normal post-spawn class specialization and registered story-character promotion rules. Do not globally cap later character progression at A or S.
+- No save schema/version changes, migrations, save compatibility layer, or historical-save reconstruction. Updating existing dossier fact values is an in-place refresh of the current dossier structure.
+- No edits to creature/class catalogue data, stat-investment profiles, combat XP formulas, strategic turn XP, guild intelligence ownership, or unrelated gameplay systems.
+- Do not change `DESIGN_DECISIONS.md`; this is a scoped correction to current implementations, not a new project-wide rule.
+
+### Repository-verified implementation gaps to address
+
+- `engine.js` selects a requested class from `adventurerClassRoster(classRank)` but only validates the rank postcondition for explicitly requested story classes. Add the same authoritative postcondition for random selection and ensure government-head and field-character creation preserve the one-S-head / F-A-field split.
+- `levelUpCharacter` skips `GameSkillSystem.advance` when a character's progression object or current class mapping is missing, and the test-level helper falls back to label-only synchronization when it cannot resolve a class. Harden these paths so valid registered Adventurers initialize/advance using their actual catalogue class; fail clearly when the required class definition is invalid rather than silently claiming progression succeeded.
+- `debugUpsertDossier` currently appends a new fact when a key's value changes. Make current Reveal All values authoritative per fact key so a dossier cannot retain multiple conflicting level/class values; preserve unrelated facts not refreshed by the reveal.
+- `index.html` handles the parent/iframe reveal request but does not explicitly refresh the open Diplomacy view after successful dossier mutation. Ensure the active Known Parties view is re-rendered from the updated dossier after reveal completion.
+- `diplomacy-ui.js` renders a hard-coded star/diamond for every dossier member. Include the registered story key in the confirmed dossier facts, preserve it while parsing/merging member records, and render an image only through the central stable-key portrait resolver. The parent page must load that helper before Diplomacy UI uses it.
+- `dev.html` already uses the central portrait helper for Adventuring Parties, but legacy/incomplete mapped records can lack the redundant per-character story key. Resolve the key through the exact `registry.storyCharacters` ID mapping for those tiles without matching by name.
+
+### Acceptance criteria
+
+- For every newly initialized country: there is exactly one government head, its catalogue class rank and stored `classRank` are both S, and every ordinary field Adventurer has a catalogue class rank and stored `classRank` in F-A. No new class selection can silently return a mismatched catalogue rank. Later level-up/story specializations continue to work.
+- Level-up progression tests verify active/passive milestones and specialization on actual XP awards and TEST level presets. Advancing a world turn alone does not change character XP.
+- Tests cover an already-levelled registry before the first Reveal All, a second Reveal All after level/class changes, and dossier values showing exactly one current value per fact key.
+- The iframe-to-parent Reveal All flow refreshes the already-open Known Parties UI from updated dossier facts without changing the rule that ordinary rendering uses dossier facts only.
+- Available story portraits render as `<img>` in both Known Parties and Dungeon Adventuring Parties when the dossier/registry confirms the exact stable story identity. Names without registered art and ordinary same-name Adventurers continue to show placeholders.
+- Existing Tang San pre/post-50 selection, Long Haochen mapping, hostile raid roster, unrelated class stat profiles, and normal world-turn XP behavior remain unchanged.
+- Focused Node tests, JavaScript syntax checks, embedded `index.html`/`dev.html` syntax checks, and the configured full CI suite pass.
+- No save schema/version migration or edits to authored class/stat profile sources.
+
+### Planned files
+
+- `engine.js`: authoritative creation-time class-rank postcondition; robust XP level-up progression initialization; current-value dossier fact upsert; include stable story-character identity in Reveal All member facts.
+- `named-story-character-roster.js`: ensure TEST level changes advance the existing class progression system instead of silently falling back when the source class definition is unavailable.
+- `diplomacy-ui.js`: preserve dossier member IDs/story keys and render existing portrait images only from confirmed dossier identity.
+- `dev.html`: resolve portraits for mapped story members using the registry's exact ID-to-key mapping; bump the helper cache key.
+- `named-character-portraits.js`: bump the shared resolver cache version only; preserve all current mappings.
+- `index.html`: load the portrait resolver in the parent context, refresh Diplomacy after successful Reveal All, and bump changed browser asset cache keys.
+- `diplomacy.css`: size/fit the portrait image in Known Parties member rows.
+- Focused tests in `tests/named-adventurers.test.cjs`, `tests/named-story-character-raid.test.cjs`, `tests/diplomacy-party-roster.test.cjs`, and `tests/named-character-portraits.test.cjs`; update the workflow test list only if a new test file is added.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`.
+
+### Save impact
+
+No persisted schema or save version changes. Reveal All updates the existing dossier fact list in place, keeping the same dossier records and unrelated facts. No new required save fields are introduced; the story key is added only to newly generated intelligence facts and is optional for older dossiers.
+
+---
+
 ## Current task — Named Adventurer test-level synchronization, combat class inspection, and Diplomacy searches (2026-12-30)
 
 **Status:** Implemented on `fix/named-adventurer-levels-diplomacy-search-20261230` (PR #66); the configured CI suite passed 722 / 722 tests on commit `a412cafc9ef300ab4c7424a4f4fc7b20cf6450be`. PR remains unmerged.
