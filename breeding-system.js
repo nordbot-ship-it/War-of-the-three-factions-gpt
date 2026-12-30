@@ -421,8 +421,9 @@
     source:"Vassal field intelligence",sourceType:"vassal expedition",confidence:75,verified:false,intelligenceLevel:1,
     targetType:"prisoner",targetId:String(prisoner?.id||id),facts:[{key:"forced_breeding_incident",value:"Confirmed forced hybrid breeding.",source:"Vassal field intelligence",turn:state.meta?.turn||1,confidence:75,verified:false,incidentId:incident.id}]});
   }
-  if(engine?.adjustRelationship&&incident.responsibleDemonLordId&&String(incident.responsibleDemonLordId)!==String(ownerId)){
-   try{engine.adjustRelationship(state,String(ownerId),incident.responsibleDemonLordId,{trust:-50,bond:-30},"The Demon Lord discovered that its captive was being forcibly bred.");}catch(error){}
+  if(incident.responsibleDemonLordId&&String(incident.responsibleDemonLordId)!==String(ownerId)){
+   try{engine?.adjustRelationship?.(state,String(ownerId),incident.responsibleDemonLordId,{trust:-50,bond:-30},"The Demon Lord discovered that its captive was being forcibly bred.");}catch(error){}
+   try{engine?.adjustDiplomacyFear?.(state,String(ownerId),incident.responsibleDemonLordId,25);}catch(error){}
   }
   if(engine?.addEvent)engine.addEvent(state,"intelligence","A Demon Lord discovered forced breeding of "+incident.captiveName+". A severe relationship penalty was recorded.",{ownerId,incidentId:incident.id});
   return incident;
