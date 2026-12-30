@@ -211,3 +211,77 @@ test("a Demon Lord stores the opposing country's witnessed battle report in its 
   assert.equal(stored.targetId, "source");
   assert.ok(after.trust < before.trust);
 });
+
+
+test("the main world autoresolver automatically delivers a surviving country's Demon Lord encounter", () => {
+  const { state, registry } = createState();
+  const country = registry.countries.source;
+  const party = registry.parties[country.partyIds[0]];
+  const leaderId = country.leaderId;
+  const beforeFear = E.getDiplomacyRelation(state, leaderId, "player").fear;
+  const attackerMembers = Array.from({ length: 12 }, (_, index) => ({
+    id: "world-witness-" + index,
+    name: "Border Guard " + index,
+    isAdventurer: true,
+    isNamedAdventurer: true,
+    faction: "order",
+    countryId: "source",
+    rank: "S",
+    overallRank: "S",
+    classRank: "S",
+    level: 100,
+    count: 100,
+    hp: 100000,
+    maxHp: 100000,
+    baseDamage: 5000,
+    damage: 5000,
+    statRanks: { Body: "S", Power: "S", Magic: "S", Mana: "S", Knowledge: "S" },
+    stats: { Body: "S", Power: "S", Magic: "S", Mana: "S", Knowledge: "S" },
+    status: "active"
+  }));
+  const demonLord = {
+    ...state.player,
+    id: "player",
+    name: "The Unseen Lord",
+    isDemonLord: true,
+    isLeader: true,
+    rank: "E",
+    overallRank: "E",
+    level: 1,
+    hp: 100,
+    maxHp: 100,
+    baseDamage: 5,
+    damage: 5,
+    status: "active"
+  };
+
+  const result = E.resolveWorldRaidBattle(state, {
+    operation: { id: "auto-witnessed-demon-lord-battle", mission: "demon_party_hunt" },
+    attackerPartyId: party.id,
+    attackerParty: party,
+    attackerName: party.name,
+    attackerCountryId: country.id,
+    attackerCountryName: country.name,
+    attackerLeaderId: attackerMembers[0].id,
+    attackerMembers,
+    defenderParty: { id: "player", name: demonLord.name },
+    defenderLeaderId: "player",
+    defenderMembers: [demonLord],
+    targetKind: "party",
+    targetSite: { id: "demon-lord-front", tileId: "demon-lord-front", name: "Demon Lord's Front" },
+    targetName: "Demon Lord's Front",
+    mission: "demon_party_hunt",
+    random: () => 0.5
+  });
+
+  const afterFear = E.getDiplomacyRelation(state, leaderId, "player").fear;
+  const stored = state.world.intelligence.order.countries.source.reports.find(
+    item => item.worldBattleId === result.battleReport.worldBattleId
+  );
+
+  assert.ok(result.battleReport.attackerWitnesses > 0, "the overpowering force should leave witnesses");
+  assert.equal(result.battleReport.defenderDemonLordId, "player");
+  assert.ok(stored, "the autoresolver should deliver the report without a separate caller");
+  assert.equal(stored.targetType, "demon_lord");
+  assert.ok(afterFear > beforeFear, "the report should increase Fear even when the country wins");
+});
