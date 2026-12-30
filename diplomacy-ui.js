@@ -1,7 +1,7 @@
 (function(){
  "use strict";
  const byId=id=>document.getElementById(id);
- let selectedCountryId=null,activeTab="overview",searchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false,preserveCountryOnNextEnter=false,pendingIntelQuote=null,intelTradeDirection="buy",intelTradeCurrency="silver",intelTradeTarget="";
+ let selectedCountryId=null,activeTab="overview",countrySearchText="",partySearchText="",demonLordSearchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false,preserveCountryOnNextEnter=false,pendingIntelQuote=null,intelTradeDirection="buy",intelTradeCurrency="silver",intelTradeTarget="";
  const countryOrder=["neutral","chaos","order"];
  const label=value=>String(value??"—").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
  const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -80,8 +80,9 @@
    })||null,facts=latestIntelFacts(dossier);
    const identity=facts.find(f=>f.key==="country_identity");
    const dc=diplomacy?.countries?.[id]||{};
+   const originFact=facts.find(f=>f.key==="country_origin");
    return {...map,...record,id,name:String(identity?.value||""),displayName:String(identity?.value||""),
-    origin:"",population:{},territoryIds:[],
+    origin:String(originFact?.value||""),population:{},territoryIds:[],
     leaderId:record.leaderId||record.governmentHeadId||null,
     factionAlignment:factionOf(dc.factionAlignment||record.factionAlignment||"neutral"),diplomatic:dc,
     intelDossier:dossier,intelFacts:facts,intelName:String(identity?.value||"")};
@@ -89,7 +90,8 @@
   const knownDemonLords=Object.entries(demonLordDossiers).map(([id,dossier])=>{
    const facts=latestIntelFacts(dossier),identity=facts.find(f=>f.key==="demon_lord_identity");
    const factValue=key=>facts.find(f=>f.key===key)?.value||"";
-   return {id:String(id),name:String(identity?.value||dossier.name||id),race:factValue("demon_lord_race"),
+   const tileMatch=String(id).match(/^rival-demon-lord:(.+)$/i);
+   return {id:String(id),name:String(identity?.value||dossier.name||id),tileId:tileMatch?tileMatch[1]:"",race:factValue("demon_lord_race"),
     level:factValue("demon_lord_level"),rank:factValue("demon_lord_rank"),status:factValue("demon_lord_status"),dossier,facts};
   }).filter(item=>item.name).sort((a,b)=>a.name.localeCompare(b.name));
   const surrenderOffers=Object.values(outer?.world?.expeditions?.scheduler?.pendingDemonLordSurrenders||{})
@@ -233,7 +235,10 @@
   if(target)target.innerHTML=coins.map(([name,amount,icon])=>'<span class="dip-resource" aria-label="'+esc(name)+': '+esc(formatAmount(amount))+'"><img class="dip-resource-icon" src="https://cdn.jsdelivr.net/gh/nordbot-ship-it/War-of-the-three-factions-gpt@main/assets/icons/'+icon+'.png?v=diplomacy-coins-1" alt=""><b>'+esc(formatAmount(amount))+'</b></span>').join("");
  }
  function renderCountryList(ctx,selected){
-  const list=byId("diplomacyCountryList"),visible=ctx.countries.filter(c=>c.name.toLowerCase().includes(searchText));
+  const term=countrySearchText;
+  const list=byId("diplomacyCountryList"),visible=ctx.countries.filter(c=>
+   (String(c.name||"")+" "+String(c.origin||"")).toLowerCase().includes(term)
+  );
   if(!list)return;
   if(!visible.length){list.innerHTML='<div class="dip-empty">No identified countries match that search. Your character only sees countries confirmed by field intelligence.</div>';return}
   list.innerHTML=visible.sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
@@ -427,10 +432,22 @@
   }
   return [...byName.values()].map(member=>({...member,isLeader:!!leaderKey&&member.name.toLocaleLowerCase()===leaderKey}));
  }
+ function partySearchTerms(party){
+  const facts=Array.isArray(party?.facts)?party.facts:[];
+  const leaderField=String(partyFactValue(facts,"party_leader")||"");
+  const leaderName=(leaderField.split(" · ")[0]||String(partyFactValue(facts,"leader_identity")||"")).trim();
+  const leaderFacts={
+   className:partyFactValue(facts,"leader_class"),
+   classRank:partyFactValue(facts,"leader_class_rank"),
+   level:partyFactValue(facts,"leader_level")
+  };
+  const members=knownPartyRoster(facts,leaderName,leaderFacts);
+  return [party?.name||"",...members.map(member=>member.name)].join(" ").toLocaleLowerCase();
+ }
  function renderKnownParties(ctx){
   const parties=ctx.knownParties||[];
-  if(!parties.length)return '<div class="dip-panel"><div class="dip-empty">No adventurer parties have been positively identified by your character yet. Parties appear here only after a field report confirms their identity.</div></div>';
-  const cards=parties.map(p=>{
+  const visible=parties.filter(party=>partySearchTerms(party).includes(partySearchText));
+  const cards=visible.map(p=>{
    const facts=Array.isArray(p.facts)?p.facts:[],level=Math.max(1,Number(p.dossier?.level)||1);
    const confidence=Math.max(0,Number(p.dossier?.confidence)||0);
    const partySize=partyFactValue(facts,"party_size");
@@ -462,7 +479,10 @@
    const leaderLine=leaderName?'<p class="dip-party-leader-line"><strong>Party leader:</strong> '+esc(leaderName)+'</p>':"";
    return '<article class="dip-party-card"><div class="dip-party-card-heading"><div><h3>'+esc(p.name)+'</h3>'+(meta?'<div class="dip-subtitle">'+esc(meta)+'</div>':'')+'<div class="dip-subtitle">Intelligence level '+level+'/5 · '+number(confidence)+'% confidence</div></div></div>'+leaderLine+(memberCards?'<div class="dip-party-member-grid">'+memberCards+'</div>':'<div class="dip-empty">No individual member identities have been confirmed in this dossier.</div>')+'</article>';
   }).join("");
-  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Adventurer Parties</h2><span class="dip-approval">'+number(parties.length)+' identified</span></div><div class="dip-section"><div class="dip-party-list">'+cards+'</div></div></div>';
+  const emptyMessage=partySearchText
+   ?"No identified parties or character names match that search."
+   :"No adventurer parties have been positively identified by your character yet. Parties appear here only after a field report confirms their identity.";
+  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Adventurer Parties</h2><span class="dip-approval">'+number(visible.length)+' of '+number(parties.length)+' identified</span></div><div class="dip-section"><input class="dip-country-search" id="dipPartySearch" type="search" placeholder="Search party or character name" value="'+esc(partySearchText)+'" aria-label="Search known parties and identified characters"></div><div class="dip-section"><div class="dip-party-list">'+(cards||'<div class="dip-empty">'+emptyMessage+'</div>')+'</div></div></div>';
  }
  function renderCountryActions(ctx,country){
   return '<div class="dip-panel"><div class="dip-panel-heading"><h3>Diplomatic Actions</h3><span class="dip-approval">'+number(ctx.inner?.player?.ap||0)+' AP available</span></div><div class="dip-section">'+renderActions(ctx,country)+'</div></div>'+
@@ -494,19 +514,27 @@
    '<button type="button" class="dip-button-danger" data-dip-surrender="decline" data-offer-id="'+esc(offer.id)+'">Decline &amp; Execute</button></div></div>'
   ).join("");
   const known=ctx.knownDemonLords||[];
-  const knownRows=known.map(lord=>{
+  const visible=known.filter(lord=>
+   (String(lord.name||"")+" "+String(lord.tileId||"")).toLowerCase().includes(demonLordSearchText)
+  );
+  const knownRows=visible.map(lord=>{
    const terminal=["dead","defeated","vassalized","surrendered","inactive"].includes(String(lord.status||"").toLowerCase());
+   const tileLabel=lord.tileId?' · Tile '+esc(lord.tileId):"";
    return '<div class="dip-list-row"><div><strong>'+esc(lord.name)+'</strong><p>'+
     esc(lord.race||"Race unknown")+' · '+(lord.rank?esc(lord.rank)+' rank · ':"")+
-    (lord.level?"Level "+esc(lord.level):"Level unknown")+
+    (lord.level?"Level "+esc(lord.level):"Level unknown")+tileLabel+
     (lord.status?" · "+esc(lord.status):"")+'</p></div>'+
     '<button type="button" data-dip-surrender="offer" data-lord-id="'+esc(lord.id)+'" '+(terminal?'disabled':'')+'>Offer Surrender</button></div>';
   }).join("");
-  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Incoming Surrender Offers</h2><span class="dip-approval">'+number(incoming.length)+' pending</span></div><div class="dip-section">'+
-   (offerRows||'<div class="dip-empty">No Demon Lords have offered to surrender to you.</div>')+
-   '</div></div><div class="dip-panel"><div class="dip-panel-heading"><h2>Known Demon Lords</h2><span class="dip-approval">'+number(known.length)+' identified</span></div><div class="dip-section">'+
+  const emptyMessage=demonLordSearchText
+   ?"No identified Demon Lords or tile numbers match that search."
+   :"No rival Demon Lords have been identified yet. Complete a Demon Lord intelligence report first.";
+  return '<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Demon Lords</h2><span class="dip-approval">'+number(visible.length)+' of '+number(known.length)+' identified</span></div><div class="dip-section">'+
+   '<input class="dip-country-search" id="dipDemonLordSearch" type="search" placeholder="Search Demon Lord name or tile number" value="'+esc(demonLordSearchText)+'" aria-label="Search known Demon Lords by name or tile number">'+
    '<p class="dip-subtitle">Only Demon Lords identified through your character’s intelligence records are shown here. You can offer your own surrender to a known rival.</p>'+
-   (knownRows||'<div class="dip-empty">No rival Demon Lords have been identified yet. Complete a Demon Lord intelligence report first.</div>')+
+   (knownRows||'<div class="dip-empty">'+emptyMessage+'</div>')+
+   '</div></div><div class="dip-panel"><div class="dip-panel-heading"><h2>Incoming Surrender Offers</h2><span class="dip-approval">'+number(incoming.length)+' pending</span></div><div class="dip-section">'+
+   (offerRows||'<div class="dip-empty">No Demon Lords have offered to surrender to you.</div>')+
    '</div></div>';
  }
  function render(ctxOverride){
@@ -521,7 +549,7 @@
   content.innerHTML=pendingFlash+
    '<div class="dip-tabs"><button class="dip-tab '+(activeTab==="overview"?"active":"")+'" data-dip-tab="overview">Overview</button><button class="dip-tab '+(activeTab==="war"?"active":"")+'" data-dip-tab="war">War</button><button class="dip-tab '+(activeTab==="countries"?"active":"")+'" data-dip-tab="countries">Known Countries</button><button class="dip-tab '+(activeTab==="parties"?"active":"")+'" data-dip-tab="parties">Known Parties</button><button class="dip-tab '+(activeTab==="demonlords"?"active":"")+'" data-dip-tab="demonlords">Demon Lords</button><button class="dip-tab '+(activeTab==="negotiations"?"active":"")+'" data-dip-tab="negotiations">Negotiations</button><button class="dip-tab '+(activeTab==="history"?"active":"")+'" data-dip-tab="history">History</button></div>'+
    (activeTab==="overview"?renderOverview(ctx):activeTab==="war"?'<section id="warManagementPanel" aria-label="War Management"></section>':activeTab==="parties"?renderKnownParties(ctx):activeTab==="demonlords"?renderDemonLords(ctx):activeTab==="negotiations"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · Pending Offers</h2></div><div class="dip-section">'+renderProposals(ctx,null)+'</div></div>':activeTab==="history"?'<div class="dip-panel"><div class="dip-panel-heading"><h2>Known Diplomacy · History</h2></div><div class="dip-section">'+renderHistory(ctx,null)+'</div></div>':
-   '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Known Countries</h2><span class="dip-approval">'+number(ctx.countries.length)+'</span></div><div class="dip-section"><input class="dip-country-search" id="dipCountrySearch" placeholder="Search identified countries" value="'+esc(searchText)+'"></div><div class="dip-country-list" id="diplomacyCountryList"></div></div><div class="dip-main">'+(country?renderCountryProfile(ctx,country)+renderCountryActions(ctx,country)+renderInboundAndEvents(ctx,country):'<div class="dip-empty">Your character has not identified any countries yet. Use the Intel tab to send a field expedition; confirmed countries will appear here when reports return.</div>')+'</div></div>');
+   '<div class="dip-layout"><div class="dip-panel"><div class="dip-panel-heading"><h2>Known Countries</h2><span class="dip-approval">'+number(ctx.countries.length)+'</span></div><div class="dip-section"><input class="dip-country-search" id="dipCountrySearch" type="search" placeholder="Search identified countries" aria-label="Search known countries by name or origin" value="'+esc(countrySearchText)+'"></div><div class="dip-country-list" id="diplomacyCountryList"></div></div><div class="dip-main">'+(country?renderCountryProfile(ctx,country)+renderCountryActions(ctx,country)+renderInboundAndEvents(ctx,country):'<div class="dip-empty">Your character has not identified any countries yet. Use the Intel tab to send a field expedition; confirmed countries will appear here when reports return.</div>')+'</div></div>');
   if(activeTab==="countries")renderCountryList(ctx,country);
   bindContent(content);
   if(activeTab==="overview"||activeTab==="war")window.renderWarManagementPanel?.();
@@ -575,22 +603,28 @@
   if(target)target.onchange=()=>{intelTradeTarget=target.value;pendingIntelQuote=null;render();};
   const currency=content.querySelector("#dipIntelCurrency");
   if(currency)currency.onchange=()=>{intelTradeCurrency=currency.value;pendingIntelQuote=null;render();};
-  const search=content.querySelector("#dipCountrySearch");
-  if(search)search.oninput=()=>{
-   const start=search.selectionStart,end=search.selectionEnd;
-   searchText=search.value.toLowerCase();
-   const selected=getSelected(getContext());
-   renderCountryList(getContext(),selected);
-   const replacement=byId("dipCountrySearch");if(replacement){replacement.focus();replacement.setSelectionRange(start,end)}
+  const bindLiveSearch=(id,setValue)=>{
+   const search=content.querySelector("#"+id);
+   if(!search)return;
+   search.oninput=()=>{
+    const start=search.selectionStart,end=search.selectionEnd;
+    setValue(String(search.value||"").toLowerCase());
+    render();
+    const replacement=byId(id);
+    if(replacement){replacement.focus();if(start!==null&&end!==null)replacement.setSelectionRange(start,end);}
+   };
   };
+  bindLiveSearch("dipCountrySearch",value=>{countrySearchText=value;});
+  bindLiveSearch("dipPartySearch",value=>{partySearchText=value;});
+  bindLiveSearch("dipDemonLordSearch",value=>{demonLordSearchText=value;});
  }
  function enter(){
   if(preserveCountryOnNextEnter){preserveCountryOnNextEnter=false;return;}
-  activeTab="overview";searchText="";flashMessage="";flashError=false;
+  activeTab="overview";countrySearchText="",partySearchText="",demonLordSearchText="";flashMessage="";flashError=false;
  }
  function openCountry(countryId){
   const ctx=getContext(),id=String(countryId);
-  preserveCountryOnNextEnter=true;activeTab="countries";searchText="";
+  preserveCountryOnNextEnter=true;activeTab="countries";countrySearchText="";
   if(!ctx.countries.some(country=>String(country.id)===id)){
    selectedCountryId=null;flashMessage="Your character's intelligence has not identified that country yet.";flashError=false;render(ctx);return;
   }

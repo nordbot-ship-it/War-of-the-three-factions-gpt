@@ -1,3 +1,53 @@
+## Current task — Named Adventurer test-level synchronization, combat class inspection, and Diplomacy searches (2026-12-30)
+
+**Status:** Implemented on `fix/named-adventurer-levels-diplomacy-search-20261230` (PR #66); the configured CI suite passed 722 / 722 tests on commit `a412cafc9ef300ab4c7424a4f4fc7b20cf6450be`. PR remains unmerged.
+**Baseline:** latest `main` at `9429095c104c64245d6d2a00cc22158c7dea8319`.
+**Authorization:** User approved the implementation in this conversation with one explicit exclusion: do not adjust or rewrite class catalogue/authored class stat ranks in this PR. The class-rank/stat-profile issue is deferred to a separate PR. The project is still in development; do not add save-preservation or migration work.
+
+### Included requirements
+
+1. Fix the development TEST page's named-Adventurer level presets so setting levels 50, 100, or 1 synchronizes character-level fields and the current class level, applies normal progression unlocks/specialization at the requested level, and ensures the resulting hostile story-character combat snapshots carry the selected level and class progression into the live combat Inspect screen.
+2. Preserve the existing separation between the TEST page's registry-wide named-character level presets and the hostile raid's authoritative eight-story-character roster. No unrelated/generic characters may enter the story-character raid.
+3. In Combat > Inspect > ⋯ > Skills, display the current class name clearly above the Active Skills and Passive Skills sections. Resolve the actual current class from the character's progression/class fields, including after specialization; do not substitute role/category text when a class name is available.
+4. Add independent, live search fields at the top of Diplomacy > Known Countries, Known Parties, and Demon Lords.
+   - Known Countries: match confirmed country name and confirmed country of origin (from the existing country dossier fact `country_origin`).
+   - Known Parties: match confirmed party name and identified member/character names in the existing party dossier.
+   - Demon Lords: match confirmed Lord name and the home tile identifier encoded by the existing rival record ID `rival-demon-lord:<tileId>` when known. Do not reveal undiscovered identities or invent tile data.
+5. Keep each tab's search state independent and retain the existing intelligence-limited visibility model. Empty results should have clear messages. Search updates must not reset selection or disturb unrelated tab state.
+6. Add focused regression coverage for TEST level presets through raid snapshots/combat, Inspect class rendering, and all three search behaviors. Update existing CI test commands only as required to include new tests.
+7. Update cache keys for edited browser-loaded scripts/styles as appropriate.
+8. Update implementation documentation with the final files, tests, and validation results.
+
+### Explicit exclusions
+
+- Do not edit `data/class_catalogue.json.gz.b64`, `class-skill-profiles.js`, `class-skill-design.test.cjs`, or any class-authored stat-rank baselines in this PR.
+- Do not attempt to clamp, normalize, or reassign Adventurer stat ranks as part of this PR. The user's observed lower-class/higher-stat mismatch is deferred to a separate class-rank PR.
+- No save compatibility layer, migration, persistence schema/version, cloud-save protocol, or historical-save reconstruction work.
+- No unrelated combat, XP formula, class design, diplomacy/intelligence, party, or world simulation behavior changes.
+
+### Acceptance criteria
+
+- Setting named characters to level 50, 100, and 1 produces matching `level`, `characterLevel`, `classProgression.characterLevel`, and applicable `currentClassLevel` values. Normal skill milestone unlocks and specialization rules are exercised rather than manually changing only labels.
+- The eight authoritative story snapshots retain the selected levels, current class, class progression, and unlocked skills when `startCombat` constructs `state.combat.enemies`.
+- A combat inspect Skills panel displays `Class: <current class name>` above both skill groups and shows the correct class after a level-50 specialization.
+- Country search matches dossier identity and country origin; ordinary Adventurer and Demon Lord/Vassal country reports include the origin fact used by the filter. Party search matches party identity and identified member names; Demon Lord search matches the dossier identity and the known home tile ID from the existing stable rival ID.
+- Search is case-insensitive, supports partial matches, is independent per tab, and only filters data already present in the player's dossiers.
+- Focused tests, JavaScript syntax checks, embedded `dev.html` script syntax, and the configured full CI suite pass.
+- The deferred class stat-rank issue remains untouched in the diff.
+
+### Planned files
+
+- `dev.html`: fix level presets; render current class above the skill list; update relevant cache versions.
+- `named-story-character-roster.js`: ensure selected level and class progression are reflected in raid snapshots without mutating source registry characters.
+- `engine.js`: include the confirmed `country_origin` fact in ordinary Adventurer and Demon Lord/Vassal country intelligence reports so origin search works for real reports, not only TEST Reveal All Intel; no stat-rank changes.
+- `diplomacy-ui.js`: independent country/party/Demon Lord searches and country-origin/tile-ID filtering grounded in existing dossiers.
+- `diplomacy.css`: shared search-field styling.
+- `index.html`: update iframe/script/style cache keys as needed.
+- Focused existing or new test files and the configured CI workflow.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`; do not change `DESIGN_DECISIONS.md` because this is a scoped UI/test progression correction, not a new lasting gameplay rule.
+
+---
+
 ## Current task — Restore Uncaring Slime combat personality (2026-12-30)
 
 **Status:** Implemented and merged into `main` in PR #65 (merge commit `a6a1b613bb8c93d922649b64b9d9a8de3a90d422`).

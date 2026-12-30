@@ -2817,3 +2817,36 @@ No save-format/schema version, migration, persistence, or ordinary progression c
 
 ### Merge status
 PR #65 was merged into `main` on 2026-12-30 as merge commit `a6a1b613bb8c93d922649b64b9d9a8de3a90d422`. Pre-merge CI run [52843730112](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52843730112) passed both syntax checks and all 716 tests (0 failures).
+
+
+## 2026-12-30 — Named Adventurer level synchronization, combat class inspection, and Diplomacy search
+
+**Status:** Implemented on `fix/named-adventurer-levels-diplomacy-search-20261230`; pull request #66 is open and not merged.
+**Baseline:** latest `main` at `9429095c104c64245d6d2a00cc22158c7dea8319`.
+**Authorization:** User approved the level/progression, Inspect class label, and Diplomacy search work. User explicitly deferred all class catalogue/stat-rank corrections to a separate PR. No save migration or compatibility work was requested for this development-only project.
+
+### Implemented
+
+- `named-story-character-roster.js`: added a shared test-level progression helper. It updates `level` and `characterLevel`, advances the existing class progression system to the requested level, and applies ordinary milestone unlocks and story specialization. Raid snapshots now preserve each source story character's current level by default and carry its class progression/skills into combat without mutating the source registry.
+- `dev.html`: TEST level presets now update named-character class progression and use the current source levels when a story raid is summoned. Removed the redundant pending-level override. Combat Inspect > ⋯ > Skills now shows the current catalogue class name above the Active and Passive skill lists, including after specialization.
+- `diplomacy-ui.js`: added independent, case-insensitive live searches for Known Countries (confirmed country name and origin), Known Parties (party and identified character names), and Demon Lords (identified name and the existing stable rival home-tile ID suffix). Search remains limited to the player's existing intelligence dossiers.
+- `engine.js`: normal Adventurer and Demon Lord/Vassal country intelligence reports now include the confirmed `country_origin` fact so origin matching works after real reports, not only the TEST Reveal All Intel tool.
+- `diplomacy.css`, `index.html`: aligned the search field styling and refreshed browser cache keys.
+- Regression tests cover level presets/milestones/specialization, earned XP surviving the combat-snapshot handoff, country-origin facts from both intelligence report paths, and the three Diplomacy search filters. Existing cache-key assertions were updated.
+
+### Explicit deferrals and compatibility boundary
+
+- No edits to the class catalogue data, authored class stat profiles, or class stat-rank baselines. The reported lower-class/higher-stat mismatch is reserved for a separate PR.
+- No save schema/version changes, migrations, compatibility layers, or historical-save reconstruction.
+- No change to the normal XP formula, combat formulas, or unrelated progression rules.
+
+### Validation
+
+GitHub Actions run [52851259469](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52851259469) on commit `a412cafc9ef300ab4c7424a4f4fc7b20cf6450be` completed successfully:
+- JavaScript syntax check: passed.
+- Embedded `dev.html` script syntax check: passed.
+- Configured Node test suite: **722 passed / 722 total, 0 failures**.
+
+### Merge status
+
+PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
